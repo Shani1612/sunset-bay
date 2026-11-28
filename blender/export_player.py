@@ -2207,7 +2207,9 @@ def check_frame():
         out['body>' + name] = (n, worst)
     for a, b in PAIRS:
         ra = np.array([v.co[:] for v in GARM[a].data.vertices])
-        out[a + '>' + b] = through(S[a][0], S[b][1], THICK[b] + 0.0002 - TOL, outside=True, maxd=0.04,
+        # (4 cm for the shirt into the jeans, which can go deep at the hips; 2 cm for the rest: further, a jeans
+        # hem swinging 3-4 cm above a shoe finds the collar's lining, facing down, as the nearest face)
+        out[a + '>' + b] = through(S[a][0], S[b][1], THICK[b] + 0.0002 - TOL, outside=True, maxd=0.04 if b == 'Jeans' else 0.02,
                                    rest=ra if len(ra) == len(S[a][0]) else None, where=WHERE.setdefault(a + '>' + b, []))
     return out
 
