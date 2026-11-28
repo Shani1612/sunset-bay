@@ -864,10 +864,11 @@ def arm_ik(s, wrist, pole, twist=0.0, elbow_max=None, clear=True):
     ua = PB['upperarm_' + s]; J = ua.head.copy(); W = Vector(wrist)
     out = ARM_OUT.get(CUR[0], 0.0) if clear else 0.0
     if out > 0:                                           # (arm_fix: away from the torso, this body's arms clear of it)
-        a0, a1 = PB['spine01'].head, PB['neck'].head; ax = (a1 - a0).normalized()
-        r = W - a0; r = r - ax * r.dot(ax)
-        if r.length > 1e-6:
-            W = W + r.normalized() * out
+        if clear != 'elbow':                              # (or only the elbow out: the hand stays, on the wheel)
+            a0, a1 = PB['spine01'].head, PB['neck'].head; ax = (a1 - a0).normalized()
+            r = W - a0; r = r - ax * r.dot(ax)
+            if r.length > 1e-6:
+                W = W + r.normalized() * out
         pole = Vector(pole) + Vector((SX[s] * out * 10, 0, 0))
     W0 = W.copy()
     D = W - J; d = D.length
@@ -1269,7 +1270,7 @@ def pose_drive_turn(t, deg):
     R = Matrix.Rotation(math.radians(deg), 3, n)
     rot('spine02', Zax, 0.08 * deg); rot('head', Zax, 0.25 * deg)
     for s, Wp in (('L', WL), ('R', WR)):
-        arm_ik(s, mid + R @ (Wp - mid), Vector((SX[s] * 0.6, 0.3, -1.0)), elbow_max=118.0)
+        arm_ik(s, mid + R @ (Wp - mid), Vector((SX[s] * 0.6, 0.3, -1.0)), elbow_max=118.0, clear='elbow')
         curl_fingers(s, 55, 60, 25)
     hem_over_thighs()
 
@@ -2402,7 +2403,7 @@ for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
 # ---- arm_fix: a move whose arms go into the torso (a heavy body's belly and sides are further out than the
 # player's) is solved again with its arms further out (the wrists away from the torso's axis, the elbows out, the
 # hands on the thighs further along them), 3.5 cm a round, and checked again
-ARM_FIXABLE = {m[0] for m in MOVES} - {'DriveL', 'DriveR'}
+ARM_FIXABLE = {m[0] for m in MOVES}
 def arms_in(name):
     return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
 
