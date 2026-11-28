@@ -2387,7 +2387,9 @@ function updatePed(q,dt){
       const sx=uz,sz=-ux,sn=(sx*nx+sz*nz)/nl,e=nl;
       const lo=1.4-e,hi=3.1-e,lat=sn>=0?clamp(q.lat,lo,hi):clamp(q.lat,-hi,-lo);
       const tx=p.x+sx*lat,tz=p.z+sz*lat,k=Math.min(1,dt*4);           // (followed, not jumped to: the corners rounded)
-      const ox=q.x,oz=q.z;q.x+=(tx-q.x)*k;q.z+=(tz-q.z)*k;
+      const ox=q.x,oz=q.z;let mx=(tx-q.x)*k,mz=(tz-q.z)*k;const ml=Math.hypot(mx,mz),mmax=(speed+0.6)*dt;
+      if(ml>mmax){mx*=mmax/ml;mz*=mmax/ml;}                             // (never faster than a walk)
+      q.x+=mx;q.z+=mz;
       const dx=q.x-ox,dz=q.z-oz;if(dx*dx+dz*dz>1e-8)q.a=turnTo(q.a,Math.atan2(dx,dz),dt*8);
       if(!run&&q.dc<300&&(q.idleT-=dt)<=0)startActivity(q);
     }
