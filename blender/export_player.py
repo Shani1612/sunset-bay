@@ -854,6 +854,7 @@ def rot_world(name, axis, deg, pivot):
 ARM_MISS = {}                        # (per animation: the farthest a wrist was from where it was asked to go, m)
 ARM_OUT = {}                         # (arm_fix: per animation, how far out this body's arms go to clear its torso, m)
 HIP_EASE = {}                        # (arm_fix: per animation, degrees the kneeling pelvis tilts back further)
+HEEL_UP = {}                         # (arm_fix: per punch, degrees the rear heel comes up as the weight goes forward)
 CUR = ['']
 
 
@@ -915,6 +916,7 @@ def fight_stance(k=1.0, fwd=0.0, turn=0.0, heel=0.0):
     rot('spine01', X, 4 * k + 3 * fwd / 0.05)
     rot('neck', Zax, 16 * k - turn * 0.6); rot('head', Zax, 10 * k - turn * 0.4)
     rot('neck', X, 5 * k); rot('head', X, 4 * k)
+    heel += HEEL_UP.get(CUR[0], 0.0) * min(1.0, max(0.0, fwd) / 0.03)   # (arm_fix: the rear heel up with the weight)
     for s, f in (('L', 0.13), ('R', -0.11)):
         flat = Vector((SX[s] * 0.14 * XH, 0.03 + DY_ANK - f * k * K_LEG, ANK0[s].z))
         if s == 'R' and heel > 0:
@@ -2469,12 +2471,18 @@ def hips_in(name):                                        # (getting up: the shi
     return name == 'GetUp' and 'TShirt>Jeans' in summary.get(name, {})
 
 
+def heel_in(name):                                        # (a punch: the jeans' hem on the rear shoe's tongue)
+    return name in ('Jab', 'Cross') and any(k.startswith('Jeans>Shoe') or k.startswith('Jeans>Socks') for k in summary.get(name, {}))
+
+
 def fix_round(bad, coarse):
     for name, fn, n, loop in bad:
         if arms_in(name):
             ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.05
         if hips_in(name):
             HIP_EASE[name] = HIP_EASE.get(name, 0.0) + 4.0
+        if heel_in(name):
+            HEEL_UP[name] = HEEL_UP.get(name, 0.0) + 6.0
         if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
             refit_hands(name)
             for m, v in SAVED:
@@ -2493,7 +2501,7 @@ def fix_round(bad, coarse):
 
 
 def still_bad():
-    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]))]
+    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]) or heel_in(a[0]))]
 
 
 FIXED = set()
@@ -2502,7 +2510,7 @@ for rnd in range(8):                                      # (rounds checked on e
         break
     fix_round(still_bad(), True)
 for name, fn, n, loop in ANIMS:                           # (...then every move solved again checked in full)
-    if name in FIXED and not (arms_in(name) or hips_in(name)):
+    if name in FIXED and not (arms_in(name) or hips_in(name) or heel_in(name)):
         mask_more([name]); check_anim(name, n, loop)
 for rnd in range(2):
     if not still_bad():
@@ -2510,6 +2518,7 @@ for rnd in range(2):
     fix_round(still_bad(), False)
 REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
+REPORT['rear_heel_up_deg'] = HEEL_UP
 arm.animation_data.action = None
 scene.frame_set(0)
 set_arms_down('Rest')
