@@ -2,6 +2,7 @@
 
     blender -b -P blender/make_props.py -- city/assets/props.glb [--renders DIR]
 
+  StreetBin  a municipal litter bin (green steel slats, a hood)   0.95 m, 15 kg
   Cone       a traffic cone (orange, two reflective bands)        0.50 m, 3 kg
   CafeTable  a round bistro table (cast-iron foot, marble top)    0.74 m, 14 kg
   CafeChair  a bistro chair (steel frame, rattan seat and back)   0.86 m, 4 kg
@@ -35,7 +36,7 @@ CELLS = [('Orange', '#f05a14', 0.55, 0.0), ('Reflect', '#e9ecef', 0.25, 0.3), ('
          ('Teal', '#1f9aa5', 0.4, 0.2), ('Rubber', '#141415', 0.9, 0.0), ('Blue', '#1f4fa8', 0.4, 0.3),
          ('Glass', '#5a6a72', 0.05, 0.3), ('Red', '#c3241d', 0.4, 0.2), ('White', '#f1f1ee', 0.5, 0.0),
          ('Green', '#2e6b3a', 0.55, 0.3), ('SignBlue', '#1d4b8f', 0.4, 0.1), ('Yellow', '#e6b822', 0.5, 0.1),
-         ('Paper', '#dcd8cc', 0.9, 0.0)]
+         ('Paper', '#dcd8cc', 0.9, 0.0), ('BinGreen', '#2c5a3c', 0.42, 0.45), ('Liner', '#0f1011', 0.6, 0.0)]
 CELL = {n: i for i, (n, *_r) in enumerate(CELLS)}
 
 
@@ -101,7 +102,7 @@ class Build:
         return vs
 
     def ring(self, R, r, cell, at, axis='x', segs=24, tsegs=8):
-        """A torus (a wheel's tyre): radius R, tube r, its axis along x or y."""
+        """A torus (a wheel's tyre, a hoop): radius R, tube r, its axis along x, y or z."""
         ret = bmesh.ops.create_circle(self.bm, cap_ends=False, segments=segs, radius=R)
         rows = []
         for i in range(segs):
@@ -121,6 +122,8 @@ class Build:
                 rows[i][j].co.x += r * math.sin(2 * math.pi * j / tsegs)
         if axis == 'y':
             bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Z'))
+        elif axis == 'z':
+            bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
         bmesh.ops.translate(self.bm, verts=vs, vec=at)
         bmesh.ops.recalc_face_normals(self.bm, faces=faces)
         self._paint(faces, cell)
@@ -171,13 +174,13 @@ def cafe_chair():
     b = Build()
     for x in (-0.19, 0.19):
         for y in (-0.19, 0.19):
-            b.cyl(0.012, 0.012, 0.45, 'Steel', at=(x, y, 0), segs=8, rot=RY(math.copysign(4, x)) @ RX(math.copysign(-4, y)))
-    b.cyl(0.215, 0.215, 0.035, 'Rattan', at=(0, 0, 0.45), segs=24)
-    b.cyl(0.222, 0.222, 0.015, 'Steel', at=(0, 0, 0.445), segs=24, caps=False)
+            b.cyl(0.012, 0.012, 0.415, 'Steel', at=(x, y, 0), segs=8, rot=RY(math.copysign(4, x)) @ RX(math.copysign(-4, y)))
+    b.cyl(0.215, 0.215, 0.035, 'Rattan', at=(0, 0, 0.415), segs=24)            # (the seat's top at 0.45 m, as a bench's)
+    b.cyl(0.222, 0.222, 0.015, 'Steel', at=(0, 0, 0.41), segs=24, caps=False)
     for x in (-0.17, 0.17):                                     # the back's posts and its rattan
-        b.cyl(0.011, 0.011, 0.42, 'Steel', at=(x, 0.19, 0.46), segs=8, rot=RX(-8))
-    b.box((0.36, 0.025, 0.2), 'Rattan', at=(0, 0.215, 0.64), bevel=0.008, rot=RX(-8))
-    return b, dict(r=0.25, h=0.86, mass=4, how='fly')
+        b.cyl(0.011, 0.011, 0.42, 'Steel', at=(x, 0.19, 0.425), segs=8, rot=RX(-8))
+    b.box((0.36, 0.025, 0.2), 'Rattan', at=(0, 0.215, 0.605), bevel=0.008, rot=RX(-8))
+    return b, dict(r=0.25, h=0.83, mass=4, how='fly', seat=0.45)
 
 
 def planter():
@@ -258,7 +261,28 @@ def sign_post():
     return b, dict(r=0.15, h=2.8, mass=12, how='tip')
 
 
-PROPS = [('Cone', cone), ('CafeTable', cafe_table), ('CafeChair', cafe_chair), ('Planter', planter), ('Scooter', scooter),
+def street_bin():
+    """A municipal litter bin: a drum of green steel slats on a stem, the black liner inside, a domed hood with
+    a slot in front, a plate with the city's number."""
+    b = Build()
+    b.cyl(0.14, 0.14, 0.03, 'Iron', segs=16)                                  # the foot plate
+    b.cyl(0.06, 0.06, 0.12, 'Iron', at=(0, 0, 0.03), segs=10, caps=False)     # the stem
+    b.cyl(0.215, 0.23, 0.025, 'BinGreen', at=(0, 0, 0.15), segs=20)          # the drum's floor
+    b.cyl(0.205, 0.205, 0.6, 'Liner', at=(0, 0, 0.17), segs=16, caps=False)   # the liner, behind the slats
+    n = 18
+    for k in range(n):                                                        # the slats
+        a = 2 * math.pi * (k + 0.5) / n
+        b.box((0.05, 0.012, 0.6), 'BinGreen', at=(0.222 * math.cos(a), 0.222 * math.sin(a), 0.17), rot=RZ(math.degrees(a) + 90))
+    for z in (0.2, 0.74):                                                     # the hoops
+        b.ring(0.231, 0.011, 'BinGreen', at=(0, 0, z), axis='z', segs=24, tsegs=4)
+    b.cyl(0.236, 0.236, 0.04, 'BinGreen', at=(0, 0, 0.765), segs=24)          # the hood's rim
+    b.ball(0.236, 'BinGreen', at=(0, 0, 0.805), sub=2, squash=0.62)           # the hood (its lower half inside the drum)
+    b.box((0.2, 0.06, 0.075), 'Liner', at=(0, -0.205, 0.815), bevel=0.012, rot=RX(-18))   # the slot
+    b.box((0.11, 0.006, 0.07), 'White', at=(0, -0.235, 0.42), bevel=0.002)    # the plate
+    return b, dict(r=0.26, h=0.95, mass=15, how='fly')
+
+
+PROPS = [('StreetBin', street_bin), ('Cone', cone), ('CafeTable', cafe_table), ('CafeChair', cafe_chair), ('Planter', planter), ('Scooter', scooter),
          ('NewsBox', news_box), ('MailBox', mail_box), ('Dumpster', dumpster), ('Barrier', barrier), ('SignPost', sign_post)]
 
 

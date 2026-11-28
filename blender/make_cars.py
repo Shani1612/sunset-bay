@@ -266,6 +266,10 @@ def build_cage(key):
 
 
 def subdivide(ob, levels):
+    if levels <= 0:                                  # (the farthest model: the cage as it is)
+        for p in ob.data.polygons:
+            p.use_smooth = True
+        return
     md = ob.modifiers.new('Subd', 'SUBSURF')
     md.levels = md.render_levels = levels
     md.use_creases = True
@@ -1870,9 +1874,24 @@ def build_car(key, wheel_fit):
             o.data.materials.append(render_material(nm_))
         o.location = (x, sy * t, R); o.scale = (1, sy, 1)
         w1.append(o)
+    # the farthest model (beyond 100 m in the game): the cage itself with its arches, the lamps and the plates as
+    # light patches, plain wheels, no cabin (the glass is dark at that distance)
+    LOW.update(patch=0.2, blob=0.25, strips_off=True)
+    b2, _, surf2, full2, smooth2 = build_body(key, 0, 12)
+    b2.name = key + '_body_lo2'
+    det2, _ = add_details(key, surf2, S, b2, split_door=False)
+    w2 = []
+    for (x, sy) in ((xf, 1), (xr, 1), (xf, -1), (xr, -1)):
+        bmw = wheel(S, segs=8, lo=True)
+        me = bpy.data.meshes.new('w2'); bmw.to_mesh(me); bmw.free()
+        o = bpy.data.objects.new('w2', me); bpy.context.scene.collection.objects.link(o)
+        for nm_ in ('Rubber', 'Rim', 'DarkMetal', 'Caliper', 'Rim2'):
+            o.data.materials.append(render_material(nm_))
+        o.location = (x, sy * t, R); o.scale = (1, sy, 1)
+        w2.append(o)
     LOW.update(patch=1.0, blob=1.0, strips_off=False)
     return dict(S=S, st=st, C=C, body=body, det=det, door=door, hinge=hinge, cab=cab, wheel=wh, surf=surf, gap_quads=gap_quads,
-                lod1=[b1, det1, cab1] + w1, surf1=surf1, vol=body['volume'], vol1=b1['volume'])
+                lod1=[b1, det1, cab1] + w1, lod2=[b2, det2] + w2, surf1=surf1, vol=body['volume'], vol1=b1['volume'])
 
 
 # ---------------------------------------------------------------- the game's file
@@ -1991,13 +2010,42 @@ def game_mesh(objs, name, offset=Vector()):
     return ob
 
 
+def split_steering(cab, C):
+    """The cabin without its steering wheel, and the wheel (the rim, the spokes and the hub) on its own, so the
+    game can turn it about the column."""
+    W_ = C['wheel']; wc = C['H'] + W_['c']; hub = wc - W_['n'] * 0.02
+    names = [mname(m) for m in cab.data.materials]
+    parts = []
+    for keep_wheel in (False, True):
+        c = cab.copy(); c.data = cab.data.copy(); bpy.context.scene.collection.objects.link(c)
+        bm = bmesh.new(); bm.from_mesh(c.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if is_wheel_face(f, names, wc, hub, W_) != keep_wheel], context='FACES')
+        bm.to_mesh(c.data); bm.free()
+        parts.append(c)
+    return parts[0], parts[1], wc
+
+
+def is_wheel_face(f, names, wc, hub, W_):
+    c = f.calc_center_median(); n = names[f.material_index] if f.material_index < len(names) else ''
+    return ((n in ('Rubber', 'DarkMetal') and (c - wc).length < W_['r'] + 0.05) or
+            (n == 'Dash' and (c - hub).length < 0.085))
+
+
 def game_objects(key, car):
     S = car['S']; C = car['C']; H = C['H']; hg = car['hinge']
     xf, xr = axles(S)
-    body = game_mesh([car['body'], car['det'], car['cab']], key + '_body')
+    cab_rest, cab_wheel, wc = split_steering(car['cab'], C)
+    body = game_mesh([car['body'], car['det'], cab_rest], key + '_body')
+    steer = game_mesh([cab_wheel], key + '_steer', offset=wc)
+    for o in (cab_rest, cab_wheel):
+        bpy.data.objects.remove(o)
     door = game_mesh([car['door']], key + '_door', offset=hg)
     wheel = game_mesh([car['wheel']], key + '_wheel')
     lod1 = game_mesh(car['lod1'], key + '_lod1')
+    lod2 = game_mesh(car['lod2'], key + '_lod2')
+    wn = C['wheel']['n']
+    body['steer_c'] = [round(wc.y, 4), round(wc.z, 4), round(wc.x, 4)]     # (the hub; the axis towards the driver)
+    body['steer_n'] = [round(wn.y, 4), round(wn.z, 4), round(wn.x, 4)]
     # (game axes: x = the car's left, y up, z forward)
     body['wheels_front'] = round(xf, 4); body['wheels_rear'] = round(xr, 4)
     body['track'] = round(S['track'] / 2, 4); body['wheel_r'] = round(tyre_radius(S), 4)
@@ -2008,7 +2056,7 @@ def game_objects(key, car):
     body['vmax'] = S['vmax']
     for k in ('mass', 'cog_h', 'drive', 'power_kw', 'torque_nm', 'gears', 'final_drive', 'bump', 'droop'):
         body[k] = S[k]
-    return [body, door, wheel, lod1]
+    return [body, door, wheel, lod1, lod2, steer]
 
 
 def export_glb(objs, path):

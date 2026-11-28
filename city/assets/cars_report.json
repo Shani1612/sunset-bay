@@ -294,7 +294,7 @@
   "ok": true,
   "game_triangles": {
    "hatch_body": {
-    "triangles": 39359,
+    "triangles": 38267,
     "materials": [
      "Glass",
      "Lamps",
@@ -325,6 +325,22 @@
      "Lamps",
      "Paint",
      "Plate",
+     "Trim"
+    ]
+   },
+   "hatch_lod2": {
+    "triangles": 3684,
+    "materials": [
+     "Glass",
+     "Lamps",
+     "Paint",
+     "Plate",
+     "Trim"
+    ]
+   },
+   "hatch_steer": {
+    "triangles": 1092,
+    "materials": [
      "Trim"
     ]
    }
@@ -625,7 +641,7 @@
   "ok": true,
   "game_triangles": {
    "sedan_body": {
-    "triangles": 39608,
+    "triangles": 38516,
     "materials": [
      "Glass",
      "Lamps",
@@ -656,6 +672,22 @@
      "Lamps",
      "Paint",
      "Plate",
+     "Trim"
+    ]
+   },
+   "sedan_lod2": {
+    "triangles": 3660,
+    "materials": [
+     "Glass",
+     "Lamps",
+     "Paint",
+     "Plate",
+     "Trim"
+    ]
+   },
+   "sedan_steer": {
+    "triangles": 1092,
+    "materials": [
      "Trim"
     ]
    }
@@ -956,7 +988,7 @@
   "ok": true,
   "game_triangles": {
    "suv_body": {
-    "triangles": 44124,
+    "triangles": 43032,
     "materials": [
      "Glass",
      "Lamps",
@@ -987,6 +1019,22 @@
      "Lamps",
      "Paint",
      "Plate",
+     "Trim"
+    ]
+   },
+   "suv_lod2": {
+    "triangles": 4447,
+    "materials": [
+     "Glass",
+     "Lamps",
+     "Paint",
+     "Plate",
+     "Trim"
+    ]
+   },
+   "suv_steer": {
+    "triangles": 1092,
+    "materials": [
      "Trim"
     ]
    }

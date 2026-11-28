@@ -1,4 +1,16 @@
 {
+ "StreetBin": {
+  "triangles": 1176,
+  "size": [
+   0.484,
+   0.484,
+   0.951
+  ],
+  "r": 0.26,
+  "h": 0.95,
+  "mass": 15,
+  "how": "fly"
+ },
  "Cone": {
   "triangles": 344,
   "size": [
@@ -26,14 +38,15 @@
  "CafeChair": {
   "triangles": 416,
   "size": [
-   0.467,
+   0.462,
    0.481,
-   0.879
+   0.844
   ],
   "r": 0.25,
-  "h": 0.86,
+  "h": 0.83,
   "mass": 4,
-  "how": "fly"
+  "how": "fly",
+  "seat": 0.45
  },
  "Planter": {
   "triangles": 520,

@@ -15,10 +15,14 @@ city by the sea on a sunny day:
 - **The streets:** palms and trees, lamps, crosswalks and traffic lights, and things on the sidewalks: bins, hydrants,
   benches, café tables and chairs, planters, rental scooters, mail and newspaper boxes, street signs, dumpsters, and
   road works with barriers and cones. They break, fly or fall over when a car hits them (see below).
-- **Cars and people:** a hatchback, a sedan and a crossover with Israeli number plates, and people: 64 cars in traffic,
-  90 parked and 120 people on foot (24, 36 and 40 on phones). Traffic stops at red lights and signals before it turns,
-  pedestrians cross with the lights, and you can walk, take any car, fight, and do delivery and taxi jobs (paid in
-  shekels).
+- **Cars and people:** a hatchback, a sedan and a crossover with Israeli number plates, and people: 640 cars in
+  traffic on two lanes each way, 900 parked and 1,200 people (240, 360 and 400 on phones). Traffic stops at red lights
+  and signals before it turns, cars park and pull out, pedestrians cross with the lights, and you can walk, take any
+  car, fight, and do delivery and taxi jobs (paid in shekels).
+- **Life everywhere:** people sit on the benches and at the cafés, stop on the phone, talk in twos and threes, look in
+  the shop windows and wait at the crossings; on the beach they lie on the loungers and swim. Drivers turn the wheel
+  and look about. The palms and trees sway in the wind, flags wave on the promenade, gulls circle over the beach and
+  the waves run up the sand in foam.
 
 The assets come from `blender/export_city_assets.py` (`city/assets/city.glb` and the textures in `city/assets/tex/`),
 `blender/export_game_assets.py` (`city/assets/actors.glb`), `blender/make_cars.py` (`city/assets/cars.glb`) and
@@ -156,7 +160,7 @@ give its mass (1,200, 1,400 and 1,650 kg), its centre of gravity, power and torq
 
 ## Things on the street, and what happens to them (`city/assets/props.glb`)
 
-`blender/make_props.py` builds ten street things from code, all on one small atlas material (a colour, roughness
+`blender/make_props.py` builds eleven street things from code, all on one small atlas material (a colour, roughness
 and metalness per part), each standing on the ground at its origin:
 
 ```
@@ -169,7 +173,7 @@ blender -b -P blender/make_props.py -- city/assets/props.glb [--renders DIR]
 | Café table, chair | 14, 4 kg | | Mailbox (on a post) | 22 kg |
 | Planter (concrete, with shrubs) | 160 kg | | Dumpster (on castors) | 240 kg |
 | Rental scooter | 16 kg | | Road-works barrier | 9 kg |
-| Street sign (two blades) | 12 kg | | | |
+| Street sign (two blades) | 12 kg | | Street bin (slatted, with a hood and a liner) | 15 kg |
 
 Each one's extras carry its size, mass and how it goes when hit: it flies, or (a pole) it tips over.
 
@@ -192,8 +196,8 @@ Each one's extras carry its size, mass and how it goes when hit: it flies, or (a
   rests once still for half a second. A car can hit it again; flying fast, it knocks people over.
 - **Tipping:** a lamp, a sign or a mailbox falls about its foot, towards the push, and lies on the ground.
 - **Hydrants:** a hydrant breaks off and sprays a fountain of water for 24 s.
-- **Kicks and punches** take light things off their spots too (a kick gives them up to 7 m/s, a punch 4.5 m/s), and
-  push the ones lying about.
+- **Punches** take light things off their spots too (a jab gives them up to 4.2 m/s, a cross 5.5 m/s), and push the
+  ones lying about.
 - **Back on their spots:** when the camera is 140 m from a thing and from its spot. At most 48 are off their spots at
   once.
 
@@ -205,39 +209,41 @@ Each one's extras carry its size, mass and how it goes when hit: it flies, or (a
 | Hydrant | 40 km/h | 9% | off its foot, with the fountain |
 | Bin, newspaper box | 30 km/h | 2–4% | they fly |
 | A row of 7 cones | 40 km/h | 19% | all 7 fly |
-| A kicked bin | | | it flies at 7 m/s |
+| A punched bin (a jab and a cross) | | | it flies at 3.8 m/s |
 | Dumpster | 30 km/h | 18% | it slides 8.7 m |
 | Planter | 20 km/h | 83% | it stands: the car stops |
 | Planter | 41 km/h | 14% | it goes |
 
 ## Fighting
 
-On foot, **Q** or the left mouse button punches and **R** or the right button kicks (on phones: 👊 and 🦶). With the
-pointer not locked, a click that doesn't drag punches.
+On foot, **Q** or the left mouse button punches (on phones: 👊). With the pointer not locked, a click that doesn't drag
+punches. There are no kicks.
 
-- **The blows:** a punch lands 0.15 s into it (reach 1.15 m), a kick at 0.3 s (1.45 m), on whoever is nearest in
-  front.
+- **The punches:** a jab with the left hand, and pressed again while it comes back, a cross with the right: the hips
+  and shoulders turn into it and the rear heel comes up. Each fist travels in a straight line from the chin to the
+  target and back (the arm is solved with IK, the elbow never bent past 100°, the forearm turning over as it goes).
+  A jab lands 0.12 s in (reach 1.05 m), a cross at 0.15 s (1.15 m), on whoever is nearest in front. After a punch the
+  player stands in his guard for a few seconds.
 - **The people:**
-  - A person takes 3 hit points: a punch takes one, a kick two.
-  - Hit, they flinch and step back, then run off. On their last point they go down for 4–6 s, then get up and run.
+  - A person takes 4 hit points: a jab takes one, a cross two.
+  - Hit, they react to where they were hit: a blow to the face snaps the head and chest back with a step back and a
+    hand up to the face; a blow to the body doubles them over with both hands to the stomach. Then they run off.
+  - On their last point they are knocked down: the head goes back, the knees give, the seat drops to the ground with
+    the hands reaching behind, and they lie on their back. After 2.5–4 s they get up: up on the hands, the knees up,
+    onto one knee with a hand on the other, and up. Then they run.
   - Everyone within 15 m runs away from the player.
-  - About a third of them are tough: hit, they fight back. They come at the player, punch and kick about once a
-    second, and their blows land only if the player is still in reach and in front, so he can step away. They give
+  - About a third of them are tough: hit, they fight back from their guard, a jab now and then and sometimes the
+    cross after it. Their blows land only if the player is still in reach and in front, so he can step away. They give
     up after 25 s, or when the player is down, drives off or is 30 m away. A tough one knocked down gets up and comes
     back.
 - **The player:**
-  - 100 health; a punch takes 9 and a kick 15.
+  - 100 health; a jab takes 8 and a cross 13. He reacts to a blow as the people do.
   - It comes back at 5 a second after 5 s without a blow.
   - The bar shows while it isn't full.
-  - At nothing he goes down for 4.5 s, the fight ends, and he gets up with full health and a ₪100 hospital bill.
-- **Taking a traffic car:** its driver is thrown out of it, onto the ground, and gets up after 3–4 s. If they are
-  tough and the player is on foot nearby, they come back to fight.
-
-Measured (`cg_fight.js`):
-- A punch takes a person from 3 to 2, and they run.
-- A kick and a punch put them down; they get up 4.3 s later, and run.
-- A tough one fought back and put the player down after 13.6 s. He got up with full health, ₪100 less.
-- The driver of a taken car lay 2 m from it.
+  - At nothing he is knocked down as the people are, the fight ends, and he gets up with full health and a ₪100
+    hospital bill. A car that hits him knocks him down too.
+- **Taking a traffic car:** its driver is thrown out of it, falls, and gets up. If they are tough and the player is
+  on foot nearby, they come back to fight.
 
 ## Frame rate
 
@@ -247,13 +253,13 @@ phone. It measures the screen's refresh while the city loads.
 - **Counter:** at the top, with the quality level and the draw calls. **G** shows or hides it.
 - **Quality levels:** five, from the top one down:
 
-  | Level | Pixel ratio | Shadow map | Shadows drawn | Full-detail buildings | Full-detail trees | People shown | Full-detail cars |
-  |---|---|---|---|---|---|---|---|
-  | 5 | 1.5 | 2048 | every frame | 115 m | 110 m | 130 m | 35 m |
-  | 4 | 1.25 | 2048 | every frame | 100 m | 95 m | 115 m | 32 m |
-  | 3 | 1.0 | 1536 | every frame | 90 m | 85 m | 105 m | 28 m |
-  | 2 | 0.9 | 1024 | every 2nd frame | 80 m | 75 m | 90 m | 25 m |
-  | 1 | 0.8 | 1024 | every 2nd frame | 70 m | 70 m | 80 m | 22 m |
+  | Level | Pixel ratio | Shadow map | Shadows drawn | Full-detail buildings | Full-detail trees | Full-detail cars | People's own models | The crowd |
+  |---|---|---|---|---|---|---|---|---|
+  | 5 | 1.5 | 2048 | every frame | 115 m | 110 m | 35 m | 36 m | 260 m |
+  | 4 | 1.25 | 2048 | every frame | 100 m | 95 m | 32 m | 32 m | 230 m |
+  | 3 | 1.0 | 1536 | every frame | 90 m | 85 m | 28 m | 28 m | 200 m |
+  | 2 | 0.9 | 1024 | every 2nd frame | 80 m | 75 m | 25 m | 24 m | 170 m |
+  | 1 | 0.8 | 1024 | every 2nd frame | 70 m | 70 m | 22 m | 20 m | 140 m |
 
   Computers start at level 5, phones at level 3.
 - **Going down:** a level, when frames come 15% later than the screen's rate for a second.
@@ -319,7 +325,7 @@ The dressed character is the player in `city/`. `blender/export_player.py` makes
 the game version: the shoes are lighter, the hidden teeth are removed, the
 textures are 1024 px, and the cloth is single-layer and double-sided.
 
-It adds nine animations on the skeleton:
+It adds these animations on the skeleton:
 
 - **Idle:** breathing and a slight weight shift, with the arms hanging straight
   beside the body.
@@ -330,9 +336,31 @@ It adds nine animations on the skeleton:
 - **Drive:** sitting, with hands on the wheel.
 - **Jump.**
 - **Lie:** knocked down (as the city's people, below).
-- **Punch** (0.5 s), **Kick** (0.7 s) and **Hit** (0.4 s, a blow taken: the head and chest snap back): from a guard
-  (fists by the chin) and back to it. The kick is low, at the knees: higher, the jeans' waist bunches up through the
-  shirt's front, as at the wheel. Every frame passes the cloth checks.
+- **Guard**, **Jab** (0.4 s) and **Cross** (0.5 s): from a guard (fists by the chin, the elbows in) the fist goes
+  in a straight line to the target and back. The arms are solved with IK, with the elbow never bent past 100°, and
+  the forearm turns over as the punch goes out. The jab slides the front foot; the cross turns the hips and shoulders
+  square and lifts the rear heel, while the other hand comes back tight to the chin.
+- **HitHead** (0.6 s) and **HitBody** (0.7 s), blows taken: the head and chest snap back and turn away, with a step
+  back and a hand up to the face; or doubled over, the knees giving, both hands to the stomach.
+- **FallBack** (1 s) and **GetUp** (1.6 s), eased between key poses solved on the body:
+  - Falling: the head goes back, the knees give, the seat drops to the ground with the hands reaching behind, then
+    flat on the back (Lie).
+  - Getting up: up on the hands, the knees up, onto the left knee with the right foot out in front and the right hand
+    on its knee, and up.
+  - The arms come forward by the sides between key poses, so the hands never pass through the body. The ankles are
+    kept within a few degrees of their rest angle to the shin, so the shoes stay clear of the jeans' hems.
+- **Sit** and **SitPhone** (on a bench or a café chair), **Phone**, **Talk** and **Look** (standing), **Lounge** (on a
+  sun lounger), **Tread** (treading water), and **DriveL** / **DriveR** (the hands turned with the steering wheel's
+  rim by 40° either way, which the game blends with Drive by the car's steering).
+  - Seats: the pelvis is lowered until the seat of the jeans is at 0.45 m, a bench's or a chair's height. On a
+    lounger the back rests on its backrest at 43°.
+  - Hands resting on the thighs are laid flat: the pitch and roll that lay them lowest on the jeans, with no skin in
+    them, are measured.
+  - Where to put a seated person (the seat's contact behind the root, a lounger's backrest hinge, the neck's height
+    treading water) is measured and goes into the reports for the game.
+- **Hips bending far** (sitting, falling, getting up) fold the shirt's front into the jeans' waist. Two shape keys,
+  `HipFlex_L` and `HipFlex_R`, push the shirt out there, each weighted by its thigh's flexion from the pelvis (0 below
+  40°, 1 from 85°). The game computes the same weight from the bones.
 
 With the arms down, the inner arm rests against the shirt's side. Two shape keys
 on the shirt press the cloth under the arms in, just enough to clear the arm and
@@ -380,7 +408,9 @@ How the game plays it:
   or the run button.
 - It scales the cycles to the speed, so the feet don't slide.
 - It switches to Drive in a car and to Jump in the air.
-- The fight moves, a hit and lying down play once, timed by the game.
+- The punches, the blows taken, falling and getting up play once, timed by the game; the guard, lying down and the
+  rest are held.
+- It sets `HipFlex_L` and `HipFlex_R` to each thigh's flexion.
 - It sets `ArmsDown` to the weight of Idle and Walk, and `ArmsDownRun` to the
   weight of Run.
 - If `player.glb` can't load, the game uses its simple figure.
@@ -443,8 +473,8 @@ python3 blender/npc_manifest.py city/assets/npc
      square root.
    - **Arms:** they hang as far outside the hips as the player's do.
    - **Animations:** Idle, Walk, Run, Drive, Lie (knocked down: on the back,
-     the head, back, seat, arms and heels solved down onto the ground), and the
-     player's Punch, Kick and Hit.
+     the head, back, seat, arms and heels solved down onto the ground), and all of
+     the player's others (except Jump), solved on each body.
 5. **Checks:** every frame of every animation and the Walk/Run blends are
    checked as for the player, with the hair as a piece of cloth:
    - no scalp through it, no skin into it, none of it through the shirt;
@@ -461,6 +491,10 @@ python3 blender/npc_manifest.py city/assets/npc
    - **LOD1** (from 22 m, 12 m on phones; about 9k triangles, 3 draw calls):
      the body welded and decimated, with the head kept finer, and one hair layer.
      It is checked with a 1 cm tolerance.
+   - **LOD2** (the crowd's: about 2,000 triangles, one draw call): the
+     garments, the body and the hair decimated and joined into one mesh, the
+     skin's and hair's colours baked into its vertex colours, the garments on the
+     palette.
    - **Colours:** the garments, the eyes and the nails share one material: a
      colour per vertex times an 8×1 palette texture (shirt, jeans, shoes). Each
      pedestrian gets their own palette, so their own clothes colours.
@@ -468,18 +502,33 @@ python3 blender/npc_manifest.py city/assets/npc
      integers (core glTF), about 1.8–2 MB per person.
 
 In the game (`city/index.html`) the people load after the city, so they don't
-delay the start: until a person's model is in, a simple figure walks in their
-place.
-- **Instances:** each pedestrian or driver is a copy sharing the model's
-  geometry, with their own skeleton and animation mixer.
-- **Detail:** LOD0 or LOD1 by distance; far people's animations update about 12
-  times a second.
+delay the start.
+- **1,200 people, two ways of drawing them:**
+  - **Near the camera** (36 m at the top quality, 20 m on phones): the nearest
+    48 (16 on phones) borrow a model of their own body from a pool, coloured as
+    they are dressed, with its own skeleton and animation mixer. LOD0 or LOD1 by
+    distance, as before; far ones' animations update about 12 times a second.
+  - **Everyone else** is the crowd: each body's LOD2 as one instanced mesh,
+    skinned on the graphics card. When a body's model loads, every frame of its
+    animations is baked once into a float texture (a row a frame, the bones'
+    matrices), and each person draws their own row and clothes' colours. The
+    near crowd casts shadows, the far one doesn't. (A browser that can't read
+    float textures in a vertex shader shows only the people near the camera.)
 - **Motion:** like the player, Idle, Walk and Run are blended by speed and timed
-  to it, with the `ArmsDown` shapes.
-- **Drivers** sit with Drive. A pedestrian hit by a car lies down (Lie), then
-  gets up and runs away.
-- **Fighting:** someone fighting stands in the guard (the punch's first frame),
-  punches and kicks, and flinches (Hit) when hit.
+  to it, with the `ArmsDown` and `HipFlex` shapes. The walk's phase carries over
+  between the model and the crowd, so the feet don't jump when a person changes.
+- **Walking:** round the blocks, along the outer sidewalks and the water's edge,
+  across with the lights. Each steps aside for the people ahead (both to their
+  right when head on), slowing when it's tight, within the sidewalk's free strip,
+  and the corners are rounded.
+- **What they do:** now and then someone sits down on a bench or at a café chair
+  (some on the phone), stops on the phone, stops to talk with one or two passers-by,
+  or looks in a shop window; some wait at the crossings on the phone. On the beach,
+  people lie on the loungers and swim.
+- **Drivers:** one for each detailed car. They turn the wheel with the car's
+  steering and look into turns and about.
+- **Fighting and falling:** see Fighting, above. A person hit by a car falls back,
+  lies a while and gets up.
 
 MB-Lab's code is GPL3 and its data (the base meshes and textures the bodies
 come from) is AGPL3, as for `characters/Human.glb`.

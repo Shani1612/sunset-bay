@@ -624,6 +624,7 @@ def curl_fingers(s, base, tip, thumb=8.0, thumb_in=0.0):
 
 def arm_pose(s, down, swing, elbow, out=0.0):
     """down: lower the arm from the A-pose (deg); swing: + forward; elbow: flexion."""
+    out += ARM_OUT.get(CUR[0], 0.0) * 150.0              # (arm_fix: this body's arms further out, a degree and a half a cm)
     J, E = REST['upperarm_' + s]
     rot('upperarm_' + s, Y, down * SX[s])
     if out:
@@ -804,72 +805,790 @@ def pose_jump(t):
         cloth('cloth_sleeve_' + s, X, 5)
 
 
-# ---- fighting: a stance, a guard, a right straight, a front kick, taking a hit (each 0.4-0.7 s, from and back
-# to the guard, so the game can chain them)
+# ---- moves: a fighting guard, a jab and a cross (the arms by IK, each fist turning over as it lands); blows
+# taken (to the head, to the body); knocked down (falling back) and getting up; sitting (also with a phone);
+# standing with a phone, talking, looking around; on a sun lounger; treading water; the wheel turned either way.
+# A bent elbow is held to ELBOW_MAX: further, the forearm's skin by the crease goes into the sleeve's end.
 def lerp(a, b, t):
     return a + (b - a) * t
 
 
-def stance(k=1.0):
-    """Knees a little bent, the left foot forward and the right one back, turned a little (k: how far into it)."""
-    move('pelvis', (0, 0, -0.035 * k * K_LEG))
-    rot('pelvis', Zax, 10 * k)
-    for s, f in (('L', 0.12), ('R', -0.09)):
-        leg(s, Vector((SX[s] * 0.13 * XH, 0.03 + DY_ANK - f * k * K_LEG, ANK0[s].z)), 0.0)
+def env(t, a, b, c=1.0):
+    """0 at t=0, up to 1 by a (eased), held to b, back to 0 by c."""
+    if t <= a:
+        return ss(t / a) if a > 0 else 1.0
+    if t <= b:
+        return 1.0
+    return 1.0 - ss((t - b) / max(c - b, 1e-6))
 
 
-def guard_arm(s, k=1.0):
-    """The fist up by the chin, the elbow in front of the ribs."""
-    arm_pose(s, lerp(IDLE_DOWN, IDLE_DOWN - 6, k) + DARM, 55 * k, 100 * k)
-    curl_fingers(s, 85 * k, 95 * k, 8.0, 50 * k)
+ELBOW_MAX = 100.0
+UA = {s: (REST['lowerarm_' + s][0] - REST['upperarm_' + s][0]).length for s in 'LR'}
+FA = {s: (REST['hand_' + s][0] - REST['lowerarm_' + s][0]).length for s in 'LR'}
 
 
-def pose_punch(t):
-    """A right straight (0.5 s): the hips and shoulders turn into it as the arm shoots out (at 0.15 s) and back."""
-    e = ss(t / 0.3) if t < 0.3 else (1.0 if t < 0.42 else 1 - ss((t - 0.42) / 0.5))
-    stance()
-    rot('spine02', Zax, -12 * e); rot('spine03', Zax, -10 * e); rot('neck', Zax, 14 * e)
-    rot('clavicle_R', Zax, -10 * e)
-    guard_arm('L')
-    arm_pose('R', lerp(IDLE_DOWN - 6, IDLE_DOWN - 4, e) + DARM, lerp(55, 86, e), lerp(100, 6, e))
-    curl_fingers('R', 85, 95, 8.0, 50)
-    hem_over_thighs()
+def hinge0(s):
+    """The elbow's flexion axis at rest (a positive turn about it brings the hand forward)."""
+    J, E = REST['upperarm_' + s]; W = REST['hand_' + s][0]
+    h = (E - J).normalized().cross(Vector(Y)).normalized()
+    f = W - E
+    if (Matrix.Rotation(0.3, 3, h) @ f).y > f.y:
+        h = -h
+    return h
 
 
-def pose_kick(t):
-    """A right front kick (0.7 s): the knee comes up, the leg snaps out low (0.3 s) and back down."""
-    up = ss(t / 0.3) if t < 0.3 else (1.0 if t < 0.55 else 1 - ss((t - 0.55) / 0.45))
-    ext = ss((t - 0.18) / 0.17) if t < 0.35 else (1.0 if t < 0.43 else 1 - ss((t - 0.43) / 0.17))
-    stance(1 - up)
-    rot('pelvis', X, 9 * up)                                  # leaning back as the leg comes up
-    rot('spine02', X, -4 * up)
-    leg('L', Vector((SX['L'] * 0.13 * XH, 0.03 + DY_ANK - 0.05 * up * K_LEG, ANK0['L'].z)), 0.0)
-    H = PB['thigh_R'].head.copy(); Ln = L1['R'] + L2['R']
-    rest = Vector((SX['R'] * 0.13 * XH, 0.03 + DY_ANK + 0.09 * (1 - up) * K_LEG, ANK0['R'].z))
-    # (a low kick, at the knees: the thigh comes up to about 45 degrees. Higher, the jeans' waist bunches up
-    # through the shirt's front at the hip's crease, as at the wheel)
-    chamber = H + Vector((0, -0.20 * Ln, -0.88 * Ln))          # the knee comes up, the foot under it
-    out = H + Vector((0, -0.55 * Ln, -0.81 * Ln))              # the leg out in front, the foot at the knees' height
-    a = rest.lerp(chamber, up).lerp(out, ext)
-    leg('R', a, lerp(0.0, -25.0, ext))
-    for s_ in 'LR':
-        guard_arm(s_)
-    hem_over_thighs()
-    cloth('cloth_shirt_F', X, -14 * up); cloth('cloth_shirt_R', X, -18 * up)   # the hem lifted clear of the jeans' bunching
+H0 = {s: hinge0(s) for s in 'LR'}
 
 
-def pose_hit(t):
-    """Hit (0.4 s): the head and the chest snap back, a half step back, the guard kept up."""
-    h = math.sin(math.pi * min(1.0, t / 0.75)) if t < 0.75 else 0.0
-    stance()
-    move('pelvis', (0, 0.05 * h * K_LEG, 0.0))
-    rot('spine02', X, 4 * h); rot('spine03', X, 3 * h); rot('neck', X, 6 * h); rot('head', X, 12 * h)
-    rot('head', Zax, 10 * h)
+def frame3(a, h):
+    a = a.normalized(); h = (h - a * h.dot(a)).normalized()
+    return Matrix((a, h, a.cross(h))).transposed()
+
+
+def rot_world(name, axis, deg, pivot):
+    pb = PB[name]; p = Vector(pivot)
+    pb.matrix = Matrix.Translation(p) @ Matrix.Rotation(math.radians(deg), 4, Vector(axis).normalized()) @ Matrix.Translation(-p) @ pb.matrix
+    upd()
+
+
+ARM_MISS = {}                        # (per animation: the farthest a wrist was from where it was asked to go, m)
+ARM_OUT = {}                         # (arm_fix: per animation, how far out this body's arms go to clear its torso, m)
+HIP_EASE = {}                        # (arm_fix: per animation, degrees the kneeling pelvis tilts back further)
+CUR = ['']
+
+
+def arm_ik(s, wrist, pole, twist=0.0, elbow_max=None, clear=True):
+    """Two-bone IK: the wrist at `wrist` (or as near as the arm reaches, and no nearer than ELBOW_MAX allows),
+    the elbow towards `pole` (a direction), the upper arm turned about itself so the elbow bends on its own
+    hinge; twist turns the fist over (deg, + the palm down on a punch)."""
+    ua = PB['upperarm_' + s]; J = ua.head.copy(); W = Vector(wrist)
+    out = ARM_OUT.get(CUR[0], 0.0) if clear else 0.0
+    if out > 0:                                           # (arm_fix: away from the torso, this body's arms clear of it)
+        a0, a1 = PB['spine01'].head, PB['neck'].head; ax = (a1 - a0).normalized()
+        r = W - a0; r = r - ax * r.dot(ax)
+        if r.length > 1e-6:
+            W = W + r.normalized() * out
+        pole = Vector(pole) + Vector((SX[s] * out * 10, 0, 0))
+    W0 = W.copy()
+    D = W - J; d = D.length
+    dmax = (UA[s] + FA[s]) * 0.996
+    dmin = math.sqrt(UA[s] ** 2 + FA[s] ** 2 - 2 * UA[s] * FA[s] * math.cos(math.radians(180.0 - (elbow_max or ELBOW_MAX))))
+    d = min(max(d, dmin), dmax); u = D.normalized(); W = J + u * d
+    ARM_MISS[CUR[0]] = max(ARM_MISS.get(CUR[0], 0.0), (W - W0).length)
+    p = Vector(pole); w = p - u * p.dot(u)
+    w = w.normalized() if w.length > 1e-6 else Vector((0, 0, -1))
+    a = (UA[s] ** 2 - FA[s] ** 2 + d * d) / (2 * d); hh = math.sqrt(max(UA[s] ** 2 - a * a, 0.0))
+    E = J + u * a + w * hh
+    hn = w.cross(u).normalized()
+    M = delta(ua).to_3x3()
+    a0 = M @ (REST['upperarm_' + s][1] - REST['upperarm_' + s][0]); h0 = M @ H0[s]
+    if h0.dot(hn) < 0 and False:
+        pass
+    R = frame3(E - J, hn) @ frame3(a0, h0).transposed()
+    ua.matrix = Matrix.Translation(J) @ R.to_4x4() @ Matrix.Translation(-J) @ ua.matrix
+    upd()
+    aim('lowerarm_' + s, PB['hand_' + s].head.copy(), W)
+    if twist:
+        fa = (W - E).normalized(); sg = -SX[s]
+        rot_world('lowerarm_twist_' + s, fa, sg * twist * 0.5, E)
+        rot_world('hand_' + s, fa, sg * twist, W)
+    return W
+
+
+def stand(k=1.0, arms=True):
+    """Standing at ease: the feet under the hips, the arms hanging a little away from the body (clear of the
+    shirt's sides without the ArmsDown press)."""
     for s in 'LR':
-        guard_arm(s)                       # (the guard kept: lowered, a heavy body's arms press into the shirt's sides)
+        leg(s, Vector((SX[s] * 0.125 * XH, 0.03 + DY_ANK, ANK0[s].z)), 0.0)
+        if arms:
+            arm_pose(s, IDLE_DOWN - 10 + DARM, 6, 14)
+            curl_fingers(s, 12, 16)
+
+
+def fight_stance(k=1.0, fwd=0.0, turn=0.0, heel=0.0):
+    """The left foot forward, the right back, knees bent, bladed (the right side back) by k; fwd: the weight
+    forward (m); turn: the hips and shoulders turning square (deg, as in a cross); heel: the rear heel up (deg)."""
+    move('pelvis', (0, -fwd * K_LEG, -0.022 * k * K_LEG))
+    rot('pelvis', Zax, -14 * k + turn * 0.6)
+    rot('spine02', Zax, -5 * k + turn * 0.25); rot('spine03', Zax, -4 * k + turn * 0.2)
+    rot('spine01', X, 4 * k + 3 * fwd / 0.05)
+    rot('neck', Zax, 16 * k - turn * 0.6); rot('head', Zax, 10 * k - turn * 0.4)
+    rot('neck', X, 5 * k); rot('head', X, 4 * k)
+    for s, f in (('L', 0.13), ('R', -0.11)):
+        flat = Vector((SX[s] * 0.14 * XH, 0.03 + DY_ANK - f * k * K_LEG, ANK0[s].z))
+        if s == 'R' and heel > 0:
+            leg(s, ankle_for(s, flat, heel), heel, -heel)
+        else:
+            leg(s, flat, 0.0)
+
+
+def chin():
+    """A point in front of the chin, on the line the head looks along (world)."""
+    Hd = PB['head'].head
+    fw = (delta(PB['head']).to_3x3() @ FWD).normalized()
+    return Hd + fw * 0.07 + Vector((0, 0, -0.07 * (ZN(1.65) - ZN(1.5)) / 0.15))
+
+
+def guard(s, tight=0.0):
+    """The fist up by the chin, the elbow down in front of the ribs (tight: drawn in closer)."""
+    arm_pose(s, IDLE_DOWN - 6 + DARM, 55 + 6 * tight, 100)
+    curl_fingers(s, 85, 95, 8.0, 50)
+
+
+ARM_BONES = ('upperarm_', 'upperarm_twist_', 'lowerarm_', 'lowerarm_twist_', 'hand_')
+
+
+def punch_to(s, e, lift=0.0):
+    """Arm s from the guard straight out to the target in front of the face (e: 0 the guard, 1 full reach), the
+    elbow staying under the line, the fist turning over as it lands."""
+    guard(s)
+    if e <= 1e-4:
+        return
+    Wg = PB['hand_' + s].head.copy(); Eg = PB['lowerarm_' + s].head.copy()
+    for n in ARM_BONES:
+        PB[n + s].matrix_basis = Matrix.Identity(4)
+    upd()
+    J = PB['upperarm_' + s].head.copy()
+    c = chin()
+    tgt = Vector((SX[s] * 0.015, c.y - 0.55, c.z + 0.02 + lift))
+    full = J + (tgt - J).normalized() * (UA[s] + FA[s])
+    W = Wg.lerp(full, e)
+    u = (Wg - J).normalized(); pg = (Eg - J) - u * (Eg - J).dot(u)          # the guard's elbow, off the line
+    arm_ik(s, W, pg.lerp(Vector((SX[s] * 0.5, 0, -1.0)), e), twist=80 * e)
+    curl_fingers(s, 85, 95, 8.0, 50)
+
+
+def pose_guard(t):
+    fight_stance()
+    for s in 'LR':
+        guard(s)
     hem_over_thighs()
 
 
+def pose_jab(t):
+    """A jab (0.4 s): the left fist snaps straight out (landing at 0.12 s) and straight back, the left shoulder
+    up by the chin, a short slide of the front foot; the right hand stays at the chin."""
+    e = env(t, 0.3, 0.38, 0.95)
+    fight_stance(fwd=0.03 * e, turn=-4 * e)
+    rot('clavicle_L', Zax, 6 * e); rot('clavicle_L', Y, -4 * e)
+    rot('head', X, 3 * e)
+    guard('R', tight=0.3 * e)
+    punch_to('L', e)
+    hem_over_thighs()
+
+
+def pose_cross(t):
+    """A cross (0.5 s): the hips and shoulders turn square as the right fist drives straight out (landing at
+    0.15 s), the rear heel up and the weight forward; the left hand comes back tight to the chin."""
+    e = env(t, 0.3, 0.38, 0.95)
+    fight_stance(fwd=0.035 * e, turn=32 * e, heel=28 * e)
+    rot('clavicle_R', Zax, -7 * e); rot('clavicle_R', Y, 4 * e)
+    guard('L', tight=0.6 * e)
+    punch_to('R', e)
+    hem_over_thighs()
+
+
+def relaxed_arms(k_out=0.0, swing=6.0):
+    for s in 'LR':
+        arm_pose(s, IDLE_DOWN - 10 - k_out + DARM, swing, 14)
+        curl_fingers(s, 12, 16)
+
+
+def pose_hit_head(t):
+    """A blow to the face (0.6 s): the head snaps back and turns away, the chest with it, a step back on the
+    right foot and back again, the arms flung out, then the left hand up in front of the face, and at ease."""
+    h = ss(t / 0.18) if t < 0.18 else 1.0 - ss((t - 0.18) / 0.82)
+    cov = env(t, 0.38, 0.62, 1.0)
+    move('pelvis', (0, 0.07 * h * K_LEG, -0.02 * h * K_LEG))
+    rot('spine02', X, -7 * h); rot('spine03', X, -6 * h)
+    rot('neck', X, -12 * h); rot('head', X, -16 * h); rot('head', Zax, -30 * h); rot('neck', Zax, -10 * h)
+    for s in 'LR':
+        back = 0.12 * h * K_LEG if s == 'R' else 0.02 * h * K_LEG
+        leg(s, Vector((SX[s] * 0.125 * XH, 0.03 + DY_ANK + back, ANK0[s].z)), 0.0)
+    arm_pose('R', IDLE_DOWN - 10 - 12 * h + DARM, 6 - 10 * h, 14 + 20 * h); curl_fingers('R', 20, 26)
+    if cov > 0:
+        c = chin(); J = PB['upperarm_L'].head
+        tgt = c + Vector((0.05 * XS, -0.30, 0.02))
+        hang = J + (Vector((0.30 * XS, 0.0, -0.45)))
+        arm_ik('L', hang.lerp(tgt, cov), Vector((1.0, -0.2, -0.5)), twist=10 * cov)
+        curl_fingers('L', lerp(12, 45, cov), lerp(16, 55, cov))
+    else:
+        arm_pose('L', IDLE_DOWN - 10 - 12 * h + DARM, 6 - 10 * h, 14 + 20 * h); curl_fingers('L', 20, 26)
+    hem_over_thighs()
+
+
+def pose_hit_body(t):
+    """A blow to the body (0.7 s): doubled over, the hips back and the knees giving, both hands to the
+    stomach, then upright again."""
+    h = ss(t / 0.22) if t < 0.22 else 1.0 - ss((t - 0.22) / 0.78)
+    move('pelvis', (0, 0.06 * h * K_LEG, -0.06 * h * K_LEG))
+    rot('spine01', X, 12 * h); rot('spine02', X, 12 * h); rot('spine03', X, 8 * h)
+    rot('neck', X, -8 * h); rot('head', X, -4 * h)
+    for s in 'LR':
+        leg(s, Vector((SX[s] * 0.125 * XH, 0.03 + DY_ANK, ANK0[s].z)), 0.0)
+    sp = delta(PB['spine01']).to_3x3()
+    for s in 'LR':
+        J = PB['upperarm_' + s].head.copy()
+        belly = PB['spine01'].head + sp @ Vector((SX[s] * 0.11 * XC, -0.33 * XC, 0.04))
+        hang = J + Vector((SX[s] * 0.30 * XS, 0.0, -0.45))
+        arm_ik(s, hang.lerp(belly, h), Vector((SX[s] * 1.0, 0.1, -0.5)))
+        curl_fingers(s, lerp(12, 40, h), lerp(16, 50, h))
+    hem_over_thighs()
+
+
+# ---- poses that go from one to another (falling, getting up): key poses, eased between bone by bone
+KEYPOSES = {}
+
+
+def capture(fn, *a):
+    clear(); fn(*a); hem_bones()
+    return {pb.name: pb.matrix_basis.copy() for pb in PB}
+
+
+def blend_keys(keys, t):
+    """keys: [(t0, pose), ...] in order; the pose at t, eased from the key before to the key after."""
+    for i in range(len(keys) - 1):
+        (ta, A), (tb, B) = keys[i], keys[i + 1]
+        if t <= tb or i == len(keys) - 2:
+            k = ss((t - ta) / (tb - ta)) if tb > ta else 1.0
+            break
+    for pb in PB:
+        la, qa, _ = A[pb.name].decompose(); lb, qb, _ = B[pb.name].decompose()
+        if qa.dot(qb) < 0:
+            qb = -qb
+        pb.matrix_basis = Matrix.LocRotScale(la.lerp(lb, k), qa.slerp(qb, k), Vector((1, 1, 1)))
+    upd()
+
+
+def low_of(region):
+    """The lowest point (world z) of a body region (see body_regions)."""
+    lo = 9.0
+    for o in MESHES:
+        sel = REGIONS.get(o.name, {}).get(region)
+        if sel is None or not sel.any():
+            continue
+        P, _ = evaluated(o)
+        if len(P) != len(sel):
+            continue
+        M = np.array(o.matrix_world); Pz = (P @ M[:3, :3].T + M[:3, 3])[:, 2]
+        lo = min(lo, float(Pz[sel].min()))
+    return lo
+
+
+def fit(fn, region, z, drop0=0.0, it=4):
+    """The drop (m) of the pelvis that puts a region's lowest point at height z: fn(drop) poses the body."""
+    for m, v in SAVED:
+        m.show_viewport = v
+    drop = drop0
+    for _ in range(it):
+        clear(); fn(drop); hem_bones()
+        drop += low_of(region) - z
+    clear(); fn(drop); hem_bones()
+    res = low_of(region) - z
+    for m, _ in SAVED:
+        m.show_viewport = False
+    clear()
+    return drop, res
+
+
+SEAT_H = 0.45                        # a bench's or a café chair's seat (m)
+GROUND_SEAT = {}                     # the fitted drops (m)
+
+
+def sit_core(drop, lean=-14.0, feet=0.0):
+    """Sitting: the thighs level (forward), the shins down to the feet on the ground, the pelvis rolled back on
+    the seat as in Drive (the hips bent 76 degrees, as there: more and the belly's skin and the jeans' front fold
+    into each other) and the back upright over it; drop lowers the pelvis (fit puts the seat on SEAT_H)."""
+    move('pelvis', (0, 0, -drop))
+    rot('pelvis', X, lean)
+    rot('spine01', X, 8); rot('spine02', X, 5); rot('neck', X, 2)
+    for s in 'LR':
+        rot('thigh_' + s, X, -90.0 - lean); rot('thigh_' + s, Y, SX[s] * 3)
+        K = PB['calf_' + s].head.copy()
+        leg(s, Vector((K.x + SX[s] * 0.01, K.y - 0.06 - feet, ANK0[s].z)), 0.0)
+
+
+def thigh_top(s, k=0.55):
+    """A point on top of a (sitting) thigh, k of the way from the hip to the knee."""
+    H, K = PB['thigh_' + s].head, PB['calf_' + s].head
+    return H.lerp(K, k) + Vector((0, 0, 0.125 * XP))
+
+
+HAND_LAY = {}                        # (hand_fit: per pose, the hand's pitch and roll that lay it on the thigh)
+
+
+def lay_hand(s, along, pitch, roll):
+    """Lay a hand: from the wrist to the middle finger's knuckle along `along` (level), pitched down by pitch
+    degrees and rolled by roll degrees about it (+ the little finger's side up)."""
+    h = PB['hand_' + s].head.copy()
+    aim('hand_' + s, PB['middle01_' + s].head.copy(), h + along)
+    side = along.cross(Vector((0, 0, 1))).normalized()          # (to the right of the fingers' direction)
+    rot_world('hand_' + s, side, -pitch, h)
+    rot_world('hand_' + s, along, -SX[s] * roll, h)
+
+
+def hand_on_thigh(s, k, key='sit', on=None, dx=0.0, pole=None):
+    """The hand resting on top of the thigh (its own, or the thigh `on`), k of the way to the knee, its fingers
+    along the thigh (laid flat on it by hand_fit: its pitch, roll and the wrist's height measured against the
+    jeans)."""
+    on = on or s
+    H, K = PB['thigh_' + on].head.copy(), PB['calf_' + on].head.copy()
+    pitch, roll = HAND_LAY.get(key, (0.0, 0.0))
+    out = ARM_OUT.get(CUR[0], 0.0); k = min(0.85, k + out * 3.0)
+    pole = (pole or Vector((SX[s] * 1.0, 0.6, -0.2))) + Vector((SX[s] * out * 10, 0, 0))
+    arm_ik(s, thigh_top(on, k) + Vector((dx, 0, -0.01 + HAND_LIFT.get(key, 0.0))), pole, clear=False)
+    along = (K - H).normalized(); along.z = 0.0; along.normalize()
+    lay_hand(s, along, pitch, roll)
+    curl_fingers(s, 3, 4)
+
+
+def pose_sit(t, drop=None, phone=False):
+    """Sitting on a bench or a chair (4 s): breathing, the head turning slowly; the hands on the thighs (or the
+    right hand holding a phone in front of the chest, the head down to it)."""
+    drop = GROUND_SEAT.get('sit', 0.0) if drop is None else drop
+    sit_core(drop)
+    w = math.sin(2 * math.pi * t)
+    rot('spine02', X, 0.8 * math.sin(4 * math.pi * t)); rot('spine03', X, 0.8 * math.sin(4 * math.pi * t + 0.4))
+    if phone:
+        rot('neck', X, 16); rot('head', X, 12 + 2 * w)
+    else:
+        rot('head', Zax, 18 * math.sin(2 * math.pi * t + 0.6)); rot('neck', Zax, 6 * w)
+    for s in 'LR':
+        if phone and s == 'R':
+            c = PB['spine03'].head
+            arm_ik(s, c + Vector((-0.10 * XS, -0.32, -0.03 + 0.01 * w)), Vector((-0.95, 0.2, -0.7)), twist=-30)
+            curl_fingers(s, 45, 55, 30)
+        elif phone:
+            hand_on_thigh(s, 0.42)
+        else:
+            hand_on_thigh(s, 0.42 + 0.02 * w)
+    hem_over_thighs()
+
+
+def pose_phone(t):
+    """On the phone, standing (4 s): the weight on one leg, the right hand holding the phone in front of the
+    chest, the head down to it, the thumb tapping; the left arm at ease."""
+    w = math.sin(2 * math.pi * t)
+    move('pelvis', (0.012 + 0.004 * w, 0, -0.012))
+    rot('pelvis', Y, -2.0)
+    stand(arms=False)
+    rot('neck', X, 14); rot('head', X, 14 + 3 * math.sin(4 * math.pi * t))
+    c = PB['spine03'].head
+    arm_ik('R', c + Vector((-0.09 * XS, -0.31, -0.13)), Vector((-0.7, 0.2, -1.0)), twist=-30)
+    curl_fingers('R', 45, 55, 30 + 15 * max(0.0, math.sin(6 * math.pi * t)))
+    arm_pose('L', IDLE_DOWN - 10 + DARM, 6, 14); curl_fingers('L', 12, 16)
+    hem_over_thighs()
+
+
+def pose_talk(t):
+    """Talking (4 s): both hands moving in front, the head nodding and turning, the weight shifting."""
+    w = math.sin(2 * math.pi * t)
+    move('pelvis', (0.01 * w, 0, -0.012))
+    stand(arms=False)
+    rot('head', X, 4 * math.sin(6 * math.pi * t)); rot('head', Zax, 10 * math.sin(2 * math.pi * t + 1.0))
+    c = PB['spine02'].head
+    for s, ph in (('L', 0.0), ('R', 1.7)):
+        g1 = math.sin(4 * math.pi * t + ph); g2 = math.sin(2 * math.pi * t + ph * 0.6)
+        tgt = c + Vector((SX[s] * (0.17 + 0.05 * g2) * XS, -0.30 - 0.04 * g1, 0.02 + 0.08 * g1))
+        arm_ik(s, tgt, Vector((SX[s] * 0.9, 0.3, -1.0)), twist=-40 + 20 * g2)
+        curl_fingers(s, 18 + 10 * g1, 22 + 10 * g1, 14)
+    hem_over_thighs()
+
+
+def pose_look(t):
+    """Looking around, at a shop window (6 s): the head scanning, the weight on one leg, the arms at ease."""
+    w = math.sin(2 * math.pi * t)
+    move('pelvis', (0.014, 0, -0.012)); rot('pelvis', Y, -2.5)
+    stand(arms=False)
+    rot('neck', Zax, 22 * math.sin(2 * math.pi * t)); rot('head', Zax, 12 * math.sin(2 * math.pi * t))
+    rot('head', X, 6 * math.sin(4 * math.pi * t + 0.5) - 3)
+    rot('spine01', X, 2 + 2 * max(0.0, w))
+    relaxed_arms()
+    hem_over_thighs()
+
+
+def pose_tread(t):
+    """Treading water (1.6 s): upright, the arms sculling under the surface at the chest, the legs cycling."""
+    a = 2 * math.pi * t
+    rot('spine01', X, 6); rot('neck', X, -8)
+    for s, ph in (('L', 0.0), ('R', math.pi)):
+        rot('thigh_' + s, X, -(28 + 14 * math.sin(a + ph)))
+        rot('calf_' + s, X, 40 + 25 * math.sin(a + ph + 1.2))
+        rot('foot_' + s, X, 30)
+    c = PB['spine03'].head
+    for s in 'LR':
+        sw = math.sin(2 * a)
+        tgt = c + Vector((SX[s] * (0.32 + 0.10 * sw) * XS, -0.24 - 0.06 * math.cos(2 * a), -0.20))
+        arm_ik(s, tgt, Vector((SX[s] * 1.0, 0.4, -0.5)), twist=-20 * sw)
+        curl_fingers(s, 10, 14)
+    hem_over_thighs()
+
+
+LOUNGER_TOP, LOUNGER_BACK = 0.35, 43.0          # (city/index.html: buildBeach's loungers)
+
+
+def lounge_core(drop):
+    """Reclined on a lounger: the back on its backrest at 43 degrees, the legs out along it, the hands on the
+    lounger by the hips."""
+    move('pelvis', (0, 0, -drop))
+    rot('pelvis', X, -(90.0 - LOUNGER_BACK))
+    for s in 'LR':
+        rot('thigh_' + s, X, -(90.0 - LOUNGER_BACK) + 1); rot('thigh_' + s, Y, SX[s] * 3)
+        rot('calf_' + s, X, 8); rot('foot_' + s, X, 20)
+    rot('neck', X, 12); rot('head', X, 8)
+
+
+def pose_lounge(t):
+    """On a sun lounger (4 s): breathing, the head turning a little."""
+    lounge_core(GROUND_SEAT.get('lounge', 0.0))
+    rot('spine02', X, 0.8 * math.sin(4 * math.pi * t)); rot('head', Zax, 12 * math.sin(2 * math.pi * t))
+    for s in 'LR':
+        H = PB['thigh_' + s].head
+        arm_ik(s, Vector((H.x + SX[s] * 0.20 * XP, H.y + 0.06, LOUNGER_TOP + 0.05)), Vector((SX[s] * 1.0, 0.3, 0.2)))
+        curl_fingers(s, 15, 20)
+    hem_over_thighs()
+
+
+def drive_hands():
+    """The wrists in Drive, the wheel's middle between them, and the wheel's axis (towards the driver)."""
+    clear(); pose_drive(0.0)
+    WL, WR = PB['hand_L'].head.copy(), PB['hand_R'].head.copy()
+    mid = (WL + WR) / 2
+    n = Vector((0, math.cos(math.radians(15)), -math.sin(math.radians(15))))      # (the wheel leans back 15 deg)
+    clear()
+    return WL, WR, mid, n
+
+
+DRIVE_TURN = 40.0                    # (degrees the wheel turns in DriveL and DriveR; the game turns it the same)
+
+
+def pose_drive_turn(t, deg):
+    """At the wheel, turned by deg (+ to the left): the hands go round with the rim."""
+    WL, WR, mid, n = DRIVE_HANDS
+    pose_drive(0.0)
+    R = Matrix.Rotation(math.radians(deg), 3, n)
+    rot('spine02', Zax, 0.08 * deg); rot('head', Zax, 0.25 * deg)
+    for s, Wp in (('L', WL), ('R', WR)):
+        arm_ik(s, mid + R @ (Wp - mid), Vector((SX[s] * 0.6, 0.3, -1.0)), elbow_max=118.0)
+        curl_fingers(s, 55, 60, 25)
+    hem_over_thighs()
+
+
+def fall_keys():
+    """Knocked down: the head and chest thrown back, the knees giving and the seat dropping back to the
+    ground, the hands reaching behind, then down on the back (Lie)."""
+    k0 = capture(lambda: (stand(), hem_over_thighs()))
+    k1 = capture(lambda: pose_hit_head(0.18))
+    d2, _ = fit(lambda drop: fall_sit(drop, 25.0, 0.55), 'seat', 0.35)
+    k2 = capture(fall_sit, d2, 25.0, 0.55)
+    d3, _ = fit(lambda drop: fall_sit(drop, 55.0, 0.95, 0.92), 'seat', 0.004)
+    k3 = capture(fall_sit, d3, 55.0, 0.95, 0.92)
+    k4 = capture(pose_lie, 0.0)
+    return [(0.0, k0), (0.2, k1), (0.48, k2), (0.74, k3), (1.0, k4)]
+
+
+def leg_ankle(s, flat, pitch, dev=15.0, it=4):
+    """leg(), for a foot whose flat-foot ankle would be at `flat`, pitched by `pitch` but no further than dev
+    degrees from the ankle's rest angle to the shin (the foot rocks on its heel or its ball to keep it)."""
+    p = pitch
+    for _ in range(it):
+        leg(s, ankle_for(s, flat, p), p)
+        A, K = PB['foot_' + s].head, PB['calf_' + s].head
+        tilt = math.degrees(math.atan2(K.y - A.y, K.z - A.z))       # (the shin leaning back, + the knee behind)
+        q = min(max(pitch, -tilt - dev), -tilt + dev)
+        if abs(q - p) < 0.2:
+            break
+        p = q
+    return p
+
+
+def fall_sit(drop, back, reach, legs=None):
+    """On the way down: the pelvis dropped and the trunk leaning back by `back` deg, the knees bent with the
+    feet on the ground in front (or, down on the seat, the legs out in front: legs of their length away), the
+    hands reaching behind (reach 0..1)."""
+    move('pelvis', (0, 0.28 * reach * K_LEG, -drop))
+    rot('pelvis', X, -back)
+    rot('neck', X, 10 * reach); rot('head', X, 6 * reach)
+    for s in 'LR':
+        H = PB['thigh_' + s].head.copy()
+        fwd = 0.62 * K_LEG * reach + 0.05 if legs is None else legs * (L1[s] + L2[s])
+        flat = Vector((SX[s] * 0.15 * XH, H.y - fwd, ANK0[s].z))
+        leg_ankle(s, flat, -8 * reach if legs is None else -80.0, dev=4.0)
+    for s in 'LR':
+        J = PB['upperarm_' + s].head.copy()
+        arm_ik(s, J + Vector((SX[s] * 0.30 * XS, 0.26 * reach, -0.40)), Vector((SX[s] * 1.0, 0.3, 0.0)))
+        curl_fingers(s, 10, 12)
+    hem_over_thighs()
+
+
+def getup_keys():
+    """Getting up from the back: sitting up on the hands, then kneeling on the left knee with the right foot
+    planted in front (a lunge: the ankles stay near their rest), and up."""
+    k0 = capture(pose_lie, 0.0)
+    d1, _ = fit(lambda drop: up_sit(drop, 45.0, 0.0), 'seat', 0.004)
+    k1 = capture(up_sit, d1, 45.0, 0.0)
+    d1b, _ = fit(lambda drop: up_knees(drop), 'seat', 0.004)
+    k1b = capture(up_knees, d1b)
+    k2 = capture(up_kneel, 0.0)
+    # (between sitting on the hands and kneeling, the arms come forward by the sides, out from the body: eased
+    # straight from behind to the knee, the hands would pass through the hips)
+    km = capture(lambda: (blend_keys([(0.0, k1b), (1.0, k2)], 0.5), arms_out()))
+    k3 = capture(up_kneel, 0.55)
+    k4 = capture(lambda: (stand(), hem_over_thighs()))
+    return [(0.0, k0), (0.2, k1), (0.38, k1b), (0.47, km), (0.56, k2), (0.78, k3), (1.0, k4)]
+
+
+ARM_ALL = ('clavicle', 'upperarm', 'upperarm_twist', 'lowerarm', 'lowerarm_twist', 'hand', 'thumb01', 'thumb02', 'thumb03',
+             'index01', 'index02', 'index03', 'middle01', 'middle02', 'middle03', 'ring01', 'ring02', 'ring03',
+             'pinky00', 'pinky01', 'pinky02', 'pinky03', 'index00', 'middle00', 'ring00', 'cloth_sleeve')
+
+
+def arms_out(out=18.0):
+    """The arms (only) hanging by the sides of the trunk, out from it."""
+    for s in 'LR':
+        for b in ARM_ALL:
+            pb = PB.get(b + '_' + s)
+            if pb is not None:
+                pb.matrix_basis = Matrix.Identity(4)
+    upd()
+    for s in 'LR':
+        arm_pose(s, IDLE_DOWN - 10 + DARM, 10, 22, out=out); curl_fingers(s, 12, 16)
+    hem_over_thighs()
+
+
+def up_knees(drop):
+    """Sitting on the ground, the trunk leaning back 55 degrees on the hands behind, both knees up a little with
+    the feet flat in front."""
+    move('pelvis', (0, 0.0, -drop))
+    rot('pelvis', X, -55)
+    for s in 'LR':
+        H = PB['thigh_' + s].head.copy()
+        dz = (PB['thigh_' + s].head.z + 0.0) - ANK0[s].z
+        dy = math.sqrt(max((L1[s] + L2[s] * 0.97) ** 2 - dz * dz, 0.0)) * 0.86
+        leg_ankle(s, Vector((SX[s] * 0.13 * XH, H.y - dy, ANK0[s].z)), 0.0, dev=2.0)   # (the feet as wide as standing)
+    for s in 'LR':
+        J = PB['upperarm_' + s].head.copy()
+        arm_ik(s, Vector((J.x + SX[s] * 0.18, J.y + 0.30, 0.06)), Vector((SX[s] * 1.0, 0.2, 0.0)))
+        curl_fingers(s, 8, 10)
+    hem_over_thighs()
+
+
+def up_kneel(rise):
+    """Kneeling on the left knee, its toes tucked under (the foot square to the shin behind the knee), the right
+    foot flat out in front (the right thigh sloping down to the knee), the trunk up, both hands on the right thigh
+    by the knee; rise lifts the hips off it."""
+    hip0 = PB['thigh_L'].head.z
+    knee_z = 0.065
+    drop = hip0 - (knee_z + L1['L'] * lerp(0.98, 0.99, rise)) - rise * 0.30 * K_LEG
+    move('pelvis', (0, 0.05 * K_LEG, -drop))
+    e = HIP_EASE.get(CUR[0], 0.0)                         # (arm_fix: a heavy body's hip bent less still)
+    rot('pelvis', X, -13 - e); rot('spine01', X, 12 + 0.7 * e); rot('spine02', X, 3 + 0.3 * e); rot('neck', X, -4)
+    H = PB['thigh_L'].head.copy()
+    kz = knee_z + rise * 0.30 * K_LEG
+    knee = Vector((H.x + 0.02, H.y + 0.05, kz))
+    an = knee + Vector((0, L2['L'] * 0.96, 0.10 * (1 - rise)))
+    up_ = math.degrees(math.atan2(an.z - knee.z, an.y - knee.y))
+    if rise <= 0:
+        leg('L', Vector((an.x, an.y, max(an.z, ANK0['L'].z))), 90.0 + up_, -25)
+    else:
+        # the knee off the ground: the toes stay where they were kneeling, the heel up (the ankle square to the shin)
+        knee0 = Vector((H.x + 0.02, H.y + 0.05, knee_z)); an0 = knee0 + Vector((0, L2['L'] * 0.96, 0.10))
+        up0 = math.degrees(math.atan2(0.10, L2['L'] * 0.96))
+        ball0 = an0 + Matrix.Rotation(math.radians(90.0 + up0), 3, X) @ (BALL0['L'] - ANK0['L'])
+        leg_ankle('L', ball0 - (BALL0['L'] - ANK0['L']), 90.0, dev=10.0)
+        rot('toes_L', X, -25 * (1 - rise))
+    HR = PB['thigh_R'].head.copy()
+    leg_ankle('R', Vector((SX['R'] * 0.14 * XH, HR.y - L1['R'] * 1.7, ANK0['R'].z)), 0.0, dev=8.0)
+    if rise <= 0:
+        rot('clavicle_R', Y, -4)                         # (the shoulder back a little: the armpit's front open)
+        hand_on_thigh('R', 0.8, 'kneel', dx=-0.08, pole=Vector((-1.0, 0.2, 0.35)))   # (the elbow out: the arm clear of the side)
+        arm_pose('L', IDLE_DOWN - 10 + DARM, 10, 22, out=14); curl_fingers('L', 12, 16)
+        hem_over_thighs()
+    else:
+        arms_out(14.0)                                   # (pushed off the knee: the arms by the sides, out from them)
+
+
+def up_sit(drop, back, tuck):
+    """Sitting on the ground, the trunk leaning back `back` deg on the hands behind, the knees drawn up by tuck."""
+    move('pelvis', (0, 0.0, -drop))
+    rot('pelvis', X, -back)
+    for s in 'LR':
+        H = PB['thigh_' + s].head.copy()
+        reach = lerp(0.85, 0.5, tuck) * (L1[s] + L2[s])
+        flat = Vector((SX[s] * 0.13 * XH, H.y - reach, ANK0[s].z))
+        leg_ankle(s, flat, -20 * tuck, dev=2.0)
+    for s in 'LR':
+        J = PB['upperarm_' + s].head.copy()
+        arm_ik(s, Vector((J.x + SX[s] * 0.16, J.y + 0.24, 0.06)), Vector((SX[s] * 1.0, 0.2, 0.0)))
+        curl_fingers(s, 8, 10)
+    hem_over_thighs()
+
+
+def up_crouch(drop):
+    """Crouched over the feet, the trunk forward, the hands on the knees, about to stand."""
+    move('pelvis', (0, 0.04 * K_LEG, -drop))
+    rot('spine01', X, 16); rot('spine02', X, 10); rot('neck', X, -12)
+    for s in 'LR':
+        flat = Vector((SX[s] * 0.16 * XH, 0.03 + DY_ANK - 0.04, ANK0[s].z))
+        leg(s, ankle_for(s, flat, 24), 24, -24)
+    for s in 'LR':
+        K = PB['calf_' + s].head
+        arm_ik(s, K + Vector((SX[s] * 0.06, -0.06, 0.12)), Vector((SX[s] * 1.0, 0.0, -0.3)))
+        curl_fingers(s, 25, 30)
+    hem_over_thighs()
+
+
+HAND_LIFT = {}
+
+
+def hand_gap(key, fn, lift):
+    """How far the hands' skin is short of 4 mm above the jeans (m; < 0: clear of them), with the wrists
+    asked lift above the thigh's top."""
+    HAND_LIFT[key] = lift
+    clear(); fn(); hem_bones()
+    Pb, _ = evaluated(body); Pj, pj = evaluated(jeans)
+    bvh = BVHTree.FromPolygons([Vector(p) for p in Pj], pj)
+    sel = REGIONS.get(body.name, {}).get('hands')
+    worst = -1.0
+    if sel is None or len(sel) != len(Pb):
+        return 0.0
+    for co in Pb[sel]:
+        loc, nrm, _, d = bvh.find_nearest(Vector(co), 0.08)
+        if loc is None:
+            continue
+        sd = (Vector(co) - loc).dot(nrm)
+        if d > 1e-5 and abs(sd) < 0.95 * d:
+            continue
+        worst = max(worst, 0.004 - sd)
+    return worst
+
+
+def hand_fit(key, fn):
+    """The hands' pitch and roll that lay them flattest on the thighs (the wrist lowest with no skin in the
+    jeans), then the wrist's height (hand_lift)."""
+    for m, v in SAVED:
+        m.show_viewport = v
+    base = 0.04
+    best = None
+    for pitch in (-10.0, -5.0, 0.0, 5.0, 10.0, 15.0):
+        for roll in (-30.0, -20.0, -10.0, 0.0, 10.0, 20.0, 30.0):
+            HAND_LAY[key] = (pitch, roll)
+            g = hand_gap(key, fn, base)
+            lift = base + g
+            if best is None or lift < best[0] - 1e-4 or (abs(lift - best[0]) <= 1e-4 and abs(roll) + abs(pitch) < abs(best[2]) + abs(best[1])):
+                best = (lift, pitch, roll)
+    HAND_LAY[key] = (best[1], best[2])
+    HAND_LIFT[key] = best[0] if best[0] > base - 0.06 else base      # (the measured height; hand_lift then clears the jeans)
+    sel = REGIONS.get(body.name, {}).get('hands')
+    log('hand fit %s: %d hand points measured' % (key, 0 if sel is None else int(sel.sum())))
+    for m, _ in SAVED:
+        m.show_viewport = False
+    clear()
+    hand_lift(key, fn)
+    log('hand fit %s: pitch %.0f, roll %.0f, the wrist %.1f mm over the thigh top' % (key, best[1], best[2], HAND_LIFT[key] * 1000))
+
+
+def hand_lift(key, fn, it=4):
+    """How far a resting hand must rise to sit on the jeans (4 mm above them), the pose fn makes with
+    HAND_LIFT[key] set; iterated, as lifting it moves it."""
+    for m, v in SAVED:
+        m.show_viewport = v
+    HAND_LIFT[key] = HAND_LIFT.get(key, 0.0) if key in HAND_LAY else 0.0
+    for _ in range(it):
+        clear(); fn(); hem_bones()
+        Pb, _ = evaluated(body); Pj, pj = evaluated(jeans)
+        bvh = BVHTree.FromPolygons([Vector(p) for p in Pj], pj)
+        sel = REGIONS.get(body.name, {}).get('hands')
+        worst = 0.0
+        if sel is not None and len(sel) == len(Pb):
+            for co in Pb[sel]:
+                loc, nrm, _, d = bvh.find_nearest(Vector(co), 0.05)
+                if loc is None:
+                    continue
+                sd = (Vector(co) - loc).dot(nrm)
+                if d > 1e-5 and abs(sd) < 0.95 * d:
+                    continue
+                worst = max(worst, 0.004 - sd)
+        if worst <= 0.0005:
+            break
+        HAND_LIFT[key] = min(0.08, HAND_LIFT[key] + worst)
+    for m, _ in SAVED:
+        m.show_viewport = False
+    clear()
+    return HAND_LIFT[key]
+
+
+def region_points(region):
+    """A body region's points (world), posed, on every mesh that has it (the skin, the clothes over it, the hair)."""
+    out = []
+    for o in MESHES:
+        sel = REGIONS.get(o.name, {}).get(region)
+        if sel is None or not sel.any():
+            continue
+        P, _ = evaluated(o)
+        if len(P) != len(sel):
+            continue
+        M = np.array(o.matrix_world)
+        out.append((P @ M[:3, :3].T + M[:3, 3])[sel])
+    return np.vstack(out) if out else np.zeros((0, 3))
+
+
+def seat_places():
+    """Where the game puts a seated person (m, behind the root, +y): the middle of the seat's contact (the jeans
+    within 2 cm of the lowest point); and on a lounger the line its backrest hinges on, at LOUNGER_TOP, for the back
+    (the shirt, or the hair, over it) to lie on the backrest reclined at LOUNGER_BACK."""
+    for m, v in SAVED:
+        m.show_viewport = v
+    clear(); pose_sit(0.0); hem_bones()
+    S = region_points('seat')
+    log('seat places: %d seat points' % len(S))
+    low = S[:, 2].min()
+    seat_y = float(S[S[:, 2] < low + 0.02][:, 1].mean())
+    clear(); pose_lounge(0.0); hem_bones()
+    a = math.radians(LOUNGER_BACK); n = np.array((0.0, -math.sin(a), math.cos(a)))   # (the backrest's normal, up and forward)
+    top = LOUNGER_TOP + 0.70 * math.sin(a)                                          # (the backrest is 0.7 m long)
+    B = region_points('back'); B = B[B[:, 2] < top]
+    log('seat places: %d back points on the backrest' % len(B))
+    c = float((B @ n).min()) - 0.002
+    hinge = (math.cos(a) * LOUNGER_TOP - c) / math.sin(a)
+    clear(); pose_tread(0.0)
+    TREAD['neck'] = float(PB['head'].head.z)          # (treading water: the top of the neck, the water's line under the chin)
+    for m, _ in SAVED:
+        m.show_viewport = False
+    clear()
+    log('seat places: the seat\'s contact %.3f m behind the root; a lounger\'s backrest hinged %.3f m behind it; '
+        'treading water, the neck %.3f m up' % (seat_y, hinge, TREAD['neck']))
+    return seat_y, hinge
+
+
+TREAD = {}
+
+
+def pose_keys(name):
+    def f(t):
+        blend_keys(KEYPOSES[name], t)
+    return f
+
+
+def solve_moves():
+    """The seat heights and the fall and get-up key poses (after lie_solve: they end, or start, lying down)."""
+    global DRIVE_HANDS
+    GROUND_SEAT['sit'], r = fit(lambda drop: sit_core(drop), 'seat', SEAT_H, 0.4)
+    GROUND_SEAT['lounge'], r2 = fit(lambda drop: lounge_core(drop), 'seat', LOUNGER_TOP, 0.4)
+    DRIVE_HANDS = drive_hands()
+    hand_fit('sit', lambda: pose_sit(0.0))
+    hand_fit('kneel', lambda: up_kneel(0.0))
+    KEYPOSES['FallBack'] = fall_keys()
+    KEYPOSES['GetUp'] = getup_keys()
+    seat_y, hinge = seat_places()
+    REPORT['seat'] = {'sit_drop': round(GROUND_SEAT['sit'], 4), 'seat_h': SEAT_H, 'lounge_drop': round(GROUND_SEAT['lounge'], 4),
+                      'lounger_top': LOUNGER_TOP, 'lounger_back': LOUNGER_BACK, 'misfit_mm': [round(r * 1000, 1), round(r2 * 1000, 1)],
+                      'hand_lift_mm': {k: round(v * 1000, 1) for k, v in HAND_LIFT.items()},
+                      'sit_seat_y': round(seat_y, 4), 'lounge_hinge_y': round(hinge, 4), 'tread_neck': round(TREAD['neck'], 4)}
+    log('seats: %s' % json.dumps(REPORT['seat']))
+
+
+REGIONS = {}                         # (lie_solve: per mesh, its body regions by their rest heights)
 LIE = dict(spine=-4.0, neck=-6.0, swing=-6.0, legs=0.0, drop=0.0)
 
 
@@ -898,7 +1617,7 @@ def lie_solve():
     spine, the neck, the shoulders and the hips), as a body lies."""
     for m, v in SAVED:
         m.show_viewport = v
-    regions = {}
+    regions = REGIONS
     for o in MESHES:
         R = np.array([v.co[:] for v in o.data.vertices])
         if len(R) == 0:
@@ -906,7 +1625,8 @@ def lie_solve():
         z, ax = R[:, 2], np.abs(R[:, 0])
         sel = {'head': z > ZN(1.56), 'back': (z > ZN(1.15)) & (z < ZN(1.48)) & (ax < 0.15 * XS),
                'seat': (z > ZN(0.75)) & (z < ZN(1.05)) & (ax < 0.2 * XP), 'feet': z < ZN(0.2),
-               'arms': (ax > BM['shx'] + 0.1) & (z > ZN(0.9)) & (z < ZN(1.45))}
+               'arms': (ax > BM['shx'] + 0.1) & (z > ZN(0.9)) & (z < ZN(1.45)),
+               'hands': (ax > BM['shx'] + 0.80 * BM['arm_len']) & (z > ZN(0.9))}
         regions[o.name] = sel
 
     def contacts():
@@ -923,7 +1643,7 @@ def lie_solve():
             if sel is None or len(sel['head']) != len(P):     # (the decimated shoes: all feet)
                 sel = {'feet': np.ones(len(P), bool)} if o.name.startswith(FOOTWEAR) else {}
             for k, s in sel.items():
-                if s.any():
+                if k in low and s.any():
                     low[k] = min(low[k], float(Pz[s].min()))
         return low, allmin
     for it in range(8):
@@ -944,35 +1664,65 @@ def lie_solve():
         m.show_viewport = False
 
 
-# (the fighting moves play once; they start and end in the guard, so they are baked and checked as loops are)
-FIGHT = [('Punch', pose_punch, 15, 'once'), ('Kick', pose_kick, 21, 'once'), ('Hit', pose_hit, 12, 'once')]
-if NPC:
-    ANIMS = [('Idle', pose_idle, 120, True), ('Walk', lambda t: gait(t, WALK), round(WALK['cycle'] * FPS), True),
-             ('Run', lambda t: gait(t, RUN), round(RUN['cycle'] * FPS), True),
-             ('Drive', pose_drive, 2, False), ('Lie', pose_lie, 2, False)] + FIGHT
-else:
-    ANIMS = [('Idle', pose_idle, 120, True), ('Walk', lambda t: gait(t, WALK), round(WALK['cycle'] * FPS), True),
-             ('Run', lambda t: gait(t, RUN), round(RUN['cycle'] * FPS), True),
-             ('Drive', pose_drive, 2, False), ('Jump', pose_jump, 2, False), ('Lie', pose_lie, 2, False)] + FIGHT
+# ('once': a move from the guard and back, baked as a loop; 'one': from one pose to another, its last frame t=1)
+MOVES = [('Guard', pose_guard, 2, False), ('Jab', pose_jab, 12, 'once'), ('Cross', pose_cross, 15, 'once'),
+         ('HitHead', pose_hit_head, 18, 'one'), ('HitBody', pose_hit_body, 21, 'one'),
+         ('FallBack', pose_keys('FallBack'), 30, 'one'), ('GetUp', pose_keys('GetUp'), 48, 'one'),
+         ('Sit', lambda t: pose_sit(t), 120, True), ('SitPhone', lambda t: pose_sit(t, phone=True), 120, True),
+         ('Phone', pose_phone, 120, True), ('Talk', pose_talk, 120, True), ('Look', pose_look, 180, True),
+         ('Lounge', pose_lounge, 120, True), ('Tread', pose_tread, 48, True),
+         ('DriveL', lambda t: pose_drive_turn(t, DRIVE_TURN), 2, False), ('DriveR', lambda t: pose_drive_turn(t, -DRIVE_TURN), 2, False)]
+ANIMS = [('Idle', pose_idle, 120, True), ('Walk', lambda t: gait(t, WALK), round(WALK['cycle'] * FPS), True),
+         ('Run', lambda t: gait(t, RUN), round(RUN['cycle'] * FPS), True), ('Drive', pose_drive, 2, False)] +     ([] if NPC else [('Jump', pose_jump, 2, False)]) + [('Lie', pose_lie, 2, False)] + MOVES
+# (quick runs, for working on poses: ONLY=Sit,GetUp keeps Idle, Walk and Run (the press shapes need them) and those)
+ONLY = [a for a in os.environ.get('ONLY', '').split(',') if a]
+FAST = bool(ONLY)
+if FAST:
+    ANIMS = [a for a in ANIMS if a[0] in ('Idle', 'Walk', 'Run') or a[0] in ONLY]
+
+
+def check_frames(n, loop):
+    step = 4 if n > 90 else (2 if n > 20 else 1)
+    return list(range(0, n + (1 if loop == 'one' else 0), step))
+
+
+def t_of(f, n, loop):
+    if loop == 'one':
+        return f / n
+    return (f % n) / n if loop else 0.0
+
+
 N_WALK, N_RUN = round(WALK['cycle'] * FPS), round(RUN['cycle'] * FPS)
 FOOTWEAR = ('Shoe_', 'ShoeCollar_', 'Laces_', 'Sole_', 'Eyelets_', 'Socks_')
 lie_solve()
+solve_moves()
 arm.animation_data_create()
 ACTIONS = {}
-for name, fn, n, loop in ANIMS:
+
+
+def bake(name, fn, n, loop):
+    CUR[0] = name
+    old = ACTIONS.get(name)
     act = bpy.data.actions.new(name); act.use_fake_user = True
+    if old is not None:
+        old.use_fake_user = False; bpy.data.actions.remove(old); act.name = name
     arm.animation_data.action = act
-    frames = range(n + 1)
-    for f in frames:
+    for f in range(n + 1):
         clear()
-        fn((f % n) / n if loop else 0.0)
+        fn(t_of(f, n, loop))
         hem_bones()
         for pb in PB:
             pb.keyframe_insert('rotation_quaternion', frame=f)
             if pb.name == 'pelvis':
                 pb.keyframe_insert('location', frame=f)
     ACTIONS[name] = act
-    log('action', name, n, 'frames', '(%.2f s)' % (n / FPS))
+    CUR[0] = ''
+    log('action', name, n, 'frames', '(%.2f s)' % (n / FPS), ('a wrist up to %.1f cm off its target' % (ARM_MISS[name] * 100)) if ARM_MISS.get(name, 0) > 0.005 else '',
+        ('arms %.1f cm out' % (ARM_OUT[name] * 100)) if ARM_OUT.get(name) else '')
+
+
+for name, fn, n, loop in ANIMS:
+    bake(name, fn, n, loop)
 arm.animation_data.action = None
 clear()
 for m, v in SAVED:
@@ -1445,13 +2195,122 @@ def check_frame():
         out['body>' + name] = (n, worst)
     for a, b in PAIRS:
         ra = np.array([v.co[:] for v in GARM[a].data.vertices])
-        out[a + '>' + b] = through(S[a][0], S[b][1], THICK[b] + 0.0002 - TOL, outside=True, maxd=0.02,
+        out[a + '>' + b] = through(S[a][0], S[b][1], THICK[b] + 0.0002 - TOL, outside=True, maxd=0.04,
                                    rest=ra if len(ra) == len(S[a][0]) else None, where=WHERE.setdefault(a + '>' + b, []))
     return out
 
 
 for name in PRESS:
     arms_down_key(name)
+
+
+# ------------------------------------------------------------------ the shirt over the jeans where the hips bend
+# Sitting, at the wheel, getting up: a thigh far forward bunches the jeans' waist up in the hip's crease and out
+# through the shirt's front. A shape key per side lifts the shirt out over the bunching, weighted by that thigh's
+# flexion from the pelvis (flex_w: 0 up to FLEX_W0 degrees, 1 from FLEX_W1; city/index.html weights it the same).
+FLEX_W0, FLEX_W1 = 40.0, 85.0
+
+
+def pelvis_flex(s):
+    q = delta(PB['pelvis']).to_3x3().inverted()
+    v = q @ (PB['calf_' + s].head - PB['thigh_' + s].head)
+    return math.degrees(math.atan2(-v.y, -v.z))
+
+
+def flex_w(s):
+    return ss((pelvis_flex(s) - FLEX_W0) / (FLEX_W1 - FLEX_W0))
+
+
+def set_flex():
+    ks = shirt.data.shape_keys.key_blocks if shirt.data.shape_keys else None
+    if ks is None:
+        return
+    for s in 'LR':
+        kb = ks.get('HipFlex_' + s)
+        if kb is not None:
+            kb.value = flex_w(s)
+
+
+def goto(act, f):
+    """An animation's frame, with the press and flex shapes at the weights the game gives them."""
+    arm.animation_data.action = ACTIONS.get(act)
+    scene.frame_set(f); set_arms_down(act); set_flex()
+
+
+def flex_key(s):
+    name = 'HipFlex_' + s
+    samples = []
+    for an, fn, n, loop in ANIMS:
+        for f in check_frames(n, loop):
+            arm.animation_data.action = ACTIONS[an]; scene.frame_set(f)
+            w = flex_w(s)
+            if w > 0.03:
+                samples.append((an, f, w))
+    arm.animation_data.action = None; scene.frame_set(0); clear()
+    SP0 = np.array([v.co[:] for v in shirt.data.vertices])
+    cand = np.where(SP0[:, 2] < ZN(1.16))[0]
+    need = np.zeros((len(SP0), 3)); need_len = np.zeros(len(SP0))
+    if not shirt.data.shape_keys:
+        shirt.shape_key_add(name='Basis', from_mix=False)
+    key = shirt.shape_key_add(name=name, from_mix=False); key.value = 0.0
+    if not samples:
+        log('%s: no frame bends that hip far' % name)
+        return
+    bm = bmesh.new(); bm.from_mesh(shirt.data); bm.verts.ensure_lookup_table()
+    E = np.array([(e.verts[0].index, e.verts[1].index) for e in bm.edges]); bm.free()
+
+    def spread():
+        D = need.copy()
+        for _ in range(SPREAD_IT):
+            S = np.zeros_like(D); cnt = np.zeros(len(D))
+            np.add.at(S, E[:, 0], D[E[:, 1]]); np.add.at(S, E[:, 1], D[E[:, 0]])
+            np.add.at(cnt, E[:, 0], 1); np.add.at(cnt, E[:, 1], 1)
+            D = 0.5 * D + 0.5 * S / np.maximum(cnt, 1)[:, None]
+            L = np.linalg.norm(D, axis=1)
+            short = (need_len > 0) & (L < need_len)
+            D[short] *= (need_len[short] / np.maximum(L[short], 1e-9))[:, None]
+        return D
+    gap = THICK['Jeans'] + 0.0002 + 0.0015
+    extra = {}
+    for rnd in range(8):
+        D = spread()
+        for i, v in enumerate(key.data):
+            v.co = Vector(SP0[i] + D[i])
+        extra = {}
+        for an, f, w in samples:
+            goto(an, f)
+            kw = max(key.value, 0.05)
+            Ps, _ = evaluated(shirt); Pj, pj = evaluated(jeans)
+            bvh = BVHTree.FromPolygons([Vector(p) for p in Pj], pj)
+            for i in cand:
+                co = Vector(Ps[i]); loc, nrm, fi, d = bvh.find_nearest(co, 0.05)
+                if loc is None:
+                    continue
+                sd = (co - loc).dot(nrm)
+                if d > 1e-5 and abs(sd) < 0.95 * d:
+                    continue                                   # beside the jeans' edge, not over them
+                short = gap - sd
+                if short <= 0:
+                    continue
+                rd = np.linalg.solve(skin_rotation(shirt, i), np.array(nrm * (short / kw)))
+                if i not in extra or np.linalg.norm(rd) > np.linalg.norm(extra[i]):
+                    extra[i] = rd
+        arm.animation_data.action = None; scene.frame_set(0); clear(); key.value = 0.0
+        if not extra:
+            break
+        for i, rd in extra.items():
+            need[i] = need[i] + rd; need_len[i] = np.linalg.norm(need[i])
+            if need_len[i] > 0.04:
+                need[i] *= 0.04 / need_len[i]; need_len[i] = 0.04
+        log('%s: round %d, %d shirt points pushed further' % (name, rnd + 1, len(extra)))
+    log('%s: %d frames, %d shirt points pushed, up to %.1f mm%s' % (name, len(samples), (need_len > 0).sum(),
+        need_len.max() * 1000, '' if not extra else ' (STILL SHORT)'))
+    REPORT.setdefault('flex_mm', {})[name] = round(float(need_len.max() * 1000), 1)
+
+
+for s_ in 'LR':
+    flex_key(s_)
+REPORT['flex'] = {'w0_deg': FLEX_W0, 'w1_deg': FLEX_W1}
 
 
 def check_setup_points():
@@ -1480,9 +2339,8 @@ def auto_mask():
     FLAG = set()
     poses = 0
     for name, fn, n, loop in ANIMS:
-        arm.animation_data.action = ACTIONS[name]; set_arms_down(name)
-        for f in range(0, n, 2 if n > 20 else 1):
-            scene.frame_set(f); check_frame(); poses += 1
+        for f in check_frames(n, loop):
+            goto(name, f); check_frame(); poses += 1
     keys = shirt.data.shape_keys.key_blocks
     for t in (0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875):
         pose = {}
@@ -1514,14 +2372,17 @@ def auto_mask():
 auto_mask()                          # (the player too: a guard or a kick bends the arms and the hips further than walking)
 skin_check_setup()
 summary = {}
-for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
-    arm.animation_data.action = ACTIONS.get(name)
-    set_arms_down(name)
-    frames = [0] if name == 'Rest' else list(range(0, n, 2 if n > 20 else 1))
+
+
+def check_anim(name, n, loop):
+    frames = [0] if name == 'Rest' else check_frames(n, loop)
     worst = {}
     for f in frames:
-        scene.frame_set(f)
-        for k, (cnt, w) in check_frame().items():
+        goto(name, f)
+        res = check_frame()
+        if FAST and any(c for c, _ in res.values()):             # (a quick run: which frames)
+            log('      frame %d: %s' % (f, {k: (c, round(w * 1000, 1)) for k, (c, w) in res.items() if c}))
+        for k, (cnt, w) in res.items():
             if cnt:
                 c0, w0 = worst.get(k, (0, 0.0)); worst[k] = (c0 + cnt, max(w0, w))
     summary[name] = {k: dict(points=c, worst_mm=round(w * 1000, 1)) for k, (c, w) in worst.items()}
@@ -1531,6 +2392,45 @@ for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
         if v:
             log('      %s at rest positions %s' % (k, v))
     WHERE.clear()
+
+
+for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
+    if FAST and name not in ONLY + ['Rest']:
+        continue
+    check_anim(name, n, loop)
+
+# ---- arm_fix: a move whose arms go into the torso (a heavy body's belly and sides are further out than the
+# player's) is solved again with its arms further out (the wrists away from the torso's axis, the elbows out, the
+# hands on the thighs further along them), 3.5 cm a round, and checked again
+ARM_FIXABLE = {m[0] for m in MOVES} - {'DriveL', 'DriveR'}
+def arms_in(name):
+    return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
+
+
+def hips_in(name):                                        # (getting up: the shirt's front into the jeans' waist)
+    return name == 'GetUp' and 'TShirt>Jeans' in summary.get(name, {})
+
+
+for rnd in range(6):
+    bad = [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]))]
+    if not bad:
+        break
+    for name, fn, n, loop in bad:
+        if arms_in(name):
+            ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.035
+        if hips_in(name):
+            HIP_EASE[name] = HIP_EASE.get(name, 0.0) + 4.0
+        if name in ('FallBack', 'GetUp'):                     # (their key poses are solved with the arms out too)
+            CUR[0] = name
+            KEYPOSES[name] = fall_keys() if name == 'FallBack' else getup_keys()
+            CUR[0] = ''
+            for m, v in SAVED:                                # (fit turns the modifiers off: on again, for the checks)
+                m.show_viewport = v
+        bake(name, fn, n, loop)
+        arm.animation_data.action = None; clear()
+        check_anim(name, n, loop)
+REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
+REPORT['kneel_hips_eased_deg'] = HIP_EASE
 arm.animation_data.action = None
 scene.frame_set(0)
 set_arms_down('Rest')
@@ -1585,7 +2485,7 @@ def spring_reach():
 
 
 # (the city's people have no springs in the game: their cloth swings as baked in the animations)
-if not NPC:
+if not NPC and not FAST:
     spring_reach()
 
 
@@ -1620,7 +2520,8 @@ def blend_check():
     REPORT['checks']['Walk/Run blends'] = {k: dict(points=c, worst_mm=round(v * 1000, 1)) for k, (c, v) in worst.items()}
 
 
-blend_check()
+if not FAST:
+    blend_check()
 if os.environ.get('PLAYER_DEBUG_BLEND'):                 # (for looking at the checks' findings)
     bpy.ops.wm.save_as_mainfile(filepath=os.environ['PLAYER_DEBUG_BLEND'], copy=True)
 
@@ -1638,11 +2539,11 @@ if PREVIEW:
     cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
     cam.data.lens = 50
     for name, fn, n, loop in ANIMS:
-        arm.animation_data.action = ACTIONS[name]
-        set_arms_down(name)
-        picks = [0] if not loop else [round(n * k / 6) for k in range(6)]
+        if FAST and name not in ONLY:
+            continue
+        picks = [0] if not loop else ([round(n * k / 5) for k in range(6)] if loop == 'one' else [round(n * k / 6) for k in range(6)])
         for i, f in enumerate(picks):
-            sc.frame_set(f)
+            goto(name, f)
             for tag, loc in (('side', (4.2, 0, 1.0)), ('q34', (2.6, -3.3, 1.2))):
                 cam.location = loc
                 cam.rotation_euler = (Vector((0, 0, 0.92)) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
@@ -1969,13 +2870,12 @@ def lod1_check(parts):
     REST_PTS = np.vstack([CO0[vis_idx], np.array([CO0[f].mean(0) for f in vis_faces])])
     TOL = 0.01
     skin_check_setup()
-    plan = [('Rest', [0])] + [(n, list(range(0, nf, max(1, nf // 6))) if loop else [0]) for n, fn, nf, loop in ANIMS]
+    plan = [('Rest', [0])] + [(n, check_frames(nf, loop)[::max(1, len(check_frames(nf, loop)) // 6)]) for n, fn, nf, loop in ANIMS]
     summary = {}
     for name, frames in plan:
-        arm.animation_data.action = ACTIONS.get(name); set_arms_down(name)
         worst = {}
         for f in frames:
-            scene.frame_set(f)
+            goto(name, f)
             for k, (cnt, w) in check_frame().items():
                 if cnt:
                     c0, w0 = worst.get(k, (0, 0.0)); worst[k] = (c0 + cnt, max(w0, w))
@@ -2114,6 +3014,23 @@ def export_npc():
     L1['Hair'] = h1
     lod1_check({'Body': b1, 'TShirt': L1['TShirt'], 'Jeans': L1['Jeans'], 'Socks_L': L1['Socks_L'], 'Socks_R': L1['Socks_R'],
                 'Shoe_L': L1['Shoe_L'], 'Shoe_R': L1['Shoe_R'], 'Hair': h1})
+    # ---- LOD2, the crowd's: far people are drawn instanced, skinned on the GPU from baked bone matrices. The body,
+    # the garments and the hair in one light mesh (about 2,000 triangles, no shape keys), painted below as the
+    # others (each corner's colour, its palette slot in u: 0 shirt, 1 jeans, 2 shoes, 7 its own colour), the body
+    # with its skin texture's colour and the hair with its colour
+    L2 = {}
+    parts2 = [('Body', b1, 650), ('TShirt', L1['TShirt'], 480), ('Jeans', L1['Jeans'], 360), ('Hair', h1, 260)]
+    for s_ in 'LR':
+        parts2 += [('Shoe_' + s_, L1['Shoe_' + s_], 70), ('Sole_' + s_, L1['Sole_' + s_], 24), ('Socks_' + s_, L1['Socks_' + s_], 24)]
+    for n, src, tri in parts2:
+        c = dup(src, 'LOD2_' + n)
+        if c.data.shape_keys:
+            c.shape_key_clear()
+        apply_modifiers(c, {'DECIMATE'})
+        n0 = sum(len(p.vertices) - 2 for p in c.data.polygons)
+        if n0 > tri:
+            decimate_now(c, tri / n0, keep=0.0)
+        limit4(c); L2[n] = c
     # ---- materials and colours
     M = game_materials()
     eyes0 = split_off(body, EYE_MATS + ('MBLab_nails',), 'LOD0_eyes')
@@ -2124,10 +3041,20 @@ def export_npc():
     cloth0 = [bpy.data.objects[n] for n in ('Jeans', 'Socks_L', 'Socks_R')] + \
              [o for o in bpy.data.objects if o.type == 'MESH' and o.name.startswith(('Shoe_', 'ShoeCollar_', 'Laces_', 'Sole_', 'Eyelets_'))]
     cloth1 = [L1[n] for n in ('Jeans', 'Socks_L', 'Socks_R')] + [L1[n + s] for n in ('Shoe_', 'ShoeCollar_', 'Sole_') for s in 'LR']
-    for o in cloth0 + cloth1 + [shirt0, L1['TShirt']] + [t for t in (tie0, tie1) if t is not None]:
+    cloth2 = [L2[n] for n in L2 if n not in ('Body', 'Hair')]
+    for o in cloth0 + cloth1 + cloth2 + [shirt0, L1['TShirt']] + [t for t in (tie0, tie1) if t is not None]:
         apply_modifiers(o, {'DECIMATE'}); drop_modifiers(o, {'SOLIDIFY'})
         paint_cloth(o)
-    for o in cloth0 + cloth1 + [shirt0, L1['TShirt'], eyes0, eyes1, tie0, tie1]:
+    # (LOD2's body: its skin texture's colour at each corner; its hair: the hair's colour; both their own colour)
+    b2 = L2['Body']; drop_modifiers(b2, {'MASK', 'SOLIDIFY'})
+    sk_img = next((n.image for m in b2.data.materials if m and m.node_tree for n in m.node_tree.nodes
+                   if n.type == 'TEX_IMAGE' and n.image and m.name.split('.')[0] == 'MBLab_skin3'), None)
+    uvb = np.zeros((len(b2.data.loops), 2)); b2.data.uv_layers[0].data.foreach_get('uv', uvb.ravel())
+    paint(b2, image_sampler(sk_img)(uvb) if sk_img is not None else np.full((len(b2.data.loops), 3), 0.5),
+          np.full(len(b2.data.loops), PALETTE_N - 1))
+    h2 = L2['Hair']; drop_modifiers(h2, {'SOLIDIFY'})
+    paint(h2, np.tile(np.array(M['hair_color']), (len(h2.data.loops), 1)), np.full(len(h2.data.loops), PALETTE_N - 1))
+    for o in cloth0 + cloth1 + list(L2.values()) + [shirt0, L1['TShirt'], eyes0, eyes1, tie0, tie1]:
         if o is not None:
             set_materials(o, [M['cloth']])
             for a in [a for a in o.data.attributes if not a.name.startswith('.') and a.name not in
@@ -2144,6 +3071,7 @@ def export_npc():
     lod['LOD1_Cloth'] = join(L1['TShirt'], [o for o in cloth1] + [eyes1, tie1])
     set_materials(b1, [M['skin']]); lod['LOD1_Body'] = b1
     set_materials(h1, [M['hair']]); lod['LOD1_Hair'] = h1
+    lod['LOD2_Crowd'] = join(L2['Body'], [L2[n] for n in L2 if n != 'Body'])
     for name, o in lod.items():
         o.name = o.data.name = name
     # nothing else goes out
@@ -2154,11 +3082,9 @@ def export_npc():
     tri = {}
     for name, o in lod.items():
         tri[name] = tris_of(o)
-    calls = {'LOD0': sum(len(o.data.materials) for n, o in lod.items() if n.startswith('LOD0')),
-             'LOD1': sum(len(o.data.materials) for n, o in lod.items() if n.startswith('LOD1'))}
+    calls = {k: sum(len(o.data.materials) for n, o in lod.items() if n.startswith(k)) for k in ('LOD0', 'LOD1', 'LOD2')}
     REPORT['triangles'] = tri
-    REPORT['triangles_total'] = {'LOD0': sum(v for k, v in tri.items() if k.startswith('LOD0')),
-                                 'LOD1': sum(v for k, v in tri.items() if k.startswith('LOD1'))}
+    REPORT['triangles_total'] = {L: sum(v for k, v in tri.items() if k.startswith(L)) for L in ('LOD0', 'LOD1', 'LOD2')}
     REPORT['draw_calls'] = calls
     log('triangles', tri, REPORT['triangles_total'], 'draw calls', calls)
     for o in bpy.data.objects:
@@ -2185,7 +3111,9 @@ def export_npc():
 
 
 # ------------------------------------------------------------------ export
-if NPC:
+if FAST:
+    log('quick run (%s): nothing exported' % ','.join(ONLY))
+elif NPC:
     export_npc()
 else:
     GLTF_COLOR = {'Tee_Cotton': ((0.70, 0.70, 0.68), 0.86, 0.0), 'Denim_Indigo': ((0.02, 0.04, 0.10), 0.82, 0.0),

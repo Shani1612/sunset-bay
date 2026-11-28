@@ -3,7 +3,7 @@
     python3 blender/npc_manifest.py city/assets/npc
 
 writes city/assets/npc/npcs.json: per person (by file name) their sex, height,
-hip height (for the car seat), the metres and seconds of their Walk and Run
+hip height (for the car seat), where to seat them (on a bench, a chair, a lounger), the metres and seconds of their Walk and Run
 cycles (the game times the animations to the walking speed) and hair colour
 (linear RGB). A person whose report has failed checks is left out.
 """
@@ -32,5 +32,6 @@ for rp in sorted(glob.glob(os.path.join(d, '*_report.json'))):
         continue
     n = R['npc']
     out[nid] = {k: n[k] for k in ('sex', 'height', 'hip', 'walk', 'run', 'hair')}
+    out[nid]['seat'] = R.get('seat')               # (where to seat them: on a bench or a chair, on a lounger)
 json.dump(out, open(os.path.join(d, 'npcs.json'), 'w'), indent=1, sort_keys=True)
 print('npcs.json:', len(out), 'people:', ', '.join(sorted(out)))
