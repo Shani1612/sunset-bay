@@ -479,10 +479,11 @@ def uv_pack(objects, size, margin_px=10):
         bpy.ops.object.mode_set(mode='OBJECT')
         A = sum(p.area for p in ob.data.polygons)
         areas.append(max(A, 1e-6))
-    sides = np.sqrt(np.array(areas))
+    # (a huge thing seen only from afar, a ship or a breakwater, gets no more than a small one's share)
+    sides = np.clip(np.sqrt(np.array(areas)), 0.25, 3.5) * np.array([ob.get('texel', 1.0) for ob in objects])
     # fill the atlas: try scales until the shelves fit
     m = margin_px / size
-    lo, hi = 0.01, 5.0
+    lo, hi = 0.0, 5.0; best = None
     for _ in range(40):
         s = (lo + hi) / 2
         x = y = row = 0.0; ok = True; spots = []
@@ -503,6 +504,7 @@ def uv_pack(objects, size, margin_px=10):
         a0, a1 = a.min(0), a.max(0); span = max((a1 - a0).max(), 1e-6)
         a = (a - a0) / span * (w - m * 0.5) + np.array([x, y]) + m * 0.25
         uv.foreach_set('uv', a.ravel())
+    assert best is not None, 'the atlas could not be packed'
     texel = 1.0 / (lo * size)          # metres per texel (on a unit-area-per-side scale)
     return texel
 

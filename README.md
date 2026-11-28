@@ -11,10 +11,13 @@ city by the sea on a sunny day:
 - **The city:** 6 × 5 blocks (about 730 × 390 m) of white Bauhaus buildings (long balconies with rounded ends, ribbon
   windows, shutters, AC units, solar water heaters, shops with Hebrew signs) and white classic buildings, and a
   district of glass towers (four blocks), with more towers on the skyline.
-- **The seafront:** a promenade with palms and benches, a beach with umbrellas, and the sea.
+- **The seafront:** a promenade with palms, benches and beach showers; a beach with striped umbrellas, teak sun
+  loungers, deck chairs and lifeguard towers; in the sea, the swimming area's floats, a rock breakwater, yachts
+  heeling under sail, motor boats, jet skis, kayaks and a cargo ship on the horizon.
 - **The streets:** palms and trees, lamps, crosswalks and traffic lights, and things on the sidewalks: bins, hydrants,
-  benches, café tables and chairs, planters, rental scooters, mail and newspaper boxes, street signs, dumpsters, and
-  road works with barriers and cones. They break, fly or fall over when a car hits them (see below).
+  bollards, benches, café tables and chairs, planters, bottle recycling cages, mailboxes, street signs, guard rails by
+  the crossings, dumpsters, and road works with steel barriers and cones. They break, fly or fall over when a car hits
+  them (see below).
 - **Cars and people:** a hatchback, a sedan and a crossover with Israeli number plates, and people: 320 cars in
   traffic on two lanes each way, 450 parked and 1,200 people (120, 180 and 400 on phones). Traffic stops at red lights
   and signals before it turns, cars park and pull out, pedestrians cross with the lights, and you can walk, take any
@@ -25,8 +28,8 @@ city by the sea on a sunny day:
   the waves run up the sand in foam.
 
 The assets come from `blender/export_city_assets.py` (`city/assets/city.glb` and the textures in `city/assets/tex/`),
-`blender/export_game_assets.py` (`city/assets/actors.glb`), `blender/make_cars.py` (`city/assets/cars.glb`) and
-`blender/make_props.py` (`city/assets/props.glb`). Like the cars and people in the first game, they load
+`blender/export_game_assets.py` (`city/assets/actors.glb`), `blender/make_cars.py` (`city/assets/cars.glb`),
+`blender/make_props.py` (`city/assets/props.glb`) and `blender/make_beach.py` (`city/assets/beach.glb`). Like the cars and people in the first game, they load
 from a web server: to play locally, run `python3 -m http.server` in the repository and open `http://localhost:8000/city/`.
 
 On desktop the cars and people are detailed models made in Blender (`assets/sunset_bay.glb`, built by
@@ -163,31 +166,44 @@ give its mass (1,200, 1,400 and 1,650 kg), its centre of gravity, power and torq
 
 ## Things on the street, and what happens to them (`city/assets/props.glb`)
 
-`blender/make_props.py` builds eleven street things from code, all on one small atlas material (a colour, roughness
-and metalness per part), each standing on the ground at its origin:
+`blender/make_props.py` builds fourteen street things from code with `blender/propkit.py`, each standing on the
+ground at its origin:
 
 ```
-blender -b -P blender/make_props.py -- city/assets/props.glb [--renders DIR]
+python blender/make_props.py -- city/assets/props.glb [--renders DIR] [--size 2048]
 ```
 
 | Thing | Mass | | Thing | Mass |
 |---|---|---|---|---|
-| Traffic cone | 3 kg | | Newspaper box | 30 kg |
-| Café table, chair | 14, 4 kg | | Mailbox (on a post) | 22 kg |
-| Planter (concrete, with shrubs) | 160 kg | | Dumpster (on castors) | 240 kg |
-| Rental scooter | 16 kg | | Road-works barrier | 9 kg |
-| Street sign (two blades) | 12 kg | | Street bin (slatted, with a hood and a liner) | 15 kg |
+| Street bin (green slats, a domed hood, an ash plate) | 15 kg | | Traffic cone (two reflective collars) | 3 kg |
+| Café table (marble top, aluminium foot), chair (woven seat) | 14, 4 kg | | Planter (concrete, a lip, box shrubs) | 160 kg |
+| Bottle recycling cage (the bottles inside) | 45 kg | | Mailbox (a rounded top, the slot under a hood) | 22 kg |
+| Dumpster (1100 l, lid, castors) | 240 kg | | Steel pedestrian barrier (road works) | 14 kg |
+| Street sign (two blades) | 12 kg | | Fire hydrant (flange, bolts, outlets with caps) | 90 kg |
+| Bollard (a reflective band) | 40 kg | | Bench (teak slats, cast-iron frames) | 45 kg |
+| Guard rail by a crossing (2 m) | 30 kg | | | |
+
+**How they're made** (`propkit.py`, shared with the beach):
+- **Shapes:** bevelled boxes, lathed profiles, tubes swept along paths with rounded bends, extruded profiles, lumpy
+  spheres for shrubs and rocks. Their edges are rounded, so they catch the light.
+- **Materials:** procedural node trees. Paint with a fine orange peel, its edges worn lighter where they stick out
+  and dirt in its corners; galvanised steel with its spangle; brushed steel; cast iron; wood with its rings and
+  grain; concrete with pores and aggregate; plastics; rubber; reflective sheeting; soil and leaves.
+- **One texture set for all of them:** each thing's UVs are projected and packed into its own square of a 2048 px
+  atlas (sized by its area, so the texel size is about the same on all of them), and Cycles bakes the materials into
+  it: colour (times the ambient occlusion), roughness, metalness and a normal map. One material, so each thing is one
+  draw call however many are placed.
 
 Each one's extras carry its size, mass and how it goes when hit: it flies, or (a pole) it tips over.
 
 **Where they stand** (`city/index.html`, placed with the city):
 - café tables with a chair either side by some shop fronts, beyond the people's path;
-- mail and newspaper boxes on the line of the lamps;
-- scooters end to end by the crossings, and planters along the curb;
+- mailboxes and recycling cages on the line of the lamps;
+- planters along the curb, and a guard rail along the curb past the bollards on about half the crossings' corners;
 - dumpsters in the parking lane of the side streets;
-- road works on a few streets, with barriers in the parking lane and cones along the lane;
+- road works on a few streets, with steel barriers in the parking lane and cones along the lane;
 - a street sign at a corner of each crossing;
-- more bins (four along each block's side).
+- more bins (four along each block's side), a hydrant on each block's side, bollards by the crossings.
 
 **What happens to them** (the city's lamps, hydrants, bins and benches too):
 - **Taking one off its spot:** each thing stands as an instance of an instanced mesh, with a circle that cars hit.
@@ -216,6 +232,24 @@ Each one's extras carry its size, mass and how it goes when hit: it flies, or (a
 | Dumpster | 30 km/h | 18% | it slides 8.7 m |
 | Planter | 20 km/h | 83% | it stands: the car stops |
 | Planter | 41 km/h | 14% | it goes |
+
+## The beach and the sea (`city/assets/beach.glb`)
+
+`blender/make_beach.py` makes them with `blender/propkit.py`, as the street things (one baked texture set):
+
+```
+python blender/make_beach.py -- city/assets/beach.glb [--renders DIR] [--size 2048]
+```
+
+- **On the sand:** sun loungers (teak slats on a white frame, the back raised 43° about a hinge 0.45 m behind the
+  bed's middle, the bed 0.35 m up: the people's Lounge animation is fitted to these), three striped umbrellas (a
+  wooden pole, eight ribs and their stretchers, panels sagging between the ribs, a scalloped valance), deck chairs
+  with a striped sling by some of them, lifeguard towers (a hut on steel legs, windows on three sides, a ramp, a flag)
+  every 180 m, and showers at the promenade's edge every 60 m.
+- **In the sea:** the swimming area's floats in a line 62 m out, red and white markers further out, a rock
+  breakwater 135 m out (pieces of heaped rocks with gaps), and boats going along the shore: five yachts heeling
+  under sail, three motor boats, two jet skis weaving, three kayaks near the shore and a cargo ship on the horizon.
+  Everything afloat bobs, pitches and rolls; the boats wrap round beyond the beach's ends.
 
 ## Fighting
 
@@ -328,14 +362,51 @@ The dressed character is the player in `city/`. `blender/export_player.py` makes
 the game version: the shoes are lighter, the hidden teeth are removed, the
 textures are 1024 px, and the cloth is single-layer and double-sided.
 
+**The fabric:** `blender/bake_cloth.py` bakes the clothes' Blender materials (the
+T-shirt's knit, ribbed collar, seams and stitched hems; the jeans' twill, double
+stitching, pockets, yoke and wear) into one atlas, the T-shirt on its left half
+and the jeans on its right, by the body's UV layout, which everyone's clothes
+share: a neutral detail map (each person's colours multiply it) and a normal
+map, in `city/assets/tex/cloth_*.jpg`. The people's clothes keep the body's UVs
+for it (their palette slots go in a second UV map).
+
+**The T-shirt's cut:** below the chest only its front hangs from the chest (or
+the bust, or a belly); its sides follow the waist, as a T-shirt's side seams are
+cut in, and its back falls a little from the shoulder blades (it used to hang
+straight down all round, like a tent). The sleeve ends close round the arm.
+
 It adds these animations on the skeleton:
 
-- **Idle:** breathing and a slight weight shift, with the arms hanging straight
-  beside the body.
-- **Walk:** 1.34 m per 0.93 s cycle. The legs are solved with IK, so each
-  standing foot stays planted. The arms stay straight and swing.
-- **Run:** 2.4 m per 0.6 s, with a flight phase. The elbows are bent about
-  90°, the hands in loose fists, and the arms swing from the shoulder.
+- **Idle:** standing at ease: the weight on one leg (its hip out, the other hip a
+  little lower, that knee eased and its foot a little forward), breathing, the
+  weight shifting a little, the head turning slowly, the elbows eased and the
+  hands half closed.
+- **Walk:** about 1.4 m per 1.04 s cycle (113 steps a minute), from the joint
+  angles of human gait as gait labs measure them:
+  - **the hips** ride each moment as high as gives the leg that carries the
+    body its measured knee angle: about 6° as the heel lands, 15° as it takes
+    the weight, 6–12° through the stance. That gives the walk's two bumps a
+    cycle (about 3.5 cm);
+  - **the standing foot** is planted: it lands on its heel with the toes up,
+    rolls flat, lifts its heel and pushes off its toes (the toes bend);
+  - **the swinging leg** follows the measured thigh and knee angles (the knee
+    bends to about 60° to clear the ground), joined to where the foot leaves
+    and lands;
+  - **the pelvis** sways over the standing foot, turns forward with the
+    swinging leg and drops on its side; the trunk turns against it, the head
+    stays steady;
+  - **the arms** swing with the opposite legs, a little behind them, the elbows
+    bending as they come forward (the hand passes in front of the hip), the
+    hands half closed.
+- **Run:** a jog of about 2.3 m per 0.66 s: a flight between the steps, the foot
+  landing under the body on its middle, the knee taking the weight (about 40°),
+  the heel coming up behind (the knee to about 100°), the trunk leaning forward,
+  the elbows bent about 75–80° and the hands in loose fists.
+- **Everyone walks a little differently:** from each person's id, their stride,
+  arm swing, elbows, lean and the turn of their head; a woman's steps are
+  narrower and her pelvis turns and drops more. `GAIT_LAB=<dir>` with `ONLY=Walk`
+  renders the cycles from the side and the front in seconds, with the knees,
+  the hips' height and any shortfall of the legs' reach (none) frame by frame.
 - **Drive:** sitting, with hands on the wheel.
 - **Jump.**
 - **Lie:** knocked down (as the city's people, below).
@@ -520,6 +591,9 @@ delay the start.
 - **Motion:** like the player, Idle, Walk and Run are blended by speed and timed
   to it, with the `ArmsDown` and `HipFlex` shapes. The walk's phase carries over
   between the model and the crowd, so the feet don't jump when a person changes.
+  Each walks near their own body's natural pace (its walk cycle's speed, give or
+  take 10%), so the steps play at their own cadence, and the pace drifts a few
+  percent as they go; they turn gently.
 - **Walking:** round the blocks, along the outer sidewalks and the water's edge,
   across with the lights. Each steps aside for the people ahead (both to their
   right when head on), slowing when it's tight, within the sidewalk's free strip,
