@@ -3020,9 +3020,12 @@ function frameRate(now,dtMs,workMs){
 const FARCAR={1:{},2:{}};let FORCE_FAR=0;   // (a test hook: every far car at one level)
 function farCarSets(){
   const n=ALLCARS.length+16;
+  // (the paint as the near cars': on computers with its clear coat, which shows the sky on it, or a dark colour looks black)
+  const farPaint=()=>MOBILE?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0.4}):
+    new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06});
   for(const L of [1,2])for(const k of CAR_KINDS){const T=CARS[k][L===1?'lod1':'lod2']||CARS[k].lod1;
     FARCAR[L][k]=[true,false].map(sh=>T.parts.filter(q=>q.name!=='Plate').map(q=>{
-      const paint=q.name==='Paint',mat=paint?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.34,metalness:0.45}):q.mat;
+      const paint=q.name==='Paint',mat=paint?farPaint():q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
       if(paint)im.setColorAt(0,new THREE.Color());
       scene.add(im);return {im,paint};}));}
@@ -3157,7 +3160,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
-  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
+  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);}};
 
 })();
