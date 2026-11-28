@@ -855,6 +855,7 @@ ARM_MISS = {}                        # (per animation: the farthest a wrist was 
 ARM_OUT = {}                         # (arm_fix: per animation, how far out this body's arms go to clear its torso, m)
 HIP_EASE = {}                        # (arm_fix: per animation, degrees the kneeling pelvis tilts back further)
 HEEL_UP = {}                         # (arm_fix: per punch, degrees the rear heel comes up as the weight goes forward)
+LEGS_OUT = {}                        # (arm_fix: getting up, 0..1, the legs out straighter while sitting on the hands)
 CUR = ['']
 
 
@@ -1369,7 +1370,7 @@ def up_knees(drop):
     for s in 'LR':
         H = PB['thigh_' + s].head.copy()
         dz = (PB['thigh_' + s].head.z + 0.0) - ANK0[s].z
-        dy = math.sqrt(max((L1[s] + L2[s] * 0.97) ** 2 - dz * dz, 0.0)) * 0.86
+        dy = math.sqrt(max((L1[s] + L2[s] * 0.97) ** 2 - dz * dz, 0.0)) * lerp(0.86, 0.95, LEGS_OUT.get(CUR[0], 0.0))
         leg_ankle(s, Vector((SX[s] * 0.13 * XH, H.y - dy, ANK0[s].z)), 0.0, dev=2.0)   # (the feet as wide as standing)
     for s in 'LR':
         J = PB['upperarm_' + s].head.copy()
@@ -1419,9 +1420,10 @@ def up_sit(drop, back, tuck):
     rot('pelvis', X, -back)
     for s in 'LR':
         H = PB['thigh_' + s].head.copy()
-        reach = lerp(0.85, 0.5, tuck) * (L1[s] + L2[s])
+        lo = LEGS_OUT.get(CUR[0], 0.0)                    # (arm_fix: the legs out straighter, the toes up, as falling)
+        reach = lerp(lerp(0.85, 0.92, lo), 0.5, tuck) * (L1[s] + L2[s])
         flat = Vector((SX[s] * 0.13 * XH, H.y - reach, ANK0[s].z))
-        leg_ankle(s, flat, -20 * tuck, dev=2.0)
+        leg_ankle(s, flat, lerp(-20 * tuck, -80.0, lo), dev=lerp(2.0, 4.0, lo))
     for s in 'LR':
         J = PB['upperarm_' + s].head.copy()
         arm_ik(s, Vector((J.x + SX[s] * 0.16, J.y + 0.24, 0.06)), Vector((SX[s] * 1.0, 0.2, 0.0)))
@@ -2471,6 +2473,10 @@ def hips_in(name):                                        # (getting up: the shi
     return name == 'GetUp' and 'TShirt>Jeans' in summary.get(name, {})
 
 
+def legs_in(name):                                        # (getting up: the jeans' hems onto the shoes, the knees bent)
+    return name == 'GetUp' and any(k.startswith('Jeans>Shoe') or k.startswith('Jeans>Socks') for k in summary.get(name, {}))
+
+
 def heel_in(name):                                        # (a punch: the jeans' hem on the rear shoe's tongue)
     return name in ('Jab', 'Cross') and any(k.startswith('Jeans>Shoe') or k.startswith('Jeans>Socks') for k in summary.get(name, {}))
 
@@ -2483,6 +2489,8 @@ def fix_round(bad, coarse):
             HIP_EASE[name] = HIP_EASE.get(name, 0.0) + 4.0
         if heel_in(name):
             HEEL_UP[name] = HEEL_UP.get(name, 0.0) + 6.0
+        if legs_in(name):
+            LEGS_OUT[name] = min(1.0, LEGS_OUT.get(name, 0.0) + 0.5)
         if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
             refit_hands(name)
             for m, v in SAVED:
@@ -2501,7 +2509,7 @@ def fix_round(bad, coarse):
 
 
 def still_bad():
-    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]) or heel_in(a[0]))]
+    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]) or heel_in(a[0]) or legs_in(a[0]))]
 
 
 FIXED = set()
@@ -2510,7 +2518,7 @@ for rnd in range(8):                                      # (rounds checked on e
         break
     fix_round(still_bad(), True)
 for name, fn, n, loop in ANIMS:                           # (...then every move solved again checked in full)
-    if name in FIXED and not (arms_in(name) or hips_in(name) or heel_in(name)):
+    if name in FIXED and not (arms_in(name) or hips_in(name) or heel_in(name) or legs_in(name)):
         mask_more([name]); check_anim(name, n, loop)
 for rnd in range(2):
     if not still_bad():
@@ -2519,6 +2527,7 @@ for rnd in range(2):
 REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
 REPORT['rear_heel_up_deg'] = HEEL_UP
+REPORT['getup_legs_out'] = LEGS_OUT
 arm.animation_data.action = None
 scene.frame_set(0)
 set_arms_down('Rest')
