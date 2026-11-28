@@ -1133,6 +1133,8 @@ def hand_on_thigh(s, k, key='sit', on=None, dx=0.0, pole=None):
     along the thigh (laid flat on it by hand_fit: its pitch, roll and the wrist's height measured against the
     jeans)."""
     on = on or s
+    if key + '|' + CUR[0] in HAND_LAY:                    # (measured again for this move, where arm_fix put the hands)
+        key = key + '|' + CUR[0]
     H, K = PB['thigh_' + on].head.copy(), PB['calf_' + on].head.copy()
     pitch, roll = HAND_LAY.get(key, (0.0, 0.0))
     out = ARM_OUT.get(CUR[0], 0.0); k = min(0.85, k + out * 3.0)
@@ -1442,13 +1444,21 @@ def up_crouch(drop):
 HAND_LIFT = {}
 
 
+def cloth_bvh():
+    """The jeans and the shirt, posed, as one surface (a resting hand stays outside both: on a heavy body the
+    shirt hangs over the thighs)."""
+    Pj, pj = evaluated(jeans); Ps, ps = evaluated(shirt)
+    n = len(Pj)
+    return BVHTree.FromPolygons([Vector(p) for p in Pj] + [Vector(p) for p in Ps], list(pj) + [tuple(i + n for i in f) for f in ps])
+
+
 def hand_gap(key, fn, lift):
-    """How far the hands' skin is short of 4 mm above the jeans (m; < 0: clear of them), with the wrists
-    asked lift above the thigh's top."""
+    """How far the hands' skin is short of 4 mm above the jeans and the shirt (m; < 0: clear of them), with the
+    wrists asked lift above the thigh's top."""
     HAND_LIFT[key] = lift
     clear(); fn(); hem_bones()
-    Pb, _ = evaluated(body); Pj, pj = evaluated(jeans)
-    bvh = BVHTree.FromPolygons([Vector(p) for p in Pj], pj)
+    Pb, _ = evaluated(body)
+    bvh = cloth_bvh()
     sel = REGIONS.get(body.name, {}).get('hands')
     worst = -1.0
     if sel is None or len(sel) != len(Pb):
@@ -1497,8 +1507,8 @@ def hand_lift(key, fn, it=4):
     HAND_LIFT[key] = HAND_LIFT.get(key, 0.0) if key in HAND_LAY else 0.0
     for _ in range(it):
         clear(); fn(); hem_bones()
-        Pb, _ = evaluated(body); Pj, pj = evaluated(jeans)
-        bvh = BVHTree.FromPolygons([Vector(p) for p in Pj], pj)
+        Pb, _ = evaluated(body)
+        bvh = cloth_bvh()
         sel = REGIONS.get(body.name, {}).get('hands')
         worst = 0.0
         if sel is not None and len(sel) == len(Pb):
@@ -2447,6 +2457,15 @@ for rnd in range(6):
             ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.035
         if hips_in(name):
             HIP_EASE[name] = HIP_EASE.get(name, 0.0) + 4.0
+        if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
+            CUR[0] = name
+            if name == 'GetUp':
+                hand_fit('kneel|GetUp', lambda: up_kneel(0.0))
+            else:
+                hand_fit('sit|' + name, lambda: pose_sit(0.0, phone=(name == 'SitPhone')))
+            CUR[0] = ''
+            for m, v in SAVED:
+                m.show_viewport = v
         if name in ('FallBack', 'GetUp'):                     # (their key poses are solved with the arms out too)
             CUR[0] = name
             KEYPOSES[name] = fall_keys() if name == 'FallBack' else getup_keys()
