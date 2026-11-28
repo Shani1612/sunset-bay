@@ -1,356 +1,392 @@
-"""Street furniture for the city: things on the sidewalks that cars knock over and people kick.
+"""The things on the sidewalks, for the game: made here with blender/propkit.py (shapes, materials, one baked
+texture set for all of them), exported to city/assets/props.glb.
 
-    blender -b -P blender/make_props.py -- city/assets/props.glb [--renders DIR]
+    python blender/make_props.py -- city/assets/props.glb [--renders DIR] [--size 2048]
 
-  StreetBin  a municipal litter bin (green steel slats, a hood)   0.95 m, 15 kg
-  Cone       a traffic cone (orange, two reflective bands)        0.50 m, 3 kg
-  CafeTable  a round bistro table (cast-iron foot, marble top)    0.74 m, 14 kg
-  CafeChair  a bistro chair (steel frame, rattan seat and back)   0.86 m, 4 kg
-  Planter    a concrete planter with a shrub                      0.95 m, 160 kg
-  Scooter    a parked electric scooter on its stand               1.15 m, 16 kg
-  NewsBox    a newspaper box (blue, a window)                     1.05 m, 30 kg
-  MailBox    a red post box on its pole                           1.35 m, 22 kg
-  Dumpster   a green waste container on wheels                    1.30 m, 240 kg
-  Barrier    a red and white plastic road barrier                 1.00 m, 9 kg
-  SignPost   a street name sign on its pole (blue, white)         2.80 m, 12 kg
+  StreetBin  a municipal litter bin: green steel slats round a liner, a domed hood with its slot, an ash plate   0.95 m
+  Cone       a traffic cone: a rubber base, two reflective collars                                                0.50 m
+  CafeTable  a bistro table: a marble top in an aluminium band, a cast foot with four toes                        0.74 m
+  CafeChair  a bistro chair: an aluminium frame, a woven seat (0.45 m) and back                                    0.86 m
+  Planter    a concrete planter with a lip, soil and box shrubs                                                    0.95 m
+  Recycle    a bottle recycling cage: a green frame, wire sides, the bottles inside                                1.25 m
+  MailBox    a red post box on its pole: a rounded top, the slot under a hood, a door                              1.35 m
+  Dumpster   a 1100 l wheeled container: tapered body, lid, handles, four castors                                  1.30 m
+  Barrier    a steel pedestrian barrier (road works): a galvanised frame, bars, flat feet, a red and white plate   1.10 m
+  SignPost   a street sign: a galvanised pole, two blue blades (the game writes the names on them)                  2.80 m
+  Hydrant    a fire hydrant: flange and bolts, barrel, bonnet and nut, two outlets with caps                       0.78 m
+  Bollard    a steel bollard: a domed top, a reflective band                                                       0.90 m
+  Bench      a park bench: hardwood slats on cast-iron frames with armrests (seat at 0.46 m)                       0.86 m
+  Railing    a pedestrian guard rail by a crossing: posts, rails and bars                                          1.00 m
 
-Each model sits on the ground at its origin (x right, y up, z forward in the game's axes after export) and
-uses one material: a colour atlas (8 x 4 cells of 8 x 8 texels, each face's texture coordinates at its cell's
-centre), so each kind is one draw call however many are placed. Its node's extras tell the game how it moves
-when hit: its collision radius and height, its mass, and how it goes (fly: it tumbles free; tip: it falls over
-about its foot, as a pole does).
+Each stands on the ground at its origin (the game's axes: x right, y up, z forward). Its node's extras tell the
+game how it moves when hit: its collision radius and height, its mass, how it goes (fly: it tumbles free; tip: it
+falls over about its foot, as a pole does; break: the hydrant).
 """
-import bpy, bmesh, math, os, sys, json
-import numpy as np
-from mathutils import Vector, Matrix
+import bpy, sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import propkit as K
+from propkit import Build, RX, RY, RZ
+from mathutils import Vector
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = os.path.abspath(A[0] if A else 'city/assets/props.glb')
+OUT = os.path.abspath(A[0] if A and not A[0].startswith('--') else 'city/assets/props.glb')
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
-
-# the atlas: name -> (colour, roughness, metalness)
-CELLS = [('Orange', '#f05a14', 0.55, 0.0), ('Reflect', '#e9ecef', 0.25, 0.3), ('Black', '#18191b', 0.7, 0.0),
-         ('Iron', '#2b2d30', 0.45, 0.8), ('Marble', '#e8e4dc', 0.25, 0.0), ('Steel', '#a9aeb4', 0.3, 0.9),
-         ('Rattan', '#b88a52', 0.8, 0.0), ('Concrete', '#b9b4aa', 0.9, 0.0), ('Leaf', '#3f6e2f', 0.8, 0.0),
-         ('LeafLight', '#5a8a3a', 0.8, 0.0), ('Soil', '#4a3a2c', 0.95, 0.0), ('Deck', '#26282b', 0.6, 0.2),
-         ('Teal', '#1f9aa5', 0.4, 0.2), ('Rubber', '#141415', 0.9, 0.0), ('Blue', '#1f4fa8', 0.4, 0.3),
-         ('Glass', '#5a6a72', 0.05, 0.3), ('Red', '#c3241d', 0.4, 0.2), ('White', '#f1f1ee', 0.5, 0.0),
-         ('Green', '#2e6b3a', 0.55, 0.3), ('SignBlue', '#1d4b8f', 0.4, 0.1), ('Yellow', '#e6b822', 0.5, 0.1),
-         ('Paper', '#dcd8cc', 0.9, 0.0), ('BinGreen', '#2c5a3c', 0.42, 0.45), ('Liner', '#0f1011', 0.6, 0.0)]
-CELL = {n: i for i, (n, *_r) in enumerate(CELLS)}
+SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
 
 
-def srgb(h):
-    h = h.lstrip('#')
-    return [int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]
-
-
-def cell_uv(name):
-    i = CELL[name]
-    return (((i % 8) + 0.5) / 8, ((i // 8) + 0.5) / 4)
-
-
-class Build:
-    """A mesh being made: parts added with a material (an atlas cell) each."""
-    def __init__(self):
-        self.bm = bmesh.new()
-        self.uv = self.bm.loops.layers.uv.new('UVMap')
-
-    def _paint(self, faces, cell):
-        uv = cell_uv(cell)
-        for f in faces:
-            f.smooth = True
-            for l in f.loops:
-                l[self.uv].uv = uv
-
-    def cyl(self, r1, r2, h, cell, at=(0, 0, 0), segs=20, rot=None, caps=True):
-        """A (truncated) cone along z from at, of height h, radii r1 (bottom), r2 (top)."""
-        ret = bmesh.ops.create_cone(self.bm, cap_ends=caps, cap_tris=False, segments=segs, radius1=r1, radius2=r2, depth=h)
-        vs = ret['verts']
-        bmesh.ops.translate(self.bm, verts=vs, vec=(0, 0, h / 2))
-        if rot is not None:
-            bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=rot)
-        bmesh.ops.translate(self.bm, verts=vs, vec=at)
-        self._paint({f for v in vs for f in v.link_faces}, cell)
-        return vs
-
-    def box(self, size, cell, at=(0, 0, 0), bevel=0.0, rot=None):
-        """A box of size (x, y, z) with its bottom centre at `at` (edges rounded by bevel)."""
-        before = set(self.bm.faces)
-        ret = bmesh.ops.create_cube(self.bm, size=1.0)
-        vs = ret['verts']
-        bmesh.ops.scale(self.bm, verts=vs, vec=size)
-        bmesh.ops.translate(self.bm, verts=vs, vec=(0, 0, size[2] / 2))
-        faces = {f for v in vs for f in v.link_faces}
-        if bevel:
-            edges = list({e for f in faces for e in f.edges})
-            bmesh.ops.bevel(self.bm, geom=edges + vs, offset=bevel, segments=2, affect='EDGES', profile=0.5)
-            faces = {f for f in self.bm.faces if f not in before}       # (the bevel remakes the box's own faces too)
-            vs = list({v for f in faces for v in f.verts})
-        if rot is not None:
-            bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=rot)
-        bmesh.ops.translate(self.bm, verts=vs, vec=at)
-        self._paint({f for f in faces if f.is_valid}, cell)
-        return vs
-
-    def ball(self, r, cell, at, sub=2, squash=1.0):
-        ret = bmesh.ops.create_icosphere(self.bm, subdivisions=sub, radius=r)
-        vs = ret['verts']
-        bmesh.ops.scale(self.bm, verts=vs, vec=(1, 1, squash))
-        bmesh.ops.translate(self.bm, verts=vs, vec=at)
-        self._paint({f for v in vs for f in v.link_faces}, cell)
-        return vs
-
-    def ring(self, R, r, cell, at, axis='x', segs=24, tsegs=8):
-        """A torus (a wheel's tyre, a hoop): radius R, tube r, its axis along x, y or z."""
-        ret = bmesh.ops.create_circle(self.bm, cap_ends=False, segments=segs, radius=R)
-        rows = []
-        for i in range(segs):
-            a = 2 * math.pi * i / segs
-            rows.append([self.bm.verts.new((0, (R + r * math.cos(2 * math.pi * j / tsegs)) * math.cos(a),
-                                            (R + r * math.cos(2 * math.pi * j / tsegs)) * math.sin(a) + 0)) for j in range(tsegs)])
-        bmesh.ops.delete(self.bm, geom=ret['verts'], context='VERTS')
-        faces = []
-        for i in range(segs):
-            a_, b_ = rows[i], rows[(i + 1) % segs]
-            for j in range(tsegs):
-                faces.append(self.bm.faces.new((a_[j], b_[j], b_[(j + 1) % tsegs], a_[(j + 1) % tsegs])))
-        vs = [v for row in rows for v in row]
-        # the tube's offset along the axle
-        for i in range(segs):
-            for j in range(tsegs):
-                rows[i][j].co.x += r * math.sin(2 * math.pi * j / tsegs)
-        if axis == 'y':
-            bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Z'))
-        elif axis == 'z':
-            bmesh.ops.rotate(self.bm, verts=vs, cent=(0, 0, 0), matrix=Matrix.Rotation(math.pi / 2, 3, 'Y'))
-        bmesh.ops.translate(self.bm, verts=vs, vec=at)
-        bmesh.ops.recalc_face_normals(self.bm, faces=faces)
-        self._paint(faces, cell)
-
-    def done(self, name, mat):
-        bmesh.ops.recalc_face_normals(self.bm, faces=self.bm.faces)
-        me = bpy.data.meshes.new(name); self.bm.to_mesh(me); self.bm.free()
-        me.materials.append(mat)
-        ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
-        return ob
-
-
-def RX(d):
-    return Matrix.Rotation(math.radians(d), 3, 'X')
-
-
-def RY(d):
-    return Matrix.Rotation(math.radians(d), 3, 'Y')
-
-
-def RZ(d):
-    return Matrix.Rotation(math.radians(d), 3, 'Z')
-
-
-# ---------------------------------------------------------------- the props (Blender: x right, y back-to-front is -y, z up)
-def cone():
-    b = Build()
-    b.box((0.38, 0.38, 0.035), 'Black', bevel=0.01)
-    b.cyl(0.14, 0.11, 0.12, 'Orange', at=(0, 0, 0.035), caps=False)
-    b.cyl(0.11, 0.094, 0.06, 'Reflect', at=(0, 0, 0.155), caps=False)
-    b.cyl(0.094, 0.075, 0.09, 'Orange', at=(0, 0, 0.215), caps=False)
-    b.cyl(0.075, 0.062, 0.05, 'Reflect', at=(0, 0, 0.305), caps=False)
-    b.cyl(0.062, 0.03, 0.145, 'Orange', at=(0, 0, 0.355))
-    return b, dict(r=0.19, h=0.5, mass=3, how='fly')
-
-
-def cafe_table():
-    b = Build()
-    b.cyl(0.24, 0.2, 0.03, 'Iron', at=(0, 0, 0), segs=24)
-    b.cyl(0.05, 0.035, 0.12, 'Iron', at=(0, 0, 0.03))
-    b.cyl(0.028, 0.028, 0.52, 'Iron', at=(0, 0, 0.15), segs=12)
-    b.cyl(0.11, 0.06, 0.04, 'Iron', at=(0, 0, 0.66))
-    b.cyl(0.32, 0.32, 0.035, 'Marble', at=(0, 0, 0.705), segs=32)
-    return b, dict(r=0.33, h=0.74, mass=14, how='fly')
-
-
-def cafe_chair():
-    b = Build()
-    for x in (-0.19, 0.19):
-        for y in (-0.19, 0.19):
-            b.cyl(0.012, 0.012, 0.415, 'Steel', at=(x, y, 0), segs=8, rot=RY(math.copysign(4, x)) @ RX(math.copysign(-4, y)))
-    b.cyl(0.215, 0.215, 0.035, 'Rattan', at=(0, 0, 0.415), segs=24)            # (the seat's top at 0.45 m, as a bench's)
-    b.cyl(0.222, 0.222, 0.015, 'Steel', at=(0, 0, 0.41), segs=24, caps=False)
-    for x in (-0.17, 0.17):                                     # the back's posts and its rattan
-        b.cyl(0.011, 0.011, 0.42, 'Steel', at=(x, 0.19, 0.425), segs=8, rot=RX(-8))
-    b.box((0.36, 0.025, 0.2), 'Rattan', at=(0, 0.215, 0.605), bevel=0.008, rot=RX(-8))
-    return b, dict(r=0.25, h=0.83, mass=4, how='fly', seat=0.45)
-
-
-def planter():
-    b = Build()
-    b.box((1.0, 0.5, 0.5), 'Concrete', bevel=0.03)
-    b.box((0.9, 0.4, 0.04), 'Soil', at=(0, 0, 0.47))
-    for i, (x, y, r) in enumerate(((-0.28, 0.0, 0.26), (0.0, 0.03, 0.3), (0.3, -0.02, 0.25), (-0.1, -0.08, 0.2), (0.15, 0.1, 0.2))):
-        b.ball(r, 'Leaf' if i % 2 else 'LeafLight', at=(x, y, 0.62 + r * 0.45), sub=2, squash=0.85)
-    return b, dict(r=0.55, h=0.95, mass=160, how='fly')
-
-
-def scooter():
-    b = Build()
-    b.box((0.16, 0.86, 0.05), 'Deck', at=(0, 0.02, 0.09), bevel=0.015)
-    for y in (-0.42, 0.44):                                     # the wheels (front at -y, the stem over it)
-        b.ring(0.095, 0.022, 'Rubber', at=(0, y, 0.118), axis='y', segs=20, tsegs=6)
-        b.cyl(0.06, 0.06, 0.03, 'Steel', at=(-0.015, y, 0.118), rot=RY(90), segs=12)
-    b.cyl(0.02, 0.02, 1.0, 'Teal', at=(0, -0.42, 0.118), rot=RX(-10), segs=10)
-    b.cyl(0.014, 0.014, 0.5, 'Black', at=(-0.25, -0.59, 1.08), rot=RY(90), segs=8)
-    b.box((0.05, 0.14, 0.04), 'Teal', at=(0, 0.47, 0.15), bevel=0.01)           # the rear mudguard
-    b.cyl(0.008, 0.008, 0.14, 'Steel', at=(0.06, 0.1, 0.012), rot=RY(-25), segs=6)  # the stand
-    return b, dict(r=0.42, h=1.15, mass=16, how='fly', lean=-8)
-
-
-def news_box():
-    b = Build()
-    b.box((0.5, 0.42, 0.06), 'Iron', bevel=0.01)
-    for x in (-0.18, 0.18):
-        b.cyl(0.02, 0.02, 0.32, 'Iron', at=(x, 0, 0.06), segs=8)
-    b.box((0.52, 0.44, 0.62), 'Blue', at=(0, 0, 0.38), bevel=0.03)
-    b.box((0.38, 0.02, 0.24), 'Glass', at=(0, -0.222, 0.66), bevel=0.005)
-    b.box((0.34, 0.01, 0.18), 'Paper', at=(0, -0.21, 0.69))
-    b.box((0.08, 0.04, 0.03), 'Steel', at=(0, -0.235, 0.6), bevel=0.008)
-    return b, dict(r=0.3, h=1.0, mass=30, how='fly')
-
-
-def mail_box():
-    b = Build()
-    b.cyl(0.04, 0.04, 0.85, 'Iron', segs=12)
-    b.box((0.44, 0.32, 0.5), 'Red', at=(0, 0, 0.82), bevel=0.05)
-    b.box((0.26, 0.02, 0.035), 'Black', at=(0, -0.165, 1.16), bevel=0.008)
-    b.box((0.2, 0.012, 0.12), 'White', at=(0, -0.166, 0.98), bevel=0.004)
-    return b, dict(r=0.25, h=1.32, mass=22, how='tip')
-
-
-def dumpster():
-    b = Build()
-    b.box((1.7, 1.0, 1.0), 'Green', at=(0, 0, 0.14), bevel=0.03)
-    b.box((1.78, 1.08, 0.09), 'Green', at=(0, 0, 1.12), bevel=0.02, rot=None)     # the lid
-    b.box((1.8, 0.06, 0.08), 'Iron', at=(0, -0.53, 0.95), bevel=0.01)
-    for x in (-0.7, 0.7):
-        for y in (-0.38, 0.38):
-            b.cyl(0.07, 0.07, 0.05, 'Rubber', at=(x - 0.025, y, 0.07), rot=RY(90), segs=12)
-            b.box((0.06, 0.06, 0.08), 'Iron', at=(x, y, 0.1))
-    b.box((0.5, 0.01, 0.16), 'White', at=(0, -0.505, 0.55))
-    return b, dict(r=0.95, h=1.3, mass=240, how='fly', box=(0.9, 0.55))
-
-
-def barrier():
-    b = Build()
-    for x in (-0.55, 0.55):
-        b.box((0.08, 0.5, 0.04), 'Black', at=(x, 0, 0), bevel=0.01)
-        b.box((0.06, 0.06, 0.95), 'White', at=(x, 0, 0.04), bevel=0.01)
-    for z, c in ((0.82, 'Red'), (0.56, 'White')):
-        b.box((1.3, 0.04, 0.16), c, at=(0, 0, z), bevel=0.01)
-    for x in (-0.33, 0.0, 0.33):
-        b.box((0.16, 0.042, 0.16), 'White' if x else 'Red', at=(x, 0, 0.82))
-    return b, dict(r=0.6, h=1.0, mass=9, how='fly', box=(0.68, 0.25))
-
-
-def sign_post():
-    b = Build()
-    b.cyl(0.035, 0.035, 2.8, 'Steel', segs=12)
-    for z, rotz in ((2.45, 0), (2.2, 90)):
-        b.box((0.7, 0.025, 0.2), 'SignBlue', at=(0.38 if not rotz else 0, 0 if not rotz else 0.38, z), bevel=0.01,
-              rot=RZ(rotz))
-        b.box((0.62, 0.028, 0.035), 'White', at=(0.38 if not rotz else 0, 0 if not rotz else 0.38, z + 0.08), rot=RZ(rotz))
-    return b, dict(r=0.15, h=2.8, mass=12, how='tip')
+def ring_pts(r, z, n=24, cx=0.0, cy=0.0):
+    return [(cx + r * math.cos(2 * math.pi * i / n), cy + r * math.sin(2 * math.pi * i / n), z) for i in range(n)]
 
 
 def street_bin():
-    """A municipal litter bin: a drum of green steel slats on a stem, the black liner inside, a domed hood with
-    a slot in front, a plate with the city's number."""
-    b = Build()
-    b.cyl(0.14, 0.14, 0.03, 'Iron', segs=16)                                  # the foot plate
-    b.cyl(0.06, 0.06, 0.12, 'Iron', at=(0, 0, 0.03), segs=10, caps=False)     # the stem
-    b.cyl(0.215, 0.23, 0.025, 'BinGreen', at=(0, 0, 0.15), segs=20)          # the drum's floor
-    b.cyl(0.205, 0.205, 0.6, 'Liner', at=(0, 0, 0.17), segs=16, caps=False)   # the liner, behind the slats
-    n = 18
-    for k in range(n):                                                        # the slats
+    b = Build('StreetBin')
+    b.cyl(0.15, 0.14, 0.022, 'iron', segs=24, bevel=0.006)                          # the foot plate
+    for i in range(6):                                                               # its bolts
+        a = 2 * math.pi * i / 6
+        b.cyl(0.011, 0.011, 0.012, 'steel', at=(0.115 * math.cos(a), 0.115 * math.sin(a), 0.02), segs=6)
+    b.cyl(0.055, 0.05, 0.14, 'paint_dkgreen', at=(0, 0, 0.02), segs=16, caps=False)  # the stem
+    b.cyl(0.222, 0.225, 0.02, 'paint_green', at=(0, 0, 0.158), segs=32, bevel=0.006)  # the drum's floor
+    b.cyl(0.204, 0.204, 0.6, 'plastic_black', at=(0, 0, 0.175), segs=24, caps=False)  # the liner behind the slats
+    n = 22
+    for k in range(n):                                                               # the slats
         a = 2 * math.pi * (k + 0.5) / n
-        b.box((0.05, 0.012, 0.6), 'BinGreen', at=(0.222 * math.cos(a), 0.222 * math.sin(a), 0.17), rot=RZ(math.degrees(a) + 90))
-    for z in (0.2, 0.74):                                                     # the hoops
-        b.ring(0.231, 0.011, 'BinGreen', at=(0, 0, z), axis='z', segs=24, tsegs=4)
-    b.cyl(0.236, 0.236, 0.04, 'BinGreen', at=(0, 0, 0.765), segs=24)          # the hood's rim
-    b.ball(0.236, 'BinGreen', at=(0, 0, 0.805), sub=2, squash=0.62)           # the hood (its lower half inside the drum)
-    b.box((0.2, 0.06, 0.075), 'Liner', at=(0, -0.205, 0.815), bevel=0.012, rot=RX(-18))   # the slot
-    b.box((0.11, 0.006, 0.07), 'White', at=(0, -0.235, 0.42), bevel=0.002)    # the plate
-    return b, dict(r=0.26, h=0.95, mass=15, how='fly')
+        b.box((0.046, 0.013, 0.585), 'paint_green', at=(0.22 * math.cos(a), 0.22 * math.sin(a), 0.172), bevel=0.004,
+              rot=RZ(math.degrees(a) + 90))
+    for z in (0.21, 0.72):                                                           # the hoops
+        b.tube(ring_pts(0.232, z, 32), 0.011, 'paint_green', segs=8, closed=True, bend=0.0)
+    b.cyl(0.236, 0.236, 0.035, 'paint_green', at=(0, 0, 0.752), segs=40, bevel=0.008)  # the hood's rim
+    # the hood: a low dome, its slot in front
+    prof = [(0.238, 0.787), (0.232, 0.80), (0.215, 0.83), (0.18, 0.865), (0.12, 0.89), (0.06, 0.9), (0.0, 0.902)]
+    b.lathe(prof, 'paint_green', segs=40)
+    b.box((0.22, 0.07, 0.075), 'plastic_black', at=(0, -0.2, 0.778), bevel=0.02, rot=RX(-14))
+    b.box((0.24, 0.02, 0.012), 'paint_green', at=(0, -0.235, 0.852), bevel=0.004, rot=RX(-14))   # (the slot's brow)
+    b.cyl(0.075, 0.07, 0.012, 'steel', at=(0, 0.02, 0.9), segs=24, bevel=0.003)       # the ash plate
+    b.box((0.11, 0.005, 0.07), 'paint_white', at=(0, -0.236, 0.42), bevel=0.002)      # the plate with its number
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.26, 0.95, 15, 'fly'
+    return ob
 
 
-PROPS = [('StreetBin', street_bin), ('Cone', cone), ('CafeTable', cafe_table), ('CafeChair', cafe_chair), ('Planter', planter), ('Scooter', scooter),
-         ('NewsBox', news_box), ('MailBox', mail_box), ('Dumpster', dumpster), ('Barrier', barrier), ('SignPost', sign_post)]
+def cone():
+    b = Build('Cone')
+    b.box((0.38, 0.38, 0.028), 'rubber', bevel=0.03, segs=3)
+    prof = [(0.16, 0.026), (0.152, 0.04), (0.128, 0.13), (0.112, 0.19), (0.095, 0.26), (0.08, 0.33), (0.06, 0.41),
+            (0.042, 0.47), (0.03, 0.497), (0.0, 0.5)]
+    b.lathe(prof, 'plastic_orange', segs=32)
+    for z0, z1 in ((0.16, 0.225), (0.3, 0.345)):                                     # the reflective collars
+        r0 = 0.152 - (z0 - 0.04) * (0.152 - 0.03) / 0.457 + 0.002; r1 = 0.152 - (z1 - 0.04) * (0.152 - 0.03) / 0.457 + 0.002
+        b.lathe([(r0, z0), (r1, z1)], 'reflect', segs=32)
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.19, 0.5, 3, 'fly'
+    return ob
 
 
-def atlas_material():
-    W, H = 64, 32
-    col = np.ones((H, W, 4), np.float32); mr = np.ones((H, W, 4), np.float32)
-    for i, (n, hexc, rough, metal) in enumerate(CELLS):
-        r, c = i // 8, i % 8
-        col[r * 8:(r + 1) * 8, c * 8:(c + 1) * 8, :3] = srgb(hexc)
-        mr[r * 8:(r + 1) * 8, c * 8:(c + 1) * 8, :] = [1.0, rough, metal, 1.0]
-    imgs = []
-    for name, px, cs in (('props_color', col, 'sRGB'), ('props_mr', mr, 'Non-Color')):
-        im = bpy.data.images.new(name, W, H, alpha=True)
-        im.colorspace_settings.name = cs                    # (first: changing it later regenerates the image, black)
-        im.pixels = px.ravel().tolist(); im.update(); im.pack()
-        imgs.append(im)
-    m = bpy.data.materials.new('Props'); m.use_nodes = True
-    nt = m.node_tree; b = nt.nodes['Principled BSDF']
-    t = nt.nodes.new('ShaderNodeTexImage'); t.image = imgs[0]; t.interpolation = 'Closest'
-    nt.links.new(t.outputs['Color'], b.inputs['Base Color'])
-    t2 = nt.nodes.new('ShaderNodeTexImage'); t2.image = imgs[1]; t2.interpolation = 'Closest'
-    sep = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(t2.outputs['Color'], sep.inputs['Color'])
-    nt.links.new(sep.outputs['Green'], b.inputs['Roughness']); nt.links.new(sep.outputs['Blue'], b.inputs['Metallic'])
-    return m
+def cafe_table():
+    b = Build('CafeTable')
+    for i in range(4):                                                               # the foot's four toes
+        a = math.radians(45 + 90 * i)
+        b.prism([(0.0, 0.0), (0.26, 0.0), (0.27, 0.012), (0.26, 0.03), (0.0, 0.05)], 0.05, 'alu', axis='y',
+                rot=RZ(math.degrees(a)), at=(0, 0, 0))
+        b.cyl(0.022, 0.024, 0.012, 'rubber', at=(0.26 * math.cos(a), 0.26 * math.sin(a), -0.004), segs=12)
+    b.cyl(0.05, 0.03, 0.12, 'alu', at=(0, 0, 0.04), segs=24, bevel=0.004)
+    b.cyl(0.026, 0.026, 0.54, 'alu', at=(0, 0, 0.15), segs=20)
+    b.cyl(0.1, 0.05, 0.03, 'alu', at=(0, 0, 0.67), segs=24, bevel=0.004)
+    b.cyl(0.315, 0.315, 0.03, 'marble', at=(0, 0, 0.7), segs=48, bevel=0.006)
+    b.lathe([(0.317, 0.698), (0.322, 0.702), (0.322, 0.732), (0.317, 0.736)], 'alu', segs=48)    # the edge band
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.33, 0.74, 14, 'fly'
+    return ob
+
+
+def cafe_chair():
+    b = Build('CafeChair')
+    tr = 0.0115
+    for sx in (-1, 1):                                                               # the legs, splayed a little
+        b.tube([(sx * 0.215, -0.205, 0.0), (sx * 0.2, -0.19, 0.42)], tr, 'alu', segs=10)
+        b.tube([(sx * 0.215, 0.235, 0.0), (sx * 0.195, 0.2, 0.42), (sx * 0.185, 0.235, 0.86)], tr, 'alu', segs=10, bend=0.06)
+    b.tube([(-0.2, -0.19, 0.42), (0.2, -0.19, 0.42), (0.195, 0.2, 0.42), (-0.195, 0.2, 0.42)], tr, 'alu', segs=10,
+           closed=True, bend=0.05)                                                   # the seat's frame
+    b.tube([(-0.2, -0.19, 0.17), (-0.2, 0.2, 0.17)], 0.008, 'alu', segs=8)          # stretchers
+    b.tube([(0.2, -0.19, 0.17), (0.2, 0.2, 0.17)], 0.008, 'alu', segs=8)
+    b.box((0.39, 0.39, 0.028), 'rattan', at=(0, 0.005, 0.422), bevel=0.012)         # the woven seat (its top at 0.45)
+    # the back: a curved woven band between the back legs, and its top rail
+    pts = [(-0.185, 0.235, 0.86), (-0.09, 0.255, 0.865), (0.0, 0.26, 0.866), (0.09, 0.255, 0.865), (0.185, 0.235, 0.86)]
+    b.tube(pts, tr, 'alu', segs=10, bend=0.02)
+    for k in range(4):
+        z = 0.6 + k * 0.06
+        b.box((0.36, 0.012, 0.045), 'rattan', at=(0, 0.233 + (z - 0.6) * 0.06, z), bevel=0.004, rot=RX(-6))
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['seat'] = 0.25, 0.86, 4, 'fly', 0.45
+    return ob
+
+
+def planter():
+    b = Build('Planter')
+    b.box((1.0, 0.5, 0.44), 'concrete', bevel=0.02)                                  # the body
+    b.box((1.04, 0.54, 0.06), 'concrete', at=(0, 0, 0.44), bevel=0.018)             # the lip
+    b.box((0.92, 0.42, 0.03), 'soil', at=(0, 0, 0.465))
+    for i, (x, y, r, sc) in enumerate(((-0.28, 0.0, 0.25, 1.0), (0.04, 0.02, 0.29, 1.08), (0.31, -0.02, 0.23, 0.95))):
+        b.ball(r, 'leaf', at=(x, y, 0.5 + r * 0.72), sub=3, scale=(1.0, 0.95, 0.82 * sc), noise=0.12, seed=i)
+    ob = b.done(sharp=60)
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.55, 0.95, 160, 'fly'
+    return ob
+
+
+def recycle():
+    b = Build('Recycle')
+    W, D, H = 0.8, 0.55, 1.25
+    # the frame: corner posts and rails (square tube), painted green
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.box((0.035, 0.035, H), 'paint_green', at=(sx * (W / 2 - 0.0175), sy * (D / 2 - 0.0175), 0), bevel=0.004)
+    for z in (0.02, 0.62, H - 0.035):
+        for sy in (-1, 1):
+            b.box((W, 0.03, 0.035), 'paint_green', at=(0, sy * (D / 2 - 0.0175), z), bevel=0.004)
+        for sx in (-1, 1):
+            b.box((0.03, D, 0.035), 'paint_green', at=(sx * (W / 2 - 0.0175), 0, z), bevel=0.004)
+    b.box((W, D, 0.02), 'paint_green', at=(0, 0, H - 0.02), bevel=0.004)            # the roof
+    # the wire mesh: vertical wires on all sides, with the round opening in front
+    for x in [(-W / 2 + 0.05) + i * 0.0583 for i in range(13)]:
+        for sy in (-1, 1):
+            if sy < 0 and abs(x) < 0.13:
+                b.tube([(x, sy * (D / 2 - 0.012), 0.05), (x, sy * (D / 2 - 0.012), 0.86)], 0.0035, 'galv', segs=5)
+            else:
+                b.tube([(x, sy * (D / 2 - 0.012), 0.05), (x, sy * (D / 2 - 0.012), H - 0.04)], 0.0035, 'galv', segs=5)
+    for y in [(-D / 2 + 0.05) + i * 0.0563 for i in range(9)]:
+        for sx in (-1, 1):
+            b.tube([(sx * (W / 2 - 0.012), y, 0.05), (sx * (W / 2 - 0.012), y, H - 0.04)], 0.0035, 'galv', segs=5)
+    for z in [0.05 + i * 0.12 for i in range(10)]:
+        for sy in (-1, 1):
+            if sy < 0 and 0.86 < z < 1.18:
+                for x0, x1 in ((-W / 2 + 0.02, -0.15), (0.15, W / 2 - 0.02)):
+                    b.tube([(x0, sy * (D / 2 - 0.01), z), (x1, sy * (D / 2 - 0.01), z)], 0.0035, 'galv', segs=5)
+            else:
+                b.tube([(-W / 2 + 0.02, sy * (D / 2 - 0.01), z), (W / 2 - 0.02, sy * (D / 2 - 0.01), z)], 0.0035, 'galv', segs=5)
+        for sx in (-1, 1):
+            b.tube([(sx * (W / 2 - 0.01), -D / 2 + 0.02, z), (sx * (W / 2 - 0.01), D / 2 - 0.02, z)], 0.0035, 'galv', segs=5)
+    # the opening's ring, upright on the front
+    b.tube([(0.14 * math.cos(2 * math.pi * i / 24), -D / 2 - 0.006, 1.02 + 0.14 * math.sin(2 * math.pi * i / 24)) for i in range(24)],
+           0.012, 'paint_green', segs=8, closed=True, bend=0.0)
+    # the bottles, heaped inside
+    import random
+    R = random.Random(7)
+    cols = ['plastic_teal', 'plastic_white', 'plastic_green', 'plastic_blue', 'plastic_white']
+    for i in range(26):
+        x, y = R.uniform(-W / 2 + 0.1, W / 2 - 0.1), R.uniform(-D / 2 + 0.1, D / 2 - 0.1)
+        z = 0.08 + (i // 9) * 0.1 + R.uniform(0, 0.05)
+        prof = [(0.0, 0.0), (0.04, 0.0), (0.042, 0.02), (0.042, 0.18), (0.03, 0.23), (0.014, 0.26), (0.014, 0.29), (0.0, 0.29)]
+        b.lathe(prof, cols[i % len(cols)], segs=10, at=(x, y, z + 0.042),
+                rot=RZ(R.uniform(0, 360)) @ RY(90 + R.uniform(-25, 25)))
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['box'] = 0.45, 1.25, 45, 'fly', [0.4, 0.28]
+    return ob
+
+
+def mail_box():
+    b = Build('MailBox')
+    b.cyl(0.11, 0.1, 0.02, 'iron', segs=24, bevel=0.005)
+    b.cyl(0.042, 0.042, 0.84, 'paint_grey', at=(0, 0, 0.02), segs=16)
+    b.box((0.12, 0.1, 0.06), 'paint_grey', at=(0, 0, 0.8), bevel=0.01)               # the bracket
+    b.box((0.44, 0.31, 0.44), 'paint_red', at=(0, 0, 0.84), bevel=0.03)              # the box
+    b.prism([(-0.155, 0.0), (0.155, 0.0), (0.12, 0.08), (0.0, 0.11), (-0.12, 0.08)], 0.44, 'paint_red', axis='x',
+            at=(0, 0, 1.27), bevel=0.01)                                             # its rounded top
+    b.box((0.4, 0.012, 0.36), 'paint_red', at=(0, -0.158, 0.88), bevel=0.006)        # the door
+    b.box((0.26, 0.03, 0.03), 'plastic_black', at=(0, -0.16, 1.2), bevel=0.006)      # the slot
+    b.box((0.3, 0.06, 0.012), 'paint_red', at=(0, -0.18, 1.235), bevel=0.004, rot=RX(12))   # its hood
+    b.cyl(0.012, 0.012, 0.02, 'steel', at=(0.15, -0.165, 0.95), segs=12, rot=RX(90))  # the lock
+    b.box((0.2, 0.004, 0.12), 'paint_white', at=(0, -0.166, 1.02), bevel=0.003)      # the plate (collection times)
+    b.box((0.16, 0.004, 0.035), 'paint_yellow', at=(0, -0.166, 1.15), bevel=0.002)
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.25, 1.38, 22, 'tip'
+    return ob
+
+
+def dumpster():
+    b = Build('Dumpster')
+    vs = b.box((1.26, 0.98, 1.0), 'plastic_dkgreen', at=(0, 0, 0.17), bevel=0.04, segs=3)
+    for v in vs:                                                                     # (tapered: wider at the top)
+        k = (v.co.z - 0.17) / 1.0
+        v.co.x *= 1.0 + 0.05 * k; v.co.y *= 1.0 + 0.07 * k
+    b.box((1.4, 1.1, 0.07), 'plastic_dkgreen', at=(0, 0.005, 1.17), bevel=0.025)    # the lid
+    b.box((1.3, 0.06, 0.05), 'plastic_dkgreen', at=(0, 0.55, 1.13), bevel=0.015)   # its hinge bar
+    for x in (-0.42, 0.42):                                                          # the lid's handles
+        b.tube([(x - 0.1, -0.56, 1.2), (x - 0.1, -0.6, 1.2), (x + 0.1, -0.6, 1.2), (x + 0.1, -0.56, 1.2)], 0.012, 'plastic_black', segs=8, bend=0.02)
+    b.tube([(-0.55, -0.53, 1.02), (-0.55, -0.6, 1.02), (0.55, -0.6, 1.02), (0.55, -0.53, 1.02)], 0.016, 'galv', segs=10, bend=0.04)  # the push bar
+    for sx in (-1, 1):                                                               # the lifting trunnions
+        b.cyl(0.035, 0.035, 0.06, 'galv', at=(sx * 0.66, 0, 0.88), segs=16, rot=RY(90 * sx))
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            x, y = sx * 0.5, sy * 0.36
+            b.box((0.1, 0.1, 0.02), 'galv', at=(x, y, 0.15), bevel=0.004)             # the castor's plate
+            b.box((0.016, 0.07, 0.07), 'galv', at=(x - 0.03, y, 0.08), bevel=0.003)
+            b.box((0.016, 0.07, 0.07), 'galv', at=(x + 0.03, y, 0.08), bevel=0.003)
+            b.cyl(0.075, 0.075, 0.045, 'rubber', at=(x - 0.0225, y, 0.075), segs=20, rot=RY(90), bevel=0.01)
+    b.box((0.34, 0.006, 0.18), 'paint_white', at=(0, -0.53, 0.62), bevel=0.003, rot=RX(-4))   # the council's plate
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['box'] = 0.95, 1.3, 240, 'fly', [0.72, 0.56]
+    return ob
+
+
+def barrier():
+    b = Build('Barrier')
+    W, H0, H1 = 1.32, 0.12, 1.08
+    b.tube([(-W / 2, 0, H0), (-W / 2, 0, H1), (W / 2, 0, H1), (W / 2, 0, H0), (-W / 2, 0, H0)], 0.019, 'galv', segs=12, bend=0.04)
+    n = 13
+    for i in range(n):
+        x = -W / 2 + (i + 1) * W / (n + 1)
+        b.tube([(x, 0, H0), (x, 0, H1)], 0.008, 'galv', segs=8)
+    for sx in (-1, 1):                                                               # the feet: flat bars, the legs into them
+        x = sx * (W / 2 + 0.02)
+        b.box((0.05, 0.62, 0.008), 'galv', at=(x, 0, 0.0), bevel=0.003)
+        b.tube([(sx * W / 2, 0, H0), (x, 0, 0.008)], 0.016, 'galv', segs=10)
+        for sy in (-1, 1):
+            b.box((0.06, 0.06, 0.012), 'rubber', at=(x, sy * 0.28, -0.003), bevel=0.004)
+    b.box((0.5, 0.01, 0.14), 'reflect', at=(0, -0.022, 0.86), bevel=0.003)          # the plate: red and white
+    for k in range(4):
+        b.box((0.07, 0.012, 0.15), 'reflect_red', at=(-0.19 + k * 0.125, -0.022, 0.855), bevel=0.002, rot=RY(35))
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['box'] = 0.7, 1.1, 14, 'fly', [0.7, 0.3]
+    return ob
+
+
+def sign_post():
+    b = Build('SignPost')
+    b.cyl(0.07, 0.065, 0.02, 'iron', segs=20, bevel=0.005)
+    b.cyl(0.035, 0.035, 2.78, 'galv', at=(0, 0, 0.02), segs=20)
+    b.lathe([(0.037, 2.8), (0.037, 2.81), (0.03, 2.83), (0.015, 2.845), (0.0, 2.85)], 'galv', segs=20)
+    # the blades (the game writes the street names on their faces: 2.37..2.51 high, 0.06..0.70 along)
+    for z, along_y in ((2.45, False), (2.2, True)):
+        if along_y:
+            b.box((0.025, 0.7, 0.2), 'paint_blue', at=(0, 0.38, z - 0.1), bevel=0.006)
+            for zz in (z - 0.093, z + 0.087):
+                b.box((0.027, 0.68, 0.006), 'paint_white', at=(0, 0.38, zz), bevel=0.001)
+            b.box((0.08, 0.06, 0.05), 'steel', at=(0, 0.02, z - 0.025), bevel=0.008)   # the clamp
+        else:
+            b.box((0.7, 0.025, 0.2), 'paint_blue', at=(0.38, 0, z - 0.1), bevel=0.006)
+            for zz in (z - 0.093, z + 0.087):
+                b.box((0.68, 0.027, 0.006), 'paint_white', at=(0.38, 0, zz), bevel=0.001)
+            b.box((0.06, 0.08, 0.05), 'steel', at=(0.02, 0, z - 0.025), bevel=0.008)
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.15, 2.85, 12, 'tip'
+    return ob
+
+
+def hydrant():
+    b = Build('Hydrant')
+    prof = [(0.0, 0.0), (0.145, 0.0), (0.145, 0.035), (0.11, 0.045), (0.1, 0.06), (0.1, 0.5), (0.118, 0.51),
+            (0.122, 0.55), (0.11, 0.565), (0.095, 0.6), (0.07, 0.64), (0.045, 0.66), (0.0, 0.665)]
+    b.lathe(prof, 'paint_red', segs=36)
+    for i in range(8):                                                               # the flange's bolts
+        a = 2 * math.pi * (i + 0.5) / 8
+        b.cyl(0.012, 0.012, 0.018, 'steel', at=(0.128 * math.cos(a), 0.128 * math.sin(a), 0.035), segs=6)
+    b.prism([(0.03 * math.cos(2 * math.pi * i / 5), 0.03 * math.sin(2 * math.pi * i / 5)) for i in range(5)], 0.045,
+            'paint_red', axis='z', at=(0, 0, 0.685), bevel=0.003)                    # the operating nut
+    for sx in (-1, 1):                                                               # the outlets and their caps
+        b.cyl(0.048, 0.044, 0.09, 'paint_red', at=(sx * 0.09, 0, 0.4), segs=24, rot=RY(90 * sx), caps=False)
+        b.cyl(0.058, 0.058, 0.04, 'paint_yellow', at=(sx * 0.175, 0, 0.4), segs=24, rot=RY(90 * sx), bevel=0.006)
+        b.prism([(0.022 * math.cos(2 * math.pi * i / 5), 0.022 * math.sin(2 * math.pi * i / 5)) for i in range(5)], 0.02,
+                'paint_yellow', axis='x', at=(sx * 0.222, 0, 0.4))
+    b.cyl(0.124, 0.124, 0.018, 'paint_yellow', at=(0, 0, 0.53), segs=36, bevel=0.004)   # a yellow band
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.2, 0.72, 90, 'break'
+    return ob
+
+
+def bollard():
+    b = Build('Bollard')
+    b.cyl(0.095, 0.095, 0.015, 'iron', segs=24, bevel=0.004)
+    prof = [(0.07, 0.0), (0.07, 0.8), (0.066, 0.83), (0.05, 0.865), (0.025, 0.88), (0.0, 0.884)]
+    b.lathe(prof, 'paint_black', segs=28)
+    b.lathe([(0.0715, 0.68), (0.0715, 0.74)], 'reflect', segs=28)
+    b.lathe([(0.072, 0.1), (0.072, 0.12)], 'steel', segs=28)
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'] = 0.08, 0.88, 40, 'tip'
+    return ob
+
+
+def bench():
+    b = Build('Bench')
+    # the frames: cast iron, a curved side with the armrest
+    parts = [[(0.0, 0.0), (0.07, 0.0), (0.09, 0.42), (0.03, 0.42)],                    # the front leg
+             [(0.44, 0.0), (0.51, 0.0), (0.51, 0.42), (0.6, 0.9), (0.54, 0.91), (0.45, 0.44)],   # the back leg and back
+             [(0.0, 0.38), (0.52, 0.38), (0.52, 0.42), (0.0, 0.42)],                  # the seat's rail
+             [(0.04, 0.42), (0.08, 0.42), (0.08, 0.62), (0.04, 0.62)],                # the armrest's post
+             [(-0.03, 0.62), (0.16, 0.62), (0.16, 0.66), (-0.03, 0.66)]]              # the armrest
+    for x in (-0.76, 0.76):
+        for poly in parts:
+            b.prism(poly, 0.05, 'iron', axis='x', at=(x, 0.0, 0.0), bevel=0.006)
+    # the seat: five slats; the back: three, leaning back
+    for k in range(5):
+        y = 0.03 + k * 0.088
+        b.box((1.8, 0.075, 0.035), 'wood', at=(0, y + 0.0375, 0.425), bevel=0.008)
+    for k in range(3):
+        z = 0.56 + k * 0.115
+        y = 0.47 + (z - 0.47) * 0.22
+        b.box((1.8, 0.03, 0.085), 'wood', at=(0, y, z), bevel=0.008, rot=RX(-12))
+    for x in (-0.6, 0.0, 0.6):                                                       # bolts' heads on the slats
+        for k in range(5):
+            b.cyl(0.008, 0.008, 0.004, 'steel', at=(x, 0.0675 + k * 0.088, 0.46), segs=8)
+    ob = b.done(sharp=35)
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['seat'] = 0.95, 0.92, 45, 'fly', 0.46
+    return ob
+
+
+def railing():
+    b = Build('Railing')
+    W = 2.0
+    for x in (-W / 2, W / 2):
+        b.cyl(0.032, 0.032, 1.0, 'paint_dkgreen', at=(x, 0, 0), segs=16)
+        b.lathe([(0.034, 1.0), (0.034, 1.01), (0.025, 1.03), (0.0, 1.04)], 'paint_dkgreen', segs=16, at=(x, 0, 0))
+        b.cyl(0.06, 0.06, 0.02, 'iron', at=(x, 0, 0), segs=16, bevel=0.004)
+    for z in (0.15, 0.95):
+        b.tube([(-W / 2, 0, z), (W / 2, 0, z)], 0.022, 'paint_dkgreen', segs=12)
+    for i in range(15):
+        x = -W / 2 + (i + 1) * W / 16
+        b.tube([(x, 0, 0.15), (x, 0, 0.95)], 0.009, 'paint_dkgreen', segs=8)
+    ob = b.done()
+    ob['r'], ob['h'], ob['mass'], ob['how'], ob['box'] = 1.0, 1.04, 30, 'tip', [1.0, 0.05]
+    return ob
+
+
+THINGS = [street_bin, cone, cafe_table, cafe_chair, planter, recycle, mail_box, dumpster, barrier, sign_post,
+          hydrant, bollard, bench, railing]
 
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    mat = atlas_material()
-    report = {}
-    obs = []
-    for i, (name, fn) in enumerate(PROPS):
-        b, info = fn()
-        ob = b.done(name, mat)
-        me = ob.data; me.calc_loop_triangles()
-        co = np.array([v.co[:] for v in me.vertices])
-        lo, hi = co.min(0), co.max(0)
-        assert lo[2] > -0.005, (name, 'below the ground', lo[2])
-        for k, v in info.items():
-            ob[k] = v
-        ob['h'] = round(float(hi[2]), 3)
-        report[name] = dict(triangles=len(me.loop_triangles), size=[round(float(v), 3) for v in hi - lo], **info)
-        obs.append(ob)
-        print('[props]', name, report[name], flush=True)
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', export_extras=True, export_yup=True, export_apply=True,
-                              export_materials='EXPORT', export_animations=False, export_draco_mesh_compression_enable=False)
-    json.dump(report, open(OUT.replace('.glb', '_report.json'), 'w'), indent=1)
-    print('[props] wrote', OUT, os.path.getsize(OUT), 'bytes', flush=True)
+    obs = [fn() for fn in THINGS]
+    for ob in obs:
+        co = [v.co.z for v in ob.data.vertices]
+        assert min(co) > -0.006, (ob.name, 'below the ground', min(co))
+    report = K.bake_and_export(obs, OUT, size=SIZE, name='Props', samples=24)
+    for n, r in report.items():
+        K.log(n, r)
     if RENDERS:                                                 # a line-up in the studio
         os.makedirs(RENDERS, exist_ok=True)
-        sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True
-        sc.render.resolution_x, sc.render.resolution_y = 1400, 520
-        for k, ob in enumerate(obs):
-            ob.location.x = (k - (len(obs) - 1) / 2) * 1.35
+        sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 32; sc.cycles.use_denoising = True
+        sc.render.resolution_x, sc.render.resolution_y = 1800, 700
+        x = 0.0
+        for ob in obs:
+            w = max(ob.dimensions.x, 0.6)
+            ob.location.x = x + w / 2; x += w + 0.35
+        for ob in obs:
+            ob.location.x -= x / 2
         w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
-        w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.78, 0.82, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.8
+        w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.78, 0.82, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.9
         sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.5
         sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
-        bmg = bmesh.new(); bmesh.ops.create_grid(bmg, x_segments=1, y_segments=1, size=20)
+        import bmesh
+        bmg = bmesh.new(); bmesh.ops.create_grid(bmg, x_segments=1, y_segments=1, size=30)
         gm = bpy.data.meshes.new('g'); bmg.to_mesh(gm); g = bpy.data.objects.new('g', gm); sc.collection.objects.link(g)
         gmat = bpy.data.materials.new('G'); gmat.use_nodes = True
-        gmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.5, 0.5, 0.5, 1); g.data.materials.append(gmat)
+        gmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.45, 0.45, 0.44, 1); g.data.materials.append(gmat)
         cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
-        cam.location = (0, -13.0, 3.0); cam.data.lens = 34
-        cam.rotation_euler = (Vector((0, 0, 0.6)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        cam.location = (0, -9.5, 2.4); cam.data.lens = 24
+        cam.rotation_euler = (Vector((0, 0, 0.8)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
         sc.render.filepath = os.path.join(RENDERS, 'props.jpg'); sc.render.image_settings.file_format = 'JPEG'
         bpy.ops.render.render(write_still=True)
+        for ob in obs:                                          # close-ups, three at a time
+            pass
 
 
 main()

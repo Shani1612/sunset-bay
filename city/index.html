@@ -293,7 +293,7 @@ const gltfL=new THREE.GLTFLoader(manager);
 const draco=new THREE.DRACOLoader();draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
 gltfL.setDRACOLoader(draco);
 const texL=new THREE.TextureLoader(manager);
-let CITY=null,ACTORS=null,CARSG=null,PROPSG=null,loadFailed=false;
+let CITY=null,ACTORS=null,CARSG=null,PROPSG=null,BEACHG=null,loadFailed=false;
 function fail(e){
   if(loadFailed)return;loadFailed=true;console.error(e);
   $('status').textContent='לא הצלחנו לטעון את העיר.';
@@ -306,25 +306,30 @@ for(const n of TEXN){
     TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;},undefined,fail);
   }
 }
+// the clothes' fabric (blender/bake_cloth.py): one atlas, the T-shirt's half and the jeans' half, by the body's UVs
+const CLOTH_TEX={};
+for(const k of ['detail','normal'])CLOTH_TEX[k]=texL.load('assets/tex/cloth_'+k+'.jpg',t=>{t.flipY=false;t.anisotropy=MAX_ANISO;
+  if(k==='detail')t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;},undefined,fail);
 gltfL.load('assets/city.glb',g=>{CITY=g;},undefined,fail);
 gltfL.load('assets/actors.glb',g=>{ACTORS=g;},undefined,fail);
 gltfL.load('assets/cars.glb',g=>{CARSG=g;},undefined,fail);     // the cars (blender/make_cars.py)
-gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);   // the street things (blender/make_props.py)
+gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
+gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
 // the player: the dressed, animated character (if it can't load, the game falls back to a simple figure)
 let PLAYERGLB=null;
 gltfL.load('assets/player.glb',g=>{PLAYERGLB=g;},undefined,e=>{console.warn('player model',e);});
 // the city's people (blender/export_player.py --npc): they load after the city, beside the game; until a
 // person's model is in, a simple figure walks in their place (and if none can load, the simple figures stay)
-const NPC_T=[];let NPC_IDS=[];
+const NPC_T=[];let NPC_IDS=[],NPC_INFO={};
 const npcL=new THREE.GLTFLoader();
 function loadNPCs(info){
   if(!THREE.SkeletonUtils){console.warn('people: SkeletonUtils missing');return;}
-  NPC_IDS=Object.keys(info).sort();
+  NPC_IDS=Object.keys(info).sort();NPC_INFO=info;
   for(const id of NPC_IDS)npcL.load('assets/npc/'+id+'.glb',g=>{
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -373,7 +378,7 @@ function buildWorld(){
     BUILD.variants.push({i,hi,lo,W:hi.x.W,top:hi.x.top,style:hi.x.style,type:hi.x.type||'classic',depth:hi.x.depth||18,sign:hi.x.sign||null});
   }
   for(const n of ['Lamp','Hydrant','Bin','Bollard','Manhole','Signal','Bench','Palm0','Palm1','Palm2','Palm0L','Palm1L','Palm2L','Tree0','Tree1','Tree0L','Tree1L'])
-    PROPS[n]=tpl(CITY.scene,n,false);
+    PROPS[n]=tpl(PROPSG.scene.getObjectByName(n)?PROPSG.scene:CITY.scene,n,false);   // (the new street things' when made)
   for(const n of STREET_THINGS)PROPS[n]=tpl(PROPSG.scene,n,false);
   // number plates: where each model's plates are (front and back), from its 'Plate' faces (not drawn themselves)
   for(const k in CARS){
@@ -770,36 +775,76 @@ function cullSets(){
   }
   updateLOD();
 }
-// the beach: coloured umbrellas, each with two white sun loungers in front
+// the beach: striped umbrellas, each with two teak sun loungers in front (make_beach.py: their beds 0.35 m up, their
+// backs raised 43 degrees about a hinge 0.45 m behind their middle, as the people's Lounge animation is fitted),
+// deck chairs by some, lifeguard towers along the sand, showers by the promenade
 const LOUNGER_BACK=43*Math.PI/180;
+function beachT(n){const T=tpl(BEACHG.scene,n,false);for(const p of T.parts)p.mat.side=THREE.DoubleSide;return T;}
 function buildBeach(){
   const spots=[];
   for(let k=0;k<600&&spots.length<44;k++){
     const x=rr(SHORE+16,PROM1-10),z=rr(BEACH_Z0+20,BEACH_Z1-20);
     if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<7))continue;spots.push([x,z]);
   }
-  const canopy=new THREE.ConeGeometry(1.45,0.42,12,1,true);canopy.translate(0,2.25,0);
-  const pole=new THREE.CylinderGeometry(0.03,0.03,2.3,6);pole.translate(0,1.15,0);
-  // a lounger: its bed 0.25-0.35 m up on four legs (down into the sand: the beach slopes under it)
-  const parts=[new THREE.BoxGeometry(0.62,0.1,1.85).translate(0,0.3,0)];
-  for(const lx of [-0.27,0.27])for(const lz of [-0.82,0.82])parts.push(new THREE.BoxGeometry(0.04,0.33,0.04).translate(lx,0.085,lz));
-  const lounger=mergeGeos(parts);
-  const back=new THREE.BoxGeometry(0.62,0.08,0.7);back.translate(0,-0.04,-0.35);back.rotateX(LOUNGER_BACK);back.translate(0,0.35,-0.45);
-  const n=spots.length,mC=new THREE.InstancedMesh(canopy,new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:0.85}),n);
-  const mP=new THREE.InstancedMesh(pole,new THREE.MeshStandardMaterial({color:lc('#d8d6d0'),roughness:0.4,metalness:0.6}),n);
-  const lm=new THREE.MeshStandardMaterial({color:lc('#f2f2ee'),roughness:0.5});
-  const mL=new THREE.InstancedMesh(lounger,lm,n*2),mB=new THREE.InstancedMesh(back,lm,n*2);
-  const cols=['#e63b2e','#1f6fd1','#f2c12e','#2aa36b','#f27c1f','#e84d8a','#ffffff','#22a6b3'];
+  const umb=[[],[],[]],lng=[],chairs=[];
   spots.forEach(([x,z],k)=>{
     const y=sandY(x),a=rr(-0.4,0.4);
-    _q.setFromAxisAngle(_up,a);_m4.compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(1,1,1));mC.setMatrixAt(k,_m4);mP.setMatrixAt(k,_m4);
-    mC.setColorAt(k,lc(cols[k%cols.length]));addPost(x,z,0.12);
+    umb[k%3].push([x,y,z,a]);addPost(x,z,0.12);
     for(const [dx,i] of [[-0.55,0],[0.55,1]]){                     // loungers facing the sea (west)
-      _q.setFromAxisAngle(_up,-Math.PI/2+a);_m4.compose(new THREE.Vector3(x-1.6,sandY(x-1.6),z+dx*1.4),_q,new THREE.Vector3(1,1,1));mL.setMatrixAt(k*2+i,_m4);mB.setMatrixAt(k*2+i,_m4);
-      LOUNGERS.push({x:x-1.6,z:z+dx*1.4,y:sandY(x-1.6),a:-Math.PI/2+a,q:null});
+      const lx=x-1.6,lz=z+dx*1.4;lng.push([lx,sandY(lx),lz,-Math.PI/2+a]);
+      LOUNGERS.push({x:lx,z:lz,y:sandY(lx),a:-Math.PI/2+a,q:null});
     }
+    if(k%3===1)for(const dz of [-0.45,0.45]){const cx=x+1.3,cz=z+dz+rr(-0.1,0.1);chairs.push([cx,sandY(cx),cz,-Math.PI/2+a+rr(-0.25,0.25)]);addPost(cx,cz,0.35);}
   });
-  for(const m of [mC,mP,mL,mB]){m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);}
+  for(let i=0;i<3;i++)instanced(beachT('Umbrella'+i),umb[i],true,300);
+  instanced(beachT('Lounger'),lng,true,220);instanced(beachT('DeckChair'),chairs,true,160);
+  // lifeguard towers on the sand every 180 m, facing the sea; showers at the promenade's edge every 60 m
+  const towers=[],showers=[];
+  for(let z=BEACH_Z0+60;z<BEACH_Z1-40;z+=180){const x=SHORE+21;if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<6))continue;
+    towers.push([x,sandY(x)-0.05,z,-Math.PI/2]);for(const d of [-1.3,0,1.3])addPost(x+d,z,1.3);}
+  for(let z=BEACH_Z0+40;z<BEACH_Z1-20;z+=60){const x=PROM1-1.6;showers.push([x,sandY(x),z,-Math.PI/2]);addPost(x,z,0.4);}
+  instanced(beachT('Lifeguard'),towers,true,400);instanced(beachT('Shower'),showers,true,160);
+  buildSea();
+}
+// ---- the sea: the swimming area's line of floats, a breakwater further out, boats going by (yachts heeling under
+// sail, motor boats, jet skis weaving, kayaks near the shore), a cargo ship on the horizon; everything afloat bobs
+const SEAB=[];let BUOYS=null;
+function buildSea(){
+  const T=n=>beachT(n);
+  // the floats: 62 m out, every 24 m; navigation markers further out
+  const bl=[];for(let z=BEACH_Z0+20;z<BEACH_Z1-20;z+=24)bl.push([SHORE-62,z,rand(0,6.28)]);
+  const bt=T('Buoy');BUOYS={im:new THREE.InstancedMesh(bt.parts[0].geo,cityMat(bt.parts[0].name,bt.parts[0].mat),bl.length),list:bl};
+  BUOYS.im.frustumCulled=false;scene.add(BUOYS.im);
+  const mk=T('Marker'),ml=[];for(let z=BEACH_Z0+90;z<BEACH_Z1;z+=260)ml.push([SHORE-175,SEA_Y+0.05,z,0]);
+  instanced(mk,ml,false,900);
+  // the breakwater: pieces of 24 m, three end to end, with gaps, 135 m out
+  const bw=[];for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([SHORE-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
+  instanced(T('Breakwater'),bw,true,1200);
+  // the boats: each its own mesh, its course along the shore (wrapping round beyond the beach's ends)
+  const boat=(n,x,speed,base,heel)=>{const t=T(n),g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
+    scene.add(g);const dir=Math.random()<0.5?1:-1;SEAB.push({g,x,z:rr(BEACH_Z0-400,BEACH_Z1+400),dir,speed,base,heel,ph:rand(0,6.28),kind:n,x0:x});};
+  for(let k=0;k<5;k++)boat('Sailboat',SHORE-rr(260,900),rr(2.0,3.2),0.38,rr(0.12,0.22));
+  for(let k=0;k<3;k++)boat('Motorboat',SHORE-rr(180,500),rr(7,11),0.45,0);
+  for(let k=0;k<2;k++)boat('JetSki',SHORE-rr(110,170),rr(9,13),0.28,0);
+  for(let k=0;k<3;k++)boat('Kayak',SHORE-rr(38,55),rr(0.8,1.3),0.16,0);
+  boat('Ship',SHORE-2300,5,4.6,0);
+}
+function animSea(dt){
+  const t=clock;
+  for(const B of SEAB){
+    B.z+=B.dir*B.speed*dt;
+    const z0=BEACH_Z0-700,z1=BEACH_Z1+700;if(B.z>z1)B.z=z0;else if(B.z<z0)B.z=z1;
+    let x=B.x;if(B.kind==='JetSki')x=B.x0+38*Math.sin(t*0.23+B.ph);       // (weaving)
+    const fast=B.speed>5,bob=fast?0.05:0.09;
+    const y=SEA_Y+B.base+bob*Math.sin(t*1.4+B.ph)+(fast?0.03*Math.sin(t*6.3+B.ph):0);
+    const yaw=B.dir>0?0:Math.PI,jx=B.kind==='JetSki'?Math.atan2(38*0.23*Math.cos(t*0.23+B.ph),B.dir*B.speed)*B.dir:0;
+    B.g.position.set(x,y,B.z);
+    B.g.rotation.set((fast?-0.06:0)+0.025*Math.sin(t*1.1+B.ph*1.3),yaw+jx,B.heel*B.dir+0.035*Math.sin(t*0.9+B.ph),'YXZ');
+  }
+  if(BUOYS){const L=BUOYS.list;for(let k=0;k<L.length;k++){const [x,z,ph]=L[k];
+    _q.setFromEuler(_ge.set(0.12*Math.sin(t*1.3+ph),0,0.1*Math.sin(t*1.1+ph*1.7),'YXZ'));
+    _m4.compose(_v3.set(x,SEA_Y+0.06+0.07*Math.sin(t*1.4+ph),z),_q,_one);BUOYS.im.setMatrixAt(k,_m4);}
+    BUOYS.im.instanceMatrix.needsUpdate=true;}
 }
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
@@ -973,6 +1018,10 @@ function buildProps(){
     const ht=lerp(a,b,rr(0.3,0.7)),[hx,hz]=at(ax,c,s,ht+3,8.3);hyd.push([hx,0.15,hz,yawTo(ax,s)]);addPost(hx,hz,0.2);
     for(let k=0;k<4;k++){const t=lerp(a,b,rr(0.12,0.88))+5.5,[x,z]=at(ax,c,s,t,8.45);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;bins.push([x,0.15,z,yawTo(ax,s)+Math.PI]);addPost(x,z,0.33);}
     if(!outer)for(const e of [a+14.2,a+15.6,b-14.2,b-15.6]){const [x,z]=at(ax,c,s,e,7.95);bol.push([x,0.15,z,0]);addPost(x,z,0.1);}
+    // a guard rail along the curb past the bollards, keeping people to the crossing (on about half the corners)
+    if(!outer)for(const e of [a+17.6,b-17.6])if(R()<0.55){const [x,z]=at(ax,c,s,e,8.05);
+      if(!postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<1.6)){SPOTS.Railing.push([x,0.15,z,yawTo(ax,s)]);
+        for(const d of [-0.9,0,0.9]){const [px,pz]=at(ax,c,s,e+d,8.05);addPost(px,pz,0.12);}}}
     // street trees between the lamps: mostly date palms, some broad trees
     for(let t=a+(outer?26.5:34.5);t<b-16;t+=25){
       if(outer&&nearCrossing(ax,t))continue;
@@ -1031,14 +1080,14 @@ function buildProps(){
 // body of its own flies, tumbles and comes to rest; a pole tips over about its foot; a hydrant breaks off and
 // sprays water. When the camera is 140 m from it and from its spot, a thing is back on its spot.
 // =====================================================================================================
-const STREET_THINGS=['StreetBin','Cone','CafeTable','CafeChair','Planter','Scooter','NewsBox','MailBox','Dumpster','Barrier','SignPost'];
+const STREET_THINGS=['StreetBin','Cone','CafeTable','CafeChair','Planter','Recycle','MailBox','Dumpster','Barrier','SignPost','Railing'];
 const SPOTS={};for(const n of STREET_THINGS)SPOTS[n]=[];
 const ZONES=[];          // road works and dumpsters in the parking lane: no parked car there
 // how each thing goes (fly: a body of its own; tip: a pole falling about its foot; break: off its foot, with a
 // fountain of water), its mass (kg; make_props.py's things carry theirs), and the speed (m/s) of a hit that takes
 // it off its spot (slower, it stands: a car stops against it)
 const BREAK={Lamp:{how:'tip',mass:120,v:6},Hydrant:{how:'break',mass:90,v:5},StreetBin:{how:'fly',mass:15,v:1.5},Bench:{how:'fly',mass:45,v:3},
-  Cone:{v:0.4},CafeTable:{v:1.2},CafeChair:{v:0.8},Planter:{v:7},Scooter:{v:1},NewsBox:{v:2},MailBox:{v:2.5},Dumpster:{v:4},Barrier:{v:0.8},SignPost:{v:3}};
+  Cone:{v:0.4},CafeTable:{v:1.2},CafeChair:{v:0.8},Planter:{v:7},Recycle:{v:2.5},MailBox:{v:2.5},Dumpster:{v:4},Barrier:{v:0.8},SignPost:{v:3},Railing:{v:3}};
 function streetThings(runs,at,yawTo){
   const sb=blockAt(1,1),start={x:(sb.x0+sb.x1)/2+6,z:sb.z1+3.9};          // (the player starts there: keep it clear)
   const free=(x,z,d)=>Math.hypot(x-start.x,z-start.z)>5&&!postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<d);
@@ -1053,12 +1102,9 @@ function streetThings(runs,at,yawTo){
       for(let k=0;k<n;k++){const t=t0+k*2.4,[x,z]=at(ax,c,s,t,11.75);if(!free(x,z,1.3))continue;
         put('CafeTable',x,z,rr(0,6.28),0.33);
         for(const d of [-0.7,0.7]){const [cx,cz]=at(ax,c,s,t+d,11.75);put('CafeChair',cx,cz,Math.atan2(-Math.sign(d)*al.x,-Math.sign(d)*al.z)+rr(-0.3,0.3),0.24);}}}
-    // a mailbox and a newspaper box on the line of the lamps, their faces to the sidewalk
+    // a mailbox and a bottle recycling cage on the line of the lamps, their faces to the sidewalk
     if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),8.5);if(free(x,z,1.5))put('MailBox',x,z,yaw+Math.PI,0.25);}
-    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),8.55);if(free(x,z,1.5))put('NewsBox',x,z,yaw+Math.PI,0.3);}
-    // rental scooters by a crossing, end to end along the curb
-    if(R()<0.45){const end=R()<0.5,n=1+Math.floor(R()*3);
-      for(let k=0;k<n;k++){const t=end?a+11.2+k*1.25:b-11.2-k*1.25,[x,z]=at(ax,c,s,t,8.95);if(free(x,z,0.9))put('Scooter',x,z,yaw+Math.PI/2+rr(-0.12,0.12),0.42);}}
+    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),8.55);if(free(x,z,1.7))put('Recycle',x,z,yaw+Math.PI,0.5);}
     // planters, two along the curb
     if(R()<0.28){const t=lerp(a,b,rr(0.25,0.7));for(const d of [0,3.2]){const [x,z]=at(ax,c,s,t+d,8.95);if(free(x,z,1.7))put('Planter',x,z,yaw,0.55);}}
     // a dumpster in the parking lane (the side streets)
@@ -1126,8 +1172,8 @@ function signNamesMesh(it){
 }
 const ITEMS=[],_v3=new THREE.Vector3();
 // how far away each kind is drawn (m)
-const THING_VIS={Lamp:260,Hydrant:120,StreetBin:120,Bench:150,Cone:90,CafeTable:110,CafeChair:90,Planter:140,Scooter:90,NewsBox:110,MailBox:110,
-  Dumpster:160,Barrier:110,SignPost:160};
+const THING_VIS={Lamp:260,Hydrant:120,StreetBin:120,Bench:150,Cone:90,CafeTable:110,CafeChair:90,Planter:140,Recycle:120,MailBox:110,
+  Dumpster:160,Barrier:110,SignPost:160,Railing:120};
 function thingSet(name,list){
   if(!list.length)return;
   const T=PROPS[name],ims=instanced(T,list,true,THING_VIS[name]||120),B=BREAK[name],x=T.x||{};
@@ -1347,6 +1393,9 @@ function makeHero(G){
   const root=G.scene,g=new THREE.Group();g.add(root);scene.add(g);
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
     const m=o.material;if(m&&m.map)m.map.anisotropy=MAX_ANISO;
+    const half=m&&/^Tee_Cotton/.test(m.name)?0:m&&/^Denim_Indigo/.test(m.name)?0.5:-1;
+    if(half>=0){const tx=k=>{const t=CLOTH_TEX[k].clone();t.repeat.set(0.5,1);t.offset.set(half,0);t.needsUpdate=true;return t;};
+      m.map=tx('detail');m.normalMap=tx('normal');m.normalScale.set(0.9,0.9);m.color.multiplyScalar(half?1.2:1.1);m.needsUpdate=true;}
     // the eyelashes: dark strands whose alpha is the lash (cut, not blended: no sorting against the eyes)
     if(m&&/^MBlab_eyelash/.test(m.name)){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.needsUpdate=true;}});
   const mixer=new THREE.AnimationMixer(root),A={},w={};
@@ -1457,6 +1506,20 @@ function paletteTex(shirt,pants,shoes){
   t.encoding=THREE.sRGBEncoding;t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;
   return t;
 }
+// a person's clothes: the fabric's detail and relief from the shared atlas (by the first UVs), their colours from
+// the person's palette (by the second: u = slot, 0 shirt, 1 jeans, 2 shoes), times each corner's own colour
+function fabricMat(pal,morph){
+  const m=new THREE.MeshStandardMaterial({map:CLOTH_TEX.detail,normalMap:CLOTH_TEX.normal,vertexColors:true,roughness:0.85,
+    side:THREE.DoubleSide,skinning:true,morphTargets:morph});
+  m.normalScale.set(0.9,0.9);
+  m.onBeforeCompile=sh=>{sh.uniforms.palTex={value:pal};
+    sh.vertexShader='attribute vec2 uv2;\nvarying vec2 vPalUv;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvPalUv=uv2;');
+    // (the shirt and the jeans a little lighter: their detail is about 0.9 on average)
+    sh.fragmentShader='uniform sampler2D palTex;\nvarying vec2 vPalUv;\n'+sh.fragmentShader.replace('#include <map_fragment>',
+      '#include <map_fragment>\ndiffuseColor.rgb*=sRGBToLinear(texture2D(palTex,vPalUv)).rgb*(vPalUv.x<0.25?1.12:1.0);');};
+  m.customProgramCacheKey=()=>'fabric'+(morph?'m':'');
+  return m;
+}
 function makeNPC(o){
   o=o||{};
   const T=o.T||pick(NPC_T),root=THREE.SkeletonUtils.clone(T.G.scene);
@@ -1466,8 +1529,8 @@ function makeNPC(o){
     if(!m.isMesh)return;
     let a=m;while(a&&!/^LOD[01]_/.test(a.name))a=a.parent;
     if(/^LOD2_/.test(m.name)){m.visible=false;return;}                  // (the crowd's: drawn by it, not by a model)
-    if(m.userData.cloth){const mt=!!m.morphTargetInfluences;
-      m.material=cloth[mt]||(cloth[mt]=new THREE.MeshStandardMaterial({map:pal,vertexColors:true,roughness:0.85,side:THREE.DoubleSide,skinning:true,morphTargets:mt}));}
+    if(m.userData.cloth){const mt=!!m.morphTargetInfluences,fab=!!m.geometry.attributes.uv2,key=mt+'|'+fab;
+      m.material=cloth[key]||(cloth[key]=fab?fabricMat(pal,mt):new THREE.MeshStandardMaterial({map:pal,vertexColors:true,roughness:0.85,side:THREE.DoubleSide,skinning:true,morphTargets:mt}));}
     m.castShadow=m.receiveShadow=true;
     lod[a&&a.name[3]==='1'?1:0].push(m);
   });
@@ -1497,7 +1560,7 @@ function animNPC(p,dt,o){
   const k=p.fresh?1:Math.min(1,dt*(o.act?16:o.base&&o.base!=='loco'?7:9));p.fresh=false;
   for(const n in p.A){p.w[n]+=((tgt[n]||0)-p.w[n])*k;p.A[n].setEffectiveWeight(p.w[n]);}
   const W=p.A.Walk,R=p.A.Run;
-  W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.55,1.6);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);
+  W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
   p.mixer.update(dt);
   setPress(p);setFlex(p.flex);
@@ -1542,7 +1605,10 @@ function lookFor(q){
   const female=Math.random()<0.48;q.look={tid:null,female,shirt:pick(TOPS),pants:pick(PANTS),shoes:pick(SHOES)};
   if(NPC_IDS.length)pickType(q);
 }
-function pickType(q){const ids=NPC_IDS.filter(id=>(id[0]==='f')===q.look.female);q.look.tid=pick(ids.length?ids:NPC_IDS);}
+function pickType(q){const ids=NPC_IDS.filter(id=>(id[0]==='f')===q.look.female);q.look.tid=pick(ids.length?ids:NPC_IDS);
+  // (each walks near their own body's natural pace, its walk cycle's speed: the steps then play at their own
+  //  cadence, neither in slow motion nor hurried)
+  const w=NPC_INFO[q.look.tid]&&NPC_INFO[q.look.tid].walk;if(w&&q.ped)q.spd=w.metres/w.seconds*rand(0.88,1.1);}
 function setPalette(p,L){
   const d=p.pal.image.data;[L.shirt,L.pants,L.shoes].forEach((h,i)=>{const c=new THREE.Color(h);d[i*4]=Math.round(c.r*255);d[i*4+1]=Math.round(c.g*255);d[i*4+2]=Math.round(c.b*255);});
   p.pal.needsUpdate=true;
@@ -2339,7 +2405,7 @@ function tryCrossing(q,corner){
 }
 function stepTo(q,tx,tz,spd,dt){
   const dx=tx-q.x,dz=tz-q.z,d=Math.hypot(dx,dz);if(d<0.15)return true;
-  const s=Math.min(d,spd*dt);q.x+=dx/d*s;q.z+=dz/d*s;q.a=turnTo(q.a,Math.atan2(dx,dz),dt*6);return d<0.15+s;
+  const s=Math.min(d,spd*dt);q.x+=dx/d*s;q.z+=dz/d*s;q.a=turnTo(q.a,Math.atan2(dx,dz),dt*4);return d<0.15+s;
 }
 function turnTo(a,b,k){return a+wrapA(b-a)*Math.min(1,k);}
 function updatePed(q,dt){
@@ -2395,18 +2461,19 @@ function updatePed(q,dt){
     }
   }else if(q.mode==='line'){
     const L=q.line;if(!L){q.mode='loop';joinNearestLoop(q);return;}
-    const run=q.fleeT>0;if(run)q.fleeT-=dt;speed=run?4.6:q.spd;
+    // (nobody walks at a constant pace: a slow drift of a few percent, each their own)
+    const run=q.fleeT>0;if(run)q.fleeT-=dt;speed=run?4.6:q.spd*(1+0.05*Math.sin(clock*0.37+q.off*9)+0.03*Math.sin(clock*0.91+q.off*5));
     const ux=L.ax==='x'?q.dir:0,uz=L.ax==='x'?0:q.dir;
     if(q.dc<120)speed*=avoidLat(q,ux,uz,dt);else q.lat*=Math.max(0,1-dt);
     const lat=clamp(q.off*0.6+(L.ax==='x'?-ux:uz)*q.lat,-1.1,1.1);        // (the sidestep is along s = (uz,-ux))
     let t=(L.ax==='x'?q.x:q.z)+q.dir*speed*dt;if(t<L.a||t>L.b){q.dir=-q.dir;t=clamp(t,L.a,L.b);}
-    if(L.ax==='x'){q.x=t;q.z+=(L.c+lat-q.z)*Math.min(1,dt*2);q.a=turnTo(q.a,q.dir>0?Math.PI/2:-Math.PI/2,dt*6);}
-    else{q.z=t;q.x+=(L.c+lat-q.x)*Math.min(1,dt*2);q.a=turnTo(q.a,q.dir>0?0:Math.PI,dt*6);}
+    if(L.ax==='x'){q.x=t;q.z+=(L.c+lat-q.z)*Math.min(1,dt*2);q.a=turnTo(q.a,q.dir>0?Math.PI/2:-Math.PI/2,dt*4);}
+    else{q.z=t;q.x+=(L.c+lat-q.x)*Math.min(1,dt*2);q.a=turnTo(q.a,q.dir>0?0:Math.PI,dt*4);}
   }
   q.speed=speed;
   // (with no model: the walk's phase, for the crowd's frames, as the model's mixer would turn it)
   if(!q.pm&&speed>0.05){const I=typeInfo(q),run=speed>3.1,cy=I?(run?I.run:I.walk):(run?{metres:2.4,seconds:0.6}:{metres:1.34,seconds:0.9333});
-    const ts=clamp(speed/(cy.metres/cy.seconds),run?0.7:0.55,run?1.5:1.6);q.ph=(q.ph+dt*ts/cy.seconds)%1;}
+    const ts=clamp(speed/(cy.metres/cy.seconds),run?0.7:0.7,run?1.5:1.35);q.ph=(q.ph+dt*ts/cy.seconds)%1;}
 }
 function knock(q,c,lie){
   if(q.mode==='knocked'||q.mode==='ride')return;
@@ -2611,7 +2678,7 @@ function updatePlayer(dt){
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
   let mx=lx*fw+rx*st,mz=lz*fw+rz*st;const ml=Math.hypot(mx,mz);
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.run;
-  const want=(ml>0.15?(run?4.4:1.75):0)*(player.act?0.25:1);   // a brisk walk and a jog (the animations match these)
+  const want=(ml>0.15?(run?4.0:1.55):0)*(player.act?0.25:1);   // a brisk walk and a jog (the animations match these)
   player.spd+=(want-player.spd)*Math.min(1,dt*8);
   if(ml>0.15){mx/=ml;mz/=ml;player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);}
   player.x+=Math.sin(player.a)*player.spd*dt;player.z+=Math.cos(player.a)*player.spd*dt;
@@ -3125,7 +3192,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;animLife3D(dt);
+  SKYU.time.value=clock;WIND.time.value=clock;animLife3D(dt);animSea(dt);
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
