@@ -3053,6 +3053,10 @@ def export_npc():
     keep_faces(b1, lambda f: all(any(g.group == vgi and g.weight > 0.5 for g in b1.data.vertices[v.index].groups)
                                  for v in f.verts))
     drop_modifiers(b1, {'MASK'})
+    # (and the soles of the feet, below half the ankles' height: deep in the shoes, never seen; decimated, they
+    #  would come through the shoe as a foot bends far, getting up)
+    Mb = b1.matrix_world; low = 0.5 * min(ANK0['L'].z, ANK0['R'].z)
+    keep_faces(b1, lambda f: not all((Mb @ v.co).z < low for v in f.verts))
     if 'custom_normal' in b1.data.attributes:
         b1.data.attributes.remove(b1.data.attributes['custom_normal'])
     lash = mat_ids(b1, ('MBlab_eyelash',))
