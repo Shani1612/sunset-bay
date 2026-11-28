@@ -1581,6 +1581,16 @@ def pose_keys(name):
     return f
 
 
+def refit_hands(name):
+    """The hands on the thighs measured again for one move, as its arms will be (arm_fix)."""
+    CUR[0] = name
+    if name == 'GetUp':
+        hand_fit('kneel|GetUp', lambda: up_kneel(0.0))
+    else:
+        hand_fit('sit|' + name, lambda: pose_sit(0.0, phone=(name == 'SitPhone')))
+    CUR[0] = ''
+
+
 def solve_moves():
     """The seat heights and the fall and get-up key poses (after lie_solve: they end, or start, lying down)."""
     global DRIVE_HANDS
@@ -1589,8 +1599,11 @@ def solve_moves():
     DRIVE_HANDS = drive_hands()
     hand_fit('sit', lambda: pose_sit(0.0))
     hand_fit('kneel', lambda: up_kneel(0.0))
-    KEYPOSES['FallBack'] = fall_keys()
-    KEYPOSES['GetUp'] = getup_keys()
+    for name in ('Sit', 'SitPhone', 'GetUp'):
+        if ARM_OUT.get(name):
+            refit_hands(name)
+    for name, keys in (('FallBack', fall_keys), ('GetUp', getup_keys)):
+        CUR[0] = name; KEYPOSES[name] = keys(); CUR[0] = ''; ARM_MISS[name] = 0.0
     seat_y, hinge = seat_places()
     REPORT['seat'] = {'sit_drop': round(GROUND_SEAT['sit'], 4), 'seat_h': SEAT_H, 'lounge_drop': round(GROUND_SEAT['lounge'], 4),
                       'lounger_top': LOUNGER_TOP, 'lounger_back': LOUNGER_BACK, 'misfit_mm': [round(r * 1000, 1), round(r2 * 1000, 1)],
@@ -1706,6 +1719,12 @@ def t_of(f, n, loop):
 N_WALK, N_RUN = round(WALK['cycle'] * FPS), round(RUN['cycle'] * FPS)
 FOOTWEAR = ('Shoe_', 'ShoeCollar_', 'Laces_', 'Sole_', 'Eyelets_', 'Socks_')
 lie_solve()
+if NPC:   # (arm_fix, to start with: a body wider at the hips and chest than the player has its arms out by as much)
+    girth = max(0.0, BM['hipw'] - REF_BODY['hipw']) + max(0.0, BM['chest'] - REF_BODY['chest'])
+    if girth > 0.02:
+        for m_ in ('HitHead', 'FallBack', 'GetUp', 'Sit', 'SitPhone', 'Phone', 'Talk', 'Look', 'Lounge', 'Tread'):
+            ARM_OUT[m_] = round(girth, 3)
+        log('arms out %.1f cm to start with (the hips and chest %.1f cm wider than the player\'s)' % (girth * 100, girth * 100))
 solve_moves()
 arm.animation_data_create()
 ACTIONS = {}
@@ -2388,8 +2407,8 @@ skin_check_setup()
 summary = {}
 
 
-def check_anim(name, n, loop):
-    frames = [0] if name == 'Rest' else check_frames(n, loop)
+def check_anim(name, n, loop, coarse=False):
+    frames = [0] if name == 'Rest' else check_frames(n, loop)[::2 if coarse else 1]
     worst = {}
     for f in frames:
         goto(name, f)
@@ -2421,14 +2440,14 @@ def arms_in(name):
     return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
 
 
-def mask_more(names):
+def mask_more(names, coarse=False):
     """auto_mask for moves solved again: their skin covered by the cloth that comes out of it is hidden too (as
     auto_mask hides it for the others; never skin outside the cloth)."""
     global FLAG
     FLAG = set()
     for name, fn, n, loop in ANIMS:
         if name in names:
-            for f in check_frames(n, loop):
+            for f in check_frames(n, loop)[::2 if coarse else 1]:
                 goto(name, f); check_frame()
     arm.animation_data.action = None; scene.frame_set(0); clear(); set_arms_down('Rest')
     WHERE.clear()
@@ -2450,22 +2469,14 @@ def hips_in(name):                                        # (getting up: the shi
     return name == 'GetUp' and 'TShirt>Jeans' in summary.get(name, {})
 
 
-for rnd in range(6):
-    bad = [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]))]
-    if not bad:
-        break
+def fix_round(bad, coarse):
     for name, fn, n, loop in bad:
         if arms_in(name):
-            ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.035
+            ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.05
         if hips_in(name):
             HIP_EASE[name] = HIP_EASE.get(name, 0.0) + 4.0
         if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
-            CUR[0] = name
-            if name == 'GetUp':
-                hand_fit('kneel|GetUp', lambda: up_kneel(0.0))
-            else:
-                hand_fit('sit|' + name, lambda: pose_sit(0.0, phone=(name == 'SitPhone')))
-            CUR[0] = ''
+            refit_hands(name)
             for m, v in SAVED:
                 m.show_viewport = v
         if name in ('FallBack', 'GetUp'):                     # (their key poses are solved with the arms out too)
@@ -2476,8 +2487,27 @@ for rnd in range(6):
                 m.show_viewport = v
         bake(name, fn, n, loop)
         arm.animation_data.action = None; clear()
-        mask_more([name])
-        check_anim(name, n, loop)
+        mask_more([name], coarse)
+        check_anim(name, n, loop, coarse)
+        FIXED.add(name)
+
+
+def still_bad():
+    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]))]
+
+
+FIXED = set()
+for rnd in range(8):                                      # (rounds checked on every other frame...)
+    if not still_bad():
+        break
+    fix_round(still_bad(), True)
+for name, fn, n, loop in ANIMS:                           # (...then every move solved again checked in full)
+    if name in FIXED and not (arms_in(name) or hips_in(name)):
+        mask_more([name]); check_anim(name, n, loop)
+for rnd in range(2):
+    if not still_bad():
+        break
+    fix_round(still_bad(), False)
 REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
 arm.animation_data.action = None
