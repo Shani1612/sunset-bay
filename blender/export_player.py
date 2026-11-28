@@ -1703,6 +1703,7 @@ ACTIONS = {}
 
 def bake(name, fn, n, loop):
     CUR[0] = name
+    ARM_MISS[name] = 0.0                                  # (counted for this bake only: not the key poses' fitting)
     old = ACTIONS.get(name)
     act = bpy.data.actions.new(name); act.use_fake_user = True
     if old is not None:
@@ -2449,7 +2450,7 @@ for rnd in range(6):
         if name in ('FallBack', 'GetUp'):                     # (their key poses are solved with the arms out too)
             CUR[0] = name
             KEYPOSES[name] = fall_keys() if name == 'FallBack' else getup_keys()
-            CUR[0] = ''
+            CUR[0] = ''; ARM_MISS[name] = 0.0
             for m, v in SAVED:                                # (fit turns the modifiers off: on again, for the checks)
                 m.show_viewport = v
         bake(name, fn, n, loop)
