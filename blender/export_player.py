@@ -867,10 +867,10 @@ def arm_ik(s, wrist, pole, twist=0.0, elbow_max=None, clear=True):
     out = ARM_OUT.get(CUR[0], 0.0) if clear else 0.0
     if out > 0:                                           # (arm_fix: away from the torso, this body's arms clear of it)
         if clear != 'elbow':                              # (or only the elbow out: the hand stays, on the wheel)
-            a0, a1 = PB['spine01'].head, PB['neck'].head; ax = (a1 - a0).normalized()
-            r = W - a0; r = r - ax * r.dot(ax)
-            if r.length > 1e-6:
-                W = W + r.normalized() * out
+            # out to the side (the chest's own sideways): raised out, the arm opens the armpit; pushed forward it
+            # would press the arm into the chest's side
+            side = (delta(PB['spine02']).to_3x3() @ Vector((SX[s], 0, 0))).normalized()
+            W = W + side * out
         pole = Vector(pole) + Vector((SX[s] * out * 10, 0, 0))
     W0 = W.copy()
     D = W - J; d = D.length
@@ -1140,7 +1140,7 @@ def hand_on_thigh(s, k, key='sit', on=None, dx=0.0, pole=None):
         key = key + '|' + CUR[0]
     H, K = PB['thigh_' + on].head.copy(), PB['calf_' + on].head.copy()
     pitch, roll = HAND_LAY.get(key, (0.0, 0.0))
-    out = ARM_OUT.get(CUR[0], 0.0); k = min(0.85, k + out * 3.0)
+    out = ARM_OUT.get(CUR[0], 0.0); k = min(0.85, k + out * 1.5); dx += SX[on] * out * 0.6   # (towards the knee, the thigh's outside)
     pole = (pole or Vector((SX[s] * 1.0, 0.6, -0.2))) + Vector((SX[s] * out * 10, 0, 0))
     arm_ik(s, thigh_top(on, k) + Vector((dx, 0, -0.01 + HAND_LIFT.get(key, 0.0))), pole, clear=False)
     along = (K - H).normalized(); along.z = 0.0; along.normalize()
@@ -2437,8 +2437,8 @@ for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
     check_anim(name, n, loop)
 
 # ---- arm_fix: a move whose arms go into the torso (a heavy body's belly and sides are further out than the
-# player's) is solved again with its arms further out (the wrists away from the torso's axis, the elbows out, the
-# hands on the thighs further along them), 3.5 cm a round, and checked again
+# player's) is solved again with its arms further out (the wrists out to the side, the elbows out, the hands on
+# the thighs further along them and to their outside), and checked again
 ARM_FIXABLE = {m[0] for m in MOVES}
 def arms_in(name):
     return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
