@@ -51,6 +51,24 @@
   },
   "ground_mm": 3.0
  },
+ "seat": {
+  "sit_drop": 0.4278,
+  "seat_h": 0.45,
+  "lounge_drop": 0.4602,
+  "lounger_top": 0.35,
+  "lounger_back": 43.0,
+  "misfit_mm": [
+   0.0,
+   0.0
+  ],
+  "hand_lift_mm": {
+   "sit": 47.4,
+   "kneel": 2.4
+  },
+  "sit_seat_y": 0.0611,
+  "lounge_hinge_y": 0.0922,
+  "tread_neck": 1.6163
+ },
  "cycles": {
   "Walk": {
    "metres": 1.3251990321620024,
@@ -65,25 +83,45 @@
   "ArmsDown": 45.6,
   "ArmsDownRun": 38.1
  },
- "auto_mask": {
-  "poses": 158,
-  "skin_points": 0
+ "flex_mm": {
+  "HipFlex_L": 40.0,
+  "HipFlex_R": 19.9
  },
+ "flex": {
+  "w0_deg": 40.0,
+  "w1_deg": 85.0
+ },
+ "auto_mask": {
+  "poses": 413,
+  "skin_points": 12
+ },
+ "arms_out_cm": {
+  "HitHead": 5.0
+ },
+ "kneel_hips_eased_deg": {},
  "checks": {
   "Rest": {},
   "Idle": {},
   "Walk": {},
   "Run": {},
-  "Drive": {
-   "TShirt>Jeans": {
-    "points": 18,
-    "worst_mm": 10.3
-   }
-  },
+  "Drive": {},
   "Lie": {},
-  "Punch": {},
-  "Kick": {},
-  "Hit": {},
+  "Guard": {},
+  "Jab": {},
+  "Cross": {},
+  "HitHead": {},
+  "HitBody": {},
+  "FallBack": {},
+  "GetUp": {},
+  "Sit": {},
+  "SitPhone": {},
+  "Phone": {},
+  "Talk": {},
+  "Look": {},
+  "Lounge": {},
+  "Tread": {},
+  "DriveL": {},
+  "DriveR": {},
   "Walk/Run blends": {}
  },
  "springs": {
@@ -145,33 +183,49 @@
   "Run": {},
   "Drive": {},
   "Lie": {},
-  "Punch": {},
-  "Kick": {},
-  "Hit": {}
+  "Guard": {},
+  "Jab": {},
+  "Cross": {},
+  "HitHead": {},
+  "HitBody": {},
+  "FallBack": {},
+  "GetUp": {},
+  "Sit": {},
+  "SitPhone": {},
+  "Phone": {},
+  "Talk": {},
+  "Look": {},
+  "Lounge": {},
+  "Tread": {},
+  "DriveL": {},
+  "DriveR": {}
  },
  "triangles": {
   "LOD0_Shirt": 4979,
   "LOD0_Cloth": 12455,
-  "LOD0_Body": 12739,
+  "LOD0_Body": 12717,
   "LOD0_Hair": 2478,
   "LOD1_Cloth": 5710,
   "LOD1_Body": 2699,
-  "LOD1_Hair": 370
+  "LOD1_Hair": 370,
+  "LOD2_Crowd": 1984
  },
  "triangles_total": {
-  "LOD0": 32651,
-  "LOD1": 8779
+  "LOD0": 32629,
+  "LOD1": 8779,
+  "LOD2": 1984
  },
  "draw_calls": {
   "LOD0": 5,
-  "LOD1": 3
+  "LOD1": 3,
+  "LOD2": 1
  },
- "bytes_blender": 2330368,
+ "bytes_blender": 3318088,
  "compacted": {
-  "TEXCOORD": 6,
-  "WEIGHTS": 8
+  "TEXCOORD": 7,
+  "WEIGHTS": 9
  },
- "bytes": 1942636,
+ "bytes": 2909796,
  "npc": {
   "id": "m_af01",
   "sex": "male",

@@ -1641,7 +1641,7 @@ function crowdBake(T){
     const mesh=new THREE.InstancedMesh(geo,mat,cap);mesh.count=0;mesh.frustumCulled=false;mesh.castShadow=shadow;mesh.receiveShadow=true;mesh.customDepthMaterial=dmat;
     scene.add(mesh);return {mesh,geo,n:0};
   };
-  return {sets:[mk(true),mk(false)],rows,cap};
+  return {sets:[mk(true),mk(false)],rows,cap,tex,W,R,nb};
 }
 function crowdArrived(T){const C=crowdBake(T);if(C)CROWD[T.id]=C;}
 const _cc=new THREE.Color();
@@ -3157,7 +3157,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
-  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
+  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);}};
 
 })();
