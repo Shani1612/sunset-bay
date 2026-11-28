@@ -1,4 +1,40 @@
 {
+ "f_la01": {
+  "hair": [
+   0.16,
+   0.07,
+   0.035
+  ],
+  "height": 1.559,
+  "hip": 0.784,
+  "run": {
+   "metres": 1.8325671320282078,
+   "seconds": 0.5333
+  },
+  "seat": {
+   "hand_lift_mm": {
+    "kneel": 40.0,
+    "sit": 80.0
+   },
+   "lounge_drop": 0.26,
+   "lounge_hinge_y": 0.0656,
+   "lounger_back": 43.0,
+   "lounger_top": 0.35,
+   "misfit_mm": [
+    -0.0,
+    0.0
+   ],
+   "seat_h": 0.45,
+   "sit_drop": 0.2183,
+   "sit_seat_y": 0.0157,
+   "tread_neck": 1.398
+  },
+  "sex": "female",
+  "walk": {
+   "metres": 1.0231833153824161,
+   "seconds": 0.8333
+  }
+ },
  "m_af01": {
   "hair": [
    0.02,
