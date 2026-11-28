@@ -15,8 +15,8 @@ city by the sea on a sunny day:
 - **The streets:** palms and trees, lamps, crosswalks and traffic lights, and things on the sidewalks: bins, hydrants,
   benches, café tables and chairs, planters, rental scooters, mail and newspaper boxes, street signs, dumpsters, and
   road works with barriers and cones. They break, fly or fall over when a car hits them (see below).
-- **Cars and people:** a hatchback, a sedan and a crossover with Israeli number plates, and people: 640 cars in
-  traffic on two lanes each way, 900 parked and 1,200 people (240, 360 and 400 on phones). Traffic stops at red lights
+- **Cars and people:** a hatchback, a sedan and a crossover with Israeli number plates, and people: 320 cars in
+  traffic on two lanes each way, 450 parked and 1,200 people (120, 180 and 400 on phones). Traffic stops at red lights
   and signals before it turns, cars park and pull out, pedestrians cross with the lights, and you can walk, take any
   car, fight, and do delivery and taxi jobs (paid in shekels).
 - **Life everywhere:** people sit on the benches and at the cafés, stop on the phone, talk in twos and threes, look in
@@ -75,10 +75,11 @@ blender -b -P blender/make_cars.py -- city/assets [--only hatch,sedan,suv] [--re
   along the sill and the B-pillar, and above the window's foot with the glass and its frame. Its gap is 4.4 mm all
   round. It has an inside panel with an armrest and a handle, and seals on its edges. It carries its mirror and
   handle, and turns 65° on a hinge at its front edge. The opening has jambs with a seal lip.
-- **Two levels of detail:**
+- **Three levels of detail:**
   - **The near model:** about 45–55 thousand triangles with the cabin, plus 4.6 thousand per wheel.
-  - **The far model:** the cage subdivided once, lighter details and wheels, and a simple cabin. About 11–13
+  - **The far model (LOD1):** the cage subdivided once, lighter details and wheels, and a simple cabin. About 11–13
     thousand triangles, and its wheels are part of it.
+  - **The farthest (LOD2):** the same shape, paint and glass with fewer faces, about 3.7–4.4 thousand triangles.
 - **Materials for the game:**
   - `Paint`: each car's colour.
   - `Glass`.
@@ -115,7 +116,9 @@ The script checks every car, and `city/assets/cars_report.json` holds the result
 **In the game** (`city/index.html`):
 - **Detail:** cars use the near model within 35 m (25 m on phones; less at lower quality, see *Frame rate*). Further
   away, every car of a model is one instance of its far model, with its paint as the instance's colour (one draw call
-  per part for all of them), and only those in view or in the sun's shadow box are drawn. None beyond 330 m.
+  per part for all of them), and only those in view or in the sun's shadow box are drawn. From about 3 times that
+  distance the far model's lighter version (LOD2, about 3.7–4.4 thousand triangles) is used, with the same paint and
+  glass, so a far car looks like a near one. None beyond 330 m.
 - **Lamps:** running lights, faint tail lights, brake lights, reverse lights, and indicators blinking at 1.5 Hz.
 - **Indicators:**
   - Traffic picks its next turn when it enters a street and signals for the last 30 m before the turn and through it.
