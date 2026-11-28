@@ -3027,7 +3027,9 @@ function farCarSets(){
     FARCAR[L][k]=[true,false].map(sh=>T.parts.filter(q=>q.name!=='Plate').map(q=>{
       const paint=q.name==='Paint',mat=paint?farPaint():q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
-      if(paint)im.setColorAt(0,new THREE.Color());
+      // (each car's paint as its instance's colour: the buffer made here, full size: three.js would make it
+      // as long as the count, which is 0 now, and every far car would be drawn black)
+      if(paint){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);}
       scene.add(im);return {im,paint};}));}
 }
 function drawFarCars(){
