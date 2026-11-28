@@ -188,6 +188,10 @@ scene.add(sun,sun.target);
 
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
+// the graphics card reset by its driver (too much for it at once): say so, rather than leave a frozen picture
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;
+  const st=$('start');st.hidden=false;st.classList.add('ready');$('play').hidden=true;$('bar').hidden=true;
+  $('status').textContent='כרטיס המסך אותחל מחדש. רעננו את הדף כדי להמשיך לשחק.';},false);
 
 // =====================================================================================================
 // city layout: a 6 x 5 grid of blocks, closed by rows of buildings on the north, east and south; on the west
@@ -765,10 +769,6 @@ function cullSets(){
     for(const im of S.ims){im.count=n;im.instanceMatrix.needsUpdate=true;}
   }
   updateLOD();
-}
-function mergeGeos(list){   // (boxes and the like: their triangles in one geometry)
-  const P=[],N=[];for(const g0 of list){const g=g0.index?g0.toNonIndexed():g0;P.push(...g.attributes.position.array);N.push(...g.attributes.normal.array);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));return g;
 }
 // the beach: coloured umbrellas, each with two white sun loungers in front
 const LOUNGER_BACK=43*Math.PI/180;
@@ -2983,11 +2983,11 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
 // =====================================================================================================
 const QL=[ // pixel ratio, shadow map, shadows drawn every n frames, full-detail buildings, trees, cars, people's detailed model
   // (LOD0), people with a model of their own (the rest are the crowd's), the crowd (m)
-  {pr:1.5,sh:2048,se:1,hi:115,tree:110,car:35,npc:22,near:36,crowd:260},
-  {pr:1.25,sh:2048,se:1,hi:100,tree:95,car:32,npc:18,near:32,crowd:230},
-  {pr:1.0,sh:1536,se:1,hi:90,tree:85,car:28,npc:16,near:28,crowd:200},
-  {pr:0.9,sh:1024,se:2,hi:80,tree:75,car:25,npc:14,near:24,crowd:170},
-  {pr:0.8,sh:1024,se:2,hi:70,tree:70,car:22,npc:12,near:20,crowd:140}];
+  {pr:1.5,sh:2048,se:1,hi:115,tree:110,car:26,npc:14,near:36,crowd:240},
+  {pr:1.25,sh:2048,se:1,hi:100,tree:95,car:24,npc:12,near:32,crowd:210},
+  {pr:1.0,sh:1536,se:1,hi:90,tree:85,car:22,npc:11,near:28,crowd:180},
+  {pr:0.9,sh:1024,se:2,hi:80,tree:75,car:20,npc:10,near:24,crowd:150},
+  {pr:0.8,sh:1024,se:2,hi:70,tree:70,car:18,npc:9,near:20,crowd:120}];
 let QI=-1,QUAL=QL[0],qAuto=true;
 function setQuality(i){
   i=clamp(i,0,QL.length-1);if(i===QI)return;QI=i;QUAL=QL[i];
@@ -3015,34 +3015,80 @@ function frameRate(now,dtMs,workMs){
   const el=$('fps');if(!el.hidden)el.textContent=Math.round(FT.fps)+' fps · '+Math.round(1000/target)+' Hz · quality '+(QL.length-QI)+'/'+QL.length+' · '+FT.calls+' draws';
 }
 // ---- cars further away: one instanced mesh per model's part, the paint as each one's colour: their light version
-// to FAR2 metres (the shadow casters among them on their own, so the shadow pass draws only those), the lightest
-// beyond, to 330 m
-const FARCAR={1:{},2:{}};
+// (LOD1) to FAR1 metres, the lighter one (LOD2) to FAR2, and beyond, to 330 m, a silhouette of about 150 triangles
+// (LOD3, made here from LOD2's shape: the body's side profile and width along its length, the windows where its
+// glass is, the wheels where the model has them). The shadow casters among them are on their own, so the shadow
+// pass draws only those.
+const FARCAR={1:{},2:{},3:{}};let FORCE_FAR=0;   // (a test hook: every far car at one level)
+function lod3Geos(k){   // (game axes: x across, y up, z forward)
+  const T=CARS[k],L2=T.lod2||T.lod1,X=T.x,pts=[],glass=[];
+  for(const p of L2.parts){if(p.name==='Plate')continue;const P=p.geo.attributes.position;
+    for(let i=0;i<P.count;i++){const v=[P.getX(i),P.getY(i),P.getZ(i)];pts.push(v);if(p.name==='Glass')glass.push(v);}}
+  let z0=1e9,z1=-1e9;for(const v of pts){z0=Math.min(z0,v[2]);z1=Math.max(z1,v[2]);}
+  const N=12,bin=v=>Math.min(N-1,Math.max(0,Math.floor((v[2]-z0)/(z1-z0)*N))),top=new Array(N).fill(0),hw=new Array(N).fill(0),belt=new Array(N).fill(1e9),gl=new Array(N).fill(0);
+  for(const v of pts){const b=bin(v);top[b]=Math.max(top[b],v[1]);hw[b]=Math.max(hw[b],Math.abs(v[0]));}
+  for(const v of glass){const b=bin(v);belt[b]=Math.min(belt[b],v[1]);gl[b]++;}
+  const yb=X.wheel_r*0.6,st=[];
+  for(let i=0;i<=N;i++){const a=Math.max(0,i-1),b=Math.min(N-1,i),g=gl[a]>2&&gl[b]>2;
+    const yt=i===0||i===N?Math.max(yb+0.25,(top[a]+top[b])/2-0.12):(top[a]+top[b])/2,w=(hw[a]+hw[b])/2*(i===0||i===N?0.92:1);
+    st.push({z:z0+(z1-z0)*i/N,yt,w,yw:g?Math.min(yt-0.06,Math.max(belt[a]<1e9?belt[a]:yt,belt[b]<1e9?belt[b]:yt)):yt,g});}
+  const paint=[],dark=[];
+  const quad=(arr,a,b,c,d)=>arr.push(...a,...b,...c,...a,...c,...d);
+  for(let i=0;i<N;i++){const A=st[i],B=st[i+1];
+    for(const sg of [1,-1]){   // (wound to face out on each side)
+      const P=(s,y,w)=>[sg*w,y,s.z],lo=(s)=>P(s,yb,s.w),mid=(s)=>P(s,s.yw,s.w),tp=(s)=>P(s,s.yt,s.w*0.8);
+      const q=(arr,a,b,c,d)=>sg>0?quad(arr,a,b,c,d):quad(arr,a,d,c,b);
+      q(paint,lo(A),lo(B),mid(B),mid(A));
+      q(A.g&&B.g?dark:paint,mid(A),mid(B),tp(B),tp(A));
+    }
+    // the roof, the hood, the boot; the windscreen and the rear window where it slopes over the cabin's glass
+    const ws=(A.g||B.g)&&Math.abs(B.yt-A.yt)/(B.z-A.z)>0.25;
+    quad(ws?dark:paint,[-A.w*0.8,A.yt,A.z],[A.w*0.8,A.yt,A.z],[B.w*0.8,B.yt,B.z],[-B.w*0.8,B.yt,B.z]);
+  }
+  for(const [S,f] of [[st[0],-1],[st[N],1]]){   // the nose and the tail
+    const a=[-S.w,yb,S.z],b=[S.w,yb,S.z],c=[S.w*0.8,S.yt,S.z],d=[-S.w*0.8,S.yt,S.z];
+    f>0?quad(paint,a,b,c,d):quad(paint,a,d,c,b);}
+  // the wheels: six-sided, dark, where the model's are, their outer faces just out of the body's side
+  const r=X.wheel_r,tw=0.22,side=z=>{let b=st[0];for(const t of st)if(Math.abs(t.z-z)<Math.abs(b.z-z))b=t;return b.w;};
+  for(const wz of [X.wheels_front,X.wheels_rear])for(const sg of [1,-1]){const xc=Math.max(X.track,side(wz)-0.07),x0=sg*(xc-tw/2),x1=sg*(xc+tw/2);
+    for(let k=0;k<6;k++){const a0=k*Math.PI/3,a1=(k+1)*Math.PI/3,p=(a,x)=>[x,r+Math.sin(a)*r,wz+Math.cos(a)*r];
+      sg>0?quad(dark,p(a0,x0),p(a0,x1),p(a1,x1),p(a1,x0)):quad(dark,p(a0,x0),p(a1,x0),p(a1,x1),p(a0,x1));
+      dark.push(...(sg>0?[x1,r,wz]:[x0,r,wz]),...p(a0,sg>0?x1:x0),...p(a1,sg>0?x1:x0));}}
+  const mk=a=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();g.computeBoundingSphere();return g;};
+  return {paint:mk(paint),dark:mk(dark),st,parts:L2.parts.map(p=>p.name)};
+}
 function farCarSets(){
-  const n=ALLCARS.length+16;
+  // (the far versions have no one inside: their glass tinted darker, so they don't look empty)
+  const fg={};const farGlass=m=>fg[m.uuid]||(fg[m.uuid]=Object.assign(m.clone(),{opacity:0.82}));
+  const n=ALLCARS.length+16,darkM=new THREE.MeshStandardMaterial({color:lc('#0e1114'),roughness:0.7,metalness:0,envMapIntensity:0.25,side:THREE.DoubleSide});
   for(const L of [1,2])for(const k of CAR_KINDS){const T=CARS[k][L===1?'lod1':'lod2']||CARS[k].lod1;
     FARCAR[L][k]=[true,false].map(sh=>T.parts.filter(q=>q.name!=='Plate').map(q=>{
-      const paint=q.name==='Paint',mat=paint?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.34,metalness:0.45}):q.mat;
+      const paint=q.name==='Paint',mat=paint?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.34,metalness:0.45}):q.name==='Glass'?farGlass(q.mat):q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
       if(paint)im.setColorAt(0,new THREE.Color());
+      scene.add(im);return {im,paint};}));}
+  for(const k of CAR_KINDS){const G=lod3Geos(k);
+    FARCAR[3][k]=[true,false].map(sh=>[[G.paint,true],[G.dark,false]].map(([geo,paint])=>{
+      const im=new THREE.InstancedMesh(geo,paint?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.4,metalness:0.4,side:THREE.DoubleSide}):darkM,n);
+      im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;if(paint)im.setColorAt(0,new THREE.Color());
       scene.add(im);return {im,paint};}));}
 }
 function drawFarCars(){
   if(!FARCAR[1].hatch)farCarSets();
-  const cnt={};for(const L of [1,2])for(const k of CAR_KINDS)cnt[L+k]=[0,0];
+  const cnt={};for(const L of [1,2,3])for(const k of CAR_KINDS)cnt[L+k]=[0,0];
   for(const c of ALLCARS){if(!c.farI)continue;
     const sh=Math.abs(c.x-sun.target.position.x)<78&&Math.abs(c.z-sun.target.position.z)<78?0:1;   // (in the shadow box: casting)
     if(sh&&!seen(c.x,0.8,c.z,2.8,false))continue;
     const S=FARCAR[c.farI][c.kind][sh],n=cnt[c.farI+c.kind],i=n[sh]++;
     _q.setFromAxisAngle(_up,c.a);_m4.compose(_v3.set(c.x,c.y,c.z),_q,_one);
     for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);}}
-  for(const L of [1,2])for(const k of CAR_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
+  for(const L of [1,2,3])for(const k of CAR_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
     P.im.count=cnt[L+k][sh];P.im.instanceMatrix.needsUpdate=true;if(P.paint)P.im.instanceColor.needsUpdate=true;}
 }
 // the nearest cars (the player's always) get the detailed models, the rest are instanced, none beyond 330 m
 function placeCars(dt){
   camera.updateMatrixWorld();_pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pv);
-  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[]},far2=CAR_LOD*3.2;
+  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[]},far1=CAR_LOD*1.6,far2=CAR_LOD*3.5;
   for(const c of ALLCARS){
     if(c.hidden){if(c.vis)detachVis(c);c.farI=0;continue;}
     const d=Math.hypot(c.x-cx,c.z-cz);c.dc=d;
@@ -3056,7 +3102,7 @@ function placeCars(dt){
   for(const c of ALLCARS){
     if(c.hidden)continue;
     if(c.vis){c.farI=0;c.lod=0;castShadows(c.vis,c.g,c.dc<70);carVisuals(c,dt);continue;}
-    c.lod=1;c.farI=c.dc>330?0:c.dc<far2?1:2;carVisuals(c,dt);
+    c.lod=1;c.farI=FORCE_FAR||(c.dc>330?0:c.dc<far1?1:c.dc<far2?2:3);carVisuals(c,dt);
   }
   drawFarCars();
 }
@@ -3157,7 +3203,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
-  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
+  fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},lod3Geos,FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);}};
 
 })();
