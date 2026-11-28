@@ -2408,6 +2408,31 @@ def arms_in(name):
     return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
 
 
+def mask_more(names):
+    """auto_mask for moves solved again: their skin covered by the cloth that comes out of it is hidden too (as
+    auto_mask hides it for the others; never skin outside the cloth)."""
+    global FLAG
+    FLAG = set()
+    for name, fn, n, loop in ANIMS:
+        if name in names:
+            for f in check_frames(n, loop):
+                goto(name, f); check_frame()
+    arm.animation_data.action = None; scene.frame_set(0); clear(); set_arms_down('Rest')
+    WHERE.clear()
+    nv = len(vis_idx); hide = set()
+    for k in FLAG:
+        if k < nv:
+            hide.add(int(vis_idx[k]))
+        else:
+            hide.update(int(v) for v in vis_faces[k - nv])
+    FLAG = None
+    if hide:
+        body.vertex_groups['visible'].remove(sorted(hide))
+        check_setup_points(); skin_check_setup()
+        REPORT['auto_mask']['skin_points'] += len(hide)
+        log('auto mask: %d more skin points hidden (%s)' % (len(hide), ', '.join(names)))
+
+
 def hips_in(name):                                        # (getting up: the shirt's front into the jeans' waist)
     return name == 'GetUp' and 'TShirt>Jeans' in summary.get(name, {})
 
@@ -2429,6 +2454,7 @@ for rnd in range(6):
                 m.show_viewport = v
         bake(name, fn, n, loop)
         arm.animation_data.action = None; clear()
+        mask_more([name])
         check_anim(name, n, loop)
 REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
