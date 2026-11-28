@@ -2722,9 +2722,12 @@ function updateHealth(dt){
 // =====================================================================================================
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
-let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0;
+let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0,FREECAM=null;   // (FREECAM: a test hook, the camera put where asked)
 const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
 function updateCamera(dt){
+  if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=false;
+    const sx=Math.round(FREECAM.t.x),sz=Math.round(FREECAM.t.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
+    sky.position.copy(camera.position);return;}
   const c=player.car;
   if(c){camTarget.set(c.x,c.y+1.35,c.z);
     if(lookT<=0&&Math.abs(c.v)>1.5){const want=c.v>=0?c.a:c.a+Math.PI;camYaw=turnTo(camYaw,want,dt*2.6);}}
@@ -3158,6 +3161,8 @@ requestAnimationFrame(frame);
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
+  freeCam(p,t,fov){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
+    FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t)};camera.fov=fov||50;camera.updateProjectionMatrix();},
   step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);},
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},

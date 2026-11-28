@@ -595,6 +595,16 @@ def smooth_loop(bm, pick, iters, layers, polar=False, spread=0.0):
     bm.normal_update()
 
 
+def shirt_hang(torso, z_top, z_full):
+    """How far the shirt hangs straight down below the chest, per row and direction: in front it falls from the
+    chest (or the bust, or a belly); at the sides it follows the waist (a T-shirt's side seams are cut in), and
+    at the back it falls a little from the shoulder blades. (It used to hang 0.85 all round: a tent.)"""
+    rows = smoothstep(z_top, z_full, torso.row_h())
+    th = (np.arange(torso.nth) + 0.5) / torso.nth * 2 * np.pi - np.pi       # (the body's front is -y: th = -pi/2)
+    front = np.maximum(0.0, -np.sin(th)) ** 1.5; back = np.maximum(0.0, np.sin(th)) ** 1.5
+    return rows[:, None] * (0.12 + 0.56 * front + 0.2 * back)[None, :]
+
+
 class Hang:
     """Cloth hanging under gravity: around an axis, for every direction, the
     cloth below height htop keeps the largest body radius found above it."""
@@ -633,7 +643,8 @@ class Hang:
             E = np.maximum(B, Rmin)
         if hang is not None:
             Hc = np.maximum.accumulate(E, axis=0)
-            E = np.maximum(E, E * (1 - hang[:, None]) + Hc * hang[:, None])
+            hg = hang if hang.ndim == 2 else hang[:, None]
+            E = np.maximum(E, E * (1 - hg) + Hc * hg)
             for _ in range(6):
                 B = (np.roll(E, 1, 1) + 2 * E + np.roll(E, -1, 1)) / 4
                 B[1:-1] = (B[:-2] + 2 * B[1:-1] + B[2:]) / 4
@@ -1402,7 +1413,7 @@ def make_shirt():
     jpts_all = jpts.copy()
     jpts = jpts[jpts[:, 2] > 0.84]
     torso = Hang(np.vstack([SAMP[sel], jpts]), (0, -0.02, 0), (0, 0, 1), (1, 0, 0), htop=1.40, dh=0.012, nth=96)
-    torso.membrane(0.0075, 0.0048, 60, hang=0.85 * smoothstep(1.34, 1.2, torso.row_h()))
+    torso.membrane(0.0075, 0.0048, 60, hang=shirt_hang(torso, 1.34, 1.2))
     h, th, r = torso.coords(T)
     wt = smoothstep(1.37, 1.29, z) * (1 - armw)
     T = T * (1 - wt[:, None]) + torso.place(h, th, torso.radius(h, th)) * wt[:, None]
@@ -1413,7 +1424,7 @@ def make_shirt():
         q = d - np.outer(d @ a, a); r = np.linalg.norm(q, axis=1)
         on = (P[:, 0] * SIDE[s] > 0.12) & (r < 0.11)
         ws = smoothstep(0.10, 0.30, t) * armw * on
-        gs = 0.0045 + 0.0085 * smoothstep(0.10, 0.5, t)
+        gs = 0.0045 + 0.004 * smoothstep(0.10, 0.5, t)        # (the sleeve end close round the arm, not flared)
         Ts = np.array(J) + np.outer(d @ a, a) + q / np.maximum(r, 1e-6)[:, None] * (r + gs)[:, None]
         T = T * (1 - ws[:, None]) + Ts * ws[:, None]
     jeans_out = thick_bvh(GARMENTS['Jeans']['ob'], GARMENTS['Jeans']['thickness'] + 0.008)
@@ -2289,7 +2300,7 @@ def fit_clothes(ref_blend):
     oy = LM['Y'][3] + (-0.02 - REF_LM['Y'][3])               # the torso's axis (y = -0.02 on Human.glb)
     torso = Hang(np.vstack([SAMP[sel], jpts[jpts[:, 2] > ZN(0.84)]]), (0, oy, 0), (0, 0, 1), (1, 0, 0),
                  htop=float(ZN(1.40)), dh=0.012, nth=96)
-    torso.membrane(0.0075, 0.0048, 60, hang=0.85 * smoothstep(ZN(1.34), ZN(1.2), torso.row_h()))
+    torso.membrane(0.0075, 0.0048, 60, hang=shirt_hang(torso, ZN(1.34), ZN(1.2)))
     h, th, r = torso.coords(P)
     wt = smoothstep(ZN(1.37), ZN(1.29), z) * (1 - armw)
     r2 = np.maximum(r, torso.radius(h, th))                   # (never pulled in: only out to the hanging sheet)

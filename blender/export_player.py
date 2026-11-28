@@ -683,95 +683,313 @@ def hem_bones():
 
 
 # ------------------------------------------------------------------ the animations
+def idle_side():
+    """Which leg this person stands on (from their id): the player on the left."""
+    import random
+    nid = os.path.splitext(os.path.basename(OUT))[0] if NPC else 'player'
+    return 'L' if random.Random('idle|' + nid).random() < 0.55 else 'R'
+
+
+IDLE_SIDE = None
+
+
 def pose_idle(t):
-    """t in [0,1): a 4 s breathing / weight-shift loop."""
+    """t in [0,1): a 4 s loop of standing at ease: the weight on one leg (its hip out, the other hip a little
+    lower, that knee eased and its foot a little forward), breathing, the weight shifting a little, the head
+    turning slowly; the arms hanging with the elbows eased, the hands half closed."""
+    global IDLE_SIDE
+    if IDLE_SIDE is None:
+        IDLE_SIDE = idle_side()
+    sg = SX[IDLE_SIDE]
     w = math.sin(2 * math.pi * t)
-    move('pelvis', (0.008 * w, 0, -0.012))
+    move('pelvis', (sg * (0.017 + 0.004 * w), 0, -0.014))
+    rot('pelvis', Y, -sg * (2.6 + 0.4 * w))                    # (the eased side's hip a little lower)
+    rot('spine01', Y, sg * 1.6); rot('spine02', Y, sg * 1.0)   # (the trunk back over the hips: shoulders level)
     rot('spine02', X, 0.6 * math.sin(2 * math.pi * 2 * t))
     rot('spine03', X, 0.8 * math.sin(2 * math.pi * 2 * t + 0.4))
     rot('neck', X, -1.2 * math.sin(2 * math.pi * 2 * t + 0.4))
-    rot('head', Zax, 2.0 * math.sin(2 * math.pi * t + 1.0))
+    rot('neck', Y, -sg * 1.2)
+    rot('head', Zax, 4.0 * math.sin(2 * math.pi * t + 1.0))
     for s in 'LR':
-        a = Vector((SX[s] * 0.125 * XH, 0.03 + DY_ANK, ANK0[s].z))
+        stand = s == IDLE_SIDE
+        a = Vector((SX[s] * (0.11 if stand else 0.135) * XH, 0.03 + DY_ANK - (0.0 if stand else 0.05 * K_LEG), ANK0[s].z))
         leg(s, a, 0.0)
         rot('clavicle_' + s, Y, -SX[s] * 0.6 * (1 + math.sin(2 * math.pi * 2 * t)))
-        arm_pose(s, IDLE_DOWN + DARM, 3, 3)    # straight, hanging beside the body
-        curl_fingers(s, 8, 12)
+        arm_pose(s, IDLE_DOWN + DARM, 3, 9)    # hanging beside the body, the elbows eased
+        curl_fingers(s, 20, 28, 10.0, 10.0)
     for k in 'FB':
         cloth('cloth_shirt_' + k, X, 0.3 * math.sin(2 * math.pi * 2 * t))
 
 
-def gait(t, P):
-    """A walk or a run. t in [0,1) is the left foot's phase (0 = heel strike)."""
-    stride, beta = P['stride'], P['beta']
-    lean = P['lean']
-    # pelvis: lower, bobbing twice a cycle, swaying over the standing foot, turning with the legs
-    bob = -math.cos(4 * math.pi * t) if P['run'] is False else math.cos(4 * math.pi * (t - P['bob_phase']))
-    move('pelvis', (P['sway'] * math.sin(2 * math.pi * t), 0, -P['drop'] + P['bob'] * bob))
-    rot('pelvis', Zax, P['yaw'] * math.sin(2 * math.pi * t))
-    rot('pelvis', Y, -P['roll'] * math.sin(2 * math.pi * t))
-    rot('spine01', X, lean)
-    rot('spine02', Zax, -P['yaw'] * 1.4 * math.sin(2 * math.pi * t))
-    rot('spine03', Zax, -P['yaw'] * 0.6 * math.sin(2 * math.pi * t))
-    rot('neck', X, -lean * 0.8)
-    rot('head', Zax, P['yaw'] * 0.5 * math.sin(2 * math.pi * t))
-    hipz = ANK0['L'].z
+# ------------------------------------------------------------------ the walk
+# A person's walk, from how people walk (the joint angles over a step as gait labs measure them): the hips are
+# lowest just after a heel lands and highest as the body passes over the standing foot (two bumps a cycle, about
+# 4 cm); the pelvis sways over the standing foot, turns forward with the leg that swings forward and drops on the
+# swinging side; the trunk turns against it and the head stays steady. The standing foot is planted: it lands on
+# its heel, rolls flat, lifts its heel and pushes off its toes (the toes bend). The swinging leg follows the
+# measured thigh and knee angles (the knee bends to about 60 degrees, the foot clears the ground), joined to where
+# the foot leaves and lands. The arms swing with the opposite legs, a little behind them, the elbows bending as
+# they come forward.
+def fourier(keys, H=7):
+    """A smooth periodic curve through (phase, value) keys: the keys joined by straight lines, then only the
+    first H harmonics kept."""
+    xs = np.array([k[0] for k in keys] + [keys[0][0] + 1.0]); ys = np.array([k[1] for k in keys] + [keys[0][1]])
+    N = 256
+    c = np.fft.rfft(np.interp(np.arange(N) / N, xs, ys)) / N
+
+    def f(p):
+        a = c[0].real
+        for k in range(1, H + 1):
+            a += 2.0 * (c[k] * np.exp(2j * np.pi * k * p)).real
+        return float(a)
+    return f
+
+
+# each leg's phase p: 0 its heel lands, BETA its toes leave the ground
+G_THIGH = fourier([(0, 24), (0.08, 22), (0.2, 12), (0.3, 3), (0.4, -6), (0.5, -15), (0.56, -17), (0.62, -12),
+                   (0.68, -2), (0.74, 8), (0.8, 17), (0.86, 24), (0.92, 26), (0.97, 25)])   # the thigh from vertical, + forward
+G_KNEE = fourier([(0, 4), (0.06, 11), (0.14, 18), (0.24, 12), (0.34, 7), (0.42, 6), (0.5, 12), (0.56, 22),
+                  (0.62, 38), (0.66, 50), (0.71, 59), (0.73, 60), (0.77, 52), (0.81, 40), (0.86, 24), (0.92, 9),
+                  (0.97, 3)], H=9)
+G_ANKLE = fourier([(0, 0), (0.07, -6), (0.15, 0), (0.3, 6), (0.45, 9), (0.52, 3), (0.58, -8), (0.62, -15),
+                   (0.66, -18), (0.72, -10), (0.78, -2), (0.85, 2), (0.92, 1)])   # + the toes up (dorsiflexion)
+# the standing leg's knee, as the hips' height makes it (from just before its heel lands to half way through
+# its stance, when it carries the body)
+G_KNEE_ST = ([-0.1, -0.04, 0.0, 0.06, 0.13, 0.22, 0.3, 0.4, 0.5], [3, 3, 4, 10, 16, 12, 7, 6, 10])
+TOE_TIP0 = {s: REST['toes_' + s][0] + (REST['toes_' + s][1] - REST['toes_' + s][0]) * 0.62 for s in 'LR'}   # (the shoe's toe)
+HIP0 = {s: REST['thigh_' + s][0] for s in 'LR'}
+PEL0 = REST['pelvis'][0]
+
+
+def walk_style():
+    """This person's walk: a woman's narrower steps, more turn and drop of the pelvis, arms closer; and a little
+    of everyone's own (from their id), so no two walk quite alike."""
+    import random
+    nid = os.path.splitext(os.path.basename(OUT))[0] if NPC else 'player'
+    fem = NPC and nid.startswith('f_')
+    r = random.Random('walk|' + nid)
+    j = lambda a, b: r.uniform(a, b)
+    return dict(
+        stride=1.42 * K_LEG * j(0.97, 1.03), cycle=1.06 * math.sqrt(K_LEG) * j(0.98, 1.02), beta=0.62,
+        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.5 if fem else 0.62) * j(0.92, 1.08),
+        tpk=0.27, sway=(0.019 if fem else 0.021) * K_LEG * j(0.85, 1.15),
+        surge=0.006 * K_LEG, yaw=(6.0 if fem else 4.5) * j(0.85, 1.15), roll=(5.0 if fem else 3.5) * j(0.85, 1.15),
+        lean=j(2.0, 4.5), flat_at=0.1, heel_off=0.38,
+        arm_down=49.0 + DARM, arm_mean=-4.0 * j(0.7, 1.3), arm_amp=(14.0 if fem else 17.0) * j(0.85, 1.15),
+        arm_lag=0.04, arm_out=(1.0 if fem else 3.0), elbow=(18.0 if fem else 14.0) * j(0.85, 1.15),
+        elbow_amp=(15.0 if fem else 17.0) * j(0.85, 1.15), clav=2.0, head_turn=j(-3.0, 3.0), fingers=j(26, 34),
+        arm_out_fwd=5.0, thumb_in=16.0, cloth=1.0, run=False,
+        curves=dict(thigh=G_THIGH, knee=G_KNEE, ankle=G_ANKLE, knee_st=G_KNEE_ST))
+
+
+# running (a jog, about 3.5 m/s): a flight between the steps, the foot landing on its middle under the body, the
+# heel coming up behind as the knee bends to about 100 degrees, the arms bent at the elbow
+R_THIGH = fourier([(0, 28), (0.08, 18), (0.16, 5), (0.26, -10), (0.38, -22), (0.45, -20), (0.55, -5), (0.65, 18),
+                   (0.75, 36), (0.83, 40), (0.9, 36), (0.96, 31)])
+R_KNEE = fourier([(0, 15), (0.07, 30), (0.15, 40), (0.26, 30), (0.38, 15), (0.45, 35), (0.55, 75), (0.62, 98),
+                  (0.68, 104), (0.75, 90), (0.85, 55), (0.93, 24)], H=8)
+R_ANKLE = fourier([(0, 0), (0.12, 15), (0.22, 18), (0.32, 2), (0.38, -16), (0.45, -22), (0.55, -6), (0.7, 4),
+                   (0.85, 8), (0.95, 4)])
+R_KNEE_ST = ([0.0, 0.07, 0.15, 0.26, 0.38], [15, 30, 40, 30, 15])
+
+
+def run_style():
+    import random
+    nid = os.path.splitext(os.path.basename(OUT))[0] if NPC else 'player'
+    fem = NPC and nid.startswith('f_')
+    r = random.Random('run|' + nid)
+    j = lambda a, b: r.uniform(a, b)
+    return dict(
+        stride=2.3 * K_LEG * j(0.97, 1.03), cycle=0.66 * math.sqrt(K_LEG) * j(0.98, 1.02), beta=0.38,
+        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.42 if fem else 0.5),
+        tpk=0.27, sway=0.012 * K_LEG, surge=0.008 * K_LEG, yaw=(7.0 if fem else 6.0) * j(0.9, 1.1), roll=3.0,
+        lean=j(6.0, 8.0), flat_at=0.06, heel_off=0.2,
+        arm_down=44.0 + DARM, arm_mean=2.0, arm_amp=(26.0 if fem else 30.0) * j(0.9, 1.1), arm_lag=0.03,
+        arm_out=(4.0 if fem else 6.0), elbow=(78.0 if fem else 74.0) * j(0.92, 1.08), elbow_amp=14.0, clav=3.5,
+        head_turn=j(-2.0, 2.0), fingers=j(45, 55), arm_out_fwd=3.0, thumb_in=35.0, cloth=2.0, run=True,
+        curves=dict(thigh=R_THIGH, knee=R_KNEE, ankle=R_ANKLE, knee_st=R_KNEE_ST))
+
+
+WALK = walk_style()
+RUN = run_style()
+
+
+def walk_setup(P):
+    """Where the feet land and leave, and how high the hips ride: each moment, as high as gives the leg that
+    carries the body (from just before its heel lands to half way through its stance) its measured knee angle;
+    the change from one leg to the other eased over the last moments before a heel lands, and the whole curve
+    smoothed (its first six harmonics)."""
+    S, beta, C = P['stride'], P['beta'], P['curves']
+    P['strike'] = -(C['thigh'](0.0) - C['knee'](0.0) + C['ankle'](0.0))       # the foot's pitch as it lands
+    P['toe_off'] = -(C['thigh'](beta) - C['knee'](beta) + C['ankle'](beta))    # and as it leaves (+ toes down)
+    th, kn = math.radians(C['thigh'](0.0)), math.radians(C['knee'](0.0))
+    P['front'] = sum(L1[s] * math.sin(th) + L2[s] * math.sin(th - kn) for s in 'LR') / 2
+    dk = lambda s, k: math.sqrt(L1[s] ** 2 + L2[s] ** 2 + 2 * L1[s] * L2[s] * math.cos(math.radians(k)))
+    P['zt'] = None
+    N = 240; Z = np.zeros(N)
+    for i in range(N):
+        t = i / N
+        req = {}
+        for s, ph in (('L', t), ('R', (t + 0.5) % 1.0)):
+            p = ph - 1.0 if (ph > 0.9 and not P['run']) else ph       # (walking, about to land: where it will land)
+            if p > min(0.5, beta):
+                continue
+            A = stance_ankle(s, p, P)
+            H = hip_at(s, t, P, z0=True)
+            hor = (H.x - A.x) ** 2 + (H.y - A.y) ** 2
+            k = float(np.interp(p, *C['knee_st']))
+            req[s] = A.z + math.sqrt(max(dk(s, k) ** 2 - hor, 0.0)) - H.z      # (how far to raise the pelvis)
+        w = ss((t - 0.42) / 0.08) if t < 0.5 else (1 - ss((t - 0.92) / 0.08))     # (0: the left leg carries, 1: the right)
+        if 'L' in req and 'R' in req:
+            Z[i] = req['L'] * (1 - w) + req['R'] * w
+        else:
+            Z[i] = req.get('L', req.get('R', np.nan))
+    if np.isnan(Z).any():                                   # (running: in the air, a throw between the steps)
+        ok = np.where(~np.isnan(Z))[0]
+        for i in np.where(np.isnan(Z))[0]:
+            a = ok[ok < i].max() if (ok < i).any() else ok.max() - N
+            b = ok[ok > i].min() if (ok > i).any() else ok.min() + N
+            f = (i - a) / (b - a); T = (b - a) / N * P['cycle']
+            Z[i] = Z[a % N] * (1 - f) + Z[b % N] * f + 4 * (9.81 * T * T / 8) * f * (1 - f)
+    c = np.fft.rfft(Z); c[11:] = 0; Z = np.fft.irfft(c, N)
+    P['zt'] = Z
+    if LAB:
+        log('foot: ankle %s ball %s toe %s heel_off %s' % tuple(tuple(round(c, 3) for c in v) for v in (ANK0['L'], BALL0['L'], TOE_TIP0['L'], HEEL_OFF)))
+        log('walk setup: L1 %s L2 %s hip %s front %.3f pelvis dz %.3f..%.3f' % (
+            {k: round(v, 3) for k, v in L1.items()}, {k: round(v, 3) for k, v in L2.items()},
+            tuple(round(c, 3) for c in HIP0['L']), P['front'], Z.min(), Z.max()))
+
+
+def walk_surge(t, P):
+    """The hips' forward speed is not even: fastest as they come down onto a new foot."""
+    return -P['surge'] * math.sin(4 * math.pi * (t - 0.06))
+
+
+def stance_pitch(ph, P):
+    if ph < P['flat_at']:
+        return P['strike'] * (1 - ss(ph / P['flat_at']))
+    if ph < P['heel_off']:
+        return 0.0
+    return P['toe_off'] * ((ph - P['heel_off']) / (P['beta'] - P['heel_off'])) ** 1.7
+
+
+def stance_ankle(s, ph, P):
+    y = HIP0[s].y - P['front'] + P['stride'] * ph
+    return ankle_for(s, (SX[s] * P['width'], y, ANK0[s].z), stance_pitch(ph, P))
+
+
+def pelvis_motion(t, P):
+    """(sway, surge, height of the hips over their rest, yaw, roll) at time t (the left heel lands at 0)."""
+    Z = P.get('zt')
+    if Z is None:
+        dz = 0.0
+    else:
+        x = (t % 1.0) * len(Z); i = int(x) % len(Z); f = x - int(x)
+        dz = Z[i] * (1 - f) + Z[(i + 1) % len(Z)] * f
+    return (P['sway'] * math.sin(2 * math.pi * (t - 0.03)), walk_surge(t, P), dz,
+            -P['yaw'] * math.cos(2 * math.pi * t), -P['roll'] * math.sin(2 * math.pi * (t + 0.05)))
+
+
+def hip_at(s, t, P, z0=False):
+    """Where a hip joint is at time t (the pelvis turned and moved as in walk()); z0: not raised or lowered."""
+    sw, su, dz, yaw, roll = pelvis_motion(t, P)
+    if z0:
+        dz = 0.0
+    R = Matrix.Rotation(math.radians(roll), 3, Y) @ Matrix.Rotation(math.radians(yaw), 3, Zax)
+    return R @ (HIP0[s] - PEL0) + PEL0 + Vector((sw, su, dz))
+
+
+def fk_ankle(s, ph, P):
+    """The ankle from the hip at the measured thigh and knee angles (in the leg's plane, the character's
+    forward being -y), and the foot's pitch."""
+    C = P['curves']
+    th, kn = math.radians(C['thigh'](ph)), math.radians(C['knee'](ph))
+    off = Vector((0.0, -(L1[s] * math.sin(th) + L2[s] * math.sin(th - kn)), -(L1[s] * math.cos(th) + L2[s] * math.cos(th - kn))))
+    return off, -(C['thigh'](ph) - C['knee'](ph) + C['ankle'](ph))
+
+
+def swing_ankle(s, ph, t, P):
+    """The swinging foot: the measured angles, joined to where it left the ground and where it lands; held off
+    the ground (the toes' tips 12 mm over their rest height, the heel over its own until it lands)."""
+    beta = P['beta']; u = (ph - beta) / (1 - beta)
+    t_off = (t - (ph - beta)) % 1.0; t_on = (t + (1 - ph)) % 1.0
+    off, pitch = fk_ankle(s, ph, P)
+    o0, p0 = fk_ankle(s, beta, P); o1, p1 = fk_ankle(s, 0.999, P)
+    d0 = (stance_ankle(s, beta, P) - hip_at(s, t_off, P)) - o0
+    d1 = (stance_ankle(s, 0.0, P) - hip_at(s, t_on, P)) - o1
+    w = u * u * u * (u * (u * 6 - 15) + 10)
+    A = PB['thigh_' + s].head + off + d0 * (1 - w) + d1 * w
+    A.x = SX[s] * P['width']
+    pitch += (P['toe_off'] - p0) * (1 - w) + (P['strike'] - p1) * w
+    Rf = Matrix.Rotation(math.radians(pitch), 3, X)
+    toes = -P['toe_off'] * (1 - ss(u * 3.0))                 # (the toes still bent as they left the ground)
+    tip = A + Rf @ (BALL0[s] - ANK0[s]) + Matrix.Rotation(math.radians(pitch + toes), 3, X) @ (TOE_TIP0[s] - BALL0[s])
+    heel = A + Rf @ HEEL_OFF
+    lift = max(0.0, TOE_TIP0[s].z + 0.012 - tip.z)
+    if u < 0.9:
+        lift = max(lift, (ANK0[s].z + HEEL_OFF.z + 0.01 * (1 - ss((u - 0.7) / 0.2))) - heel.z)
+    A.z += lift * (1 - ss((u - 0.85) / 0.15))
+    if LAB and CUR[0] == 'Walk' and s == 'L' and False:
+        log('  swing u %.2f off %s d0 %s d1 %s pitch %.1f tip %.3f heel %.3f lift %.3f A %s' % (u, tuple(round(c, 3) for c in off),
+            tuple(round(c, 3) for c in d0), tuple(round(c, 3) for c in d1), pitch, tip.z, heel.z, lift, tuple(round(c, 3) for c in A)))
+    return A, pitch
+
+
+WALK_LOG, RUN_LOG = [], []
+
+
+def walk(t, P):
+    """The walk cycle: t in [0,1), the left heel landing at 0."""
+    if P.get('zt') is None:
+        walk_setup(P)
+    sw, su, dz, yaw, roll = pelvis_motion(t, P)
+    rot('pelvis', Zax, yaw)
+    rot('pelvis', Y, roll)
+    move('pelvis', (sw, su, dz))
+    # the trunk: leaning a little forward, turning against the pelvis, upright over it; the head steady
+    rot('spine01', X, P['lean'] * 0.6); rot('spine02', X, P['lean'] * 0.4)
+    rot('spine01', Zax, -0.35 * yaw); rot('spine02', Zax, -0.7 * yaw); rot('spine03', Zax, -0.45 * yaw)
+    rot('spine01', Y, -0.45 * roll); rot('spine02', Y, -0.3 * roll)
+    rot('neck', X, -P['lean'] * 0.7 + 0.6 * math.cos(4 * math.pi * (t - P['tpk'])))
+    rot('neck', Zax, 0.25 * yaw); rot('head', Zax, 0.25 * yaw + P['head_turn'])
+    rot('head', Y, -0.25 * roll)
+    knees = {}
     for s, ph in (('L', t), ('R', (t + 0.5) % 1.0)):
-        front, back = YO - P['front'], YO - P['front'] + stride * beta
-        x = SX[s] * P['width']
-        if ph < beta:                                         # stance: the foot is planted
-            u = ph / beta
-            y = front + (back - front) * u
-            if ph < P['flat_at']:
-                pitch = P['strike'] * (1 - ss(ph / P['flat_at']))
-            elif ph > P['heel_off']:
-                pitch = P['toe_off'] * ss((ph - P['heel_off']) / (beta - P['heel_off']))
-            else:
-                pitch = 0.0
-            an = ankle_for(s, (x, y, hipz), pitch)
-            leg(s, an, pitch, -pitch if pitch > 0 else 0.0)
-        else:                                                 # swing
-            u = (ph - beta) / (1 - beta)
-            a0 = ankle_for(s, (x, back, hipz), P['toe_off'])
-            a1 = ankle_for(s, (x, front, hipz), P['strike'])
-            e = ss(u)
-            pos = a0.lerp(a1, e)
-            pos.z += P['clear'] * math.sin(math.pi * u) ** P['clear_pow']
-            pos.y += P['kick'] * math.sin(math.pi * min(1.0, u * 1.6)) * (1 - u)
-            pitch = P['toe_off'] + (P['strike'] - P['toe_off']) * ss(u * 1.3)
-            leg(s, pos, pitch, -P['toe_off'] * (1 - ss(u * 2.5)), rel=P['ride'] * math.sin(math.pi * u) ** 0.7)
-    for s, ph in (('L', (t + 0.5) % 1.0), ('R', t)):          # each arm swings with the opposite leg
-        sw = P['arm_swing'] * math.cos(2 * math.pi * ph)
-        arm_pose(s, P['arm_down'], sw + P['arm_fwd'], P['elbow'] + P['elbow_swing'] * max(0.0, math.cos(2 * math.pi * ph)))
-        curl_fingers(s, P['fingers'], P['fingers'] * 1.5, P['thumb'], P['thumb_in'])
+        if ph < P['beta']:
+            pitch = stance_pitch(ph, P)
+            A = stance_ankle(s, ph, P)
+            if ph > 0.3:                                      # (pushing off: the heel lifts as far as it must)
+                H = PB['thigh_' + s].head; dmax = (L1[s] + L2[s]) * 0.995
+                while (A - H).length > dmax and pitch < 80.0:
+                    pitch += 1.0
+                    A = ankle_for(s, (SX[s] * P['width'], HIP0[s].y - P['front'] + P['stride'] * ph, ANK0[s].z), pitch)
+            leg(s, A, pitch, -pitch if pitch > 0 else 0.0)
+        else:
+            A, pitch = swing_ankle(s, ph, t, P)
+            u = (ph - P['beta']) / (1 - P['beta'])
+            leg(s, A, pitch, -P['toe_off'] * (1 - ss(u * 3.0)))
+        H, K, F = PB['thigh_' + s].head, PB['calf_' + s].head, PB['foot_' + s].head
+        knees[s] = round(180 - math.degrees((H - K).angle(F - K)), 1)
+        knees[s + 'geo'] = [round(H.z, 3), round(F.y - H.y, 3), round(F.z, 3), round((F - H).length, 3)]
+        knees[s + 'miss'] = round(((F - A).length) * 1000, 1)
+    # the arms: each with the opposite leg, a little behind it; the elbow bends as the arm comes forward
+    for s, c in (('L', math.cos(2 * math.pi * (t - 0.5 - P['arm_lag']))), ('R', math.cos(2 * math.pi * (t - P['arm_lag'])))):
+        rot('clavicle_' + s, Zax, -SX[s] * P['clav'] * c)
+        arm_pose(s, P['arm_down'], P['arm_mean'] + P['arm_amp'] * c, P['elbow'] + P['elbow_amp'] * (c + 1) / 2,
+                 out=P['arm_out'] + P['arm_out_fwd'] * max(0.0, c))    # (forward, the hand passes in front of the hip, not the belly)
+        curl_fingers(s, P['fingers'], P['fingers'] * 1.3, 12.0, P['thumb_in'])   # (relaxed: half curled, the thumb by the index)
     hem_over_thighs()
-    # the cloth swings a little behind the body
     k = P['cloth']
-    cloth('cloth_shirt_F', X, -1.6 * k * math.sin(4 * math.pi * t - 1.3))
-    cloth('cloth_shirt_B', X, -1.6 * k * math.sin(4 * math.pi * t - 1.3))
-    cloth('cloth_shirt_L', Y, 2.0 * k * math.sin(2 * math.pi * t - 1.1))
-    cloth('cloth_shirt_R', Y, 2.0 * k * math.sin(2 * math.pi * t - 1.1))
+    cloth('cloth_shirt_F', X, -1.4 * k * math.sin(4 * math.pi * (t - P['tpk']) - 1.0))
+    cloth('cloth_shirt_B', X, -1.4 * k * math.sin(4 * math.pi * (t - P['tpk']) - 1.0))
+    cloth('cloth_shirt_L', Y, 1.8 * k * math.sin(2 * math.pi * (t - 0.03) - 1.1))
+    cloth('cloth_shirt_R', Y, 1.8 * k * math.sin(2 * math.pi * (t - 0.03) - 1.1))
     for s, ph in (('L', (t + 0.5) % 1.0), ('R', t)):
-        cloth('cloth_sleeve_' + s, X, -3.0 * k * math.cos(2 * math.pi * ph - 1.2))
+        cloth('cloth_sleeve_' + s, X, -2.5 * k * math.cos(2 * math.pi * (ph - P['arm_lag']) - 1.2))
     for s, ph in (('L', t), ('R', (t + 0.5) % 1.0)):
-        cloth('cloth_jeans_' + s, X, 1.3 * k * math.sin(2 * math.pi * ph - 1.4))
-
-
-WALK = dict(run=False, stride=1.34, beta=0.62, front=0.30, width=0.12, drop=0.030, bob=0.012, sway=0.012,
-            yaw=4.0, roll=2.5, lean=2.0, strike=-10.0, toe_off=24.0, flat_at=0.1, heel_off=0.38, clear=0.055,
-            clear_pow=1.4, kick=0.04, arm_down=49.0, arm_swing=18.0, arm_fwd=2.0, elbow=3.0, elbow_swing=0.0,
-            fingers=8.0, thumb=8.0, thumb_in=0.0, cloth=1.0, cycle=0.94, ride=0.6)
-RUN = dict(run=True, stride=2.4, beta=0.38, front=0.23, width=0.125, drop=0.05, bob=0.03, sway=0.008, bob_phase=0.19,
-           yaw=6.0, roll=2.5, lean=7.0, strike=-6.0, toe_off=28.0, flat_at=0.06, heel_off=0.2, clear=0.19,
-           clear_pow=0.8, kick=0.17, arm_down=42.0, arm_swing=32.0, arm_fwd=4.0, elbow=78.0, elbow_swing=16.0,
-           fingers=55.0, thumb=8.0, thumb_in=45.0, cloth=2.0, cycle=0.6, ride=0.95)
-if NPC:
-    # distances by the length of the legs, the cycle's time by its square root
-    # (people of different sizes walk alike at the same Froude number)
-    for P in (WALK, RUN):
-        for k in ('stride', 'front', 'clear', 'kick', 'drop', 'bob', 'sway'):
-            P[k] *= K_LEG
-        P['width'] *= XH; P['cycle'] *= math.sqrt(K_LEG); P['arm_down'] += DARM
+        cloth('cloth_jeans_' + s, X, 1.2 * k * math.sin(2 * math.pi * ph - 1.4))
+    if CUR[0] == ('Run' if P['run'] else 'Walk'):
+        (RUN_LOG if P['run'] else WALK_LOG).append(dict(t=round(t, 3), hz=round(dz * 1000, 1), **knees))
 
 
 def pose_drive(t):
@@ -1700,8 +1918,8 @@ MOVES = [('Guard', pose_guard, 2, False), ('Jab', pose_jab, 12, 'once'), ('Cross
          ('Phone', pose_phone, 120, True), ('Talk', pose_talk, 120, True), ('Look', pose_look, 180, True),
          ('Lounge', pose_lounge, 120, True), ('Tread', pose_tread, 48, True),
          ('DriveL', lambda t: pose_drive_turn(t, DRIVE_TURN), 2, False), ('DriveR', lambda t: pose_drive_turn(t, -DRIVE_TURN), 2, False)]
-ANIMS = [('Idle', pose_idle, 120, True), ('Walk', lambda t: gait(t, WALK), round(WALK['cycle'] * FPS), True),
-         ('Run', lambda t: gait(t, RUN), round(RUN['cycle'] * FPS), True), ('Drive', pose_drive, 2, False)] +     ([] if NPC else [('Jump', pose_jump, 2, False)]) + [('Lie', pose_lie, 2, False)] + MOVES
+ANIMS = [('Idle', pose_idle, 120, True), ('Walk', lambda t: walk(t, WALK), round(WALK['cycle'] * FPS), True),
+         ('Run', lambda t: walk(t, RUN), round(RUN['cycle'] * FPS), True), ('Drive', pose_drive, 2, False)] +     ([] if NPC else [('Jump', pose_jump, 2, False)]) + [('Lie', pose_lie, 2, False)] + MOVES
 # (quick runs, for working on poses: ONLY=Sit,GetUp keeps Idle, Walk and Run (the press shapes need them) and those)
 ONLY = [a for a in os.environ.get('ONLY', '').split(',') if a]
 FAST = bool(ONLY)
@@ -1722,14 +1940,17 @@ def t_of(f, n, loop):
 
 N_WALK, N_RUN = round(WALK['cycle'] * FPS), round(RUN['cycle'] * FPS)
 FOOTWEAR = ('Shoe_', 'ShoeCollar_', 'Laces_', 'Sole_', 'Eyelets_', 'Socks_')
-lie_solve()
+LAB = bool(os.environ.get('GAIT_LAB'))          # (working on the walk: the other moves aren't needed)
+if not LAB:
+    lie_solve()
 if NPC:   # (arm_fix, to start with: a body wider at the hips and chest than the player has its arms out by as much)
     girth = max(0.0, BM['hipw'] - REF_BODY['hipw']) + max(0.0, BM['chest'] - REF_BODY['chest'])
     if girth > 0.02:
         for m_ in ('HitHead', 'FallBack', 'GetUp', 'Sit', 'SitPhone', 'Phone', 'Talk', 'Look', 'Lounge', 'Tread'):
             ARM_OUT[m_] = round(girth, 3)
         log('arms out %.1f cm to start with (the hips and chest %.1f cm wider than the player\'s)' % (girth * 100, girth * 100))
-solve_moves()
+if not LAB:
+    solve_moves()
 arm.animation_data_create()
 ACTIONS = {}
 
@@ -1762,6 +1983,63 @@ arm.animation_data.action = None
 clear()
 for m, v in SAVED:
     m.show_viewport = v
+if WALK_LOG:
+    REPORT['walk'] = dict(hips_mm=[min(r['hz'] for r in WALK_LOG), max(r['hz'] for r in WALK_LOG)],
+                          knee_deg=[min(min(r['L'], r['R']) for r in WALK_LOG), max(max(r['L'], r['R']) for r in WALK_LOG)],
+                          ik_short_mm=max(max(r['Lmiss'], r['Rmiss']) for r in WALK_LOG),
+                          style={k: round(v, 3) for k, v in WALK.items() if isinstance(v, float)})
+    log('walk:', json.dumps(REPORT['walk']))
+    if os.environ.get('GAIT_LAB'):
+        for r in WALK_LOG:
+            log('  walk frame', json.dumps(r))
+if RUN_LOG:
+    REPORT['run'] = dict(hips_mm=[min(r['hz'] for r in RUN_LOG), max(r['hz'] for r in RUN_LOG)],
+                         knee_deg=[min(min(r['L'], r['R']) for r in RUN_LOG), max(max(r['L'], r['R']) for r in RUN_LOG)],
+                         ik_short_mm=max(max(r['Lmiss'], r['Rmiss']) for r in RUN_LOG))
+    log('run:', json.dumps(REPORT['run']))
+    if os.environ.get('GAIT_LAB'):
+        for r in RUN_LOG:
+            log('  run frame', json.dumps(r))
+
+
+def gait_lab(out, acts):
+    """(working on the walk) frames of the cycles from the side and the front, on a checkered floor"""
+    os.makedirs(out, exist_ok=True)
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = 8; sc.cycles.use_denoising = False
+    sc.render.resolution_x, sc.render.resolution_y = 300, 420; sc.render.image_settings.file_format = 'JPEG'
+    w = bpy.data.worlds.new('LabW'); sc.world = w; w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.78, 0.82, 1)
+    sun = bpy.data.objects.new('LabSun', bpy.data.lights.new('LabSun', 'SUN')); sun.data.energy = 3.0
+    sun.rotation_euler = (math.radians(45), 0, math.radians(35)); sc.collection.objects.link(sun)
+    bmg = bmesh.new(); bmesh.ops.create_grid(bmg, x_segments=1, y_segments=1, size=6)
+    gm = bpy.data.meshes.new('LabG'); bmg.to_mesh(gm); g = bpy.data.objects.new('LabG', gm); sc.collection.objects.link(g)
+    gmat = bpy.data.materials.new('LabG'); gmat.use_nodes = True; nt = gmat.node_tree
+    ck = nt.nodes.new('ShaderNodeTexChecker'); ck.inputs['Scale'].default_value = 60.0
+    ck.inputs['Color1'].default_value = (0.55, 0.55, 0.55, 1); ck.inputs['Color2'].default_value = (0.4, 0.4, 0.4, 1)
+    nt.links.new(ck.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color']); g.data.materials.append(gmat)
+    cam = bpy.data.objects.new('LabC', bpy.data.cameras.new('LabC')); sc.collection.objects.link(cam); sc.camera = cam
+    V = {'side': ((3.2, -0.1, 0.95), (0, -0.1, 0.88)), 'front': ((0.5, -3.3, 1.0), (0, 0, 0.88)), 'back': ((-0.4, 3.3, 1.0), (0, 0, 0.88)),
+         'hand': ((1.3, -0.35, 0.95), (0.2, -0.1, 0.85)), 'handf': ((0.75, -1.2, 0.9), (0.2, 0, 0.85))}
+    for act, step, views in acts:
+        arm.animation_data.action = ACTIONS[act]
+        n = int(ACTIONS[act].frame_range[1])
+        for f in range(0, n, step):
+            sc.frame_set(f)
+            for view in views:
+                loc, tgt = V[view]
+                cam.location = loc; cam.data.lens = 38
+                cam.rotation_euler = (Vector(tgt) - Vector(loc)).to_track_quat('-Z', 'Y').to_euler()
+                sc.render.filepath = os.path.join(out, '%s_%s_%02d.jpg' % (act, view, f))
+                bpy.ops.render.render(write_still=True)
+    log('gait lab: frames in', out)
+
+
+if os.environ.get('GAIT_LAB'):
+    gait_lab(os.environ['GAIT_LAB'], [('Walk', 2, ('side',)), ('Walk', 4, ('front',)), ('Walk', 8, ('hand', 'handf')), ('Run', 3, ('side',)),
+                                      ('Idle', 30, ('front', 'side'))])
+    sys.stdout.flush()
+    os._exit(0)
 REPORT['cycles'] = {'Walk': {'metres': WALK['stride'], 'seconds': round(round(WALK['cycle'] * FPS) / FPS, 4)},
                     'Run': {'metres': RUN['stride'], 'seconds': round(round(RUN['cycle'] * FPS) / FPS, 4)}}
 
@@ -2490,7 +2768,7 @@ def fix_round(bad, coarse):
         if heel_in(name):
             HEEL_UP[name] = HEEL_UP.get(name, 0.0) + 6.0
         if legs_in(name):
-            LEGS_OUT[name] = min(1.0, LEGS_OUT.get(name, 0.0) + 0.5)
+            LEGS_OUT[name] = min(1.5, LEGS_OUT.get(name, 0.0) + 0.5)
         if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
             refit_hands(name)
             for m, v in SAVED:
@@ -2771,9 +3049,28 @@ def image_sampler(img):
     return f
 
 
-def paint(o, colors, slots):
+CLOTH_NEUTRAL_UV = (0.999, 0.999)            # (a texel of the clothes' detail atlas left plain: 1, flat)
+
+
+def detail_uv(o, slots):
+    """The clothes' detail atlas (bake_cloth.py): the T-shirt's on its left half, the jeans' on its right, both by
+    the body's UV layout (the garments keep the skin's); everything else at a plain texel."""
+    me = o.data; n = len(me.loops)
+    uv = np.zeros((n, 2))
+    if me.uv_layers:
+        me.uv_layers[0].data.foreach_get('uv', uv.ravel())
+    out = np.tile(np.array(CLOTH_NEUTRAL_UV), (n, 1))
+    slots = np.asarray(slots)
+    for s, off in ((0, 0.0), (1, 0.5)):
+        sel = slots == s
+        out[sel, 0] = off + np.clip(uv[sel, 0], 0.0, 1.0) * 0.5; out[sel, 1] = np.clip(uv[sel, 1], 0.0, 1.0)
+    return out
+
+
+def paint(o, colors, slots, detail=None):
     """Per-corner colours (n_loops x 3, linear) into the 'Col' attribute, and
-    the palette slot of each corner's face into the only UV map."""
+    the palette slot of each corner's face into the only UV map; with detail (n_loops x 2), the first UV map is
+    the clothes' detail atlas and the slots go in a second one ('Slot')."""
     me = o.data
     for a in [a for a in me.color_attributes if a.name != 'Col']:
         me.color_attributes.remove(a)
@@ -2787,7 +3084,11 @@ def paint(o, colors, slots):
     uvl = me.uv_layers[0] if me.uv_layers else me.uv_layers.new(name='UVMap')
     uvl.name = 'UVMap'
     uv = np.zeros((len(me.loops), 2)); uv[:, 0] = (np.asarray(slots) + 0.5) / PALETTE_N; uv[:, 1] = 0.5
-    uvl.data.foreach_set('uv', uv.ravel())
+    if detail is None:
+        uvl.data.foreach_set('uv', uv.ravel())
+    else:
+        uvl.data.foreach_set('uv', np.asarray(detail, float).ravel())
+        me.uv_layers.new(name='Slot').data.foreach_set('uv', uv.ravel())
 
 
 def loop_faces(me):
@@ -2797,8 +3098,9 @@ def loop_faces(me):
     return lf
 
 
-def paint_cloth(o):
-    """A garment or a part of a shoe: its material's colour and palette slot per face."""
+def paint_cloth(o, detail=True):
+    """A garment or a part of a shoe: its material's colour and palette slot per face (detail: and the clothes'
+    detail atlas in the first UV map, as the models near; the crowd's has none)."""
     me = o.data; lf = loop_faces(me)
     fm = np.array([p.material_index for p in me.polygons], int) if len(me.polygons) else np.zeros(0, int)
     col = np.ones((len(me.loops), 3)); slot = np.full(len(me.loops), PALETTE_N - 1)
@@ -2811,7 +3113,7 @@ def paint_cloth(o):
             raise RuntimeError('no game colour for %s on %s' % (key, o.name))
         s, c = CLOTH_COLOR[key]
         col[sel] = c; slot[sel] = s
-    paint(o, col, slot)
+    paint(o, col, slot, detail_uv(o, slot) if detail else None)
 
 
 def paint_eyes_nails(o):
@@ -2852,7 +3154,7 @@ def paint_eyes_nails(o):
                     col[s2] = c[None, :] * (1.0 - 0.45 * np.clip((r[:, None] - 0.65) / 0.35, 0, 1) ** 2)
         else:
             raise RuntimeError('eyes/nails: unexpected material %s' % key)
-    paint(o, col, np.full(len(me.loops), PALETTE_N - 1))
+    paint(o, col, np.full(len(me.loops), PALETTE_N - 1), np.tile(np.array(CLOTH_NEUTRAL_UV), (len(me.loops), 1)))
 
 
 def set_materials(o, mats, assign=None):
@@ -3145,7 +3447,7 @@ def export_npc():
     cloth2 = [L2[n] for n in L2 if n not in ('Body', 'Hair')]
     for o in cloth0 + cloth1 + cloth2 + [shirt0, L1['TShirt']] + [t for t in (tie0, tie1) if t is not None]:
         apply_modifiers(o, {'DECIMATE'}); drop_modifiers(o, {'SOLIDIFY'})
-        paint_cloth(o)
+        paint_cloth(o, detail=o not in cloth2)
     # (LOD2's body: its skin texture's colour at each corner; its hair: the hair's colour; both their own colour)
     b2 = L2['Body']; drop_modifiers(b2, {'MASK', 'SOLIDIFY'})
     sk_img = next((n.image for m in b2.data.materials if m and m.node_tree for n in m.node_tree.nodes
