@@ -34,5 +34,41 @@
    "metres": 1.3251990321620024,
    "seconds": 0.9333
   }
+ },
+ "m_ca01": {
+  "hair": [
+   0.26,
+   0.17,
+   0.085
+  ],
+  "height": 1.804,
+  "hip": 1.004,
+  "run": {
+   "metres": 2.3754331438989205,
+   "seconds": 0.6
+  },
+  "seat": {
+   "hand_lift_mm": {
+    "kneel": 2.0,
+    "sit": 47.9
+   },
+   "lounge_drop": 0.4633,
+   "lounge_hinge_y": 0.09,
+   "lounger_back": 43.0,
+   "lounger_top": 0.35,
+   "misfit_mm": [
+    0.0,
+    -0.0
+   ],
+   "seat_h": 0.45,
+   "sit_drop": 0.4294,
+   "sit_seat_y": 0.0501,
+   "tread_neck": 1.6229
+  },
+  "sex": "male",
+  "walk": {
+   "metres": 1.326283505343564,
+   "seconds": 0.9333
+  }
  }
 }

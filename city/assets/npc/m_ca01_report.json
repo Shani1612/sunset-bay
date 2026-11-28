@@ -1,0 +1,265 @@
+{
+ "body": {
+  "Z": [
+   -0.0026,
+   0.1009,
+   0.5094,
+   0.9786,
+   1.2995,
+   1.4507,
+   1.6239,
+   1.8014
+  ],
+  "shx": 0.1604,
+  "hipx": 0.1126,
+  "chest": 0.1478,
+  "hipw": 0.1628,
+  "hip_y": -0.0094,
+  "torso_y": -0.0403,
+  "ank_y": 0.0291,
+  "ank_z": 0.1009,
+  "leg": 0.8812,
+  "foot": 0.1636,
+  "arm_a0": 57.8493,
+  "arm_len": 0.5388
+ },
+ "mapping": {
+  "XS": 0.8855,
+  "XH": 0.9667,
+  "XP": 0.9472,
+  "XC": 0.8955,
+  "TY": -0.0055,
+  "YO": -0.0023,
+  "leg": 0.9898,
+  "arm_from_vertical": 9.02,
+  "arm_down_extra": -1.17
+ },
+ "lie": {
+  "angles": {
+   "spine": -0.71,
+   "neck": -29.16,
+   "swing": -20.51,
+   "legs": -5.34,
+   "drop": 0.76
+  },
+  "lowest_mm": {
+   "head": 3.0,
+   "back": 3.0,
+   "seat": 3.0,
+   "feet": 3.0,
+   "arms": 3.1
+  },
+  "ground_mm": 3.0
+ },
+ "seat": {
+  "sit_drop": 0.4294,
+  "seat_h": 0.45,
+  "lounge_drop": 0.4633,
+  "lounger_top": 0.35,
+  "lounger_back": 43.0,
+  "misfit_mm": [
+   0.0,
+   -0.0
+  ],
+  "hand_lift_mm": {
+   "sit": 47.9,
+   "kneel": 2.0
+  },
+  "sit_seat_y": 0.0501,
+  "lounge_hinge_y": 0.09,
+  "tread_neck": 1.6229
+ },
+ "cycles": {
+  "Walk": {
+   "metres": 1.326283505343564,
+   "seconds": 0.9333
+  },
+  "Run": {
+   "metres": 2.3754331438989205,
+   "seconds": 0.6
+  }
+ },
+ "press_mm": {
+  "ArmsDown": 50.2,
+  "ArmsDownRun": 38.4
+ },
+ "flex_mm": {
+  "HipFlex_L": 40.0,
+  "HipFlex_R": 25.3
+ },
+ "flex": {
+  "w0_deg": 40.0,
+  "w1_deg": 85.0
+ },
+ "auto_mask": {
+  "poses": 413,
+  "skin_points": 9
+ },
+ "arms_out_cm": {},
+ "kneel_hips_eased_deg": {},
+ "rear_heel_up_deg": {},
+ "getup_legs_out": {},
+ "checks": {
+  "Rest": {},
+  "Idle": {},
+  "Walk": {},
+  "Run": {},
+  "Drive": {},
+  "Lie": {},
+  "Guard": {},
+  "Jab": {},
+  "Cross": {},
+  "HitHead": {},
+  "HitBody": {},
+  "FallBack": {},
+  "GetUp": {},
+  "Sit": {},
+  "SitPhone": {},
+  "Phone": {},
+  "Talk": {},
+  "Look": {},
+  "Lounge": {},
+  "Tread": {},
+  "DriveL": {},
+  "DriveR": {},
+  "Walk/Run blends": {}
+ },
+ "springs": {
+  "cloth_shirt_B": {
+   "p": [
+    -0.04,
+    0.35
+   ],
+   "r": [
+    -0.12,
+    0.12
+   ]
+  },
+  "cloth_sleeve_L": {
+   "p": [
+    -0.07,
+    0.1
+   ],
+   "r": [
+    -0.06,
+    0.06
+   ]
+  },
+  "cloth_sleeve_R": {
+   "p": [
+    -0.07,
+    0.1
+   ],
+   "r": [
+    -0.06,
+    0.06
+   ]
+  },
+  "cloth_jeans_L": {
+   "p": [
+    -0.08,
+    0.08
+   ],
+   "r": [
+    -0.05,
+    0.05
+   ]
+  },
+  "cloth_jeans_R": {
+   "p": [
+    -0.08,
+    0.08
+   ],
+   "r": [
+    -0.05,
+    0.05
+   ]
+  }
+ },
+ "checks_lod1 (1 cm)": {
+  "Rest": {},
+  "Idle": {},
+  "Walk": {},
+  "Run": {},
+  "Drive": {},
+  "Lie": {},
+  "Guard": {},
+  "Jab": {},
+  "Cross": {},
+  "HitHead": {},
+  "HitBody": {},
+  "FallBack": {},
+  "GetUp": {},
+  "Sit": {},
+  "SitPhone": {},
+  "Phone": {},
+  "Talk": {},
+  "Look": {},
+  "Lounge": {},
+  "Tread": {},
+  "DriveL": {},
+  "DriveR": {}
+ },
+ "triangles": {
+  "LOD0_Shirt": 4979,
+  "LOD0_Cloth": 12454,
+  "LOD0_Body": 12728,
+  "LOD0_Hair": 3016,
+  "LOD1_Cloth": 5707,
+  "LOD1_Body": 2700,
+  "LOD1_Hair": 338,
+  "LOD2_Crowd": 1984
+ },
+ "triangles_total": {
+  "LOD0": 33177,
+  "LOD1": 8745,
+  "LOD2": 1984
+ },
+ "draw_calls": {
+  "LOD0": 5,
+  "LOD1": 3,
+  "LOD2": 1
+ },
+ "bytes_blender": 3344700,
+ "compacted": {
+  "TEXCOORD": 7,
+  "WEIGHTS": 9
+ },
+ "bytes": 2933000,
+ "npc": {
+  "id": "m_ca01",
+  "sex": "male",
+  "height": 1.804,
+  "hip": 1.004,
+  "walk": {
+   "metres": 1.326283505343564,
+   "seconds": 0.9333
+  },
+  "run": {
+   "metres": 2.3754331438989205,
+   "seconds": 0.6
+  },
+  "hair": [
+   0.26,
+   0.17,
+   0.085
+  ],
+  "lie": {
+   "angles": {
+    "spine": -0.71,
+    "neck": -29.16,
+    "swing": -20.51,
+    "legs": -5.34,
+    "drop": 0.76
+   },
+   "lowest_mm": {
+    "head": 3.0,
+    "back": 3.0,
+    "seat": 3.0,
+    "feet": 3.0,
+    "arms": 3.1
+   },
+   "ground_mm": 3.0
+  }
+ }
+}
