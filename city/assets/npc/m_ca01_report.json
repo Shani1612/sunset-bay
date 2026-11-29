@@ -112,11 +112,11 @@
  },
  "run": {
   "hips_mm": [
-   -73.9,
-   -37.0
+   -68.8,
+   -29.0
   ],
   "knee_deg": [
-   13.2,
+   13.0,
    99.6
   ],
   "ik_short_mm": 0.0
@@ -153,6 +153,7 @@
  "getup_legs_out": {
   "GetUp": 1.5
  },
+ "run_knee_scale": 1.0,
  "checks": {
   "Rest": {},
   "Idle": {},
@@ -274,12 +275,12 @@
   "LOD1": 3,
   "LOD2": 1
  },
- "bytes_blender": 3505584,
+ "bytes_blender": 3506476,
  "compacted": {
   "TEXCOORD": 10,
   "WEIGHTS": 9
  },
- "bytes": 3028960,
+ "bytes": 3029588,
  "npc": {
   "id": "m_ca01",
   "sex": "male",

@@ -310,6 +310,214 @@ for(const n of TEXN){
 const CLOTH_TEX={};
 for(const k of ['detail','normal'])CLOTH_TEX[k]=texL.load('assets/tex/cloth_'+k+'.jpg',t=>{t.flipY=false;t.anisotropy=MAX_ANISO;
   if(k==='detail')t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;},undefined,fail);
+// =====================================================================================================
+// the people as Blender draws them (blender/dress_character.py's materials, seen in export_player.py's comparison
+// views): Blender's AgX view (the city's ACES turns skin orange and the clothes harsh), the skin's light under
+// its surface, the fabric's own light and dark with the jeans' gold thread, the sneakers' suede, stitching and
+// perforations and the sole's stripe, worked out per pixel exactly as dress_character.mat_shoe / mat_sole do
+// =====================================================================================================
+// (blender/bake_cloth.py's cloth_report.json: the detail's mean K, the garments' mean colours in Blender, linear)
+const CLOTH_K=0.4,CLOTH_MEAN={tee:[0.68172,0.68172,0.66284],jeans:[0.03239,0.04873,0.09769]};
+// (blender/shoe_frames.py's city/assets/npc/shoes.json, the player's: everyone's shoe is his, fitted to their foot)
+const SHOE_REF={c:[[0.19112,0.02775],[-0.19112,0.02775]],f:[[0.108213,-0.994128],[-0.108213,-0.994128]],
+  l:[[0.994128,0.108213],[-0.994128,0.108213]],front:0.09488,sole:-0.02587,floor:-0.00787,colStitch:0.0058,
+  collar:[0.078,0.077,0.0742,0.0705,0.0667,0.064,0.063,0.0638,0.0689,0.0796,0.1045,0.1153,0.113,0.1056,0.0935,0.0796,0.0689,0.0638,0.063,0.064,0.0668,0.0705,0.0742,0.077]};
+// the skin's reflection of the sky (its hollows unoccluded here) and the eyeballs' socket shade
+const SKIN_SKY=0.45,EYE_SHADE=0.8;
+// the AgX exposure that puts the people's mid-greys where the city's ACES (exposure 0.86) puts its own
+const PEOPLE_EXPOSURE=0.89;
+const PEOPLE_U={peopleExposure:{value:PEOPLE_EXPOSURE},pShadowMap:{value:null},pShadowMatrix:{value:new THREE.Matrix4()},pShadowOn:{value:0}};
+// the people's own shadows: the city's shadow map is about 7 cm a texel (no chin's shadow on the neck, no nose's on
+// the cheek); a small one of the people near the camera (6 mm a texel) darkens the sun's light on them as well
+const PSH={on:false,size:1024,half:3,depth:30};
+const PSHADOW_GLSL=`uniform sampler2D pShadowMap;uniform float pShadowOn;varying vec4 vPSh;
+float peopleShadow(){
+  if(pShadowOn<0.5)return 1.0;
+  vec3 c=vPSh.xyz/vPSh.w;vec2 e=min(c.xy,1.0-c.xy);
+  if(e.x<0.0||e.y<0.0||c.z>1.0||c.z<0.0)return 1.0;
+  // 3 x 3 bilinear lookups (each the 4 texels around it, compared, then interpolated): smooth edges, no steps
+  const float n=${PSH.size}.0,t=1.0/n;vec2 p=c.xy*n-0.5,f=fract(p),b=(floor(p)+0.5)*t;float s=0.0;
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 q=b+vec2(float(x),float(y))*t;
+    float a00=step(c.z-0.0001,unpackRGBAToDepth(texture2D(pShadowMap,q))),a10=step(c.z-0.0001,unpackRGBAToDepth(texture2D(pShadowMap,q+vec2(t,0.0)))),
+          a01=step(c.z-0.0001,unpackRGBAToDepth(texture2D(pShadowMap,q+vec2(0.0,t)))),a11=step(c.z-0.0001,unpackRGBAToDepth(texture2D(pShadowMap,q+vec2(t,t))));
+    s+=mix(mix(a00,a10,f.x),mix(a01,a11,f.x),f.y);}
+  return mix(1.0,s/9.0,smoothstep(0.0,0.08,min(e.x,e.y)));
+}
+`;
+const LIGHTS_PSHADOW=(()=>{const s=THREE.ShaderChunk.lights_fragment_begin,a=s.indexOf('getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );'),
+  r='RE_Direct( directLight, geometry, material, reflectedLight );',b=s.indexOf(r,a);
+  if(a<0||b<0)throw new Error('people shadow: three.js lights chunk changed');
+  return s.slice(0,b)+'directLight.color*=peopleShadow();\n\t\t'+s.slice(b);})();
+const f6=x=>(+x).toFixed(6);
+const AGX_GLSL=`uniform float peopleExposure;
+vec3 agxPeople(vec3 color){
+  const mat3 S2R=mat3(vec3(0.6274,0.0691,0.0164),vec3(0.3293,0.9195,0.0880),vec3(0.0433,0.0113,0.8956));
+  const mat3 R2S=mat3(vec3(1.6605,-0.1246,-0.0182),vec3(-0.5876,1.1329,-0.1006),vec3(-0.0728,-0.0083,1.1187));
+  const mat3 INS=mat3(vec3(0.856627153315983,0.137318972929847,0.11189821299995),vec3(0.0951212405381588,0.761241990602591,0.0767994186031903),vec3(0.0482516061458583,0.101439036467562,0.811302368396859));
+  const mat3 OUTS=mat3(vec3(1.1271005818144368,-0.1413297634984383,-0.14132976349843826),vec3(-0.11060664309660323,1.157823702216272,-0.11060664309660294),vec3(-0.016493938717834573,-0.016493938717834257,1.2519364065950405));
+  color=INS*(S2R*color*peopleExposure);
+  color=clamp((log2(max(color,vec3(1e-10)))+12.47393)/16.499999,0.0,1.0);
+  vec3 x2=color*color,x4=x2*x2;
+  color=15.5*x4*x2-40.14*x4*color+31.96*x4-6.868*x2*color+0.4298*x2+0.1191*color-0.00232;
+  color=pow(max(vec3(0.0),OUTS*color),vec3(2.2));
+  return clamp(R2S*color,0.0,1.0);
+}
+`;
+// the skin (MBLab_skin3: subsurface 0.15, radius 1, 0.35, 0.2): that share of its light wraps past the shadow line,
+// red the farthest (energy kept: each channel's wrapped light divided by 1 + its wrap)
+const PHYS_SKIN=(()=>{const a='reflectedLight.directDiffuse += ( 1.0 - clearcoatDHR ) * irradiance * BRDF_Diffuse_Lambert( material.diffuseColor );';
+  const s=THREE.ShaderChunk.lights_physical_pars_fragment;if(!s.includes(a))throw new Error('skin: three.js lights chunk changed');
+  return s.replace(a,`{float ndl=dot(geometry.normal,directLight.direction);const vec3 W=vec3(0.6,0.25,0.15);
+    vec3 irr=mix(vec3(saturate(ndl)),clamp((vec3(ndl)+W)/(1.0+W),0.0,1.0)/(1.0+W),0.15)*directLight.color;
+    #ifndef PHYSICALLY_CORRECT_LIGHTS
+      irr*=PI;
+    #endif
+    reflectedLight.directDiffuse+=(1.0-clearcoatDHR)*irr*BRDF_Diffuse_Lambert(material.diffuseColor);}`);})();
+// the fabric's detail texel: K x its light relative to the garment's mean, grey, mixed toward the gold thread by
+// the stitch's cover m (its chroma tells m: the grey part has none)
+const CLOTH_GLSL=`vec3 clothDecode(vec3 base,vec3 tx){
+  float hi=max(tx.r,max(tx.g,tx.b)),lo=min(tx.r,min(tx.g,tx.b));
+  float m=clamp((hi-lo-0.012)/0.438,0.0,1.0);
+  float g=(tx.b-0.07*m)/max(1.0-m,0.05);
+  return mix(base*g*${f6(1/CLOTH_K)},vec3(0.52,0.30,0.07),m);
+}
+`;
+// the sneaker: R is a point's rest position in Blender's coordinates (z up)
+const SHOE_GLSL=(()=>{const S=SHOE_REF,v2=a=>'vec2('+f6(a[0])+','+f6(a[1])+')';
+  // the collar's height around the ankle as a few harmonics of the angle from forward toward outward
+  const H=S.collar,n=H.length,cf=[];for(let k=0;k<=5;k++){let a=0,b=0;for(let i=0;i<n;i++){const t=-Math.PI+2*Math.PI*i/n;a+=H[i]*Math.cos(k*t);b+=H[i]*Math.sin(k*t);}
+    cf.push([a*(k?2:1)/n,b*2/n]);}
+  const collar=cf.map(([a,b],k)=>k?`+${f6(a)}*cos(${k}.0*t)+${f6(b)}*sin(${k}.0*t)`:f6(a)).join('');
+  return `float aaStep(float e,float x){float h=0.5*max(fwidth(x),1e-7);return clamp((x-e)/(2.0*h)+0.5,0.0,1.0);}
+float aaLine(float d,float w,float at){float x=d-at,e=0.525*w,h=0.5*max(fwidth(d),1e-7);return clamp((min(x+h,e)-max(x-h,-e))/(2.0*h),0.0,1.0);}
+float dashI(float u,float duty){return floor(u)*duty+min(fract(u),duty);}
+float aaDash(float t,float period,float duty){float u=t/period,h=0.5*max(fwidth(u),1e-5);return clamp((dashI(u+h,duty)-dashI(u-h,duty))/(2.0*h),0.0,1.0);}
+vec3 hash3(vec3 p){p=vec3(dot(p,vec3(127.1,311.7,74.7)),dot(p,vec3(269.5,183.3,246.1)),dot(p,vec3(113.5,271.9,124.6)));return fract(sin(p)*43758.5453);}
+float voro(vec3 p){vec3 i=floor(p),f=fract(p);float d=8.0;
+  for(int z=-1;z<=1;z++)for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec3 g=vec3(float(x),float(y),float(z));d=min(d,length(g+hash3(i+g)-f));}return d;}
+float shoeCollarH(float t){return ${collar};}
+// mat_shoe: c the colour relative to the white leather, suede, h the relief (Blender's bump height)
+void sneaker(vec3 R,out vec3 c,out float suede,out float h){
+  bool L=R.x>0.0;vec2 C=L?${v2(S.c[0])}:${v2(S.c[1])},F=L?${v2(S.f[0])}:${v2(S.f[1])},Lt=L?${v2(S.l[0])}:${v2(S.l[1])};
+  vec2 rel=R.xy-C;float fw=dot(rel,F),lat=dot(rel,Lt),z=R.z;const float front=${f6(S.front)};
+  float cap=fw-(front+0.075+lat*lat*18.0);
+  float low=1.0-aaStep(0.074,z);
+  float heel=(1.0-aaStep(-0.028,fw))*low;
+  float stay=(1.0-aaStep(0.031,abs(lat)))*aaStep(front-0.01,fw)*(1.0-aaStep(front+0.075,fw));
+  float col=shoeCollarH(atan(lat,fw))-z;
+  float seams=max(aaLine(cap,0.0012,0.0),aaLine(fw+0.028,0.0012,0.0));
+  float st=max(max(aaLine(cap,0.0007,-0.0025),aaLine(cap,0.0007,-0.005)),max(aaLine(col,0.0007,${f6(S.colStitch)}),
+    max(aaLine(abs(lat),0.0007,0.031)*stay,aaLine(fw,0.0007,-0.031)*low)));
+  st*=aaDash(R.x+R.y+R.z*0.8,0.003,0.6);
+  suede=max(aaStep(0.0,cap),max(stay,heel));
+  float zone=(1.0-aaStep(-0.008,cap))*aaStep(front+0.085,fw)*(1.0-aaStep(0.026,abs(lat)));
+  float dots=0.0;
+  if(zone>0.0){float px=fwidth(R.x*300.0)+fwidth(R.y*300.0);   // (holes 0.5 mm across: their mean cover once a pixel is wider)
+    dots=zone*mix(1.0-step(0.16,voro(R*300.0)),0.017,smoothstep(0.25,0.8,px));}
+  vec3 white=vec3(0.80,0.80,0.78);
+  c=mix(white,vec3(0.418,0.427,0.448),suede);         // (the suede's grey mixed with its nap, noise at 2500/m: its mean)
+  c=mix(c,vec3(0.74,0.74,0.72),st*0.8);
+  c=mix(c,vec3(0.12),dots);
+  c/=white;
+  h=suede*0.95-max(seams,dots);
+}
+// mat_sole: the navy stripe round the sole, the groove at the upper's floor
+void soleLook(vec3 R,out vec3 c,out float h){
+  float st=aaStep(${f6(S.sole+0.0085)},R.z)-aaStep(${f6(S.sole+0.0115)},R.z);
+  c=mix(vec3(1.0),vec3(0.05,0.07,0.16)/vec3(0.86,0.85,0.80),st);
+  h=-aaLine(R.z,0.0012,${f6(S.floor+0.004)});
+}
+// Blender's bump node (strength 0.3, distance 0.8 mm) from the relief's screen derivatives
+vec3 shoeBump(vec3 n,float H){vec3 p=-vViewPosition,dx=dFdx(p),dy=dFdy(p);float hx=dFdx(H),hy=dFdy(H);
+  vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);vec3 g=sign(det)*(hx*r1+hy*r2);return normalize(abs(det)*n-g);}
+`;})();
+// a person's material made Blender's: o.skin, o.cloth (the fabric atlas: the player's tee and jeans), o.npcCloth
+// (a person's garments: palette, fabric, sneakers and soles by slot), o.shoe 1 (the player's uppers) or 2 (his soles)
+function peopleLook(m,o){
+  o=o||{};
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.peopleExposure=PEOPLE_U.peopleExposure;
+    let v=sh.vertexShader,f=sh.fragmentShader;
+    f=AGX_GLSL+f.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=agxPeople(gl_FragColor.rgb);');
+    // (the people's own shadow map: looked up a centimetre out along the surface's normal)
+    sh.uniforms.pShadowMap=PEOPLE_U.pShadowMap;sh.uniforms.pShadowMatrix=PEOPLE_U.pShadowMatrix;sh.uniforms.pShadowOn=PEOPLE_U.pShadowOn;
+    v='uniform mat4 pShadowMatrix;varying vec4 vPSh;\n'+v.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\n'+
+      '{vec3 wn=normalize(mat3(modelMatrix)*objectNormal);vPSh=pShadowMatrix*(modelMatrix*vec4(transformed,1.0)+vec4(wn*0.012,0.0));}');
+    f=f.replace('#include <lights_pars_begin>','#include <lights_pars_begin>\n'+PSHADOW_GLSL).replace('#include <lights_fragment_begin>',LIGHTS_PSHADOW);
+    if(o.skin)f=f.replace('#include <lights_physical_pars_fragment>',PHYS_SKIN);
+    const shoes=o.npcCloth||o.shoe;
+    if(shoes){
+      // the rest position: the player's is his own; a person's, their fitted shoe's mapped back (shoe_frames.py's fit:
+      // per foot a quadratic in their position about the foot's centre, in decimetres)
+      // (export_player.py stands everyone on the ground: the game's heights are Blender's plus their lift)
+      v='varying vec3 vShoe;\nuniform float shoeLift;\n'+(o.fit?'uniform vec3 shoeAt[2];uniform vec3 shoeQ[20];\n':'')+v.replace('#include <begin_vertex>','#include <begin_vertex>\n'+
+        '{vec3 pb=vec3(position.x,-position.z,position.y-shoeLift);\n'+
+        (o.fit?' if(pb.x>0.0){vec3 d=(pb-shoeAt[0])*10.0;vShoe=shoeQ[0]+shoeQ[1]*d.x+shoeQ[2]*d.y+shoeQ[3]*d.z+shoeQ[4]*d.x*d.x+shoeQ[5]*d.y*d.y+shoeQ[6]*d.z*d.z+shoeQ[7]*d.x*d.y+shoeQ[8]*d.y*d.z+shoeQ[9]*d.z*d.x;}\n'+
+          ' else{vec3 d=(pb-shoeAt[1])*10.0;vShoe=shoeQ[10]+shoeQ[11]*d.x+shoeQ[12]*d.y+shoeQ[13]*d.z+shoeQ[14]*d.x*d.x+shoeQ[15]*d.y*d.y+shoeQ[16]*d.z*d.z+shoeQ[17]*d.x*d.y+shoeQ[18]*d.y*d.z+shoeQ[19]*d.z*d.x;}}\n'
+         :' vShoe=pb;}\n'));
+      f='varying vec3 vShoe;\n'+f.replace('#include <bumpmap_pars_fragment>',SHOE_GLSL+'#include <bumpmap_pars_fragment>');
+      sh.uniforms.shoeLift={value:o.fit?o.fit.lift:-SHOE_REF.sole};
+      if(o.fit){sh.uniforms.shoeAt={value:o.fit.at};sh.uniforms.shoeQ={value:o.fit.q};}
+    }
+    if(o.cloth||o.npcCloth)f=CLOTH_GLSL+f;
+    let mapPart='';
+    if(o.npcCloth){
+      sh.uniforms.palTex={value:o.pal};
+      v='attribute vec2 uv2;\nvarying vec2 vPalUv;\n'+v.replace('#include <uv_vertex>','#include <uv_vertex>\nvPalUv=uv2;');
+      f='uniform sampler2D palTex;\nvarying vec2 vPalUv;\n'+f;
+      // (u = slot: 0 shirt, 1 jeans, 2 shoes, 7 the rest, its colour per vertex: the sole's (0.86, 0.85, 0.80))
+      mapPart=`float slot=floor(vPalUv.x*8.0);
+        diffuseColor.rgb*=sRGBToLinear(texture2D(palTex,vPalUv)).rgb;
+        diffuseColor.rgb=clothDecode(diffuseColor.rgb,mapTexelToLinear(texture2D(map,vUv)).rgb);
+        if(slot>1.5&&slot<2.5){vec3 sc;sneaker(vShoe,sc,shoeSuede,shoeH);diffuseColor.rgb*=sc;isShoe=1.0;}
+        else if(slot>6.5&&vShoe.z<${f6(SHOE_REF.floor)}&&length(vColor.rgb-vec3(0.86,0.85,0.80))<0.03){vec3 sc;soleLook(vShoe,sc,shoeH);diffuseColor.rgb*=sc;isShoe=2.0;}`;
+    }else if(o.cloth)mapPart='diffuseColor.rgb=clothDecode(diffuseColor.rgb,mapTexelToLinear(texture2D(map,vUv)).rgb);';
+    else if(o.shoe===1)mapPart='{vec3 sc;sneaker(vShoe,sc,shoeSuede,shoeH);diffuseColor.rgb*=sc;isShoe=1.0;}';
+    else if(o.shoe===2)mapPart='{vec3 sc;soleLook(vShoe,sc,shoeH);diffuseColor.rgb*=sc;isShoe=2.0;}';
+    if(mapPart){
+      f=f.replace('#include <map_fragment>','float shoeSuede=0.0,shoeH=0.0,isShoe=0.0;\n'+mapPart);
+      if(shoes){
+        f=f.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nif(isShoe>0.5&&isShoe<1.5)roughnessFactor=mix(0.38,0.92,shoeSuede);');
+        f=f.replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nif(isShoe>0.5)normal=shoeBump(normal,shoeH*0.0008*0.3);');
+      }
+    }
+    sh.vertexShader=v;sh.fragmentShader=f;
+  };
+  m.customProgramCacheKey=()=>'people'+(o.skin?'S':'')+(o.cloth?'C':'')+(o.npcCloth?'N':'')+(o.shoe||'')+(o.fit?'F':'')+(m.morphTargets?'m':'')+(m.vertexColors?'v':'');
+  m.needsUpdate=true;
+  return m;
+}
+// the people's shadow map: their skinned bodies and clothes (not the hair's and lashes' cut-out cards) on layer 6,
+// seen along the sun's light from around the camera's subject, its texels fixed in the world (no shimmer)
+const _psC=new THREE.Vector3(),_psR=new THREE.Vector3(),_psU=new THREE.Vector3(),_psCol=new THREE.Color();
+const _psBias=new THREE.Matrix4().set(0.5,0,0,0.5,0,0.5,0,0.5,0,0,0.5,0.5,0,0,0,1);
+function peopleShadowPass(c){
+  if(!PSH.on||!c){PEOPLE_U.pShadowOn.value=0;return;}
+  if(!PSH.rt){
+    PSH.rt=new THREE.WebGLRenderTarget(PSH.size,PSH.size,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});
+    PSH.cam=new THREE.OrthographicCamera(-PSH.half,PSH.half,PSH.half,-PSH.half,0.1,PSH.depth);PSH.cam.layers.set(6);
+    PSH.mat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,skinning:true});
+    PEOPLE_U.pShadowMap.value=PSH.rt.texture;
+  }
+  const cam=PSH.cam;cam.position.copy(c).addScaledVector(SUN,PSH.depth*0.6);cam.lookAt(c);cam.updateMatrixWorld();
+  _psR.setFromMatrixColumn(cam.matrixWorld,0);_psU.setFromMatrixColumn(cam.matrixWorld,1);
+  const t=2*PSH.half/PSH.size,x=_psR.dot(c),y=_psU.dot(c);
+  cam.position.addScaledVector(_psR,Math.round(x/t)*t-x).addScaledVector(_psU,Math.round(y/t)*t-y);cam.updateMatrixWorld();
+  const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,om=scene.overrideMaterial,bg=scene.background,fog=scene.fog;
+  renderer.getClearColor(_psCol);const ca=renderer.getClearAlpha();
+  sm.autoUpdate=false;sm.needsUpdate=false;scene.overrideMaterial=PSH.mat;scene.background=null;scene.fog=null;
+  renderer.setRenderTarget(PSH.rt);renderer.setClearColor(0xffffff,1);renderer.clear();renderer.render(scene,cam);renderer.setRenderTarget(null);
+  renderer.setClearColor(_psCol,ca);sm.autoUpdate=au;sm.needsUpdate=nu;scene.overrideMaterial=om;scene.background=bg;scene.fog=fog;
+  PEOPLE_U.pShadowMatrix.value.multiplyMatrices(_psBias,cam.projectionMatrix).multiply(cam.matrixWorldInverse);
+  PEOPLE_U.pShadowOn.value=1;
+}
+// a person's shoe fit (npcs.json 'shoes': shoe_frames.py's) as the shader's uniforms
+function shoeFit(info){
+  const s=info&&info.shoes;if(!s)return null;
+  const at=[],q=[];
+  for(const k of ['L','R']){at.push(new THREE.Vector3(...s[k].at));for(const r of s[k].q)q.push(new THREE.Vector3(...r));}
+  return {at,q,lift:s.lift};
+}
 gltfL.load('assets/city.glb',g=>{CITY=g;},undefined,fail);
 gltfL.load('assets/actors.glb',g=>{ACTORS=g;},undefined,fail);
 gltfL.load('assets/cars.glb',g=>{CARSG=g;},undefined,fail);     // the cars (blender/make_cars.py)
@@ -1329,8 +1537,9 @@ function updateSignals(){
 // =====================================================================================================
 const SKIN=['#f1c7a5','#e3b08c','#c98b66','#a56c47','#7c4d30','#5b3723'];
 const HAIR=['#16110f','#2b1d15','#4a3020','#7a5230','#b08a55','#d2bd92','#8c8580'];
-const TOPS=['#f2f2ee','#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b48a','#6b4a7a','#d9822b','#5f6b75','#e8d7c0','#b8c7d6'];
-const PANTS=['#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
+const linHex=c=>'#'+new THREE.Color(...c).convertLinearToSRGB().getHexString();
+const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b48a','#6b4a7a','#d9822b','#5f6b75','#e8d7c0','#b8c7d6'];
+const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
 const CARCOLS=['#a8381c','#1f3f6e','#e9e8e4','#121316','#8c9096','#23493a','#6e1f2a','#c9b27a','#3b6f9e','#d6d2c4','#5a5f66'];
 const matC={};
 function colMat(hex,rough){const k=hex+'|'+rough;return matC[k]||(matC[k]=new THREE.MeshStandardMaterial({color:lc(hex),roughness:rough}));}
@@ -1391,13 +1600,21 @@ const clampR=(v,[a,b])=>Math.max(a,Math.min(b,v));
 function sstep(a,b,x){const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);}
 function makeHero(G){
   const root=G.scene,g=new THREE.Group();g.add(root);scene.add(g);
+  const done=new Set();
   root.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;
-    const m=o.material;if(m&&m.map)m.map.anisotropy=MAX_ANISO;
-    const half=m&&/^Tee_Cotton/.test(m.name)?0:m&&/^Denim_Indigo/.test(m.name)?0.5:-1;
+    const m=o.material;if(!m||done.has(m))return;done.add(m);if(m.map)m.map.anisotropy=MAX_ANISO;
+    // the T-shirt and the jeans: Blender's fabric (the atlas' halves) on Blender's mean colour
+    const half=/^Tee_Cotton/.test(m.name)?0:/^Denim_Indigo/.test(m.name)?0.5:-1;
     if(half>=0){const tx=k=>{const t=CLOTH_TEX[k].clone();t.repeat.set(0.5,1);t.offset.set(half,0);t.needsUpdate=true;return t;};
-      m.map=tx('detail');m.normalMap=tx('normal');m.normalScale.set(0.9,0.9);m.color.multiplyScalar(half?1.2:1.1);m.needsUpdate=true;}
+      m.map=tx('detail');m.normalMap=tx('normal');m.normalScale.set(1,1);m.color.setRGB(...CLOTH_MEAN[half?'jeans':'tee']);}
     // the eyelashes: dark strands whose alpha is the lash (cut, not blended: no sorting against the eyes)
-    if(m&&/^MBlab_eyelash/.test(m.name)){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.needsUpdate=true;}});
+    if(/^MBlab_eyelash/.test(m.name)){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;}
+    // (Blender's path tracing shades what the game can't: the sky's reflection on the skin is blocked in its
+    // hollows (the eyelids under the brow, round the nose), the eyeballs sit in their sockets' shade)
+    if(/^MBLab_skin/.test(m.name))m.envMapIntensity=SKIN_SKY;
+    if(/^MBlab_human_eyes|^MBLab_Iris|^MBlab_pupil/.test(m.name))m.color.multiplyScalar(EYE_SHADE);
+    peopleLook(m,{skin:/^MBLab_skin/.test(m.name),cloth:half>=0,shoe:/^Sneaker_Leather/.test(m.name)?1:/^Sole_Rubber/.test(m.name)?2:0});});
+  root.traverse(o=>{if(o.isMesh&&!/eyelash|cornea/i.test(o.material.name))o.layers.enable(6);});      // (the people's shadow map)
   const mixer=new THREE.AnimationMixer(root),A={},w={};
   for(const c of G.animations){const a=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='Idle'?1:0);A[c.name]=a;w[c.name]=c.name==='Idle'?1:0;
     if(ONE_SHOT.includes(c.name))a.timeScale=0;}           // (their time is set by the game)
@@ -1478,7 +1695,7 @@ let NPC_LOD0=MOBILE?12:22;                          // metres: nearer people get
 const SHOES=['#ecebe6','#ecebe6','#1d1d20','#8d9097','#cfc6b6','#2b3550','#7a2e2a'];
 const PRESS_KEYS=[['ArmsDown',['Idle','Walk']],['ArmsDownRun',['Run']]];
 function npcTemplate(id,info,G){
-  const T={id,info,G,clips:{},female:info.sex==='female',vWalk:info.walk.metres/info.walk.seconds,vRun:info.run.metres/info.walk.seconds};
+  const T={id,info,G,clips:{},female:info.sex==='female',vWalk:info.walk.metres/info.walk.seconds,vRun:info.run.metres/info.walk.seconds,fit:shoeFit(info)};
   T.vRun=info.run.metres/info.run.seconds;
   for(const c of G.animations)T.clips[c.name]=c;
   for(const n of ['Idle','Walk','Run','Drive','Lie'])if(!T.clips[n])throw new Error('missing animation '+n);
@@ -1490,10 +1707,10 @@ function npcTemplate(id,info,G){
     const m=o.material,n=m.name||'';
     if(n.startsWith('NPC_Hair'))   // strands: the texture's alpha times each shell's vertex alpha, cut at a half (no alpha to
       // coverage: it would turn the strands' alpha into see-through hair)
-      o.material=new THREE.MeshStandardMaterial({name:n,map:m.map,color:hair,vertexColors:true,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.5,skinning:true});
+      o.material=peopleLook(new THREE.MeshStandardMaterial({name:n,map:m.map,color:hair,vertexColors:true,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.5,skinning:true}));
     else if(n.startsWith('NPC_Eyelash'))
-      o.material=new THREE.MeshStandardMaterial({name:n,map:m.map,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.6,skinning:true});
-    else if(n.startsWith('NPC_Skin')){m.roughness=0.55;m.metalness=0;if(m.map)m.map.anisotropy=4;}
+      o.material=peopleLook(new THREE.MeshStandardMaterial({name:n,map:m.map,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.6,skinning:true}));
+    else if(n.startsWith('NPC_Skin')){if(!m.userData.look){m.userData.look=1;m.roughness=0.48;m.metalness=0;m.envMapIntensity=SKIN_SKY;if(m.map)m.map.anisotropy=4;peopleLook(m,{skin:true});}}
     else if(n.startsWith('NPC_Cloth'))o.userData.cloth=true;
     if(o.material.map&&o.material.map!==m.map)o.material.map.anisotropy=4;
   });
@@ -1508,17 +1725,10 @@ function paletteTex(shirt,pants,shoes){
 }
 // a person's clothes: the fabric's detail and relief from the shared atlas (by the first UVs), their colours from
 // the person's palette (by the second: u = slot, 0 shirt, 1 jeans, 2 shoes), times each corner's own colour
-function fabricMat(pal,morph){
+function fabricMat(pal,morph,T){
   const m=new THREE.MeshStandardMaterial({map:CLOTH_TEX.detail,normalMap:CLOTH_TEX.normal,vertexColors:true,roughness:0.85,
     side:THREE.DoubleSide,skinning:true,morphTargets:morph});
-  m.normalScale.set(0.9,0.9);
-  m.onBeforeCompile=sh=>{sh.uniforms.palTex={value:pal};
-    sh.vertexShader='attribute vec2 uv2;\nvarying vec2 vPalUv;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvPalUv=uv2;');
-    // (the shirt and the jeans a little lighter: their detail is about 0.9 on average)
-    sh.fragmentShader='uniform sampler2D palTex;\nvarying vec2 vPalUv;\n'+sh.fragmentShader.replace('#include <map_fragment>',
-      '#include <map_fragment>\ndiffuseColor.rgb*=sRGBToLinear(texture2D(palTex,vPalUv)).rgb*(vPalUv.x<0.25?1.12:1.0);');};
-  m.customProgramCacheKey=()=>'fabric'+(morph?'m':'');
-  return m;
+  return peopleLook(m,{npcCloth:true,pal,fit:T&&T.fit});
 }
 function makeNPC(o){
   o=o||{};
@@ -1530,9 +1740,10 @@ function makeNPC(o){
     let a=m;while(a&&!/^LOD[01]_/.test(a.name))a=a.parent;
     if(/^LOD2_/.test(m.name)){m.visible=false;return;}                  // (the crowd's: drawn by it, not by a model)
     if(m.userData.cloth){const mt=!!m.morphTargetInfluences,fab=!!m.geometry.attributes.uv2,key=mt+'|'+fab;
-      m.material=cloth[key]||(cloth[key]=fab?fabricMat(pal,mt):new THREE.MeshStandardMaterial({map:pal,vertexColors:true,roughness:0.85,side:THREE.DoubleSide,skinning:true,morphTargets:mt}));}
+      m.material=cloth[key]||(cloth[key]=fab?fabricMat(pal,mt,T):peopleLook(new THREE.MeshStandardMaterial({map:pal,vertexColors:true,roughness:0.85,side:THREE.DoubleSide,skinning:true,morphTargets:mt})));}
     m.castShadow=m.receiveShadow=true;
     lod[a&&a.name[3]==='1'?1:0].push(m);
+    if(!(a&&a.name[3]==='1')&&!/Hair|Eyelash/.test(m.material.name))m.layers.enable(6);     // (the people's shadow map)
   });
   const g=new THREE.Group();g.add(root);scene.add(g);
   const mixer=new THREE.AnimationMixer(root),A={},w={};
@@ -1693,6 +1904,8 @@ function crowdBake(T){
       sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');}
     else sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vTint;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vTint;');
+    if(normals){sh.uniforms.peopleExposure=PEOPLE_U.peopleExposure;     // (seen as the people near by are: Blender's AgX)
+      sh.fragmentShader=AGX_GLSL+sh.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=agxPeople(gl_FragColor.rgb);');}
   };
   const mat=new THREE.MeshStandardMaterial({vertexColors:!!g0.attributes.color,roughness:0.82,metalness:0});mat.onBeforeCompile=sh=>inject(sh,true);
   mat.customProgramCacheKey=()=>'crowd';
@@ -2789,7 +3002,7 @@ function updateHealth(dt){
 // =====================================================================================================
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
-let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0,FREECAM=null;   // (FREECAM: a test hook, the camera put where asked)
+let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0,FREECAM=null,STUDIO=null;   // (FREECAM: a test hook, the camera put where asked)
 const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
 function updateCamera(dt){
   if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=!!FREECAM.show;
@@ -3066,6 +3279,7 @@ function setQuality(i){
   const sh=MOBILE?Math.min(1024,QUAL.sh):QUAL.sh;
   if(sun.shadow.mapSize.x!==sh){sun.shadow.mapSize.set(sh,sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
+  PSH.on=!MOBILE&&i<=2;
   CAR_LOD=MOBILE?Math.min(25,QUAL.car):QUAL.car;NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):QUAL.near;
 }
 setQuality(MOBILE?2:0);
@@ -3213,9 +3427,12 @@ function frame(now){
     assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);drawCrowd();
     updateChunks();
   }
-  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;renderer.render(scene,camera);FT.calls=renderer.info.render.calls;}
+  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;peopleShadowPass(shadowFocus());renderer.render(scene,camera);FT.calls=renderer.info.render.calls;}
   frameRate(now,dtMs,performance.now()-w0);
 }
+// (the people's shadow map follows the camera's subject: the player, a metre up; the test camera's target)
+const _sf=new THREE.Vector3();
+function shadowFocus(){if(FREECAM)return _sf.copy(FREECAM.t);if(state!=='play')return null;return _sf.set(player.x,(player.y||0)+1,player.z);}
 function startGame(){
   if(state==='play')return;
   state='play';$('start').hidden=true;$('hud').hidden=false;if(MOBILE){$('touch').hidden=false;document.body.classList.add('touch');}
@@ -3230,12 +3447,31 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
-  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);renderer.shadowMap.needsUpdate=true;renderer.render(scene,camera);},
+  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());renderer.render(scene,camera);},
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
-  tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);}};
+  tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
+  PSH,peopleShadowPass,shadowFocus,
+  // (comparison with Blender: export_player.py's LAB_CMP lighting, the player alone: a sky of (0.62, 0.72, 0.88) x 0.9,
+  // a sun of 4 W/m2 turned (40, 0, -30) degrees, AgX at exposure 1)
+  studio(on){
+    if(on&&!STUDIO){STUDIO={bg:scene.background,env:scene.environment,fog:scene.fog,hemi:hemi.intensity,si:sun.intensity,sc:sun.color.clone(),sun:SUN.clone()};
+      // (only the player drawn and casting shadows: layer 5 for him, the camera, the sun and its shadow)
+      if(player.model&&player.model.g)player.model.g.traverse(o=>o.layers.enable(5));
+      camera.layers.set(5);sun.layers.enable(5);hemi.layers.enable(5);sun.shadow.camera.layers.set(5);
+      const w=[0.62*0.9,0.72*0.9,0.88*0.9],cv=document.createElement('canvas');cv.width=64;cv.height=32;const x=cv.getContext('2d');
+      x.fillStyle=linHex(w);x.fillRect(0,0,64,32);const t=new THREE.CanvasTexture(cv);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
+      scene.environment=t;scene.background=new THREE.Color(0.706,0.729,0.757);scene.fog=null;
+      // (the sky's light: r128 takes its diffuse light from the hemisphere, the environment only for reflections)
+      STUDIO.hc=hemi.color.clone();STUDIO.hg=hemi.groundColor.clone();hemi.color.setRGB(...w);hemi.groundColor.setRGB(...w);hemi.intensity=1;
+      sun.intensity=4/Math.PI;sun.color.setRGB(1,1,1);
+      const b=new THREE.Vector3(-0.3214,-0.5567,0.7660);SUN.set(b.x,b.z,-b.y);     // (Blender's toward-the-sun, in the game's axes)
+      PEOPLE_U.peopleExposure.value=1;}
+    else if(!on&&STUDIO){camera.layers.set(0);sun.shadow.camera.layers.set(0);scene.background=STUDIO.bg;scene.environment=STUDIO.env;scene.fog=STUDIO.fog;
+      hemi.intensity=STUDIO.hemi;hemi.color.copy(STUDIO.hc);hemi.groundColor.copy(STUDIO.hg);sun.intensity=STUDIO.si;sun.color.copy(STUDIO.sc);SUN.copy(STUDIO.sun);PEOPLE_U.peopleExposure.value=PEOPLE_EXPOSURE;STUDIO=null;}
+  }};
 
 })();
 </script>

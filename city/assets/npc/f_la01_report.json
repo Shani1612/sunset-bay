@@ -279,12 +279,12 @@
   "LOD1": 3,
   "LOD2": 1
  },
- "bytes_blender": 3548260,
+ "bytes_blender": 3549144,
  "compacted": {
   "TEXCOORD": 10,
   "WEIGHTS": 9
  },
- "bytes": 3062796,
+ "bytes": 3063420,
  "npc": {
   "id": "f_la01",
   "sex": "female",

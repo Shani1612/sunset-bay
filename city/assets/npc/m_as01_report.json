@@ -276,12 +276,12 @@
   "LOD1": 3,
   "LOD2": 1
  },
- "bytes_blender": 3497180,
+ "bytes_blender": 3498064,
  "compacted": {
   "TEXCOORD": 10,
   "WEIGHTS": 9
  },
- "bytes": 3020176,
+ "bytes": 3020800,
  "npc": {
   "id": "m_as01",
   "sex": "male",

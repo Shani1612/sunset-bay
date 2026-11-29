@@ -38,6 +38,8 @@ from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
 from mathutils.kdtree import KDTree
 from mathutils import geometry
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hem_uv import band_uv
 
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 SRC = os.path.abspath(ARGS[0] if ARGS else 'characters/Human.glb')
@@ -1182,6 +1184,9 @@ def make_jeans():
     ob = to_object('Jeans', bm, m2); bm.free()
     for k, v in attrs.items():
         set_attr(ob.data, k, v)
+    # the legs continued below the body (extend_legs) have no UVs of the body's: their own strips (the game's
+    # fabric is baked by the UVs)
+    band_uv(ob, log=lambda *a: log(*a))
     GARMENTS['Jeans'] = dict(ob=ob, thickness=0.0024, margin=lambda p, i: 0.07 if p[2] < 0.3 else 0.03)
     log('jeans', len(ob.data.vertices), 'verts')
 

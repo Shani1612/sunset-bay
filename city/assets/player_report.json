@@ -122,6 +122,7 @@
  "getup_legs_out": {
   "GetUp": 1.5
  },
+ "run_knee_scale": 1.0,
  "checks": {
   "Rest": {},
   "Idle": {},
@@ -201,5 +202,5 @@
    ]
   }
  },
- "bytes": 4150324
+ "bytes": 4150948
 }
