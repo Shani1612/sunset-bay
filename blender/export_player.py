@@ -773,7 +773,7 @@ def walk_style():
     j = lambda a, b: r.uniform(a, b)
     return dict(
         stride=1.42 * K_LEG * j(0.97, 1.03), cycle=1.06 * math.sqrt(K_LEG) * j(0.98, 1.02), beta=0.62,
-        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.5 if fem else 0.62) * j(0.92, 1.08),
+        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.6 if fem else 0.74) * j(0.95, 1.05),
         tpk=0.27, sway=(0.019 if fem else 0.021) * K_LEG * j(0.85, 1.15),
         surge=0.006 * K_LEG, yaw=(6.0 if fem else 4.5) * j(0.85, 1.15), roll=(5.0 if fem else 3.5) * j(0.85, 1.15),
         lean=j(2.0, 4.5), flat_at=0.1, heel_off=0.38,
@@ -803,7 +803,7 @@ def run_style():
     j = lambda a, b: r.uniform(a, b)
     return dict(
         stride=2.3 * K_LEG * j(0.97, 1.03), cycle=0.66 * math.sqrt(K_LEG) * j(0.98, 1.02), beta=0.38,
-        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.42 if fem else 0.5),
+        width=abs(HIP0['L'].x - HIP0['R'].x) / 2 * (0.52 if fem else 0.62),
         tpk=0.27, sway=0.012 * K_LEG, surge=0.008 * K_LEG, yaw=(7.0 if fem else 6.0) * j(0.9, 1.1), roll=3.0,
         lean=j(6.0, 8.0), flat_at=0.06, heel_off=0.2,
         arm_down=44.0 + DARM, arm_mean=2.0, arm_amp=(26.0 if fem else 30.0) * j(0.9, 1.1), arm_lag=0.03,
@@ -921,7 +921,7 @@ def swing_ankle(s, ph, t, P):
     d1 = (stance_ankle(s, 0.0, P) - hip_at(s, t_on, P)) - o1
     w = u * u * u * (u * (u * 6 - 15) + 10)
     A = PB['thigh_' + s].head + off + d0 * (1 - w) + d1 * w
-    A.x = SX[s] * P['width']
+    A.x = SX[s] * (P['width'] + 0.018 * math.sin(math.pi * u))    # (the swinging foot passes the other a little outward)
     pitch += (P['toe_off'] - p0) * (1 - w) + (P['strike'] - p1) * w
     Rf = Matrix.Rotation(math.radians(pitch), 3, X)
     toes = -P['toe_off'] * (1 - ss(u * 3.0))                 # (the toes still bent as they left the ground)
