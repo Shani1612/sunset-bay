@@ -363,12 +363,63 @@ the game version: the shoes are lighter, the hidden teeth are removed, the
 textures are 1024 px, and the cloth is single-layer and double-sided.
 
 **The fabric:** `blender/bake_cloth.py` bakes the clothes' Blender materials (the
-T-shirt's knit, ribbed collar, seams and stitched hems; the jeans' twill, double
-stitching, pockets, yoke and wear) into one atlas, the T-shirt on its left half
-and the jeans on its right, by the body's UV layout, which everyone's clothes
-share: a neutral detail map (each person's colours multiply it) and a normal
-map, in `city/assets/tex/cloth_*.jpg`. The people's clothes keep the body's UVs
-for it (their palette slots go in a second UV map).
+T-shirt's knit, ribbed collar, seams and stitched hems; the jeans' slub, fading,
+gold double stitching, pockets, yoke and wear) into one atlas,
+`city/assets/tex/cloth_*.jpg`:
+
+- **Layout:** the T-shirt is on the left half and the jeans on the right, by the
+  body's UV layout, which everyone's clothes share. The people's clothes keep the
+  body's UVs for it; their palette slots go in a second UV map.
+- **Detail map:** each texel is the fabric's own light relative to the garment's
+  mean, so each person's colour multiplies it. The jeans' gold thread keeps its
+  colour (the JPEG is saved without chroma subsampling), and the game finds it
+  again by its chroma.
+- **Normal map:** the relief, at the strength it has in Blender.
+- **No moiré:** the bake runs at twice the resolution and is averaged down.
+  Patterns finer than a texel (the 2.3 mm twill, the knit, the collar's rib, the
+  stitches' dashes) can't be held, so they are baked as their mean, which is
+  what they average to at that size.
+- **Mean colours:** each garment's mean colour in Blender is in
+  `cloth_report.json`; the player wears exactly those.
+- **The legs below the ankle:** the jeans continue below the body's ankle
+  (`extend_legs`), and the body's UVs don't reach there. `blender/hem_uv.py`
+  gives each leg's band its own strip, unwrapped from the reference rest
+  positions, so it is the same for everyone. `dress_character.py` calls it on
+  every jeans it makes.
+
+**As Blender draws them:** the game draws the player and the people as
+`export_player.py`'s comparison views render them in Blender (`LAB_CMP=1`; the
+game's `__city.studio(true)` sets up the same sky and sun). The work is in
+`peopleLook()` in `city/index.html`:
+
+- **Tone:** the people use Blender's AgX view (three.js r160's version of it).
+  The city's ACES turned the skin orange and the clothes harsh. AgX's exposure
+  puts mid-grey where the city's ACES puts it.
+- **Skin:** roughness 0.48, and the subsurface share of its light (0.15, red
+  the farthest) wraps past the shadow line. The sky's reflection on the skin and
+  the eyeballs' brightness are lowered for what Blender's path tracing shades
+  and the game can't: the eyelids under the brow, the eyes in their sockets.
+- **Clothes:** the fabric atlas on each person's colours, plus the gold thread.
+- **Sneakers:** the suede toe cap, eyestay and heel, the stitching, the
+  perforations and the sole's navy stripe are worked out per pixel, as
+  `dress_character.mat_shoe` and `mat_sole` do. They are computed from each
+  point's rest position in its foot's frame:
+  - `blender/shoe_frames.py` writes the frames to `city/assets/npc/shoes.json`;
+  - a person's shoe is the player's fitted to their foot, so each person gets
+    a quadratic map back to the rest positions (90% of points within 0.6–3 mm)
+    and how far they were stood up off the ground. `npc_manifest.py` puts these
+    in `npcs.json`.
+- **Shadows on the people:** the city's shadow map is about 7 cm a texel, too
+  coarse for the chin's shadow on the neck or the nose's on the cheek. A second
+  map of only the people near the camera covers 6 m at 1024 px (about 6 mm a
+  texel), with smooth filtering, and darkens the sun's light on them.
+  - It is on at the top three quality levels, and off on phones.
+  - It costs about 20–30 draw calls and 70–150 thousand triangles a frame
+    (the city's frame: about 750 and 5.3 million).
+- **Measured:** under the same light, the game's skin, shirt and jeans are
+  within a few levels of Blender's render. The exception is the jeans' hollows
+  (between the legs), where Blender's path tracing shades the cloth and the
+  game has no occlusion.
 
 **The T-shirt's cut:** below the chest only its front hangs from the chest (or
 the bust, or a belly); its sides follow the waist, as a T-shirt's side seams are
@@ -516,8 +567,12 @@ blender -b -P blender/make_npc_bodies.py -- <MB-Lab checkout> characters/npc
 blender -b -P blender/dress_character.py -- characters/npc/<id>.glb characters/npc/dressed characters/npc/<id>.json
 blender -b -P blender/make_hair.py -- <MB-Lab checkout> characters/npc/dressed/<id>_dressed.blend characters/npc/<id>.blend <style> <r,g,b>
 blender -b -P blender/export_player.py -- characters/npc/<id>.blend city/assets/npc/<id>.glb --npc
+blender -b -P blender/shoe_frames.py -- city/assets/npc/shoes.json player=characters/human_dressed.blend <id>=characters/npc/<id>.blend ...
 python3 blender/npc_manifest.py city/assets/npc
 ```
+
+(`blender/hem_uv.py -- <dressed .blend> ...` gives UVs to the jeans' legs below the ankle in files dressed
+before `dress_character.py` did it itself.)
 
 1. **Bodies:** `make_npc_bodies.py` runs [MB-Lab](https://github.com/animate1978/MB-Lab)
    without its interface. Each character gets its template (woman or man), a
