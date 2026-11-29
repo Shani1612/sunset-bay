@@ -839,7 +839,7 @@ def walk_setup(P):
             A = stance_ankle(s, p, P)
             H = hip_at(s, t, P, z0=True)
             hor = (H.x - A.x) ** 2 + (H.y - A.y) ** 2
-            k = float(np.interp(p, *C['knee_st']))
+            k = float(np.interp(p, *C['knee_st'])) * P.get('knee_scale', 1.0)
             req[s] = A.z + math.sqrt(max(dk(s, k) ** 2 - hor, 0.0)) - H.z      # (how far to raise the pelvis)
         w = ss((t - 0.42) / 0.08) if t < 0.5 else (1 - ss((t - 0.92) / 0.08))     # (0: the left leg carries, 1: the right)
         if 'L' in req and 'R' in req:
@@ -2719,7 +2719,7 @@ for name, fn, n, loop in [('Rest', None, 1, False)] + ANIMS:
 # ---- arm_fix: a move whose arms go into the torso (a heavy body's belly and sides are further out than the
 # player's) is solved again with its arms further out (the wrists out to the side, the elbows out, the hands on
 # the thighs further along them and to their outside), and checked again
-ARM_FIXABLE = {m[0] for m in MOVES}
+ARM_FIXABLE = {m[0] for m in MOVES} | {'Run'}
 def arms_in(name):
     return any(k.startswith('body>TShirt') for k in summary.get(name, {}))
 
@@ -2761,8 +2761,14 @@ def heel_in(name):                                        # (a punch: the jeans'
     return name in ('Jab', 'Cross') and any(k.startswith('Jeans>Shoe') or k.startswith('Jeans>Socks') for k in summary.get(name, {}))
 
 
+def run_in(name):                                         # (running: the jeans' hem on the standing shoe's tongue)
+    return name == 'Run' and any(k.startswith('Jeans>Shoe') or k.startswith('Jeans>Socks') for k in summary.get(name, {}))
+
+
 def fix_round(bad, coarse):
     for name, fn, n, loop in bad:
+        if run_in(name):                                  # (this body's knee bent less under its weight, running)
+            RUN['knee_scale'] = RUN.get('knee_scale', 1.0) * 0.88; RUN['zt'] = None
         if arms_in(name):
             ARM_OUT[name] = ARM_OUT.get(name, 0.0) + 0.05
         if hips_in(name):
@@ -2789,7 +2795,8 @@ def fix_round(bad, coarse):
 
 
 def still_bad():
-    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]) or heel_in(a[0]) or legs_in(a[0]))]
+    return [a for a in ANIMS if a[0] in ARM_FIXABLE and (arms_in(a[0]) or hips_in(a[0]) or heel_in(a[0]) or legs_in(a[0])
+                                                        or run_in(a[0]))]
 
 
 FIXED = set()
@@ -2798,7 +2805,7 @@ for rnd in range(8):                                      # (rounds checked on e
         break
     fix_round(still_bad(), True)
 for name, fn, n, loop in ANIMS:                           # (...then every move solved again checked in full)
-    if name in FIXED and not (arms_in(name) or hips_in(name) or heel_in(name) or legs_in(name)):
+    if name in FIXED and not (arms_in(name) or hips_in(name) or heel_in(name) or legs_in(name) or run_in(name)):
         mask_more([name]); check_anim(name, n, loop)
 for rnd in range(2):
     if not still_bad():
@@ -2808,6 +2815,7 @@ REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
 REPORT['rear_heel_up_deg'] = HEEL_UP
 REPORT['getup_legs_out'] = LEGS_OUT
+REPORT['run_knee_scale'] = round(RUN.get('knee_scale', 1.0), 3)
 arm.animation_data.action = None
 scene.frame_set(0)
 set_arms_down('Rest')
