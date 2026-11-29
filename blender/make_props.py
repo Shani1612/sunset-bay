@@ -11,7 +11,7 @@ texture set for all of them), exported to city/assets/props.glb.
   Recycle    a bottle recycling cage: a green frame, wire sides, the bottles inside                                1.25 m
   MailBox    a red post box on its pole: a rounded top, the slot under a hood, a door                              1.35 m
   Dumpster   a 1100 l wheeled container: tapered body, lid, handles, four castors                                  1.30 m
-  Barrier    a steel pedestrian barrier (road works): a galvanised frame, bars, flat feet, a red and white plate   1.10 m
+  Barrier    a steel pedestrian barrier (road works): a galvanised frame, bars, flat feet                         1.10 m
   SignPost   a street sign: a galvanised pole, two blue blades (the game writes the names on them)                  2.80 m
   Hydrant    a fire hydrant: flange and bolts, barrel, bonnet and nut, two outlets with caps                       0.78 m
   Bollard    a steel bollard: a domed top, a reflective band                                                       0.90 m
@@ -241,9 +241,6 @@ def barrier():
         b.tube([(sx * W / 2, 0, H0), (x, 0, 0.008)], 0.016, 'galv', segs=10)
         for sy in (-1, 1):
             b.box((0.06, 0.06, 0.012), 'rubber', at=(x, sy * 0.28, -0.003), bevel=0.004)
-    b.box((0.5, 0.01, 0.14), 'reflect', at=(0, -0.022, 0.86), bevel=0.003)          # the plate: red and white
-    for k in range(4):
-        b.box((0.07, 0.012, 0.15), 'reflect_red', at=(-0.19 + k * 0.125, -0.022, 0.855), bevel=0.002, rot=RY(35))
     ob = b.done()
     ob['r'], ob['h'], ob['mass'], ob['how'], ob['box'] = 0.7, 1.1, 14, 'fly', [0.7, 0.3]
     return ob
