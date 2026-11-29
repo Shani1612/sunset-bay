@@ -1,0 +1,133 @@
+{
+ "Lounger": {
+  "triangles": 3808,
+  "size": [
+   0.62,
+   1.898,
+   0.877
+  ],
+  "top": 0.35,
+  "back": 43.0,
+  "hinge": 0.45
+ },
+ "Umbrella0": {
+  "triangles": 2144,
+  "size": [
+   2.9,
+   2.9,
+   2.89
+  ]
+ },
+ "Umbrella1": {
+  "triangles": 2144,
+  "size": [
+   2.9,
+   2.9,
+   2.89
+  ]
+ },
+ "Umbrella2": {
+  "triangles": 2144,
+  "size": [
+   2.9,
+   2.9,
+   2.89
+  ]
+ },
+ "DeckChair": {
+  "triangles": 344,
+  "size": [
+   0.596,
+   0.856,
+   0.908
+  ]
+ },
+ "Lifeguard": {
+  "triangles": 1636,
+  "size": [
+   4.7,
+   4.233,
+   7.752
+  ],
+  "r": 2.2
+ },
+ "Shower": {
+  "triangles": 628,
+  "size": [
+   0.9,
+   0.9,
+   2.494
+  ],
+  "r": 0.45
+ },
+ "Buoy": {
+  "triangles": 684,
+  "size": [
+   0.5,
+   0.5,
+   0.626
+  ]
+ },
+ "Marker": {
+  "triangles": 642,
+  "size": [
+   1.1,
+   1.1,
+   2.25
+  ]
+ },
+ "Sailboat": {
+  "triangles": 1057,
+  "size": [
+   2.496,
+   7.75,
+   11.1
+  ],
+  "len": 7.5
+ },
+ "Motorboat": {
+  "triangles": 960,
+  "size": [
+   2.196,
+   6.375,
+   2.115
+  ],
+  "len": 6.0
+ },
+ "JetSki": {
+  "triangles": 604,
+  "size": [
+   1.148,
+   3.0,
+   1.07
+  ],
+  "len": 3.0
+ },
+ "Kayak": {
+  "triangles": 704,
+  "size": [
+   2.62,
+   3.6,
+   0.493
+  ],
+  "len": 3.6
+ },
+ "Breakwater": {
+  "triangles": 1280,
+  "size": [
+   25.976,
+   7.777,
+   4.4
+  ],
+  "len": 24.0
+ },
+ "Ship": {
+  "triangles": 11916,
+  "size": [
+   19.966,
+   120.0,
+   28.0
+  ],
+  "len": 120.0
+ }
+}

@@ -329,6 +329,7 @@ SPEC = {
     'canvas_red': ('#c8322a', 0.85, 0.0, 'canvas'), 'canvas_yellow': ('#e9b92c', 0.85, 0.0, 'canvas'),
     'canvas_green': ('#2f8a5a', 0.85, 0.0, 'canvas'), 'canvas_stripe_blue': ('#2d6ab0', 0.85, 0.0, 'stripes'),
     'canvas_stripe_red': ('#c8322a', 0.85, 0.0, 'stripes'), 'canvas_stripe_orange': ('#e5772a', 0.85, 0.0, 'stripes'),
+    'canvas_lines_blue': ('#2d6ab0', 0.85, 0.0, 'stripes_lin'),
     'hull_white': ('#f0f0ec', 0.3, 0.0, 'hull'), 'hull_blue': ('#1f4c85', 0.32, 0.0, 'hull'),
     'hull_red': ('#a8231d', 0.32, 0.0, 'hull'), 'teak': ('#9a6a3e', 0.6, 0.0, 'wood'),
     'antifoul': ('#5a1d16', 0.8, 0.0, 'plain'), 'rock': ('#8e8a82', 0.95, 0.0, 'rock'),
@@ -439,12 +440,17 @@ def material(key):
         tw = S.wave(120.0, direction='Z', kind='BANDS', distort=0.5)
         col = S.mix(S.math('MULTIPLY', tw, 0.3), base, tuple(c * 0.7 for c in base[:3]) + (1,))
         S.bump(tw, 0.5, 0.002)
-    elif kind in ('canvas', 'stripes'):
+    elif kind in ('canvas', 'stripes', 'stripes_lin'):
         if kind == 'stripes':
             ang = S.n('ShaderNodeSeparateXYZ'); S.link(S.co, ang.inputs[0])
             # (stripes by the direction round the axis: the umbrella's panels alternate)
             at = S.math('ARCTAN2', ang.outputs[1], ang.outputs[0])
             st = S.math('GREATER_THAN', S.math('FRACT', S.math('MULTIPLY', at, 8.0 / (2 * math.pi))), 0.5)
+            col = S.mix(st, base, (0.86, 0.86, 0.83, 1))
+        elif kind == 'stripes_lin':
+            # (straight stripes along y, 7 cm wide: a deck chair's canvas)
+            xyz = S.n('ShaderNodeSeparateXYZ'); S.link(S.co, xyz.inputs[0])
+            st = S.math('GREATER_THAN', S.math('FRACT', S.math('DIVIDE', xyz.outputs[0], 0.14)), 0.5)
             col = S.mix(st, base, (0.86, 0.86, 0.83, 1))
         w = S.noise(1.0, 2.0, vec=S.scale_vec((900.0, 900.0, 900.0)))
         col = S.mix(S.math('MULTIPLY', w, 0.12), col, tuple(c * 0.85 for c in (base[:3])) + (1,))

@@ -751,8 +751,10 @@ G_THIGH = fourier([(0, 24), (0.08, 22), (0.2, 12), (0.3, 3), (0.4, -6), (0.5, -1
 G_KNEE = fourier([(0, 4), (0.06, 11), (0.14, 18), (0.24, 12), (0.34, 7), (0.42, 6), (0.5, 12), (0.56, 22),
                   (0.62, 38), (0.66, 50), (0.71, 59), (0.73, 60), (0.77, 52), (0.81, 40), (0.86, 24), (0.92, 9),
                   (0.97, 3)], H=9)
-G_ANKLE = fourier([(0, 0), (0.07, -6), (0.15, 0), (0.3, 6), (0.45, 9), (0.52, 3), (0.58, -8), (0.62, -15),
-                   (0.66, -18), (0.72, -10), (0.78, -2), (0.85, 2), (0.92, 1)])   # + the toes up (dorsiflexion)
+# (the push-off's plantar flexion a little less than measured, about 11 degrees: further, the shoe's tongue and
+#  collar rise into the jeans' hem)
+G_ANKLE = fourier([(0, 0), (0.07, -6), (0.15, 0), (0.3, 6), (0.45, 9), (0.52, 3), (0.58, -5), (0.62, -10),
+                   (0.66, -11), (0.72, -6), (0.78, -1), (0.85, 2), (0.92, 1)])   # + the toes up (dorsiflexion)
 # the standing leg's knee, as the hips' height makes it (from just before its heel lands to half way through
 # its stance, when it carries the body)
 G_KNEE_ST = ([-0.1, -0.04, 0.0, 0.06, 0.13, 0.22, 0.3, 0.4, 0.5], [3, 3, 4, 10, 16, 12, 7, 6, 10])
@@ -788,7 +790,7 @@ R_THIGH = fourier([(0, 28), (0.08, 18), (0.16, 5), (0.26, -10), (0.38, -22), (0.
                    (0.75, 36), (0.83, 40), (0.9, 36), (0.96, 31)])
 R_KNEE = fourier([(0, 15), (0.07, 30), (0.15, 40), (0.26, 30), (0.38, 15), (0.45, 35), (0.55, 75), (0.62, 98),
                   (0.68, 104), (0.75, 90), (0.85, 55), (0.93, 24)], H=8)
-R_ANKLE = fourier([(0, 0), (0.12, 15), (0.22, 18), (0.32, 2), (0.38, -16), (0.45, -22), (0.55, -6), (0.7, 4),
+R_ANKLE = fourier([(0, 0), (0.12, 15), (0.22, 18), (0.32, 2), (0.38, -10), (0.45, -14), (0.55, -4), (0.7, 4),
                    (0.85, 8), (0.95, 4)])
 R_KNEE_ST = ([0.0, 0.07, 0.15, 0.26, 0.38], [15, 30, 40, 30, 15])
 
@@ -821,7 +823,7 @@ def walk_setup(P):
     smoothed (its first six harmonics)."""
     S, beta, C = P['stride'], P['beta'], P['curves']
     P['strike'] = -(C['thigh'](0.0) - C['knee'](0.0) + C['ankle'](0.0))       # the foot's pitch as it lands
-    P['toe_off'] = -(C['thigh'](beta) - C['knee'](beta) + C['ankle'](beta))    # and as it leaves (+ toes down)
+    P['toe_off'] = min(55.0, -(C['thigh'](beta) - C['knee'](beta) + C['ankle'](beta)))   # and as it leaves (+ toes down)
     th, kn = math.radians(C['thigh'](0.0)), math.radians(C['knee'](0.0))
     P['front'] = sum(L1[s] * math.sin(th) + L2[s] * math.sin(th - kn) for s in 'LR') / 2
     dk = lambda s, k: math.sqrt(L1[s] ** 2 + L2[s] ** 2 + 2 * L1[s] * L2[s] * math.cos(math.radians(k)))
@@ -2895,7 +2897,7 @@ def blend_check():
     REPORT['checks']['Walk/Run blends'] = {k: dict(points=c, worst_mm=round(v * 1000, 1)) for k, (c, v) in worst.items()}
 
 
-if not FAST:
+if not FAST or 'Walk' in ONLY:
     blend_check()
 if os.environ.get('PLAYER_DEBUG_BLEND'):                 # (for looking at the checks' findings)
     bpy.ops.wm.save_as_mainfile(filepath=os.environ['PLAYER_DEBUG_BLEND'], copy=True)

@@ -1424,7 +1424,7 @@ def make_shirt():
         q = d - np.outer(d @ a, a); r = np.linalg.norm(q, axis=1)
         on = (P[:, 0] * SIDE[s] > 0.12) & (r < 0.11)
         ws = smoothstep(0.10, 0.30, t) * armw * on
-        gs = 0.0045 + 0.004 * smoothstep(0.10, 0.5, t)        # (the sleeve end close round the arm, not flared)
+        gs = 0.0045 + 0.0085 * smoothstep(0.10, 0.5, t)       # (room for the arm to lift and punch inside the sleeve)
         Ts = np.array(J) + np.outer(d @ a, a) + q / np.maximum(r, 1e-6)[:, None] * (r + gs)[:, None]
         T = T * (1 - ws[:, None]) + Ts * ws[:, None]
     jeans_out = thick_bvh(GARMENTS['Jeans']['ob'], GARMENTS['Jeans']['thickness'] + 0.008)

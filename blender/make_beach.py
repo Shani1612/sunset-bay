@@ -351,7 +351,7 @@ def ship():
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obs = [lounger(), umbrella(0, 'canvas_stripe_blue'), umbrella(1, 'canvas_stripe_red'), umbrella(2, 'canvas_stripe_orange'),
-           deck_chair('canvas_stripe_blue'), lifeguard(), shower(), buoy(), marker(), sailboat(), motorboat(), jetski(),
+           deck_chair('canvas_lines_blue'), lifeguard(), shower(), buoy(), marker(), sailboat(), motorboat(), jetski(),
            kayak(), breakwater(), ship()]
     report = K.bake_and_export(obs, OUT, size=SIZE, name='Beach', samples=20)
     for n, r in report.items():
