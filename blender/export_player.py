@@ -2038,8 +2038,30 @@ def gait_lab(out, acts):
 
 
 if os.environ.get('GAIT_LAB'):
-    gait_lab(os.environ['GAIT_LAB'], [('Walk', 2, ('side',)), ('Walk', 4, ('front',)), ('Walk', 8, ('hand', 'handf')), ('Run', 3, ('side',)),
-                                      ('Idle', 30, ('front', 'side'))])
+    if os.environ.get('LAB_CMP'):
+        # (the game's views of the player standing, city/cg_hero.js: the game's (x, y, z) is Blender's (x, -z, y))
+        out = os.environ['GAIT_LAB']; sc = bpy.context.scene
+        sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; sc.cycles.use_denoising = True
+        sc.render.resolution_x, sc.render.resolution_y = 700, 900; sc.render.image_settings.file_format = 'PNG'
+        w = bpy.data.worlds.new('CmpW'); sc.world = w; w.use_nodes = True
+        w.node_tree.nodes['Background'].inputs[0].default_value = (0.62, 0.72, 0.88, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.9
+        sun = bpy.data.objects.new('CmpSun', bpy.data.lights.new('CmpSun', 'SUN')); sun.data.energy = 4.0
+        sun.rotation_euler = (math.radians(40), 0, math.radians(-30)); sc.collection.objects.link(sun)
+        cam = bpy.data.objects.new('CmpC', bpy.data.cameras.new('CmpC')); sc.collection.objects.link(cam); sc.camera = cam
+        cam.data.sensor_fit = 'VERTICAL'
+        V = {'front': ((0, 1.05, 2.6), (0, 0.95, 0), 40), 'side': ((2.6, 1.05, 0), (0, 0.95, 0), 40), 'shirt': ((0.25, 1.35, 1.1), (0, 1.2, 0), 35),
+             'jeans': ((0.35, 0.6, 1.1), (0, 0.55, 0), 35), 'shoes': ((0.45, 0.3, 0.9), (0, 0.08, 0.05), 35), 'face': ((0.15, 1.65, 0.75), (0, 1.6, 0), 30)}
+        arm.animation_data.action = ACTIONS['Idle']; sc.frame_set(0)
+        for n, (p, t, fov) in V.items():
+            loc = Vector((p[0], -p[2], p[1])); tgt = Vector((t[0], -t[2], t[1]))
+            cam.location = loc; cam.data.angle_y = math.radians(fov)
+            cam.rotation_euler = (tgt - loc).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(out, 'blender_%s.png' % n)
+            bpy.ops.render.render(write_still=True)
+        log('comparison views in', out)
+    else:
+        gait_lab(os.environ['GAIT_LAB'], [('Walk', 2, ('side',)), ('Walk', 4, ('front',)), ('Walk', 8, ('hand', 'handf')), ('Run', 3, ('side',)),
+                                          ('Idle', 30, ('front', 'side'))])
     sys.stdout.flush()
     os._exit(0)
 REPORT['cycles'] = {'Walk': {'metres': WALK['stride'], 'seconds': round(round(WALK['cycle'] * FPS) / FPS, 4)},
