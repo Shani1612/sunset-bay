@@ -823,10 +823,10 @@ function buildSea(){
   // the boats: each its own mesh, its course along the shore (wrapping round beyond the beach's ends)
   const boat=(n,x,speed,base,heel)=>{const t=T(n),g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
     scene.add(g);const dir=Math.random()<0.5?1:-1;SEAB.push({g,x,z:rr(BEACH_Z0-400,BEACH_Z1+400),dir,speed,base,heel,ph:rand(0,6.28),kind:n,x0:x});};
-  for(let k=0;k<5;k++)boat('Sailboat',SHORE-rr(260,900),rr(2.0,3.2),0.38,rr(0.12,0.22));
-  for(let k=0;k<3;k++)boat('Motorboat',SHORE-rr(180,500),rr(7,11),0.45,0);
-  for(let k=0;k<2;k++)boat('JetSki',SHORE-rr(110,170),rr(9,13),0.28,0);
-  for(let k=0;k<3;k++)boat('Kayak',SHORE-rr(38,55),rr(0.8,1.3),0.16,0);
+  for(let k=0;k<8;k++)boat('Sailboat',SHORE-rr(150,560),rr(2.0,3.2),0.38,rr(0.12,0.22));
+  for(let k=0;k<4;k++)boat('Motorboat',SHORE-rr(110,330),rr(7,11),0.45,0);
+  for(let k=0;k<3;k++)boat('JetSki',SHORE-rr(85,125),rr(9,13),0.28,0);
+  for(let k=0;k<4;k++)boat('Kayak',SHORE-rr(32,52),rr(0.8,1.3),0.16,0);
   boat('Ship',SHORE-2300,5,4.6,0);
 }
 function animSea(dt){
