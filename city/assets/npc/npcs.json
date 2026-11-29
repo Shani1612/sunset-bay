@@ -1,112 +1,4 @@
 {
- "f_la01": {
-  "hair": [
-   0.16,
-   0.07,
-   0.035
-  ],
-  "height": 1.559,
-  "hip": 0.784,
-  "run": {
-   "metres": 1.8325671320282078,
-   "seconds": 0.5333
-  },
-  "seat": {
-   "hand_lift_mm": {
-    "kneel": 40.0,
-    "sit": 80.0
-   },
-   "lounge_drop": 0.26,
-   "lounge_hinge_y": 0.0656,
-   "lounger_back": 43.0,
-   "lounger_top": 0.35,
-   "misfit_mm": [
-    -0.0,
-    0.0
-   ],
-   "seat_h": 0.45,
-   "sit_drop": 0.2183,
-   "sit_seat_y": 0.0157,
-   "tread_neck": 1.398
-  },
-  "sex": "female",
-  "walk": {
-   "metres": 1.0231833153824161,
-   "seconds": 0.8333
-  }
- },
- "m_af01": {
-  "hair": [
-   0.02,
-   0.018,
-   0.016
-  ],
-  "height": 1.791,
-  "hip": 1.003,
-  "run": {
-   "metres": 2.373490803872243,
-   "seconds": 0.6
-  },
-  "seat": {
-   "hand_lift_mm": {
-    "kneel": 2.4,
-    "sit": 47.4
-   },
-   "lounge_drop": 0.4602,
-   "lounge_hinge_y": 0.0922,
-   "lounger_back": 43.0,
-   "lounger_top": 0.35,
-   "misfit_mm": [
-    0.0,
-    0.0
-   ],
-   "seat_h": 0.45,
-   "sit_drop": 0.4278,
-   "sit_seat_y": 0.0611,
-   "tread_neck": 1.6163
-  },
-  "sex": "male",
-  "walk": {
-   "metres": 1.3251990321620024,
-   "seconds": 0.9333
-  }
- },
- "m_as01": {
-  "hair": [
-   0.025,
-   0.022,
-   0.02
-  ],
-  "height": 1.734,
-  "hip": 0.962,
-  "run": {
-   "metres": 2.2781131757480395,
-   "seconds": 0.6
-  },
-  "seat": {
-   "hand_lift_mm": {
-    "kneel": -2.0,
-    "sit": 38.6
-   },
-   "lounge_drop": 0.4305,
-   "lounge_hinge_y": 0.0863,
-   "lounger_back": 43.0,
-   "lounger_top": 0.35,
-   "misfit_mm": [
-    -0.0,
-    0.0
-   ],
-   "seat_h": 0.45,
-   "sit_drop": 0.3931,
-   "sit_seat_y": 0.0668,
-   "tread_neck": 1.5663
-  },
-  "sex": "male",
-  "walk": {
-   "metres": 1.271946523125989,
-   "seconds": 0.9
-  }
- },
  "m_ca01": {
   "hair": [
    0.26,
@@ -116,16 +8,16 @@
   "height": 1.804,
   "hip": 1.004,
   "run": {
-   "metres": 2.3754331438989205,
-   "seconds": 0.6
+   "metres": 2.341572978024276,
+   "seconds": 0.6667
   },
   "seat": {
    "hand_lift_mm": {
     "kneel": 2.0,
-    "sit": 47.9
+    "sit": 48.2
    },
-   "lounge_drop": 0.4633,
-   "lounge_hinge_y": 0.09,
+   "lounge_drop": 0.4795,
+   "lounge_hinge_y": 0.1074,
    "lounger_back": 43.0,
    "lounger_top": 0.35,
    "misfit_mm": [
@@ -133,14 +25,14 @@
     -0.0
    ],
    "seat_h": 0.45,
-   "sit_drop": 0.4294,
-   "sit_seat_y": 0.0501,
+   "sit_drop": 0.4354,
+   "sit_seat_y": 0.0306,
    "tread_neck": 1.6229
   },
   "sex": "male",
   "walk": {
-   "metres": 1.326283505343564,
-   "seconds": 0.9333
+   "metres": 1.4291732308231493,
+   "seconds": 1.0333
   }
  }
 }
