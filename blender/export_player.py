@@ -1076,6 +1076,7 @@ ARM_OUT = {}                         # (arm_fix: per animation, how far out this
 HIP_EASE = {}                        # (arm_fix: per animation, degrees the kneeling pelvis tilts back further)
 HEEL_UP = {}                         # (arm_fix: per punch, degrees the rear heel comes up as the weight goes forward)
 LEGS_OUT = {}                        # (arm_fix: getting up, 0..1, the legs out straighter while sitting on the hands)
+TOE_DOWN = {}                        # (arm_fix: getting up, deg: then the feet relaxed, pointing a little, sitting)
 CUR = ['']
 
 
@@ -1513,15 +1514,16 @@ def fall_keys():
     return [(0.0, k0), (0.2, k1), (0.48, k2), (0.74, k3), (1.0, k4)]
 
 
-def leg_ankle(s, flat, pitch, dev=15.0, it=4):
+def leg_ankle(s, flat, pitch, dev=15.0, it=4, bias=0.0):
     """leg(), for a foot whose flat-foot ankle would be at `flat`, pitched by `pitch` but no further than dev
-    degrees from the ankle's rest angle to the shin (the foot rocks on its heel or its ball to keep it)."""
+    degrees from the ankle's rest angle to the shin, turned toes down by bias (the foot rocks on its heel or its
+    ball to keep it)."""
     p = pitch
     for _ in range(it):
         leg(s, ankle_for(s, flat, p), p)
         A, K = PB['foot_' + s].head, PB['calf_' + s].head
         tilt = math.degrees(math.atan2(K.y - A.y, K.z - A.z))       # (the shin leaning back, + the knee behind)
-        q = min(max(pitch, -tilt - dev), -tilt + dev)
+        q = min(max(pitch, -tilt - dev + bias), -tilt + dev + bias)
         if abs(q - p) < 0.2:
             break
         p = q
@@ -1591,7 +1593,8 @@ def up_knees(drop):
         H = PB['thigh_' + s].head.copy()
         dz = (PB['thigh_' + s].head.z + 0.0) - ANK0[s].z
         dy = math.sqrt(max((L1[s] + L2[s] * 0.97) ** 2 - dz * dz, 0.0)) * lerp(0.86, 0.95, LEGS_OUT.get(CUR[0], 0.0))
-        leg_ankle(s, Vector((SX[s] * 0.13 * XH, H.y - dy, ANK0[s].z)), 0.0, dev=2.0)   # (the feet as wide as standing)
+        leg_ankle(s, Vector((SX[s] * 0.13 * XH, H.y - dy, ANK0[s].z)), 0.0, dev=2.0,   # (the feet as wide as standing)
+                  bias=TOE_DOWN.get(CUR[0], 0.0))
     for s in 'LR':
         J = PB['upperarm_' + s].head.copy()
         arm_ik(s, Vector((J.x + SX[s] * 0.18, J.y + 0.30, 0.06)), Vector((SX[s] * 1.0, 0.2, 0.0)))
@@ -1643,7 +1646,7 @@ def up_sit(drop, back, tuck):
         lo = LEGS_OUT.get(CUR[0], 0.0)                    # (arm_fix: the legs out straighter, the toes up, as falling)
         reach = lerp(lerp(0.85, 0.92, lo), 0.5, tuck) * (L1[s] + L2[s])
         flat = Vector((SX[s] * 0.13 * XH, H.y - reach, ANK0[s].z))
-        leg_ankle(s, flat, lerp(-20 * tuck, -80.0, lo), dev=lerp(2.0, 4.0, lo))
+        leg_ankle(s, flat, lerp(-20 * tuck, -80.0, lo), dev=lerp(2.0, 4.0, lo), bias=TOE_DOWN.get(CUR[0], 0.0))
     for s in 'LR':
         J = PB['upperarm_' + s].head.copy()
         arm_ik(s, Vector((J.x + SX[s] * 0.16, J.y + 0.24, 0.06)), Vector((SX[s] * 1.0, 0.2, 0.0)))
@@ -2798,7 +2801,12 @@ def fix_round(bad, coarse):
         if heel_in(name):
             HEEL_UP[name] = HEEL_UP.get(name, 0.0) + 6.0
         if legs_in(name):
-            LEGS_OUT[name] = min(1.5, LEGS_OUT.get(name, 0.0) + 0.5)
+            # (the legs out straighter; once they are as straight as they go, the feet relaxed, pointing a little:
+            # the ankle's front opens, the shoe's tongue away from the hem)
+            if LEGS_OUT.get(name, 0.0) < 1.5:
+                LEGS_OUT[name] = min(1.5, LEGS_OUT.get(name, 0.0) + 0.5)
+            else:
+                TOE_DOWN[name] = min(32.0, TOE_DOWN.get(name, 0.0) + 8.0)
         if name in ('Sit', 'SitPhone', 'GetUp'):              # (the hands on the thighs measured again where they go)
             refit_hands(name)
             for m, v in SAVED:
@@ -2837,6 +2845,7 @@ REPORT['arms_out_cm'] = {k: round(v * 100, 1) for k, v in ARM_OUT.items()}
 REPORT['kneel_hips_eased_deg'] = HIP_EASE
 REPORT['rear_heel_up_deg'] = HEEL_UP
 REPORT['getup_legs_out'] = LEGS_OUT
+REPORT['getup_toes_down_deg'] = TOE_DOWN
 REPORT['run_knee_scale'] = round(RUN.get('knee_scale', 1.0), 3)
 arm.animation_data.action = None
 scene.frame_set(0)

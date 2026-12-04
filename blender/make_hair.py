@@ -17,7 +17,8 @@ MB-Lab's own hair is particle hair (render-only). Here hair is built as:
     tie...), so the strands of the texture flow away from it,
   * procedural strand textures (straight, curly, short): grey, the colour is the
     material's; the vertex colour's alpha says which layer a point is in.
-Everything is weighted to the head bone. The skin under the cap is hidden by the
+Everything is weighted to the head bone, except a ponytail's lower part, shared more and more with the upper
+back's bone toward its tip (it hangs: the head thrown back doesn't swing it into the collar). The skin under the cap is hidden by the
 body's mask (like the skin under the clothes).
 """
 import bpy, bmesh, math, os, sys, json
@@ -450,6 +451,9 @@ def tail():
     mtx = Matrix.Translation(Vector(pts[0] + t0 * 0.004)) @ Vector(t0).to_track_quat('Z', 'Y').to_matrix().to_4x4()
     bmesh.ops.create_cone(tb, cap_ends=True, segments=12, radius1=rad[0] + 0.0025, radius2=rad[0] + 0.0025, depth=0.008, matrix=mtx)
     REPORT['ponytail'] = dict(length_m=Lg, tip_z=round(float(pts[-1][2]), 3))
+    # (the tail hangs: its upper part goes with the head, its lower part more and more with the upper back, so that
+    # the head thrown back doesn't swing the tip into the shirt's collar)
+    TAIL_BACK.update({id(bm): np.array([0.7 * float(ss(0.3, 1.0, k / n)) for k in range(n + 1) for j in range(nseg + 1)])})
     return bm, P, np.array(U), np.array(V), fade, tb
 
 
@@ -478,6 +482,7 @@ def bun():
 
 
 # ---------------------------------------------------------------- build
+TAIL_BACK = {}                # (a part's points' share of the upper back's bone, by id of its bmesh)
 img = strand_texture(ST['tex'])
 mat = hair_material(img)
 parts = []                    # (bmesh, P, U, V, alpha per point, shells, their spacing, u period or None)
@@ -510,12 +515,15 @@ if ST.get('bun'):
 hm = bpy.data.meshes.new('Hair'); out = bmesh.new()
 uvl = out.loops.layers.uv.new('UVMap'); col = out.loops.layers.color.new('Col')
 ntri = 0
+BACKW = []                    # (each point's share of the upper back's bone)
 for bm, P, U, V, al, nsh, dh, period in parts:
     Nn = normals_of(bm, P)
+    bw = TAIL_BACK.get(id(bm), np.zeros(len(P)))
     for layer in range(nsh + 1):
         off = P + Nn * (dh * layer)
         a_layer = al * (1.0 - 0.12 * layer) if layer else al
         vm = [out.verts.new(p) for p in off]
+        BACKW.extend(float(x) for x in bw)
         for f in bm.faces:
             idx = [v.index for v in f.verts]
             nf = out.faces.new([vm[i] for i in idx])
@@ -527,6 +535,7 @@ for bm, P, U, V, al, nsh, dh, period in parts:
             ntri += len(idx) - 2
 for tie in extras:
     vm = [out.verts.new(v.co) for v in tie.verts]
+    BACKW.extend([0.0] * len(vm))
     for f in tie.faces:
         nf = out.faces.new([vm[v.index] for v in f.verts]); nf.material_index = 1
         for lp in nf.loops:
@@ -543,9 +552,16 @@ for p in hm.polygons:
     p.use_smooth = True
 log('hair mesh', len(hm.vertices), 'verts,', ntri, 'triangles')
 REPORT['triangles'] = ntri
-# rig: the head
+# rig: the head (a ponytail's lower part shared with the upper back)
 hair.parent = arm
-vg = hair.vertex_groups.new(name='head'); vg.add(list(range(len(hm.vertices))), 1.0, 'REPLACE')
+assert len(BACKW) == len(hm.vertices), (len(BACKW), len(hm.vertices))
+vg = hair.vertex_groups.new(name='head')
+vb = hair.vertex_groups.new(name='spine03')
+for i, w in enumerate(BACKW):
+    vg.add([i], 1.0 - w, 'REPLACE')
+    if w > 0:
+        vb.add([i], w, 'REPLACE')
+REPORT['tail_on_back'] = round(max(BACKW), 3)
 md = hair.modifiers.new('Armature', 'ARMATURE'); md.object = arm
 # (in the skeleton's frame, like the body and the clothes: the rig is lifted onto the soles)
 hair.matrix_parent_inverse = Matrix.Identity(4)
