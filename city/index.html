@@ -330,6 +330,10 @@ for(const n of TEXN){
 const CLOTH_TEX={};
 for(const k of ['detail','normal'])CLOTH_TEX[k]=texL.load('assets/tex/cloth_'+k+'.jpg',t=>{t.flipY=false;t.anisotropy=MAX_ANISO;
   if(k==='detail')t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;},undefined,fail);
+// the painted curbs (blender/make_curb_paint.py): 2 m along the curb (u) by its section across (v)
+const CURB_TEX={};
+for(const k of ['red','blue'])CURB_TEX[k]=texL.load('assets/tex/curb_'+k+'_albedo.jpg',t=>{t.wrapS=THREE.RepeatWrapping;t.wrapT=THREE.ClampToEdgeWrapping;
+  t.anisotropy=MAX_ANISO;t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;},undefined,fail);
 // =====================================================================================================
 // the people as Blender draws them (blender/dress_character.py's materials, seen in export_player.py's comparison
 // views): Blender's AgX view (the city's ACES turns skin orange and the clothes harsh), the skin's light under
@@ -637,6 +641,7 @@ function buildWorld(){
   buildBuildings();
   buildStreets();
   buildProps();
+  buildCurbPaint();
   {const t0=performance.now();try{buildFronts();}catch(e){console.warn('shop fronts',e);}FRONT_MS=performance.now()-t0;}
   initTraffic();
   initPeds();
@@ -2640,6 +2645,55 @@ function curbStrips(){
   }
   return out;
 }
+// ---- the curbs' paint, as Israeli streets mark them: red and white where no one may stop (13.5 m either side of a
+// crossing, 3 m either side of a hydrant, and a few whole block sides), blue and white along the paid parking, and
+// the bare concrete on some sides (free parking). Parked cars keep off the red.
+const HYDS=[];                                            // the hydrants: [axis, street, side, along] (buildProps)
+function sideKind(ax,c,s,i){const h=Math.abs(Math.sin((ax==='x'?1.7:7.3)*12.9898+c*0.78233+s*3.7719+i*4.581)*43758.5453)%1;
+  return h<0.14?'red':h<0.27?'grey':'blue';}
+function curbKind(ax,c,s,t){
+  const L=ax==='x'?Xs:Zs;
+  if(L.some(v=>Math.abs(t-v)<13.5))return 'red';
+  for(const h of HYDS)if(h[0]===ax&&h[1]===c&&h[2]===s&&Math.abs(h[3]-t)<3)return 'red';
+  let i=0;while(i<L.length-2&&t>L[i+1])i++;
+  return sideKind(ax,c,s,i);
+}
+function curbSpans(){                                     // every street side's curb, cut where its paint changes
+  const out=[];
+  const side=(ax,c,s,ranges)=>{const L=ax==='x'?Xs:Zs;for(const [a,b] of ranges){
+    const br=[a,b];for(const v of L)br.push(v-13.5,v+13.5);
+    for(const h of HYDS)if(h[0]===ax&&h[1]===c&&h[2]===s)br.push(h[3]-3,h[3]+3);
+    const q=br.filter(x=>x>=a&&x<=b).sort((x,y)=>x-y);
+    for(let k=0;k<q.length-1;k++){const t0=q[k],t1=q[k+1];if(t1-t0<0.01)continue;const kind=curbKind(ax,c,s,(t0+t1)/2),l=out[out.length-1];
+      if(l&&l.ax===ax&&l.c===c&&l.s===s&&l.kind===kind&&Math.abs(l.t1-t0)<0.02)l.t1=t1;else out.push({ax,c,s,t0,t1,kind});}
+  }};
+  for(let j=0;j<=NZ;j++)for(const s of [1,-1])side('x',Zs[j],s,(j===0&&s<0)||(j===NZ&&s>0)?[[Xs[0]-ROAD,Xs[NX]+ROAD]]:Xs.slice(0,NX).map((x,i)=>[x+ROAD,Xs[i+1]-ROAD]));
+  for(let i=0;i<=NX;i++)for(const s of [1,-1])side('z',Xs[i],s,(i===0&&s<0)||(i===NX&&s>0)?[[Zs[0]-ROAD,Zs[NZ]+ROAD]]:Zs.slice(0,NZ).map((z,j)=>[z+ROAD,Zs[j+1]-ROAD]));
+  return out;
+}
+let CURB_SPANS=[];
+function buildCurbPaint(){
+  CURB_SPANS=curbSpans();
+  const H=0.153,G={red:{p:[],n:[],u:[],i:[]},blue:{p:[],n:[],u:[],i:[]}};
+  const P=(ax,c,t,d,y)=>ax==='x'?[t,y,c+d]:[c+d,y,t];
+  for(const sp of CURB_SPANS){
+    if(sp.kind==='grey')continue;const g=G[sp.kind],{ax,c,s,t0,t1}=sp;
+    // (a quad wound to face n: the top, sidewalk edge v=0 to the road edge v=0.62; the face, top v=0.62 down to the road v=1)
+    const quad=(A,B,C,D,uv,nrm)=>{const k=g.p.length/3;g.p.push(...A,...B,...C,...D);g.u.push(...uv);for(let q=0;q<4;q++)g.n.push(...nrm);
+      const e1=[B[0]-A[0],B[1]-A[1],B[2]-A[2]],e2=[C[0]-A[0],C[1]-A[1],C[2]-A[2]],cr=[e1[1]*e2[2]-e1[2]*e2[1],e1[2]*e2[0]-e1[0]*e2[2],e1[0]*e2[1]-e1[1]*e2[0]];
+      if(cr[0]*nrm[0]+cr[1]*nrm[1]+cr[2]*nrm[2]>0)g.i.push(k,k+1,k+2,k,k+2,k+3);else g.i.push(k,k+2,k+1,k,k+3,k+2);};
+    const u0=t0/2,u1=t1/2,fn=ax==='x'?[0,0,-s]:[-s,0,0];
+    quad(P(ax,c,t0,s*CURB,H),P(ax,c,t1,s*CURB,H),P(ax,c,t1,s*ROAD,H),P(ax,c,t0,s*ROAD,H),[u0,0,u1,0,u1,0.62,u0,0.62],[0,1,0]);
+    const d=s*(ROAD-0.003);
+    quad(P(ax,c,t0,d,H),P(ax,c,t1,d,H),P(ax,c,t1,d,0),P(ax,c,t0,d,0),[u0,0.62,u1,0.62,u1,1,u0,1],fn);
+  }
+  for(const k in G){const g=G[k];if(!g.i.length)continue;
+    const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(g.p,3));
+    geo.setAttribute('normal',new THREE.Float32BufferAttribute(g.n,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(g.u,2));geo.setIndex(g.i);
+    const m=new THREE.MeshStandardMaterial({map:CURB_TEX[k],normalMap:TEX.curb.normal,roughness:0.72,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+    m.normalScale.set(0.5,0.5);
+    const mesh=new THREE.Mesh(geo,m);mesh.receiveShadow=true;mesh.name='CurbPaint_'+k;scene.add(mesh);}
+}
 // a tiling normal map of small waves (sums of sines that repeat across the tile)
 function waterNormals(){
   const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d'),img=x.createImageData(N,N),r=rng(9);
@@ -2979,7 +3033,7 @@ function buildProps(){
       if(outer&&nearCrossing(ax,t))continue;
       const [x,z]=at(ax,c,s,t,8.35);lamps.push([x,0.15,z,yawTo(ax,s)]);addPost(x,z,0.2);
     }
-    const ht=lerp(a,b,rr(0.3,0.7)),[hx,hz]=at(ax,c,s,ht+3,8.3);hyd.push([hx,0.15,hz,yawTo(ax,s)]);addPost(hx,hz,0.2);
+    const ht=lerp(a,b,rr(0.3,0.7)),[hx,hz]=at(ax,c,s,ht+3,8.3);hyd.push([hx,0.15,hz,yawTo(ax,s)]);HYDS.push([ax,c,s,ht+3]);addPost(hx,hz,0.2);
     for(let k=0;k<4;k++){const t=lerp(a,b,rr(0.12,0.88))+5.5,[x,z]=at(ax,c,s,t,8.45);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;bins.push([x,0.15,z,yawTo(ax,s)+Math.PI]);addPost(x,z,0.33);}
     if(!outer)for(const e of [a+14.2,a+15.6,b-14.2,b-15.6]){const [x,z]=at(ax,c,s,e,7.95);bol.push([x,0.15,z,0]);addPost(x,z,0.1);}
     // a guard rail along the curb past the bollards, keeping people to the crossing (on about half the corners)
@@ -3915,6 +3969,10 @@ function initTraffic(){
   // parked along the curbs, facing the way that side's traffic goes (each spot remembered: cars park and leave)
   for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)for(const s of [1,-1])for(let t=Xs[i]+16;t<Xs[i+1]-16;t+=rand(6.3,7.4))PSPOTS.push({x:t,z:Zs[j]+s*PARK,a:s>0?Math.PI/2:-Math.PI/2,car:null});
   for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)for(const s of [1,-1])for(let t=Zs[j]+16;t<Zs[j+1]-16;t+=rand(6.3,7.4))PSPOTS.push({x:Xs[i]+s*PARK,z:t,a:s>0?Math.PI:0,car:null});
+  // (not by the red and white: the car's whole length clear of it)
+  for(let i=PSPOTS.length-1;i>=0;i--){const sp=PSPOTS[i],ax=Math.abs(Math.sin(sp.a))>0.5?'x':'z',t=ax==='x'?sp.x:sp.z,c=ax==='x'?Zs:Xs;
+    const cc=c.reduce((b,v)=>Math.abs(v-(ax==='x'?sp.z:sp.x))<Math.abs(b-(ax==='x'?sp.z:sp.x))?v:b),s_=Math.sign((ax==='x'?sp.z:sp.x)-cc);
+    if([-2.4,0,2.4].some(d=>curbKind(ax,cc,s_,t+d)==='red'))PSPOTS.splice(i,1);}
   for(let i=PSPOTS.length-1;i>=0;i--)if(ZONES.some(q=>Math.hypot(q.x-PSPOTS[i].x,q.z-PSPOTS[i].z)<q.r))PSPOTS.splice(i,1);
   const free=PSPOTS.slice();
   const nPark=Math.min(PARKED_N,Math.floor(PSPOTS.length*0.8));      // (a fifth of the spots free: cars park and leave)
