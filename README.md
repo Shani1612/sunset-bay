@@ -251,6 +251,27 @@ python blender/make_beach.py -- city/assets/beach.glb [--renders DIR] [--size 20
   under sail, three motor boats, two jet skis weaving, three kayaks near the shore and a cargo ship on the horizon.
   Everything afloat bobs, pitches and rolls; the boats wrap round beyond the beach's ends.
 
+## The shops behind the shop windows (`city/assets/tex/shops.jpg`)
+
+The shop windows show real shops with depth. `blender/make_interiors.py` builds six shops with `propkit`'s shapes
+and materials: a café, a mini-market, a clothes shop, a pharmacy, a bookshop and a shoe shop.
+
+- **The interiors:** counters, shelves full of goods, fridges, rails of clothes, mannequins, bookcases, lamps.
+- **The renders:** each shop is lit by its own lamps and the day through its window. Cycles renders it from the
+  middle of the room into the six faces of a cube (each a little wider than 90 degrees, so the texture filtering
+  has a margin), all six shops in one atlas.
+- **In the game:** `shopGlass` in `city/index.html` treats each shop as a box 3.4 m high and 6 m deep. For every
+  pixel of the glass it follows the view ray into the box, finds the point the ray hits and looks it up in the
+  cube from the room's middle. The interior moves with depth as you walk past ("interior mapping").
+- **Shop size:** every building's window carries its middle and width, so the shop fits the window. A window over
+  8.5 m holds two shops. Which shop goes where, and whether it is mirrored, is picked by the building's place.
+- **The glass:** it reflects the sky by Fresnel's law and lets the rest through. A lit shop looks a little dimmer
+  than the sunny facade.
+
+```
+python blender/make_interiors.py -- city/assets/tex 256     (SAMPLES=48: about 3 minutes a shop)
+```
+
 ## Fighting
 
 On foot, **Q** or the left mouse button punches (on phones: 👊). With the pointer not locked, a click that doesn't drag

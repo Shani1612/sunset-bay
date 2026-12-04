@@ -621,7 +621,7 @@ function cityMat(key,src){
     if(key==='Glass'){m.roughness=0.05;m.metalness=0.25;m.envMapIntensity=1.25;}
     // windows with a room behind, and shop windows: reflective glass in front of a drawn interior (interiorTex)
     if(key==='GlassLit'){m.emissive.setRGB(1,1,1);m.emissiveMap=interiorTex('room');m.emissiveIntensity=0.3;m.color.setRGB(0.03,0.03,0.03);m.roughness=0.06;m.metalness=0.25;}
-    if(key==='ShopGlass'){m.emissive.setRGB(1,1,1);m.emissiveMap=interiorTex('shop');m.emissiveIntensity=0.5;m.color.setRGB(0.03,0.03,0.03);m.roughness=0.05;m.metalness=0.3;m.envMapIntensity=1.2;}
+    if(key==='ShopGlass')shopGlass(m);
     if(key==='TowerGlass'){m.roughness=0.06;m.metalness=0.85;m.envMapIntensity=1.5;}
     if(key==='LampGlow'){m.emissiveIntensity=0.15;}                     // daytime: the lamps are off
     if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;}
@@ -659,27 +659,10 @@ function signAtlas(){
 // interiors behind the lit glass, drawn on canvases: a shop (shelves, goods, ceiling lights, a few people) and a
 // room (warm ceiling light, curtains, furniture). Their UVs are set per glass face in windowUV.
 const INT={};
-function interiorTex(kind){
+function interiorTex(kind){        // (the flats' windows: a room drawn behind the glass; the shops are shopGlass's)
   if(INT[kind])return INT[kind];
-  const W=kind==='shop'?1024:256,H=256,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d'),r=rng(kind==='shop'?7:11);
-  if(kind==='shop'){
-    let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#fff1d2');g.addColorStop(0.35,'#e9c08a');g.addColorStop(1,'#6e4a2e');x.fillStyle=g;x.fillRect(0,0,W,H);
-    for(let i=0;i<8;i++){x.fillStyle='rgba(255,252,240,0.95)';x.fillRect(i*W/8+18,6,W/8-36,6);}           // ceiling light strips
-    // about 10 m of shop in sections: shelving of different heights, racks, a counter, open floor
-    for(let u0=0;u0<W;){
-      const w=Math.floor(r()*140+90),kindS=r();
-      if(kindS<0.55){const n=Math.floor(r()*2)+2,base=Math.floor(r()*30)+150;
-        for(let k=0;k<n;k++){const y=base-k*44;x.fillStyle='#5a3d27';x.fillRect(u0,y,w-8,4);
-          for(let u=u0+3;u<u0+w-12;u+=r()*8+6){const h=r()*20+9;x.fillStyle='hsl('+Math.floor(r()*360)+','+Math.floor(r()*22+18)+'%,'+Math.floor(r()*22+36)+'%)';x.fillRect(u,y-h,r()*6+4,h);}}
-        x.fillStyle='rgba(70,48,30,0.9)';x.fillRect(u0,base,6,H-base);x.fillRect(u0+w-14,base-(n-1)*44,6,H);}
-      else if(kindS<0.75){x.fillStyle='#4a3020';x.fillRect(u0+10,190,w-30,66);x.fillStyle='rgba(255,240,210,0.6)';x.fillRect(u0+10,188,w-30,4);}
-      else{for(let u=u0+8;u<u0+w-20;u+=18){x.fillStyle='hsl('+Math.floor(r()*360)+',20%,'+Math.floor(r()*20+30)+'%)';x.fillRect(u,120,12,70);}
-        x.fillStyle='#6b5038';x.fillRect(u0+4,116,w-20,3);}
-      u0+=w;
-    }
-    for(let k=0;k<6;k++){const u=r()*W,s=r()*0.25+0.9;x.fillStyle='rgba(40,28,22,0.7)';                // people
-      x.beginPath();x.ellipse(u,256-62*s,13*s,40*s,0,0,7);x.fill();x.beginPath();x.arc(u,256-112*s,10*s,0,7);x.fill();}
-  }else{
+  const W=256,H=256,cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');
+  {
     // the window occupies the lower 56% of each 3.3 m floor (v = 0..0.56): the canvas's bottom part
     const top=H*(1-0.56);
     let g=x.createLinearGradient(0,top,0,H);g.addColorStop(0,'#ffe2ae');g.addColorStop(1,'#b07a44');x.fillStyle=g;x.fillRect(0,0,W,H);
@@ -691,13 +674,58 @@ function interiorTex(kind){
   const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;
   return INT[kind]=t;
 }
-// UVs for the merged glass of a chunk: u along the facade, v by height, so each floor's windows show the room
-// and each shopfront the whole shop
+// ---- the shop windows: the shops behind them (blender/make_interiors.py: six shops modelled and lit in Blender,
+// each rendered from its middle into a cube's faces, city/assets/tex/shops.jpg). Each pixel of the glass follows the
+// view ray into the shop's box (6.6 m along the street, 6 m deep, 3.4 m high, its floor at the street's level) and
+// looks the point it hits up in the cube; the glass reflects the sky by Fresnel's law and lets the rest through
+const SHOP_ROOM={W:6.6,D:6.0,H:3.4,cam:[3.3,3.0,1.55],guard:1.1,size:256,atlas:[1536,1536],n:6};
+// (shops.json: each face's forward, right and up in Blender's axes (x along the street, y into the shop, z up),
+// and its tile: column, row in its shop's 3 x 2 block; the blocks 2 a row)
+const SHOP_FACES=[{F:[1,0,0],R:[0,-1,0],U:[0,0,1],c:0,r:0},{F:[-1,0,0],R:[0,1,0],U:[0,0,1],c:1,r:0},{F:[0,1,0],R:[1,0,0],U:[0,0,1],c:2,r:0},
+  {F:[0,-1,0],R:[-1,0,0],U:[0,0,1],c:0,r:1},{F:[0,0,1],R:[-1,0,0],U:[0,1,0],c:1,r:1},{F:[0,0,-1],R:[1,0,0],U:[0,1,0],c:2,r:1}];
+const SHOP_BRIGHT=1.15;                   // the shops' light against the street's (their renders' mean is 0.22): a lit shop, dimmer than the sunny facade
+const SHOP_TEX=texL.load('assets/tex/shops.jpg',t=>{t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;t.needsUpdate=true;},undefined,fail);
+function shopGlass(m){
+  const S=SHOP_ROOM,v3=a=>'vec3('+a.map(f6).join(',')+')';
+  m.color.setRGB(0.02,0.02,0.02);m.roughness=0.04;m.metalness=0;m.envMapIntensity=1.0;m.emissive.setRGB(0,0,0);m.emissiveMap=null;
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.shopTex={value:SHOP_TEX};
+    sh.vertexShader='attribute vec3 shopCell;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvShopP=(modelMatrix*vec4(transformed,1.0)).xyz;vShopN=normalize(mat3(modelMatrix)*objectNormal);vShopCell=shopCell;');
+    const face=SHOP_FACES.map((f,i)=>`if(k==${i}){float z=dot(q,${v3(f.F)});uv=vec2(dot(q,${v3(f.R)}),dot(q,${v3(f.U)}))/z;tile=vec2(${f.c}.0,${f.r}.0);}`).join('\n    ');
+    sh.fragmentShader=`uniform sampler2D shopTex;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;
+vec3 shopInterior(out float fres){
+  // (the face seen is the one toward the street: a mirrored building's glass shows its inner face, its normal in)
+  vec3 V=normalize(vShopP-cameraPosition),N=normalize(vShopN);if(dot(V,N)>0.0)N=-N;
+  vec3 T=vec3(N.z,0.0,-N.x);
+  // (the building's shop window: its middle at (vShopCell.x, vShopCell.y), vShopCell.z long; a wide one holds two
+  // shops. The room is stretched along the street to its shop's width)
+  float W2=vShopCell.z,n=W2>8.5?2.0:1.0,cw=max(W2/n,0.5),u=dot(vShopP.xz-vShopCell.xy,T.xz)+0.5*W2;
+  float cell=clamp(floor(u/cw),0.0,n-1.0),sk=${f6(S.W)}/cw;
+  vec3 o=vec3((u-cell*cw)*sk,vShopP.y,0.0),d=vec3(dot(V,T)*sk,V.y,max(-dot(V,N),1e-4));
+  vec3 tv=vec3(d.x>0.0?(${f6(S.W)}-o.x)/d.x:-o.x/min(d.x,-1e-5),d.y>0.0?(${f6(S.H)}-o.y)/d.y:-o.y/min(d.y,-1e-5),${f6(S.D)}/d.z);
+  vec3 h=o+d*min(min(tv.x,tv.y),tv.z);
+  vec3 q=vec3(h.x,h.z,h.y)-${v3(S.cam)};                 // (Blender's axes, from the camera's place)
+  float hs=fract(fract(sin(dot(floor(vShopCell.xy),vec2(12.9898,78.233)))*43758.5453)+cell*0.618034);
+  float shop=floor(hs*${S.n}.0);if(fract(hs*7.13)>0.5)q.x=-q.x;   // (which shop, and mirrored or not)
+  vec3 a=abs(q);int k=a.x>=a.y&&a.x>=a.z?(q.x>0.0?0:1):(a.y>=a.z?(q.y>0.0?2:3):(q.z>0.0?4:5));
+  vec2 uv=vec2(0.0),tile=vec2(0.0);
+  ${face}
+  vec2 px=vec2(mod(shop,2.0)*3.0+tile.x,floor(shop/2.0)*2.0+tile.y)*${S.size}.0+${S.size}.0*(0.5+vec2(0.5,-0.5)*uv/${f6(S.guard)});
+  fres=0.04+0.96*pow(1.0-clamp(dot(-V,N),0.0,1.0),5.0);
+  return sRGBToLinear(texture2D(shopTex,vec2(px.x/${S.atlas[0]}.0,1.0-px.y/${S.atlas[1]}.0))).rgb;
+}
+`+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>\n{float fr;vec3 inside=shopInterior(fr);totalEmissiveRadiance=inside*${f6(SHOP_BRIGHT)}*(1.0-fr);}`);
+  };
+  m.customProgramCacheKey=()=>'shopGlass';m.needsUpdate=true;
+}
+// UVs for the merged glass of a chunk's flats: u along the facade, v by height, so each floor's windows show the room
 function windowUV(g,kind){
   const P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv;
   for(let k=0;k<P.count;k++){
     const along=Math.abs(N.getZ(k))>Math.abs(N.getX(k))?P.getX(k)*Math.sign(N.getZ(k)):-P.getZ(k)*Math.sign(N.getX(k)),y=P.getY(k);
-    if(kind==='shop')U.setXY(k,along/10.4,(y-0.45)/2.9);else U.setXY(k,along/2.9,(y-5.25)/3.3);
+    U.setXY(k,along/2.9,(y-5.25)/3.3);
   }
   U.needsUpdate=true;
 }
@@ -746,6 +774,7 @@ const _quad=(x0,x1,y0,y1,z,u0,u1,v0,v1)=>{const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute([x0,y0,z,x1,y0,z,x1,y1,z,x0,y1,z],3));
   g.setAttribute('normal',new THREE.Float32BufferAttribute([0,0,1,0,0,1,0,0,1,0,0,1],3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute([u0,v0,u1,v0,u1,v1,u0,v1],2));g.setIndex([0,1,2,0,2,3]);return g;};
+const _v3s=new THREE.Vector3();
 function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   const nx=-uz,nz=ux;                                    // the facade faces the street: to the right of the run direction
   const th=Math.atan2(nx,nz),style=rpick(FAMILY[v.style]||[v.style]);
@@ -758,13 +787,22 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
     if(!ch.hiB.has('SignText'))ch.hiB.set('SignText',{b:new Bucket(),src:null});
     addGeo(ch.hiB.get('SignText').b,_quad(cx-w/2,cx+w/2,cy-h/2,cy+h/2,zf+0.015,u0,u0+0.5,vt-1/16,vt),_m4);
   }
+  // (the shop window's glass carries its middle (x, z) and its width: shopGlass sizes the shop to it, and picks
+  // which shop by its place, so the city's random draws stay as they were)
   for(const [lod,B] of (farOnly?[[v.lo,ch.loB]]:[[v.hi,ch.hiB],[v.lo,ch.loB]])){
     for(const p of lod.parts){
-      let key=p.name;
+      let key=p.name,col=null;
       if(key.startsWith('Wall_'))key='Wall_'+style;
       else if(key.startsWith('Trim_'))key='Trim_'+style;
+      if(key==='Sign')col=sign;else if(key==='Awning')col=awn;
+      else if(key==='ShopGlass'){
+        if(!p.geo.boundingBox)p.geo.computeBoundingBox();const bb=p.geo.boundingBox;let a0=1e9,a1=-1e9,mx=0,mz=0;
+        for(const cx of [bb.min.x,bb.max.x])for(const cz of [bb.min.z,bb.max.z]){_v3s.set(cx,0,cz).applyMatrix4(_m4);const al=_v3s.x*nz-_v3s.z*nx;
+          a0=Math.min(a0,al);a1=Math.max(a1,al);mx+=_v3s.x/4;mz+=_v3s.z/4;}
+        col={r:mx,g:mz,b:a1-a0};
+      }
       if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
-      addGeo(B.get(key).b,p.geo,_m4,key==='Sign'?sign:key==='Awning'?awn:null);
+      addGeo(B.get(key).b,p.geo,_m4,col);
     }
   }
   const D=v.depth,W=v.W*sx,ex=ax+ux*W,ez=az+uz*W,bx=ax-nx*D,bz=az-nz*D,ex2=ex-nx*D,ez2=ez-nz*D;
@@ -814,7 +852,10 @@ function buildBuildings(){
   for(const ch of CHUNKS){
     for(const [B,G] of [[ch.hiB,ch.hi],[ch.loB,ch.lo]])for(const [key,{b,src}] of B){
       const m=bucketMesh(b,key==='SignText'?signMat():cityMat(key,src));
-      if(key==='ShopGlass')windowUV(m.geometry,'shop');else if(key==='GlassLit')windowUV(m.geometry,'room');
+      // (the glass neither casts nor takes the sun's shadow map: on a mirror-smooth pane its acne shows as stripes of
+      // the sun's reflection; the awnings over it are its shade)
+      if(key==='ShopGlass'){const g=m.geometry;g.setAttribute('shopCell',g.getAttribute('color'));g.deleteAttribute('color');m.receiveShadow=m.castShadow=false;}
+      else if(key==='GlassLit')windowUV(m.geometry,'room');
       G.add(m);
     }
     ch.hiB=ch.loB=null;
