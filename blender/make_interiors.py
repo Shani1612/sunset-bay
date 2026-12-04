@@ -34,11 +34,20 @@ SIZE = int(A[1]) if len(A) > 1 else 256
 ONLY = os.environ.get('ONLY', '').split(',') if os.environ.get('ONLY') else None
 SAMPLES = int(os.environ.get('SAMPLES', '64'))
 os.makedirs(OUT, exist_ok=True)
-W, D, H = 6.6, 6.0, 3.4                      # the room
-C = Vector((W / 2, 3.0, 1.55))               # the camera: the room's middle, at eye height
+ROOMS = bool(os.environ.get('ROOMS'))        # the flats' rooms instead of the shops
+if ROOMS:
+    W, D, H = 3.6, 4.5, 3.0                  # a room behind a flat's window
+    C = Vector((W / 2, 2.25, 1.5))
+    MEAN = 0.2
+    SHOPS = ['living', 'bedroom', 'kitchen', 'study', 'dining', 'kids']
+    STEM = 'rooms'
+else:
+    W, D, H = 6.6, 6.0, 3.4                  # the shop
+    C = Vector((W / 2, 3.0, 1.55))           # the camera: the room's middle, at eye height
+    MEAN = 0.22                              # each room's mean light (linear)
+    SHOPS = ['cafe', 'market', 'clothes', 'pharmacy', 'books', 'shoes']
+    STEM = 'shops'
 GUARD = 1.1                                  # tan of each face's half angle (1: exactly 90 degrees)
-MEAN = 0.22                                  # each shop's mean light (linear)
-SHOPS = ['cafe', 'market', 'clothes', 'pharmacy', 'books', 'shoes']
 
 
 def log(*a):
@@ -193,10 +202,14 @@ def lamp(kind, at, energy, size=1.0, col=(1.0, 0.92, 0.8), rot=(0, 0, 0)):
 
 
 def daylight():
-    """the day coming in through the shop window (the window wall at y = 0)"""
-    L = bpy.data.lights.new('Day', 'AREA'); L.shape = 'RECTANGLE'; L.size = W - 0.9; L.size_y = 2.8
-    L.energy = 900; L.color = (0.92, 0.96, 1.0)
-    o = bpy.data.objects.new('Day', L); o.location = (W / 2, 0.08, 1.9); o.rotation_euler = (math.radians(90), 0, 0)
+    """the day coming in through the window (the window wall at y = 0): a shop's wide one, a flat's"""
+    L = bpy.data.lights.new('Day', 'AREA'); L.shape = 'RECTANGLE'
+    if ROOMS:
+        L.size = 1.8; L.size_y = 1.5; L.energy = 700
+    else:
+        L.size = W - 0.9; L.size_y = 2.8; L.energy = 900
+    L.color = (0.92, 0.96, 1.0)
+    o = bpy.data.objects.new('Day', L); o.location = (W / 2, 0.08, 1.55 if ROOMS else 1.9); o.rotation_euler = (math.radians(90), 0, 0)
     bpy.context.scene.collection.objects.link(o)
 
 
@@ -424,6 +437,173 @@ def shoes():
 BUILD = dict(cafe=cafe, market=market, clothes=clothes, pharmacy=pharmacy, books=books, shoes=shoes)
 
 
+# ---------------------------------------------------------------- the flats' rooms (ROOMS=1)
+FABRIC = ['#6a7078', '#8a5a3a', '#2d4a6a', '#a89a84', '#5a6a4a', '#7a3a3a', '#d9cdb0', '#3a3a3a']
+WALLS = ['#efe9df/0.85', '#e8ecef/0.85', '#f2efe9/0.85', '#e9e2d6/0.85', '#e3ebe6/0.85']
+
+
+def picture(R, at, size, along_x=True):
+    """a framed picture on a wall"""
+    r = R.rng
+    w, h = size
+    if along_x:
+        R.box((w + 0.06, 0.03, h + 0.06), 'paint_black', at)
+        R.box((w, 0.035, h), r.choice(['#c8a24a', '#2d6ab0', '#2f8a5a', '#c8322a', '#d9cdb0']) + '/0.6', at)
+    else:
+        R.box((0.03, w + 0.06, h + 0.06), 'paint_black', at)
+        R.box((0.035, w, h), r.choice(['#c8a24a', '#2d6ab0', '#2f8a5a', '#c8322a', '#d9cdb0']) + '/0.6', at)
+
+
+def ceiling_lamp(R, x, y, on=True):
+    R.cyl(0.006, 0.006, 0.45, 'paint_black', at=(x, y, H - 0.45))
+    R.cyl(0.18, 0.05, 0.18, '#efefea/0.4', at=(x, y, H - 0.62), caps=False)
+    R.b.ball(0.05, 'emit/#ffe0b0/30', at=(x, y, H - 0.56))
+
+
+def living():
+    R = Room('living', 'wood', walls=R0().choice(WALLS))
+    r = R.rng; f = r.choice(FABRIC)
+    # a sofa against the back wall, a coffee table on a rug, the TV on a cabinet on the left wall
+    R.box((2.2, 0.85, 0.42), f + '/0.9', (1.8, 4.0, 0.21), bevel=0.04)
+    R.box((2.2, 0.22, 0.45), f + '/0.9', (1.8, 4.33, 0.62), bevel=0.05)
+    for dx in (-1.0, 1.0):
+        R.box((0.2, 0.85, 0.25), f + '/0.9', (1.8 + dx, 4.0, 0.55), bevel=0.05)
+    for k in range(3):
+        R.box((0.42, 0.14, 0.35), r.choice(FABRIC) + '/0.9', (1.2 + k * 0.6, 4.15, 0.72), bevel=0.06)
+    R.box((2.0, 1.4, 0.01), r.choice(['canvas_white', 'canvas_red', 'canvas_blue']), (1.8, 2.9, 0.005))
+    R.box((1.0, 0.55, 0.04), 'wood', (1.8, 3.0, 0.42))
+    for dx in (-0.45, 0.45):
+        R.box((0.04, 0.5, 0.4), 'wood', (1.8 + dx, 3.0, 0.2))
+    R.box((0.45, 1.6, 0.5), 'wood_light', (0.25, 2.4, 0.25))
+    R.box((0.06, 1.2, 0.7), 'plastic_black', (0.1, 2.4, 0.95))
+    R.box((0.3, 0.9, 0.03), 'wood_light', (0.17, 1.2, 1.4))
+    R.goods(0.05, 0.3, 0.8, 1.6, 1.42, 0.25, BOOKS, kind='book')
+    picture(R, (1.8, D - 0.02, 1.7), (1.0, 0.7))
+    R.cyl(0.18, 0.15, 0.35, 'concrete', at=(3.3, 4.2, 0))
+    R.b.ball(0.35, 'leaf', at=(3.3, 4.2, 0.75), noise=0.3, seed=5)
+    R.cyl(0.015, 0.015, 1.5, 'paint_black', at=(3.3, 3.4, 0))                # floor lamp
+    R.cyl(0.18, 0.12, 0.25, '#efe9df/0.6', at=(3.3, 3.4, 1.4), caps=False)
+    ceiling_lamp(R, 1.8, 2.4)
+    lamp('POINT', (1.8, 2.4, H - 0.65), 25, col=(1.0, 0.86, 0.68))
+    return R.done()
+
+
+def bedroom():
+    R = Room('bedroom', 'wood_light', walls=R0().choice(WALLS))
+    r = R.rng
+    duvet = r.choice(['#efefea', '#d9cdb0', '#a8bccf', '#c9b8a8', '#8a9a8a'])
+    R.box((1.6, 2.0, 0.3), 'wood', (1.8, 3.45, 0.15))
+    R.box((1.55, 1.95, 0.22), '#efefea/0.9', (1.8, 3.45, 0.41))
+    R.box((1.62, 1.5, 0.08), duvet + '/0.9', (1.8, 3.2, 0.55), bevel=0.04)
+    for dx in (-0.4, 0.4):
+        R.box((0.55, 0.35, 0.14), '#f4f2ee/0.9', (1.8 + dx, 4.2, 0.58), bevel=0.06)
+    R.box((1.7, 0.08, 0.9), 'wood', (1.8, 4.47, 0.75))                       # headboard
+    for dx in (-1.15, 1.15):                                                  # bedside tables and lamps
+        R.box((0.45, 0.4, 0.5), 'wood', (1.8 + dx, 4.2, 0.25))
+        R.cyl(0.08, 0.08, 0.25, '#efe9df/0.6', at=(1.8 + dx, 4.2, 0.5))
+        R.b.ball(0.08, 'emit/#ffd9a0/8', at=(1.8 + dx, 4.2, 0.85))
+    R.box((0.6, 1.6, 2.2), 'paint_white', (W - 0.3, 1.6, 1.1))                # wardrobe
+    R.box((0.02, 0.02, 0.3), 'chrome', (W - 0.62, 1.55, 1.1))
+    R.box((0.02, 0.02, 0.3), 'chrome', (W - 0.62, 1.65, 1.1))
+    R.box((1.6, 1.0, 0.01), r.choice(['canvas_white', 'canvas_blue']), (1.8, 2.0, 0.005))
+    picture(R, (1.8, D - 0.02, 1.85), (0.9, 0.5))
+    ceiling_lamp(R, 1.8, 2.2)
+    lamp('POINT', (1.8, 2.2, H - 0.65), 18, col=(1.0, 0.86, 0.68))
+    return R.done()
+
+
+def kitchen():
+    R = Room('kitchen', 'terrazzo', walls=R0().choice(WALLS))
+    r = R.rng
+    cab = r.choice(['paint_white', 'wood_light', '#8a9a8a/0.5', '#2d4a6a/0.5'])
+    # cabinets along the left wall and the back, a fridge, a table with chairs
+    R.box((0.6, 3.2, 0.88), cab, (0.3, 2.6, 0.44))
+    R.box((0.62, 3.2, 0.04), 'marble', (0.31, 2.6, 0.9))
+    R.box((0.35, 3.2, 0.7), cab, (0.18, 2.6, 1.85))
+    R.box((0.02, 2.0, 0.55), r.choice(['#e8ecef/0.2', '#d9cdb0/0.3']), (0.02, 2.4, 1.2))   # tiles behind
+    R.box((2.4, 0.6, 0.88), cab, (1.8, 4.2, 0.44))
+    R.box((2.4, 0.62, 0.04), 'marble', (1.8, 4.19, 0.9))
+    R.box((0.7, 0.7, 1.9), 'steel', (W - 0.4, 4.15, 0.95))
+    R.box((0.55, 0.4, 0.04), 'iron', (0.3, 3.3, 0.93))                        # hob
+    R.box((0.4, 0.35, 0.3), 'steel', (2.4, 4.25, 1.07))                       # microwave
+    R.cyl(0.45, 0.45, 0.04, 'wood', at=(2.6, 1.7, 0.74))
+    R.cyl(0.04, 0.04, 0.74, 'paint_black', at=(2.6, 1.7, 0))
+    for (dx, dy) in ((0.7, 0), (-0.7, 0), (0, 0.7)):
+        R.box((0.42, 0.42, 0.04), 'wood', (2.6 + dx, 1.7 + dy, 0.46))
+        R.box((0.42, 0.04, 0.4), 'wood', (2.6 + dx, 1.7 + dy + (0.2 if dy >= 0 else -0.2), 0.68))
+    ceiling_lamp(R, 2.0, 2.2)
+    lamp('POINT', (2.0, 2.2, H - 0.65), 25, col=(1.0, 0.9, 0.75))
+    return R.done()
+
+
+def study():
+    R = Room('study', 'wood', walls=R0().choice(WALLS))
+    # a desk against the right wall with a screen, a chair, bookshelves on the left
+    R.box((0.7, 1.4, 0.04), 'wood_light', (W - 0.38, 2.6, 0.74))
+    for dy in (-0.65, 0.65):
+        R.box((0.65, 0.04, 0.72), 'paint_white', (W - 0.38, 2.6 + dy, 0.36))
+    R.box((0.05, 0.6, 0.38), 'plastic_black', (W - 0.15, 2.6, 1.0))
+    R.box((0.03, 0.55, 0.33), 'emit/#cfe3ff/2', (W - 0.18, 2.6, 1.0))
+    R.box((0.2, 0.45, 0.02), 'plastic_black', (W - 0.45, 2.6, 0.77))
+    R.box((0.5, 0.5, 0.08), 'plastic_black', (W - 1.1, 2.6, 0.5))
+    R.box((0.08, 0.5, 0.5), 'plastic_black', (W - 0.85, 2.6, 0.8))
+    R.shelves(0.02, 0.36, 0.6, 4.2, 6, 0.1, 0.36, 'wood', BOOKS, kind='book')
+    R.cyl(0.15, 0.13, 0.3, 'concrete', at=(W - 0.3, 4.2, 0))
+    R.b.ball(0.3, 'leaf', at=(W - 0.3, 4.2, 0.6), noise=0.3, seed=7)
+    picture(R, (1.8, D - 0.02, 1.7), (0.8, 0.6))
+    ceiling_lamp(R, 1.8, 2.2)
+    lamp('POINT', (1.8, 2.2, H - 0.65), 22, col=(1.0, 0.9, 0.78))
+    return R.done()
+
+
+def dining():
+    R = Room('dining', 'terrazzo', walls=R0().choice(WALLS))
+    r = R.rng
+    R.box((1.8, 0.9, 0.05), 'wood', (1.8, 3.5, 0.75))
+    for dx in (-0.8, 0.8):
+        for dy in (-0.38, 0.38):
+            R.box((0.06, 0.06, 0.73), 'wood', (1.8 + dx, 3.5 + dy, 0.365))
+    for dx in (-0.5, 0.5):
+        for s in (-1, 1):
+            cy = 3.5 + s * 0.65
+            R.box((0.42, 0.42, 0.04), 'wood', (1.8 + dx, cy, 0.46))
+            R.box((0.42, 0.04, 0.5), 'wood', (1.8 + dx, cy + s * 0.2, 0.73))
+    R.box((1.4, 0.45, 0.85), 'wood', (1.8, D - 0.25, 0.425))                  # sideboard
+    for k in range(4):
+        R.cyl(0.06, 0.05, 0.2, r.choice(['#efefea/0.3', '#2d6ab0/0.3', '#c8a24a/0.3']), at=(1.3 + k * 0.33, D - 0.25, 0.85))
+    picture(R, (1.8, D - 0.02, 1.8), (1.2, 0.7))
+    R.cyl(0.25, 0.25, 0.02, 'plastic_white', at=(1.8, 3.5, 0.78))             # a plate of fruit
+    ceiling_lamp(R, 1.8, 3.5)
+    lamp('POINT', (1.8, 3.5, H - 0.65), 25, col=(1.0, 0.86, 0.68))
+    return R.done()
+
+
+def kids():
+    R = Room('kids', 'wood_light', walls=R0().choice(['#e3ebf3/0.85', '#f3e9e3/0.85', '#e6f0e2/0.85']))
+    r = R.rng
+    R.box((0.95, 1.95, 0.35), 'paint_white', (0.55, 3.4, 0.175))
+    R.box((0.9, 1.9, 0.12), r.choice(['#2d6ab0', '#c8322a', '#e9b92c', '#2f8a5a']) + '/0.9', (0.55, 3.4, 0.41), bevel=0.04)
+    R.box((0.5, 0.3, 0.12), '#f4f2ee/0.9', (0.55, 4.15, 0.5), bevel=0.05)
+    R.box((1.2, 0.35, 1.2), 'paint_white', (2.4, D - 0.2, 0.6))
+    R.goods(1.85, 2.95, D - 0.36, D - 0.05, 0.62, 0.3, PRODUCTS)
+    R.goods(1.85, 2.95, D - 0.36, D - 0.05, 0.02, 0.3, PRODUCTS)
+    R.box((1.4, 1.2, 0.01), r.choice(['canvas_blue', 'canvas_yellow', 'canvas_green']), (2.2, 2.4, 0.005))
+    for k in range(6):                                                         # toys on the floor
+        R.box((0.18, 0.18, 0.18), r.choice(PRODUCTS) + '/0.4', (1.8 + (k % 3) * 0.35, 2.2 + (k // 3) * 0.4, 0.09 + 0.18 * (k % 2)), bevel=0.02)
+    R.box((0.6, 0.45, 0.04), 'wood_light', (W - 0.32, 1.6, 0.6))
+    picture(R, (W - 0.02, 3.0, 1.6), (0.7, 0.5), along_x=False)
+    ceiling_lamp(R, 1.8, 2.2)
+    lamp('POINT', (1.8, 2.2, H - 0.65), 22, col=(1.0, 0.9, 0.78))
+    return R.done()
+
+
+def R0():
+    return random.Random(len(bpy.data.objects))
+
+
+BUILD.update(living=living, bedroom=bedroom, kitchen=kitchen, study=study, dining=dining, kids=kids)
+
+
 # ---------------------------------------------------------------- rendering
 def setup():
     sc = bpy.context.scene
@@ -476,13 +656,13 @@ def to_srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
 
 
-TMP = os.path.join(OUT, '_shops_tmp'); os.makedirs(TMP, exist_ok=True)
+TMP = os.path.join(OUT, '_%s_tmp' % STEM); os.makedirs(TMP, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc, cam = setup()
 names = ONLY or SHOPS
 ATLAS = np.zeros((3 * 2 * SIZE, 2 * 3 * SIZE, 3), np.float32)      # 3 rows of shops, 2 shops a row; a shop 3 x 2 faces
 info = dict(room=[W, D, H], camera=list(C), guard=GUARD, size=SIZE, shops=SHOPS, faces=[], atlas=[2 * 3 * SIZE, 3 * 2 * SIZE],
-            axes='Blender: x along the street (right, seen from outside), y into the shop, z up', stats={})
+            axes='Blender: x along the street (right, seen from outside), y into the room, z up', stats={})
 for si, s in enumerate(SHOPS):
     if s not in names:
         continue
@@ -510,6 +690,6 @@ img = (to_srgb(ATLAS) * 255 + 0.5).astype(np.uint8)
 raw = os.path.join(TMP, 'atlas.rgb')
 img.tofile(raw)
 subprocess.run(['convert', '-size', '%dx%d' % (img.shape[1], img.shape[0]), '-depth', '8', 'rgb:' + raw, '-quality', '90',
-                os.path.join(OUT, 'shops.jpg' if not ONLY else 'shops_test.jpg')], check=True)
-json.dump(info, open(os.path.join(OUT, 'shops.json' if not ONLY else 'shops_test.json'), 'w'), indent=1)
-log('wrote', os.path.join(OUT, 'shops.jpg'))
+                os.path.join(OUT, STEM + ('.jpg' if not ONLY else '_test.jpg'))], check=True)
+json.dump(info, open(os.path.join(OUT, STEM + ('.json' if not ONLY else '_test.json')), 'w'), indent=1)
+log('wrote', os.path.join(OUT, STEM + '.jpg'))

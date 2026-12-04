@@ -270,7 +270,30 @@ and materials: a café, a mini-market, a clothes shop, a pharmacy, a bookshop an
 
 ```
 python blender/make_interiors.py -- city/assets/tex 256     (SAMPLES=48: about 3 minutes a shop)
+ROOMS=1 python blender/make_interiors.py -- city/assets/tex 256     (the flats' rooms: rooms.jpg)
 ```
+
+**The flats' windows** use the same approach with six rooms (`rooms.jpg`): a living room, a bedroom, a kitchen,
+a study, a dining room and a children's room, each 3.6 x 4.5 x 3 m and lit mostly by its window.
+
+- **One room per pane:** every pane of glass is a separate box in the building's model. The game finds each one
+  when it loads (its corners joined by place), and every pane carries its middle, width and height.
+- **The room's floor:** under the sill, or at the threshold for a balcony door. A long ribbon window has a room
+  about every 3.4 m.
+- **At the glass:** sheer curtains at the sides, a blind part way down, or drawn curtains, as each window has them.
+  The roll shutters of the model stay in front.
+- **By day:** a room behind the glass is dim beside the sky's reflection. The windows with their lights on show
+  their lamp-lit rooms.
+
+## Light in the streets
+
+- **The sky's light in the streets:** the city is a grid, so the shaders know where every facade is. On the
+  sidewalks and the asphalt, the walls hide part of the sky: a 25 m street between 16 m houses sees about 60% of it
+  in the middle, less under a wall, and the corner itself is shaded within about a metre. On the walls, their foot
+  is shaded and the sky they see grows toward the roofs. Only the sky's light is lowered, not the sun's. The tower
+  plazas and the promenade have no walls at their edge.
+- **Under the cars:** a soft dark patch on the ground under each car within 90 m.
+
 
 ## Fighting
 
