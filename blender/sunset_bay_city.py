@@ -258,6 +258,16 @@ M['palm_dry'] = principled('PalmLeafDry', srgb('#a68b50'), rough=0.8)
 M['bench_wood'] = principled('BenchWood', srgb('#9a6a3b'), rough=0.7)
 M['bark'] = principled('TreeBark', srgb('#5c4a39'), rough=0.9)
 M['leaves'] = principled('Leaves', srgb('#3e6a2d'), rough=0.7)
+# the shopfronts: aluminium frames (silver or dark), the doors' own frames (the game swings them), stall risers
+# (small tiles, paint, stone: the game colours and patterns them), thresholds, roller-shutter boxes
+M['shop_alu'] = principled('ShopAlu', srgb('#aeb3b8'), rough=0.28, metal=0.9)
+M['door_alu'] = principled('DoorAlu', srgb('#303236'), rough=0.35, metal=0.7)
+M['door_alu_s'] = principled('DoorAluS', srgb('#aeb3b8'), rough=0.28, metal=0.9)
+M['riser_tile'] = principled('RiserTile', srgb('#5d7f8c'), rough=0.3)
+M['riser_paint'] = principled('RiserPaint', srgb('#7a6e62'), rough=0.6)
+M['riser_stone'] = principled('RiserStone', srgb('#8f8a82'), rough=0.5)
+M['threshold'] = principled('Threshold', srgb('#9a9ea3'), rough=0.4, metal=1.0)
+M['shutter_box'] = principled('ShutterBox', srgb('#cfcdc6'), rough=0.5, metal=0.3)
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -314,8 +324,133 @@ def empty(name, loc=(0, 0, 0), rot_z=0.0):
     return e
 
 
+# ---------------------------------------------------------------- shopfronts
+# A building's shop window is split into shop units (one, two or three, by its width), each between piers, with
+# its own glass door (a 1.04 m leaf in aluminium stiles, a vertical pull handle each side, a door closer, over a
+# metal threshold one step up from the sidewalk), its window over a stall riser, a transom at the door's head,
+# and a roller-shutter box with its guide rails. Behind each unit an empty room SHOP_DEPTH deep (the game
+# furnishes it and the player can walk in), between party walls, under the floors above.
+SHOP_DEPTH = 6.0
+SHOP_FLOOR = 0.17       # the shop's floor: one small step up from the sidewalk (0.15)
+DOOR_TOP = 2.5          # the door opening's head (the transom bar over it)
+
+
+def mat_index(mats, m):
+    if m not in mats:
+        mats.append(m)
+    return mats.index(m)
+
+
+def shop_units(W, end, rnd):
+    """The units of a shop window from x = end to W - end: their spans, door bays (x), hinge sides, risers."""
+    gx0, gx1 = end, W - end
+    span = gx1 - gx0
+    n = 1 if span < 7.0 else (2 if span < 16.0 else 3)
+    pier = 0.36
+    uw = (span - (n - 1) * pier) / n
+    out = []
+    for i in range(n):
+        a = gx0 + i * (uw + pier)
+        b = a + uw
+        mode = rnd.choice(('left', 'right', 'mid')) if uw > 4.4 else rnd.choice(('left', 'right'))
+        dw = 1.16                                         # two 6 cm jambs and the 1.04 m leaf
+        if mode == 'left':
+            d0, hinge = a, 0
+        elif mode == 'right':
+            d0, hinge = b - dw, 1
+        else:
+            d0, hinge = (a + b) / 2 - dw / 2 + rnd.choice((-1, 1)) * 0.7, rnd.randint(0, 1)
+        out.append({'x0': a, 'x1': b, 'd0': d0, 'd1': d0 + dw, 'hinge': hinge, 'zr': rnd.uniform(0.38, 0.62),
+                    'rtype': rnd.choice(('tile', 'tile', 'paint', 'stone')), 'shutter': rnd.random() < 0.7})
+    return out, pier
+
+
+def door_leaf(bm, x0, x1, y, z0, z1, DR, GL, hinge, detailed):
+    """A shop's glass door leaf in its opening (x0..x1, its outer face at y), closed: aluminium stiles and rails
+    (a tall kick rail), the glass, a vertical pull handle on both faces at the side away from the hinge, the
+    closer's arm on the inner face at the head."""
+    t = 0.05
+    st, tr, br = 0.09, 0.09, 0.22
+    bm_box(bm, x0, y, z0, x0 + st, y + t, z1, DR)
+    bm_box(bm, x1 - st, y, z0, x1, y + t, z1, DR)
+    bm_box(bm, x0 + st, y, z1 - tr, x1 - st, y + t, z1, DR)
+    bm_box(bm, x0 + st, y, z0, x1 - st, y + t, z0 + br, DR)
+    bm_box(bm, x0 + st, y + 0.02, z0 + br, x1 - st, y + 0.03, z1 - tr, GL)
+    if not detailed:
+        return
+    hx = x0 + st / 2 if hinge else x1 - st / 2           # the handle: on the stile away from the hinge
+    for s, yy in ((-1, y), (1, y + t)):
+        bm_box(bm, hx - 0.016, yy + s * 0.07, 0.75, hx + 0.016, yy + s * 0.045, 1.55, DR)   # the bar
+        for zz in (0.82, 1.48):                                                             # its standoffs
+            bm_box(bm, hx - 0.01, yy + s * 0.05, zz - 0.01, hx + 0.01, yy, zz + 0.01, DR)
+    cx = x1 - 0.42 if hinge else x0 + 0.12                # the closer, near the hinge
+    bm_box(bm, cx, y + t, z1 - 0.12, cx + 0.3, y + t + 0.055, z1 - 0.05, DR)
+
+
+def shopfront(bm, mats, W, T, depth, top, zb, zg, units, pier, end, detailed, hollow, frame_m, door_m, base_mi):
+    """The shop storey's front (piers, units with their doors, windows, risers, frames, shutter boxes), and the
+    building's mass behind it: hollow rooms behind the units (hollow) or solid. zb: the top of the piers' base
+    band; zg: the top of the shop openings (the wall over the shops from there)."""
+    FR, GL, DR = mat_index(mats, frame_m), mat_index(mats, M['glass_shop']), mat_index(mats, door_m)
+    TH, SB = mat_index(mats, M['threshold']), mat_index(mats, M['shutter_box'])
+    RS = {'tile': mat_index(mats, M['riser_tile']), 'paint': mat_index(mats, M['riser_paint']),
+          'stone': mat_index(mats, M['riser_stone'])}
+    piers = [(0.0, end)] + [(u['x1'], u['x1'] + pier) for u in units[:-1]] + [(W - end, W)]
+    for (a, b) in piers:
+        bm_box(bm, a, 0, zb, b, T, zg, 0)
+        bm_box(bm, a, -0.02, 0, b, T, zb, base_mi)
+    gy0, gy1 = T - 0.1, T - 0.08                          # the glass plane
+    fy0, fy1 = T - 0.17, T - 0.05                         # the frames' depth
+    for u in units:
+        a, b, d0, d1, zr = u['x0'], u['x1'], u['d0'], u['d1'], u['zr']
+        for (p, q) in ((a, d0), (d1, b)):                 # the window either side of the door
+            if q - p < 0.05:
+                continue
+            bm_box(bm, p, 0.04, 0, q, T - 0.06, zr, RS[u['rtype']])          # stall riser
+            bm_box(bm, p, gy0, zr, q, gy1, zg, GL)                           # glass
+            if detailed:
+                bm_box(bm, p, fy0, zr, q, fy1, zr + 0.06, FR)                # bottom rail
+                nm = max(1, int((q - p) / 2.6 + 0.5))
+                for k in range(1, nm):                                       # mullions
+                    x = p + (q - p) * k / nm
+                    bm_box(bm, x - 0.035, fy0, zr + 0.06, x + 0.035, fy1, DOOR_TOP, FR)
+        # the door bay: the transom light over it, the threshold, the jambs, the leaf
+        bm_box(bm, d0, gy0, DOOR_TOP + 0.07, d1, gy1, zg, GL)
+        bm_box(bm, d0, -0.03, 0, d1, T, SHOP_FLOOR, TH)
+        if d0 - a > 0.01:                                 # (at the unit's side its frame is the jamb)
+            bm_box(bm, d0, fy0, SHOP_FLOOR, d0 + 0.06, fy1, DOOR_TOP, FR)
+        if b - d1 > 0.01:
+            bm_box(bm, d1 - 0.06, fy0, SHOP_FLOOR, d1, fy1, DOOR_TOP, FR)
+        door_leaf(bm, d0 + 0.06, d1 - 0.06, T - 0.14, SHOP_FLOOR + 0.008, DOOR_TOP - 0.006, DR, GL, u['hinge'], detailed)
+        # frame: the unit's sides, the transom bar, the head
+        bm_box(bm, a, fy0, 0.0, a + 0.05, fy1, zg, FR)
+        bm_box(bm, b - 0.05, fy0, 0.0, b, fy1, zg, FR)
+        bm_box(bm, a, fy0, DOOR_TOP, b, fy1, DOOR_TOP + 0.07, FR)
+        bm_box(bm, a, fy0, zg - 0.06, b, fy1, zg, FR)
+        if detailed and u['shutter']:                     # roller shutter: its box under the sign, its guide rails
+            bm_box(bm, a - 0.02, -0.22, zg - 0.3, b + 0.02, 0.0, zg - 0.02, SB)
+            for x in (a + 0.005, b - 0.065):
+                bm_box(bm, x, -0.06, 0.0, x + 0.06, 0.02, zg - 0.3, SB)
+    if hollow:
+        RD = SHOP_DEPTH
+        bm_box(bm, 0, T, zg, W, depth, top, 0)                               # the floors above
+        bm_box(bm, 0, T + RD, 0, W, depth, zg, 0)                            # behind the shops
+        for (a, b) in piers:                                                 # end and party walls
+            bm_box(bm, a, T, 0, b, T + RD, zg, 0)
+        for u in units:                                                      # the shops' floor slabs
+            bm_box(bm, u['x0'], T, 0, u['x1'], T + RD, SHOP_FLOOR - 0.01, 0)
+    else:
+        bm_box(bm, 0, T, 0, W, depth, top, 0)
+
+
+def shop_extras(root, units, T, zg):
+    """(flat: six numbers a unit: x0, x1, the door bay's d0, d1, the hinge's side (0: at d0), the riser's top)"""
+    root['shops'] = [float(round(v, 3)) for u in units for v in (u['x0'], u['x1'], u['d0'], u['d1'], u['hinge'], u['zr'])]
+    root['room'] = [T, T + SHOP_DEPTH, SHOP_FLOOR, zg]
+
+
 # ---------------------------------------------------------------- buildings
-SHOP_NAMES = ['PIZZA', 'DINER', 'PHARMACY', 'SUSHI BAR', 'BOOKS', 'BARBER', 'DELI', 'COFFEE', 'LIQUOR', 'TATTOO', 'LAUNDRY', 'BAKERY']
+SHOP_NAMES =['PIZZA', 'DINER', 'PHARMACY', 'SUSHI BAR', 'BOOKS', 'BARBER', 'DELI', 'COFFEE', 'LIQUOR', 'TATTOO', 'LAUNDRY', 'BAKERY']
 SIGN_COLORS = ['#c0392b', '#1f5f99', '#2a7d4f', '#7d2a6e', '#b8860b', '#1c1c1c']
 AWNING_COLORS = ['#8e1f1f', '#1f4e79', '#225c3a', '#5b2a66', '#7a5a1f', '#2a2a2a']
 
@@ -333,8 +468,7 @@ def building(name, x0, side, W, floors, style, detailed=True, depth=18.0, letter
     mats = [wall, trim, frame, M['glass'], M['glass_lit'], M['glass_shop'], M['frame_d'], M['roof']]
     bm = bmesh.new()
     T = 0.32  # facade wall thickness (window reveal depth)
-    # building mass behind the facade, and the roof slab
-    bm_box(bm, 0, T, 0, W, depth, top, 0)
+    # the roof slab (the mass behind the facade: shopfront())
     bm_box(bm, 0.05, T, top - 0.01, W - 0.05, depth - 0.05, top + 0.02, 7)
 
     nb = max(2, int(W / 2.9))
@@ -388,31 +522,32 @@ def building(name, x0, side, W, floors, style, detailed=True, depth=18.0, letter
         if style in ('stone', 'brick_red', 'brick_brown'):
             bm_box(bm, -0.02, -0.08, zf - 0.12, W + 0.02, T, zf + 0.06, 1)  # string course between floors
     # ---- ground floor: shopfront
-    bm_box(bm, 0, 0, 0, W, T, 0.45, 1)                  # stone base
-    bm_box(bm, 0, 0, 3.35, W, T, GH, 0)                 # wall over the shop
-    bm_box(bm, 0, 0, 0.45, 0.45, T, 3.35, 0)            # end piers
-    bm_box(bm, W - 0.45, 0, 0.45, W, T, 3.35, 0)
-    gx0, gx1 = 0.45, W - 0.45
-    bm_box(bm, gx0, T - 0.1, 0.45, gx1, T - 0.08, 3.35, 5)  # big lit shop window
-    nmul = max(2, int((gx1 - gx0) / 2.2))
-    for k in range(nmul + 1):
-        x = gx0 + (gx1 - gx0) * k / nmul
-        bm_box(bm, x - 0.04, T - 0.16, 0.45, x + 0.04, T - 0.06, 3.35, 6)
-    bm_box(bm, gx0, T - 0.16, 2.6, gx1, T - 0.06, 2.67, 6)
-    bm_box(bm, gx0, T - 0.16, 0.45, gx1, T - 0.06, 0.52, 6)
-    # sign band
+    rnd = random.Random(int(W * 100) + floors * 7 + sum(map(ord, name)))
+    units, pier = shop_units(W, 0.45, rnd)
+    light = rnd.random() < 0.5
+    # (the mass behind the facade is the shopfront's: hollow rooms behind the shops in the full version)
+    shopfront(bm, mats, W, T, depth, top, 0.45, 3.35, units, pier, 0.45, detailed, detailed,
+              M['shop_alu'] if light else M['frame_d'], M['door_alu_s'] if light else M['door_alu'], 1)
+    shop_extras(root, units, T, 3.35)
+    bm_box(bm, 0, 0, 3.35, W, T, GH, 0)                 # wall over the shops
+    # sign band: a board over each shop
     sc = srgb(random.choice(SIGN_COLORS))
     signm = principled(name + '_Sign', sc, rough=0.4)
     mats.append(signm)
-    bm_box(bm, 0.3, -0.18, 3.42, W - 0.3, 0.02, 4.15, len(mats) - 1)
-    # awning (sloped fabric)
+    for u in units:
+        bm_box(bm, u['x0'] + 0.05, -0.18, 3.42, u['x1'] - 0.05, 0.02, 4.15, len(mats) - 1)
+    # awnings (sloped fabric), one over each shop
     awm = principled(name + '_Awning', srgb(random.choice(AWNING_COLORS)), rough=0.9)
     mats.append(awm)
     ai = len(mats) - 1
-    ax0, ax1 = 0.6, W - 0.6
-    bm_hex(bm, [(ax0, -1.7, 2.75), (ax1, -1.7, 2.75), (ax1, -0.05, 3.32), (ax0, -0.05, 3.32),
-                (ax0, -1.7, 2.79), (ax1, -1.7, 2.79), (ax1, -0.05, 3.36), (ax0, -0.05, 3.36)], ai)
-    bm_box(bm, ax0, -1.72, 2.45, ax1, -1.68, 2.79, ai)  # valance
+    sb = mat_index(mats, M['shutter_box'])
+    for u in units:
+        ax0, ax1 = u['x0'] + 0.15, u['x1'] - 0.15
+        bm_hex(bm, [(ax0, -1.7, 2.75), (ax1, -1.7, 2.75), (ax1, -0.26, 3.0), (ax0, -0.26, 3.0),
+                    (ax0, -1.7, 2.79), (ax1, -1.7, 2.79), (ax1, -0.26, 3.04), (ax0, -0.26, 3.04)], ai)
+        bm_box(bm, ax0, -1.72, 2.45, ax1, -1.68, 2.79, ai)  # valance
+        if not u['shutter']:
+            bm_box(bm, ax0 - 0.05, -0.28, 2.92, ax1 + 0.05, 0.0, 3.07, sb)
     # ---- cornice and parapet
     bm_box(bm, -0.05, -0.55, top - 0.15, W + 0.05, T, top + 0.25, 1)
     bm_box(bm, -0.05, -0.38, top - 0.45, W + 0.05, T, top - 0.15, 1)
@@ -616,29 +751,29 @@ def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, d
     T = 0.25
     # ---- the mass, and the ground floor
     if shop:
-        bm_box(bm, 0, T, 0, W, depth, top, 0)
-        bm_box(bm, 0, 0, 0, W, T, 0.3, 1)                                  # plinth
+        units, pier = shop_units(W, 0.4, rnd)
+        light = rnd.random() < 0.5                                         # silver or dark aluminium
+        shopfront(bm, mats, W, T, depth, top, 0.3, 3.3, units, pier, 0.4, detailed, detailed,
+                  M['shop_alu'] if light else M['frame_d'], M['door_alu_s'] if light else M['door_alu'], 1)
+        shop_extras(root, units, T, 3.3)
         bm_box(bm, 0, 0, 3.3, W, T, GH, 0)                                 # wall over the shops
-        bm_box(bm, 0, 0, 0.3, 0.4, T, 3.3, 0)
-        bm_box(bm, W - 0.4, 0, 0.3, W, T, 3.3, 0)
-        gx0, gx1 = 0.4, W - 0.4
-        bm_box(bm, gx0, T - 0.1, 0.3, gx1, T - 0.08, 3.3, 4)               # shop windows
-        nmul = max(2, int((gx1 - gx0) / 2.4))
-        for k in range(nmul + 1):
-            x = gx0 + (gx1 - gx0) * k / nmul
-            bm_box(bm, x - 0.04, T - 0.16, 0.3, x + 0.04, T - 0.06, 3.3, 2)
-        bm_box(bm, gx0, T - 0.16, 2.55, gx1, T - 0.06, 2.62, 2)            # transom
         signm = principled(name + '_Sign', srgb(random.choice(SIGN_COLORS)), rough=0.4)
         mats.append(signm)
-        bm_box(bm, 0.3, -0.14, 3.4, W - 0.3, 0.0, 3.92, len(mats) - 1)     # sign board (the game writes on it)
+        for u in units:                                                    # a sign board over each shop (the game writes on it)
+            bm_box(bm, u['x0'] + 0.05, -0.14, 3.4, u['x1'] - 0.05, 0.0, 3.92, len(mats) - 1)
         root['sign'] = [0.3, W - 0.3, -0.14, 3.4, 3.92]
-        if rnd.random() < 0.45:                                            # a fabric awning ...
+        if rnd.random() < 0.45:                                            # a fabric awning over each shop ...
             awm = principled(name + '_Awning', srgb(random.choice(AWNING_COLORS)), rough=0.9)
             mats.append(awm)
             ai = len(mats) - 1
-            bm_hex(bm, [(0.6, -1.5, 2.6), (W - 0.6, -1.5, 2.6), (W - 0.6, -0.05, 3.25), (0.6, -0.05, 3.25),
-                        (0.6, -1.5, 2.64), (W - 0.6, -1.5, 2.64), (W - 0.6, -0.05, 3.29), (0.6, -0.05, 3.29)], ai)
-            bm_box(bm, 0.6, -1.52, 2.35, W - 0.6, -1.48, 2.64, ai)
+            sb = mat_index(mats, M['shutter_box'])
+            for u in units:
+                a, b = u['x0'] + 0.15, u['x1'] - 0.15
+                bm_hex(bm, [(a, -1.55, 2.62), (b, -1.55, 2.62), (b, -0.24, 3.2), (a, -0.24, 3.2),
+                            (a, -1.55, 2.66), (b, -1.55, 2.66), (b, -0.24, 3.24), (a, -0.24, 3.24)], ai)
+                bm_box(bm, a, -1.57, 2.37, b, -1.53, 2.66, ai)
+                if not u['shutter']:                                       # (its cassette on the wall, where no shutter box is)
+                    bm_box(bm, a - 0.05, -0.26, 3.12, b + 0.05, 0.0, 3.27, sb)
         else:                                                              # ... or a concrete canopy along the front
             bm_box(bm, 0, -1.3, 3.28, W, 0, 3.4, 1)
     else:

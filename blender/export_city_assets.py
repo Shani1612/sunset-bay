@@ -294,6 +294,13 @@ def export_buildings():
                       'style': style, 'type': v[0]}
             if sign:   # the sign board's front, in glTF axes: x0, x1, z of its face, y0, y1
                 extras['sign'] = [round(sign[0], 3), round(sign[1], 3), round(-sign[2], 3), round(sign[3], 3), round(sign[4], 3)]
+            if root.get('shops'):
+                # the shop units (x0, x1, door d0, d1, hinge side, riser top), and their rooms behind the facade:
+                # z from the facade's inner face to the back (glTF: into the building is -z), floor and ceiling
+                f = list(root['shops'])
+                extras['shops'] = [[round(v, 3) for v in f[k:k + 6]] for k in range(0, len(f), 6)]
+                T, back, fl, ce = list(root['room'])
+                extras['room'] = [round(-T, 3), round(-back, 3), round(fl, 3), round(ce, 3)]
             ob = bake_object('B%d' % i + ('' if detailed else 'L'), pieces, building_material, root.matrix_world.inverted(),
                              uv_tile=tiles.get, extras=extras)
             EXPORT.append(ob)
