@@ -312,7 +312,7 @@ const gltfL=new THREE.GLTFLoader(manager);
 const draco=new THREE.DRACOLoader();draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
 gltfL.setDRACOLoader(draco);
 const texL=new THREE.TextureLoader(manager);
-let CITY=null,ACTORS=null,CARSG=null,PROPSG=null,BEACHG=null,loadFailed=false;
+let CITY=null,ACTORS=null,CARSG=null,PROPSG=null,BEACHG=null,PALMSG=null,loadFailed=false;
 function fail(e){
   if(loadFailed)return;loadFailed=true;console.error(e);
   $('status').textContent='לא הצלחנו לטעון את העיר.';
@@ -541,7 +541,8 @@ gltfL.load('assets/city.glb',g=>{CITY=g;},undefined,fail);
 gltfL.load('assets/actors.glb',g=>{ACTORS=g;},undefined,fail);
 gltfL.load('assets/cars.glb',g=>{CARSG=g;},undefined,fail);     // the cars (blender/make_cars.py)
 gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
-gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
+gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
+gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);     // the date palms (blender/make_palms.py)   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
 // the player: the dressed, animated character (if it can't load, the game falls back to a simple figure)
 let PLAYERGLB=null;
 gltfL.load('assets/player.glb',g=>{PLAYERGLB=g;},undefined,e=>{console.warn('player model',e);});
@@ -556,7 +557,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -606,7 +607,7 @@ function buildWorld(){
     BUILD.variants.push({i,hi,lo,W:hi.x.W,top:hi.x.top,style:hi.x.style,type:hi.x.type||'classic',depth:hi.x.depth||18,sign:hi.x.sign||null});
   }
   for(const n of ['Lamp','Hydrant','Bin','Bollard','Manhole','Signal','Bench','Palm0','Palm1','Palm2','Palm0L','Palm1L','Palm2L','Tree0','Tree1','Tree0L','Tree1L'])
-    PROPS[n]=tpl(PROPSG.scene.getObjectByName(n)?PROPSG.scene:CITY.scene,n,false);   // (the new street things' when made)
+    PROPS[n]=tpl(PALMSG.scene.getObjectByName(n)?PALMSG.scene:PROPSG.scene.getObjectByName(n)?PROPSG.scene:CITY.scene,n,false);   // (the newest models' when made)
   for(const n of STREET_THINGS)PROPS[n]=tpl(PROPSG.scene,n,false);
   // number plates: where each model's plates are (front and back), from its 'Plate' faces (not drawn themselves)
   for(const k in CARS){
@@ -644,8 +645,9 @@ function cityMat(key,src){
     if(key==='ShopGlass')shopGlass(m);
     if(key==='TowerGlass'){m.roughness=0.06;m.metalness=0.85;m.envMapIntensity=1.5;}
     if(key==='LampGlow'){m.emissiveIntensity=0.15;}                     // daytime: the lamps are off
-    if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;}
-    if(key==='Leaves'){m.side=THREE.DoubleSide;m.map=leafTex();m.alphaTest=0.45;m.color.setRGB(1,1,1);}
+    // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
+    if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;if(m.map){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.map.anisotropy=MAX_ANISO;}}
+    if(key==='Leaves'){m.side=THREE.DoubleSide;if(!m.map)m.map=leafTex();m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);}
   }
   return MATS[key]=m;
 }
@@ -1341,7 +1343,7 @@ function lodInstanced(hiT,loT,list){
     const mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false));
     const im=new THREE.InstancedMesh(p.geo,mat,Math.max(1,list.length));im.count=0;
     im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
-    im.customDepthMaterial=p.name==='Leaves'?swayDepth(true,leafTex()):swayDepth(fl,null);
+    im.customDepthMaterial=p.name==='Leaves'?swayDepth(true,p.mat.map||leafTex()):swayDepth(fl,p.mat.alphaTest>0||(fl&&p.mat.map)?p.mat.map:null);
     scene.add(im);return im;});
   LODSETS.push({list,hi:mk(hiT,true),lo:mk(loT,false),
     mats:list.map(([x,y,z,a])=>{_q.setFromAxisAngle(_up,a);return new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(1,1,1));})});

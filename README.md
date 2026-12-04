@@ -285,6 +285,21 @@ a study, a dining room and a children's room, each 3.6 x 4.5 x 3 m and lit mostl
 - **By day:** a room behind the glass is dim beside the sky's reflection. The windows with their lights on show
   their lamp-lit rooms.
 
+## Palms and street trees (`city/assets/palms.glb`)
+
+`blender/make_palms.py` builds the city's date palms (8.5, 11 and 13.5 m) and its street trees (6.5 and 8 m), each with
+a light version for distance. The textures are drawn in the script.
+
+- **The palm's trunk:** round, wider at the foot, leaning a little. Its bark shows the diamond pattern of the old leaf
+  bases, each diamond a little different, as colour and normal maps. Under the crown sit the fibrous "boots" of old
+  frond bases.
+- **The palm's fronds:** each frond is two strips in a V along its arching midrib, in three tiers (the lower ones
+  droop more). The texture is of real leaflets, longest in the frond's middle, on a transparent ground; the game cuts
+  it at half alpha, in its shadows too. Under the green fronds hangs a skirt of dry brown ones.
+- **The street trees:** a trunk forking into limbs and twigs, with grey bark and shallow cracks. The rounded crown is
+  made of leaf-cluster cards facing outward, each a cluster of small broad leaves, lighter toward the outside.
+- **In the game:** everything sways in the wind as before; the fronds and the leaves flutter.
+
 ## Light in the streets
 
 - **The sky's light in the streets:** the city is a grid, so the shaders know where every facade is. On the
