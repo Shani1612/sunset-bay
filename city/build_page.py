@@ -9,6 +9,10 @@ decoder from a CDN either, so publish models without Draco compression:
 
     npx @gltf-transform/cli copy city/assets/city.glb out/assets/city.glb
     base64 -w0 out/assets/city.glb > out/assets/city.glb.txt
+(city.glb decompressed is over the host's 16 MB a file as base64: weld and quantize it instead,
+    npx @gltf-transform/cli copy city/assets/city.glb c.glb && npx @gltf-transform/cli weld c.glb w.glb
+    npx @gltf-transform/cli quantize w.glb out/assets/city.glb --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
+which three.js reads without a decoder; the game's dequant() turns it back to floats in its own frame.)
 (the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb and player.glb, and for city/assets/npc/<id>.glb as
 assets/npc/<id>.glb.txt), plus city/assets/tex/*.jpg. The city's people load after the
 city, outside the loading bar, and their list (city/assets/npc/npcs.json) is put
