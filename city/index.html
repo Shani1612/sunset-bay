@@ -630,6 +630,7 @@ function buildWorld(){
   buildBuildings();
   buildStreets();
   buildProps();
+  {const t0=performance.now();try{buildFronts();}catch(e){console.warn('shop fronts',e);}FRONT_MS=performance.now()-t0;}
   initTraffic();
   initPeds();
   initPlayer();
@@ -1001,7 +1002,7 @@ function unitKind(k0,i,ax,az){if(!i)return k0;const h=Math.abs(Math.floor(ax*7.3
 function addShopUnits(v,ax,az,ux,uz,sx,k0){
   const nx=-uz,nz=ux,[mT,mB,fl,ce]=v.room,out=[];
   v.shops.forEach((u,i)=>{
-    const k=unitKind(k0,i,ax,az),U={ax,az,ux,uz,nx,nz,x0:u[0]*sx,x1:u[1]*sx,d0:u[2]*sx,d1:u[3]*sx,hinge:u[4],zr:u[5],T:-mT,back:-mB,fl,ce,
+    const k=unitKind(k0,i,ax,az),U={ax,az,ux,uz,nx,nz,sx,x0:u[0]*sx,x1:u[1]*sx,d0:u[2]*sx,d1:u[3]*sx,hinge:u[4],zr:u[5],T:-mT,back:-mB,fl,ce,
       k,name:SHOPS[k],kind:SHOP_KIND[SHOPS[k]]||SHOP_KIND['מכולת'],m4:_m4.clone(),seed:(Math.floor(ax*13+az*7)*31+i*977)>>>0,g:null};
     const sm=(U.x0+U.x1)/2;U.cx=ax+ux*sm;U.cz=az+uz*sm;U.W=U.x1-U.x0;
     U.frame=new THREE.Matrix4().makeBasis(new THREE.Vector3(ux,0,uz),_up,new THREE.Vector3(nx,0,nz)).setPosition(ax,0,az);
@@ -1156,6 +1157,7 @@ function pBox(cx,y0,zf,w,h,d,lab,o){
   const su=(u1-u0)*0.05;
   Q(V(x0,y0,zb,-1,0,0,u0,v1),V(x0,y0,zf,-1,0,0,u0+su,v1),V(x0,y1,zf,-1,0,0,u0+su,v0),V(x0,y1,zb,-1,0,0,u0,v0));
   Q(V(x1,y0,zf,1,0,0,u1-su,v1),V(x1,y0,zb,1,0,0,u1,v1),V(x1,y1,zb,1,0,0,u1,v0),V(x1,y1,zf,1,0,0,u1-su,v0));
+  if(o.back)Q(V(x1,y0,zb,0,0,-1,u0,v1),V(x0,y0,zb,0,0,-1,u1,v1),V(x0,y1,zb,0,0,-1,u1,v0),V(x1,y1,zb,0,0,-1,u0,v0));
 }
 // a pillow pack (crisps, pasta): its front puffed out, its top crimped
 function pBag(cx,y0,zf,w,h,d,lab){
@@ -1275,7 +1277,7 @@ function fillWater(rnd){
   const nx=Math.floor(S.W/0.27),nz=Math.floor(S.D/0.185),nl=Math.floor(S.H*0.95/0.33);
   for(let l=0;l<nl;l++)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
     if(l===nl-1&&rnd()<0.15)continue;SL.shade=0.9+rnd()*0.15;
-    pBox((i+0.5)*S.W/nx,l*0.33,-j*S.D/nz,0.26,0.32,0.18,L,{front:j===0,lidUV:blue});}
+    pBox((i+0.5)*S.W/nx,l*0.33,-j*S.D/nz,0.26,0.32,0.18,L,{back:j===nz-1,lidUV:blue});}   // (every pack whole: a stack stands free)
   SL.shade=1;
 }
 // ---- the other shops' goods: shelves (medicines, toys, tools, books, wine, a barber's bottles)
@@ -1765,9 +1767,14 @@ function dropShop(U){
 // ---- which shops are furnished: the nearest few (one built a turn, none while driving fast)
 let shopT=0;
 function updateShops(dt,force){
+  LED_T.value+=dt;
   if(!KITMAT)return;
   shopT-=dt;if(shopT>0&&!force)return;shopT=0.2;
   const f=FREECAM?FREECAM.t:player.car?player.car:player,px=f.x,pz=f.z,cx=Math.floor(px/32),cz=Math.floor(pz/32),near=[];
+  let fb=0;                                              // (the things out on the sidewalks: made near, dropped far)
+  for(const F of FRONTS){const dx=Math.abs(F.x-px),dz=Math.abs(F.z-pz),near=dx<85&&dz<85;
+    if(near&&!F.g&&(force||fb<3)){buildFrontCell(F);fb++;}
+    if(F.g){F.g.visible=near;if(dx>140||dz>140)dropFrontCell(F);}}   // (the things out on the sidewalks, near)
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=SHOP_GRID.get((cx+a)+'|'+(cz+b));if(l)for(const U of l){
     const d=Math.hypot(U.cx-px,U.cz-pz)-U.W/2;if(d<SHOP_NEAR)near.push([d,U]);}}
   near.sort((a,b)=>a[0]-b[0]);
@@ -1801,6 +1808,185 @@ function shopCollide(o,r,U){
 }
 // the furnished shop a point is in (its room, the doorway's depth counted as in)
 function shopAt(x,z,m){m=m||0;for(const U of SHOP_ACTIVE){const [s,t]=shopST(U,x,z);if(s>U.x0-m&&s<U.x1+m&&t>U.T-0.05&&t<U.back+m)return U;}return null;}
+
+// ---- the shops' fronts, each by its kind: posters on the glass (white backs, seen from inside), stickers by the door
+// (opening hours, the cards taken, the camera; push and pull on the open leaf), an LED 'פתוח' in some (a few of
+// them blinking), a mat at the door, the risers' foot darkened by the street, and out on the sidewalk against the
+// shop what such a shop puts there: fruit stands, an ice-cream freezer, packs of water, flower buckets, plastic
+// tables, an A-frame board (the kit's fixtures, lit by the sun here; the people's path, 1.4 m out, left clear)
+const FRONT_POST={grocery:[0,3,1],kiosk:[3,0,11],greengrocer:[4,0],deli:[1,0],drinks:[0,3],pharmacy:[7,1],housewares:[5],hardware:[5],toys:[5],books:[5],
+  bakery:[10,2],cafe:[2,1],cakes:[2],icecream:[11],food:[1],clothes:[6,5],shoes:[6,5],cases:[5],barber:[],laundry:[1],florist:[8]};
+const FRONT_NAME={'בורקס':[10,1],'מיצים':[4,1],'סלולר':[9,5],'צילום':[9],'תכשיטים':[6,5]};
+const FRONT_BUSY={grocery:0.9,kiosk:0.9,greengrocer:0.8,drinks:0.8,deli:0.6,pharmacy:0.7,food:0.6,bakery:0.6,cafe:0.5,cakes:0.5,icecream:0.7};
+const FRONT_OUT={greengrocer:r=>['Produce','Produce'],kiosk:r=>r()<0.6?['Freezer','WaterStack']:['Freezer'],grocery:r=>r()<0.45?['WaterStack']:r()<0.5?['Freezer']:[],
+  drinks:r=>['WaterStack'],florist:r=>['BucketRow','BucketRow','FlowerStand'],food:r=>r()<0.7?['TableSetP']:[],cafe:r=>r()<0.7?['TableSet']:[]};
+const FRONT_BOARD={cafe:0.8,bakery:0.7,cakes:0.7,icecream:0.8,food:0.35,deli:0.4};
+const FRONTS=[],LED_T={value:0};let FRONT_MS=0,FRONT_MAT=null;
+// quads in the world: position, normal, uv, colour (and one more float a vertex, when given)
+function FB(){this.p=[];this.n=[];this.u=[];this.c=[];this.a=[];this.i=[];this.k=0;}
+// a quad: its middle o, its right r and up v (unit vectors; it faces r × v), its size, the atlas rectangle [u0, v at
+// its top, u1, v at its bottom], its colour (or the colours at its foot and top), the extra value
+FB.prototype.quad=function(o,r,v,w,h,uv,col,x,top){
+  const nx=r[1]*v[2]-r[2]*v[1],ny=r[2]*v[0]-r[0]*v[2],nz=r[0]*v[1]-r[1]*v[0],hw=w/2,hh=h/2,k=this.k,c=col||[1,1,1],ct=top||c;
+  for(const [a,b,uu,vv] of [[-1,-1,uv[0],uv[3]],[1,-1,uv[2],uv[3]],[1,1,uv[2],uv[1]],[-1,1,uv[0],uv[1]]]){
+    this.p.push(o[0]+r[0]*a*hw+v[0]*b*hh,o[1]+r[1]*a*hw+v[1]*b*hh,o[2]+r[2]*a*hw+v[2]*b*hh);this.n.push(nx,ny,nz);this.u.push(uu,vv);
+    const q=b>0?ct:c;this.c.push(q[0],q[1],q[2]);if(x!==undefined)this.a.push(x);}
+  this.i.push(k,k+1,k+2,k,k+2,k+3);this.k+=4;
+};
+FB.prototype.geo=function(extra){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(this.n,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
+  if(extra)g.setAttribute(extra,new THREE.Float32BufferAttribute(this.a,1));
+  g.setIndex(this.k>65535?new THREE.Uint32BufferAttribute(this.i,1):new THREE.Uint16BufferAttribute(this.i,1));g.computeBoundingSphere();return g;
+};
+// the LED signs: the atlas's red dots lit up (sRGB read by hand), some blinking (phase < 0: steady)
+function ledMat(){
+  return new THREE.ShaderMaterial({uniforms:{map:{value:LABEL_TEX},time:LED_T},
+    vertexShader:'attribute float phase;varying vec2 vUv;varying float vP;void main(){vUv=uv;vP=phase;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    fragmentShader:'uniform sampler2D map;uniform float time;varying vec2 vUv;varying float vP;void main(){vec3 c=pow(texture2D(map,vUv).rgb,vec3(2.2));\n'+
+      'float on=vP<0.0?1.0:(fract(time*0.85+vP)<0.6?1.0:0.12),l=max(c.r,max(c.g,c.b));\n'+
+      'c*=mix(0.8,4.0*on,smoothstep(0.2,0.55,l));gl_FragColor=vec4(c,1.0);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}'});
+}
+// the kit's things lit by the scene (the baked light kept as their shade): the fixtures' faces flat, the goods
+// smooth over their shared corners; each triangle its own corners
+function litMesh(Bf,Bg,mat){
+  const gs=new THREE.BufferGeometry();gs.setAttribute('position',new THREE.Float32BufferAttribute(Bg.p,3));gs.setIndex(Bg.i);gs.computeVertexNormals();
+  const GN=gs.attributes.normal.array,nv=Bf.i.length+Bg.i.length,P=new Float32Array(nv*3),N=new Float32Array(nv*3),UV=new Float32Array(nv*2),C=new Uint8Array(nv*3);
+  let k=0;
+  const put=(B,v,nx,ny,nz)=>{P[3*k]=B.p[3*v];P[3*k+1]=B.p[3*v+1];P[3*k+2]=B.p[3*v+2];N[3*k]=nx;N[3*k+1]=ny;N[3*k+2]=nz;UV[2*k]=B.u[2*v];UV[2*k+1]=B.u[2*v+1];
+    C[3*k]=C[3*k+1]=C[3*k+2]=Math.round(clamp(B.c[3*v]*0.95,0.3,1)*255);k++;};
+  for(let t=0;t<Bf.i.length;t+=3){const a=Bf.i[t],b=Bf.i[t+1],c=Bf.i[t+2],p=Bf.p;
+    const ux=p[3*b]-p[3*a],uy=p[3*b+1]-p[3*a+1],uz=p[3*b+2]-p[3*a+2],vx=p[3*c]-p[3*a],vy=p[3*c+1]-p[3*a+1],vz=p[3*c+2]-p[3*a+2];
+    let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.hypot(nx,ny,nz)||1;nx/=l;ny/=l;nz/=l;
+    put(Bf,a,nx,ny,nz);put(Bf,b,nx,ny,nz);put(Bf,c,nx,ny,nz);}
+  for(const v of Bg.i)put(Bg,v,GN[3*v],GN[3*v+1],GN[3*v+2]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('normal',new THREE.BufferAttribute(N,3));
+  g.setAttribute('uv',new THREE.BufferAttribute(UV,2));g.setAttribute('color',new THREE.BufferAttribute(C,3,true));g.computeBoundingSphere();
+  const m=new THREE.Mesh(g,mat);m.matrixAutoUpdate=false;return m;
+}
+// a cell's things out on the sidewalks, made when the player comes near (each shop's its own draw: the same
+// goods each time), dropped when far
+function buildFrontCell(F){
+  const Bf=new GB(),Bg=new GB(),Gl=new GB();
+  for(const U of F.units){
+    const rnd=rng(U.seed^0x51ed270b),f=new GB(),g=new GB(),l=new GB(),FOODM=FOOD[U.name];
+    for(const it of U.front){
+      if(it.n==='Board'){aFrame(f,U,it.s,it.t,LBR(labelOf(FOODM&&FOODM[2]?FOODM[2]:'tx:menuboard',rnd)),rnd);continue;}
+      const K=KIT[it.n],M=fixM(U,it);addPart(f,K.op,M.elements);if(K.gl)addPart(l,K.gl,M.elements);
+      K.slots.forEach(sl=>fillSlot(g,sl,M,null,rnd));
+    }
+    const e=U.frame.elements;gbInto(Bf,f,e);gbInto(Bg,g,e);gbInto(Gl,l,e);
+  }
+  const grp=new THREE.Group(),m=litMesh(Bf,Bg,FRONT_MAT);m.castShadow=true;m.receiveShadow=true;grp.add(m);
+  if(Gl.n){const gm=Gl.mesh(kitGlassMat());gm.geometry.computeVertexNormals();gm.renderOrder=2;grp.add(gm);}
+  scene.add(grp);F.g=grp;F.tris=(Bf.i.length+Bg.i.length)/3;
+}
+function dropFrontCell(F){scene.remove(F.g);F.g.traverse(o=>{if(o.isMesh)o.geometry.dispose();});F.g=null;}
+// a face into a kit mesh (the unit's frame): middle c, right r, up u, half sizes, the atlas rectangle, its light
+function gbFace(B,c,r,u,hr,hu,uv,L){
+  const k=B.n;
+  for(const [a,b,uu,vv] of [[-1,-1,uv[0],uv[3]],[1,-1,uv[2],uv[3]],[1,1,uv[2],uv[1]],[-1,1,uv[0],uv[1]]]){
+    B.p.push(c[0]+r[0]*a*hr+u[0]*b*hu,c[1]+r[1]*a*hr+u[1]*b*hu,c[2]+r[2]*a*hr+u[2]*b*hu);B.u.push(uu,vv);B.c.push(L,L,L);}
+  B.n+=4;B.i.push(k,k+1,k+2,k,k+2,k+3);
+}
+// a thin board (axes ex × ey = ez; its front +ez), its front's picture inset
+function gbBoard(B,o,ex,ey,ez,hx,hy,hz,wood,face){
+  const at=(a,s)=>[o[0]+a[0]*s,o[1]+a[1]*s,o[2]+a[2]*s],neg=a=>[-a[0],-a[1],-a[2]];
+  gbFace(B,at(ez,hz),ex,ey,hx,hy,wood,1);gbFace(B,at(ez,-hz),neg(ex),ey,hx,hy,wood,0.8);
+  gbFace(B,at(ex,hx),neg(ez),ey,hz,hy,wood,0.9);gbFace(B,at(ex,-hx),ez,ey,hz,hy,wood,0.9);
+  gbFace(B,at(ey,hy),ex,neg(ez),hx,hz,wood,1);gbFace(B,at(ey,-hy),ex,ez,hx,hz,wood,0.6);
+  if(face)gbFace(B,at(ez,hz+0.002),ex,ey,hx-0.035,hy-0.045,face,1);
+}
+// an A-frame board on the sidewalk at (s, t): its two faces to the people coming either way
+function aFrame(B,U,s,t,face,rnd){
+  const z=-t,y0=U.fl-0.02,wood=LBR('sw:'+(rnd()<0.5?'wooddark':'black'));
+  for(const sg of [1,-1]){
+    const ey=[-sg*0.192,0.981,0],ez=[sg*0.981,0.192,0],ex=sg>0?[0,0,-1]:[0,0,1];
+    gbBoard(B,[s+sg*0.11,y0+0.47,z],ex,ey,ez,0.3,0.47,0.012,wood,face);
+  }
+}
+// a mesh being made into another, through the matrix e
+function gbInto(C,B,e){
+  const base=C.n;
+  for(let k=0;k<B.n;k++){const x=B.p[3*k],y=B.p[3*k+1],z=B.p[3*k+2];
+    C.p.push(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]);C.u.push(B.u[2*k],B.u[2*k+1]);C.c.push(B.c[3*k],B.c[3*k+1],B.c[3*k+2]);}
+  for(const i of B.i)C.i.push(base+i);C.n+=B.n;
+}
+function buildFronts(){
+  if(!LABELS||!SHOP_UNITS.length)return;
+  const D=new FB(),L=new FB(),G=new FB(),up=[0,1,0],sw=n=>{const [u,v]=SWU(n);return [u,v,u,v];};
+  const fmat=FRONT_MAT=KITMAT?new THREE.MeshStandardMaterial({map:LABEL_TEX,vertexColors:true,roughness:0.7,metalness:0}):null,cells=new Map();
+  for(const U of SHOP_UNITS){
+    const rnd=rng(U.seed^0x2c1b3c6d),a=U.kind.a,busy=FRONT_BUSY[a]||0.45;
+    const P=(s,y,t)=>[U.ax+U.ux*s-U.nx*t,y,U.az+U.uz*s-U.nz*t],R=[U.ux,0,U.uz],Ri=[-U.ux,0,-U.uz],IN=[-U.nx,0,-U.nz],tg=U.T-0.1-0.003;
+    // the window panes: between the frame's sides, the mullions and the door bay (sunset_bay_city.py: shopfront);
+    // door: 1 the door at the window's right end, -1 at its left
+    const segs=[];
+    for(const [p,q] of [[U.x0,U.d0],[U.d1,U.x1]]){if(q-p<0.05)continue;
+      const nm=Math.max(1,Math.floor((q-p)/Math.abs(U.sx)/2.6+0.5)),e=[p];for(let k=1;k<nm;k++)e.push(p+(q-p)*k/nm);e.push(q);
+      const panes=[];for(let j=0;j<nm;j++)panes.push([e[j]+(j?0.035:p===U.x0?0.05:0),e[j+1]-(j<nm-1?0.035:q===U.x1?0.05:0)]);
+      segs.push({p,q,panes,door:q===U.d0?1:p===U.d1?-1:0});}
+    // by the door: a column of stickers at eye height, the LED sign under the transom bar
+    let near=null;
+    const ds=segs.length?segs[Math.floor(rnd()*segs.length)]:null;
+    if(ds){const pn=ds.door>0?ds.panes[ds.panes.length-1]:ds.panes[0],e=ds.door>0?pn[1]:pn[0],sg=ds.door>0?-1:1,room=pn[1]-pn[0];
+      near={pn,e,sg};
+      if(room>0.4){let y=1.62;const sc=e+sg*0.17;
+        for(const [n,sz] of [['sticker1',0.19],['sticker0',0.16],['sticker5',0.15],['sticker2',0.2]]){if(rnd()>0.6)continue;if(y-sz<U.zr+0.2)break;
+          const c=P(sc,y-sz/2,tg);D.quad(c,R,up,sz,sz,LBR(n));D.quad(c,Ri,up,sz,sz,sw('white'));y-=sz+0.035;}}
+      if(room>0.8&&rnd()<busy*0.8+0.1){const c=P(e+sg*0.37,2.27,tg-0.004);
+        L.quad(c,R,up,0.6,0.2,LBR('led0'),null,rnd()<0.4?rnd():-1);D.quad(c,Ri,up,0.6,0.2,sw('black'));}
+    }
+    // posters, by the shop's kind: one to a pane (two in the busiest), clear of the door's stickers and sign
+    const pl=FRONT_NAME[U.name]||FRONT_POST[a]||[];let pi=Math.floor(rnd()*7);
+    if(pl.length)for(const sgm of segs)for(const pn of sgm.panes){
+      let a0=pn[0]+0.08,a1=pn[1]-0.08;
+      if(near&&pn===near.pn){if(near.sg>0)a0=Math.max(a0,near.e+0.8);else a1=Math.min(a1,near.e-0.8);}
+      const big=busy>0.75&&rnd()<0.5?1.2:1,w=0.42*big,h=0.588*big,y0=Math.max(U.zr+0.22,1.0+rnd()*0.25);
+      if(a1-a0<w||rnd()>busy)continue;
+      const two=a1-a0>2*w+0.3&&busy>0.75&&rnd()<0.5,s0=a0+rnd()*(a1-a0-(two?2*w+0.06:w));
+      for(let j=0;j<(two?2:1);j++){const c=P(s0+w/2+j*(w+0.06),y0+h/2,tg);D.quad(c,R,up,w,h,LBR('poster'+pl[pi++%pl.length]));D.quad(c,Ri,up,w,h,sw('white'));}
+    }
+    // push on the open leaf's outer face, pull on its inner (the leaf stands open into the shop, at its hinge)
+    {const px=U.hinge?U.d1-0.06:U.d0+0.06,o=U.hinge?-1:1,t=U.T-0.09+0.8;
+      D.quad(P(px+o*0.032,1.3,t),[-o*U.nx,0,-o*U.nz],up,0.15,0.15,LBR('sticker4'));D.quad(P(px+o*0.018,1.3,t),[o*U.nx,0,o*U.nz],up,0.15,0.15,LBR('sticker3'));}
+    // the door mat: coir in a rubber rim, or all rubber
+    if(rnd()<0.75){const s=(U.d0+U.d1)/2,w=Math.min(0.95,U.d1-U.d0-0.2),tc=-0.42,f=rnd()<0.6?[0.62,0.47,0.3]:[0.3,0.3,0.32],rim=[0.5,0.5,0.5];
+      D.quad(P(s,0.157,tc),R,IN,w+0.06,0.68,sw('rubber'),rim);D.quad(P(s,0.161,tc),R,IN,w,0.62,LBR('tx:fabric'),f);
+      D.quad(P(s,0.1535,tc-0.34),R,up,w+0.06,0.007,sw('rubber'),rim);
+      for(const sg of [1,-1])D.quad(P(s+sg*(w/2+0.03),0.1535,tc),[-sg*U.nx,0,-sg*U.nz],up,0.68,0.007,sw('rubber'),rim);}
+    // the street's grime at the risers' foot
+    for(const sgm of segs){const h=Math.min(0.32,U.zr-0.155);if(h>0.05)G.quad(P((sgm.p+sgm.q)/2,0.15+h/2,0.037),R,up,sgm.q-sgm.p-0.02,h,[0,0,0,0],[0.5,0.48,0.45],[1,1,1]);}
+    // out on the sidewalk, against the shop
+    if(!fmat)continue;
+    const spans=[],items=[];
+    for(const sgm of segs){let p=sgm.p+0.14,q=sgm.q-0.14;if(sgm.door>0)q=sgm.q-0.42;if(sgm.door<0)p=sgm.p+0.42;if(q-p>0.5)spans.push([p,q,sgm.door]);}
+    const want=(FRONT_OUT[a]||(r=>r()<0.3?['Plant']:[]))(rnd);
+    if(FRONT_BOARD[a]&&rnd()<FRONT_BOARD[a])want.unshift('Board');
+    for(const n of want){
+      const K=KIT[n],brd=n==='Board',w=brd?0.5:K?K.x.w:0,d=brd?0.62:K?K.x.d:0;if(!w)continue;
+      const sp=spans.find(z=>z[1]-z[0]>=w);if(!sp)continue;
+      const fromDoor=brd?sp[2]:-sp[2];   // (the board by the door, the rest from the window's far end)
+      let s;if(fromDoor>0){s=sp[1]-w/2;sp[1]-=w+0.12;}else{s=sp[0]+w/2;sp[0]+=w+0.12;}
+      const wall=!brd&&K.x.anchor==='wall',tc=-0.08-d/2,rad=Math.min(0.42,d/2+0.03);
+      const pts=w>0.7?[s-w/2+0.3,s+w/2-0.3]:[s];
+      if(!pts.every(ss=>{const [x,,z]=P(ss,0,tc);return !postsNear(x,z).some(q=>Math.hypot(q.x-x,q.z-z)<q.r+rad);}))continue;
+      for(const ss of pts){const [x,,z]=P(ss,0,tc);addPost(x,z,rad);}
+      items.push({n,rx:s-U.x0,rd:(wall?-0.08:tc)-U.T,dir:'out',y:-0.02,s,t:tc});
+    }
+    if(!items.length)continue;
+    U.front=items;
+    const key=sgKey(U.cx,U.cz);if(!cells.has(key))cells.set(key,{units:[],x:0,z:0});
+    const C=cells.get(key);C.x+=U.cx;C.z+=U.cz;C.units.push(U);
+  }
+  for(const C of cells.values())FRONTS.push({x:C.x/C.units.length,z:C.z/C.units.length,units:C.units,g:null,tris:0});
+  const dm=new THREE.Mesh(D.geo(),new THREE.MeshStandardMaterial({map:LABEL_TEX,vertexColors:true,roughness:0.45,metalness:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}));
+  dm.receiveShadow=true;dm.matrixAutoUpdate=false;scene.add(dm);
+  if(L.k){const lm=new THREE.Mesh(L.geo('phase'),ledMat());lm.matrixAutoUpdate=false;scene.add(lm);}
+  if(G.k){const gm=new THREE.Mesh(G.geo(),new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.MultiplyBlending,premultipliedAlpha:true,
+    depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));gm.matrixAutoUpdate=false;scene.add(gm);}
+}
 
 // ---- streets: asphalt, raised sidewalks with curbs, markings, crosswalks
 function quadsGeo(list,y){ // list of [x0,z0,x1,z1] rectangles on the ground
@@ -4604,7 +4790,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
-  SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
+  SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
   // (comparison with Blender: export_player.py's LAB_CMP lighting, the player alone: a sky of (0.62, 0.72, 0.88) x 0.9,
   // a sun of 4 W/m2 turned (40, 0, -30) degrees, AgX at exposure 1)
   studio(on){
