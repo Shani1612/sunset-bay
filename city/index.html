@@ -722,9 +722,12 @@ function shopGlass(m){
   m.color.setRGB(0.02,0.02,0.02);m.roughness=0.04;m.metalness=0;m.envMapIntensity=1.0;m.emissive.setRGB(0,0,0);m.emissiveMap=null;
   m.onBeforeCompile=sh=>{
     sh.uniforms.shopTex={value:SHOP_TEX};
-    sh.vertexShader='attribute vec3 shopCell;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\nvShopP=(modelMatrix*vec4(transformed,1.0)).xyz;vShopN=normalize(mat3(modelMatrix)*objectNormal);vShopCell=shopCell;');
-    sh.fragmentShader=`uniform sampler2D shopTex;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;
+    // (the shop's pick is hashed here, from the window's exact middle: interpolated, the middle comes out a hair
+    // either side of a whole metre from pixel to pixel, and floor() of it would pick two shops in a dither)
+    sh.vertexShader='attribute vec3 shopCell;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;varying float vShopH;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvShopP=(modelMatrix*vec4(transformed,1.0)).xyz;vShopN=normalize(mat3(modelMatrix)*objectNormal);vShopCell=shopCell;'+
+      'vShopH=(floor(fract(sin(dot(floor(shopCell.xy),vec2(12.9898,78.233)))*43758.5453)*4096.0)+0.5)/4096.0;');
+    sh.fragmentShader=`uniform sampler2D shopTex;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;varying float vShopH;
 ${GLASS_GLSL}${roomGLSL('shopRoom',S,'shopTex')}
 vec3 shopInterior(out float fres){
   vec3 V,N,T;glassFrame(vShopP,vShopN,V,N,T);
@@ -732,7 +735,7 @@ vec3 shopInterior(out float fres){
   float W2=vShopCell.z,n=W2>8.5?2.0:1.0,cw=max(W2/n,0.5),u=dot(vShopP.xz-vShopCell.xy,T.xz)+0.5*W2;
   float cell=clamp(floor(u/cw),0.0,n-1.0),sk=${f6(S.W)}/cw;
   vec3 o=vec3((u-cell*cw)*sk,vShopP.y,0.0),d=vec3(dot(V,T)*sk,V.y,max(-dot(V,N),1e-4));
-  float hs=fract(fract(sin(dot(floor(vShopCell.xy),vec2(12.9898,78.233)))*43758.5453)+cell*0.618034);
+  float hs=fract(vShopH+cell*0.618034);
   fres=fresnel(V,N);
   return shopRoom(o,d,hs);
 }
@@ -751,11 +754,12 @@ function flatGlassMat(lit){
   const S=FLAT_ROOM,m=new THREE.MeshStandardMaterial({color:0x050505,roughness:0.04,metalness:0,envMapIntensity:1.0});
   m.onBeforeCompile=sh=>{
     sh.uniforms.roomTex={value:ROOM_TEX};
-    sh.vertexShader='attribute vec4 paneC;attribute float paneH;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
-      '#include <worldpos_vertex>\nvWinP=(modelMatrix*vec4(transformed,1.0)).xyz;vWinN=normalize(mat3(modelMatrix)*objectNormal);vPaneC=paneC;vPaneH=paneH;');
-    sh.fragmentShader=`uniform sampler2D roomTex;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;
+    // (the pane's room is hashed here, from its exact middle: see shopGlass)
+    sh.vertexShader='attribute vec4 paneC;attribute float paneH;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvWinP=(modelMatrix*vec4(transformed,1.0)).xyz;vWinN=normalize(mat3(modelMatrix)*objectNormal);vPaneC=paneC;vPaneH=paneH;'+
+      'vPaneR=(floor(fract(sin(dot(floor(paneC.xyz*2.0),vec3(12.9898,78.233,37.719)))*43758.5453)*4096.0)+0.5)/4096.0;');
+    sh.fragmentShader=`uniform sampler2D roomTex;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;
 ${GLASS_GLSL}${roomGLSL('flatRoom',S,'roomTex')}
-float hash1(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 vec3 flatInterior(out float fres,out float cover){
   vec3 V,N,T;glassFrame(vWinP,vWinN,V,N,T);
   float w=max(vPaneC.w,0.3),hh=max(vPaneH,0.3),u=dot(vWinP.xz-vPaneC.xz,T.xz)+0.5*w;   // (0..w across the pane)
@@ -763,7 +767,7 @@ vec3 flatInterior(out float fres,out float cover){
   float RW=max(cw+0.9,${f6(S.W)}),sk=${f6(S.W)}/RW;
   float y0=vPaneC.y-0.5*hh,floorY=y0-(hh>1.9?0.12:0.9);
   vec3 o=vec3((uc+0.5*RW)*sk,vWinP.y-floorY,0.0),d=vec3(dot(V,T)*sk,V.y,max(-dot(V,N),1e-4));
-  float hs=hash1(floor(vPaneC.xyz*2.0)+cell*7.0);
+  float hs=fract(vPaneR+cell*0.618034);
   vec3 c=flatRoom(o,d,hs);
   // at the glass: sheer curtains at the sides (folds), a blind part way down (slats), or drawn curtains
   float s=u/w,t=(vWinP.y-y0)/hh,h2=fract(hs*13.37),cv=0.0;vec3 cc=vec3(0.0);
@@ -1008,14 +1012,105 @@ float streetAO(vec3 p,vec3 n,bool wall){
   return svf*(1.0-0.42*pow(1.0-smoothstep(0.0,1.3,dist),2.0));
 }
 `;
-function streetAOMat(m,wall){
-  if(!STREET_AO)return m;
+// ---- wear: a city's surfaces aren't new. On the walls, dirt splashed up their foot, faint rain streaks down them and
+// each stretch of wall its own shade; on the sidewalks, stains and old gum; on the asphalt, the dark band of oil
+// down each lane's middle, patches of newer and older asphalt and fine cracks; on the sand (sandMat) the wet sand
+// toward the water and its ripples. All by the place (world position): nothing repeats with the textures' tiles
+const WEAR=lookN('wear',1);
+const WEAR_GLSL=`float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float wn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(wh(i),wh(i+vec2(1.0,0.0)),f.x),mix(wh(i+vec2(0.0,1.0)),wh(i+vec2(1.0,1.0)),f.x),f.y);}
+float wfbm(vec2 p){return 0.5*wn(p)+0.25*wn(p*2.03+7.1)+0.125*wn(p*4.07+3.3)+0.125*wn(p*8.1+1.7);}
+// a line's cover where it is d from its middle and w wide each side: no thinner than half a pixel, and fainter by
+// as much as it was widened (far off it fades instead of breaking into dashes)
+float wline(float d,float w){float f=max(fwidth(d),1e-4),W=max(w,0.5*f);return (1.0-smoothstep(W-0.5*f,W+0.5*f,d))*(w/W);}
+vec3 wallWear(vec3 c,vec3 p,vec3 n){
+  vec2 nn=normalize(n.xz+vec2(1e-4));float al=dot(p.xz,vec2(nn.y,-nn.x));      // (along the wall)
+  float splash=(1.0-smoothstep(0.15,0.9,p.y))*(0.55+0.45*wn(vec2(al*1.7,p.y*3.0)));
+  // rain streaks: here and there one, its own width, length and strength, fading as it runs down (a column of the
+  // wall every 0.7 m; one in three has one)
+  float cu=al/0.7,ci=floor(cu),cx=abs(fract(cu)-0.5)*0.7,wid=0.05+0.16*wh(vec2(ci,1.3));
+  float run=wn(vec2(ci*0.71,p.y/(3.0+6.0*wh(vec2(ci,2.9)))+wh(vec2(ci,4.1))*7.0));
+  float streak=step(0.66,wh(vec2(ci,0.7)))*(1.0-smoothstep(wid*0.4,wid,cx))*smoothstep(0.45,0.8,run)*smoothstep(0.5,3.0,p.y)*(0.5+0.5*wh(vec2(ci,5.3)));
+  float patchv=wfbm(vec2(al*0.08,p.y*0.08)+floor(p.xz/40.0)*3.1);
+  vec3 w=c*(0.95+0.1*patchv);
+  w=mix(w,w*vec3(0.78,0.73,0.66),splash*0.6);
+  w=mix(w,w*vec3(0.86,0.84,0.80),streak*0.5);
+  return w;
+}
+vec3 walkWear(vec3 c,vec3 p){
+  float st=smoothstep(0.62,0.86,wfbm(p.xz*0.35+11.0));                       // (spills)
+  // old gum, trodden flat: a spot a couple of centimetres across here and there (gone where a pixel is wider)
+  vec2 gc=p.xz*12.0;float gum=step(0.993,wh(floor(gc)))*(1.0-smoothstep(0.12,0.22,length(fract(gc)-0.5)));
+  gum*=clamp(0.04/(fwidth(p.x)+fwidth(p.z))-0.5,0.0,1.0);
+  float wearv=wfbm(p.xz*0.12);
+  vec3 w=c*(0.95+0.08*wearv);
+  w=mix(w,w*vec3(0.74,0.71,0.66),st*0.5);
+  return mix(w,w*vec3(0.42,0.41,0.4),gum*0.7);
+}
+vec3 roadWear(vec3 c,vec3 p){
+  // the nearest street, by its middle: s along it, t across (the lanes 0.2 - 2.95 and 2.95 - 5.5 m out each way)
+  vec2 g=vec2(${f6(Xs[0])},${f6(Zs[0])}),stp=vec2(${f6(Xs[1]-Xs[0])},${f6(Zs[1]-Zs[0])});
+  vec2 k=clamp(floor((p.xz-g)/stp+0.5),vec2(0.0),vec2(${NX}.0,${NZ}.0)),d=p.xz-(g+k*stp),a=abs(d);
+  bool alz=a.x<a.y;float t=alz?d.x:d.y,s=alz?p.z:p.x,at=abs(t),sid=alz?k.x*13.0+1.0:k.y*29.0+2.0;
+  float road=(a.x<${f6(ROAD)}||a.y<${f6(ROAD)})?1.0:0.0,onSt=(a.x<${f6(ROAD)}&&a.y<${f6(ROAD)})?0.0:road;
+  vec3 w=c*(0.96+0.08*wfbm(p.xz*0.15));
+  // oil dripped down each lane's middle; the tyres' tracks either side of it, a little darker and smoother
+  float oil=max(1.0-smoothstep(0.0,0.45,abs(at-1.6)),1.0-smoothstep(0.0,0.45,abs(at-4.2)))*(0.6+0.4*wn(vec2(s*0.3,t)));
+  float tyre=0.0;for(int i=0;i<4;i++){float lc=i<2?1.6:4.2;float off=(i==0||i==2)?-0.82:0.82;tyre=max(tyre,1.0-smoothstep(0.1,0.35,abs(at-lc-off)));}
+  w*=1.0-(0.26*oil+0.07*tyre)*road;
+  // patches: a trench dug across a lane and filled again, a rectangle of newer (darker) asphalt, its edge sealed
+  float cs=floor(s/6.0),ct=floor(t/2.75);vec2 cid=vec2(cs,ct+sid);
+  if(wh(cid)<0.14){float s0=cs*6.0+0.4+2.0*wh(cid+0.3),s1=s0+1.2+2.6*wh(cid+0.7),t0=ct*2.75+0.2+0.6*wh(cid+1.1),t1=t0+1.0+1.0*wh(cid+1.9);
+    float e=min(min(s-s0,s1-s),min(t-t0,t1-t));
+    float inside=step(0.0,e)*onSt,edge=wline(abs(e),0.03)*onSt;
+    w*=1.0-(0.12+0.06*wh(cid+2.3))*inside;w*=1.0-0.4*edge;}
+  // the seams where the asphalt was laid lane by lane (along the middle and the lane line), sealed with tar in
+  // stretches; and cracks across the road every few metres, sealed too, each across part of it
+  float wob=0.05*(wn(vec2(s*0.6,sid))-0.5);
+  float seam=max(wline(abs(at-2.95+wob),0.018),wline(abs(t+wob),0.018))*step(0.5,wn(vec2(s*0.04,sid+5.0)));
+  float cu=s/7.0,ci=floor(cu),cpos=(wh(vec2(ci,sid))-0.5)*4.0+0.25*sin(t*1.1+ci*3.0)+0.08*(wn(vec2(t*2.2,ci))-0.5);
+  float c0=(wh(vec2(ci,sid+0.5))-0.5)*11.0,c1=c0+2.0+5.0*wh(vec2(ci,sid+0.9));
+  float crack=wline(abs((fract(cu)-0.5)*7.0-cpos),0.012)*step(0.45,wh(vec2(ci,sid+0.2)))*step(c0,t)*step(t,c1);
+  w*=1.0-0.55*max(seam,crack)*onSt;
+  return w;
+}
+`;
+function streetAOMat(m,wall,kind){
+  if(!STREET_AO&&!WEAR)return m;
+  kind=kind||(wall?'wall':'walk');
   m.onBeforeCompile=sh=>{
     sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;');
-    sh.fragmentShader=AO_GLSL+sh.fragmentShader.replace('#include <aomap_fragment>',
+    let f=AO_GLSL+WEAR_GLSL+sh.fragmentShader;
+    if(STREET_AO)f=f.replace('#include <aomap_fragment>',
       `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao;reflectedLight.indirectSpecular*=sao;}`);
+    if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':'walkWear(diffuseColor.rgb,vAoP)'};`);
+    sh.fragmentShader=f;
   };
-  m.customProgramCacheKey=()=>'streetAO'+(wall?'W':'G');m.needsUpdate=true;
+  m.customProgramCacheKey=()=>'streetAO'+kind;m.needsUpdate=true;
+  return m;
+}
+// the sand: by the water soaked (dark, glossy: the waves' reach, about 3 m), then damp for some metres up to the
+// line the highest waves left (a thin darker line of wet sand and bits); above it dry, trodden into lumps by the
+// beach's people (their light and shade)
+const SAND_GLSL=`
+float sandX(vec2 q){return q.x-(${f6(SHORE)})+1.4*(wn(q*vec2(0.06,0.11))-0.5)+0.5*(wn(q*0.5)-0.5);}       // (metres up from the water)
+float sandH(vec2 q){return 0.035*wfbm(q*1.6)+0.012*wn(q*5.0);}                                         // (the trodden sand's lumps, m)
+`;
+function sandMat(m){
+  if(!WEAR)return m;
+  m.onBeforeCompile=sh=>{
+    sh.vertexShader='varying vec3 vSandP;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvSandP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vSandP;\n'+WEAR_GLSL+SAND_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      {float x=sandX(vSandP.xz),wet=1.0-smoothstep(1.2,3.4,x),damp=1.0-smoothstep(3.0,9.0,x);
+       float reach=wline(abs(x-3.3-0.25*sin(vSandP.z*0.21)),0.11)*smoothstep(0.3,0.7,wn(vSandP.xz*vec2(0.4,1.2)));
+       diffuseColor.rgb*=(0.96+0.08*wfbm(vSandP.xz*0.2))*mix(1.0,0.8,damp)*mix(1.0,0.6,wet)*(1.0-0.18*reach);}`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      {float x=sandX(vSandP.xz);roughnessFactor=mix(roughnessFactor,0.82,1.0-smoothstep(3.0,9.0,x));roughnessFactor=mix(roughnessFactor,0.42,1.0-smoothstep(1.2,3.4,x));}`).replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+      {vec2 q=vSandP.xz;float e=0.04,h0=sandH(q),gx=(sandH(q+vec2(e,0.0))-h0)/e,gz=(sandH(q+vec2(0.0,e))-h0)/e;
+       float dry=smoothstep(3.5,8.0,sandX(q));
+       normal=normalize(normal-(viewMatrix*vec4(gx,0.0,gz,0.0)).xyz*dry);}`);
+  };
+  m.customProgramCacheKey=()=>'sand';m.needsUpdate=true;
   return m;
 }
 // a ground quad from x0..x1 (heights y0 at x0, y1 at x1) and z0..z1, with UVs in world tiles of T metres
@@ -1059,14 +1154,14 @@ function waterNormals(){
 let WATER=null;
 function buildStreets(){
   // asphalt: the city's ground, from the promenade to beyond the skyline (UV in 6 m tiles)
-  const asphalt=streetAOMat(texMat('asphalt_light',0.86),false);asphalt.color.setRGB(0.62,0.62,0.64);   // a little darker in the midday sun
+  const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'road');asphalt.color.setRGB(0.62,0.62,0.64);   // a little darker in the midday sun
   const road=new THREE.Mesh(groundGeo(PROM1,MAXX+700,MINZ-700,MAXZ+700,0,0,6),asphalt);road.receiveShadow=true;scene.add(road);
   // sidewalks (paving on top, curb stone on the sides) and the curb strips along them
   const walkM=streetAOMat(texMat('sidewalk_light',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.82,0.81,0.79);
   const sw=new THREE.Mesh(slabGeo(WALKS,0.15,6),[walkM,curbM]);sw.receiveShadow=true;scene.add(sw);
   const cm=new THREE.Mesh(slabGeo(curbStrips(),0.152,2),[curbM,curbM]);cm.receiveShadow=true;scene.add(cm);
   // the beach: sand sloping from the promenade into the water
-  const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);
+  const sandM=sandMat(texMat('sand',0.95));sandM.color.setRGB(0.8,0.72,0.58);
   const sand=new THREE.Mesh(groundGeo(SHORE-70,PROM1,BEACH_Z0-300,BEACH_Z1+300,sandY(SHORE-70),sandY(PROM1),6),sandM);
   sand.receiveShadow=true;scene.add(sand);
   // the sea: turquoise over the shallows, deep blue further out; small waves, the sky in it

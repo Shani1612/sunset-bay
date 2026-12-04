@@ -309,6 +309,21 @@ a light version for distance. The textures are drawn in the script.
   plazas and the promenade have no walls at their edge.
 - **Under the cars:** a soft dark patch on the ground under each car within 90 m.
 
+## Wear on the walls and the ground
+
+A city's surfaces aren't new. The wear is computed in the shaders from each point's place in the world, so it never
+repeats with the texture tiles. Thin lines (seams, cracks, the sand's wash line) fade with distance instead of
+breaking up into dashes.
+- **The walls:** dirt splashed up the foot of each wall, and every stretch of wall a slightly different shade. Here
+  and there a rain streak runs down, each with its own width and length, fading as it goes down.
+- **The sidewalks:** faint spills, and now and then a flattened spot of old gum.
+- **The asphalt:** oil down each lane's middle, and the tyre tracks a little darker on either side. Rectangular
+  patches of newer asphalt where a trench was dug and filled. The seams where the asphalt was laid lane by lane, and
+  cracks across the road every few metres, are sealed with tar in stretches.
+- **The sand:** dark and glossy where the waves reach (about 3 m from the water), then damp for a few metres up to
+  the broken line the highest waves left. Above it the sand is dry, trodden into lumps by the beach's people.
+- The test parameter `?wear=0` turns it off, for comparing.
+
 
 ## Fighting
 
