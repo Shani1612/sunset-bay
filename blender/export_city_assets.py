@@ -39,6 +39,7 @@ TILES = {   # the white city: light plaster and stone, roof, light asphalt and p
     'stone_light': ('StoneLight', 4.8, 4.8), 'roof': ('RoofTar', 4.0, 4.0),
     'asphalt_light': ('AsphaltLight', 6.0, 6.0), 'sidewalk_light': ('SidewalkLight', 6.0, 6.0),
     'curb': ('Curb', 2.0, 2.0), 'sand': ('Sand', 6.0, 6.0),
+    'plaster_sand': ('PlasterSand', 4.0, 4.0), 'plaster_grey': ('PlasterGrey', 4.0, 4.0), 'stone_jeru': ('StoneJeru', 4.8, 4.8),
 }
 
 
@@ -265,9 +266,16 @@ VARIANTS = [
     ('classic', 14.0, 5, 'plaster_white'), ('classic', 12.0, 4, 'stone_light'), ('classic', 15.0, 6, 'plaster_offwhite'),
     ('classic', 11.0, 4, 'plaster_white'),
     ('tower', 40.0, 22, False), ('tower', 40.0, 30, True), ('tower', 40.0, 26, False), ('tower', 40.0, 36, True),
+    # newer: residential towers (W, floors, style, shops, balconies), and 'Tama 38' blocks grown a floor
+    ('resi', 22.0, 12, 'plaster_white', False, 'jump'), ('resi', 20.0, 10, 'stone_jeru', True, 'stack'),
+    ('resi', 24.0, 14, 'plaster_grey', False, 'stack'), ('resi', 18.0, 9, 'plaster_sand', True, 'jump'),
+    ('resi', 22.0, 16, 'stone_jeru', False, 'jump'), ('resi', 20.0, 11, 'plaster_offwhite', True, 'stack'),
+    ('resi', 19.0, 13, 'plaster_sand', False, 'stack'), ('resi', 23.0, 10, 'plaster_grey', True, 'jump'),
+    ('bauhaus', 16.0, 6, 'ribbon', 'plaster_sand', True, True), ('bauhaus', 14.0, 5, 'balcony', 'plaster_grey', False, True),
+    ('bauhaus', 18.0, 7, 'mixed', 'plaster_offwhite', False, True), ('bauhaus', 15.0, 6, 'balcony', 'plaster_sand', False, True),
 ]
 if QUICK:
-    VARIANTS = VARIANTS[:2] + VARIANTS[12:13] + VARIANTS[16:17]
+    VARIANTS = VARIANTS[:2] + VARIANTS[12:13] + VARIANTS[16:17] + VARIANTS[20:22] + VARIANTS[28:29]
 
 
 def export_buildings():
@@ -276,8 +284,12 @@ def export_buildings():
             random.seed(1000 + i)                       # the same windows and sign colours in both versions
             name = 'Bx%d' % i
             if v[0] == 'bauhaus':
-                _, W, floors, kind, style, shop = v
-                root = G['bauhaus'](name, 0.0, 1, W, floors, kind, style=style, shop=shop, detailed=detailed, seed=i)
+                _, W, floors, kind, style, shop = v[:6]
+                tama = len(v) > 6 and v[6]
+                root = G['bauhaus'](name, 0.0, 1, W, floors, kind, style=style, shop=shop, detailed=detailed, seed=i, tama=tama)
+            elif v[0] == 'resi':
+                _, W, floors, style, shop, pattern = v
+                root = G['residence'](name, 0.0, 1, W, floors, style=style, shop=shop, pattern=pattern, detailed=detailed, seed=i)
             elif v[0] == 'classic':
                 _, W, floors, style = v
                 root = G['building'](name, 0.0, 1, W, floors, style, detailed=detailed, letters=False)
@@ -291,7 +303,7 @@ def export_buildings():
             tiles = {'wall': (tw, th), 'roof': (4.0, 4.0)}
             sign = list(root.get('sign', []))
             extras = {'W': W, 'depth': float(root['depth']), 'top': round(float(root['top']), 3), 'floors': floors,
-                      'style': style, 'type': v[0]}
+                      'style': style, 'type': 'tama' if (v[0] == 'bauhaus' and len(v) > 6 and v[6]) else v[0]}
             if sign:   # the sign board's front, in glTF axes: x0, x1, z of its face, y0, y1
                 extras['sign'] = [round(sign[0], 3), round(sign[1], 3), round(-sign[2], 3), round(sign[3], 3), round(sign[4], 3)]
             if root.get('shops'):

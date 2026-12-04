@@ -37,6 +37,36 @@ On desktop the cars and people are detailed models made in Blender (`assets/suns
 They load from the web server, so to see them locally serve the folder (for example `python3 -m http.server`)
 rather than opening the file directly. On phones, or if the models can't load, the game uses its simple models.
 
+## The city's layout: taller buildings, gaps, alleys, a park, painted curbs
+
+- **New buildings, modelled in Blender** (`blender/sunset_bay_city.py`, exported by `export_city_assets.py`):
+  - eight residential towers of 9 to 16 floors (`residence()`): a stone-clad base, then plaster or Jerusalem stone;
+    balconies with glass railings, either staggered floor by floor or stacked either side of a projecting middle
+    band; sliding doors behind them and AC units; small windows in the side walls; a pergola terrace, the lift room,
+    solar water heaters and an antenna on the roof. The ground floor is either shops or a lobby set back behind stone
+    columns, with a hedge in planters;
+  - four "Tama 38" blocks (`bauhaus(..., tama=True)`): an old block with a tower of steel balconies bolted on at each
+    end and a new floor on the roof, set back behind a terrace under a pergola;
+  - three new wall finishes, baked like the others: warm sand plaster, light grey render, and Jerusalem stone.
+- **Where they stand** (`fillRun`, `run`, `buildBuildings` in `city/index.html`):
+  - the residential towers are more likely toward the middle of the city, so the skyline rises there;
+  - shops are mostly on the main streets (two east-west streets and one north-south street). The other streets are
+    mostly flats, with only some shops;
+  - about half of the neighbouring buildings have a 3–6 m gap between them;
+  - about half of the blocks are cut by a 5 m paved alley, with a dumpster and a lamp in it, which leads into the
+    block's courtyard, where there is a row of trees;
+  - each building is its own solid, so you can walk into the gaps, the alleys and the courtyards;
+  - one block is a park (`buildLawns`): four lawns (a mown lawn baked in Blender, `blender/make_grass.py`), paths
+    crossing them, trees, palms, benches and lamps.
+- **Painted curbs** (`blender/make_curb_paint.py`, `buildCurbPaint`), marked as on Israeli streets:
+  - red and white, where no one may stop: within 13.5 m of each crossing, 3 m either side of a hydrant, and along a
+    few whole block sides;
+  - blue and white along the paid parking;
+  - bare concrete on some sides, where parking is free;
+  - the paint is baked in 1 m stripes, with ragged ends, chips where tyres and shoes rub, gutter grime and sun
+    fading;
+  - parked cars keep off the red and white: their whole length must be clear of it.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

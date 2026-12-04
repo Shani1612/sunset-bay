@@ -228,6 +228,11 @@ const BLOCKS=[];
 for(let i=0;i<NX;i++)for(let j=0;j<NZ;j++)BLOCKS.push({i,j,x0:Xs[i]+FAC,x1:Xs[i+1]-FAC,z0:Zs[j]+FAC,z1:Zs[j+1]-FAC});
 const blockAt=(i,j)=>(i>=0&&i<NX&&j>=0&&j<NZ)?BLOCKS[i*NZ+j]:null;
 for(const b of BLOCKS)b.towers=b.i>=NX-2&&b.j<2;                // the business district
+// one block a park; about half the others cut north-south by a 5 m paved alley (at AL); the main streets, whose
+// buildings mostly have shops (the rest of the streets are mostly flats)
+{const r=rng(77);blockAt(2,3).park=true;
+ for(const b of BLOCKS)if(!b.towers&&!b.park&&r()<0.55)b.alley=b.x0+30+r()*36;}
+const AL=2.5,COM_Z=new Set([1,3]),COM_X=new Set([3]);
 // the seafront: promenade from the west street's curb to PROM1, sand sloping down to the waterline at SHORE
 const PROM1=Xs[0]-30,SHORE=Xs[0]-78,SEA_Y=-1.3,BEACH_Z0=MINZ-150,BEACH_Z1=MAXZ+150;   // the beach falls 1.4 m to the sea
 // sidewalk areas (raised 15 cm): around each block, the outer sidewalks, and the promenade
@@ -247,7 +252,7 @@ function groundY(x,z){const l=GY.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)f
 const SOLIDS=[];
 const TOWER_SPOTS=[];
 for(const b of BLOCKS){
-  if(!b.towers){SOLIDS.push({x0:b.x0,x1:b.x1,z0:b.z0,z1:b.z1});continue;}
+  if(!b.towers)continue;                                  // (the buildings' own footprints: placeBuilding)
   for(const ox of [4,52]){const t={x0:b.x0+ox,x1:b.x0+ox+40,z0:b.z0+6,z1:b.z0+46};TOWER_SPOTS.push(t);SOLIDS.push(t);}
 }
 SOLIDS.push({x0:MINX,x1:MAXX+500,z0:MINZ-500,z1:MINZ},{x0:MINX,x1:MAXX+500,z0:MAXZ,z1:MAXZ+500},
@@ -305,7 +310,7 @@ function redFor(n,ax){ // seconds since this axis turned red (pedestrians may cr
 // =====================================================================================================
 // loading
 // =====================================================================================================
-const TEXN=['plaster_white','plaster_offwhite','stone_light','roof','asphalt_light','sidewalk_light','curb','sand'];
+const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass'];
 const TEX={};
 const manager=new THREE.LoadingManager();
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
@@ -671,6 +676,8 @@ function cityMat(key,src){
     if(key==='ShopGlass')shopGlass(m);
     if(key==='ShopDoorway')shopGlass(m,true);                         // (an open doorway: the shop without the glass's reflection)
     if(key==='TowerGlass'){m.roughness=0.06;m.metalness=0.85;m.envMapIntensity=1.5;}
+    if(key==='RailGlass'){m.transparent=true;m.opacity=0.38;m.depthWrite=false;m.roughness=0.05;m.metalness=0.2;m.envMapIntensity=1.3;m.side=THREE.DoubleSide;}
+    if(key==='SideWin'){m.roughness=0.06;m.metalness=0.4;m.envMapIntensity=1.2;}
     if(key==='LampGlow'){m.emissiveIntensity=0.15;}                     // daytime: the lamps are off
     // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
     if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;if(m.map){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.map.anisotropy=MAX_ANISO;}}
@@ -861,15 +868,24 @@ function bucketMesh(b,mat){
   const m=new THREE.Mesh(g,mat);m.castShadow=true;m.receiveShadow=true;m.matrixAutoUpdate=false;
   return m;
 }
-const FAMILY={plaster_white:['plaster_white','plaster_white','plaster_offwhite'],plaster_offwhite:['plaster_white','plaster_offwhite'],stone_light:['stone_light']};
-function fillRun(L){
+const FAMILY={plaster_white:['plaster_white','plaster_white','plaster_offwhite'],plaster_offwhite:['plaster_white','plaster_offwhite','plaster_sand'],stone_light:['stone_light','stone_jeru'],
+  plaster_sand:['plaster_sand','plaster_offwhite'],plaster_grey:['plaster_grey','plaster_white'],stone_jeru:['stone_jeru','stone_light']};
+// a run of buildings for a facade line of length L (its middle at mx, mz): the taller residential towers more
+// likely toward the city's middle, the buildings with shops on the main streets (com); 3-6 m gaps between about half
+// of them (gaps), the widths stretched a little to fill the run exactly
+function fillRun(L,mx,mz,com,gaps){
   const V=BUILD.variants.filter(v=>v.type!=='tower'),out=[];let rem=L,prev=-1;
+  const d=Math.min(1,Math.hypot((mx||0)/390,(mz||0)/215));
+  const wt=v=>(v.type==='resi'?0.25+2.6*(1-d):v.type==='tama'?1.1:1)*(com===undefined?1:com?(v.shops?3:0.35):(v.shops?0.4:2.4));
+  const wpick=c=>{let t=0;for(const v of c)t+=wt(v);let x=R()*t;for(const v of c){x-=wt(v);if(x<=0)return v;}return c[c.length-1];};
   while(rem>0.8){
-    const c=V.filter(v=>v.W<=rem+0.8&&v.i!==prev);if(!c.length)break;
-    let v=rpick(c);for(let t=0;t<14&&rem-v.W>0.8&&rem-v.W<9.5;t++)v=rpick(c);
-    out.push(v);rem-=v.W;prev=v.i;
+    const gap=out.length&&gaps&&R()<0.55?rr(3,6):0;
+    const c=V.filter(v=>v.W<=rem-gap+0.8&&v.i!==prev);if(!c.length)break;
+    let v=wpick(c);for(let t=0;t<14&&rem-gap-v.W>0.8&&rem-gap-v.W<9.5;t++)v=wpick(c);
+    out.push({v,gap});rem-=gap+v.W;prev=v.i;
   }
-  const sum=out.reduce((s,v)=>s+v.W,0)||1;return out.map(v=>({v,sx:L/sum}));
+  const sw=out.reduce((s,o)=>s+o.v.W,0)||1,sg=out.reduce((s,o)=>s+o.gap,0);
+  return out.map(o=>({v:o.v,sx:(L-sg)/sw,gap:o.gap}));
 }
 function newChunk(far){const c={hiB:new Map(),loB:new Map(),box:new THREE.Box3(),hi:new THREE.Group(),lo:new THREE.Group(),far:!!far};CHUNKS.push(c);return c;}
 const _m4=new THREE.Matrix4(),_q=new THREE.Quaternion(),_up=new THREE.Vector3(0,1,0),_one=new THREE.Vector3(1,1,1);
@@ -898,8 +914,8 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   for(const [lod,B] of (farOnly?[[v.lo,ch.loB]]:[[v.hi,ch.hiB],[v.lo,ch.loB]])){
     for(const p of lod.parts){
       let key=p.name,col=null;
-      if(key.startsWith('Wall_'))key='Wall_'+style;
-      else if(key.startsWith('Trim_'))key='Trim_'+style;
+      if(key==='Wall_'+v.style)key='Wall_'+style;                      // (the main walls in one of the family's; a stone base keeps its own)
+      else if(key==='Trim_'+v.style)key='Trim_'+style;
       if(key==='Sign')col=sign;else if(key==='Awning')col=awn;
       else if(key==='ShopGlass'||key==='ShopDoorway'){
         if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
@@ -921,30 +937,35 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   }
   const D=v.depth,W=v.W*sx,ex=ax+ux*W,ez=az+uz*W,bx=ax-nx*D,bz=az-nz*D,ex2=ex-nx*D,ez2=ez-nz*D;
   for(const [x,z] of [[ax,az],[ex,ez],[bx,bz],[ex2,ez2]])ch.box.expandByPoint(new THREE.Vector3(x,0,z));
+  if(!farOnly&&!ch.far&&Math.abs(ux*uz)<1e-6)SOLIDS.push({x0:Math.min(ax,ex,bx,ex2),x1:Math.max(ax,ex,bx,ex2),z0:Math.min(az,ez,bz,ez2),z1:Math.max(az,ez,bz,ez2),bld:true});
   ch.box.max.y=Math.max(ch.box.max.y,v.top+5);
 }
 // a facade run from (ax,az) along (ux,uz) for length L, with the street on its right-hand side
-function run(ch,ax,az,ux,uz,L,short){
+function run(ch,ax,az,ux,uz,L,short,com){
   let list;
-  if(short){const c=BUILD.variants.filter(v=>v.W>=14&&v.type!=='tower');const v=rpick(c);list=[{v,sx:L/v.W}];}
-  else list=fillRun(L);
+  if(short){const c=BUILD.variants.filter(v=>v.W>=14&&v.type!=='tower'&&!!v.shops===!!com);const v=rpick(c.length?c:BUILD.variants.filter(v=>v.W>=14&&v.type!=='tower'));list=[{v,sx:L/v.W,gap:0}];}
+  else list=fillRun(L,ax+ux*L/2,az+uz*L/2,com,true);
   let o=0;
-  for(const {v,sx} of list){placeBuilding(ch,v,ax+ux*o,az+uz*o,ux,uz,sx);o+=v.W*sx;}
+  for(const {v,sx,gap} of list){o+=gap;placeBuilding(ch,v,ax+ux*o,az+uz*o,ux,uz,sx);o+=v.W*sx;}
 }
 function buildBuildings(){
   const towers=BUILD.variants.filter(v=>v.type==='tower');
   let tk=0;
   for(const b of BLOCKS){
+    if(b.park)continue;
     const ch=newChunk();
     if(b.towers){                                        // two glass towers on a plaza, facing south
       for(const ox of [4,52])placeBuilding(ch,towers[(tk++)%towers.length],b.x0+ox,b.z0+46,1,0,1);
       continue;
     }
-    // each run goes along the block with the street on its right-hand side
-    run(ch,b.x1,b.z0,-1,0,b.x1-b.x0);                    // north side, facing north
-    run(ch,b.x0,b.z1,1,0,b.x1-b.x0);                     // south side, facing south
-    run(ch,b.x1,b.z1-18,0,-1,b.z1-b.z0-36,true);         // east side
-    run(ch,b.x0,b.z0+18,0,1,b.z1-b.z0-36,true);          // west side
+    // each run goes along the block with the street on its right-hand side (split by the alley, where there is one)
+    const cN=COM_Z.has(b.j),cS=COM_Z.has(b.j+1),cE=COM_X.has(b.i+1),cW=COM_X.has(b.i);
+    if(b.alley){const a0=b.alley-AL,a1=b.alley+AL;
+      run(ch,b.x1,b.z0,-1,0,b.x1-a1,false,cN);run(ch,a0,b.z0,-1,0,a0-b.x0,false,cN);      // north side, facing north
+      run(ch,b.x0,b.z1,1,0,a0-b.x0,false,cS);run(ch,a1,b.z1,1,0,b.x1-a1,false,cS);}       // south side, facing south
+    else{run(ch,b.x1,b.z0,-1,0,b.x1-b.x0,false,cN);run(ch,b.x0,b.z1,1,0,b.x1-b.x0,false,cS);}
+    run(ch,b.x1,b.z1-18,0,-1,b.z1-b.z0-36,true,cE);      // east side
+    run(ch,b.x0,b.z0+18,0,1,b.z1-b.z0-36,true,cW);       // west side
   }
   // the skyline beyond the city: towers (in their light version) to the north, east and south
   const sky=newChunk(true),spots=[];
@@ -2672,7 +2693,15 @@ function curbSpans(){                                     // every street side's
   return out;
 }
 let CURB_SPANS=[];
+const PARK_LAWNS=[];
+function buildLawns(){
+  if(!PARK_LAWNS.length)return;
+  const m=texMat('grass',0.95);m.color.setRGB(0.92,0.95,0.9);m.normalScale.set(0.8,0.8);
+  // (a lawn a few cm over the paving, its edge a little raised kerb of the paving's stone)
+  const g=slabGeo(PARK_LAWNS,0.2,4),mesh=new THREE.Mesh(g,[m,texMat('curb',0.75)]);mesh.receiveShadow=true;mesh.name='Lawns';scene.add(mesh);
+}
 function buildCurbPaint(){
+  buildLawns();
   CURB_SPANS=curbSpans();
   const H=0.153,G={red:{p:[],n:[],u:[],i:[]},blue:{p:[],n:[],u:[],i:[]}};
   const P=(ax,c,t,d,y)=>ax==='x'?[t,y,c+d]:[c+d,y,t];
@@ -3059,6 +3088,33 @@ function buildProps(){
     for(const zz of [b.z0+3,b.z1-3])for(let x=b.x0+6;x<b.x1-4;x+=12){trees.push([x,0.15,zz,rr(0,6.28),Math.floor(R()*2)]);addPost(x,zz,0.25);}
     for(let z=b.z0+12;z<b.z1-10;z+=11){const x=b.x0+48;trees.push([x,0.15,z,rr(0,6.28),Math.floor(R()*2)]);addPost(x,z,0.25);
       benches.push([x+2,0.15,z+4,Math.PI/2]);addPost(x+2,z+3.5,0.45);addPost(x+2,z+4.5,0.45);}
+  }
+  // the courtyards inside the blocks (seen through the gaps and the alleys): a row of trees; in each alley, a
+  // dumpster against a wall and a lamp
+  for(const b of BLOCKS){
+    if(b.towers||b.park)continue;
+    const zc=(b.z0+b.z1)/2;
+    for(let x=b.x0+12;x<b.x1-10;x+=rr(11,16)){if(b.alley&&Math.abs(x-b.alley)<4)continue;
+      const z=zc+rr(-2.5,2.5);trees.push([x,0.15,z,rr(0,6.28),Math.floor(R()*2)]);addPost(x,z,0.3);}
+    if(b.alley){
+      const x=b.alley+AL-0.85,z=b.z0+rr(5,10);SPOTS.Dumpster.push([x,0.15,z,-Math.PI/2]);addPost(x,z,0.95);
+      const x2=b.alley-AL+0.3,z2=b.z1-rr(6,11);lamps.push([x2,0.15,z2,Math.PI/2]);addPost(x2,z2,0.2);
+    }
+  }
+  // the park: four lawns between two crossing paths and a path all round, trees and palms over them, benches on the
+  // paths, lamps along them
+  for(const b of BLOCKS){
+    if(!b.park)continue;
+    const mx=(b.x0+b.x1)/2,mz=(b.z0+b.z1)/2,P=1.6,E=1.5;
+    PARK_LAWNS.push({x0:b.x0+E,x1:mx-P,z0:b.z0+E,z1:mz-P},{x0:mx+P,x1:b.x1-E,z0:b.z0+E,z1:mz-P},
+                    {x0:b.x0+E,x1:mx-P,z0:mz+P,z1:b.z1-E},{x0:mx+P,x1:b.x1-E,z0:mz+P,z1:b.z1-E});
+    for(const L of PARK_LAWNS){
+      for(let k=0;k<7;k++){const x=rr(L.x0+3,L.x1-3),z=rr(L.z0+3,L.z1-3);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<6))continue;
+        (R()<0.3?palms:trees).push([x,0.15,z,rr(0,6.28),Math.floor(R()*2)]);addPost(x,z,0.3);}
+    }
+    for(let x=b.x0+8;x<b.x1-6;x+=12)for(const [z,a] of [[mz-P-0.5,0],[mz+P+0.5,Math.PI]]){if(Math.abs(x-mx)<4)continue;
+      benches.push([x,0.15,z,a]);addPost(x-0.5,z,0.45);addPost(x+0.5,z,0.45);}
+    for(let z=b.z0+6;z<b.z1-4;z+=14){const x=mx+P+0.3;if(Math.abs(z-mz)<4)continue;lamps.push([x,0.15,z,-Math.PI/2]);addPost(x,z,0.2);}
   }
   streetThings(runs,at,yawTo);
   for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)for(let k=0;k<2;k++)man.push([lerp(Xs[i],Xs[i+1],rr(0.25,0.75)),0.003,Zs[j]+rr(-5,5),0]);
@@ -4588,7 +4644,7 @@ function facadePoint(b,x,z,d){
 }
 const freeAt=(x,z,r)=>!postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<p.r+r);
 function windowShop(q){
-  const b=q.block;if(!b||b.towers)return false;                         // (the towers stand back on their plazas)
+  const b=q.block;if(!b||b.towers||b.park)return false;                         // (the towers stand back on their plazas)
   const p=facadePoint(b,q.x,q.z,0.55);if(!p||!freeAt(p.x,p.z,0.4))return false;
   q.mode='path';q.path=[{x:p.x,z:p.z}];q.after=()=>stopStill(q,'Look',rand(6,15),p.face);return true;
 }
@@ -5005,7 +5061,8 @@ function drawMap(){
   F('#e6d2a2',{x0:SHORE,x1:PROM1,z0:-3000,z1:3000});                               // sand
   F('#7cc7d8',{x0:SHORE-40,x1:SHORE,z0:-3000,z1:3000});F('#3f97c4',{x0:-3000,x1:SHORE-40,z0:-3000,z1:3000});   // sea
   for(const w of WALKS)F('#d6cfbf',w);                                               // sidewalks, promenade
-  for(const b of BLOCKS)if(!b.towers)F('#f6f4ef',b);                                 // buildings
+  for(const b of BLOCKS)if(b.park)F('#8fbf6a',b);                                    // the park
+  for(const s_ of SOLIDS)if(s_.bld)F('#f6f4ef',s_);                                   // buildings
   for(const t of TOWER_SPOTS)F('#d9e2ec',t);
   F('#f6f4ef',{x0:MINX,x1:MAXX+800,z0:MINZ-800,z1:MINZ});F('#f6f4ef',{x0:MINX,x1:MAXX+800,z0:MAXZ,z1:MAXZ+800});F('#f6f4ef',{x0:MAXX,x1:MAXX+800,z0:MINZ,z1:MAXZ});
   m.fillStyle='#3a9a3a';for(const c of cash)if(c.m.visible){m.beginPath();m.arc(c.x,c.z,3,0,7);m.fill();}

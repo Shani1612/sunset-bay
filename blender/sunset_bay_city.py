@@ -244,6 +244,13 @@ WALLS['stone_light'] = textured('StoneLight', 'blocks', srgb('#dacbad'), srgb('#
 TRIM['plaster_white'] = principled('TrimWhiteSmooth', srgb('#f2f0eb'), rough=0.55)
 TRIM['plaster_offwhite'] = principled('TrimOffwhite', srgb('#eeeae1'), rough=0.55)
 TRIM['stone_light'] = principled('TrimStoneLight', srgb('#ebe2ce'), rough=0.7)
+# (newer Tel Aviv buildings: warm sand plaster, light grey render, and Jerusalem stone cladding in big blocks)
+WALLS['plaster_sand'] = textured('PlasterSand', 'plaster', srgb('#d3c1a1'), srgb('#e2d4ba'), rough=0.9, bump=0.12)
+WALLS['plaster_grey'] = textured('PlasterGrey', 'plaster', srgb('#b9b8b3'), srgb('#cdccc7'), rough=0.88, bump=0.1)
+WALLS['stone_jeru'] = textured('StoneJeru', 'blocks', srgb('#d6c29a'), srgb('#e6d6b2'), mortar=srgb('#c4b18c'), rough=0.82, bump=0.3)
+TRIM['plaster_sand'] = principled('TrimSand', srgb('#ece4d4'), rough=0.6)
+TRIM['plaster_grey'] = principled('TrimGrey', srgb('#6e6f70'), rough=0.5)
+TRIM['stone_jeru'] = principled('TrimJeru', srgb('#efe6d2'), rough=0.7)
 M['sidewalk_light'] = textured('SidewalkLight', 'slabs', srgb('#cdc1a7'), srgb('#dcd1ba'), mortar=srgb('#ada28a'), scale=2.5, rough=0.85, bump=0.25)
 M['asphalt_light'] = textured('AsphaltLight', 'plaster', srgb('#535458'), srgb('#696a6e'), rough=0.86, bump=0.3)
 M['sand'] = textured('Sand', 'plaster', srgb('#d6bd8c'), srgb('#ebd8ab'), rough=0.95, bump=0.5)
@@ -252,6 +259,10 @@ M['solar'] = principled('SolarPanel', srgb('#1a2a46'), rough=0.12, metal=0.3)
 M['tank'] = principled('SolarTank', srgb('#e2e2de'), rough=0.4, metal=0.3)
 M['tower_glass'] = principled('TowerGlass', srgb('#3c6890'), rough=0.05, metal=0.8)
 M['fin'] = principled('TowerFin', srgb('#c6cad0'), rough=0.35, metal=0.6)
+M['steel'] = principled('SteelGrey', srgb('#4a4d50'), rough=0.45, metal=0.7)
+M['rail_glass'] = principled('RailGlass', srgb('#9fb4b8'), rough=0.05, ior=1.5, spec=1.0)
+M['hedge'] = principled('Hedge', srgb('#3d5a2a'), rough=0.95)
+M['side_win'] = principled('SideWin', srgb('#262c33'), rough=0.08, metal=0.3)
 M['palm_trunk'] = principled('PalmTrunk', srgb('#6c5c47'), rough=0.9)
 M['palm_leaf'] = principled('PalmLeaf', srgb('#4c7c33'), rough=0.6)
 M['palm_dry'] = principled('PalmLeafDry', srgb('#a68b50'), rough=0.8)
@@ -746,7 +757,37 @@ def solar_heater(bm, x, y, z, mi_panel, mi_tank, mi_frame):
         bm_box(bm, x + dx - 0.03, y + 0.75, z, x + dx + 0.03, y + 0.81, z + 1.3, mi_frame)
 
 
-def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, detailed=True, depth=16.0, seed=0):
+def ground_shops(bm, mats, root, name, W, T, depth, top, GH, rnd, detailed):
+    """A ground floor of shops under a sign band: their fronts (shopfront), a sign board over each, and an awning
+    over each or one concrete canopy along the front; the wall over the shops up to GH."""
+    units, pier = shop_units(W, 0.4, rnd)
+    light = rnd.random() < 0.5                                         # silver or dark aluminium
+    shopfront(bm, mats, W, T, depth, top, 0.3, 3.3, units, pier, 0.4, detailed, detailed,
+              M['shop_alu'] if light else M['frame_d'], M['door_alu_s'] if light else M['door_alu'], 1)
+    shop_extras(root, units, T, 3.3)
+    bm_box(bm, 0, 0, 3.3, W, T, GH, 0)                                 # wall over the shops
+    signm = principled(name + '_Sign', srgb(random.choice(SIGN_COLORS)), rough=0.4)
+    mats.append(signm)
+    for u in units:                                                    # a sign board over each shop (the game writes on it)
+        bm_box(bm, u['x0'] + 0.05, -0.14, 3.4, u['x1'] - 0.05, 0.0, 3.92, len(mats) - 1)
+    root['sign'] = [0.3, W - 0.3, -0.14, 3.4, 3.92]
+    if rnd.random() < 0.45:                                            # a fabric awning over each shop ...
+        awm = principled(name + '_Awning', srgb(random.choice(AWNING_COLORS)), rough=0.9)
+        mats.append(awm)
+        ai = len(mats) - 1
+        sb = mat_index(mats, M['shutter_box'])
+        for u in units:
+            a, b = u['x0'] + 0.15, u['x1'] - 0.15
+            bm_hex(bm, [(a, -1.55, 2.62), (b, -1.55, 2.62), (b, -0.24, 3.2), (a, -0.24, 3.2),
+                        (a, -1.55, 2.66), (b, -1.55, 2.66), (b, -0.24, 3.24), (a, -0.24, 3.24)], ai)
+            bm_box(bm, a, -1.57, 2.37, b, -1.53, 2.66, ai)
+            if not u['shutter']:                                       # (its cassette on the wall, where no shutter box is)
+                bm_box(bm, a - 0.05, -0.26, 3.12, b + 0.05, 0.0, 3.27, sb)
+    else:                                                              # ... or a concrete canopy along the front
+        bm_box(bm, 0, -1.3, 3.28, W, 0, 3.4, 1)
+
+
+def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, detailed=True, depth=16.0, seed=0, tama=False):
     """A Tel Aviv-style modernist block: white plaster, long balconies with rounded ends and solid parapets, ribbon
     windows under thin sun ledges, a glazed stairwell (the 'thermometer' window), roll shutters, AC units, a flat
     roof with solar water heaters; shops under a concrete canopy, or an open ground floor on columns (pilotis).
@@ -765,31 +806,7 @@ def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, d
     T = 0.25
     # ---- the mass, and the ground floor
     if shop:
-        units, pier = shop_units(W, 0.4, rnd)
-        light = rnd.random() < 0.5                                         # silver or dark aluminium
-        shopfront(bm, mats, W, T, depth, top, 0.3, 3.3, units, pier, 0.4, detailed, detailed,
-                  M['shop_alu'] if light else M['frame_d'], M['door_alu_s'] if light else M['door_alu'], 1)
-        shop_extras(root, units, T, 3.3)
-        bm_box(bm, 0, 0, 3.3, W, T, GH, 0)                                 # wall over the shops
-        signm = principled(name + '_Sign', srgb(random.choice(SIGN_COLORS)), rough=0.4)
-        mats.append(signm)
-        for u in units:                                                    # a sign board over each shop (the game writes on it)
-            bm_box(bm, u['x0'] + 0.05, -0.14, 3.4, u['x1'] - 0.05, 0.0, 3.92, len(mats) - 1)
-        root['sign'] = [0.3, W - 0.3, -0.14, 3.4, 3.92]
-        if rnd.random() < 0.45:                                            # a fabric awning over each shop ...
-            awm = principled(name + '_Awning', srgb(random.choice(AWNING_COLORS)), rough=0.9)
-            mats.append(awm)
-            ai = len(mats) - 1
-            sb = mat_index(mats, M['shutter_box'])
-            for u in units:
-                a, b = u['x0'] + 0.15, u['x1'] - 0.15
-                bm_hex(bm, [(a, -1.55, 2.62), (b, -1.55, 2.62), (b, -0.24, 3.2), (a, -0.24, 3.2),
-                            (a, -1.55, 2.66), (b, -1.55, 2.66), (b, -0.24, 3.24), (a, -0.24, 3.24)], ai)
-                bm_box(bm, a, -1.57, 2.37, b, -1.53, 2.66, ai)
-                if not u['shutter']:                                       # (its cassette on the wall, where no shutter box is)
-                    bm_box(bm, a - 0.05, -0.26, 3.12, b + 0.05, 0.0, 3.27, sb)
-        else:                                                              # ... or a concrete canopy along the front
-            bm_box(bm, 0, -1.3, 3.28, W, 0, 3.4, 1)
+        ground_shops(bm, mats, root, name, W, T, depth, top, GH, rnd, detailed)
     else:
         # pilotis: the ground floor open under the building, on round columns, with a glazed lobby set back
         bm_box(bm, 0, 3.2, 0, W, depth, GH, 0)
@@ -851,6 +868,8 @@ def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, d
                         x = 0.8 + i * 3.5 + rnd.uniform(0, 1.5)
                         if x + 0.8 < W - 0.8:
                             bm_box(bm, x, -0.38, zf + 0.2, x + 0.8, 0, zf + 0.75, 7)
+    if tama:
+        tama_additions(bm, mats, W, T, depth, GH, FH, floors, top, rnd, detailed)
     # ---- parapet, roof room, solar water heaters
     bm_box(bm, 0, 0, top, W, T, top + 0.9, 0)
     bm_box(bm, 0, T, top, 0.25, depth, top + 0.9, 0)
@@ -864,10 +883,195 @@ def bauhaus(name, x0, side, W, floors, kind, style='plaster_white', shop=True, d
         n = rnd.randint(2, max(2, min(6, int(W / 2.6))))
         for k in range(n):
             x = 1.2 + (W - 2.4) * (k + 0.5) / n
-            solar_heater(bm, x, rnd.uniform(3.0, 5.0), top, 8, 9, 10)
+            if tama:
+                solar_heater(bm, x, rnd.uniform(4.0, 5.5), top + 3.0, 8, 9, 10)
+            else:
+                solar_heater(bm, x, rnd.uniform(3.0, 5.0), top, 8, 9, 10)
     mesh_obj(name + '_Mesh', bm, mats, parent=root)
     root['depth'] = depth
-    root['top'] = top
+    root['top'] = top + (3.0 if tama else 0.0)
+    return root
+
+
+def tama_additions(bm, mats, W, T, depth, GH, FH, floors, top, rnd, detailed):
+    """'Tama 38': an old block strengthened and grown. A tower of steel-framed balconies bolted onto the front (a
+    concrete slab on steel beams and posts, a railing of flat bars) at each end, and a new floor on the roof, set
+    back 3.5 m behind a terrace, in grey render with big sliding windows."""
+    ST, GLs, FR = mat_index(mats, M['steel']), mat_index(mats, M['glass']), mat_index(mats, M['frame_d'])
+    bw = min(3.6, W * 0.3)
+    for bx0 in (0.3, W - 0.3 - bw):
+        bx1 = bx0 + bw
+        for x in (bx0 + 0.05, bx1 - 0.17):                                  # the steel posts, ground to roof
+            bm_box(bm, x, -1.75, GH - 0.4, x + 0.12, -1.63, top, ST)
+        for f in range(1, floors):
+            zf = GH + (f - 1) * FH
+            bm_box(bm, bx0, -1.8, zf - 0.18, bx1, 0, zf, ST)                # beam frame
+            bm_box(bm, bx0 + 0.02, -1.78, zf, bx1 - 0.02, -0.02, zf + 0.1, 1)   # slab
+            if detailed:
+                bm_box(bm, bx0, -1.8, zf + 1.0, bx1, -1.74, zf + 1.06, ST)  # handrail
+                for k in range(int(bw / 0.12)):                             # flat bars
+                    x = bx0 + 0.06 + k * 0.12
+                    bm_box(bm, x, -1.79, zf + 0.1, x + 0.02, -1.75, zf + 1.0, ST)
+                for x in (bx0, bx1 - 0.06):                                 # the sides' railing
+                    bm_box(bm, x, -1.8, zf + 1.0, x + 0.06, 0, zf + 1.06, ST)
+            else:
+                bm_box(bm, bx0, -1.8, zf + 0.1, bx1, -1.76, zf + 1.06, ST)
+    # the new floor on the roof
+    z0, z1 = top, top + 3.0
+    sb = 3.5
+    ops = []
+    n = max(2, int((W - 1.0) / 3.4))
+    for k in range(n):
+        c = 0.5 + (W - 1.0) * (k + 0.5) / n
+        ops.append((c - 1.1, c + 1.1, z0 + 0.15, z0 + 2.4))
+    old = set(bm.verts)                                                     # (its front wall, then moved back sb)
+    facade_floor(bm, W - 0.6, 0.2, z0, z1, [(a - 0.3, b - 0.3, c, d) for (a, b, c, d) in ops], 0)
+    for (a, b, c, d) in ops:
+        glazing(bm, a - 0.3, b - 0.3, c, d, 0.2, detailed, rnd, pitch=1.1, shutters=False, glass=GLs, frame=FR)
+    for v in bm.verts:
+        if v not in old:
+            v.co.x += 0.3
+            v.co.y += sb
+    bm_box(bm, 0.3, sb + 0.2, z0, W - 0.3, depth - 0.3, z1, 0)               # the rest of the new floor
+    bm_box(bm, 0.1, sb - 0.6, z1, W - 0.1, depth - 0.1, z1 + 0.25, 1)        # its roof, a little over
+    if detailed:                                                            # a pergola on the terrace
+        for x in (0.6, W / 2, W - 0.7):
+            bm_box(bm, x, 0.5, z0, x + 0.1, 0.6, z0 + 2.6, ST)
+        for k in range(int((W - 1.0) / 0.5)):
+            x = 0.5 + k * 0.5
+            bm_box(bm, x, 0.4, z0 + 2.6, x + 0.06, sb, z0 + 2.72, ST)
+
+
+def residence(name, x0, side, W, floors, style='plaster_white', shop=False, pattern='jump', detailed=True, depth=18.0, seed=0):
+    """A newer Tel Aviv residential tower (9-16 floors): a stone-clad base, then render or stone above; balconies
+    cantilevered 1.7 m with glass railings, staggered floor by floor ('jump') or stacked in two columns either side
+    of a projecting middle band ('stack'); sliding doors behind them, windows elsewhere, AC units; small windows in
+    the side walls (the gaps between buildings show them); a set-back top floor under a pergola, the roof's lift
+    room, solar water heaters and an antenna. The ground floor: shops, or a lobby set back behind stone columns
+    with a hedge in planters. Facade at |y| = 12.5, like building()."""
+    rnd = random.Random(seed)
+    if side > 0:
+        root = empty(name, (x0, 12.5, 0), 0.0)
+    else:
+        root = empty(name, (x0 + W, -12.5, 0), math.pi)
+    GH, FH = 4.0, 3.15
+    top = GH + (floors - 1) * FH
+    wall, trim = WALLS[style], TRIM[style]
+    mats = [wall, trim, M['frame_d'], M['glass'], M['glass_shop'], M['shutter'], M['roof'], M['ac'], M['solar'], M['tank'],
+            M['metal'], WALLS['stone_jeru'] if style != 'stone_jeru' else WALLS['stone_light'], M['rail_glass'], M['steel'],
+            M['hedge'], M['side_win']]
+    BASE, RG, ST, HG, SW = 11, 12, 13, 14, 15
+    bm = bmesh.new()
+    T = 0.25
+    # ---- the ground floor
+    if shop:
+        ground_shops(bm, mats, root, name, W, T, depth, top, GH, rnd, detailed)
+    else:
+        sb = 2.6                                                                    # the lobby, set back
+        bm_box(bm, 0, sb, 0, W, depth, GH, 0)
+        bm_box(bm, 0, T, GH, W, depth, top, 0)
+        bm_box(bm, -0.02, -0.02, GH - 0.45, W + 0.02, T, GH, BASE)                  # the band over it
+        n = max(3, int(W / 5.0)) + 1
+        for k in range(n):                                                          # stone-clad columns
+            x = 0.35 + (W - 1.0) * k / (n - 1)
+            bm_box(bm, x, 0, 0, x + 0.6, 0.6, GH - 0.45, BASE)
+        c = W / 2
+        bm_box(bm, c - 2.2, sb - 0.06, 0.15, c + 2.2, sb - 0.04, GH - 0.6, 3)     # the lobby's glass
+        if detailed:
+            for x in (c - 2.2, c - 1.0, c, c + 1.0, c + 2.2):
+                bm_box(bm, x - 0.04, sb - 0.1, 0.15, x + 0.04, sb - 0.02, GH - 0.6, 2)
+            bm_box(bm, c - 2.2, sb - 0.1, GH - 0.68, c + 2.2, sb - 0.02, GH - 0.6, 2)
+            bm_box(bm, c - 1.6, -0.9, GH - 0.75, c + 1.6, sb, GH - 0.6, 1)          # entrance canopy
+        for (a, b) in ((0.4, c - 2.6), (c + 2.6, W - 0.4)):                        # planters with a hedge
+            if b - a > 1.0:
+                bm_box(bm, a, 1.0, 0.15, b, 2.2, 0.6, BASE)
+                bm_box(bm, a + 0.08, 1.08, 0.6, b - 0.08, 2.12, 1.25, HG)
+        root['sign'] = []
+    # ---- the floors: which spans have a balcony on each
+    mid = W / 2
+    if pattern == 'stack':
+        bands = [(0.3, mid - 1.0), (mid + 1.0, W - 0.3)]
+    else:
+        bands = [(0.3, mid - 0.2), (mid + 0.2, W - 0.3)]
+    for f in range(1, floors):
+        zf = GH + (f - 1) * FH
+        z1 = zf + FH
+        top_floor = f == floors - 1
+        if pattern == 'stack':
+            balc = bands
+        else:
+            balc = [bands[f % 2]]
+        ops = []
+        nwin = max(2, int(W / 3.2))
+        for k in range(nwin):
+            a = W * k / nwin + 0.45
+            b = W * (k + 1) / nwin - 0.45
+            cx = (a + b) / 2
+            on_balc = any(p <= cx <= q for (p, q) in balc)
+            if pattern == 'stack' and abs(cx - mid) < 1.0:
+                continue
+            if on_balc:
+                ops.append((a, b, zf + 0.12, zf + 2.5))                             # sliding doors
+            else:
+                ops.append((a + 0.2, b - 0.2, zf + 0.9, zf + 2.4))                  # windows
+        ops.sort()
+        facade_floor(bm, W, T, zf, z1, ops, 0 if f > 2 else BASE)
+        for (a, b, oz0, oz1) in ops:
+            glazing(bm, a, b, oz0, oz1, T, detailed, rnd, pitch=1.2, shutters=oz0 > zf + 0.5)
+        for (p, q) in balc:
+            bm_box(bm, p, -1.7, zf - 0.08, q, 0, zf + 0.14, 1)                      # slab
+            if detailed:
+                bm_box(bm, p + 0.04, -1.68, zf + 0.14, q - 0.04, -1.64, zf + 1.05, RG)    # glass railing
+                bm_box(bm, p, -1.7, zf + 1.05, q, -1.62, zf + 1.1, ST)                    # handrail
+                for x in (p + 0.02, q - 0.06):
+                    bm_box(bm, x, -1.7, zf + 0.14, x + 0.04, 0, zf + 1.1, ST)
+                if rnd.random() < 0.6:                                              # an AC unit on the balcony
+                    x = rnd.uniform(p + 0.3, q - 1.2)
+                    bm_box(bm, x, -0.55, zf + 0.14, x + 0.85, -0.2, zf + 0.7, 7)
+                if rnd.random() < 0.35:                                             # a plant pot
+                    x = rnd.uniform(p + 0.3, q - 0.6)
+                    bm_box(bm, x, -1.5, zf + 0.14, x + 0.4, -1.1, zf + 0.5, BASE)
+                    bm_box(bm, x - 0.1, -1.6, zf + 0.5, x + 0.5, -1.0, zf + 1.1, HG)
+            else:
+                bm_box(bm, p, -1.7, zf + 0.14, q, -1.64, zf + 1.1, RG)
+        if pattern == 'stack':                                                      # the middle band, a little proud
+            bm_box(bm, mid - 1.0, -0.35, zf, mid + 1.0, T, z1, 1)
+            bm_box(bm, mid - 0.4, -0.37, zf + 0.6, mid + 0.4, -0.35, zf + 2.6, 3 if not top_floor else 1)
+        if detailed:
+            for x in [W * (k + 0.5) / nwin for k in range(nwin)]:
+                if rnd.random() < 0.18:                                             # an AC unit under a window
+                    if not any(p - 0.5 <= x <= q + 0.5 for (p, q) in balc):
+                        bm_box(bm, x - 0.4, -0.35, zf + 0.15, x + 0.4, 0, zf + 0.7, 7)
+        # the side walls' small windows (bathrooms, kitchens, stairs)
+        for sx, yy in ((-0.02, 0), (W + 0.0, 1)):
+            for y in (depth * 0.3, depth * 0.62):
+                bm_box(bm, sx, y, zf + 1.2, sx + 0.02, y + 0.9, zf + 2.2, SW)
+    # ---- the roof: parapet, a set-back pergola terrace, lift room, solar heaters, antenna
+    bm_box(bm, 0, 0, top, W, T, top + 1.1, 0)
+    bm_box(bm, 0, T, top, 0.25, depth, top + 1.1, 0)
+    bm_box(bm, W - 0.25, T, top, W, depth, top + 1.1, 0)
+    bm_box(bm, 0, depth - 0.25, top, W, depth, top + 1.1, 0)
+    bm_box(bm, -0.04, -0.05, top + 1.1, W + 0.04, T + 0.03, top + 1.2, 1)
+    rx = rnd.uniform(2.0, max(2.1, W - 6.0))
+    bm_box(bm, rx, depth * 0.5, top, rx + 3.6, depth * 0.5 + 4.0, top + 3.0, 0)
+    bm_box(bm, rx - 0.05, depth * 0.5 - 0.05, top + 3.0, rx + 3.65, depth * 0.5 + 4.05, top + 3.12, 1)
+    if detailed:
+        for x in (0.8, W / 2, W - 0.9):                                             # the pergola's posts and slats
+            bm_box(bm, x, 0.6, top, x + 0.12, 0.72, top + 2.5, ST)
+        for k in range(int((W - 1.4) / 0.45)):
+            x = 0.7 + k * 0.45
+            bm_box(bm, x, 0.5, top + 2.5, x + 0.06, 4.2, top + 2.62, ST)
+        n = rnd.randint(4, max(4, min(10, int(W / 2.2))))
+        for k in range(n):
+            x = 1.2 + (W - 2.4) * (k + 0.5) / n
+            solar_heater(bm, x, depth - 3.0, top, 8, 9, 10)
+        ax_ = rnd.uniform(2, W - 2)
+        bm_cyl(bm, ax_, depth * 0.75, top, top + 5.0, 0.04, 6, 10)                  # antenna mast
+        for z in (top + 3.0, top + 4.0, top + 4.8):
+            bm_box(bm, ax_ - 0.6, depth * 0.75 - 0.02, z, ax_ + 0.6, depth * 0.75 + 0.02, z + 0.03, 10)
+    mesh_obj(name + '_Mesh', bm, mats, parent=root)
+    root['depth'] = depth
+    root['top'] = top + 1.2
     return root
 
 
