@@ -251,6 +251,55 @@ python blender/make_beach.py -- city/assets/beach.glb [--renders DIR] [--size 20
   under sail, three motor boats, two jet skis weaving, three kayaks near the shore and a cargo ship on the horizon.
   Everything afloat bobs, pitches and rolls; the boats wrap round beyond the beach's ends.
 
+## Walk-in shops (`city/assets/shopkit.glb`, `city/assets/tex/labels.jpg`)
+
+Every shop has a glass door you can open and walk through, into a furnished shop with goods on its shelves and a
+shopkeeper behind the counter. The designs are all original: Tel Aviv shops with invented Hebrew brands.
+
+- **Storefronts** (`blender/sunset_bay_city.py`): each shop window is split into shop units, 5 to 7.5 m wide, with
+  piers between them. Each unit has its own half of the sign and awning, a full-height glass door in an aluminium
+  frame (push bar, handle, door closer, a threshold), a stall riser under the glass (mosaic, a two-tone painted band
+  or terrazzo), a roll-shutter box with its guide rails, and an empty room 6 m deep carved into the building.
+- **Packaging** (`blender/shop_labels.js`, drawn in Chromium on a canvas, Hebrew right to left): an atlas of 588
+  designs. It has cereal and crackers, pasta, rice, coffee, tea, chocolate, snacks, soft drinks, water, milk,
+  yogurts, hummus and tuna tins, tahini and pickle jars, spices, cleaning products, shampoo, medicines, books, toy
+  and shoe boxes and wine labels. It also has price strips in ₪, posters ("מבצע!", "2 ב־₪10"), stickers ("פתוח",
+  opening hours, card logos), menu boards, and swatches of the fixtures' surfaces.
+- **The kit** (`blender/make_shopkit.py`): 62 fixtures modelled in Blender and UV-mapped into the atlas. Their light
+  is baked by Cycles in a lit reference shop into each corner, so a fixture looks the same in any shop. It covers:
+  - wall shelving, double-sided gondolas, wine and book shelves;
+  - drinks fridges, freezers, counters with a register;
+  - glass service counters and the cooks' back counters;
+  - produce crates, bread racks, clothes rails, round racks, mannequins, shoe walls;
+  - barber stations and chairs, washers and dryers, flower stands and buckets, café tables, potted plants;
+  - ceiling panels, the air conditioner and the CCTV camera.
+
+  Each shelf carries light probes. The game fills the shelves with products made on the spot (boxes, cans,
+  bottles, jars, bags, cartons, folded and hanging clothes, shoes, flowers, fruit), so no two shelves are the same,
+  and lights them by those probes.
+- **Kinds:** the sign picks the shop. All 32 names map to an archetype and its goods (`SHOP_KIND`), so the sign,
+  the inside and the far view through the glass always agree. The archetypes are grocery, kiosk, greengrocer,
+  drinks, pharmacy, housewares, toys, hardware, books, bakery, food counter, café, cakes, ice cream, clothes, shoes,
+  glass cases, barber, laundry and florist. `layoutShop` places the fixtures for the unit's exact width, with a
+  clear path from the door.
+- **Streaming:** the 4 nearest shops within 30 m are furnished, and each is built once and cached. Their glass turns
+  clear, while farther shops keep interior mapping (below). The door swings open as you come near. Inside, you
+  can't walk through the fixtures or out through the walls, and the camera stays in the room.
+- **Outside, by kind:** posters and stickers on the glass (their white backs seen from inside), a blinking LED
+  "פתוח" sign in some, a door mat, and grime on the risers. On the sidewalk:
+  - crates of produce at a greengrocer;
+  - an ice-cream freezer and water packs at a kiosk;
+  - flower buckets at a florist;
+  - an A-frame menu board and tables at a café or bakery;
+  - plastic tables at a falafel place.
+
+```
+node blender/shop_labels.js                       (labels.jpg, labels.json)
+python blender/make_shopkit.py --report           (bpy; the full bake, about an hour)
+python blender/make_shopkit.py --only=Plant --out=part.glb && python3 blender/splice_kit.py part.glb
+                                                  (one module rebaked and put into the kit in place of its old one)
+```
+
 ## The shops behind the shop windows (`city/assets/tex/shops.jpg`)
 
 The shop windows show real shops with depth. `blender/make_interiors.py` builds six shops with `propkit`'s shapes
@@ -263,8 +312,10 @@ and materials: a café, a mini-market, a clothes shop, a pharmacy, a bookshop an
 - **In the game:** `shopGlass` in `city/index.html` treats each shop as a box 3.4 m high and 6 m deep. For every
   pixel of the glass it follows the view ray into the box, finds the point the ray hits and looks it up in the
   cube from the room's middle. The interior moves with depth as you walk past ("interior mapping").
-- **Shop size:** every building's window carries its middle and width, so the shop fits the window. A window over
-  8.5 m holds two shops. Which shop goes where, and whether it is mirrored, is picked by the building's place.
+- **Shop size:** every shop unit's glass carries its middle and width, so the shop fits the window. Which of the six
+  rooms shows is picked by the unit's sign, through its kind (`SHOP_KIND` `far`: a café or food counter, a grocery,
+  clothes, glass cases, books and toys, or shoes), so a "צעצועים" sign never shows a pharmacy behind it. Near the
+  player the glass turns clear and the real shop is behind it (above).
 - **The glass:** it reflects the sky by Fresnel's law and lets the rest through. A lit shop looks a little dimmer
   than the sunny facade.
 

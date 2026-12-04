@@ -2,7 +2,8 @@
 racks, service counters and the cooks' equipment, clothes rails, shoe walls, barbers' chairs, washers, flower
 stands, tables and chairs, menu boards, the ceilings' lights and the rest, modelled here and lit by Cycles.
 
-    python make_shopkit.py [--quick] [--only Name,Name]        (Blender's bpy module; after shop_labels.js)
+    python make_shopkit.py [--quick] [--only=Name,Name] [--out=path.glb] [--report]   (Blender's bpy module; after shop_labels.js)
+    (--only: those modules and the first, the light's unit, to --out; splice them into the kit with splice_kit.py)
 
 Reads city/assets/tex/labels.json (the atlas of shop_labels.js: the products' packaging, price strips, menus,
 posters, and swatches of the fixtures' colours and surfaces) and writes city/assets/shopkit.glb.
@@ -971,19 +972,77 @@ def bucket_row(name, n=4):
 
 
 def plant(name, h=1.5):
-    """A potted ficus: a terracotta pot, soil, a trunk, clusters of leaves."""
+    """A potted rubber fig: a terracotta pot with a lip on a saucer, soil, a curved trunk and its branches, and
+    leaves one by one along them (each folded at its midrib, a little drooping, both sides; older ones darker)."""
     K = Kit(name, 'free', 0.6, 0.6, h)
     rnd = random.Random(77)
-    K.lathe([(0, 0), (0.15, 0), (0.19, 0.34), (0.205, 0.36), (0.19, 0.37)], S['terra'], segs=16)
-    K.disc((0, 0, 0.32), 0.18, S['soil'], n=14, plane='z')
-    K.cyl((0, 0, 0.32), 0.02, 0.0, h * 0.62 - 0.32, S['brown'], segs=6)
-    for i in range(11):
-        t = rnd.uniform(0, 2 * math.pi)
-        r = rnd.uniform(0.05, 0.2)
-        z = rnd.uniform(h * 0.45, h * 0.88)
-        s = rnd.uniform(0.09, 0.14)
-        K.lathe([(0, 0), (s * 0.8, s * 0.3), (s, s), (s * 0.7, s * 1.6), (0, s * 1.8)], S['leaf'], segs=8,
-                at=(r * math.cos(t), r * math.sin(t), z), sx=1.2, sy=0.9)
+    K.lathe([(0, 0), (0.2, 0), (0.215, 0.012), (0.21, 0.03), (0.2, 0.03)], S['terra'], segs=20)          # the saucer
+    K.lathe([(0, 0.03), (0.145, 0.03), (0.175, 0.29), (0.178, 0.3), (0.198, 0.302), (0.2, 0.36), (0.19, 0.362),
+             (0.183, 0.34)], S['terra'], segs=20)
+    K.disc((0, 0, 0.335), 0.183, S['soil'], n=18, plane='z')
+
+    def tube(p0, p1, r0, r1, n=6):
+        """A tapered round stem from p0 to p1 (open ends: they meet the soil, the trunk or a leaf)."""
+        p0, p1 = Vector(p0), Vector(p1)
+        ax = (p1 - p0).normalized()
+        a = ax.orthogonal().normalized()
+        b = ax.cross(a)
+        r0v = [K.bm.verts.new(p0 + (a * math.cos(2 * math.pi * i / n) + b * math.sin(2 * math.pi * i / n)) * r0) for i in range(n)]
+        r1v = [K.bm.verts.new(p1 + (a * math.cos(2 * math.pi * i / n) + b * math.sin(2 * math.pi * i / n)) * r1) for i in range(n)]
+        for i in range(n):
+            j = (i + 1) % n
+            f = K.bm.faces.new((r0v[i], r0v[j], r1v[j], r1v[i]))
+            for l in f.loops:
+                l[K.uvl].uv = S['brown'].uv(0.5, 0.5, 1, 1, 0.5, 0.5)
+            f.smooth = True
+            f[K.glow] = 0.0
+
+    def leaf(base, out, L, W, droop, twist, surf):
+        """A leaf from its stalk's end along `out` (horizontal), tilted down by droop, rolled by twist: two halves
+        folded up 14 degrees at the midrib, and their backs."""
+        base, out = Vector(base), Vector(out).normalized()
+        d = (out * math.cos(droop) + Vector((0, 0, -math.sin(droop)))).normalized()
+        side = d.cross(Vector((0, 0, 1))).normalized()
+        up = side.cross(d).normalized()
+        side, up = side * math.cos(twist) + up * math.sin(twist), up * math.cos(twist) - side * math.sin(twist)
+        fold = math.radians(14)
+        outl = [(0.0, 0.0), (0.12, 0.3), (0.35, 0.48), (0.62, 0.42), (0.86, 0.2), (1.0, 0.0)]
+        for sg in (1, -1):
+            pts = [base + d * (x * L) + (side * (sg * y * W * math.cos(fold)) + up * (y * W * math.sin(fold))) for x, y in outl]
+            pts = pts if sg > 0 else pts[::-1]
+            K.face(pts, surf)
+            # (the back 1.5 mm behind: faces in one plane back to back start each other's bake rays)
+            n = (pts[1] - pts[0]).cross(pts[2] - pts[0]).normalized()
+            K.face([p - n * 0.0015 for p in pts[::-1]], surf)
+
+    # the trunk: from the soil, bending a little, then three branches up and out
+    top = Vector((0.03, -0.02, h * 0.55))
+    mid = Vector((0.015, 0.0, 0.33 + (top.z - 0.33) * 0.5))
+    tube((0, 0, 0.31), mid, 0.022, 0.019)
+    tube(mid, top, 0.019, 0.015)
+    tips = []
+    for k, (ang, rise, reach) in enumerate(((0.4, 0.42, 0.2), (2.5, 0.36, 0.22), (4.4, 0.4, 0.18))):
+        e = top + Vector((reach * math.cos(ang), reach * math.sin(ang), rise))
+        m = top + (e - top) * 0.5 + Vector((0, 0, -0.03))
+        tube(top, m, 0.013, 0.011)
+        tube(m, e, 0.011, 0.007)
+        tips.append((top, m, e))
+    # the leaves: along each branch and the upper trunk, alternate sides, smaller and lighter towards the tips
+    dark, light = S['olive'], S['leaf']
+    for (a, m, e) in tips + [(mid, mid, top)]:
+        n = 30 if a is not mid else 10
+        for i in range(n):
+            t = 0.12 + 0.88 * i / max(1, n - 1)
+            p = (a + (m - a) * (t * 2)) if t < 0.5 else (m + (e - m) * (t * 2 - 1))
+            ang = rnd.uniform(0, 2 * math.pi) if a is mid else i * 2.4 + rnd.uniform(-0.4, 0.4)
+            o = Vector((math.cos(ang), math.sin(ang), 0.0))
+            L = rnd.uniform(0.16, 0.24) * (1.0 - 0.35 * t)
+            st = p + o * 0.035 + Vector((0, 0, 0.012))
+            tube(p, st, 0.003, 0.0025, n=4)
+            leaf(st, o, L, L * rnd.uniform(0.48, 0.58), rnd.uniform(0.1, 0.6) * (1.2 - t), rnd.uniform(-0.35, 0.35),
+                 dark if (t < 0.45 and rnd.random() < 0.7) else light)
+        # a new leaf rolled up at the tip
+        K.lathe([(0, 0), (0.008, 0.02), (0.006, 0.06), (0, 0.075)], light, segs=5, at=tuple(e))
     return K
 
 
@@ -1491,7 +1550,7 @@ def main():
     bpy.ops.object.select_all(action='DESELECT')
     for ob in out + [info]:
         ob.select_set(True)
-    path = os.path.join(ASSETS, 'shopkit.glb')
+    path = next((a[6:] for a in sys.argv if a.startswith('--out=')), os.path.join(ASSETS, 'shopkit.glb'))
     bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_extras=True, export_yup=True,
                               export_apply=True, export_vertex_color='ACTIVE', export_all_vertex_colors=False,
                               export_materials='EXPORT', export_image_format='NONE', export_normals=False, export_texcoords=True)

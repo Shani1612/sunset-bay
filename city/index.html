@@ -1656,6 +1656,7 @@ function layoutShop(U,rnd){
     sideRow(B,0.3,D-1.6,['BucketRow'],{},true);
     add('CounterR',A+sA*(0.62+0.35),D-0.9,'out',{counter:true});
     sideRow(A,startA(0.32),D-1.6,['BucketRow'],{});
+    backRow(doorL?1.75:0.8,doorL?W-0.8:W-1.75,['BucketRow'],{});     // (between the keeper's place and the fridges)
     place('FlowerStand','out',{},W/2,D*0.45,0.7);place('FlowerStand','out',{},W/2,D*0.7,0.7);
     place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.15);place('Plant','out',{},doorL?W-0.4:0.4,D-0.4,0.15);
   }
