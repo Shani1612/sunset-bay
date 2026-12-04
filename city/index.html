@@ -1506,7 +1506,6 @@ function fillSlot(B,s,M,goods,rnd){
   else{W=x1-x0-0.01;D=dd;mirror=true;_sm.makeRotationY(Math.PI).setPosition(x1-0.005,z0,-(y1-gap));}
   _sr.multiplyMatrices(M,_sm);
   SL={B,e:_sr.elements,W,D,H,Hg:H*fh,pf:s.pf,pu:s.pu,heap,mirror,shade:1,fixed:null,nd:k==='fridge'?2:3};
-  const __i0=B.i.length;
   if(k==='tray')fillTray(g,rnd);
   else if(k==='hangr')fillHangRound(rnd);
   else if(k==='fold')fillFold(g,rnd);
@@ -1523,7 +1522,6 @@ function fillSlot(B,s,M,goods,rnd){
   else if(g==='books')fillBooks(rnd);
   else if(g==='wine'&&s.n===0)fillShelf('winecase',rnd);          // (the lowest shelf: cases of six)
   else fillShelf(k==='fridge'?(g==='dairy'?'dairy':'drinks'):k==='rack'?'sweets':g||'dry',rnd);
-  if(window.__TRI){const kk=k+'/'+(g||'');window.__TRI[kk]=(window.__TRI[kk]||0)+(B.i.length-__i0)/3;}
   SL=null;
 }
 
@@ -1746,9 +1744,24 @@ function buildShop(U){
   const hx=(U.hinge?U.d1-0.06:U.d0+0.06)-U.x0;
   U.rects=lay.rects.map(r=>[r[0]-0.03,r[1]+0.03,r[2]-0.03,r[3]+0.03]).concat([[hx-(U.hinge?0.07:0),hx+(U.hinge?0:0.07),-0.2,1.0]]);
   U.lay=lay;U.g=g;U.tris=(B.i.length+G.i.length)/3;scene.add(g);SHOP_BUILT.push(U);
+  shopKeeper(U);
   return U;
 }
-function dropShop(U){scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();});U.g=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
+// the shopkeeper: behind the till, now idle, now on the phone; turned to the player and talking when they come to
+// the counter (one of the people: knocked over, they get up and go back to it)
+const FACE_RD={out:[0,-1],in:[0,1],'+x':[1,0],'-x':[-1,0]};
+function shopKeeper(U){
+  const it=U.lay.items.find(i=>i.counter);if(!it||!peds.length)return;
+  const f=FACE_RD[it.dir],rx=clamp(it.rx-f[0]*0.62,0.32,U.W-0.32),rd=clamp(it.rd-f[1]*0.62,0.32,U.lay.D-0.32);
+  const s=U.x0+rx,t=U.T+rd,x=U.ax+U.ux*s-U.nx*t,z=U.az+U.uz*s-U.nz*t;
+  const q=spawnPed(x,z);if(!q)return;
+  const wx=f[0]*U.ux-f[1]*U.nx,wz=f[0]*U.uz-f[1]*U.nz;
+  q.mode='keeper';q.path=[];q.after=null;q.block=null;q.line=null;q.y=U.fl;
+  q.keep={x,z,face:Math.atan2(wx,wz),t:rand(4,20),U};q.a=q.keep.face;U.keeper=q;
+}
+function dropShop(U){
+  if(U.keeper){const q=U.keeper;U.keeper=null;if(q.mode==='keeper')removePed(q);else{q.keep=null;if(q.prevMode==='keeper')q.prevMode='loop';}}
+  scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();});U.g=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
 // ---- which shops are furnished: the nearest few (one built a turn, none while driving fast)
 let shopT=0;
 function updateShops(dt,force){
@@ -3738,6 +3751,12 @@ function updatePed(q,dt){
   }else if(q.mode==='wait'){
   }else if(q.mode==='sit'){updateSit(q,dt);
   }else if(q.mode==='still'){const T=q.task;T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0)standUp(q);
+  }else if(q.mode==='keeper'){const K=q.keep;
+    if(!K){q.mode='loop';joinNearestLoop(q);}
+    else if(Math.hypot(K.x-q.x,K.z-q.z)>0.25){speed=1.1;q.base=null;stepTo(q,K.x,K.z,speed,dt);q.y=K.U.fl;}
+    else{const near=!player.car&&Math.hypot(player.x-q.x,player.z-q.z)<3.2;q.y=K.U.fl;
+      q.a=turnTo(q.a,near?Math.atan2(player.x-q.x,player.z-q.z):K.face,dt*4);
+      if(near)q.base='Talk';else{if(q.base==='Talk')q.base=null;if((K.t-=dt)<=0){K.t=rand(8,24);q.base=Math.random()<0.4?'Phone':null;}}}
   }else if(q.mode==='lounge'){
   }else if(q.mode==='swim'){updateSwim(q,dt);
   }else if(q.mode==='path'){
@@ -3790,7 +3809,7 @@ function updatePed(q,dt){
 function knock(q,c,lie){
   if(q.mode==='knocked'||q.mode==='ride')return;
   standUp(q);q.act=null;q.push=null;
-  q.prevMode=q.mode==='line'?'line':'loop';q.mode='knocked';q.timer=lie||rand(1.6,2.6);q.kn={ph:'fall',t:0};q.path=[];q.after=null;
+  q.prevMode=q.mode==='line'||(q.mode==='keeper'&&q.keep)?q.mode:'loop';q.mode='knocked';q.timer=lie||rand(1.6,2.6);q.kn={ph:'fall',t:0};q.path=[];q.after=null;
   const s=Math.hypot(c.vx||0,c.vz||0)||c.v;q.kx=(c.vx||Math.sin(c.a)*c.v)*0.6;q.kz=(c.vz||Math.cos(c.a)*c.v)*0.6;
   q.a=Math.atan2(-q.kx,-q.kz);thud();
   if(c===player.car){addMoney(-50);flash('פגעת בהולך רגל: קנס ₪50','#ff6b5e');}
