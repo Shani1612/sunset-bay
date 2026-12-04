@@ -1134,7 +1134,7 @@ function slotLight(x,y,z,nx,ny,nz){
   const S=SL,u=S.mirror?1-x/S.W:x/S.W,dz=clamp(-z/S.D,0,1);
   let L;
   if(S.heap)L=bil(S.pu,5,3,u,dz)*(0.5+0.5*Math.max(0,ny));
-  else if(ny>0.6)L=bil(S.pu,5,3,u,dz);
+  else if(ny>0.6)L=Math.max(bil(S.pu,5,3,u,dz),bil(S.pf,5,4,u,1)*(0.55-0.5*dz));   // (a top: the aisle's light at the shelf's edge, under the next shelf further in)
   else L=bil(S.pf,5,4,u,clamp(y/S.Hg,0,1))*(ny<-0.5?0.25:0.5+0.5*Math.max(0,nz))*(1-0.45*dz);
   return L*(0.72+0.28*clamp(y/0.05,0,1));
 }
@@ -1498,7 +1498,11 @@ function pPlush(cx,y0,zf,rnd){const c=SWU(['brown','pink','sky','cream','beige']
 // a fixture's slot, into the shop's mesh: its frame from the kit's slot (Blender's axes) through the fixture's
 // matrix M (the kit's glTF axes into the shop's)
 const _sm=new THREE.Matrix4(),_sr=new THREE.Matrix4();
-function fillSlot(B,s,M,goods,rnd){
+// the shelf boards under the goods (the kit's are baked dark under its stand-in goods): a liner in the board's
+// colour, lit like the goods' tops (seen in the gaps, behind the rows, and from above on an open top shelf), and
+// the panel behind them to its top (a gondola's centre panel: 1.43 m), the uprights at the bay's ends
+const LINER=n=>n==='ShelfWood_books'?['woodlight']:n==='ShelfWood_wine'?['wooddark']:n==='ShelfWall_tools'?['midgrey']:n==='Gondola'?['white',1.43]:/^(ShelfWall|ShelfShallow|Gondola)/.test(n)?['white']:null;
+function fillSlot(B,s,M,goods,rnd,liner){
   const [x0,y0,z0,x1,y1,z1]=s.b,k=s.k,g=goods||s.goods,flat=k==='menu',[gap,fd,fh]=flat?[0,1,1]:s.fill||[0.01,0.8,0.8],H=z1-z0;
   if(fd<=0||fh<=0)return;
   const heap=s.f==='+z',dd=(y1-y0)*fd;
@@ -1508,6 +1512,12 @@ function fillSlot(B,s,M,goods,rnd){
   else{W=x1-x0-0.01;D=dd;mirror=true;_sm.makeRotationY(Math.PI).setPosition(x1-0.005,z0,-(y1-gap));}
   _sr.multiplyMatrices(M,_sm);
   SL={B,e:_sr.elements,W,D,H,Hg:H*fh,pf:s.pf,pu:s.pu,heap,mirror,shade:1,fixed:null,nd:k==='fridge'?2:3};
+  if(liner&&k==='shelf'&&!heap){const [u,v]=SWU(liner[0]),Df=y1-y0-gap,zb=-Df+0.002,Hb=liner[1]?Math.min(H,liner[1]-z0):H;
+    Q(V(0,0.002,0,0,1,0,u,v),V(W,0.002,0,0,1,0,u,v),V(W,0.002,-Df,0,1,0,u,v),V(0,0.002,-Df,0,1,0,u,v));
+    if(Hb>0.02){Q(V(0,0.002,zb,0,0,1,u,v),V(W,0.002,zb,0,0,1,u,v),V(W,Hb,zb,0,0,1,u,v),V(0,Hb,zb,0,0,1,u,v));
+      const [gu,gv]=SWU('grey'),xl=-0.007,xr=W+0.007;                  // (the uprights' sides, the bay's ends)
+      Q(V(xl,0.002,0,1,0,0,gu,gv),V(xl,0.002,-Df,1,0,0,gu,gv),V(xl,Hb,-Df,1,0,0,gu,gv),V(xl,Hb,0,1,0,0,gu,gv));
+      Q(V(xr,0.002,-Df,-1,0,0,gu,gv),V(xr,0.002,0,-1,0,0,gu,gv),V(xr,Hb,0,-1,0,0,gu,gv),V(xr,Hb,-Df,-1,0,0,gu,gv));}}
   if(k==='tray')fillTray(g,rnd);
   else if(k==='hangr')fillHangRound(rnd);
   else if(k==='fold')fillFold(g,rnd);
@@ -1734,7 +1744,7 @@ function buildShop(U){
     const fp=footprint(K,M,U);it.fp=fp;
     if(K.x.anchor==='wall'||K.x.anchor==='free'||K.x.anchor==='end')lay.rects.push(fp);
     const gl=it.g2?[it.g2[0],it.g2[1]]:null;
-    K.slots.forEach(s=>fillSlot(B,s,M,gl?(s.f==='+y'?gl[1]:gl[0]):it.g,rnd));
+    const ln=LINER(it.n);K.slots.forEach(s=>fillSlot(B,s,M,gl?(s.f==='+y'?gl[1]:gl[0]):it.g,rnd,ln));
   }
   shell(B,U,lay,rnd);
   const g=new THREE.Group(),inner=new THREE.Group();inner.matrixAutoUpdate=false;inner.matrix.copy(U.frame);
