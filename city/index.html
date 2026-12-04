@@ -550,6 +550,13 @@ let KITG=null,LABELS=null;
 gltfL.load('assets/shopkit.glb',g=>{KITG=g;},undefined,e=>{console.warn('shop kit',e);KITG=false;});
 new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));
 const LABEL_TEX=texL.load('assets/tex/labels.jpg',t=>{t.needsUpdate=true;},undefined,e=>console.warn('labels',e));
+// the shops' walls, floors and ceilings (blender/make_shop_surfaces.py: albedo; normal and roughness), the things on them
+// (blender/shop_walls.js: the atlas, its index)
+const SHELL_TEX={};let SHOPWALL=null;
+for(const n of ['floor_terrazzo','floor_porcelain','floor_quarry','wall_paint','wall_ceramic','ceiling_tile','ceiling_gypsum'])
+  SHELL_TEX[n]=['a','n'].map(k=>texL.load('assets/tex/shop_'+n+'_'+k+'.jpg',t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;t.needsUpdate=true;},undefined,fail));
+const SHOPWALL_TEX=texL.load('assets/tex/shopwall.jpg',t=>{t.flipY=false;t.anisotropy=MAX_ANISO;t.needsUpdate=true;},undefined,fail);
+new THREE.FileLoader(manager).load('assets/tex/shopwall.json',t=>{try{SHOPWALL=JSON.parse(t);}catch(e){console.warn('shopwall',e);}},undefined,e=>console.warn('shopwall',e));
 LABEL_TEX.flipY=false;LABEL_TEX.encoding=THREE.sRGBEncoding;LABEL_TEX.anisotropy=MAX_ANISO;     // the date palms (blender/make_palms.py)   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
 // the player: the dressed, animated character (if it can't load, the game falls back to a simple figure)
 let PLAYERGLB=null;
@@ -986,7 +993,7 @@ function updateChunks(){
 // =====================================================================================================
 const SHOP_UNITS=[],SHOP_GRID=new Map(),SHOP_ACTIVE=[],SHOP_BUILT=[];
 const sgKey=(x,z)=>Math.floor(x/32)+'|'+Math.floor(z/32);
-const SHOP_NEAR=30,SHOP_MAX=4,SHOP_GAIN=1.45;   // (the shops furnished: within 30 m, the 4 nearest; the inside's light against the street's)
+const SHOP_NEAR=30,SHOP_MAX=4,SHOP_GAIN=1.2;   // (the shops furnished: within 30 m, the 4 nearest; the inside's light against the street's)
 // the shops by their sign: the archetype furnishing them, and the room the far glass shows (blender/make_interiors.py's
 // atlas: 0 a café, 1 a market, 2 clothes, 3 a pharmacy, 4 books, 5 shoes)
 const SHOP_KIND={'מכולת':{a:'grocery',far:1},'קיוסק':{a:'kiosk',far:1},'פירות וירקות':{a:'greengrocer',far:1},'מעדנייה':{a:'deli',far:1},
@@ -1062,7 +1069,7 @@ function kitPart(geo){
   return {P,U,L,I,n};
 }
 function initShopKit(){
-  if(!KITG||!LABELS)return;
+  if(!KITG||!LABELS||!SHOPWALL)return;
   const info=KITG.scene.getObjectByName('KitInfo');KIT_INFO=info?info.userData:{};LMAX=KIT_INFO.light_max||4;
   KITG.scene.traverse(o=>{
     if(!o.userData||!o.userData.anchor||KIT[o.name])return;
@@ -1672,11 +1679,11 @@ function layoutShop(U,rnd){
     place('FoldTable','out',{g:'fold'},W/2,D*0.5,0.75);place('Bench',dirIn(A),{},A+sA*0.5,D*0.45,0.3);
     add('Poster',A,startA(0.05)+0.5,dirIn(A),{g:'poster'});
   }
-  // the ceiling: light panels in rows; an air conditioner high on wall B; a camera in a corner
-  const nc=Math.max(1,Math.round(W/2.0)),nrw=Math.max(2,Math.round(D/2.2)),panels=[];
-  for(let i=0;i<nc;i++)for(let j=0;j<nrw;j++){const px=W*(i+0.5)/nc,pz=D*(j+0.5)/nrw;panels.push([px,pz]);add('LightPanel',px,pz,'out',{y:H});}
+  // the fire extinguisher on its bracket near the way in (wall A behind the door's way, else wall B)
+  for(const [wx,r0] of [[A,0.3],[B,0.3]]){let ok=false;for(let rd=r0;rd<Math.min(D-0.4,r0+4);rd+=0.15)if(add('Extinguisher',wx,rd,dirIn(wx),{y:0.45},0.05)){ok=true;break;}if(ok)break;}
+  // up high: an air conditioner on wall B, a camera in a corner (the ceiling, its lights and what is in it: the shell)
   add('ACUnit',B,D*0.55,dirIn(B),{y:H-0.55});add('CCTV',A,D-0.15,dirIn(A),{y:H-0.3});
-  return {items,panels,W,D,H,doorL};
+  return {items,W,D,H,doorL,dc};
 }
 // a fixture's matrix (kit glTF axes → the unit's frame), and its footprint in the room (rx0, rx1, rd0, rd1)
 function fixM(U,it){
@@ -1689,50 +1696,486 @@ function footprint(K,M,U){
   for(const x of [-w/2,w/2])for(const z of zs){v.set(x,0,z).applyMatrix4(M);const rx=v.x-U.x0,rd=-v.z-U.T;a=Math.min(a,rx);b=Math.max(b,rx);c=Math.min(c,rd);e=Math.max(e,rd);}
   return [a,b,c,e];
 }
-// ---- the room's shell: floor tiles, painted walls with a skirting, the ceiling; their light worked out from the
-// ceiling's panels (in the kit's units: a shelf's front at eye height is 1), the corners' shade, the fixtures'
-// shadows on the floor
-function shellLight(lay,x,y,z,nx,ny,nz){
-  let E=0;
-  for(const [px,pz] of lay.panels){const dx=px-x,dy=lay.H-y,dz=pz-z,d2=dx*dx+dy*dy+dz*dz+0.05,d=Math.sqrt(d2);
-    E+=Math.max(0,(nx*dx+ny*dy+nz*dz)/d)*Math.max(0,dy/d)/d2;}
-  let L=lay.KD*E+0.26+0.16*Math.max(0,ny)+0.3*Math.exp(-z/1.4)*(0.6+0.4*Math.max(0,-nz));
-  const ao=t=>1-0.42*Math.exp(-Math.max(0,t)/0.22);
-  if(Math.abs(ny)<0.5){L*=ao(y)*ao(lay.H-y);if(Math.abs(nx)>0.5)L*=ao(lay.D-z);else L*=ao(x)*ao(lay.W-x);}
-  else{L*=ao(x)*ao(lay.W-x)*ao(lay.D-z);
-    if(ny>0)for(const f of lay.rects){const dx=Math.max(f[0]-x,0,x-f[1]),dz=Math.max(f[2]-z,0,z-f[3]),d=Math.hypot(dx,dz);if(d<0.4)L*=0.5+0.5*clamp(d/0.4,0,1);}}
-  return L;
+// ---- the room's shell: its own mesh and material. The floor's tiles (terrazzo, porcelain or anti-slip quarry tiles
+// by the kind of shop) and their skirting; the walls' paint (white tiles to 1.8 m in food places); the ceiling, a
+// suspended grid of mineral-fibre tiles with LED panels in its cells, or smooth gypsum board with round downlights;
+// and what is on them: sockets and the switch, the breaker panel and its conduits, the exit sign, the business licence
+// and the kashrut certificate, a clock, a calendar, the no-smoking and extinguisher signs, the door mat, sprinklers,
+// the smoke detector, a speaker, the return-air grille, water stains and scuffs (blender/shop_walls.js's atlas). The
+// surfaces are blender/make_shop_surfaces.py's (albedo, normal, roughness). Their light: a light map worked out here
+// (the lights' direct light and where it comes from, the corners' and the fixtures' shade), the normal-mapped
+// surface lit from it per pixel, the bounced light and the glass's daylight, and the lights mirrored in the glossy
+// floor and wall tiles (the reflected ray up to the ceiling's plane). In the kit's light units, like the fixtures.
+const SHELL_NL=24;
+// (rs: the floor's roughness scaled, as it is polished: terrazzo ground and polished, porcelain glazed and polished)
+// (tints: terrazzo beige, grey, rose, darker; porcelain greige, mid grey, anthracite, cream, taupe; quarry as baked, grey)
+const SHELL_FLOOR={terrazzo:{tex:'floor_terrazzo',t:0.3,n:2,rs:0.55,edge:[0.46,0.41,0.34],tints:[[1,1,1],[0.93,0.93,0.96],[1,0.91,0.86],[0.84,0.8,0.76]]},
+  porcelain:{tex:'floor_porcelain',t:0.6,n:2,rs:0.6,edge:[0.5,0.48,0.45],tints:[[0.95,0.91,0.85],[0.76,0.76,0.77],[0.42,0.42,0.44],[0.98,0.94,0.85],[0.64,0.6,0.55]]},
+  quarry:{tex:'floor_quarry',t:0.2,n:4,rs:1,edge:[0.33,0.3,0.27],tints:[[1,1,1],[0.82,0.82,0.85]]}};
+const SHELL_FLOOR_OF={pharmacy:'porcelain',clothes:'porcelain',shoes:'porcelain',cases:'porcelain',cafe:'porcelain',cakes:'porcelain',icecream:'porcelain',
+  food:'quarry',bakery:'quarry',deli:'quarry'};
+const SHELL_GYPSUM=new Set(['cafe','clothes','shoes','cases','cakes','icecream','pharmacy']),SHELL_TILED=new Set(['food','bakery','deli']),
+  SHELL_KOSHER=new Set(['food','cafe','bakery','deli','cakes','icecream']),SHELL_ACCENT=new Set(['cafe','clothes','cakes','icecream']);
+// the paint (a tint of the neutral paint's albedo): white, off-white, cream, light grey, pale mint, pale blue, warm beige;
+// an accent wall at the back: terracotta, sage, deep teal, charcoal, mustard
+const SHELL_PAINT=[[1,1,1],[1,0.985,0.95],[1,0.955,0.86],[0.88,0.88,0.87],[0.86,0.96,0.9],[0.86,0.92,0.98],[0.97,0.91,0.82]],
+  SHELL_ACCENTS=[[0.62,0.34,0.24],[0.5,0.58,0.47],[0.2,0.36,0.38],[0.3,0.3,0.31],[0.85,0.62,0.25]];
+// the light: direct at eye height on the walls, bounced (on the walls, the floor, the ceiling), the glass's daylight;
+// the panels' and downlights' glow; what the glossy floor mirrors where no light is
+const SHELL_E={direct:0.5,walls:0.25,floor:0.25,ceil:0.31,day:0.3,panel:3.4,down:5.0,env:0.3,rpanel:14,rdown:40,eLow:0.1,eWall:0.42,eCeil:0.3};
+const SHELL_VS=`attribute vec2 aUv2;attribute vec3 aCol;attribute vec4 aTg;attribute vec4 aSd;
+uniform vec3 uRoom;
+varying vec3 vP;varying vec3 vN;varying vec3 vCol;varying vec4 vTg;varying vec4 vSd;varying vec2 vUv;varying vec2 vUv2;
+void main(){vP=vec3(position.x-uRoom.x,position.y-uRoom.y,-position.z-uRoom.z);vN=normal;vTg=aTg;vSd=aSd;vUv=uv;vUv2=aUv2;vCol=aCol;
+  gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`;
+const SHELL_FS=`#define NL ${SHELL_NL}
+uniform sampler2D tFa,tFn,tPa,tPn,tKa,tKn,tDec,tLm;
+#ifndef SHELL_NOCER
+uniform sampler2D tCa,tCn;
+#endif
+uniform vec4 uRm;uniform vec4 uTile;uniform float uFr;uniform vec4 uAmb;uniform vec4 uLs;uniform vec2 uL[NL];uniform vec4 uLm[5];uniform vec4 uLmK;uniform vec3 uCam;uniform vec4 uPath;uniform vec4 uEnv;
+varying vec3 vP;varying vec3 vN;varying vec3 vCol;varying vec4 vTg;varying vec4 vSd;varying vec2 vUv;varying vec2 vUv2;
+vec3 dec(vec3 c){return mix(c/12.92,pow((c+0.055)/1.055,vec3(2.4)),step(0.04045,c));}
+float h12(vec2 p){vec3 q=fract(vec3(p.xyx)*0.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec4 h44(vec2 p){vec4 q=fract(vec4(p.xyxy)*vec4(0.1031,0.1030,0.0973,0.1099));q+=dot(q,q.wzxy+33.33);return fract((q.xxyz+q.yzzw)*q.zywx);}
+float vnoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+  return mix(mix(h12(i),h12(i+vec2(1.0,0.0)),f.x),mix(h12(i+vec2(0.0,1.0)),h12(i+vec2(1.0,1.0)),f.x),f.y);}
+#ifdef SHELL_GRAD
+#define TEX(t,c,dx,dy) texture2DGradEXT(t,c,dx,dy)
+#else
+#define TEX(t,c,dx,dy) texture2D(t,c)
+#endif
+// a tiled surface (t in tiles; its texture n x n different tiles): each tile shows one of them, turned by quarter turns
+// (its normal turned back), its own shade and tilt from h
+void tiled(sampler2D ta,sampler2D tn,vec2 t,vec2 gx,vec2 gy,float n,float seed,out vec3 a,out vec3 nr,out vec4 h){
+  vec2 c=floor(t),f=t-c;h=h44(c+seed);
+#ifdef SHELL_GRAD
+  float r=floor(h.z*4.0);
+  for(int k=0;k<3;k++){if(float(k)>=r)break;f=vec2(1.0-f.y,f.x);gx=vec2(-gx.y,gx.x);gy=vec2(-gy.y,gy.x);}
+  vec2 tc=(min(floor(h.xy*n),n-1.0)+f)/n;
+  a=dec(TEX(ta,tc,gx/n,gy/n).rgb);nr=TEX(tn,tc,gx/n,gy/n).rgb;
+  vec2 q=nr.xy*2.0-1.0;
+  for(int k=0;k<3;k++){if(float(k)>=r)break;q=vec2(q.y,-q.x);}
+  nr.xy=q;
+#else
+  a=dec(texture2D(ta,t/n).rgb);nr=texture2D(tn,t/n).rgb;nr.xy=nr.xy*2.0-1.0;
+#endif
 }
-function shell(B,U,lay,rnd){
-  const {W,D,H}=lay,o=0.01;
-  // (the light's scale: a wall at eye height at the back, as the kit's shelf front)
-  let E=0;for(const [px,pz] of lay.panels){const dx=px-W/2,dy=H-1.45,dz=pz-(D-0.45),d2=dx*dx+dy*dy+dz*dz+0.05,d=Math.sqrt(d2);E+=Math.max(0,-dz/d)*Math.max(0,dy/d)/d2;}
-  lay.KD=(0.9-0.26)/Math.max(E,1e-3);
-  const P=(rx,y,rd)=>[U.x0+rx,U.fl+y,-(U.T+rd)];
-  const vtx=(rx,y,rd,n,uv)=>{const p=P(rx,y,rd),L=shellLight(lay,rx,y,rd,n[0],n[1],n[2]);B.p.push(...p);B.u.push(uv[0],uv[1]);B.c.push(L,L,L);return B.n++;};
-  // a grid over a rectangle (corner c, along a and b, cells na x nb) with its normal and uv per cell
-  const grid=(c,a,b,na,nb,n,uvf)=>{for(let i=0;i<na;i++)for(let j=0;j<nb;j++){
-    const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([s,t])=>vtx(c[0]+a[0]*s/na+b[0]*t/nb,c[1]+a[1]*s/na+b[1]*t/nb,c[2]+a[2]*s/na+b[2]*t/nb,n,uvf(i,j,s-i,t-j)));
-    B.i.push(q[0],q[1],q[2],q[0],q[2],q[3]);}};
-  const tile=LBR('tx:floor'),tw=0.4;
-  const fl=(i,j,s,t)=>[tile[0]+(tile[2]-tile[0])*(((i%4)+s)/4*0.94+0.03),tile[1]+(tile[3]-tile[1])*(((j%4)+t)/4*0.94+0.03)];
-  const ni=Math.ceil(W/tw),nj=Math.ceil(D/tw);
-  // the floor (rx along a, rd along b: its normal up)
-  grid([o,0,o],[W-2*o,0,0],[0,0,D-2*o],ni,nj,[0,1,0],fl);
-  const paint=SWU(['white','offwhite','cream','white','mint','sky'][Math.floor(rnd()*6)]),pu=()=>paint,ceil=SWU('white'),skirt=SWU('dark');
-  // the walls: back (facing out), sides (facing in)
-  // (the grids' corners and directions in the room's axes, rd in: turned against the unit's z, so each face's
-  // first direction runs the way that makes it face the room)
-  grid([o,0,D-o],[W-2*o,0,0],[0,H,0],Math.ceil(W/0.5),Math.ceil(H/0.5),[0,0,-1],pu);
-  grid([o,0,o],[0,0,D-2*o],[0,H,0],Math.ceil(D/0.5),Math.ceil(H/0.5),[1,0,0],pu);
-  grid([W-o,0,D-o],[0,0,-(D-2*o)],[0,H,0],Math.ceil(D/0.5),Math.ceil(H/0.5),[-1,0,0],pu);
-  // the ceiling (facing down)
-  grid([o,H-o,D-o],[W-2*o,0,0],[0,0,-(D-2*o)],Math.ceil(W/0.6),Math.ceil(D/0.6),[0,-1,0],()=>ceil);
-  // skirting: 8 cm, 1 cm off the walls
-  const sk=0.08,so=0.02;
-  grid([so,0,D-so],[W-2*so,0,0],[0,sk,0],1,1,[0,0,-1],()=>skirt);
-  grid([so,0,so],[0,0,D-2*so],[0,sk,0],1,1,[1,0,0],()=>skirt);
-  grid([W-so,0,D-so],[0,0,-(D-2*so)],[0,sk,0],1,1,[-1,0,0],()=>skirt);
+void main(){
+  float K=floor(vSd.x+0.5),M=floor(vSd.y+0.5),PL=floor(vSd.z+0.5);
+  vec2 gx=dFdx(vUv),gy=dFdy(vUv),ex=dFdx(vUv2),ey=dFdy(vUv2);
+  vec3 N=normalize(vN),T=normalize(vTg.xyz-N*dot(N,vTg.xyz)),Bv=cross(N,T)*(vTg.w<0.0?-1.0:1.0);
+  float ao=abs(vTg.w);
+  vec3 alb=vCol,nr=vec3(0.0,0.0,vSd.w);vec4 h=vec4(0.5);float tilt=0.0,em=0.0;
+  if(K<0.5){tiled(tFa,tFn,vUv,gx,gy,uTile.x,uTile.w,alb,nr,h);vec4 h2=fract(h*31.7+0.27);
+    alb*=vCol*(1.0+(h2.x-0.5)*0.08)*vec3(1.0+(h2.y-0.5)*0.03,1.0,1.0-(h2.y-0.5)*0.03);nr.z*=uFr;tilt=0.010;h=h2;}
+  else if(K<1.5){alb=vCol*dec(TEX(tPa,vUv,gx,gy).rgb);nr=TEX(tPn,vUv,gx,gy).rgb;nr.xy=nr.xy*2.0-1.0;
+    alb*=0.965+0.07*vnoise(vUv*1.7+uTile.w);}
+  else if(K<2.5){
+#ifndef SHELL_NOCER
+    tiled(tCa,tCn,vUv,gx,gy,uTile.y,uTile.w+3.0,alb,nr,h);vec4 h2=fract(h*31.7+0.27);alb*=vCol*(1.0+(h2.x-0.5)*0.04);tilt=0.025;h=h2;
+#else
+    alb=vCol*0.8;nr=vec3(0.0,0.0,0.15);
+#endif
+  }
+  else if(K<3.5){if(uTile.z>0.5){tiled(tKa,tKn,vUv,gx,gy,uTile.z,uTile.w+5.0,alb,nr,h);vec4 h2=fract(h*31.7+0.27);
+      alb*=vCol*(1.0+(h2.x-0.5)*0.07);if(h2.y<0.08)alb*=vec3(1.0,0.965,0.87);}
+    else{alb=vCol*dec(TEX(tKa,vUv,gx,gy).rgb);nr=TEX(tKn,vUv,gx,gy).rgb;nr.xy=nr.xy*2.0-1.0;}}
+  else if(K>4.5)em=1.0;
+  if(M>0.5){alb*=dec(TEX(tDec,vUv2,ex,ey).rgb);if(M<1.5)nr.xy=vec2(0.0);}
+  vec3 col;
+  if(em>0.5)col=alb*vSd.w;
+  else{
+    float rough=clamp(nr.z,0.03,1.0),path=0.0;
+    // the wear: a grime band low on the walls, dirt along the floor's edges, the floor's path from the door dulled
+    if(K<3.5&&abs(N.y)<0.5)alb*=1.0-0.1*exp(-max(vP.y-0.1,0.0)/0.09)*(0.6+0.4*vnoise(vec2(vP.x+vP.z,vP.y)*9.0));
+    if(K<0.5&&N.y>0.5){float dw=min(min(vP.x,uRm.x-vP.x),uRm.y-vP.z);alb*=1.0-0.07*exp(-dw/0.1);
+      path=exp(-pow((vP.x-uPath.x)/uPath.y,2.0))*exp(-vP.z/uPath.z);alb*=1.0-0.05*path;}
+    vec3 n=normalize(T*nr.x+Bv*nr.y+N*sqrt(max(0.0,1.0-dot(nr.xy,nr.xy))));
+    if(tilt>0.0)n=normalize(n+(T*(h.z-0.5)+Bv*(h.w-0.5))*tilt*2.0);
+    // the light map: the plane's part, its frame
+    vec4 R;vec2 a,am;vec3 lT,lB,lN;
+    if(PL<0.5){R=uLm[0];a=vP.xz;am=uRm.xy;lT=vec3(1.0,0.0,0.0);lB=vec3(0.0,0.0,1.0);lN=vec3(0.0,1.0,0.0);}
+    else if(PL<1.5){R=uLm[1];a=vP.xz;am=uRm.xy;lT=vec3(1.0,0.0,0.0);lB=vec3(0.0,0.0,1.0);lN=vec3(0.0,-1.0,0.0);}
+    else if(PL<2.5){R=uLm[2];a=vP.zy;am=uRm.yz;lT=vec3(0.0,0.0,1.0);lB=vec3(0.0,1.0,0.0);lN=vec3(1.0,0.0,0.0);}
+    else if(PL<3.5){R=uLm[3];a=vP.zy;am=uRm.yz;lT=vec3(0.0,0.0,1.0);lB=vec3(0.0,1.0,0.0);lN=vec3(-1.0,0.0,0.0);}
+    else{R=uLm[4];a=vP.xy;am=uRm.xz;lT=vec3(1.0,0.0,0.0);lB=vec3(0.0,1.0,0.0);lN=vec3(0.0,0.0,-1.0);}
+    vec4 lm=texture2D(tLm,(R.xy+clamp(a,vec2(0.0),am)*R.zw)*uLmK.xy);
+    vec2 lq=lm.gb*2.0-1.0;vec3 Ld=lT*lq.x+lB*lq.y+lN*sqrt(max(0.0,1.0-dot(lq,lq)));
+    float Ed=lm.r*uLmK.z*clamp(max(dot(n,Ld),0.0)/max(dot(lN,Ld),0.08),0.0,3.0);
+    float Ei=(uAmb.x+max(n.y,0.0)*(uAmb.y-uAmb.x)+max(-n.y,0.0)*(uAmb.z-uAmb.x))*lm.a;
+    float Ew=uPath.w*exp(-vP.z/1.6)*(0.5+0.5*max(0.0,-n.z))*(0.6+0.4*lm.a);
+    float E=(Ed+Ei+Ew)*ao;
+    // the reflections: the lights (where the reflected ray meets the ceiling), the room elsewhere
+    vec3 V=normalize(uCam-vP);float nv=clamp(dot(n,V),0.001,1.0);
+    float gl=(1.0-rough)*(1.0-rough)*(1.0-0.5*path);
+    float Fr=0.04+(max(1.0-rough,0.04)-0.04)*pow(1.0-nv,5.0),S=0.0,Hl=0.0,env=uLmK.w;
+    if(gl>0.03){vec3 Rr=reflect(-V,n);
+      // where the reflected ray leaves the room: a wall (dark goods below the shelves' top, the lit paint above; the
+      // shop front's glass, the day), the floor, or the ceiling (its lights)
+      float tw=1e4,tH=Rr.y>0.002?(uRm.z-vP.y)/Rr.y:1e4,tF=Rr.y<-0.002?-vP.y/Rr.y:1e4;
+      if(abs(Rr.x)>1e-4)tw=min(tw,((Rr.x>0.0?uRm.x:0.0)-vP.x)/Rr.x);
+      float tz=abs(Rr.z)>1e-4?((Rr.z>0.0?uRm.y:0.0)-vP.z)/Rr.z:1e4;bool front=Rr.z<0.0&&tz<tw;tw=min(tw,tz);
+      float bw=0.04+0.8*rough*rough*min(tw,tH);
+      if(tF<tw&&tF<tH)env=uEnv.z*0.8;
+      else if(tw<tH){float yh=vP.y+Rr.y*tw;env=front?mix(uEnv.x,uPath.w*4.0,smoothstep(-bw,bw,yh-0.5)):mix(uEnv.x,uEnv.y,smoothstep(-bw,bw,yh-uEnv.w));}
+      else{env=uEnv.z;
+      // (each light: its image blurred by the roughness; and its haze, the lobe's long tail, drawn out toward the eye
+      // as the ray grazes)
+      vec2 hp=vP.xz+Rr.xz*tH;float hs=uLs.x,w=0.004+0.6*rough*rough*tH,k=hs/(hs+w),rh=hs+0.1+3.0*w,sq=clamp(Rr.y*1.5,0.22,1.0);k*=k;
+      vec2 ud=normalize(Rr.xz+vec2(1e-5,0.0)),up=vec2(-ud.y,ud.x);
+      for(int i=0;i<NL;i++){if(float(i)>=uLs.w)break;vec2 d=hp-uL[i],q=abs(d);
+        if(uLs.y<0.5)S+=k*clamp((hs-q.x)/(2.0*w)+0.5,0.0,1.0)*clamp((hs-q.y)/(2.0*w)+0.5,0.0,1.0);
+        else S+=k*clamp((hs-length(q))/(2.0*w)+0.5,0.0,1.0);
+        vec2 e=vec2(dot(d,ud)*sq,dot(d,up))/rh;Hl+=exp(-dot(e,e));}
+      S=min(S,1.0);Hl=min(Hl,1.5)*hs/(hs+0.2+w);}}
+    col=alb*E*(1.0-Fr*gl)+vec3(Fr*gl*(S*uLs.z+(1.0-S)*env+Hl*uLs.z*uEnv.y*0.3));
+  }
+  gl_FragColor=vec4(col*uRm.w,1.0);
+#include <tonemapping_fragment>
+#include <encodings_fragment>
+}`;
+// the shell's textures, and the material (per shop: its lights, light map, floor and ceiling)
+function shellMat(U,pl){
+  const ST=SHELL_TEX,f=pl.floor,kc=pl.gyps?'ceiling_gypsum':'ceiling_tile',cap=renderer.capabilities;
+  const def={};if(cap.isWebGL2||renderer.extensions.has('EXT_shader_texture_lod'))def.SHELL_GRAD='';if(cap.maxTextures<10)def.SHELL_NOCER='';
+  const v2=()=>new THREE.Vector2(),uL=[];for(let i=0;i<SHELL_NL;i++){const q=pl.lights[i];uL.push(q?new THREE.Vector2(q[0],q[1]):v2());}
+  const u={tFa:{value:ST[f.tex][0]},tFn:{value:ST[f.tex][1]},tPa:{value:ST.wall_paint[0]},tPn:{value:ST.wall_paint[1]},
+    tCa:{value:ST.wall_ceramic[0]},tCn:{value:ST.wall_ceramic[1]},tKa:{value:ST[kc][0]},tKn:{value:ST[kc][1]},tDec:{value:SHOPWALL_TEX},tLm:{value:pl.lm.tex},
+    uRoom:{value:new THREE.Vector3(U.x0,U.fl,U.T)},uRm:{value:new THREE.Vector4(pl.W,pl.D,pl.H,SHOP_GAIN)},
+    uTile:{value:new THREE.Vector4(f.n,3,pl.gyps?0:2,(U.seed%997)*0.137)},uFr:{value:f.rs},
+    uAmb:{value:new THREE.Vector4(SHELL_E.walls,SHELL_E.floor,SHELL_E.ceil,0)},
+    uLs:{value:new THREE.Vector4(pl.half,pl.gyps?1:0,pl.rglow,Math.min(SHELL_NL,pl.lights.length))},uL:{value:uL},
+    uLm:{value:pl.lm.parts},uLmK:{value:new THREE.Vector4(1/pl.lm.TW,1/pl.lm.TH,pl.lm.scale,SHELL_E.env)},
+    uCam:{value:new THREE.Vector3()},uPath:{value:new THREE.Vector4(pl.dc,0.75,Math.max(2,pl.D*0.6),SHELL_E.day)},
+    uEnv:{value:new THREE.Vector4(SHELL_E.eLow,SHELL_E.eWall,SHELL_E.eCeil,pl.shelfTop)}};
+  const m=new THREE.ShaderMaterial({uniforms:u,vertexShader:SHELL_VS,fragmentShader:SHELL_FS,defines:def,extensions:{derivatives:true,shaderTextureLOD:true}});
+  m.userData.shell=true;return m;
+}
+// ---- a mesh being made (room axes: x across, y up, z in from the glass; into the unit's frame: the shop's x0, floor,
+// glass): position, normal, surface uv, the atlas's uv, colour, tangent (its w: the handedness times the shade), and
+// what it is: [surface: 0 floor tiles, 1 paint, 2 wall tiles, 3 ceiling, 4 plain, 5 glowing; its decal: 0 none, 1 the
+// atlas's picture, 2 a stain over the surface; its plane in the light map: 0 floor, 1 ceiling, 2 wall x=0, 3 wall x=W,
+// 4 back wall; its roughness (or glow)]
+function SBuf(U){this.U=U;this.p=[];this.n=[];this.u=[];this.u2=[];this.c=[];this.t=[];this.s=[];this.i=[];this.k=0;}
+SBuf.prototype.v=function(P,N,uv,uv2,col,T,w,sd){const U=this.U;
+  this.p.push(U.x0+P[0],U.fl+P[1],-(U.T+P[2]));this.n.push(N[0],N[1],N[2]);this.u.push(uv[0],uv[1]);this.u2.push(uv2[0],uv2[1]);
+  this.c.push(col[0],col[1],col[2]);this.t.push(T[0],T[1],T[2],w);this.s.push(sd[0],sd[1],sd[2],sd[3]);return this.k++;};
+const v3a=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]],v3s=(a,s)=>[a[0]*s,a[1]*s,a[2]*s],v3n=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/l,a[1]/l,a[2]/l];},
+  v3x=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],v3d=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+// a flat polygon (convex, its points in turn): o.T, o.B the surface uv's axes, o.uv(P), o.uv2 (per point), o.col,
+// o.ao, o.sd. Its winding turned to face along N in the unit's frame (whose z runs against the room's)
+SBuf.prototype.poly=function(pts,N,o){
+  const T=o.T||v3n(v3a(pts[1],v3s(pts[0],-1))),B=o.B||v3n(v3x(N,T)),w=v3d(v3x(N,T),B)<0?-1:1;
+  const ids=pts.map((P,k)=>this.v(P,N,o.uv?o.uv(P):[0,0],o.uv2?o.uv2[k]:[0,0],o.col||[1,1,1],T,w*(o.ao||1),o.sd));
+  const a=pts[0],b=pts[1],c=pts[2],ux=b[0]-a[0],uy=b[1]-a[1],uz=a[2]-b[2],vx=c[0]-a[0],vy=c[1]-a[1],vz=a[2]-c[2];
+  const flip=(uy*vz-uz*vy)*N[0]+(uz*vx-ux*vz)*N[1]-(ux*vy-uy*vx)*N[2]<0;
+  for(let k=1;k+1<ids.length;k++)flip?this.i.push(ids[0],ids[k+1],ids[k]):this.i.push(ids[0],ids[k],ids[k+1]);};
+// a rectangle from corner c along a (its right, seen from the front) and b (its up); o.rect: the atlas's picture
+// (u0, v0 at its top, u1, v1) turned by o.rot quarter turns
+SBuf.prototype.quad=function(c,a,b,N,o){
+  const pts=[c,v3a(c,a),v3a(v3a(c,a),b),v3a(c,b)];
+  if(o.rect){const r=o.rect,q=[[r[0],r[3]],[r[2],r[3]],[r[2],r[1]],[r[0],r[1]]],k=o.rot||0;o=Object.assign({},o,{uv2:q.map((_,i)=>q[(i+k)%4])});}
+  this.poly(pts,N,Object.assign({T:o.T||v3n(a),B:o.B||v3n(b)},o));};
+// a disc (centre C facing N, R its right, Up its up), the picture on it if o.rect; a ring; a cylinder's side
+SBuf.prototype.disc=function(C,N,R,Up,r,seg,o){const pts=[],uv2=[];
+  for(let k=0;k<seg;k++){const t=-k/seg*2*Math.PI,cs=Math.cos(t),sn=Math.sin(t);pts.push(v3a(C,v3a(v3s(R,cs*r),v3s(Up,sn*r))));
+    if(o.rect){const q=o.rect;uv2.push([(q[0]+q[2])/2+cs*(q[2]-q[0])/2,(q[1]+q[3])/2-sn*(q[3]-q[1])/2]);}}
+  this.poly(pts,N,Object.assign({T:R,B:Up},o,o.rect?{uv2}:{}));};
+SBuf.prototype.ring=function(C,N,R,Up,r0,r1,seg,o){for(let k=0;k<seg;k++){const t0=k/seg*2*Math.PI,t1=(k+1)/seg*2*Math.PI;
+  const p=(t,r)=>v3a(C,v3a(v3s(R,Math.cos(t)*r),v3s(Up,Math.sin(t)*r)));this.poly([p(t0,r0),p(t0,r1),p(t1,r1),p(t1,r0)],N,Object.assign({T:R,B:Up},o));}};
+SBuf.prototype.tube=function(C,A,R,Up,r,len,seg,o){for(let k=0;k<seg;k++){const t0=k/seg*2*Math.PI,t1=(k+1)/seg*2*Math.PI,tm=(t0+t1)/2;
+  const d=t=>v3a(v3s(R,Math.cos(t)*r),v3s(Up,Math.sin(t)*r)),N=v3n(d(tm)),e=v3s(A,len);
+  this.poly([v3a(C,d(t0)),v3a(C,d(t1)),v3a(v3a(C,d(t1)),e),v3a(v3a(C,d(t0)),e)],N,Object.assign({T:A,B:v3x(N,A)},o));}};
+// the atlas's picture (inset half a pixel)
+const WALLR=n=>{const r=SHOPWALL.items[n],[AW,AH]=SHOPWALL.size;return [(r[0]+0.5)/AW,(r[1]+0.5)/AH,(r[0]+r[2]-0.5)/AW,(r[1]+r[3]-0.5)/AH];};
+// lines across L every m, centred, the pieces at its ends at least half a tile (or full tiles from the wall)
+function gridLines(L,m){let n=Math.floor(L/m+1e-6),b=(L-n*m)/2;if(b>0.02&&b<m/2-1e-6&&n>=1){n-=1;b+=m/2;}if(b<=0.02)b=0;
+  const out=[];for(let k=0;k<=n;k++){const x=b+k*m;if(x<=L+1e-6)out.push(x);}return out;}
+
+// ---- the plan: the surfaces, the ceiling's grid and lights, the light map
+function shellPlan(U,lay,rnd){
+  const {W,D}=lay,H=lay.H-0.012,a=U.kind.a,pl={W,D,H,e:0.012,dc:lay.dc,gyps:SHELL_GYPSUM.has(a),tiledW:SHELL_TILED.has(a),floor:SHELL_FLOOR[SHELL_FLOOR_OF[a]||'terrazzo'],
+    paint:SHELL_PAINT[Math.floor(rnd()*SHELL_PAINT.length)],lights:[],cells:[],things:[]};
+  pl.ftint=pl.floor.tints[Math.floor(rnd()*pl.floor.tints.length)];
+  pl.back=SHELL_ACCENT.has(a)&&rnd()<0.5?SHELL_ACCENTS[Math.floor(rnd()*SHELL_ACCENTS.length)]:pl.paint;
+  pl.ox=gridLines(W,pl.floor.t)[0]||0;                  // (the floor's tiles: centred across, full tiles from the glass)
+  const nc=Math.max(1,Math.round(W/2.0)),nr=Math.max(2,Math.round(D/2.2));
+  if(!pl.gyps){
+    // the suspended ceiling: 60 cm tiles on a grid centred both ways; the panels in its full cells, spread over the room
+    const gx=gridLines(W,0.6),gz=gridLines(D,0.6);pl.gx=gx;pl.gz=gz;
+    const cx=[],cz=[];for(let k=0;k+1<gx.length;k++)cx.push((gx[k]+gx[k+1])/2);for(let k=0;k+1<gz.length;k++)cz.push((gz[k]+gz[k+1])/2);
+    const near=(L,v)=>L.reduce((b,x)=>Math.abs(x-v)<Math.abs(b-v)?x:b,L[0]);
+    const used=new Set();
+    if(cx.length&&cz.length)for(let i=0;i<nc;i++)for(let j=0;j<nr;j++){const x=near(cx,W*(i+0.5)/nc),z=near(cz,D*(j+0.5)/nr),k=x.toFixed(2)+','+z.toFixed(2);
+      if(!used.has(k)&&pl.lights.length<SHELL_NL){used.add(k);pl.lights.push([x,z]);}}
+    pl.half=0.272;pl.glow=SHELL_E.panel;pl.rglow=SHELL_E.rpanel;
+    // the full cells left, for what is in the ceiling
+    for(const x of cx)for(const z of cz)if(!used.has(x.toFixed(2)+','+z.toFixed(2)))pl.cells.push([x,z]);
+  }else{
+    // gypsum board: round downlights about every 1.5 m (no nearer than 0.5 m to a wall)
+    let nx=Math.max(2,Math.round(W/1.5)),nz=Math.max(2,Math.round(D/1.6));while(nx*nz>SHELL_NL){if(D/nz<W/nx)nz--;else nx--;}
+    for(let i=0;i<nx;i++)for(let j=0;j<nz;j++)pl.lights.push([clamp(W*(i+0.5)/nx,0.5,W-0.5),clamp(D*(j+0.5)/nz,0.5,D-0.5)]);
+    pl.half=0.072;pl.glow=SHELL_E.down;pl.rglow=SHELL_E.rdown;
+    for(let x=0.6;x<W-0.5;x+=0.3)for(let z=0.6;z<D-0.5;z+=0.3)if(pl.lights.every(q=>Math.hypot(q[0]-x,q[1]-z)>0.45))pl.cells.push([x,z]);
+  }
+  // (the top of the goods along the walls: below it the floor mirrors the dark goods, above it the lit paint)
+  pl.shelfTop=clamp(Math.max(0.9,...lay.items.filter(it=>!it.y&&KIT[it.n]&&KIT[it.n].x.anchor==='wall').map(it=>KIT[it.n].x.h||1)),0.9,H-0.3);
+  return pl;
+}
+// the direct light at a point with normal n (in the kit's units before the shop's scale): its sum and where it comes from
+function shellDirect(pl,x,y,z,nx,ny,nz){
+  let E=0,lx=0,ly=0,lz=0;const yl=pl.H-0.005,disc=pl.gyps;
+  for(const q of pl.lights){const dx=q[0]-x,dy=yl-y,dz=q[1]-z,d2=dx*dx+dy*dy+dz*dz,d=Math.sqrt(d2)||1e-3,ux=dx/d,uy=dy/d,uz=dz/d;
+    const cr=nx*ux+ny*uy+nz*uz;if(cr<=0||uy<=0)continue;
+    const e=cr*(disc?Math.pow(uy,1.8)*1.4:uy)/(d2+0.08);E+=e;lx+=ux*e;ly+=uy*e;lz+=uz*e;}
+  return [E,lx,ly,lz];
+}
+// the light map: per plane (the floor at 5 cm, the walls 8, the ceiling 10), the direct light as the plane's normal
+// gets it (red), where it comes from (green, blue: along the plane's axes), the shade of the corners and the fixtures
+// (alpha; the direct light is shaded by it too)
+function shellLightMap(pl,lay){
+  const {W,D,H}=pl,parts=[{a:W,b:D,s:0.05},{a:W,b:D,s:0.1},{a:D,b:H,s:0.08},{a:D,b:H,s:0.08},{a:W,b:H,s:0.08}];
+  let TW=0,TH=0;for(const p of parts){p.nx=Math.ceil(p.a/p.s)+1;p.ny=Math.ceil(p.b/p.s)+1;p.y0=TH;TH+=p.ny+1;TW=Math.max(TW,p.nx);}
+  // (the scale: the walls' direct light at eye height, on average, is SHELL_E.direct)
+  let e0=0,ne=0;for(const f of [0.25,0.5,0.75]){e0+=shellDirect(pl,W*f,1.45,D,0,0,-1)[0];ne++;}
+  for(const f of [0.35,0.65]){e0+=shellDirect(pl,0,1.45,D*f,1,0,0)[0]+shellDirect(pl,W,1.45,D*f,-1,0,0)[0];ne+=2;}
+  const KD=SHELL_E.direct/Math.max(e0/ne,1e-4),SC=3;
+  // what shades: the fixtures on the floor (footprint, top), and against or near each wall (along, bottom, top, gap)
+  const fl=[],wl={2:[],3:[],4:[]};
+  for(const it of lay.items){const K=KIT[it.n];if(!K||!it.fp)continue;const f=it.fp,an=K.x.anchor,y0=it.y||0,y1=y0+K.x.h;
+    if((an==='free'||an==='wall'||an==='end')&&y0<0.3)fl.push([f[0],f[1],f[2],f[3],y1]);
+    if(f[0]<0.5)wl[2].push([f[2],f[3],y0,y1,Math.max(0,f[0])]);
+    if(f[1]>W-0.5)wl[3].push([f[2],f[3],y0,y1,Math.max(0,W-f[1])]);
+    if(f[3]>D-0.5)wl[4].push([f[0],f[1],y0,y1,Math.max(0,D-f[3])]);}
+  const cav=(t,k,r)=>1-k*Math.exp(-Math.max(0,t)/r);
+  const data=new Uint8Array(TW*TH*4);
+  parts.forEach((p,k)=>{
+    for(let j=0;j<p.ny;j++)for(let i=0;i<p.nx;i++){
+      const a=i*p.a/(p.nx-1),b=j*p.b/(p.ny-1);let x,y,z,N,T,B,o=1;
+      if(k===0){x=a;y=0;z=b;N=[0,1,0];T=[1,0,0];B=[0,0,1];
+        o=cav(x,0.3,0.16)*cav(W-x,0.3,0.16)*cav(D-z,0.3,0.16);
+        for(const f of fl){const dx=Math.max(f[0]-x,0,x-f[1]),dz=Math.max(f[2]-z,0,z-f[3]);if(dx>1.4||dz>1.4)continue;const d=Math.hypot(dx,dz),hf=Math.min(1,f[4]/1.8);
+          o*=d<=0?0.45:(1-0.4*Math.exp(-d/0.05))*(1-0.24*hf*Math.exp(-d/0.35));}}
+      else if(k===1){x=a;y=H;z=b;N=[0,-1,0];T=[1,0,0];B=[0,0,1];
+        o=cav(x,0.4,0.3)*cav(W-x,0.4,0.3)*cav(D-z,0.35,0.3);}
+      else{const wall=k+0;
+        if(k===2){x=pl.e;y=b;z=a;N=[1,0,0];T=[0,0,1];B=[0,1,0];}else if(k===3){x=W-pl.e;y=b;z=a;N=[-1,0,0];T=[0,0,1];B=[0,1,0];}else{x=a;y=b;z=D-pl.e;N=[0,0,-1];T=[1,0,0];B=[0,1,0];}
+        o=cav(y,0.28,0.12)*cav(H-y,0.38,0.2)*(k===4?cav(x,0.32,0.2)*cav(W-x,0.32,0.2):cav(D-z,0.32,0.2));
+        for(const f of wl[wall]){const da=Math.max(f[0]-a,0,a-f[1]),dy=Math.max(f[2]-y,0,y-f[3]);if(da>1||dy>1)continue;const d=Math.hypot(da,dy);
+          if(f[4]<0.12)o*=d<=0?0.45:1-0.32*Math.exp(-d/0.08);else o*=1-0.26*(1-f[4]/0.5)*Math.exp(-d/0.15);}}
+      const [E,lx,ly,lz]=k===1?[0,0,1,0]:shellDirect(pl,x,y,z,N[0],N[1],N[2]),l=Math.hypot(lx,ly,lz)||1;
+      const q=4*((p.y0+j)*TW+i),Ld=[lx/l,ly/l,lz/l];
+      data[q]=Math.round(clamp(KD*E*o/SC,0,1)*255);
+      data[q+1]=Math.round((0.5+0.5*v3d(Ld,T))*255);data[q+2]=Math.round((0.5+0.5*v3d(Ld,B))*255);data[q+3]=Math.round(clamp(o,0,1)*255);
+    }});
+  const tex=new THREE.DataTexture(data,TW,TH,THREE.RGBAFormat,THREE.UnsignedByteType);
+  tex.magFilter=tex.minFilter=THREE.LinearFilter;tex.generateMipmaps=false;tex.flipY=false;tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;tex.needsUpdate=true;
+  return {tex,TW,TH,scale:SC,parts:parts.map(p=>new THREE.Vector4(0.5,p.y0+0.5,(p.nx-1)/p.a,(p.ny-1)/p.b))};
+}
+
+// ---- the shell's geometry
+function shellGeo(U,lay,pl,rnd){
+  const S=new SBuf(U),{W,D,H}=pl,f=pl.floor,t=f.t,o=0.01,UP=[0,1,0],DN=[0,-1,0];
+  const plain=(col,rough,pln,ao)=>({col,sd:[4,0,pln,rough],ao});
+  const pic=(n,rough,pln,col)=>({rect:WALLR(n),col:col||[1,1,1],sd:[4,1,pln,rough]});
+  // -- the floor (one rectangle, its tiles in the shader) and its tile's uv
+  const fuv=P=>[(P[0]-pl.ox)/t,P[2]/t];
+  S.quad([-o,0,-0.002],[W+2*o,0,0],[0,0,D+o+0.002],UP,{uv:fuv,T:[1,0,0],B:[0,0,1],col:pl.ftint,sd:[0,0,0,0]});
+  // -- the walls: wall x=0 (its right +z), x=W (its right -z), the back (its right +x); each wall's plane basis
+  const e=pl.e,WB={2:{o:a=>[e,0,a],r:[0,0,1],n:[1,0,0],L:D-e},3:{o:a=>[W-e,0,a],r:[0,0,-1],n:[-1,0,0],L:D-e},4:{o:a=>[a,0,D-e],r:[1,0,0],n:[0,0,-1],L:W}};
+  const along=(k,P)=>k===4?P[0]:P[2],tc=(k,P)=>k===3?-P[2]:k===2?P[2]:P[0];          // (the coordinate along the wall's right)
+  const tiledTo=pl.tiledW?1.8:0;
+  const pofs={2:rnd()*7,3:rnd()*7,4:rnd()*7},puv=k=>P=>[tc(k,P)+pofs[k],P[1]];
+  for(const k of [2,3,4]){const b=WB[k],L=b.L,col=k===4?pl.back:pl.paint;
+    // paint (from just under the floor to just over the ceiling), its uv in metres
+    S.quad(v3a(b.o(k===3?L+o:-o),[0,-0.01,0]),v3s(b.r,L+2*o),[0,H+0.02,0],b.n,{uv:puv(k),T:b.r,B:UP,col,sd:[1,0,k,0]});
+    if(tiledTo){
+      // white tiles to 1.8 m, 9 mm proud, the columns centred, the rows from the floor; their top edge and its trim
+      const c0=gridLines(L,0.2)[0]||0,d=0.009,cuv=P=>[(k===3?L-P[2]:along(k,P))/0.2-c0/0.2,P[1]/0.2];
+      const s0=k===4?e+d:0,s1=k===4?L-e-d:L;     // (the back wall's tiles between the side walls' tiles)
+      const c=v3a(v3a(b.o(k===3?s1:s0),[0,0,0]),v3s(b.n,d));
+      S.quad(c,v3s(b.r,s1-s0),[0,tiledTo,0],b.n,{uv:cuv,T:b.r,B:UP,sd:[2,0,k,0]});
+      S.quad(v3a(b.o(k===3?s1:s0),[0,tiledTo,0]),v3s(b.r,s1-s0),v3s(b.n,d+0.002),UP,plain([0.72,0.72,0.7],0.3,k));
+      S.quad(v3a(v3a(b.o(k===3?s1:s0),[0,tiledTo-0.008,0]),v3s(b.n,d+0.002)),v3s(b.r,s1-s0),[0,0.008,0],b.n,plain([0.7,0.7,0.68],0.3,k));
+    }else{
+      // the skirting: 10 cm of the floor's own tile, 8 mm proud (its joints in line with the floor's), its top edge
+      const d=0.008,s0=k===4?e+d:0,s1=k===4?L-e-d:L,c=v3a(b.o(k===3?s1:s0),v3s(b.n,d));
+      const suv=P=>[k===4?(P[0]-pl.ox)/t:k===2?P[2]/t:-P[2]/t,P[1]/t];
+      S.quad(c,v3s(b.r,s1-s0),[0,0.1,0],b.n,{uv:suv,T:b.r,B:UP,col:pl.ftint,sd:[0,0,k,0]});
+      S.quad(v3a(b.o(k===3?s1:s0),[0,0.1,0]),v3s(b.r,s1-s0),v3s(b.n,d),UP,plain(f.edge.map((c,i)=>c*pl.ftint[i]),0.6,k));
+    }
+  }
+  // -- the ceiling
+  const kc=[1,1,0.98];
+  if(!pl.gyps){
+    const gx=pl.gx,gz=pl.gz,X=[0].concat(gx.filter(x=>x>0.02&&x<W-0.02),[W]),Z=[0].concat(gz.filter(z=>z>0.02&&z<D-0.02),[D]);
+    const kuv=P=>[(P[0]-(gx[0]||0))/0.6,(P[2]-(gz[0]||0))/0.6];
+    const lit=new Set(pl.lights.map(q=>q[0].toFixed(2)+','+q[1].toFixed(2)));
+    // what is in the ceiling's cells: a return-air grille, a speaker, a smoke detector, sprinklers (about every 2.6 m),
+    // water stains on one to three tiles, now and then a tile pushed up
+    const cells=pl.cells.slice(),take=(tx,tz)=>{if(!cells.length)return null;let bi=0,bd=1e9;cells.forEach((c,i)=>{const d=Math.hypot(c[0]-tx,c[1]-tz);if(d<bd){bd=d;bi=i;}});return cells.splice(bi,1)[0];};
+    const air=take(W*0.5+0.6,D*0.62),spk=take(W*0.3,D*0.35),smk=take(W*0.6,D*0.45),spr=[];
+    const ns=Math.max(1,Math.round(W/2.6)),ms=Math.max(1,Math.round(D/2.6));
+    for(let i=0;i<ns;i++)for(let j=0;j<ms;j++){const c=take(W*(i+0.5)/ns,D*(j+0.5)/ms);if(c)spr.push(c);}
+    const stains=[],nst=1+Math.floor(rnd()*3);for(let i=0;i<nst&&cells.length;i++)stains.push(cells.splice(Math.floor(rnd()*cells.length),1)[0]);
+    const lifted=rnd()<0.4&&cells.length?cells.splice(Math.floor(rnd()*cells.length),1)[0]:null;
+    const key=(x,z)=>x.toFixed(2)+','+z.toFixed(2),isAt=(c,x,z)=>c&&Math.abs(c[0]-x)<1e-3&&Math.abs(c[1]-z)<1e-3;
+    // the tiles: one rectangle per cell (the cut ones at the walls too), but the lights' and the grille's
+    for(let i=0;i+1<X.length;i++)for(let j=0;j+1<Z.length;j++){
+      const x0=X[i],x1=X[i+1],z0=Z[j],z1=Z[j+1],cx=(x0+x1)/2,cz=(z0+z1)/2;
+      if(lit.has(key(cx,cz))||isAt(air,cx,cz))continue;
+      const e0=i===0?-o:x0,e1=i+2===X.length?x1+o:x1,f0=j===0?-0.002:z0,f1=j+2===Z.length?z1+o:z1;
+      if(isAt(lifted,cx,cz)){   // (pushed up at its far edge: the dark above it seen in the gap)
+        S.quad([e0,H+0.08,f0],[e1-e0,0,0],[0,0,f1-f0],DN,plain([0.02,0.02,0.02],0.9,1));
+        S.poly([[e0,H,f0],[e1,H,f0],[e1,H+0.03,f1],[e0,H+0.03,f1]],v3n([0,-(f1-f0),0.03]),{uv:kuv,T:[1,0,0],B:[0,0,1],col:kc,sd:[3,0,1,0]});
+        continue;}
+      S.quad([e0,H,f0],[e1-e0,0,0],[0,0,f1-f0],DN,{uv:kuv,T:[1,0,0],B:[0,0,1],col:kc,sd:[3,0,1,0]});
+    }
+    // the grid: main tees along the room, cross tees between them (24 mm, 4 mm under the tiles), the wall angle round
+    const tb=[0.86,0.86,0.84],ty=H-0.004;
+    for(const x of gx){if(x<0.02||x>W-0.02)continue;S.quad([x-0.012,ty,-0.002],[0.024,0,0],[0,0,D+0.002],DN,plain(tb,0.45,1));
+      S.quad([x-0.012,ty,-0.002],[0,0,D+0.002],[0,0.004,0],[-1,0,0],plain(tb,0.45,1,0.8));S.quad([x+0.012,ty,D],[0,0,-D-0.002],[0,0.004,0],[1,0,0],plain(tb,0.45,1,0.8));}
+    const GX=[0].concat(gx.filter(x=>x>0.02&&x<W-0.02),[W]);
+    for(const z of gz){if(z<0.02||z>D-0.02)continue;for(let i=0;i+1<GX.length;i++){const a0=GX[i]+(i?0.012:0.02),a1=GX[i+1]-(i+2<GX.length?0.012:0.02);
+      if(a1<=a0)continue;S.quad([a0,ty+0.0005,z-0.012],[a1-a0,0,0],[0,0,0.024],DN,plain(tb,0.45,1));
+      S.quad([a1,ty+0.0005,z-0.012],[-(a1-a0),0,0],[0,0.0035,0],[0,0,-1],plain(tb,0.45,1,0.8));S.quad([a0,ty+0.0005,z+0.012],[a1-a0,0,0],[0,0.0035,0],[0,0,1],plain(tb,0.45,1,0.8));}}
+    for(const k of [2,3,4]){const b=WB[k],L=b.L,c=b.o(k===3?L:0),r=v3s(b.r,L);
+      S.quad(v3a(c,[0,H-0.003,0]),r,v3s(b.n,0.022),DN,plain(tb,0.45,1));
+      S.quad(v3a(v3a(c,[0,H-0.022,0]),v3s(b.n,0.003)),r,[0,0.019,0],b.n,plain(tb,0.45,k));}
+    // the LED panels: a white frame, the glowing diffuser
+    for(const [x,z] of pl.lights){const h=0.288,i=0.272,y=H-0.003;
+      for(const [c,a,b] of [[[x-h,y,z-h],[2*h,0,0],[0,0,h-i]],[[x-h,y,z+i],[2*h,0,0],[0,0,h-i]],[[x-h,y,z-i],[h-i,0,0],[0,0,2*i]],[[x+i,y,z-i],[h-i,0,0],[0,0,2*i]]])
+        S.quad(c,a,b,DN,plain([0.82,0.82,0.8],0.35,1));
+      S.quad([x-i,y-0.0005+0.001,z-i],[2*i,0,0],[0,0,2*i],DN,{col:[0.98,0.98,0.97],sd:[5,0,1,pl.glow]});}
+    // the return-air grille, the speaker, the smoke detector, the sprinklers, the stains
+    if(air)S.quad([air[0]+0.288,H-0.003,air[1]-0.288],[-0.576,0,0],[0,0,0.576],DN,pic('returnair',0.5,1));
+    if(spk)ceilSpeaker(S,spk[0],spk[1],H);
+    if(smk)ceilSmoke(S,smk[0],smk[1],H);
+    for(const c of spr)ceilSprinkler(S,c[0],c[1],H,false);
+    for(const c of stains){const s=0.288,n='stain'+Math.floor(rnd()*4);
+      S.quad([c[0]+s,H-0.0012,c[1]-s],[-2*s,0,0],[0,0,2*s],DN,{uv:kuv,T:[1,0,0],B:[0,0,1],col:kc,sd:[3,2,1,0],rect:WALLR(n),rot:Math.floor(rnd()*4)});}
+  }else{
+    // gypsum board: one surface (its joints every 1.2 m in the texture); round downlights; a grille, a speaker, the
+    // smoke detector, the sprinklers' cover plates (in the spaces between the lights)
+    S.quad([-o,H,-0.002],[W+2*o,0,0],[0,0,D+o+0.002],DN,{uv:P=>[P[0]/1.2+0.31,P[2]/1.2+0.17],T:[1,0,0],B:[0,0,1],col:[1,1,1],sd:[3,0,1,0]});
+    const R=[-1,0,0],Z=[0,0,1];
+    for(const [x,z] of pl.lights){
+      S.ring([x,H-0.004,z],DN,R,Z,0.072,0.088,20,plain([0.84,0.84,0.82],0.35,1));
+      S.tube([x,H-0.004,z],UP,R,Z,0.088,0.004,20,plain([0.8,0.8,0.78],0.4,1));
+      S.disc([x,H-0.0045,z],DN,R,Z,0.072,20,{col:[0.98,0.98,0.97],sd:[5,0,1,pl.glow]});}
+    const cells=pl.cells.slice(),take=(tx,tz)=>{if(!cells.length)return null;let bi=0,bd=1e9;cells.forEach((c,i)=>{const d=Math.hypot(c[0]-tx,c[1]-tz);if(d<bd){bd=d;bi=i;}});
+      const c=cells.splice(bi,1)[0];for(let i=cells.length-1;i>=0;i--)if(Math.hypot(cells[i][0]-c[0],cells[i][1]-c[1])<0.6)cells.splice(i,1);return c;};
+    const air=take(W*0.5,D*0.7),spk=take(W*0.3,D*0.4),smk=take(W*0.6,D*0.5);
+    if(air)S.quad([air[0]+0.22,H-0.003,air[1]-0.22],[-0.44,0,0],[0,0,0.44],DN,pic('returnair',0.5,1));
+    if(spk)ceilSpeaker(S,spk[0],spk[1],H);
+    if(smk)ceilSmoke(S,smk[0],smk[1],H);
+    const ns=Math.max(1,Math.round(W/2.6)),ms=Math.max(1,Math.round(D/2.6));
+    for(let i=0;i<ns;i++)for(let j=0;j<ms;j++){const c=take(W*(i+0.5)/ns,D*(j+0.5)/ms);if(c)ceilSprinkler(S,c[0],c[1],H,true);}
+  }
+  shellThings(S,U,lay,pl,WB,rnd,plain,pic,puv);
+  return S;
+}
+// a ceiling speaker (its round grille), a smoke detector, a sprinkler (pendent, or concealed under a white plate)
+function ceilSpeaker(S,x,z,H){const R=[-1,0,0],Z=[0,0,1],DN=[0,-1,0];
+  S.disc([x,H-0.003,z],DN,R,Z,0.1,24,{rect:WALLR('speaker'),sd:[4,1,1,0.5]});
+  S.tube([x,H-0.003,z],[0,1,0],R,Z,0.1,0.003,24,{col:[0.8,0.8,0.78],sd:[4,0,1,0.4]});}
+function ceilSmoke(S,x,z,H){const R=[-1,0,0],Z=[0,0,1],DN=[0,-1,0],h=0.034;
+  S.tube([x,H-h,z],[0,1,0],R,Z,0.05,h,20,{col:[0.84,0.84,0.82],sd:[4,0,1,0.4]});
+  S.disc([x,H-h,z],DN,R,Z,0.05,20,{rect:WALLR('smoke'),sd:[4,1,1,0.4]});}
+function ceilSprinkler(S,x,z,H,hid){const R=[-1,0,0],Z=[0,0,1],DN=[0,-1,0],UP=[0,1,0];
+  if(hid){S.disc([x,H-0.003,z],DN,R,Z,0.04,16,{col:[0.84,0.84,0.82],sd:[4,0,1,0.35]});S.tube([x,H-0.003,z],UP,R,Z,0.04,0.003,16,{col:[0.8,0.8,0.78],sd:[4,0,1,0.35]});return;}
+  const ch=[0.62,0.62,0.6],br=[0.52,0.38,0.17];
+  S.disc([x,H-0.004,z],DN,R,Z,0.034,12,{col:ch,sd:[4,0,1,0.25]});S.tube([x,H-0.004,z],UP,R,Z,0.034,0.004,12,{col:ch,sd:[4,0,1,0.25]});
+  S.tube([x,H-0.042,z],UP,R,Z,0.007,0.038,8,{col:br,sd:[4,0,1,0.3]});
+  S.disc([x,H-0.046,z],DN,R,Z,0.016,10,{col:br,sd:[4,0,1,0.3]});S.disc([x,H-0.044,z],UP,R,Z,0.016,10,{col:br,sd:[4,0,1,0.3]});
+  S.tube([x,H-0.046,z],UP,R,Z,0.016,0.002,10,{col:br,sd:[4,0,1,0.3]});
+  S.tube([x,H-0.03,z],UP,R,Z,0.0035,0.012,6,{col:[0.75,0.08,0.05],sd:[4,0,1,0.2]});}
+
+// ---- what is on the walls and the floor, placed clear of the fixtures (each wall's taken spans and heights)
+function shellThings(S,U,lay,pl,WB,rnd,plain,pic,puv){
+  const {W,D,H}=pl,doorL=lay.doorL,wA=doorL?2:3,wB=doorL?3:2,UP=[0,1,0];
+  const occ={2:[],3:[],4:[]};
+  for(const it of lay.items){const K=KIT[it.n];if(!K||!it.fp)continue;const f=it.fp,y0=it.y||0,y1=y0+K.x.h;
+    if(f[0]<0.14)occ[2].push([f[2],f[3],y0,y1]);if(f[1]>W-0.14)occ[3].push([f[2],f[3],y0,y1]);if(f[3]>D-0.14)occ[4].push([f[0],f[1],y0,y1]);}
+  const free=(k,a0,a1,y0,y1,m=0.06)=>!occ[k].some(q=>q[0]<a1+m&&q[1]>a0-m&&q[2]<y1+m&&q[3]>y0-m);
+  // a free place on wall k as near along `pref` as it goes (within lo..hi), w wide, from y0 to y0 + h
+  const spot=(k,pref,w,y0,h,lo=0,hi=1e9)=>{const L=WB[k].L,a0=Math.max(lo,w/2+0.12),a1=Math.min(hi,L-w/2-0.12);if(a1<a0)return null;
+    for(let s=0;s<=Math.ceil((a1-a0)/0.05)+1;s++)for(const g of s?[1,-1]:[1]){const a=clamp(pref+g*s*0.05,a0,a1);
+      if(free(k,a-w/2,a+w/2,y0,y0+h)){occ[k].push([a-w/2,a+w/2,y0,y0+h]);return a;}}
+    return null;};
+  const off=y=>pl.tiledW&&y<1.8?0.009:0;              // (on the wall tiles: over them)
+  const R=k=>WB[k].r,Nk=k=>WB[k].n,at=(k,a,y,d)=>v3a(v3a(WB[k].o(a),[0,y,0]),v3s(WB[k].n,d));
+  // a box on wall k at along a: its front a picture (or plain), its sides plain; d its depth
+  const box=(k,a,y0,w,h,d,front,side)=>{const d0=off(y0),c=v3a(at(k,a,y0,d0),v3s(R(k),-w/2)),r=v3s(R(k),w),u=[0,h,0],dn=v3s(Nk(k),d);
+    S.quad(v3a(c,dn),r,u,Nk(k),front);
+    S.quad(v3a(v3a(c,u),dn),r,v3s(Nk(k),-d),UP,side);S.quad(c,r,dn,[0,-1,0],side);
+    S.quad(c,dn,u,v3s(R(k),-1),side);S.quad(v3a(v3a(c,r),dn),v3s(Nk(k),-d),u,R(k),side);};
+  const cnt=lay.items.find(i=>i.counter);
+  // the breaker panel (grey steel, its door) and two conduits up from it: on wall A at the back, else anywhere
+  {let k=wA,a=null,y0=1.35;
+    for(const [kk,pref,yy] of [[wA,D-0.7,1.35],[wB,D-0.7,1.35],[4,doorL?0.6:W-0.6,1.35],[wA,D-0.7,H-0.85],[4,W/2,H-0.85],[wB,D-0.7,H-0.85]]){
+      if(yy<1.2)continue;a=spot(kk,pref,0.4,yy,H-yy-0.02);if(a!=null){k=kk;y0=yy;break;}}
+    if(a!=null){box(k,a,y0,0.36,0.54,0.085,pic('breaker',0.45,k),plain([0.6,0.61,0.6],0.45,k));
+      for(const s of [-0.08,0.08]){const c=at(k,a+s*(k===3?-1:1),y0+0.54,off(y0)+0.022);S.tube(c,UP,R(k),Nk(k),0.0105,H-y0-0.54,8,plain([0.78,0.78,0.76],0.45,k));}}}
+  // the switches by the glass on wall A (a white trunking up to the ceiling now and then)
+  {const a=spot(wA,0.45,0.1,1.05,0.1,0.25,2.2);
+    if(a!=null){box(wA,a,1.057,0.086,0.086,0.011,pic('switch',0.35,wA),plain([0.85,0.85,0.83],0.35,wA));
+      if(rnd()<0.6&&free(wA,a-0.03,a+0.03,1.15,H-0.05,0.0)){const c0=1.143;occ[wA].push([a-0.03,a+0.03,c0,H]);box(wA,a,c0,0.026,H-c0,0.016,plain([0.8,0.8,0.78],0.4,wA),plain([0.78,0.78,0.76],0.4,wA));}}}
+  // the business licence (and the kashrut certificate) in frames near the counter, a calendar by them
+  const prefA=cnt?(SHOP_KIND[U.name]&&FOOD[U.name]?Math.max(0.6,cnt.rd-0.8):cnt.rd):D*0.5;
+  for(const n of SHELL_KOSHER.has(U.kind.a)?['licence','kosher']:['licence']){
+    let k=wA,a=spot(wA,prefA,0.32,1.45,0.42);if(a==null){k=4;a=spot(4,W/2,0.32,1.45,0.42);}if(a==null){k=wB;a=spot(wB,D*0.5,0.32,1.45,0.42);}
+    if(a!=null)box(k,a,1.46,0.3,0.4,0.016,pic(n,0.3,k),plain([0.07,0.06,0.05],0.4,k));}
+  {const a=spot(wA,prefA+0.5,0.26,1.25,0.4);if(a!=null){const c=v3a(at(wA,a,1.26,off(1.26)+0.003),v3s(R(wA),-0.12));S.quad(c,v3s(R(wA),0.24),[0,0.38,0],Nk(wA),pic('calendar',0.8,wA));}}
+  // the clock: high, on the back wall or above the counter
+  {const yc=H>=2.9?H-0.5:Math.max(2.05,H-0.38);let k=4,a=spot(4,W/2+(doorL?1:-1),0.34,yc-0.17,0.34);if(a==null){k=wA;a=spot(wA,prefA,0.34,yc-0.17,0.34);}
+    if(a==null){k=wB;a=spot(wB,D*0.5,0.34,yc-0.17,0.34);}
+    if(a!=null){const c=at(k,a,yc,off(yc));S.disc(v3a(c,v3s(Nk(k),0.035)),Nk(k),R(k),UP,0.15,32,pic('clock',0.15,k));
+      S.tube(c,Nk(k),R(k),UP,0.15,0.035,32,plain([0.05,0.05,0.05],0.4,k));}}
+  // the no-smoking sign (the law asks for it) by the way in, the extinguisher's sign over it
+  {let k=wB,a=spot(wB,1.2,0.22,1.5,0.22);if(a==null){k=wA;a=spot(wA,1.6,0.22,1.5,0.22);}if(a==null){k=4;a=spot(4,W/2,0.22,1.5,0.22);}
+    if(a!=null){const c=v3a(at(k,a,1.5,off(1.5)+0.003),v3s(R(k),-0.1));S.quad(c,v3s(R(k),0.2),[0,0.2,0],Nk(k),pic('nosmoke',0.35,k));}}
+  {const ex=lay.items.find(i=>i.n==='Extinguisher');
+    if(ex){const k=ex.rx<0.5?2:ex.rx>W-0.5?3:4,a=k===4?ex.rx:ex.rd,y0=Math.max(1.45,(ex.y||0)+0.85);
+      if(free(k,a-0.08,a+0.08,y0,y0+0.2,0.01)){occ[k].push([a-0.08,a+0.08,y0,y0+0.2]);const c=v3a(at(k,a,y0,off(y0)+0.003),v3s(R(k),-0.075));
+        S.quad(c,v3s(R(k),0.15),[0,0.2,0],Nk(k),pic('extsign',0.35,k));}}}
+  // sockets: low on each wall where it is free (about every 3 m), one behind the counter
+  for(const k of [2,3,4]){const L=WB[k].L,n=Math.max(1,Math.round(L/3));for(let i=0;i<n;i++){const a=spot(k,L*(i+0.5)/n,0.16,0.26,0.08,L*i/n,L*(i+1)/n);
+    if(a!=null)box(k,a,0.262,0.156,0.078,0.012,pic('socket2',0.35,k),plain([0.85,0.85,0.83],0.35,k));}}
+  if(cnt){const a=spot(wA,prefA+(rnd()<0.5?0.4:-0.4),0.16,1.12,0.08);if(a!=null)box(wA,a,1.122,0.156,0.078,0.012,pic('socket2',0.35,wA),plain([0.85,0.85,0.83],0.35,wA));}
+  // scuffs on the paint: at hip height by the way in, low along the walls (shoes, carts, mops)
+  if(!pl.tiledW){const sc=[[wA,0.6+rnd()*0.8,0.72],[wB,0.5+rnd()*1.2,0.12],[4,W*(0.2+rnd()*0.6),0.13],[wA,D*(0.4+rnd()*0.4),0.12]];
+    for(const [k,a,y] of sc){if(a>WB[k].L-0.4)continue;const w=0.5,h=0.25,c=v3a(at(k,a,y,0.0015),v3s(R(k),-w/2)),col=k===4?pl.back:pl.paint;
+      S.quad(c,v3s(R(k),w),[0,h,0],Nk(k),{uv:puv(k),T:R(k),B:UP,col,sd:[1,2,k,0],rect:WALLR('scuff'+Math.floor(rnd()*4))});}}
+  // the exit sign over the door: a lit box hung from the ceiling on two rods, its sign both ways
+  {const x=pl.dc,z=0.42,h=0.12,w=0.3,yb=H>=2.7?H-0.29:H-0.14,dd=0.045,c=[x-w/2,yb,z-dd/2];
+    for(const [n,cc,r] of [[[0,0,1],[x+w/2,yb,z+dd/2],[-1,0,0]],[[0,0,-1],[x-w/2,yb,z-dd/2],[1,0,0]]])
+      S.quad(cc,v3s(r,w),[0,h,0],n,{rect:WALLR('exit'),col:[1,1,1],sd:[5,1,1,1.6]});
+    const sd=plain([0.86,0.86,0.84],0.35,1);
+    S.quad([x-w/2,yb+h,z-dd/2],[w,0,0],[0,0,dd],UP,sd);S.quad([x-w/2,yb,z+dd/2],[w,0,0],[0,0,-dd],[0,-1,0],sd);
+    S.quad([x-w/2,yb,z+dd/2],[0,0,-dd],[0,h,0],[-1,0,0],sd);S.quad([x+w/2,yb,z-dd/2],[0,0,dd],[0,h,0],[1,0,0],sd);
+    for(const s of [-0.1,0.1])S.tube([x+s,yb+h,z],UP,[1,0,0],[0,0,1],0.003,H-yb-h,6,plain([0.7,0.7,0.68],0.3,1));}
+  // the door mat inside the door
+  {const dw=Math.min(0.9,Math.max(0.6,(U.d1-U.d0)-0.15)),x0=pl.dc-dw/2,z0=0.05,z1=0.65,th=0.008,ed=plain([0.035,0.035,0.035],0.9,0);
+    S.quad([x0,th,z0],[dw,0,0],[0,0,z1-z0],UP,{rect:WALLR('mat'),col:[1,1,1],sd:[4,1,0,0.9]});
+    S.quad([x0,0,z0],[dw,0,0],[0,th,0],[0,0,-1],ed);S.quad([x0+dw,0,z1],[-dw,0,0],[0,th,0],[0,0,1],ed);
+    S.quad([x0,0,z1],[0,0,z0-z1],[0,th,0],[-1,0,0],ed);S.quad([x0+dw,0,z0],[0,0,z1-z0],[0,th,0],[1,0,0],ed);}
+}
+// the shell: its mesh and material, its light map; the camera into the room's axes each frame
+function buildShell(U,lay,rnd){
+  const pl=shellPlan(U,lay,rnd);pl.lm=shellLightMap(pl,lay);
+  const S=shellGeo(U,lay,pl,rnd),g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(S.n,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(S.u,2));g.setAttribute('aUv2',new THREE.Float32BufferAttribute(S.u2,2));
+  g.setAttribute('aCol',new THREE.Float32BufferAttribute(S.c,3));g.setAttribute('aTg',new THREE.Float32BufferAttribute(S.t,4));
+  g.setAttribute('aSd',new THREE.Float32BufferAttribute(S.s,4));
+  g.setIndex(S.k>65535?new THREE.Uint32BufferAttribute(S.i,1):new THREE.Uint16BufferAttribute(S.i,1));g.computeBoundingSphere();
+  const mat=shellMat(U,pl),m=new THREE.Mesh(g,mat);m.matrixAutoUpdate=false;m.frustumCulled=false;
+  const inv=new THREE.Matrix4().copy(U.frame).invert(),cam=mat.uniforms.uCam.value,_v=new THREE.Vector3();
+  m.onBeforeRender=(r,s,c)=>{_v.setFromMatrixPosition(c.matrixWorld).applyMatrix4(inv);cam.set(_v.x-U.x0,_v.y-U.fl,-_v.z-U.T);};
+  m.userData.plan=pl;
+  return m;
 }
 // ---- a shop furnished: its mesh (fixtures, goods, shell: one draw), its fixtures' glass (one more), the clear
 // glass of its window; its fixtures' footprints for walking
@@ -1747,16 +2190,16 @@ function buildShop(U){
     const gl=it.g2?[it.g2[0],it.g2[1]]:null;
     const ln=LINER(it.n);K.slots.forEach(s=>fillSlot(B,s,M,gl?(s.f==='+y'?gl[1]:gl[0]):it.g,rnd,ln));
   }
-  shell(B,U,lay,rnd);
   const g=new THREE.Group(),inner=new THREE.Group();inner.matrixAutoUpdate=false;inner.matrix.copy(U.frame);
   const m=B.mesh(KITMAT);m.castShadow=false;m.receiveShadow=false;inner.add(m);
+  const sh=buildShell(U,lay,rnd);inner.add(sh);U.shell=sh;
   if(G.n){const gm=G.mesh(kitGlassMat());gm.geometry.computeVertexNormals();gm.renderOrder=2;inner.add(gm);}
   g.add(inner);
   if(U.glass){const gm=new THREE.Mesh(U.glass,clearGlassMat());gm.matrixAutoUpdate=false;gm.matrix.copy(U.m4);gm.renderOrder=3;g.add(gm);}
   // (walking: the footprints with a little room round them, the open door's leaf at its hinge)
   const hx=(U.hinge?U.d1-0.06:U.d0+0.06)-U.x0;
   U.rects=lay.rects.map(r=>[r[0]-0.03,r[1]+0.03,r[2]-0.03,r[3]+0.03]).concat([[hx-(U.hinge?0.07:0),hx+(U.hinge?0:0.07),-0.2,1.0]]);
-  U.lay=lay;U.g=g;U.tris=(B.i.length+G.i.length)/3;scene.add(g);SHOP_BUILT.push(U);
+  U.lay=lay;U.g=g;U.tris=(B.i.length+G.i.length+sh.geometry.index.count)/3;scene.add(g);SHOP_BUILT.push(U);
   shopKeeper(U);
   return U;
 }
@@ -1774,7 +2217,8 @@ function shopKeeper(U){
 }
 function dropShop(U){
   if(U.keeper){const q=U.keeper;U.keeper=null;if(q.mode==='keeper')removePed(q);else{q.keep=null;if(q.prevMode==='keeper')q.prevMode='loop';}}
-  scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();});U.g=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
+  scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();
+    if(o.isMesh&&o.material.userData.shell){o.material.uniforms.tLm.value.dispose();o.material.dispose();}});U.g=null;U.shell=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
 // ---- which shops are furnished: the nearest few (one built a turn, none while driving fast)
 let shopT=0;
 function updateShops(dt,force){

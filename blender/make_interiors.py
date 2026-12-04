@@ -19,6 +19,10 @@ the cube, from the camera's place, as these faces show it.
   pharmacy  white shelves of small boxes on every wall, a counter, the green cross
   books     wooden bookcases on every wall, tables of books, warm light
   shoes     lit shelves of shoes, low benches, carpet
+
+The shops' floors, walls and ceilings are the walk-in shops' own (make_shop_surfaces.py's textures, at the same
+sizes): terrazzo and the 60 cm grid ceiling with LED panels in the market and the bookshop; porcelain and gypsum with
+downlights in the others; the skirting the floor's tile.
 """
 import bpy, os, sys, math, json, random, subprocess
 import numpy as np
@@ -79,15 +83,52 @@ def flat(name, hexc, rough=0.5, metal=0.0):
     return m
 
 
+TEX = os.path.join(HERE, '..', 'city', 'assets', 'tex')
+SURF = json.load(open(os.path.join(TEX, 'shop_surfaces.json')))
+
+
+def surface(key):
+    """'surf/<name>/<tint>/<rough scale>': a shop surface baked by make_shop_surfaces.py (the same textures the
+    walk-in shops use): its albedo tinted, its roughness from the _n texture's blue, laid on the world's axes at its
+    own size (each texture spans T metres), so the floors' tiles, the paint and the ceiling's tiles match in size."""
+    _, name, tint, rs = key.split('/')
+    S = SURF[name]
+    m = bpy.data.materials.new(key); m.use_nodes = True
+    nt = m.node_tree; b = nt.nodes['Principled BSDF']
+    co = nt.nodes.new('ShaderNodeTexCoord')
+    sc = nt.nodes.new('ShaderNodeVectorMath'); sc.operation = 'SCALE'; sc.inputs['Scale'].default_value = 1.0 / S['T']
+    nt.links.new(co.outputs['Object'], sc.inputs[0])
+
+    def img(suffix, space):
+        t = nt.nodes.new('ShaderNodeTexImage')
+        t.image = bpy.data.images.load(os.path.join(TEX, 'shop_%s_%s.jpg' % (name, suffix)), check_existing=True)
+        t.image.colorspace_settings.name = space; t.projection = 'BOX'; t.projection_blend = 0.0
+        nt.links.new(sc.outputs[0], t.inputs['Vector'])
+        return t
+    a = img('a', 'sRGB'); n = img('n', 'Non-Color')
+    mul = nt.nodes.new('ShaderNodeVectorMath'); mul.operation = 'MULTIPLY'
+    # (the tint: '#rrggbb' (sRGB), 'r,g,b' (linear, as the game's floor tints), '-' none)
+    mul.inputs[1].default_value = (K.srgb(tint) if tint.startswith('#') else
+                                   tuple(float(v) for v in tint.split(',')) if ',' in tint else (1.0, 1.0, 1.0))
+    nt.links.new(a.outputs['Color'], mul.inputs[0]); nt.links.new(mul.outputs[0], b.inputs['Base Color'])
+    sp = nt.nodes.new('ShaderNodeSeparateColor'); nt.links.new(n.outputs['Color'], sp.inputs[0])
+    r = nt.nodes.new('ShaderNodeMath'); r.operation = 'MULTIPLY'; r.inputs[1].default_value = float(rs); r.use_clamp = True
+    nt.links.new(sp.outputs[2], r.inputs[0]); nt.links.new(r.outputs[0], b.inputs['Roughness'])
+    return m
+
+
 EXTRA = {}
 _KIT = K.material
 
 
 def mat(key):
-    """propkit's materials, and this script's own (emission, glass, plain colours by '#rrggbb')."""
+    """propkit's materials, and this script's own (emission, glass, plain colours by '#rrggbb', the shop surfaces by
+    'surf/...')."""
     if key in EXTRA:
         return EXTRA[key]
-    if key.startswith('#'):
+    if key.startswith('surf/'):
+        EXTRA[key] = surface(key)
+    elif key.startswith('#'):
         hexc, _, rough = key.partition('/')
         EXTRA[key] = flat('c' + hexc, hexc, float(rough) if rough else 0.5)
     elif key.startswith('emit'):
@@ -113,18 +154,62 @@ CLOTHES = ['#1b1c1e', '#efefea', '#2d6ab0', '#c8322a', '#d9cdb0', '#6a7078', '#2
 
 
 # ---------------------------------------------------------------- the room
+# the shops' floors as the walk-in shops have them (city/index.html SHELL_FLOOR): the texture, its roughness scale
+FLOORS = dict(terrazzo=('floor_terrazzo', 0.55), porcelain=('floor_porcelain', 0.6), quarry=('floor_quarry', 1.0))
+
+
 class Room:
-    """A shop being made: boxes by their centres (propkit's by their bottoms), cylinders from their bottoms."""
-    def __init__(self, name, floor, walls='paint_white', ceiling='paint_white'):
+    """A shop being made: boxes by their centres (propkit's by their bottoms), cylinders from their bottoms.
+    A shop's floor is one of FLOORS, its walls a paint tint ('#rrggbb') and its ceiling 'grid' (60 cm mineral tiles
+    on T-bars) or 'gypsum' (smooth board): the walk-in shops' surfaces. (The flats' rooms keep propkit's keys.)"""
+    def __init__(self, name, floor, walls='paint_white', ceiling='paint_white', ftint='-'):
         self.b = K.Build(name)
+        self.rng = random.Random(name)
+        shop = floor in FLOORS
+        if shop:
+            tex, rs = FLOORS[floor]
+            floor = 'surf/%s/%s/%g' % (tex, ftint, rs)
+            self.grid = ceiling == 'grid'
+            ceiling = 'surf/ceiling_%s/-/1' % ('tile' if self.grid else 'gypsum')
+            walls = 'surf/wall_paint/%s/1' % walls
         self.box((W, D, 0.1), floor, (W / 2, D / 2, -0.05))
         self.box((W, D, 0.1), ceiling, (W / 2, D / 2, H + 0.05))
         self.box((0.1, D, H), walls, (-0.05, D / 2, H / 2))
         self.box((0.1, D, H), walls, (W + 0.05, D / 2, H / 2))
         self.box((W, 0.1, H), walls, (W / 2, D + 0.05, H / 2))
         self.box((W, 0.1, H), walls, (W / 2, -0.05, H / 2))            # (the window wall, seen from inside)
-        self.box((W, 0.12, 0.12), '#d9d6cf/0.6', (W / 2, D - 0.06, 0.06))  # skirting
-        self.rng = random.Random(name)
+        if not shop:
+            self.box((W, 0.12, 0.12), '#d9d6cf/0.6', (W / 2, D - 0.06, 0.06))  # skirting
+            return
+        # the skirting: a 10 cm strip of the floor's own tile, 8 mm proud of the back and side walls
+        self.box((W, 0.008, 0.1), floor, (W / 2, D - 0.004, 0.05))
+        for x in (0.004, W - 0.004):
+            self.box((0.008, D - 0.016, 0.1), floor, (x, D / 2 - 0.008, 0.05))
+        if self.grid:
+            # the grid: 24 mm white T-bars on the 60 cm lines (W and D are whole tiles), the angle along the walls
+            bar = '#e6e5e1/0.45'
+            for i in range(1, int(round(W / 0.6))):
+                self.box((0.024, D, 0.012), bar, (i * 0.6, D / 2, H - 0.006))
+            for j in range(1, int(round(D / 0.6))):
+                self.box((W, 0.024, 0.012), bar, (W / 2, j * 0.6, H - 0.006))
+            for y in (0.011, D - 0.011):
+                self.box((W, 0.022, 0.012), bar, (W / 2, y, H - 0.006))
+            for x in (0.011, W - 0.011):
+                self.box((0.022, D, 0.012), bar, (x, D / 2, H - 0.006))
+
+    def panels(self, cells, col='#f6f9ff', strength=30.0):
+        """60 cm LED panels dropped into the grid's cells: an aluminium frame, the lit diffuser"""
+        for (x, y) in cells:
+            self.box((0.576, 0.576, 0.01), 'alu', (x, y, H - 0.005))
+            self.box((0.54, 0.54, 0.002), 'emit/%s/%g' % (col, strength), (x, y, H - 0.011))
+
+    def downlights(self, strength=25.0, nx=4, ny=3, col='#fff3e0'):
+        """round downlights recessed in the gypsum: a white trim ring, the lit disc, on a grid clear of the walls"""
+        for i in range(nx):
+            for j in range(ny):
+                x = 0.9 + i * (W - 1.8) / (nx - 1); y = 1.0 + j * (D - 2.0) / (ny - 1)
+                self.cyl(0.09, 0.09, 0.005, 'paint_white', at=(x, y, H - 0.005))
+                self.cyl(0.068, 0.068, 0.004, 'emit/%s/%g' % (col, strength), at=(x, y, H - 0.008))
 
     def box(self, size, key, at, **kw):
         self.b.box(size, key, at=(at[0], at[1], at[2] - size[2] / 2), **kw)
@@ -215,7 +300,7 @@ def daylight():
 
 # ---------------------------------------------------------------- the shops
 def cafe():
-    R = Room('cafe', 'wood', walls='#e8dccb/0.8')
+    R = Room('cafe', 'porcelain', walls='#e8dccb', ceiling='gypsum', ftint='0.95,0.91,0.85')
     r = R.rng
     # counter along the back, its top marble, a pastry case and the espresso machine on it
     R.box((4.6, 0.7, 1.0), 'wood', (3.1, 4.95, 0.5))
@@ -257,13 +342,13 @@ def cafe():
                     R.cyl(0.015, 0.015, 0.46, 'iron', at=(x + dx, cy + dy, 0))
     R.cyl(0.25, 0.2, 0.5, 'concrete_dark', at=(6.2, 5.7, 0))                  # a plant
     R.b.ball(0.45, 'leaf', at=(6.2, 5.7, 1.0), noise=0.3, seed=3)
-    R.ceiling_panels(2, '#fff0d8', 3.0, size=(0.6, 0.6))
+    R.downlights(25)
     lamp('AREA', (W / 2, D / 2, H - 0.05), 700, size=3.0, col=(1.0, 0.9, 0.78), rot=(0, 0, 0))
     return R.done()
 
 
 def market():
-    R = Room('market', 'terrazzo', walls='#eef0ee/0.7')
+    R = Room('market', 'terrazzo', walls='#eef0ee', ceiling='grid')
     # (the room's middle kept open: the game sees the shop as its box's walls, from its middle)
     # tall shelving along both side walls, full of goods
     for x0, x1 in ((0.02, 0.5), (W - 0.5, W - 0.02)):
@@ -296,14 +381,13 @@ def market():
             R.b.ball(0.05, R.rng.choice(['#c8322a/0.4', '#e9b92c/0.4', '#e5772a/0.4', '#8bc34a/0.4']),
                      at=(0.85 + k * 0.55 + (j % 4) * 0.1, 0.92 + (j // 4) * 0.15, 0.72))
     R.box((1.8, 0.45, 0.4), 'wood_light', (1.55, 1.0, 0.2))
-    for i in range(3):                                                       # strip lights
-        R.box((0.18, 5.0, 0.04), 'emit/#f4f8ff/5', (1.2 + i * 2.1, 3.0, H - 0.03))
+    R.panels([(x, y) for x in (0.9, 3.3, 5.7) for y in (0.9, 2.7, 5.1)], strength=30.0)
     lamp('AREA', (W / 2, D / 2, H - 0.05), 1100, size=4.0, col=(0.95, 0.98, 1.0))
     return R.done()
 
 
 def clothes():
-    R = Room('clothes', 'wood_light', walls='#f2efe9/0.8')
+    R = Room('clothes', 'porcelain', walls='#f2efe9', ceiling='gypsum', ftint='0.98,0.94,0.85')
     r = R.rng
     # rails along the side walls and the back, hung with clothes
     for (x0, x1, y0, y1) in ((0.35, 0.35, 0.8, 5.2), (W - 0.35, W - 0.35, 0.8, 5.2), (0.8, W - 0.8, 5.55, 5.55)):
@@ -345,10 +429,7 @@ def clothes():
         R.cyl(0.16, 0.2, 0.7, '#efefea/0.3', at=(x, 0.9, 0.8))
         R.box((0.46, 0.24, 0.55), r.choice(CLOTHES) + '/0.9', (x, 0.9, 1.25), bevel=0.08)
         R.b.ball(0.11, '#efefea/0.3', at=(x, 0.9, 1.7))
-    for i in range(4):
-        for j in range(3):
-            x = 0.9 + i * 1.6; y = 1.0 + j * 1.8
-            R.cyl(0.07, 0.07, 0.03, 'emit/#fff3e0/25', at=(x, y, H - 0.03))
+    R.downlights(25)
     lamp('AREA', (W / 2, D / 2, H - 0.05), 800, size=3.5, col=(1.0, 0.94, 0.86))
     for x in (1.3, 5.3):
         lamp('SPOT', (x, 1.6, H - 0.1), 120, col=(1.0, 0.92, 0.8), rot=(math.radians(25), 0, 0))
@@ -356,7 +437,7 @@ def clothes():
 
 
 def pharmacy():
-    R = Room('pharmacy', 'marble', walls='#f4f6f6/0.6')
+    R = Room('pharmacy', 'porcelain', walls='#f4f6f6', ceiling='gypsum', ftint='0.76,0.76,0.77')
     # white shelving on the side walls and the back
     for x0, x1 in ((0.02, 0.42), (W - 0.42, W - 0.02)):
         R.shelves(x0, x1, 0.5, 5.5, 6, 0.3, 0.33, 'plastic_white', PASTEL)
@@ -368,13 +449,13 @@ def pharmacy():
     # the green cross
     R.box((0.6, 0.06, 0.2), 'emit/#2fd56a/8', (3.3, D - 0.46, 2.65))
     R.box((0.2, 0.06, 0.6), 'emit/#2fd56a/8', (3.3, D - 0.46, 2.65))
-    R.ceiling_panels(3, '#f4f9ff', 6.0, size=(1.2, 0.6))
+    R.downlights(30, col='#f4f9ff')
     lamp('AREA', (W / 2, D / 2, H - 0.05), 1200, size=4.0, col=(0.96, 0.98, 1.0))
     return R.done()
 
 
 def books():
-    R = Room('books', 'wood', walls='#e9e1d2/0.8')
+    R = Room('books', 'terrazzo', walls='#e9e1d2', ceiling='grid')
     r = R.rng
     for x0, x1 in ((0.02, 0.36), (W - 0.36, W - 0.02)):
         R.shelves(x0, x1, 0.4, 5.6, 7, 0.1, 0.36, 'wood', BOOKS, kind='book')
@@ -395,12 +476,13 @@ def books():
         R.b.ball(0.06, 'emit/#ffd9a0/40', at=(1.4 + i * 1.9, 3.0, H - 0.7))
         R.cyl(0.006, 0.006, 0.5, 'paint_black', at=(1.4 + i * 1.9, 3.0, H - 0.5))
         lamp('POINT', (1.4 + i * 1.9, 3.0, H - 0.8), 45, col=(1.0, 0.85, 0.65))
+    R.panels([(x, y) for x in (0.9, 3.3, 5.7) for y in (0.9, 5.1)], col='#fff1dc', strength=18.0)
     lamp('AREA', (W / 2, D / 2, H - 0.05), 550, size=3.5, col=(1.0, 0.88, 0.72))
     return R.done()
 
 
 def shoes():
-    R = Room('shoes', 'concrete', walls='#ebe8e2/0.7')
+    R = Room('shoes', 'porcelain', walls='#ebe8e2', ceiling='gypsum', ftint='0.64,0.6,0.55')
     r = R.rng
     # lit shelves of shoes on the walls
     for (x0, x1, y0, y1) in ((0.02, 0.34, 0.6, 5.4), (W - 0.34, W - 0.02, 0.6, 5.4), (0.6, W - 0.6, D - 0.34, D - 0.02)):
@@ -427,9 +509,7 @@ def shoes():
         R.box((1.1, 0.5, 0.42), '#3a3a3a/0.8', (x, y, 0.21), bevel=0.04)
     R.box((0.6, 0.02, 1.6), 'chrome', (3.3, 5.6, 0.95))
     R.box((4.0, 3.0, 0.01), 'canvas_white', (3.3, 3.2, 0.005))
-    for i in range(4):
-        for j in range(3):
-            R.cyl(0.07, 0.07, 0.03, 'emit/#fff3e0/25', at=(0.9 + i * 1.6, 1.0 + j * 1.8, H - 0.03))
+    R.downlights(25)
     lamp('AREA', (W / 2, D / 2, H - 0.05), 800, size=3.5, col=(1.0, 0.95, 0.88))
     return R.done()
 

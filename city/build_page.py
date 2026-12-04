@@ -12,7 +12,8 @@ decoder from a CDN either, so publish models without Draco compression:
 (the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb and player.glb, and for city/assets/npc/<id>.glb as
 assets/npc/<id>.glb.txt), plus city/assets/tex/*.jpg. The city's people load after the
 city, outside the loading bar, and their list (city/assets/npc/npcs.json) is put
-into the page, as is the shops' label atlas's index (city/assets/tex/labels.json).
+into the page, as are the shops' label atlas's index (city/assets/tex/labels.json) and their wall-things atlas's
+(city/assets/tex/shopwall.json).
 """
 import sys, re, os, json
 src, out = sys.argv[1], sys.argv[2]
@@ -69,5 +70,10 @@ a = "new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=
 assert s.count(a) == 1, a
 labels = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'tex', 'labels.json')))
 s = s.replace(a, "LABELS=%s;" % json.dumps(labels, separators=(',', ':'), ensure_ascii=False))
+# the shops' wall-things atlas's index: into the page
+a = "new THREE.FileLoader(manager).load('assets/tex/shopwall.json',t=>{try{SHOPWALL=JSON.parse(t);}catch(e){console.warn('shopwall',e);}},undefined,e=>console.warn('shopwall',e));"
+assert s.count(a) == 1, a
+shopwall = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'tex', 'shopwall.json')))
+s = s.replace(a, "SHOPWALL=%s;" % json.dumps(shopwall, separators=(',', ':')))
 open(out, 'w', encoding='utf-8').write(s)
 print('base64 loaders in;', len(npcs), 'people')

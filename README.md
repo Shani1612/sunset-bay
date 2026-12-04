@@ -300,12 +300,62 @@ python blender/make_shopkit.py --only=Plant --out=part.glb && python3 blender/sp
                                                   (one module rebaked and put into the kit in place of its old one)
 ```
 
+## Walls, floors and ceilings inside the shops (`city/assets/tex/shop_*.jpg`, `shopwall.jpg`)
+
+The room around the fixtures (the "shell") is modelled on real Israeli shops: a suspended 60×60 ceiling of mineral
+tiles with LED panels, terrazzo or porcelain floors, and painted plaster with the wear of years.
+
+- **Surfaces baked in Blender** (`blender/make_shop_surfaces.py`): procedural Cycles materials baked to seamless
+  1024 px tiles. Each surface has an albedo (`_a.jpg`) and a second texture (`_n.jpg`) with the normal's slope in
+  red and green and the roughness in blue. The albedos are kept physical (white paint about 0.79, a ceiling tile
+  0.72, terrazzo 0.46, porcelain 0.53), and `shop_surfaces.json` reports each one's mean albedo and roughness.
+  - `floor_terrazzo`: 30 cm tiles, beige cement with stone chips, polished, its grout holding dirt.
+  - `floor_porcelain`: 60 cm polished tiles with faint veins.
+  - `floor_quarry`: 20 cm matte anti-slip tiles for food counters, bakeries and delis.
+  - `wall_paint`: matte paint over plaster (roller stipple, trowel marks, hairline cracks), tinted per shop.
+  - `wall_ceramic`: 20 cm glossy white tiles up to 1.8 m in food shops.
+  - `ceiling_tile`: a fissured, pinholed mineral tile; `ceiling_gypsum`: painted board with faint joints.
+- **Things on the walls** (`blender/shop_walls.js`, Chromium canvas, Hebrew right to left): an atlas with a framed
+  business licence, a kashrut certificate, "העישון אסור", a lit "יציאה" sign, "מטף כיבוי", Israeli sockets and
+  switches, a breaker-panel door, a clock, a calendar, and decals (water-stain rings, scuffs).
+- **The shell in the game** (`buildShell`, `shellMat` in `city/index.html`): one mesh and one shader per open shop.
+  - **Floors by kind:** terrazzo in most shops; porcelain in pharmacies, clothes, shoes, cases, cafés, cakes and ice
+    cream; quarry tiles in food counters, bakeries and delis. The tiles are laid from the glass with cut tiles at
+    the back and sides. Each tile picks its own part of the texture, turned a quarter at random, with a slight
+    tint and tilt of its own, so no pattern repeats. The skirting is a 10 cm strip of the floor's tile.
+  - **Ceilings:** most shops get the grid: 24 mm T-bars a little below the tiles, an angle along the walls, cut
+    tiles at the edges, 60 cm LED panels in its cells, a return-air grille, sprinklers, a smoke detector and a
+    speaker. A few tiles are stained, and one is sometimes lifted with the dark plenum above it. Cafés, clothes,
+    shoes, cases, cakes, ice cream and pharmacies get smooth gypsum with round downlights.
+  - **Walls:** muted paint (white, off-white, cream, light grey, pale mint, pale blue). Some cafés and clothes shops
+    get an accent back wall, and food shops get white tiles to 1.8 m. On the walls are the breaker panel with its
+    conduits, the switch and its trunking, sockets every 3 m and by the counter, the licence, the clock, the exit
+    sign over the door, and the extinguisher by the door with its sign. A door mat lies inside the door.
+  - **Light:** a light map per shop (floor at 5 cm, walls at 8, ceiling at 10) holds each point's direct light
+    from the panels, its main direction, and the shade of the corners and of every fixture standing on the floor
+    or hung on a wall. The shader lights each pixel's own normal by it, so the tiles' grout and the paint's
+    stipple catch the light. The ceiling gets only the light bounced up from the room, and the glass lets in the
+    day near the front.
+  - **Reflections:** the polished floors reflect what the reflected ray meets: the lights where it reaches the
+    ceiling, blurred by the roughness and with a haze drawn out toward the eye; the dark goods below the shelves'
+    top or the lit paint above it where it meets a wall; and the day where it meets the glass. The glossy
+    ceramic tiles reflect the same way. Fresnel's law sets how much, so it grows as you look along the floor.
+  - **Wear:** a grime band low on the walls, dirt along the floor's edges, and a dull path worn in from the door.
+
+```
+python blender/make_shop_surfaces.py              (bpy; the seven surfaces, shop_surfaces.json)
+node blender/shop_walls.js                        (shopwall.jpg, shopwall.json)
+```
+
 ## The shops behind the shop windows (`city/assets/tex/shops.jpg`)
 
 The shop windows show real shops with depth. `blender/make_interiors.py` builds six shops with `propkit`'s shapes
 and materials: a café, a mini-market, a clothes shop, a pharmacy, a bookshop and a shoe shop.
 
 - **The interiors:** counters, shelves full of goods, fridges, rails of clothes, mannequins, bookcases, lamps.
+  Their floors, walls and ceilings use the walk-in shops' own textures at the same sizes (above). The market and
+  the bookshop have terrazzo and the 60 cm grid ceiling with LED panels in its cells. The café, clothes shop,
+  pharmacy and shoe shop have porcelain and gypsum with downlights. The skirting is the floor's tile.
 - **The renders:** each shop is lit by its own lamps and the day through its window. Cycles renders it from the
   middle of the room into the six faces of a cube (each a little wider than 90 degrees, so the texture filtering
   has a margin), all six shops in one atlas.

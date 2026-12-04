@@ -1,0 +1,72 @@
+{
+ "floor_terrazzo": {
+  "T": 0.6,
+  "n": 2,
+  "grout": 0.002,
+  "albedo": 0.464,
+  "albedo_p5": 0.164,
+  "albedo_p95": 0.541,
+  "rough": 0.382,
+  "slope_p95": 0.005
+ },
+ "floor_porcelain": {
+  "T": 1.2,
+  "n": 2,
+  "grout": 0.002,
+  "albedo": 0.525,
+  "albedo_p5": 0.488,
+  "albedo_p95": 0.569,
+  "rough": 0.174,
+  "slope_p95": 0.0
+ },
+ "floor_quarry": {
+  "T": 0.8,
+  "n": 4,
+  "grout": 0.004,
+  "albedo": 0.369,
+  "albedo_p5": 0.268,
+  "albedo_p95": 0.424,
+  "rough": 0.777,
+  "slope_p95": 0.222
+ },
+ "wall_paint": {
+  "T": 1.0,
+  "n": 0,
+  "grout": 0,
+  "albedo": 0.793,
+  "albedo_p5": 0.772,
+  "albedo_p95": 0.816,
+  "rough": 0.9,
+  "slope_p95": 0.034
+ },
+ "wall_ceramic": {
+  "T": 0.6,
+  "n": 3,
+  "grout": 0.002,
+  "albedo": 0.798,
+  "albedo_p5": 0.776,
+  "albedo_p95": 0.831,
+  "rough": 0.103,
+  "slope_p95": 0.366
+ },
+ "ceiling_tile": {
+  "T": 1.2,
+  "n": 2,
+  "grout": 0,
+  "albedo": 0.719,
+  "albedo_p5": 0.645,
+  "albedo_p95": 0.758,
+  "rough": 0.95,
+  "slope_p95": 0.369
+ },
+ "ceiling_gypsum": {
+  "T": 1.2,
+  "n": 0,
+  "grout": 0,
+  "albedo": 0.809,
+  "albedo_p5": 0.789,
+  "albedo_p95": 0.827,
+  "rough": 0.91,
+  "slope_p95": 0.01
+ }
+}
