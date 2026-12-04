@@ -340,6 +340,8 @@ tiles with LED panels, terrazzo or porcelain floors, and painted plaster with th
     ceiling, blurred by the roughness and with a haze drawn out toward the eye; the dark goods below the shelves'
     top or the lit paint above it where it meets a wall; and the day where it meets the glass. The glossy
     ceramic tiles reflect the same way. Fresnel's law sets how much, so it grows as you look along the floor.
+    The reflection sees each tile's face as flat (its texture's fine relief damped, only the tile's own slight
+    tilt kept), as a polished tile is, so the relief's pits don't each catch a light and sparkle.
   - **Wear:** a grime band low on the walls, dirt along the floor's edges, and a dull path worn in from the door.
 
 ```

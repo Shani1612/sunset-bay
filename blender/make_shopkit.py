@@ -976,7 +976,8 @@ def plant(name, h=1.5):
     leaves one by one along them (each folded at its midrib, a little drooping, both sides; older ones darker)."""
     K = Kit(name, 'free', 0.6, 0.6, h)
     rnd = random.Random(77)
-    K.lathe([(0, 0), (0.2, 0), (0.215, 0.012), (0.21, 0.03), (0.2, 0.03)], S['terra'], segs=20)          # the saucer
+    K.lathe([(0, 0), (0.2, 0), (0.215, 0.012), (0.21, 0.03), (0.2, 0.03), (0.192, 0.012), (0, 0.012)], S['terra'],
+            segs=20)                                    # the saucer (its rim and the dish inside, under the pot)
     K.lathe([(0, 0.03), (0.145, 0.03), (0.175, 0.29), (0.178, 0.3), (0.198, 0.302), (0.2, 0.36), (0.19, 0.362),
              (0.183, 0.34)], S['terra'], segs=20)
     K.disc((0, 0, 0.335), 0.183, S['soil'], n=18, plane='z')

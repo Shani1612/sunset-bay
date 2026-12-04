@@ -1792,7 +1792,10 @@ void main(){
     if(K<0.5&&N.y>0.5){float dw=min(min(vP.x,uRm.x-vP.x),uRm.y-vP.z);alb*=1.0-0.07*exp(-dw/0.1);
       path=exp(-pow((vP.x-uPath.x)/uPath.y,2.0))*exp(-vP.z/uPath.z);alb*=1.0-0.05*path;}
     vec3 n=normalize(T*nr.x+Bv*nr.y+N*sqrt(max(0.0,1.0-dot(nr.xy,nr.xy))));
-    if(tilt>0.0)n=normalize(n+(T*(h.z-0.5)+Bv*(h.w-0.5))*tilt*2.0);
+    // (the reflection's normal: a polished tile's face is flat, its texture's fine relief damped there, or its pits
+    // would each catch a light and sparkle; the tiles' own tilt kept)
+    vec3 ns=K<0.5?normalize(N+0.3*(n-N)):n;
+    if(tilt>0.0){vec3 tv=(T*(h.z-0.5)+Bv*(h.w-0.5))*tilt*2.0;n=normalize(n+tv);ns=normalize(ns+tv);}
     // the light map: the plane's part, its frame
     vec4 R;vec2 a,am;vec3 lT,lB,lN;
     if(PL<0.5){R=uLm[0];a=vP.xz;am=uRm.xy;lT=vec3(1.0,0.0,0.0);lB=vec3(0.0,0.0,1.0);lN=vec3(0.0,1.0,0.0);}
@@ -1807,10 +1810,10 @@ void main(){
     float Ew=uPath.w*exp(-vP.z/1.6)*(0.5+0.5*max(0.0,-n.z))*(0.6+0.4*lm.a);
     float E=(Ed+Ei+Ew)*ao;
     // the reflections: the lights (where the reflected ray meets the ceiling), the room elsewhere
-    vec3 V=normalize(uCam-vP);float nv=clamp(dot(n,V),0.001,1.0);
+    vec3 V=normalize(uCam-vP);float nv=clamp(dot(ns,V),0.001,1.0);
     float gl=(1.0-rough)*(1.0-rough)*(1.0-0.5*path);
     float Fr=0.04+(max(1.0-rough,0.04)-0.04)*pow(1.0-nv,5.0),S=0.0,Hl=0.0,env=uLmK.w;
-    if(gl>0.03){vec3 Rr=reflect(-V,n);
+    if(gl>0.03){vec3 Rr=reflect(-V,ns);
       // where the reflected ray leaves the room: a wall (dark goods below the shelves' top, the lit paint above; the
       // shop front's glass, the day), the floor, or the ceiling (its lights)
       float tw=1e4,tH=Rr.y>0.002?(uRm.z-vP.y)/Rr.y:1e4,tF=Rr.y<-0.002?-vP.y/Rr.y:1e4;
@@ -1822,7 +1825,7 @@ void main(){
       else{env=uEnv.z;
       // (each light: its image blurred by the roughness; and its haze, the lobe's long tail, drawn out toward the eye
       // as the ray grazes)
-      vec2 hp=vP.xz+Rr.xz*tH;float hs=uLs.x,w=0.004+0.6*rough*rough*tH,k=hs/(hs+w),rh=hs+0.1+3.0*w,sq=clamp(Rr.y*1.5,0.22,1.0);k*=k;
+      vec2 hp=vP.xz+Rr.xz*tH;float hs=uLs.x,w=0.02+1.2*rough*rough*tH,k=hs/(hs+w),rh=hs+0.1+3.0*w,sq=clamp(Rr.y*1.5,0.22,1.0);k*=k;
       vec2 ud=normalize(Rr.xz+vec2(1e-5,0.0)),up=vec2(-ud.y,ud.x);
       for(int i=0;i<NL;i++){if(float(i)>=uLs.w)break;vec2 d=hp-uL[i],q=abs(d);
         if(uLs.y<0.5)S+=k*clamp((hs-q.x)/(2.0*w)+0.5,0.0,1.0)*clamp((hs-q.y)/(2.0*w)+0.5,0.0,1.0);
