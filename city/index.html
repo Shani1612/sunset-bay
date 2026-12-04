@@ -1308,9 +1308,15 @@ function animSea(dt){
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
 const WIND={time:{value:0}};
-function swayMat(m0,flutter,depth){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
+// cards: leaf-cluster cards seen nearly edge on fade out (the alpha test drops them), not smeared into long streaks;
+// by the face's own normal (from the derivatives: the cards' normals are bent out over the crown, for its shading)
+function swayMat(m0,flutter,depth,cards){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
   const m=m0.clone();
+  if(cards)m.extensions={derivatives:true};
   m.onBeforeCompile=sh=>{
+    if(cards)sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>',
+      `{vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(0.05,0.3,abs(dot(fn,normalize(vViewPosition))));}
+      #include <alphatest_fragment>`);
     sh.uniforms.uWind=WIND.time;
     sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       #ifdef USE_INSTANCING
@@ -1323,7 +1329,7 @@ function swayMat(m0,flutter,depth){   // (a copy of a material, its vertices mov
       transformed.x+=ws*0.0021*wh*wh;transformed.z+=ws*0.0013*wh*wh;
       ${flutter?'transformed.y+=sin(uWind*7.0+position.x*3.1+position.z*2.3+wph)*0.012*wh;transformed.x+=cos(uWind*5.3+position.y*2.7+wph)*0.008*wh;':''}`);
   };
-  m.customProgramCacheKey=()=>'sway'+(flutter?1:0)+(depth?'d':'');
+  m.customProgramCacheKey=()=>'sway'+(flutter?1:0)+(depth?'d':'')+(cards?'c':'');
   return m;
 }
 function swayDepth(flutter,map){
@@ -1435,7 +1441,7 @@ const LODSETS=[];
 function lodInstanced(hiT,loT,list){
   const mk=(T,sh)=>T.parts.map(p=>{
     const fl=/Lea|Dry/.test(p.name),key='sway|'+p.name;
-    const mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false));
+    const mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false,p.name==='Leaves'));
     const im=new THREE.InstancedMesh(p.geo,mat,Math.max(1,list.length));im.count=0;
     im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
     im.customDepthMaterial=p.name==='Leaves'?swayDepth(true,p.mat.map||leafTex()):swayDepth(fl,p.mat.alphaTest>0||(fl&&p.mat.map)?p.mat.map:null);
