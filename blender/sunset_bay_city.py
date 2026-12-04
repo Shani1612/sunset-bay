@@ -268,6 +268,8 @@ M['riser_paint'] = principled('RiserPaint', srgb('#7a6e62'), rough=0.6)
 M['riser_stone'] = principled('RiserStone', srgb('#8f8a82'), rough=0.5)
 M['threshold'] = principled('Threshold', srgb('#9a9ea3'), rough=0.4, metal=1.0)
 M['shutter_box'] = principled('ShutterBox', srgb('#cfcdc6'), rough=0.5, metal=0.3)
+M['glass_door'] = principled('DoorGlass', srgb('#a9bcc4'), rough=0.04, spec=1.0)      # (the open doors' glass: see-through in the game)
+M['shop_doorway'] = principled('ShopDoorway', srgb('#1d1915'), rough=0.9)            # (an open doorway: the game shows the shop's room in it)
 
 
 # ---------------------------------------------------------------- mesh helpers
@@ -365,10 +367,11 @@ def shop_units(W, end, rnd):
     return out, pier
 
 
-def door_leaf(bm, x0, x1, y, z0, z1, DR, GL, hinge, detailed):
-    """A shop's glass door leaf in its opening (x0..x1, its outer face at y), closed: aluminium stiles and rails
-    (a tall kick rail), the glass, a vertical pull handle on both faces at the side away from the hinge, the
-    closer's arm on the inner face at the head."""
+def door_leaf(bm, x0, x1, y, z0, z1, DR, GL, hinge, detailed, swing=0.0):
+    """A shop's glass door leaf in its opening (x0..x1, its outer face at y): aluminium stiles and rails (a tall kick
+    rail), the glass, a vertical pull handle on both faces at the side away from the hinge, the closer's arm on the
+    inner face at the head. swing: how far it stands open, in degrees, into the shop (+y) about its hinge."""
+    first = len(bm.verts)
     t = 0.05
     st, tr, br = 0.09, 0.09, 0.22
     bm_box(bm, x0, y, z0, x0 + st, y + t, z1, DR)
@@ -376,15 +379,23 @@ def door_leaf(bm, x0, x1, y, z0, z1, DR, GL, hinge, detailed):
     bm_box(bm, x0 + st, y, z1 - tr, x1 - st, y + t, z1, DR)
     bm_box(bm, x0 + st, y, z0, x1 - st, y + t, z0 + br, DR)
     bm_box(bm, x0 + st, y + 0.02, z0 + br, x1 - st, y + 0.03, z1 - tr, GL)
-    if not detailed:
-        return
-    hx = x0 + st / 2 if hinge else x1 - st / 2           # the handle: on the stile away from the hinge
-    for s, yy in ((-1, y), (1, y + t)):
-        bm_box(bm, hx - 0.016, yy + s * 0.07, 0.75, hx + 0.016, yy + s * 0.045, 1.55, DR)   # the bar
-        for zz in (0.82, 1.48):                                                             # its standoffs
-            bm_box(bm, hx - 0.01, yy + s * 0.05, zz - 0.01, hx + 0.01, yy, zz + 0.01, DR)
-    cx = x1 - 0.42 if hinge else x0 + 0.12                # the closer, near the hinge
-    bm_box(bm, cx, y + t, z1 - 0.12, cx + 0.3, y + t + 0.055, z1 - 0.05, DR)
+    if detailed:
+        hx = x0 + st / 2 if hinge else x1 - st / 2           # the handle: on the stile away from the hinge
+        for s, yy in ((-1, y), (1, y + t)):
+            bm_box(bm, hx - 0.016, yy + s * 0.07, 0.75, hx + 0.016, yy + s * 0.045, 1.55, DR)   # the bar
+            for zz in (0.82, 1.48):                                                             # its standoffs
+                bm_box(bm, hx - 0.01, yy + s * 0.05, zz - 0.01, hx + 0.01, yy, zz + 0.01, DR)
+        if not swing:
+            cx = x1 - 0.42 if hinge else x0 + 0.12            # the closer, near the hinge
+            bm_box(bm, cx, y + t, z1 - 0.12, cx + 0.3, y + t + 0.055, z1 - 0.05, DR)
+    if swing:
+        bm.verts.ensure_lookup_table()
+        px, py = (x1, y + t) if hinge else (x0, y + t)       # (the hinge's line: at the inner face's edge)
+        a = math.radians(swing) * (-1 if hinge else 1)
+        ca, sa = math.cos(a), math.sin(a)
+        for v in bm.verts[first:]:
+            dx, dy = v.co.x - px, v.co.y - py
+            v.co.x, v.co.y = px + dx * ca - dy * sa, py + dx * sa + dy * ca
 
 
 def shopfront(bm, mats, W, T, depth, top, zb, zg, units, pier, end, detailed, hollow, frame_m, door_m, base_mi):
@@ -393,6 +404,7 @@ def shopfront(bm, mats, W, T, depth, top, zb, zg, units, pier, end, detailed, ho
     band; zg: the top of the shop openings (the wall over the shops from there)."""
     FR, GL, DR = mat_index(mats, frame_m), mat_index(mats, M['glass_shop']), mat_index(mats, door_m)
     TH, SB = mat_index(mats, M['threshold']), mat_index(mats, M['shutter_box'])
+    DG, DW = mat_index(mats, M['glass_door']), mat_index(mats, M['shop_doorway'])
     RS = {'tile': mat_index(mats, M['riser_tile']), 'paint': mat_index(mats, M['riser_paint']),
           'stone': mat_index(mats, M['riser_stone'])}
     piers = [(0.0, end)] + [(u['x1'], u['x1'] + pier) for u in units[:-1]] + [(W - end, W)]
@@ -421,7 +433,9 @@ def shopfront(bm, mats, W, T, depth, top, zb, zg, units, pier, end, detailed, ho
             bm_box(bm, d0, fy0, SHOP_FLOOR, d0 + 0.06, fy1, DOOR_TOP, FR)
         if b - d1 > 0.01:
             bm_box(bm, d1 - 0.06, fy0, SHOP_FLOOR, d1, fy1, DOOR_TOP, FR)
-        door_leaf(bm, d0 + 0.06, d1 - 0.06, T - 0.14, SHOP_FLOOR + 0.008, DOOR_TOP - 0.006, DR, GL, u['hinge'], detailed)
+        # the door stands open (into the shop, against its side); in the doorway the game shows the shop
+        door_leaf(bm, d0 + 0.06, d1 - 0.06, T - 0.14, SHOP_FLOOR + 0.008, DOOR_TOP - 0.006, DR, DG, u['hinge'], detailed, swing=90.0)
+        bm_box(bm, d0 + 0.06, gy0, SHOP_FLOOR, d1 - 0.06, gy1, DOOR_TOP, DW)
         # frame: the unit's sides, the transom bar, the head
         bm_box(bm, a, fy0, 0.0, a + 0.05, fy1, zg, FR)
         bm_box(bm, b - 0.05, fy0, 0.0, b, fy1, zg, FR)

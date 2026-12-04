@@ -9,10 +9,10 @@ decoder from a CDN either, so publish models without Draco compression:
 
     npx @gltf-transform/cli copy city/assets/city.glb out/assets/city.glb
     base64 -w0 out/assets/city.glb > out/assets/city.glb.txt
-(the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb and player.glb, and for city/assets/npc/<id>.glb as
+(the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb and player.glb, and for city/assets/npc/<id>.glb as
 assets/npc/<id>.glb.txt), plus city/assets/tex/*.jpg. The city's people load after the
 city, outside the loading bar, and their list (city/assets/npc/npcs.json) is put
-into the page.
+into the page, as is the shops' label atlas's index (city/assets/tex/labels.json).
 """
 import sys, re, os, json
 src, out = sys.argv[1], sys.argv[2]
@@ -42,7 +42,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'player'):
+for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
@@ -64,5 +64,10 @@ a = "new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.pa
 assert s.count(a) == 1, a
 npcs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'npc', 'npcs.json')))
 s = s.replace(a, "loadNPCs(%s);" % json.dumps(npcs, separators=(',', ':')))
+# the label atlas's index: into the page
+a = "new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));"
+assert s.count(a) == 1, a
+labels = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'tex', 'labels.json')))
+s = s.replace(a, "LABELS=%s;" % json.dumps(labels, separators=(',', ':'), ensure_ascii=False))
 open(out, 'w', encoding='utf-8').write(s)
 print('base64 loaders in;', len(npcs), 'people')

@@ -259,8 +259,9 @@ function addPost(x,z,r){const k=pkey(x,z);if(!POSTS.has(k))POSTS.set(k,[]);const
 function postsNear(x,z){const out=[],cx=Math.floor(x/8),cz=Math.floor(z/8);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=POSTS.get((cx+a)+'|'+(cz+b));if(l)for(const p of l)if(!p.dead)out.push(p);}return out;}
 // push a circle out of the solids and posts; returns the push normal (or null)
 function collideCircle(o,r){
-  let hit=null;
-  for(const s of SOLIDS){
+  let hit=null,inShop=false;
+  for(const U of SHOP_ACTIVE)if(shopCollide(o,r,U)){inShop=true;break;}   // (in a furnished shop's door or room: its own walls)
+  if(!inShop)for(const s of SOLIDS){
     const qx=clamp(o.x,s.x0,s.x1),qz=clamp(o.z,s.z0,s.z1);let dx=o.x-qx,dz=o.z-qz,d=Math.hypot(dx,dz);
     if(d>=r)continue;
     if(d<1e-6){ // centre inside: out by the nearest side
@@ -542,7 +543,14 @@ gltfL.load('assets/actors.glb',g=>{ACTORS=g;},undefined,fail);
 gltfL.load('assets/cars.glb',g=>{CARSG=g;},undefined,fail);     // the cars (blender/make_cars.py)
 gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
-gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);     // the date palms (blender/make_palms.py)   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
+gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
+// the walk-in shops' fixtures (blender/make_shopkit.py), and the atlas of the goods' packaging, the price labels,
+// posters and the fixtures' surfaces (blender/shop_labels.js); without them the shops stay behind their glass
+let KITG=null,LABELS=null;
+gltfL.load('assets/shopkit.glb',g=>{KITG=g;},undefined,e=>{console.warn('shop kit',e);KITG=false;});
+new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));
+const LABEL_TEX=texL.load('assets/tex/labels.jpg',t=>{t.needsUpdate=true;},undefined,e=>console.warn('labels',e));
+LABEL_TEX.flipY=false;LABEL_TEX.encoding=THREE.sRGBEncoding;LABEL_TEX.anisotropy=MAX_ANISO;     // the date palms (blender/make_palms.py)   // the beach and the sea (blender/make_beach.py)   // the street things (blender/make_props.py)
 // the player: the dressed, animated character (if it can't load, the game falls back to a simple figure)
 let PLAYERGLB=null;
 gltfL.load('assets/player.glb',g=>{PLAYERGLB=g;},undefined,e=>{console.warn('player model',e);});
@@ -603,8 +611,10 @@ function buildWorld(){
   // ---- buildings
   for(let i=0;CITY.scene.getObjectByName('B'+i);i++){
     const hi=tpl(CITY.scene,'B'+i,false),lo=tpl(CITY.scene,'B'+i+'L',false);
-    for(const T of [hi,lo])for(const p of T.parts)if(p.name==='Glass'||p.name==='GlassLit')p.pane=paneInfo(p.geo);
-    BUILD.variants.push({i,hi,lo,W:hi.x.W,top:hi.x.top,style:hi.x.style,type:hi.x.type||'classic',depth:hi.x.depth||18,sign:hi.x.sign||null});
+    for(const T of [hi,lo])for(const p of T.parts){if(p.name==='Glass'||p.name==='GlassLit')p.pane=paneInfo(p.geo);
+      if(hi.x.shops&&(p.name==='ShopGlass'||p.name==='ShopDoorway'))p.units=splitUnits(p.geo,hi.x.shops);}
+    BUILD.variants.push({i,hi,lo,W:hi.x.W,top:hi.x.top,style:hi.x.style,type:hi.x.type||'classic',depth:hi.x.depth||18,sign:hi.x.sign||null,
+      shops:hi.x.shops||null,room:hi.x.room||null});
   }
   for(const n of ['Lamp','Hydrant','Bin','Bollard','Manhole','Signal','Bench','Palm0','Palm1','Palm2','Palm0L','Palm1L','Palm2L','Tree0','Tree1','Tree0L','Tree1L'])
     PROPS[n]=tpl(PALMSG.scene.getObjectByName(n)?PALMSG.scene:PROPSG.scene.getObjectByName(n)?PROPSG.scene:CITY.scene,n,false);   // (the newest models' when made)
@@ -616,6 +626,7 @@ function buildWorld(){
     for(const sg of [1,-1]){const bb=new THREE.Box3();for(let i=0;i<P.count;i++)if(P.getZ(i)*sg>0)bb.expandByPoint(new THREE.Vector3(P.getX(i),P.getY(i),P.getZ(i)));
       if(!bb.isEmpty())CARS[k].plates.push({sg,c:bb.getCenter(new THREE.Vector3()),w:bb.max.x-bb.min.x,h:bb.max.y-bb.min.y,z:sg>0?bb.max.z:bb.min.z});}
   }
+  try{initShopKit();}catch(e){console.warn('shop kit',e);KITMAT=null;}
   buildBuildings();
   buildStreets();
   buildProps();
@@ -636,6 +647,8 @@ function cityMat(key,src){
     m=new THREE.MeshStandardMaterial({map:TEX[s].albedo,normalMap:TEX[s].normal,roughness:0.92,metalness:0});
     m.normalScale.set(1.2,1.2);
     if(key!=='Roof')streetAOMat(m,true);
+  }else if(key==='DoorGlass'){                         // the open doors' glass: see-through
+    m=clearGlassMat();
   }else if(key==='Sign'||key==='Awning'){            // (their colours per vertex: one draw call for all of a chunk's)
     m=new THREE.MeshStandardMaterial({vertexColors:true,roughness:key==='Sign'?0.45:0.9});
   }else{
@@ -643,6 +656,7 @@ function cityMat(key,src){
     if(key==='Glass'){m.roughness=0.05;m.metalness=0.25;m.envMapIntensity=1.25;}
     // shop windows: the shop behind the glass (shopGlass; the flats' windows are flatGlassMat's)
     if(key==='ShopGlass')shopGlass(m);
+    if(key==='ShopDoorway')shopGlass(m,true);                         // (an open doorway: the shop without the glass's reflection)
     if(key==='TowerGlass'){m.roughness=0.06;m.metalness=0.85;m.envMapIntensity=1.5;}
     if(key==='LampGlow'){m.emissiveIntensity=0.15;}                     // daytime: the lamps are off
     // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
@@ -717,32 +731,34 @@ float fresnel(vec3 V,vec3 N){return 0.04+0.96*pow(1.0-clamp(dot(-V,N),0.0,1.0),5
 `;
 // ---- the shop windows: the shop is 6.6 m wide, 6 m deep, 3.4 m high, its floor at the street's level, stretched
 // along the street to its window (the glass carries its window's middle and width); a wide window holds two shops
-function shopGlass(m){
+function shopGlass(m,doorway){
   const S=SHOP_ROOM;
   m.color.setRGB(0.02,0.02,0.02);m.roughness=0.04;m.metalness=0;m.envMapIntensity=1.0;m.emissive.setRGB(0,0,0);m.emissiveMap=null;
+  if(doorway){m.color.setRGB(0,0,0);m.roughness=1;m.envMapIntensity=0;}
   m.onBeforeCompile=sh=>{
-    sh.uniforms.shopTex={value:SHOP_TEX};
+    sh.uniforms.shopTex={value:SHOP_TEX};sh.uniforms.shopOpen=SHOP_OPEN_U;
     // (the shop's pick is hashed here, from the window's exact middle: interpolated, the middle comes out a hair
     // either side of a whole metre from pixel to pixel, and floor() of it would pick two shops in a dither)
     sh.vertexShader='attribute vec3 shopCell;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;varying float vShopH;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvShopP=(modelMatrix*vec4(transformed,1.0)).xyz;vShopN=normalize(mat3(modelMatrix)*objectNormal);vShopCell=shopCell;'+
       'vShopH=(floor(fract(sin(dot(floor(shopCell.xy),vec2(12.9898,78.233)))*43758.5453)*4096.0)+0.5)/4096.0;');
-    sh.fragmentShader=`uniform sampler2D shopTex;varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;varying float vShopH;
+    sh.fragmentShader=`uniform sampler2D shopTex;uniform vec3 shopOpen[4];varying vec3 vShopP;varying vec3 vShopN;varying vec3 vShopCell;varying float vShopH;
 ${GLASS_GLSL}${roomGLSL('shopRoom',S,'shopTex')}
 vec3 shopInterior(out float fres){
   vec3 V,N,T;glassFrame(vShopP,vShopN,V,N,T);
-  // (the building's shop window: its middle at (vShopCell.x, vShopCell.y), vShopCell.z long)
-  float W2=vShopCell.z,n=W2>8.5?2.0:1.0,cw=max(W2/n,0.5),u=dot(vShopP.xz-vShopCell.xy,T.xz)+0.5*W2;
-  float cell=clamp(floor(u/cw),0.0,n-1.0),sk=${f6(S.W)}/cw;
-  vec3 o=vec3((u-cell*cw)*sk,vShopP.y,0.0),d=vec3(dot(V,T)*sk,V.y,max(-dot(V,N),1e-4));
-  float hs=fract(vShopH+cell*0.618034);
-  fres=fresnel(V,N);
+  // (the shop's glass: its middle at (vShopCell.x, vShopCell.y); vShopCell.z its width, plus 100 x its kind's room)
+  float kind=floor(vShopCell.z/100.0+0.001),W2=vShopCell.z-100.0*kind,cw=max(W2,0.5),u=dot(vShopP.xz-vShopCell.xy,T.xz)+0.5*W2;
+  float sk=${f6(S.W)}/cw;
+  vec3 o=vec3(u*sk,vShopP.y,0.0),d=vec3(dot(V,T)*sk,V.y,max(-dot(V,N),1e-4));
+  float hs=(kind+0.1+0.8*vShopH)/${S.n}.0;
+  fres=${doorway?'0.0':'fresnel(V,N)'};
   return shopRoom(o,d,hs);
 }
-`+sh.fragmentShader.replace('#include <emissivemap_fragment>',
+`+sh.fragmentShader.replace('#include <clipping_planes_fragment>',
+      `#include <clipping_planes_fragment>\nfor(int i=0;i<4;i++)if(shopOpen[i].z>0.5&&abs(vShopCell.x-shopOpen[i].x)+abs(vShopCell.y-shopOpen[i].y)<0.05)discard;`).replace('#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>\n{float fr;vec3 inside=shopInterior(fr);totalEmissiveRadiance=inside*${f6(SHOP_BRIGHT)}*(1.0-fr);}`);
   };
-  m.customProgramCacheKey=()=>'shopGlass';m.needsUpdate=true;
+  m.customProgramCacheKey=()=>doorway?'shopDoorway':'shopGlass';m.needsUpdate=true;
 }
 // ---- the flats' windows: each pane (paneC: its middle and width, paneH: its height) has its room behind it, 3.6 m
 // wide (wider for a wide window), 4.5 m deep and 3 m high, its floor under the sill (at the threshold for a balcony
@@ -855,11 +871,14 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   _q.setFromAxisAngle(_up,th);
   _m4.compose(new THREE.Vector3(ax,0,az),_q,new THREE.Vector3(sx,1,1));
   const sign=lc(SIGN_COLS[Math.floor(R()*6)]),awn=lc(AWN_COLS[Math.floor(R()*6)]);
-  if(v.sign&&!farOnly){                                  // the shop's name on its sign board (a quad of the lettering atlas)
-    const [x0,x1,zf,y0,y1]=v.sign,h=(y1-y0)*0.78,w=Math.min(x1-x0-0.6,h*8),cx=(x0+x1)/2,cy=(y0+y1)/2,k=Math.floor(R()*SHOPS.length);
-    const u0=(k%2)*0.5,r=Math.floor(k/2),vt=1-r/16;
+  // the shops: one a unit of the shop window, each its sign (its name: a quad of the lettering atlas) and its kind
+  const units=v.shops&&!farOnly?addShopUnits(v,ax,az,ux,uz,sx,Math.floor(R()*SHOPS.length)):null;
+  if(v.sign&&!farOnly){
+    const [x0,x1,zf,y0,y1]=v.sign,h=(y1-y0)*0.78,cy=(y0+y1)/2;
+    const spans=units?v.shops.map((u,i)=>[u[0]+0.05,u[1]-0.05,units[i].k]):[[x0,x1,Math.floor(R()*SHOPS.length)]];
     if(!ch.hiB.has('SignText'))ch.hiB.set('SignText',{b:new Bucket(),src:null});
-    addGeo(ch.hiB.get('SignText').b,_quad(cx-w/2,cx+w/2,cy-h/2,cy+h/2,zf+0.015,u0,u0+0.5,vt-1/16,vt),_m4);
+    for(const [a,b,k] of spans){const w=Math.min(b-a-0.6,h*8),cx=(a+b)/2,u0=(k%2)*0.5,r=Math.floor(k/2),vt=1-r/16;
+      addGeo(ch.hiB.get('SignText').b,_quad(cx-w/2,cx+w/2,cy-h/2,cy+h/2,zf+0.015,u0,u0+0.5,vt-1/16,vt),_m4);}
   }
   // (the shop window's glass carries its middle (x, z) and its width: shopGlass sizes the shop to it, and picks
   // which shop by its place, so the city's random draws stay as they were)
@@ -869,11 +888,19 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
       if(key.startsWith('Wall_'))key='Wall_'+style;
       else if(key.startsWith('Trim_'))key='Trim_'+style;
       if(key==='Sign')col=sign;else if(key==='Awning')col=awn;
-      else if(key==='ShopGlass'){
+      else if(key==='ShopGlass'||key==='ShopDoorway'){
+        if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
+        if(p.units&&v.shops){                            // (each unit's glass: its middle, its width and its kind's room)
+          v.shops.forEach((u,i)=>{const ux0=u[0]*sx,ux1=u[1]*sx,sm=(ux0+ux1)/2,U=units&&units[i];
+            const k=U?U.k:Math.abs(Math.floor(ax*1.7+az*2.3+i*5))%SHOPS.length;
+            addGeo(B.get(key).b,p.units[i],_m4,{r:ax+ux*sm,g:az+uz*sm,b:(ux1-ux0)+100*(SHOP_KIND[SHOPS[k]]||{far:1}).far});
+            if(U&&key==='ShopGlass'&&lod===v.hi)U.glass=p.units[i];});
+          continue;
+        }
         if(!p.geo.boundingBox)p.geo.computeBoundingBox();const bb=p.geo.boundingBox;let a0=1e9,a1=-1e9,mx=0,mz=0;
         for(const cx of [bb.min.x,bb.max.x])for(const cz of [bb.min.z,bb.max.z]){_v3s.set(cx,0,cz).applyMatrix4(_m4);const al=_v3s.x*nz-_v3s.z*nx;
           a0=Math.min(a0,al);a1=Math.max(a1,al);mx+=_v3s.x/4;mz+=_v3s.z/4;}
-        col={r:mx,g:mz,b:a1-a0};
+        col={r:mx,g:mz,b:a1-a0+100};
       }
       if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
       addGeo(B.get(key).b,p.geo,_m4,col,p.pane);
@@ -928,7 +955,8 @@ function buildBuildings(){
       const m=bucketMesh(b,key==='SignText'?signMat():b.pa?flatGlassMat(key==='GlassLit'):cityMat(key,src));
       // (the glass neither casts nor takes the sun's shadow map: on a mirror-smooth pane its acne shows as stripes of
       // the sun's reflection; the awnings over it are its shade)
-      if(key==='ShopGlass'){const g=m.geometry;g.setAttribute('shopCell',g.getAttribute('color'));g.deleteAttribute('color');m.receiveShadow=m.castShadow=false;}
+      if(key==='ShopGlass'||key==='ShopDoorway'){const g=m.geometry;g.setAttribute('shopCell',g.getAttribute('color'));g.deleteAttribute('color');m.receiveShadow=m.castShadow=false;}
+      if(key==='DoorGlass'){m.receiveShadow=m.castShadow=false;m.renderOrder=2;}
       G.add(m);
     }
     ch.hiB=ch.loB=null;
@@ -946,6 +974,485 @@ function updateChunks(){
   }
   for(const R of REGIONS){const open=R.chunks.some(c=>c.near);R.g.visible=!open;for(const c of R.chunks){c.hi.visible=open&&c.near;c.lo.visible=open&&!c.near;}}
 }
+
+// =====================================================================================================
+// walk-in shops: every shop window is one to three shops (blender/sunset_bay_city.py: shop_units), each with its
+// own sign, an open door and an empty room behind its glass. Near the player a shop's room is furnished from the
+// shop kit (blender/make_shopkit.py: shelving, fridges, counters... their light baked in Cycles in a lit
+// reference shop) and its shelves filled here with goods in the packaging of blender/shop_labels.js's atlas, lit
+// by the light probes baked among the kit's stand-in goods. Its glass then clears, the door lets the player in,
+// and the camera stays inside the room. Farther away the glass shows the shop's kind of room (interior mapping)
+// =====================================================================================================
+const SHOP_UNITS=[],SHOP_GRID=new Map(),SHOP_ACTIVE=[],SHOP_BUILT=[];
+const sgKey=(x,z)=>Math.floor(x/32)+'|'+Math.floor(z/32);
+const SHOP_NEAR=30,SHOP_MAX=4,SHOP_GAIN=1.45;   // (the shops furnished: within 30 m, the 4 nearest; the inside's light against the street's)
+// the shops by their sign: the archetype furnishing them, and the room the far glass shows (blender/make_interiors.py's
+// atlas: 0 a café, 1 a market, 2 clothes, 3 a pharmacy, 4 books, 5 shoes)
+const SHOP_KIND={'מכולת':{a:'grocery',far:1},'קיוסק':{a:'kiosk',far:1},'פירות וירקות':{a:'greengrocer',far:1},'מעדנייה':{a:'deli',far:1},
+  'יין ומשקאות':{a:'drinks',far:1},'בית מרקחת':{a:'pharmacy',far:3},'כלי בית':{a:'housewares',far:1},'מאפייה':{a:'bakery',far:1},
+  'פלאפל':{a:'food',far:0},'קפה':{a:'cafe',far:0},'פיצה':{a:'food',far:0},'סושי':{a:'food',far:0},'ספרים':{a:'books',far:4},
+  'מספרה':{a:'barber',far:3},'חומוס':{a:'food',far:0},'שווארמה':{a:'food',far:0},'גלידה':{a:'icecream',far:0},'פרחים':{a:'florist',far:1},
+  'אופטיקה':{a:'cases',far:3},'נעליים':{a:'shoes',far:5},'בגדים':{a:'clothes',far:2},'קונדיטוריה':{a:'cakes',far:0},'סלולר':{a:'cases',far:3},
+  'בורקס':{a:'food',far:0},'מיצים':{a:'food',far:0},'מכבסה':{a:'laundry',far:3},'צילום':{a:'cases',far:4},'תכשיטים':{a:'cases',far:3},
+  'בית קפה':{a:'cafe',far:0},'מסעדה':{a:'cafe',far:0},'צעצועים':{a:'toys',far:4},'חומרי בניין':{a:'hardware',far:1}};
+// a unit's sign: the building's draw for its first, the others after it (no two neighbours alike)
+function unitKind(k0,i,ax,az){if(!i)return k0;const h=Math.abs(Math.floor(ax*7.31+az*3.17));return (k0+i*11+h%7)%SHOPS.length;}
+// a building's shop units (its extras' 'shops', 'room'): their frame in the city, room, door and kind
+function addShopUnits(v,ax,az,ux,uz,sx,k0){
+  const nx=-uz,nz=ux,[mT,mB,fl,ce]=v.room,out=[];
+  v.shops.forEach((u,i)=>{
+    const k=unitKind(k0,i,ax,az),U={ax,az,ux,uz,nx,nz,x0:u[0]*sx,x1:u[1]*sx,d0:u[2]*sx,d1:u[3]*sx,hinge:u[4],zr:u[5],T:-mT,back:-mB,fl,ce,
+      k,name:SHOPS[k],kind:SHOP_KIND[SHOPS[k]]||SHOP_KIND['מכולת'],m4:_m4.clone(),seed:(Math.floor(ax*13+az*7)*31+i*977)>>>0,g:null};
+    const sm=(U.x0+U.x1)/2;U.cx=ax+ux*sm;U.cz=az+uz*sm;U.W=U.x1-U.x0;
+    U.frame=new THREE.Matrix4().makeBasis(new THREE.Vector3(ux,0,uz),_up,new THREE.Vector3(nx,0,nz)).setPosition(ax,0,az);
+    const key=sgKey(U.cx,U.cz);if(!SHOP_GRID.has(key))SHOP_GRID.set(key,[]);SHOP_GRID.get(key).push(U);
+    SHOP_UNITS.push(U);out.push(U);
+  });
+  return out;
+}
+// a window's glass (or its doorways), unit by unit: the triangles by their middle's x (the variant's axes)
+function splitUnits(geo,shops){
+  const P=geo.attributes.position,I=geo.index,nt=I?I.count/3:P.count/3,out=shops.map(()=>[]);
+  for(let t=0;t<nt;t++){const a=I?I.getX(3*t):3*t,b=I?I.getX(3*t+1):3*t+1,c=I?I.getX(3*t+2):3*t+2,x=(P.getX(a)+P.getX(b)+P.getX(c))/3;
+    let k=shops.findIndex(u=>x>u[0]-0.3&&x<u[1]+0.3);if(k<0)k=x<shops[0][0]?0:shops.length-1;out[k].push(a,b,c);}
+  return out.map(ix=>{const map=new Map(),g=new THREE.BufferGeometry(),A={};
+    for(const n in geo.attributes)A[n]=[];
+    const nidx=ix.map(i=>{if(map.has(i))return map.get(i);const j=map.size;map.set(i,j);
+      for(const n in geo.attributes){const a=geo.attributes[n];for(let c=0;c<a.itemSize;c++)A[n].push(a.array[i*a.itemSize+c]);}return j;});
+    for(const n in geo.attributes){const a=geo.attributes[n];g.setAttribute(n,new THREE.BufferAttribute(new a.array.constructor(A[n]),a.itemSize,a.normalized));}
+    g.setIndex(nidx);g.computeBoundingSphere();return g;});
+}
+// the glass at a furnished shop: clear, reflecting by Fresnel's law (the shop windows' interior mapping is
+// switched off there: SHOP_OPEN, the cells' middles)
+const SHOP_OPEN_U={value:[0,1,2,3].map(()=>new THREE.Vector3())};
+let CLEARGLASS=null;
+function clearGlassMat(){
+  if(CLEARGLASS)return CLEARGLASS;
+  const m=new THREE.MeshStandardMaterial({color:0x0c0f10,roughness:0.03,metalness:0,transparent:true,depthWrite:false,envMapIntensity:1.0});
+  m.onBeforeCompile=sh=>{const o='gl_FragColor = vec4( outgoingLight, diffuseColor.a );';if(!sh.fragmentShader.includes(o))throw new Error('clear glass: three.js chunk changed');
+    sh.fragmentShader=sh.fragmentShader.replace(o,'{float fr=0.04+0.96*pow(1.0-clamp(abs(dot(normalize(vViewPosition),normal)),0.0,1.0),5.0);diffuseColor.a=clamp(0.06+fr*1.1,0.0,0.92);}\n'+o);};
+  m.customProgramCacheKey=()=>'clearGlass';
+  return CLEARGLASS=m;
+}
+
+// ---- the kit: its fixtures (opaque part, glass part, size, anchor, slots with their probes)
+const KIT={};let KIT_INFO=null,KITMAT=null,LMAX=4;
+function attrArr(a){                       // (an attribute's values as floats: normalized integers to 0..1)
+  const n=a.count*a.itemSize,out=new Float32Array(n),arr=a.array;
+  const s=!a.normalized?1:arr instanceof Uint16Array?1/65535:arr instanceof Uint8Array?1/255:arr instanceof Int16Array?1/32767:arr instanceof Int8Array?1/127:1;
+  for(let i=0;i<n;i++)out[i]=arr[i]*s;return out;
+}
+function kitPart(geo){
+  const P=attrArr(geo.attributes.position),U=attrArr(geo.attributes.uv),C=geo.attributes.color,cs=C?C.itemSize:0,CA=C?attrArr(C):null;
+  const n=geo.attributes.position.count,L=new Float32Array(n);
+  for(let i=0;i<n;i++)L[i]=C?CA[i*cs]*LMAX:1;
+  const I=geo.index?Array.from(geo.index.array):[...Array(n).keys()];
+  return {P,U,L,I,n};
+}
+function initShopKit(){
+  if(!KITG||!LABELS)return;
+  const info=KITG.scene.getObjectByName('KitInfo');KIT_INFO=info?info.userData:{};LMAX=KIT_INFO.light_max||4;
+  KITG.scene.traverse(o=>{
+    if(!o.userData||!o.userData.anchor||KIT[o.name])return;
+    const K={name:o.name,x:o.userData,slots:JSON.parse(o.userData.slots||'[]'),op:null,gl:null};
+    o.traverse(q=>{if(!q.isMesh)return;const d=kitPart(q.geometry);if(q.material&&q.material.name==='KitGlass')K.gl=d;else K.op=d;});
+    if(K.op)KIT[o.name]=K;
+  });
+  KITMAT=new THREE.MeshBasicMaterial({map:LABEL_TEX,vertexColors:true});KITMAT.color.setScalar(SHOP_GAIN);
+}
+// the atlas: a design's rectangle (u0, v0 at its top, u1, v1; the texture not flipped), a swatch's middle
+const LBR=n=>{const r=LABELS.items[n]||LABELS.items['sw:grey'],[AW,AH]=LABELS.size;return [r[0]/AW,r[1]/AH,(r[0]+r[2])/AW,(r[1]+r[3])/AH];};
+const SWU=n=>{const r=LBR('sw:'+n);return [(r[0]+r[2])/2,(r[1]+r[3])/2];};
+const labelOf=(kind,rnd)=>{const l=LABELS.kinds[kind];return l?l[Math.floor(rnd()*l.length)]:'sw:grey';};
+
+// ---- a mesh being made: position, uv, light (the 'color' attribute)
+function GB(){this.p=[];this.u=[];this.c=[];this.i=[];this.n=0;}
+GB.prototype.mesh=function(mat){
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(this.p,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(this.u,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(this.c,3));
+  g.setIndex(this.n>65535?new THREE.Uint32BufferAttribute(this.i,1):new THREE.Uint16BufferAttribute(this.i,1));
+  g.computeBoundingSphere();const m=new THREE.Mesh(g,mat);m.matrixAutoUpdate=false;return m;
+};
+// a kit part into the mesh, through the matrix e (its elements)
+function addPart(B,d,e){
+  const base=B.n;
+  for(let k=0;k<d.n;k++){const x=d.P[3*k],y=d.P[3*k+1],z=d.P[3*k+2];
+    B.p.push(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]);
+    B.u.push(d.U[2*k],d.U[2*k+1]);const L=d.L[k];B.c.push(L,L,L);}
+  for(const i of d.I)B.i.push(base+i);
+  B.n+=d.n;
+}
+
+// ---- the goods: what each kind of shelf holds (with weights), and each product's shape and size (m)
+const GOODS={
+  dry:[['cereal',4],['boxm',5],['bags',3],['canf',2],['jar',2],['boxw',1],['boxs',2]],
+  snack:[['bag',7],['choc',2],['bags',2],['boxs',2],['boxm',1]],
+  drinks:[['bottle',5],['bottles',3],['can',3],['jug',1]],
+  clean:[['jug',3],['shampoo',3],['tp',2],['boxm',2]],
+  deli:[['canf',3],['jar',3],['tub',1],['bottle',1],['boxs',2]],
+  small:[['boxs',5],['shampoo',3],['choc',1],['jar',1]],
+  dairy:[['carton',4],['tub',3],['boxs',1],['bottles',2]],
+  sweets:[['choc',3],['boxs',2]],
+};
+const PROD={
+  cereal:{s:'box',w:0.19,h:0.28,d:0.07,lab:'cereal'},boxm:{s:'box',w:0.15,h:0.2,d:0.055,lab:'boxm'},boxs:{s:'box',w:0.075,h:0.1,d:0.04,lab:'boxs',stack:2},
+  boxw:{s:'box',w:0.21,h:0.085,d:0.14,lab:'boxw',stack:3},bag:{s:'bag',w:0.2,h:0.28,d:0.08,lab:'bag'},bags:{s:'bag',w:0.12,h:0.17,d:0.05,lab:'bags'},
+  choc:{s:'box',w:0.14,h:0.07,d:0.02,lab:'choc',deep:6,stack:3},tp:{s:'box',w:0.24,h:0.2,d:0.2,lab:'tp',stack:2},
+  jug:{s:'jug',w:0.12,h:0.24,d:0.08,lab:'jug'},shampoo:{s:'jug',w:0.065,h:0.19,d:0.04,lab:'shampoo'},carton:{s:'carton',w:0.075,h:0.19,d:0.075,lab:'carton'},
+  can:{s:'cyl',r:0.033,h:0.115,lab:'can',stack:2,cap:'silver'},canf:{s:'cyl',r:0.04,h:0.105,lab:'canf',stack:2,cap:'silver'},
+  jar:{s:'jar',r:0.042,h:0.11,lab:'jar'},tub:{s:'tub',r:0.047,h:0.075,lab:'tub',stack:2},
+  bottle:{s:'bottle',r:0.045,h:0.31,lab:'bottle'},bottles:{s:'bottle',r:0.032,h:0.21,lab:'bottles'},
+};
+const PLASTIC=['sky','sky','orange','green','dark','red','yellow','mint'],CAPS=['white','red','blue','green','white','dark'],JARS=['tahini','hummus','olive','orange','cucumber','tomato'];
+const FRUIT=[['apple',0.04,'apple','applegr'],['orange',0.042,'orangef'],['tomato',0.035,'tomato'],['lemon',0.032,'lemon'],['potato',0.036,'potato'],
+  ['onion',0.035,'onion'],['cucumber',0.022,'cucumber'],['eggplant',0.042,'eggplant'],['pepper',0.04,'pepperr','peppery'],['avocado',0.036,'avocado'],
+  ['carrot',0.018,'carrot'],['grape',0.05,'grape'],['banana',0.022,'banana'],['melon',0.07,'melon'],['watermelon',0.12,'watermelon']];
+
+// ---- a slot being filled: its frame (x across, y up, z back into the shelf: the goods' fronts at z = 0), its
+// size, its probes; the matrix from it into the shop's mesh
+let SL=null;
+function bil(g,nx,ny,u,v){
+  if(!g||!g.length)return 0.8;
+  const fx=clamp(u*nx-0.5,0,nx-1),fy=clamp(v*ny-0.5,0,ny-1),i=Math.min(nx-2,Math.floor(fx)),j=Math.min(ny-2,Math.floor(fy)),a=fx-i,b=fy-j;
+  if(nx<2||ny<2)return g[0];
+  return (g[j*nx+i]*(1-a)+g[j*nx+i+1]*a)*(1-b)+(g[(j+1)*nx+i]*(1-a)+g[(j+1)*nx+i+1]*a)*b;
+}
+function slotLight(x,y,z,nx,ny,nz){
+  const S=SL,u=S.mirror?1-x/S.W:x/S.W,dz=clamp(-z/S.D,0,1);
+  let L;
+  if(S.heap)L=bil(S.pu,5,3,u,dz)*(0.5+0.5*Math.max(0,ny));
+  else if(ny>0.6)L=bil(S.pu,5,3,u,dz);
+  else L=bil(S.pf,5,4,u,clamp(y/S.Hg,0,1))*(ny<-0.5?0.25:0.5+0.5*Math.max(0,nz))*(1-0.45*dz);
+  return L*(0.72+0.28*clamp(y/0.05,0,1));
+}
+function V(x,y,z,nx,ny,nz,u,v){
+  const B=SL.B,e=SL.e,L=slotLight(x,y,z,nx,ny,nz)*SL.shade;
+  B.p.push(e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]);B.u.push(u,v);B.c.push(L,L,L);return B.n++;
+}
+const Q=(a,b,c,d)=>SL.B.i.push(a,b,c,a,c,d),T3=(a,b,c)=>SL.B.i.push(a,b,c);
+// a box: its front at z = zf, x about cx, from y0 up; the design on its front, its top and sides from the design's edges
+function pBox(cx,y0,zf,w,h,d,lab,o){
+  o=o||{};const x0=cx-w/2,x1=cx+w/2,y1=y0+h,zb=zf-d,[u0,v0,u1,v1]=lab;
+  if(o.top!==false){const tv=o.lidUV?null:v0+(v1-v0)*0.05;
+    if(o.labTop)Q(V(x0,y1,zf,0,1,0,u0,v1),V(x1,y1,zf,0,1,0,u1,v1),V(x1,y1,zb,0,1,0,u1,v0),V(x0,y1,zb,0,1,0,u0,v0));
+    else if(o.lidUV){const[a,b]=o.lidUV;Q(V(x0,y1,zf,0,1,0,a,b),V(x1,y1,zf,0,1,0,a,b),V(x1,y1,zb,0,1,0,a,b),V(x0,y1,zb,0,1,0,a,b));}
+    else Q(V(x0,y1,zf,0,1,0,u0,tv),V(x1,y1,zf,0,1,0,u1,tv),V(x1,y1,zb,0,1,0,u1,v0),V(x0,y1,zb,0,1,0,u0,v0));}
+  if(o.front===false)return;
+  if(o.labTop){const[a,b]=[u0+(u1-u0)*0.5,v0+(v1-v0)*0.04];
+    Q(V(x0,y0,zf,0,0,1,u0,b),V(x1,y0,zf,0,0,1,u1,b),V(x1,y1,zf,0,0,1,u1,v0),V(x0,y1,zf,0,0,1,u0,v0));}
+  else Q(V(x0,y0,zf,0,0,1,u0,v1),V(x1,y0,zf,0,0,1,u1,v1),V(x1,y1,zf,0,0,1,u1,v0),V(x0,y1,zf,0,0,1,u0,v0));
+  const su=(u1-u0)*0.05;
+  Q(V(x0,y0,zb,-1,0,0,u0,v1),V(x0,y0,zf,-1,0,0,u0+su,v1),V(x0,y1,zf,-1,0,0,u0+su,v0),V(x0,y1,zb,-1,0,0,u0,v0));
+  Q(V(x1,y0,zf,1,0,0,u1-su,v1),V(x1,y0,zb,1,0,0,u1,v1),V(x1,y1,zb,1,0,0,u1,v0),V(x1,y1,zf,1,0,0,u1-su,v0));
+}
+// a pillow pack (crisps, pasta): its front puffed out, its top crimped
+function pBag(cx,y0,zf,w,h,d,lab){
+  const [u0,v0,u1,v1]=lab,nu=4,nv=5,ids=[];
+  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){const a=i/nu,b=j/nv,sa=Math.sin(Math.PI*a),sb=Math.pow(Math.sin(Math.PI*b),0.6);
+    const z=zf-d*0.55+d*0.55*sa*sb,dzdx=d*0.55*Math.PI*Math.cos(Math.PI*a)*sb/w,ln=Math.hypot(dzdx,1);
+    ids.push(V(cx-w/2+w*a+(a-0.5)*-0.01*(1-sb),y0+h*b,z,-dzdx/ln,0,1/ln,u0+(u1-u0)*a,v1-(v1-v0)*b));}
+  for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const k=j*(nu+1)+i;Q(ids[k],ids[k+1],ids[k+nu+2],ids[k+nu+1]);}
+  const tv=v0+(v1-v0)*0.03,y1=y0+h;
+  Q(V(cx-w/2,y1,zf-d*0.55,0,1,0,u0,tv),V(cx+w/2,y1,zf-d*0.55,0,1,0,u1,tv),V(cx+w/2,y1,zf-d*0.62,0,1,0,u1,v0),V(cx-w/2,y1,zf-d*0.62,0,1,0,u0,v0));
+}
+// a turned shape (cans, bottles, jars): the profile [[r, y], ...] from the bottom up, each segment its uv: the
+// design wrapped round (the front, its middle, at +z), or a swatch
+function pLathe(cx,y0,zc,prof,segUV,n){
+  for(let k=0;k<prof.length-1;k++){
+    const [r0,ya]=prof[k],[r1,yb]=prof[k+1],sw=segUV(k);if(sw===null)continue;
+    const ln=Math.hypot(yb-ya,r1-r0)||1,nr=(yb-ya)/ln,ny=-(r1-r0)/ln,A=[],B=[];
+    for(let i=0;i<=n;i++){const t=-Math.PI+2*Math.PI*i/n,s=Math.sin(t),c=Math.cos(t);
+      const ua=sw.wrap?sw.wrap[0]+(sw.wrap[2]-sw.wrap[0])*i/n:sw.uv[0],va=sw.wrap?sw.wrap[3]:sw.uv[1],vb=sw.wrap?sw.wrap[1]:sw.uv[1];
+      A.push(V(cx+r0*s,y0+ya,zc+r0*c,s*nr,ny,c*nr,ua,va));B.push(V(cx+r1*s,y0+yb,zc+r1*c,s*nr,ny,c*nr,ua,vb));}
+    for(let i=0;i<n;i++){if(r0<1e-4)T3(A[i],B[i+1],B[i]);else if(r1<1e-4)T3(A[i],A[i+1],B[i]);else Q(A[i],A[i+1],B[i+1],B[i]);}
+  }
+}
+function pCap(cx,y,zc,r,uv,n){const c0=V(cx,y,zc,0,1,0,uv[0],uv[1]),R=[];
+  for(let i=0;i<n;i++){const t=2*Math.PI*i/n;R.push(V(cx+r*Math.sin(t),y,zc+r*Math.cos(t),0,1,0,uv[0],uv[1]));}
+  for(let i=0;i<n;i++)T3(c0,R[i],R[(i+1)%n]);}
+// an ellipsoid (fruit, loaves): radii rx, ry, rz, a swatch
+function pBlob(cx,cy,cz,rx,ry,rz,uv,n,m){
+  const ids=[];
+  for(let j=0;j<=m;j++){const ph=Math.PI*j/m,sp=Math.sin(ph),cp=-Math.cos(ph);
+    for(let i=0;i<=n;i++){const t=2*Math.PI*i/n,x=Math.sin(t)*sp,z=Math.cos(t)*sp;ids.push(V(cx+rx*x,cy+ry*cp,cz+rz*z,x,cp,z,uv[0],uv[1]));}}
+  for(let j=0;j<m;j++)for(let i=0;i<n;i++){const k=j*(n+1)+i;Q(ids[k],ids[k+1],ids[k+n+2],ids[k+n+1]);}
+}
+// one product at (cx, y0, zf) (zf: its front): full, or only what shows of one behind another (its top)
+function product(P,lab,cx,y0,zf,rnd,full){
+  const L=LBR(lab);
+  if(P.s==='box'){pBox(cx,y0,zf,P.w,P.h,P.d,L,full?null:{front:false});return;}
+  if(P.s==='bag'){if(full)pBag(cx,y0,zf,P.w,P.h,P.d,L);else pBox(cx,y0,zf-0.01,P.w*0.9,P.h*0.97,P.d*0.6,L,{front:false});return;}
+  if(P.s==='jug'){pBox(cx,y0,zf,P.w,P.h,P.d,L,full?{lidUV:SWU(rnd()<0.5?'white':'blue')}:{front:false});
+    const cr=Math.min(P.w,P.d)*0.22;pLathe(cx-P.w*0.2,y0+P.h,zf-P.d/2,[[cr,0],[cr,0.03],[0,0.03]],()=>({uv:SWU(CAPS[Math.floor(rnd()*CAPS.length)])}),6);return;}
+  if(P.s==='carton'){pBox(cx,y0,zf,P.w,P.h,P.d,L,{top:false,front:full});
+    const y1=y0+P.h,zm=zf-P.d/2,[u0,v0,u1]=L,tv=v0+(L[3]-v0)*0.04;
+    Q(V(cx-P.w/2,y1,zf,0,0.8,0.6,u0,tv),V(cx+P.w/2,y1,zf,0,0.8,0.6,u1,tv),V(cx+P.w/2,y1+0.03,zm,0,0.8,0.6,u1,v0),V(cx-P.w/2,y1+0.03,zm,0,0.8,0.6,u0,v0));
+    Q(V(cx+P.w/2,y1,zf-P.d,0,0.8,-0.6,u1,tv),V(cx-P.w/2,y1,zf-P.d,0,0.8,-0.6,u0,tv),V(cx-P.w/2,y1+0.03,zm,0,0.8,-0.6,u0,v0),V(cx+P.w/2,y1+0.03,zm,0,0.8,-0.6,u1,v0));
+    pBox(cx,y1+0.03,zm+0.004,P.w,0.012,0.008,L,{lidUV:[u0,tv]});return;}
+  const r=P.r,zc=zf-r,n=full?10:6,cap=SWU(P.cap||'silver');
+  if(P.s==='cyl'){if(full)pLathe(cx,y0,zc,[[r,0],[r,P.h]],()=>({wrap:L}),n);pCap(cx,y0+P.h,zc,r,cap,n);return;}
+  if(P.s==='jar'||P.s==='tub'){const lid=SWU(P.s==='tub'?'white':rnd()<0.5?'gold':'red'),body=SWU(JARS[Math.floor(rnd()*JARS.length)]);
+    if(full)pLathe(cx,y0,zc,P.s==='jar'?[[r*0.92,0],[r,0.01],[r,P.h*0.2],[r,P.h*0.8],[r*0.94,P.h*0.88],[r*0.9,P.h*0.9]]:[[r*0.85,0],[r,P.h]],
+      k=>P.s==='tub'||k===2?{wrap:L}:{uv:body},n);
+    const lt=P.s==='jar'?P.h*0.9:P.h;pLathe(cx,y0+lt,zc,[[r*(P.s==='jar'?0.93:1.02),0],[r*(P.s==='jar'?0.93:1.02),0.012],[0,0.012]],()=>({uv:lid}),n);return;}
+  if(P.s==='bottle'){const h=P.h,body=SWU(PLASTIC[Math.floor(rnd()*PLASTIC.length)]),capc=SWU(CAPS[Math.floor(rnd()*CAPS.length)]);
+    const prof=[[r*0.9,0],[r,0.015],[r,h*0.24],[r,h*0.56],[r,h*0.62],[r*0.72,h*0.76],[r*0.34,h*0.87],[r*0.34,h*0.93],[r*0.4,h*0.93],[r*0.4,h],[0,h]];
+    pLathe(cx,y0,zc,full?prof:prof.slice(5),k=>{const kk=full?k:k+5;return kk===2?{wrap:L}:kk>=8?{uv:capc}:{uv:body};},n);return;}
+}
+// a slot filled: facings side by side (each a product, repeated across and back, stacked when small)
+function fillShelf(goods,rnd){
+  const S=SL,types=GOODS[goods]||GOODS.dry,tot=types.reduce((s,t)=>s+t[1],0);
+  const pickT=()=>{let a=rnd()*tot;for(const t of types){a-=t[1];if(a<=0)return t[0];}return types[0][0];};
+  let x=0.004+rnd()*0.01;
+  while(x<S.W-0.04){
+    let P=null,t=null;for(let k=0;k<6&&!P;k++){t=pickT();const q=PROD[t];if((q.h||0)+(q.s==='carton'?0.04:0)<S.H*0.96)P=q;}
+    if(!P)break;
+    const w=P.w||2*P.r,dd=P.d||2*P.r,lab=labelOf(P.lab,rnd),nf=1+Math.floor(rnd()*(w<0.08?4:w<0.14?3:2));
+    const nd=Math.max(1,Math.min(P.deep||4,Math.floor((S.D+0.01)/(dd+0.004)))),ns=P.stack?Math.max(1,Math.min(P.stack,Math.floor(S.H*0.94/(P.h+0.004)))):1;
+    for(let f=0;f<nf;f++){
+      if(x+w>S.W-0.003)break;
+      const cx=x+w/2,z0=-rnd()*0.012;
+      for(let s=0;s<ns;s++)for(let j=0;j<nd;j++){
+        if(s<ns-1&&j>0)continue;                       // (under the top layer, behind the front: unseen)
+        SL.shade=0.9+rnd()*0.16;product(P,lab,cx,s*(P.h+0.003),z0-j*(dd+0.004),rnd,j===0);
+      }
+      x+=w+0.003+rnd()*0.006;
+    }
+    if(rnd()<0.035)x+=0.06+rnd()*0.12;                 // (a gap: sold out)
+  }
+  SL.shade=1;
+}
+// a crate's or a bin's heap: produce (a mound of fruit over a bed of it), or ice creams in their boxes
+function fillHeap(kind,rnd){
+  const S=SL;
+  if(kind==='freezer'||kind==='ice'){
+    const nx=Math.floor(S.W/0.17),nz=Math.max(1,Math.floor(S.D/0.105));
+    for(let l=0;l<2;l++)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+      const lab=labelOf(rnd()<0.8?'ice':'choc',rnd),cx=(i+0.5)*S.W/nx+(rnd()-0.5)*0.02,zf=-j*S.D/nz-rnd()*0.01;
+      SL.shade=0.88+rnd()*0.2;pBox(cx,l*0.056+rnd()*0.01,zf,0.16,0.055,0.1,LBR(lab),{labTop:true,front:l===1});}
+    SL.shade=1;return;
+  }
+  const F=FRUIT[Math.floor(rnd()*FRUIT.length)],r=F[1],big=r>0.06,top=S.Hg;
+  const bed=SWU(F[2]);pBox(S.W/2,0,0,S.W,Math.max(0.01,top-r*1.1),S.D,[bed[0],bed[1],bed[0],bed[1]],{front:true});
+  const sp=r*(F[0]==='cucumber'||F[0]==='carrot'||F[0]==='banana'?2.6:1.9),nx=Math.max(1,Math.floor(S.W/sp)),nz=Math.max(1,Math.floor(S.D/sp));
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+    const u=(i+0.5)/nx,v=(j+0.5)/nz,x=u*S.W+(rnd()-0.5)*sp*0.3,z=-v*S.D+(rnd()-0.5)*sp*0.3;
+    const mound=top-r*0.7-(top*0.25)*((2*u-1)**2+(2*v-1)**2)*0.5,uv=SWU(F.length>3&&rnd()<0.4?F[3]:F[2]);
+    SL.shade=0.85+rnd()*0.25;
+    if(F[0]==='cucumber'||F[0]==='carrot'||F[0]==='banana')pBlob(x,mound,z,r*3.4,r,r,uv,6,3);
+    else if(F[0]==='eggplant'||F[0]==='avocado')pBlob(x,mound,z,r,r,r*1.5,uv,6,4);
+    else if(F[0]==='potato'||F[0]==='onion')pBlob(x,mound,z,r*1.1,r*0.85,r,uv,6,4);
+    else pBlob(x,mound,z,r,r*(big?0.85:0.95),r,uv,big?8:6,big?5:4);
+  }
+  SL.shade=1;
+}
+function fillBread(rnd){
+  const S=SL;let x=0.02;
+  while(x<S.W-0.1){
+    if(rnd()<0.35){const lab=labelOf('bags',rnd);const n=3;for(let k=0;k<n;k++)pBox(x+0.08,k*0.025,-0.02,0.16,0.024,0.2,LBR(lab),{labTop:true});x+=0.18;}
+    else{const uv=SWU(rnd()<0.5?'crust':'bread'),l=0.24+rnd()*0.06;for(let j=0;j<2;j++){SL.shade=0.85+rnd()*0.2;pBlob(x+0.06,0.05,-0.06-j*0.15,0.06,0.055,l/2,uv,7,4);}x+=0.14;}
+  }
+  SL.shade=1;
+}
+function fillWater(rnd){
+  const S=SL,lab=labelOf('bottles',rnd),L=LBR(lab),blue=SWU('sky');
+  const nx=Math.floor(S.W/0.27),nz=Math.floor(S.D/0.185),nl=Math.floor(S.H*0.95/0.33);
+  for(let l=0;l<nl;l++)for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+    if(l===nl-1&&rnd()<0.15)continue;SL.shade=0.9+rnd()*0.15;
+    pBox((i+0.5)*S.W/nx,l*0.33,-j*S.D/nz,0.26,0.32,0.18,L,{front:j===0,lidUV:blue});}
+  SL.shade=1;
+}
+// a fixture's slot, into the shop's mesh: its frame from the kit's slot (Blender's axes) through the fixture's
+// matrix M (the kit's glTF axes into the shop's)
+const _sm=new THREE.Matrix4(),_sr=new THREE.Matrix4();
+function fillSlot(B,s,M,goods,rnd){
+  const [x0,y0,z0,x1,y1,z1]=s.b,[gap,fd,fh]=s.fill||[0.01,0.8,0.8],H=z1-z0;
+  if(fd<=0||fh<=0)return;
+  const heap=s.f==='+z',dd=(y1-y0)*fd;
+  let W,D,o,mirror=false;
+  if(heap){W=x1-x0;D=y1-y0;_sm.makeTranslation(x0,z0,-y0);}
+  else if(s.f==='-y'){W=x1-x0-0.01;D=dd;_sm.makeTranslation(x0+0.005,z0,-(y0+gap));}
+  else{W=x1-x0-0.01;D=dd;mirror=true;_sm.makeRotationY(Math.PI).setPosition(x1-0.005,z0,-(y1-gap));}
+  _sr.multiplyMatrices(M,_sm);
+  SL={B,e:_sr.elements,W,D,H,Hg:H*fh,pf:s.pf,pu:s.pu,heap,mirror,shade:1};
+  const k=s.k;
+  if(heap)fillHeap(k==='freezer'?'freezer':'crate',rnd);
+  else if(k==='bread')fillBread(rnd);
+  else if(k==='stack')fillWater(rnd);
+  else fillShelf(k==='fridge'?(goods==='dairy'||s.goods==='dairy'?'dairy':'drinks'):k==='rack'?'sweets':goods||s.goods||'dry',rnd);
+  SL=null;
+}
+
+// ---- the layout: where each fixture stands. The room: rx across (0 at the unit's left side), rd in from the
+// glass, y up from its floor; a fixture's dir: where its front faces ('out' to the street, 'in', '+x', '-x')
+const DIR_ROT={out:0,in:Math.PI,'+x':Math.PI/2,'-x':-Math.PI/2};
+function layoutShop(U,rnd){
+  const W=U.W,D=U.back-U.T,H=U.ce-U.fl,dc=(U.d0+U.d1)/2-U.x0,doorL=dc<W/2,items=[];
+  const A=doorL?0:W,B=doorL?W:0,sA=doorL?1:-1;          // the door's side wall (A) and the other (B), and which way is in from A
+  const add=(n,rx,rd,dir,o)=>items.push(Object.assign({n,rx,rd,dir,y:0},o||{}));
+  const a=U.kind.a;
+  const goods={grocery:['dry','snack','clean','deli'],kiosk:['snack','drinks','snack'],greengrocer:['deli','dry'],deli:['deli','dry'],
+    drinks:['drinks'],pharmacy:['clean','deli'],housewares:['clean'],bakery:['dry','snack']}[a]||['dry','snack','clean','deli'];
+  const shelfOf=g=>KIT['ShelfWall_'+g]?'ShelfWall_'+g:'ShelfWall_dry';
+  // side B: fridges from the back corner, then shelves to the front
+  let rd=D;
+  const nFr=a==='pharmacy'||a==='housewares'?0:a==='drinks'||a==='kiosk'?4:a==='bakery'?1:3;
+  for(let i=0;i<nFr&&rd-0.75>1.2;i++){add(i%3===2?'FridgeW':'Fridge',B,rd-0.375,doorL?'-x':'+x',{g:i%3===2?'dairy':'drinks',solid:[0.75,0.75]});rd-=0.75;}
+  while(rd-1.0>0.25){add(shelfOf(goods[items.length%goods.length]),B,rd-0.5,doorL?'-x':'+x',{g:goods[items.length%goods.length]});rd-=1.0;}
+  const depB=nFr?0.75:0.47;
+  // side A: the door's zone at the front, the counter (the shopkeeper behind it, a shallow shelf behind him), then shelves
+  const cStart=1.55,cLen=1.6,cOff=1.05;
+  add('ShelfShallow',A,cStart+0.5,doorL?'+x':'-x',{g:'small'});add('ShelfShallow',A,cStart+1.5,doorL?'+x':'-x',{g:'small'});
+  add('Counter',A+sA*(cOff+0.31),cStart+cLen/2,doorL?'+x':'-x',{counter:true});
+  rd=cStart+2.05;
+  while(rd+1.0<D-0.47){add(shelfOf(goods[(items.length+1)%goods.length]),A,rd+0.5,doorL?'+x':'-x',{g:goods[(items.length+1)%goods.length]});rd+=1.0;}
+  // the back wall, between the side rows
+  const bx0=doorL?0.47:depB,bx1=doorL?W-depB:W-0.47,nb=Math.max(0,Math.floor((bx1-bx0)/1.0+0.02));
+  for(let i=0;i<nb;i++)add(shelfOf(goods[i%goods.length]),bx0+(bx1-bx0-nb)/2+i+0.5,D,'out',{g:goods[i%goods.length]});
+  // the middle: a double-sided run along the room, its end cap to the door (aisles of 0.9 m or more)
+  const ax0=doorL?Math.max(0.47,cOff+0.62+0.05):depB,ax1=doorL?W-depB:Math.min(W-0.47,W-cOff-0.62-0.05);
+  const free=ax1-ax0;
+  if(free>=0.9+2*0.95&&a!=='bakery'){
+    const nr=free>=2*0.9+3*0.95?2:1,gap=(free-nr*0.9)/(nr+1);
+    for(let r=0;r<nr;r++){const gx=ax0+gap*(r+1)+0.9*r+0.45;let z=2.35;const n=Math.max(1,Math.floor((D-1.0-z)/1.0));
+      if(a==='greengrocer'){for(let i=0;i<n;i+=1.3)add('Produce',gx,z+0.65+i,'out');continue;}
+      for(let i=0;i<n;i++)add('Gondola',gx,z+0.5+i,'+x',{g2:[goods[(i+r)%goods.length],goods[(i+r+1)%goods.length]]});
+      add('GondolaEnd',gx,z,'out',{g:'snack'});}
+  }
+  // the front, by the window (not in the door's way): produce, the ice cream chest, water
+  const fr=a==='greengrocer'?['Produce','Produce','Produce']:a==='drinks'?['WaterStack','WaterStack']:a==='kiosk'?['Freezer']:['Produce','Freezer','WaterStack'];
+  let fx=doorL?Math.max(U.d1-U.x0+0.5,cOff+0.62+1.0):Math.min(U.d0-U.x0-0.5,W-cOff-0.62-1.0);
+  for(const n of fr){const K=KIT[n];if(!K)continue;const w=K.x.w;
+    const c=doorL?fx+w/2:fx-w/2;if(c-w/2<(doorL?0:depB+0.9)||c+w/2>(doorL?W-depB-0.9:W))break;
+    add(n,c,0.42+K.x.d/2,n==='Produce'?'in':'in');fx+=doorL?w+0.25:-(w+0.25);}
+  // the ceiling: light panels in rows; an air conditioner high on wall B; a camera in a corner; an extinguisher
+  const nc=Math.max(1,Math.round(W/2.0)),nrw=Math.max(2,Math.round(D/2.2)),panels=[];
+  for(let i=0;i<nc;i++)for(let j=0;j<nrw;j++){const px=W*(i+0.5)/nc,pz=D*(j+0.5)/nrw;panels.push([px,pz]);add('LightPanel',px,pz,'out',{y:H});}
+  add('ACUnit',B,D*0.55,doorL?'-x':'+x',{y:H-0.55});add('CCTV',A,D-0.15,doorL?'+x':'-x',{y:H-0.3});
+  return {items,panels,W,D,H,doorL};
+}
+// a fixture's matrix (kit glTF axes → the unit's frame), and its footprint in the room (rx0, rx1, rd0, rd1)
+function fixM(U,it){
+  const m=new THREE.Matrix4().makeRotationY(DIR_ROT[it.dir]||0);
+  m.setPosition(U.x0+it.rx,U.fl+(it.y||0),-(U.T+it.rd));return m;
+}
+function footprint(K,M,U){
+  const w=K.x.w,d=K.x.d,wall=K.x.anchor==='wall'||K.x.anchor==='wallhigh'||K.x.anchor==='end',zs=wall?[0,d]:[-d/2,d/2],v=new THREE.Vector3();
+  let a=1e9,b=-1e9,c=1e9,e=-1e9;
+  for(const x of [-w/2,w/2])for(const z of zs){v.set(x,0,z).applyMatrix4(M);const rx=v.x-U.x0,rd=-v.z-U.T;a=Math.min(a,rx);b=Math.max(b,rx);c=Math.min(c,rd);e=Math.max(e,rd);}
+  return [a,b,c,e];
+}
+// ---- the room's shell: floor tiles, painted walls with a skirting, the ceiling; their light worked out from the
+// ceiling's panels (in the kit's units: a shelf's front at eye height is 1), the corners' shade, the fixtures'
+// shadows on the floor
+function shellLight(lay,x,y,z,nx,ny,nz){
+  let E=0;
+  for(const [px,pz] of lay.panels){const dx=px-x,dy=lay.H-y,dz=pz-z,d2=dx*dx+dy*dy+dz*dz+0.05,d=Math.sqrt(d2);
+    E+=Math.max(0,(nx*dx+ny*dy+nz*dz)/d)*Math.max(0,dy/d)/d2;}
+  let L=lay.KD*E+0.26+0.16*Math.max(0,ny)+0.3*Math.exp(-z/1.4)*(0.6+0.4*Math.max(0,-nz));
+  const ao=t=>1-0.42*Math.exp(-Math.max(0,t)/0.22);
+  if(Math.abs(ny)<0.5){L*=ao(y)*ao(lay.H-y);if(Math.abs(nx)>0.5)L*=ao(lay.D-z);else L*=ao(x)*ao(lay.W-x);}
+  else{L*=ao(x)*ao(lay.W-x)*ao(lay.D-z);
+    if(ny>0)for(const f of lay.rects){const dx=Math.max(f[0]-x,0,x-f[1]),dz=Math.max(f[2]-z,0,z-f[3]),d=Math.hypot(dx,dz);if(d<0.4)L*=0.5+0.5*clamp(d/0.4,0,1);}}
+  return L;
+}
+function shell(B,U,lay,rnd){
+  const {W,D,H}=lay,o=0.01;
+  // (the light's scale: a wall at eye height at the back, as the kit's shelf front)
+  let E=0;for(const [px,pz] of lay.panels){const dx=px-W/2,dy=H-1.45,dz=pz-(D-0.45),d2=dx*dx+dy*dy+dz*dz+0.05,d=Math.sqrt(d2);E+=Math.max(0,-dz/d)*Math.max(0,dy/d)/d2;}
+  lay.KD=(0.9-0.26)/Math.max(E,1e-3);
+  const P=(rx,y,rd)=>[U.x0+rx,U.fl+y,-(U.T+rd)];
+  const vtx=(rx,y,rd,n,uv)=>{const p=P(rx,y,rd),L=shellLight(lay,rx,y,rd,n[0],n[1],n[2]);B.p.push(...p);B.u.push(uv[0],uv[1]);B.c.push(L,L,L);return B.n++;};
+  // a grid over a rectangle (corner c, along a and b, cells na x nb) with its normal and uv per cell
+  const grid=(c,a,b,na,nb,n,uvf)=>{for(let i=0;i<na;i++)for(let j=0;j<nb;j++){
+    const q=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]].map(([s,t])=>vtx(c[0]+a[0]*s/na+b[0]*t/nb,c[1]+a[1]*s/na+b[1]*t/nb,c[2]+a[2]*s/na+b[2]*t/nb,n,uvf(i,j,s-i,t-j)));
+    B.i.push(q[0],q[1],q[2],q[0],q[2],q[3]);}};
+  const tile=LBR('tx:'+(rnd()<0.7?'floor':'terrazzo')),tw=0.4;
+  const fl=(i,j,s,t)=>[tile[0]+(tile[2]-tile[0])*(((i%4)+s)/4*0.94+0.03),tile[1]+(tile[3]-tile[1])*(((j%4)+t)/4*0.94+0.03)];
+  const ni=Math.ceil(W/tw),nj=Math.ceil(D/tw);
+  // the floor (rx along a, rd along b: its normal up)
+  grid([o,0,o],[W-2*o,0,0],[0,0,D-2*o],ni,nj,[0,1,0],fl);
+  const paint=SWU(['white','offwhite','cream','white','mint','sky'][Math.floor(rnd()*6)]),pu=()=>paint,ceil=SWU('white'),skirt=SWU('dark');
+  // the walls: back (facing out), sides (facing in)
+  // (the grids' corners and directions in the room's axes, rd in: turned against the unit's z, so each face's
+  // first direction runs the way that makes it face the room)
+  grid([o,0,D-o],[W-2*o,0,0],[0,H,0],Math.ceil(W/0.5),Math.ceil(H/0.5),[0,0,-1],pu);
+  grid([o,0,o],[0,0,D-2*o],[0,H,0],Math.ceil(D/0.5),Math.ceil(H/0.5),[1,0,0],pu);
+  grid([W-o,0,D-o],[0,0,-(D-2*o)],[0,H,0],Math.ceil(D/0.5),Math.ceil(H/0.5),[-1,0,0],pu);
+  // the ceiling (facing down)
+  grid([o,H-o,D-o],[W-2*o,0,0],[0,0,-(D-2*o)],Math.ceil(W/0.6),Math.ceil(D/0.6),[0,-1,0],()=>ceil);
+  // skirting: 8 cm, 1 cm off the walls
+  const sk=0.08,so=0.02;
+  grid([so,0,D-so],[W-2*so,0,0],[0,sk,0],1,1,[0,0,-1],()=>skirt);
+  grid([so,0,so],[0,0,D-2*so],[0,sk,0],1,1,[1,0,0],()=>skirt);
+  grid([W-so,0,D-so],[0,0,-(D-2*so)],[0,sk,0],1,1,[-1,0,0],()=>skirt);
+}
+// ---- a shop furnished: its mesh (fixtures, goods, shell: one draw), its fixtures' glass (one more), the clear
+// glass of its window; its fixtures' footprints for walking
+function buildShop(U){
+  const rnd=rng(U.seed),lay=layoutShop(U,rnd),B=new GB(),G=new GB();lay.rects=[];
+  for(const it of lay.items){
+    const K=KIT[it.n];if(!K)continue;
+    const M=fixM(U,it),e=M.elements;
+    addPart(B,K.op,e);if(K.gl)addPart(G,K.gl,e);
+    const fp=footprint(K,M,U);it.fp=fp;
+    if(K.x.anchor==='wall'||K.x.anchor==='free'||K.x.anchor==='end')lay.rects.push(fp);
+    const gl=it.g2?[it.g2[0],it.g2[1]]:null;
+    K.slots.forEach(s=>fillSlot(B,s,M,gl?(s.f==='+y'?gl[1]:gl[0]):it.g,rnd));
+  }
+  shell(B,U,lay,rnd);
+  const g=new THREE.Group(),inner=new THREE.Group();inner.matrixAutoUpdate=false;inner.matrix.copy(U.frame);
+  const m=B.mesh(KITMAT);m.castShadow=false;m.receiveShadow=false;inner.add(m);
+  if(G.n){const gm=G.mesh(clearGlassMat());gm.renderOrder=2;inner.add(gm);}
+  g.add(inner);
+  if(U.glass){const gm=new THREE.Mesh(U.glass,clearGlassMat());gm.matrixAutoUpdate=false;gm.matrix.copy(U.m4);gm.renderOrder=3;g.add(gm);}
+  // (walking: the footprints with a little room round them, the open door's leaf at its hinge)
+  const hx=(U.hinge?U.d1-0.06:U.d0+0.06)-U.x0;
+  U.rects=lay.rects.map(r=>[r[0]-0.03,r[1]+0.03,r[2]-0.03,r[3]+0.03]).concat([[hx-(U.hinge?0.07:0),hx+(U.hinge?0:0.07),-0.2,1.0]]);
+  U.lay=lay;U.g=g;U.tris=(B.i.length+G.i.length)/3;scene.add(g);SHOP_BUILT.push(U);
+  return U;
+}
+function dropShop(U){scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();});U.g=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
+// ---- which shops are furnished: the nearest few (one built a turn, none while driving fast)
+let shopT=0;
+function updateShops(dt,force){
+  if(!KITMAT)return;
+  shopT-=dt;if(shopT>0&&!force)return;shopT=0.2;
+  const f=FREECAM?FREECAM.t:player.car?player.car:player,px=f.x,pz=f.z,cx=Math.floor(px/32),cz=Math.floor(pz/32),near=[];
+  for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=SHOP_GRID.get((cx+a)+'|'+(cz+b));if(l)for(const U of l){
+    const d=Math.hypot(U.cx-px,U.cz-pz)-U.W/2;if(d<SHOP_NEAR)near.push([d,U]);}}
+  near.sort((a,b)=>a[0]-b[0]);
+  const want=near.slice(0,SHOP_MAX).map(e=>e[1]),fast=player.car&&Math.abs(player.car.v)>7;
+  let built=0;
+  for(const U of want)if(!U.g&&(force||(!fast&&built<1))){buildShop(U);built++;}
+  for(const U of SHOP_BUILT)U.g.visible=false;
+  SHOP_ACTIVE.length=0;for(const U of want)if(U.g){U.g.visible=true;SHOP_ACTIVE.push(U);}
+  for(let i=0;i<4;i++){const U=SHOP_ACTIVE[i];SHOP_OPEN_U.value[i].set(U?U.cx:0,U?U.cz:0,U?1:0);}
+  while(SHOP_BUILT.length>12){let w=null,wd=-1;for(const U of SHOP_BUILT){if(SHOP_ACTIVE.includes(U))continue;const d=Math.hypot(U.cx-px,U.cz-pz);if(d>wd){wd=d;w=U;}}if(!w)break;dropShop(w);}
+}
+// ---- walking in a furnished shop: (s, t) the place along the street and in from the facade (the unit's frame)
+function shopST(U,x,z){const dx=x-U.ax,dz=z-U.az;return [dx*U.ux+dz*U.uz,-(dx*U.nx+dz*U.nz)];}
+function shopCollide(o,r,U){
+  let [s,t]=shopST(U,o.x,o.z);
+  if(s<U.x0-r||s>U.x1+r||t<-r||t>U.back+r)return false;
+  const p0=U.d0+0.06+(U.hinge?0:0.07),p1=U.d1-0.06-(U.hinge?0.07:0);
+  if(t<U.T){                                             // in the facade's depth or outside: only in the doorway
+    if(s<=p0||s>=p1||p1-p0<2*r)return false;
+    s=clamp(s,p0+r,p1-r);
+  }else{                                                 // in the room: its walls, the glass but at the door, the fixtures
+    s=clamp(s,U.x0+r+0.02,U.x1-r-0.02);t=Math.min(t,U.back-r-0.02);
+    if(t<U.T+r&&(s<p0+r||s>p1-r))t=U.T+r;
+    for(const f of U.rects||[]){const rx=s-U.x0,rd=t-U.T,qx=clamp(rx,f[0],f[1]),qz=clamp(rd,f[2],f[3]),dx=rx-qx,dz=rd-qz,d=Math.hypot(dx,dz);
+      if(d>=r)continue;
+      if(d<1e-6){const m=[rx-f[0],f[1]-rx,rd-f[2],f[3]-rd],k=m.indexOf(Math.min(...m));s+=[-1,1,0,0][k]*(m[k]+r);t+=[0,0,-1,1][k]*(m[k]+r);}
+      else{s+=dx/d*(r-d);t+=dz/d*(r-d);}}
+  }
+  o.x=U.ax+U.ux*s-U.nx*t;o.z=U.az+U.uz*s-U.nz*t;
+  return true;
+}
+// the furnished shop a point is in (its room, the doorway's depth counted as in)
+function shopAt(x,z,m){m=m||0;for(const U of SHOP_ACTIVE){const [s,t]=shopST(U,x,z);if(s>U.x0-m&&s<U.x1+m&&t>U.T-0.05&&t<U.back+m)return U;}return null;}
 
 // ---- streets: asphalt, raised sidewalks with curbs, markings, crosswalks
 function quadsGeo(list,y){ // list of [x0,z0,x1,z1] rectangles on the ground
@@ -3270,8 +3777,14 @@ function updateCamera(dt){
     if(lookT<=0&&Math.abs(c.v)>1.5){const want=c.v>=0?c.a:c.a+Math.PI;camYaw=turnTo(camYaw,want,dt*2.6);}}
   else camTarget.set(player.x,player.y+1.55,player.z);
   lookT-=dt;
-  const dist=(c?(camFar?11:7.4):(camFar?6.5:4.2)),cp=Math.cos(camPitch);
+  const SU=c?null:shopAt(camTarget.x,camTarget.z);       // (in a shop: nearer, and kept in its room under its ceiling)
+  const dist=SU?(camFar?3.6:2.9):(c?(camFar?11:7.4):(camFar?6.5:4.2)),cp=Math.cos(camPitch);
   const want=new THREE.Vector3(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(camPitch)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
+  if(SU){let [s,t]=shopST(SU,want.x,want.z);s=clamp(s,SU.x0+0.14,SU.x1-0.14);t=clamp(t,SU.T+0.1,SU.back-0.14);
+    want.set(SU.ax+SU.ux*s-SU.nx*t,clamp(want.y,SU.fl+0.4,SU.ce-0.14),SU.az+SU.uz*s-SU.nz*t);
+    camPos.copy(want);camera.position.copy(camPos);camera.lookAt(camTarget);
+    const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
+    sky.position.copy(camera.position);return;}
   // keep the camera out of the buildings and their awnings (1.7 m deep): walk from the target towards it and
   // stop before a facade
   const M=want.y>2.2&&want.y<4.5?1.9:0.4,steps=Math.ceil(dist/0.25);let ok=1;
@@ -3683,7 +4196,7 @@ function update(dt){
   drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();}
   placeCars(dt);animDrivers(dt);
   assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);
-  updateChunks();
+  updateChunks();updateShops(dt);
   animateWorld(dt);drawCrowd();
   updateHUD(dt);
 }
@@ -3737,6 +4250,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
+  SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,KIT,updateShops,buildShop,shopST,shopAt,get labels(){return LABELS;},
   // (comparison with Blender: export_player.py's LAB_CMP lighting, the player alone: a sky of (0.62, 0.72, 0.88) x 0.9,
   // a sun of 4 W/m2 turned (40, 0, -30) degrees, AgX at exposure 1)
   studio(on){
