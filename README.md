@@ -171,6 +171,51 @@ plaza (`PLAZAS`, in the plaza's own coordinates `a` along the traffic, `w` out f
   - They wait 18–50 s, then drive out through the lot at a walking pace and merge back.
   - At the start about half the pumps are taken and a few cars are parked at the store.
 
+### The farm country (`farm.glb`, `tex/fields_*.jpg`)
+
+East of the highway and north and south of the city, the land is farmed the way the American Midwest is (`FARM`):
+
+- **Section roads:** gravel roads on a 400 m grid wherever the land is open (not over the highway's ground, the
+  river's valley, the city, the interchange or the plazas). Each road has a crowned carriageway 7 m wide, ditches
+  either side, and a profile that follows the land smoothed over 60 m.
+- **Fields:** 200 m squares between the roads, each a crop with its rows one way or the other:
+  - corn, soybeans, wheat;
+  - plowed ground;
+  - pasture;
+  - hay.
+
+  Grassy headlands run along the roads. The textures are baked in Blender (`blender/make_fields.py`, eight
+  tileable tiles in one atlas). The ground shader picks each point's crop from a data texture, grades its colour,
+  and breaks up the tiling with low noise.
+- **Real grass and crops near you:** about 8,000 clumps of blades round the camera (on a phone, fewer and closer),
+  each standing on the ground at its own place, its kind from the same data. The wind sways them.
+  - corn 2.3 m tall in its rows;
+  - soybeans in theirs;
+  - golden wheat;
+  - pasture and verge grass;
+  - the hay's stubble.
+
+  Nothing grows on the roads, the yards, the paving or the water.
+- **16 farmsteads** by the roads, midway between the crossroads (`blender/make_farm.py`, original designs). Each
+  has:
+  - a gravel drive with a mailbox;
+  - a house on its lawn behind a white board fence, either a two-storey farmhouse (lap siding, a porch with its
+    rail and swing, shutters, a chimney) or a ranch house with its garage;
+  - a red gambrel barn with white trim, X-braced doors, a hay door and a cupola;
+  - a concrete stave silo;
+  - two or three galvanised grain bins;
+  - a steel machine shed;
+  - a windmill;
+  - a green tractor;
+  - oaks, and a double windbreak of spruces behind it all;
+  - a few round bales.
+
+  Everything is solid: the buildings are boxes along their sides, the round things are posts.
+- **Pastures** are fenced with three wires on timber posts and have black cattle grazing in them. Round bales lie
+  in the hay fields.
+- **Power lines:** timber poles with crossarms every 45 m along the north–south roads, their three wires sagging
+  between them.
+
 - **Speed bumps:** yellow and black, on a few of the quieter streets.
   - Cars slow to a crawl over them.
   - The suspension rides over their 5.5 cm.

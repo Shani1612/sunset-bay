@@ -1,0 +1,130 @@
+{
+ "Farmhouse": {
+  "triangles": 3138,
+  "size": [
+   13.0,
+   13.12,
+   10.55
+  ]
+ },
+ "Ranch": {
+  "triangles": 1025,
+  "size": [
+   21.1,
+   11.035,
+   5.177
+  ]
+ },
+ "Barn": {
+  "triangles": 1644,
+  "size": [
+   15.298,
+   25.754,
+   14.6
+  ]
+ },
+ "Silo": {
+  "triangles": 2308,
+  "size": [
+   6.6,
+   7.005,
+   20.116
+  ]
+ },
+ "GrainBin": {
+  "triangles": 8184,
+  "size": [
+   10.8,
+   10.8,
+   9.75
+  ]
+ },
+ "MachineShed": {
+  "triangles": 2688,
+  "size": [
+   30.7,
+   18.796,
+   7.953
+  ]
+ },
+ "Windmill": {
+  "triangles": 3324,
+  "size": [
+   3.6,
+   5.0,
+   12.559
+  ]
+ },
+ "PowerPole": {
+  "triangles": 192,
+  "size": [
+   2.4,
+   0.5,
+   10.72
+  ]
+ },
+ "FencePost": {
+  "triangles": 24,
+  "size": [
+   0.136,
+   0.133,
+   1.45
+  ]
+ },
+ "BoardFence": {
+  "triangles": 48,
+  "size": [
+   2.46,
+   0.15,
+   1.35
+  ]
+ },
+ "Mailbox": {
+  "triangles": 80,
+  "size": [
+   0.245,
+   0.5,
+   1.37
+  ]
+ },
+ "HayBale": {
+  "triangles": 240,
+  "size": [
+   1.5,
+   1.5,
+   1.5
+  ]
+ },
+ "Oak": {
+  "triangles": 2552,
+  "size": [
+   11.954,
+   11.283,
+   13.496
+  ]
+ },
+ "Spruce": {
+  "triangles": 336,
+  "size": [
+   6.6,
+   6.6,
+   11.9
+  ]
+ },
+ "Cow": {
+  "triangles": 912,
+  "size": [
+   1.12,
+   3.3,
+   1.744
+  ]
+ },
+ "FarmTractor": {
+  "triangles": 2456,
+  "size": [
+   2.62,
+   4.89,
+   3.131
+  ]
+ }
+}
