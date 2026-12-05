@@ -95,6 +95,15 @@ def bark():
     return to_srgb(col), nrm * 0.5 + 0.5
 
 
+def bleed(col, alpha):
+    """the leaves' mean colour under the transparent ground (not black), so the filtered edge of the cut-out stays
+    green and no dark rim shows round each leaf"""
+    col = col.copy(); filled = alpha > 0.5
+    if filled.any():
+        col[~filled] = col[filled].mean(0)
+    return col
+
+
 def leaflets(seed, green):
     """A frond's half: u along the frond (0 at its base), v across (0 at the midrib, 1 at the leaflets' tips). The
     leaflets leave the midrib at about 35 degrees toward the tip, longest in the frond's middle; transparent between."""
@@ -125,7 +134,7 @@ def leaflets(seed, green):
     k = np.clip(shade * 0.7 + 0.3 * v, 0, 1)[..., None]
     col = c0 * (1 - k) + c1 * k
     col = np.where(rib[..., None], (c1 * 0.8 + srgb('#c8b878') * 0.2), col)
-    return np.concatenate([to_srgb(col), alpha[..., None]], -1)
+    return np.concatenate([to_srgb(bleed(col, alpha)), alpha[..., None]], -1)
 
 
 def materials():
@@ -286,7 +295,7 @@ def leaf_cluster(seed):
         leafcol = shade[None, None, :] * lit[..., None] * np.where(rib[..., None], 1.15, 1.0)
         col = np.where(inside[..., None], leafcol, col)
         alpha = np.maximum(alpha, inside * 1.0)
-    return np.concatenate([to_srgb(col), alpha[..., None]], -1)
+    return np.concatenate([to_srgb(bleed(col, alpha)), alpha[..., None]], -1)
 
 
 def tree_materials():
@@ -395,7 +404,7 @@ def willow_strands(seed):
                 alpha = np.maximum(alpha, inside * 1.0)
         stem = (np.abs(xx - np.vectorize(sx)(yy)) < 0.9) & (yy < ln)
         col = np.where(stem[..., None], srgb('#4b4a2a')[None, None, :], col); alpha = np.maximum(alpha, stem * 1.0)
-    return np.concatenate([to_srgb(col), alpha[..., None]], -1)
+    return np.concatenate([to_srgb(bleed(col, alpha)), alpha[..., None]], -1)
 
 
 def willow_material():

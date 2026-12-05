@@ -184,7 +184,7 @@ class Tree:
             self.leaf_faces.append((f, Vector(centre), Vector(radii)))
         return f
 
-    def finish(self, mats, height, outward=0.75):
+    def finish(self, mats, height, outward=0.85):
         """the mesh and its object: the leaf cards' normals turned out from their crown's centre (on the crown's
         ellipsoid: the normal of the ellipsoid through the vertex), mixed with the card's own by 1 - outward and a
         little up; the bark keeps its smooth normals"""
@@ -209,7 +209,7 @@ class Tree:
                     fn = f.normal.copy()
                     if fn.dot(e) < 0:
                         fn = -fn
-                    n = (e * outward + fn * (1 - outward) + Vector((0, 0, 0.25))).normalized()
+                    n = (e * outward + fn * (1 - outward) + Vector((0, 0, 0.06))).normalized()
                     ns.append(n)
                 per_face.append(ns)
             else:

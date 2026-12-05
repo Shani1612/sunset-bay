@@ -391,6 +391,9 @@ function flatDist(x,z){
 function terrNatural(x,z){
   const m=sstep(0,260,flatDist(x,z));
   let h=m*(5.5*vnoise(x/430,z/430,11)+2.6*vnoise(x/170,z/170,23)+0.7*vnoise(x/48,z/48,37));
+  // (the coast: all along it the land eases down to the promenade's level and the beach's sand slopes on into the
+  // sea, as by the city; no headlands of grass out into the water)
+  {const cw=1-sstep(PROM1+20,PROM1+170,x);if(cw>0)h=lerp(h,x<PROM1?sandY(x)-0.06:0.06,cw);}
   const Q=riverQ(x,z);
   if(Q&&Q.e<Q.beach+172)h=riverProfile(Q,h);
   return h;}
@@ -575,7 +578,7 @@ const FARM=(()=>{
   const hwyNear=(x,z,m)=>{const L=hwSV(x,z);if(!L)return false;if(Math.abs(L.v)<m)return true;const Q=plazaAt(L.s,L.v);return !!(Q&&Q.w<160&&Math.abs(Q.a)<350);};
   const h6Near=(x,z,m)=>{const L=alSV(H6,x,z);return !!(L&&Math.abs(L.v)<m);};
   // (cross: for a road's own line, which goes on through Highway 6 at its two crossings)
-  F.out=(x,z,m,cross)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
+  F.out=(x,z,m,cross)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&Math.abs(z)<PARK_Z+20)||
     (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52))||(!(cross&&railCross(x,z))&&railNear(x,z,m?34:50));
   F.hwyNear=hwyNear;
   function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
@@ -1186,6 +1189,12 @@ function buildWorld(){
 const MATS={};
 const TREE_LEAVES=['EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves'];   // (trees.glb's leaf cards)
 const SIGN_COLS=['#c0392b','#1f5f99','#2a7d4f','#7d2a6e','#b8860b','#1c1c1c'],AWN_COLS=['#8e1f1f','#1f4e79','#225c3a','#5b2a66','#7a5a1f','#2a2a2a'];
+// leaves: rough, almost no sheen (no white rims on the crowns where they face the sky at a slant), and a little light
+// through them from the sun's side (the crowns' undersides and backlit edges not black)
+function leafLook(m){m.roughness=0.92;m.metalness=0;m.envMapIntensity=0.35;const pb=m.onBeforeCompile;
+  m.onBeforeCompile=function(sh,r){if(pb)pb.call(this,sh,r);
+    sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      reflectedLight.directSpecular*=0.12;reflectedLight.indirectSpecular*=0.25;reflectedLight.indirectDiffuse+=diffuseColor.rgb*0.06;`);};}
 function cityMat(key,src){
   if(MATS[key])return MATS[key];
   let m;
@@ -1208,10 +1217,15 @@ function cityMat(key,src){
     if(key==='RailGlass'){m.transparent=true;m.opacity=0.38;m.depthWrite=false;m.roughness=0.05;m.metalness=0.2;m.envMapIntensity=1.3;m.side=THREE.DoubleSide;}
     if(key==='SideWin'){m.roughness=0.06;m.metalness=0.4;m.envMapIntensity=1.2;}
     if(key==='LampGlow'){m.emissiveIntensity=0.15;}                     // daytime: the lamps are off
+    // (the Blender kits' atlases: their metal parts (gantry backs, canopies' soffits, rails) at most 0.4 metal; full
+    // metal under a sky-only reflection reads black wherever it faces away from the sky)
+    if(m.metalnessMap&&!/Glass|Win/.test(key)){const pb=m.onBeforeCompile;
+      m.onBeforeCompile=function(sh,r){if(pb)pb.call(this,sh,r);sh.fragmentShader=sh.fragmentShader.replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\n  metalnessFactor=min(metalnessFactor,0.4);');};}
     // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
     if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;if(m.map){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.map.anisotropy=MAX_ANISO;}}
     if(key==='Leaves'){m.side=THREE.DoubleSide;if(!m.map)m.map=leafTex();m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);}
-    if(TREE_LEAVES.includes(key)){m.side=THREE.DoubleSide;m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(0.84,0.86,0.82);if(m.map)m.map.anisotropy=MAX_ANISO;}
+    if(TREE_LEAVES.includes(key)||key==='PalmLeaf'||key==='PalmLeafDry'||key==='WillowLeaves'||key==='Leaves')leafLook(m);
+    if(TREE_LEAVES.includes(key)){m.side=THREE.DoubleSide;m.alphaTest=0.5;m.alphaToCoverage=!MOBILE;m.transparent=false;m.depthWrite=true;m.color.setRGB(0.9,0.92,0.86);if(m.map)m.map.anisotropy=MAX_ANISO;}
     if(key==='WillowLeaves'){m.side=THREE.DoubleSide;m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);if(m.map)m.map.anisotropy=MAX_ANISO;}
   }
   return MATS[key]=m;
@@ -3291,12 +3305,12 @@ function buildStreets(){
   const cm=new THREE.Mesh(slabGeo(curbStrips(),0.152,2),[curbM,curbM]);cm.receiveShadow=true;scene.add(cm);
   // the beach: sand sloping from the promenade into the water
   const sandM=sandMat(texMat('sand',0.95));sandM.color.setRGB(0.8,0.72,0.58);
-  const sand=new THREE.Mesh(groundGeo(SHORE-70,PROM1,BEACH_Z0-300,BEACH_Z1+300,sandY(SHORE-70),sandY(PROM1),6),sandM);
+  const sand=new THREE.Mesh(groundGeo(SHORE-70,PROM1,CTRY.z0-2800,CTRY.z1+2800,sandY(SHORE-70),sandY(PROM1),6),sandM);   // (the whole coast)
   sand.receiveShadow=true;scene.add(sand);
   // the sea: turquoise over the shallows, deep blue further out; small waves, the sky in it
   const xs=[SHORE+12,SHORE-4,SHORE-18,SHORE-40,SHORE-80,SHORE-160,SHORE-400,SHORE-3000],cols=['#5fc9c4','#47b5c0','#2f97b5','#1f7aa8','#1a6497','#175284','#14466f','#123c60'];
   const P=[],C=[],U=[],I=[];
-  xs.forEach((x,k)=>{const c=lc(cols[k]);for(const z of [-3000,3000]){P.push(x,SEA_Y,z);C.push(c.r,c.g,c.b);U.push(x/14,z/14);}});
+  xs.forEach((x,k)=>{const c=lc(cols[k]);for(const z of [-7000,7000]){P.push(x,SEA_Y,z);C.push(c.r,c.g,c.b);U.push(x/14,z/14);}});
   for(let k=0;k<xs.length-1;k++){const a=k*2;I.push(a,a+3,a+1,a,a+2,a+3);}          // wound to face up
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
   sg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));sg.setIndex(I);sg.computeVertexNormals();
@@ -3491,7 +3505,7 @@ function buildCountry(){
           if(fd.g>0.5&&fm>0.5)mapN.xy=mapN.yx;mapN.xy*=normalScale;normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);`);};
     gm.customProgramCacheKey=()=>'fields';
   }else{gm=texMat('grass',0.97);gm.color.setRGB(1,1,1);gm.vertexColors=true;gm.normalScale.set(0.7,0.7);}
-  const skip=(x,z)=>(x<MAXX+20&&Math.abs(z)<PARK_Z)||(x<PROM1&&Math.abs(z)<BEACH_Z1+300);
+  const skip=(x,z)=>(x<MAXX+20&&Math.abs(z)<PARK_Z)||x+st/2<PROM1;         // (west of the promenade: the beach's sand; the cell across its edge kept, under the sand)
   const col=new THREE.Color();
   for(let J=0;J<T.nz-1;J+=cs)for(let I=0;I<T.nx-1;I+=cs){
     const P=[],N=[],U=[],Cc=[],ID=[],map=new Map();
@@ -3567,7 +3581,7 @@ float rN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.0-2.0*f);return mix(mix(rH(i),rH
 // gravel roads every 400 m), plain grass along the river and the highway. The highway's pavement goes on out to it.
 function buildFarLand(gm){
   const C=CTRY,M=2800,st=25,P=[],N=[],U=[],K=[],ID=[];
-  const xs=[],zs=[];for(let x=C.x0;x<=C.x1+M;x+=st)xs.push(x);for(let z=C.z0-M;z<=C.z1+M;z+=st)zs.push(z);
+  const xs=[],zs=[];for(let x=PROM1;x<=C.x1+M;x+=st)xs.push(x);for(let z=C.z0-M;z<=C.z1+M;z+=st)zs.push(z);   // (xs from the promenade's edge on: the sand's west of it)
   const inside=(x,z)=>x>C.x0+st&&x<C.x1-st&&z>C.z0+st&&z<C.z1-st;
   const idx=new Int32Array(xs.length*zs.length).fill(-1);
   const vid=(i,j)=>{const q=j*xs.length+i;if(idx[q]>=0)return idx[q];const x=xs[i],z=zs[j];
@@ -3651,7 +3665,8 @@ function buildGrass(FD,RB){
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
           if(Math.abs(al)<60&&ac>6&&ac<100)kind=8;}                       // (the farmsteads' lawns: mown)
         if(dens&&x>RX0-40&&x<RX1+120&&Math.abs(z-CZ)<60)dens=0;
-        if(dens&&x>=RX1+120&&x<HX1+824&&Math.abs(z-CZ)<4.6)dens=0;}}                    // (the country road on east)
+      }}
+    if(dens&&RB[k]<0&&hardAt(x,z,3.6))dens=0;                         // (no blade on any pavement, gravel or ballast)
     GD[o]=dens?kind:7;GD[o+2]=dens*255;GD[o+3]=255;}
   const gt=new THREE.DataTexture(GD,T.nx,T.nz,THREE.RGBAFormat,THREE.UnsignedByteType);gt.magFilter=gt.minFilter=THREE.NearestFilter;gt.generateMipmaps=false;gt.needsUpdate=true;
   const ht=new THREE.DataTexture(T.H,T.nx,T.nz,THREE.RedFormat,THREE.FloatType);ht.internalFormat='R32F';ht.magFilter=ht.minFilter=THREE.NearestFilter;ht.generateMipmaps=false;ht.needsUpdate=true;
@@ -3666,7 +3681,7 @@ function buildGrass(FD,RB){
     // (the ground's variation (FIELD_GLSL's fVar, the same hash), and the meadow's patches: lush, dry, a little straw)
     float gVar(vec2 w){return 0.55*gN(w/37.0)+0.3*gN(w/11.0+7.3)+0.15*gN(w/3.1+2.1);}
     vec3 patchTint(vec2 w,int k){float v=gVar(w);vec3 c=vec3(0.82+0.36*v);
-      if(k==4||k==6||k==8){float d=smoothstep(0.42,0.78,gN(w/23.0+3.1)*0.7+gN(w/7.0)*0.3);c*=mix(vec3(0.9,1.04,0.88),vec3(1.12,1.0,0.7),d);}
+      if(k==4||k==6||k==8){float d=smoothstep(0.42,0.78,gN(w/23.0+3.1)*0.7+gN(w/7.0)*0.3);c*=mix(vec3(0.92,1.04,0.9),vec3(1.06,1.0,0.78),d*0.7);}
       return c;}
     bool inC(vec2 p){return p.x>=uC0.x&&p.y>=uC0.y&&p.x<=uC1.x&&p.y<=uC1.y;}
     // (the far land beyond the country: its mesh's own heights, the verges' weight and the distance to pavement or
@@ -3713,11 +3728,11 @@ function buildGrass(FD,RB){
   // shades as one surface, no flashing facets); each clump tinted by the ground's own variation and the meadow's
   // patches (wheat has its own layer: 2b)
   {const r=rng(777),P=[],N=[],U=[],Cc=[],ID=[];
-    for(let b=0;b<18;b++){const a=r()*Math.PI*2,rd=Math.sqrt(r())*0.34,ox=Math.cos(a)*rd,oz=Math.sin(a)*rd,w=0.009+r()*0.009,h=0.42+r()*0.58;
-      const la=r()*Math.PI*2,lean=0.12+r()*0.4,ca=Math.cos(la),sa=Math.sin(la),k0=P.length/3,sh=0.8+r()*0.35,yl=r();
-      for(let q=0;q<=4;q++){const t=q/4,ww=w*(1-t*0.9),y=h*(t-0.3*lean*t*t),f=lean*h*t*t;
+    for(let b=0;b<26;b++){const a=r()*Math.PI*2,rd=Math.sqrt(r())*0.36,ox=Math.cos(a)*rd,oz=Math.sin(a)*rd,w=0.013+r()*0.012,h=0.38+r()*0.55;
+      const la=r()*Math.PI*2,lean=0.08+r()*0.28,ca=Math.cos(la),sa=Math.sin(la),k0=P.length/3,sh=0.82+r()*0.3,yl=r()*r();
+      for(let q=0;q<=4;q++){const t=q/4,ww=w*(1-t*t*0.92),y=h*(t-0.3*lean*t*t),f=lean*h*t*t;
         for(const sd of [-1,1]){P.push(ox+ca*f-sa*sd*ww,y,oz+sa*f+ca*sd*ww);N.push(ca*0.2,1,sa*0.2);U.push(sd*0.5+0.5,t);
-          Cc.push(lerp(0.045,0.2+0.08*yl,t)*sh,lerp(0.07,0.29,t)*sh,lerp(0.02,0.07+0.03*yl,t)*sh);}
+          Cc.push(lerp(0.04,0.13+0.09*yl,t)*sh,lerp(0.085,0.27+0.03*yl,t)*sh,lerp(0.022,0.06+0.02*yl,t)*sh);}
         if(q<4){const v=k0+q*2;ID.push(v,v+1,v+3,v,v+3,v+2);}}}
     const STEP=0.74,RAD=MOBILE?17:27,n=Math.ceil(RAD/STEP),OFF=[];
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if(Math.hypot(i,j)*STEP<RAD+STEP)OFF.push(i,j);
@@ -3742,7 +3757,7 @@ function buildGrass(FD,RB){
     for(let b=0;b<9;b++){const a=r()*Math.PI*2,rd=Math.sqrt(r())*0.5,ox=Math.cos(a)*rd,oz=Math.sin(a)*rd,w=0.025+r()*0.015,h=0.45+r()*0.5,
       la=r()*Math.PI*2,lean=(0.1+r()*0.35)*h,ca=Math.cos(la),sa=Math.sin(la),k0=P.length/3,sh=0.8+r()*0.3;
       for(const [sd,t] of [[-1,0],[1,0],[0,1]]){P.push(ox+ca*lean*t-sa*sd*w,h*t,oz+sa*lean*t+ca*sd*w);N.push(ca*0.2,1,sa*0.2);U.push(0.5,t);
-        Cc.push(lerp(0.06,0.2,t)*sh,lerp(0.09,0.29,t)*sh,lerp(0.03,0.075,t)*sh);}
+        Cc.push(lerp(0.05,0.15,t)*sh,lerp(0.095,0.28,t)*sh,lerp(0.03,0.07,t)*sh);}
       ID.push(k0,k0+1,k0+2);}
     const STEP=MOBILE?2.2:1.6,R0=MOBILE?10:16,FAR=MOBILE?70:165,n=Math.ceil(FAR/STEP),OFF=[];
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=Math.hypot(i,j)*STEP;if(d<FAR+STEP&&d>R0-2*STEP)OFF.push(i,j);}
@@ -3994,6 +4009,22 @@ function landY(x,z){const C=CTRY;if(x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1)return te
   const F=FARLAND;if(!F)return terrRaw(x,z);const fx=clamp((x-F.x0)/25,0,F.nx-1.001),fz=clamp((z-F.z0)/25,0,F.nz-1.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;
   const H=(ii,jj)=>F.FL[(jj*F.nx+ii)*4],a=H(i,j),b=H(i+1,j),c=H(i,j+1),d=H(i+1,j+1);
   return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+// is (x, z) within m of a hard surface out in the country (the interchange's ramps and its turning paths, the
+// highway and Highway 6 on the ground, the railway's ballast, the gravel roads, the country road, the plazas' paving)?
+// The grass's mask asks it at its 5 m points with m 3.6, so no blade (put anywhere round its point) stands on one.
+const HARD_G=new Map();
+function hardAt(x,z,m){
+  if(!HARD_G.size){for(const [L,hw] of [...HW.ramps.map(R=>[R,2.75]),...Object.values(HW.paths).map(R=>[R,2.1])])for(let s=0;s<=L.len;s+=1.5){
+      const q=polyAt(L,s),key=Math.floor(q.x/20)+'|'+Math.floor(q.z/20);if(!HARD_G.has(key))HARD_G.set(key,[]);HARD_G.get(key).push([q.x,q.z,hw]);}}
+  for(let i=Math.floor((x-m-3)/20);i<=Math.floor((x+m+3)/20);i++)for(let j=Math.floor((z-m-3)/20);j<=Math.floor((z+m+3)/20);j++){
+    const l=HARD_G.get(i+'|'+j);if(l)for(const q of l)if(Math.hypot(q[0]-x,q[1]-z)<q[2]+m)return true;}
+  {const F=farmRoad(x,z);if(F&&F.d<3.7+m)return true;}
+  {const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m&&!(L.s>HWBR.s0&&L.s<HWBR.s1))return true;
+    if(L&&L.v>-150&&L.v<150){const Q=plazaAt(L.s,L.v);if(Q)for(let da=-m;da<=m;da+=m/2)for(let dw=-m;dw<=m;dw+=m/2)if(plazaPaved(Q.a+da,Q.w+dw))return true;}}
+  {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m&&!(h6Span(L6.s)&&terrH(x,z)<alRoadY(H6,L6.s,0)-3))return true;}
+  {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal+m&&Math.abs(LR.v)<4.3+m&&!(railSpan(LR.s)&&terrH(x,z)<alAt(RAIL,LR.s).y-3))return true;}
+  if(x>=RX1+100&&x<HX1+824&&Math.abs(z-CZ)<4.3+m)return true;
+  return false;}
 // (the interchange's ramps, sampled every 3 m, in 20 m cells)
 const RAMP_G=new Map();
 function rampNear(x,z,m){const i0=Math.floor((x-m)/20),i1=Math.floor((x+m)/20),j0=Math.floor((z-m)/20),j1=Math.floor((z+m)/20);
@@ -4782,9 +4813,10 @@ const WIND={time:{value:0}};
 // cards: leaf-cluster cards seen nearly edge on fade out (the alpha test drops them), not smeared into long streaks;
 // by the face's own normal (from the derivatives: the cards' normals are bent out over the crown, for its shading)
 function swayMat(m0,flutter,depth,cards,outN){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
-  const m=m0.clone();
+  const m=m0.clone(),pb=m0.onBeforeCompile;
   if(cards)m.extensions={derivatives:true};
   m.onBeforeCompile=sh=>{
+    if(pb)pb.call(m,sh);                                  // (the material's own changes first: leafLook's)
     // (outN: the cards' normals point out of the crown (trees.glb); a card seen from behind keeps them, not flipped)
     if(outN)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
       #ifdef DOUBLE_SIDED
@@ -4878,7 +4910,7 @@ function buildLife3D(){
   const N=MOBILE?16:36;gullMesh=new THREE.InstancedMesh(gg,gm,N);gullMesh.castShadow=false;gullMesh.frustumCulled=false;scene.add(gullMesh);
   for(let k=0;k<N;k++)GULLS.push({cx:rand(SHORE-120,PROM1+10),cz:rand(BEACH_Z0+40,BEACH_Z1-40),r:rand(14,45),h:rand(10,32),w:(Math.random()<0.5?1:-1)*rand(7.5,10.5),t:rand(0,6.28),s:rand(0.9,1.25)});
   // the waves: foam running up the sand and back, and a fringe of it at the water's edge (a strip over the shallows)
-  const x0=SHORE-6,x1=SHORE+1.6,nx=12,zs=[BEACH_Z0-300,BEACH_Z1+300],FP=[],FU=[],FI=[];
+  const x0=SHORE-6,x1=SHORE+1.6,nx=12,zs=[CTRY.z0-2800,CTRY.z1+2800],FP=[],FU=[],FI=[];
   for(let i=0;i<=nx;i++){const x=lerp(x0,x1,i/nx),y=Math.max(SEA_Y,sandY(x))+0.012;for(const z of zs){FP.push(x,y,z);FU.push((x-x0)/(x1-x0),z/9);}}
   for(let i=0;i<nx;i++){const a=i*2;FI.push(a,a+1,a+3,a,a+3,a+2);}
   const fgeo=new THREE.BufferGeometry();fgeo.setAttribute('position',new THREE.Float32BufferAttribute(FP,3));fgeo.setAttribute('uv',new THREE.Float32BufferAttribute(FU,2));fgeo.setIndex(FI);fgeo.computeVertexNormals();
@@ -8026,7 +8058,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{XTRA,TURB,TL,LODSETS,landY,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

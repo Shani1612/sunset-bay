@@ -49,8 +49,8 @@ def euc_leaves():
     """five twigs hanging from the card's top, each with narrow sickle leaves hanging from it, grey-green"""
     rng = np.random.default_rng(11); C = Canvas(N)
     cols = ['#3f4f33', '#55664a', '#6a7a58', '#7f8b68']
-    for k in range(9):
-        x0 = N * (0.08 + 0.84 * k / 8) + rng.uniform(-15, 15); y = rng.uniform(4, 60); x = x0
+    for k in range(14):
+        x0 = N * (0.06 + 0.88 * k / 13) + rng.uniform(-15, 15); y = rng.uniform(4, 60); x = x0
         L = rng.uniform(0.6, 0.92) * N
         while y < L:
             nx, ny = x + rng.uniform(-10, 10), y + rng.uniform(16, 24)
@@ -92,9 +92,9 @@ def cypress_leaves():
     rng = np.random.default_rng(17); C = Canvas(N)
     cols = ['#2c4524', '#3d5a2e', '#4f6e38', '#668645']
     edge = value_noise(64, 8, 5)
-    for k in range(2600):
+    for k in range(3200):
         a = rng.uniform(0, 2 * math.pi); r = math.sqrt(rng.random())
-        ex = 0.47 * (0.82 + 0.18 * edge[int((a / (2 * math.pi)) * 63), 7])
+        ex = 0.47 * (0.6 + 0.4 * edge[int((a / (2 * math.pi)) * 63), 7]) * (0.75 + 0.25 * abs(math.sin(a * 3.5 + 0.7)))
         cx, cy = N / 2 + r * ex * N * math.cos(a), N / 2 + r * ex * N * math.sin(a)
         t = min(1.0, 0.2 + 0.8 * rng.random() * (0.5 + 0.5 * r))
         C.leaf(cx, cy, rng.uniform(7, 11), rng.uniform(2.6, 3.8), a + rng.uniform(-0.7, 0.7) + math.pi / 2 * (k % 2), pal(rng, cols, t), tip=0.4, rib=False)
@@ -189,9 +189,15 @@ def shell_point(rng, lo=0.45):
             return v
 
 
+HI = True
+DENSE = 2.2      # (the near versions: this many times the cards, each 0.7 the size: a full crown, no single card shows)
+
+
 def crown(T, rng, c, r, n, size, up=0.0, hang=0.0, lo=0.45, flat=False):
     """n cards over the shell of the ellipsoid (centre c, radii r), facing out (and up by up)"""
     c, r = Vector(c), Vector(r)
+    if HI:
+        n, size = int(n * DENSE), size * 0.7
     for i in range(n):
         v = shell_point(rng, lo)
         p = c + Vector((v.x * r.x, v.y * r.y, v.z * r.z))
@@ -238,7 +244,7 @@ def cypress(name, d):
     def rad(z):
         t = (z - 0.5) / (H - 0.5)
         return 1.15 * min(1.0, (t / 0.22)) ** 0.5 * (1 - t) ** 0.85 + 0.05
-    n = 150 if d else 34; size = 1.35 if d else 2.3
+    n = 300 if d else 34; size = 1.0 if d else 2.3
     for i in range(n):
         z0 = 0.4 + size * 0.7; z = z0 + (H - 0.6 - z0) * (i + rng.random()) / n
         a = rng.uniform(0, 2 * math.pi); r = rad(z) * rng.uniform(0.55, 0.95)
@@ -303,13 +309,15 @@ def main():
         log(k, 'alpha coverage %.2f' % cov, 'mean luminance %.3f' % L)
         assert 0.3 <= cov <= 0.8, (k, 'coverage', cov)
         assert L > 0.045, (k, 'too dark', L)
-        mats[k] = TK.material(k, tex, alpha=True, rough=0.62)
+        mats[k] = TK.material(k, tex, alpha=True, rough=0.88)
     for k, fn in (('EucBark', euc_bark), ('PineBark', pine_bark), ('OliveBark', lambda: pine_bark('#6b675e', '#8a857a', '#34312b'))):
         col, nrm = fn()
         mats[k] = TK.material(k, col, rough=0.85, nrm=nrm)
     obs = []
     for nm, fn, bark, leaf in SPECIES:
         for d in (True, False):
+            global HI
+            HI = d
             T, H = fn(nm + ('' if d else 'L'), d)
             ob = T.finish([mats[bark], mats[leaf]], H)
             zs = [v.co.z for v in ob.data.vertices]
@@ -317,7 +325,7 @@ def main():
             log(ob.name, 'faces', len(ob.data.polygons), 'height %.2f' % top, 'dims', tuple(round(x, 2) for x in ob.dimensions))
             assert bot > -0.4, (ob.name, 'below the ground', bot)
             assert abs(top - H) / H < (0.08 if d else 0.12), (ob.name, 'height', top, H)
-            assert len(ob.data.polygons) <= (1500 if d else 420), (ob.name, 'faces', len(ob.data.polygons))
+            assert len(ob.data.polygons) <= (3000 if d else 420), (ob.name, 'faces', len(ob.data.polygons))
             ob['height'] = round(top, 2)
             obs.append(ob)
     bpy.ops.object.select_all(action='DESELECT')
