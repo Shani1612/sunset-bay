@@ -266,6 +266,60 @@ the far land (`RIVER`: points every 20 m).
   - There is plain grass along the river and the highway.
   - The highway's pavement and its lines carry on out to it (its alignment now runs 13.2 km).
 
+### Highway 6 and its two bridges (`bridges2.glb`)
+
+A second highway crosses the country's north, about 8.2 km long (`H6`). It comes in from the far land in the east,
+with a few long, gentle swings out there. It passes over Highway 2 and over the river, then turns toward the coast
+round a curve (300 m radius at its tightest) and runs along it out into the far land again.
+
+- **Its road:**
+  - two lanes each way, 3.6 m wide;
+  - a 1.2 m inner shoulder by a concrete median barrier, and a 3 m outer shoulder;
+  - a yellow inner edge line, white dashes, and a white outer edge line;
+  - guard rails where the ground falls away, in the curve and on the bridges' approaches;
+  - lights on the median only near the bridges (it is a country road);
+  - green signs to two made-up towns at its ends.
+- **Its alignment** has the same arrays as Highway 2's (`alAt`, `alPt`, `alSV`). It turns too much to look its
+  points up by z, so (x, z) → (s, v) uses a 40 m grid of its 10 m pieces instead.
+  - Its profile follows the land, smoothed over 240 m.
+  - It rises on eased vertical curves to cross Highway 2, and stays level 15.4 m over the river.
+  - It banks up to 4% into the curve.
+  - Highway 2's own line, its traffic and its plazas are untouched.
+- **The ground** treats it the way it treats Highway 2:
+  - cuttings and embankments with 1 in 2.2 slopes;
+  - under the bridges, only cones of fill before the abutments, with the ground kept clear under the decks;
+  - fields, farmsteads, trees and power poles stay off it (the wires span it);
+  - the far land carries it on.
+- **Two farm roads cross it at grade:** the north–south road at x = 1350 (east of Highway 2) and the east–west road
+  on the coast stretch. Each crossing has a gap in the median barrier, stop lines and red stop signs (עצור) on the
+  farm road, and the gravel eased to the pavement's height. Elsewhere the farm roads it cuts end before it.
+- **Bridge A over Highway 2** (`TiedArch`, `blender/make_bridge2.py`, original design):
+  - a white steel network tied arch, 124 m between bearings;
+  - two box ribs rising 24 m and leaning 9° toward each other, joined over the road by struts and K-braces;
+  - inclined hangers that cross each other in a net;
+  - tie girders along the deck's edges, steel floor beams under a concrete slab, and a steel railing;
+  - a pale LED line along each rib;
+  - abutments with wing walls at its ends (`ArchAbut`).
+
+  Its deck sits 9.3 m over Highway 2's highest pavement under it, which leaves 6.3 m clear under the ties.
+  Highway 2's median lights are left out under it.
+- **Bridge B over the river** (`ArchSpan`, `ArchPier`, `DeckAbut`): a concrete open-spandrel deck arch, three spans
+  of 84 m with the middle one over the river.
+  - Each span has twin arch ribs springing 14.5 m under the deck, spandrel columns every 7 m with cap beams, the deck
+    slab with cornices, a stone balustrade of turned balusters, and lamp posts every 21 m.
+  - Stone-faced piers with cutwaters stand from the springing down to the bed; the game scales them to the ground.
+  - At its ends the arch ribs run into the banks, and stone abutments with wing walls hold the fill.
+- **Its traffic:** 42 cars and 18 trucks (16 and 8 on a phone). They keep to their lanes (the faster cars inside, the
+  trucks outside), follow the one ahead, brake for you, and come round again past the ends out of sight.
+  - The trucks are Highway 2's rigs, tankers, box trucks and coaches.
+  - Either highway's traffic ignores what is on the other one, over it or under it.
+  - Cars only collide with what is at their own height, so you can drive over Highway 2's traffic on the bridge.
+- **Collisions:** the median barrier, the rails and the bridges' parapets are solid at their own height, as are the
+  abutments' faces and the piers under the decks.
+- **More country to explore:** the farmland west of Highway 2, between the city's ends and the north and south edges
+  (the river's west bank, the west farm roads, the coast stretch), used to be closed off behind an invisible wall left
+  from the first city. That wall now stops at the city's skyline (705 m past its ends).
+
 - **Speed bumps:** yellow and black, on a few of the quieter streets.
   - Cars slow to a crawl over them.
   - The suspension rides over their 5.5 cm.

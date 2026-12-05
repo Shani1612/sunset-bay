@@ -396,6 +396,74 @@ const HWBR=(()=>{let a=null,b=null;
     for(let i=0;i<A.N;i++){const s=A.S0+i;if(s<a-80||s>b+80)continue;const t=clamp((s-a)/(b-a),0,1),w=sstep(a-80,a,s)*(1-sstep(b,b+80,s));
       A.YP[i]=lerp(A.YP[i],lerp(ya,yb,t)+12*t*(1-t),w);}}
   return {s0:a,s1:b,sc:c,py:[c-120,c+120]};})();               // (s0..s1 the deck; sc over the river; the pylons at py)
+// ---- Highway 6: a second highway, two lanes each way (3.6 m; a 1.2 m inner shoulder by the median barrier, 3 m
+// outside), across the country's north: in from the far land in the east (a few long, gentle swings out there), over
+// Highway 2 on a white steel network tied arch (bridge A, 124 m), over the river on a three-span concrete deck arch
+// (bridge B, 3 x 84 m), then round a curve (radius 300 m at its tightest) and on along the coast toward +z, out into
+// the far land again. Its own alignment (H6): the same arrays as HWA (1 m samples), and for (x, z) -> (s, v) a 40 m
+// grid of its 10 m segments (it isn't monotonic in either axis). v as on HWA: to the right of a car going toward +s;
+// its lanes at v = -+3.4 (inner), -+7.0 (outer); the +s carriageway (westbound) at v < 0. The profile: the land's,
+// smoothed over 240 m, lifted to clear Highway 2 by 6.3 m under the arch's ties and held level 15.4 m over the river;
+// banked into the curve. Two farm roads cross it at grade (H6.cross): gaps in the median, stop signs on the farm road.
+const H6_HALF=12.4,H6_DECK=13.6;
+function alAt(A,s){let f=s-A.S0;f=clamp(f,0,A.N-1.0001);const i=Math.floor(f),t=f-i;
+  const a=A.T[i]+(A.T[i+1]-A.T[i])*t;
+  return {x:A.X[i]+(A.X[i+1]-A.X[i])*t,z:A.Z[i]+(A.Z[i+1]-A.Z[i])*t,tx:Math.sin(a),tz:Math.cos(a),y:A.YP[i]+(A.YP[i+1]-A.YP[i])*t,bk:A.BK[i]+(A.BK[i+1]-A.BK[i])*t};}
+function alPt(A,s,v){const P=alAt(A,s);return {x:P.x+P.tz*v,z:P.z-P.tx*v,y:P.y+P.bk*v,tx:P.tx,tz:P.tz};}
+const alRoadY=(A,s,v)=>{const P=alAt(A,s);return P.y+P.bk*v;};
+function alSV(A,x,z){const l=A.G.get(Math.floor(x/40)+'|'+Math.floor(z/40));if(!l)return null;
+  let best=1e18,s=0;const X=A.X,Z=A.Z;
+  for(const i of l){const ax=X[i],az=Z[i],ex=X[i+10]-ax,ez=Z[i+10]-az,t=clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez),0,1),dx=x-ax-ex*t,dz=z-az-ez*t,d=dx*dx+dz*dz;
+    if(d<best){best=d;s=A.S0+i+10*t;}}
+  let P;for(let it=0;it<2;it++){P=alAt(A,s);s+=(x-P.x)*P.tx+(z-P.z)*P.tz;}
+  if(s<=A.S0||s>=A.S0+A.N-1)return null;P=alAt(A,s);return {s,v:(x-P.x)*P.tz-(z-P.z)*P.tx};}
+const H6=(()=>{
+  const XE=HX1+3700,ZS=2160,XW=-200,ZEND=6000,LT=720,NM=12000;
+  const th=(s,sT)=>-Math.PI/2+0.07*sstep(400,800,s)-0.14*sstep(1300,1700,s)+0.07*sstep(2100,2500,s)+Math.PI/2*sstep(sT,sT+LT,s);
+  const run=sT=>{const X=new Float64Array(NM),Z=new Float64Array(NM);for(let i=1;i<NM;i++){const t=th(i-0.5,sT);X[i]=X[i-1]+Math.sin(t);Z[i]=Z[i-1]+Math.cos(t);}return {X,Z};};
+  // (where the curve starts: so the coast leg lies at x = XW)
+  let sT=XE-XW-450;for(let k=0;k<4;k++){const r=run(sT);sT+=XE+r.X[Math.floor(sT+LT+10)]-XW;}
+  const r=run(sT),z0=ZS-r.Z[Math.floor(sT-300)];
+  let N=NM;for(let i=0;i<NM;i++)if(z0+r.Z[i]>ZEND){N=i;break;}
+  N=Math.floor((N-1)/10)*10+1;
+  const X=new Float64Array(N),Z=new Float64Array(N),T=new Float64Array(N),YP=new Float64Array(N),BK=new Float64Array(N);
+  for(let i=0;i<N;i++){X[i]=XE+r.X[i];Z[i]=z0+r.Z[i];T[i]=th(i,sT);BK[i]=clamp(-(th(i+2,sT)-th(i-2,sT))/4*26,-0.04,0.04);}
+  // the profile: the land smoothed (two passes of a 120 m box)
+  const raw=new Float64Array(N);for(let i=0;i<N;i++)raw[i]=terrNatural(X[i],Z[i]);
+  const box=(a,R)=>{const o=new Float64Array(N),c=new Float64Array(N+1);for(let i=0;i<N;i++)c[i+1]=c[i]+a[i];
+    for(let i=0;i<N;i++){const lo=Math.max(0,i-R),hi=Math.min(N-1,i+R);o[i]=(c[hi+1]-c[lo])/(hi-lo+1);}return o;};
+  const sm=box(box(raw,60),60);for(let i=0;i<N;i++)YP[i]=sm[i];
+  // bridge A: where it crosses Highway 2; its deck 9.3 m over Highway 2's highest pavement under it
+  let sC=0,sHW=0;for(let i=1;i<N;i++){const a=hwSV(X[i-1],Z[i-1]),b=hwSV(X[i],Z[i]);if(a&&b&&a.v*b.v<=0&&Math.abs(a.v)<5){sC=i;sHW=b.s;break;}}
+  let yH=-99;for(let i=sC-40;i<=sC+40;i++)for(const v of [-H6_DECK,0,H6_DECK]){const x=X[i]+Math.cos(T[i])*v,z=Z[i]-Math.sin(T[i])*v,L=hwSV(x,z);
+    if(L&&Math.abs(L.v)<HW_HALF+0.5)yH=Math.max(yH,hwRoadY(L.s,clamp(L.v,-HW_HALF,HW_HALF)));}
+  const deckA=yH+9.3;
+  // bridge B: its middle span over the river (where the alignment comes nearest the river's line), the deck level
+  let sR=0,rd=1e9;for(let i=sC+100;i<Math.min(N,sC+900);i++){const d=riverD(X[i],Z[i]);if(d<rd){rd=d;sR=i;}}
+  const Yr=RIVER.WL+15.4;
+  const hold=(c,h,e,y)=>{for(let i=0;i<N;i++){const w=1-sstep(h,h+e,Math.abs(i-c));if(w>0)YP[i]=lerp(YP[i],y,w);}};
+  hold(sC,92,270,deckA);hold(sR,146,260,Yr);
+  // (no bank on the bridges or at the crossings)
+  // the at-grade crossings: the north-south farm road east of Highway 2 (x = 1350) and the east-west one on the
+  // coast leg (z = 2761.5): their places along the line
+  const cross=[];
+  for(let i=1;i<N;i++){if((X[i-1]-1350)*(X[i]-1350)<=0&&Math.abs(Z[i]-ZS)<200)cross.push({s:i,x:1350,z:Z[i],ax:'z',X:1350});
+    if((Z[i-1]-2761.5)*(Z[i]-2761.5)<=0&&X[i]<0)cross.push({s:i,x:X[i],z:2761.5,ax:'x',X:2761.5});}
+  for(const c of cross)hold(c.s,40,160,YP[c.s]);
+  for(const c of cross)c.y=YP[c.s];
+  // the segments' grid (each 10 m segment in every 40 m cell within 160 m of it)
+  const G=new Map(),RR=160;
+  for(let i=0;i+10<N;i+=10){const x0=Math.min(X[i],X[i+10])-RR,x1=Math.max(X[i],X[i+10])+RR,zz0=Math.min(Z[i],Z[i+10])-RR,zz1=Math.max(Z[i],Z[i+10])+RR;
+    for(let cx=Math.floor(x0/40);cx<=Math.floor(x1/40);cx++)for(let cz=Math.floor(zz0/40);cz<=Math.floor(zz1/40);cz++){const k=cx+'|'+cz;if(!G.has(k))G.set(k,[]);G.get(k).push(i);}}
+  return {S0:0,N,X,Z,T,YP,BK,G,sC,sHW,deckA,sR,Yr,sT,LT,cross,
+    spanA:[sC-62,sC+62],spanB:[sR-126,sR+126]};
+})();
+// on one of its bridges' spans (s0..s1 between the abutments)?
+const h6Span=s=>(s>H6.spanA[0]&&s<H6.spanA[1])||(s>H6.spanB[0]&&s<H6.spanB[1]);
+// how far s is inside a span (0 off them)
+const h6In=s=>{for(const [a,b] of [H6.spanA,H6.spanB])if(s>a&&s<b)return Math.min(s-a,b-s);return 0;};
+// near one of its at-grade crossings (for the farm road through it)
+const h6Cross=(x,z)=>H6.cross.some(c=>Math.hypot(c.x-x,c.z-z)<64);
 // ---- the farm country (FARM): gravel section roads on a 400 m grid (where the land allows: not over the highway's
 // ground, the river's valley, the city, the interchange, the plazas, the shore), fields of 200 m squares between
 // them (corn, soybeans, wheat, plowed ground, pasture, hay; each its rows one way or the other), farmsteads by the
@@ -403,8 +471,10 @@ const HWBR=(()=>{let a=null,b=null;
 const FARM=(()=>{
   const GX=-250,GZ=CZ-3200,F={GX,GZ,roads:[],G:new Map(),steads:[]};
   const hwyNear=(x,z,m)=>{const L=hwSV(x,z);if(!L)return false;if(Math.abs(L.v)<m)return true;const Q=plazaAt(L.s,L.v);return !!(Q&&Q.w<160&&Math.abs(Q.a)<350);};
-  F.out=(x,z,m)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
-    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58);
+  const h6Near=(x,z,m)=>{const L=alSV(H6,x,z);return !!(L&&Math.abs(L.v)<m);};
+  // (cross: for a road's own line, which goes on through Highway 6 at its two crossings)
+  F.out=(x,z,m,cross)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
+    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52));
   F.hwyNear=hwyNear;
   function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
   // (the roads: each line's runs of open land, 150 m or more; their profile every 5 m)
@@ -412,11 +482,14 @@ const FARM=(()=>{
     const end=()=>{if(run&&run.b-run.a>=150){const n=Math.round((run.b-run.a)/5)+1,raw=new Float32Array(n),pr=new Float32Array(n);
         for(let i=0;i<n;i++){const t=run.a+i*5;raw[i]=ax==='z'?terrNatural(X,t):terrNatural(t,X);}
         for(let i=0;i<n;i++){let m=0,w=0;for(let k=-6;k<=6;k++){const j=clamp(i+k,0,n-1),q=1-Math.abs(k)/7;m+=raw[j]*q;w+=q;}pr[i]=m/w;}
+        // (through Highway 6 at grade: eased to its pavement's height over 90 m either side)
+        for(const c of H6.cross)if(c.ax===ax&&c.X===X){const ct=ax==='z'?c.z:c.x;
+          for(let i=0;i<n;i++){const w=1-sstep(14,90,Math.abs(run.a+i*5-ct));if(w>0)pr[i]=lerp(pr[i],c.y-0.08,w);}}
         const R={ax,X,a:run.a,b:run.b,pr};F.roads.push(R);
         const lo=Math.floor((R.a-14)/40),hi=Math.floor((R.b+14)/40),c=Math.floor(X/40);
         for(let k=lo;k<=hi;k++)for(let e=c-1;e<=c+1;e++){const key=ax==='z'?e+'|'+k:k+'|'+e;if(!F.G.has(key))F.G.set(key,[]);F.G.get(key).push(R);}}
       run=null;};
-    for(let t=a0;t<=a1;t+=5){const bad=ax==='z'?F.out(X,t,true):F.out(t,X,true);
+    for(let t=a0;t<=a1;t+=5){const bad=ax==='z'?F.out(X,t,true,true):F.out(t,X,true,true);
       if(bad)end();else if(!run)run={a:t,b:t};else run.b=t;}
     end();};
   for(let X=GX;X<=HX1+880;X+=400)line('z',X,-HZ+80,HZ-80);           // (north-south: x = X)
@@ -451,6 +524,12 @@ function terrRaw(x,z){
   for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
     if(Math.abs(al)<75&&ac>-2&&ac<115){S.Y=S.Y===undefined?terrNatural(S.x+S.nx*50,S.z+S.nz*50):S.Y;
       const k=(1-sstep(55,75,Math.abs(al)))*(sstep(-2,12,ac))*(1-sstep(95,115,ac));h=lerp(h,S.Y,k);}}
+  // (Highway 6: the same cuttings and embankments; under its bridges, only the cones of fill before the abutments
+  // (falling 1 in 1.5 from 1.2 m under the deck), and the ground kept 2.5 m under the deck)
+  {const L6=alSV(H6,x,z);
+    if(L6&&Math.abs(L6.v)<90){const r=alRoadY(H6,L6.s,clamp(L6.v,-H6_HALF,H6_HALF))-0.16,av=Math.abs(L6.v),din=h6In(L6.s);
+      if(din<=0){const w=1-sstep(H6_HALF+3,H6_HALF+3+Math.max(5,Math.abs(h-r)*2.2),av);h=lerp(h,r,w);}
+      else{const e=Math.max(0,av-(H6_HALF+3));h=Math.max(h,r-1.04-Math.hypot(e,din)/1.5);if(av<H6_DECK+1.5)h=Math.min(h,r-2.34);}}}
   const L=hwSV(x,z);
   if(L&&Math.abs(L.v)<90&&!(L.s>HWBR.s0+1&&L.s<HWBR.s1-1)){
     const r=hwRoadY(L.s,clamp(L.v,-HW_HALF,HW_HALF))-0.16,av=Math.abs(L.v),w=1-sstep(HW_HALF+3,HW_HALF+3+Math.max(5,Math.abs(h-r)*2.2),av);
@@ -479,6 +558,9 @@ function riverAt(s){const R=RIVER.pts;const f=clamp(s/20,0,R.length-1.001),i=Mat
   return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),tx:lerp(a.tx,b.tx,t),tz:lerp(a.tz,b.tz,t),hw:lerp(a.hw,b.hw,t)};}
 // the ground out of the city: the highway's pavement (on the big bridge only for what is already up there), or the country
 function countryY(x,z,hint){
+  // (Highway 6 first: its bridge over Highway 2 is for what is already up on it)
+  {const L6=alSV(H6,x,z);if(L6){const sp=h6Span(L6.s),av=Math.abs(L6.v);
+    if(av<(sp?H6_DECK:H6_HALF+0.3)){const r=alRoadY(H6,L6.s,clamp(L6.v,-H6_HALF,H6_HALF));if(!sp||(hint!==undefined&&hint>r-1.3))return r;}}}
   const L=hwSV(x,z);
   if(L&&Math.abs(L.v)<HW_HALF+0.3){const r=hwRoadY(L.s,clamp(L.v,-HW_HALF,HW_HALF));
     if(!(L.s>HWBR.s0&&L.s<HWBR.s1)||(hint!==undefined&&hint>r-1.3))return r;}
@@ -506,7 +588,9 @@ for(const b of BLOCKS){
   if(!b.towers)continue;                                  // (the buildings' own footprints: placeBuilding)
   for(const ox of [4,52]){const t={x0:b.x0+ox,x1:b.x0+ox+40,z0:b.z0+6,z1:b.z0+46};TOWER_SPOTS.push(t);SOLIDS.push(t);}
 }
-SOLIDS.push({x0:MINX,x1:MAXX+24,z0:-6000,z1:MINZ},{x0:MINX,x1:MAXX+24,z0:MAXZ,z1:6000},
+// (the city's ends: the skyline's towers on their paving, out to 705 m; the farmland beyond, west of the highway and
+// either side of the river, open)
+SOLIDS.push({x0:MINX,x1:MAXX+24,z0:MINZ-705,z1:MINZ},{x0:MINX,x1:MAXX+24,z0:MAXZ,z1:MAXZ+705},
             {x0:MINX,x1:HX1+1400,z0:-6000,z1:-HZ+60},{x0:MINX,x1:HX1+1400,z0:HZ-60,z1:6000},{x0:HX1+840,x1:HX1+1400,z0:-6000,z1:6000},
             {x0:-5000,x1:SHORE-4,z0:-5000,z1:5000,open:true},{x0:-5000,x1:MINX,z0:-5000,z1:BEACH_Z0,open:true},{x0:-5000,x1:MINX,z0:BEACH_Z1,z1:5000,open:true});
 // the highway's: (thin: the camera passes over them; yMin/yMax: only for what is above/below that height)
@@ -828,13 +912,15 @@ gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
 // the highway's things (blender/make_roads.py): barriers, rails, lights, the bridge, sign gantries, a filling station
-let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null;
+let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null;
 gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',e);ROADSG=false;});
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridge',e);BRIDGEG=false;});
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
+// Highway 6's two bridges (blender/make_bridge2.py)
+gltfL.load('assets/bridges2.glb',g=>{BRIDGE2G=g;},undefined,e=>{console.warn('bridges2',e);BRIDGE2G=false;});
 // the walk-in shops' fixtures (blender/make_shopkit.py), and the atlas of the goods' packaging, the price labels,
 // posters and the fixtures' surfaces (blender/shop_labels.js); without them the shops stay behind their glass
 let KITG=null,LABELS=null;
@@ -863,7 +949,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -3303,6 +3389,7 @@ float rN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.0-2.0*f);return mix(mix(rH(i),rH
   const RG=newG(),YG=newG(),quad=(G,pts,uv)=>{const k=G.p.length/3;for(let q=0;q<4;q++){G.p.push(pts[q][0],pts[q][1],pts[q][2]);G.n.push(0,1,0);G.u.push(uv[q][0],uv[q][1]);}G.i.push(k,k+1,k+2,k,k+2,k+3);};
   for(const F of FARM.roads){let prev=null;
     for(let i=0;i<F.pr.length;i++){const t=F.a+i*5,y=F.pr[i]+0.08,k=RG.p.length/3;
+      {const L6=alSV(H6,F.ax==='z'?F.X:t,F.ax==='z'?t:F.X);if(L6&&Math.abs(L6.v)<H6_HALF+0.2){prev=null;continue;}}
       if(F.ax==='z')RG.p.push(F.X-3.7,y,t,F.X+3.7,y,t);else RG.p.push(t,y,F.X-3.7,t,y,F.X+3.7);
       RG.n.push(0,1,0,0,1,0);RG.u.push(-3.7,t,3.7,t);if(prev!==null)RG.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
   for(const S of FARM.steads){
@@ -3324,7 +3411,7 @@ function buildFarLand(gm){
   const vid=(i,j)=>{const q=j*xs.length+i;if(idx[q]>=0)return idx[q];const x=xs[i],z=zs[j];
     const inC=x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1,h=inC?terrH(x,z)-0.7:terrRaw(x,z);
     P.push(x,h,z);N.push(0,1,0);U.push(x/4,z/4);
-    const L=hwSV(x,z),Q=riverQ(x,z);K.push((Q&&Q.e<Q.beach+44)||(L&&Math.abs(L.v)<58)||x<PROM1+70?1:0);
+    const L=hwSV(x,z),Q=riverQ(x,z),L6=alSV(H6,x,z);K.push((Q&&Q.e<Q.beach+44)||(L&&Math.abs(L.v)<58)||(L6&&Math.abs(L6.v)<52)||x<PROM1+70?1:0);
     return idx[q]=P.length/3-1;};
   for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){if(inside(xs[i],zs[j])&&inside(xs[i+1],zs[j+1]))continue;
     const a=vid(i,j),b=vid(i+1,j),c=vid(i,j+1),d=vid(i+1,j+1);ID.push(a,c,b,b,c,d);}
@@ -3384,6 +3471,7 @@ function buildGrass(FD,RB){
       if((x<MAXX+20&&Math.abs(z)<MAXZ+700)||(x<PROM1&&Math.abs(z)<BEACH_Z1+300)||x<PROM1+20)dens=0;
       else{const F=farmRoad(x,z);if(F&&F.d<3.9)dens=0;
         const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+4.5)dens=0;
+        {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+4.5&&(!h6Span(L6.s)||T.H[k]>alRoadY(H6,L6.s,0)-4.5))dens=0;}
         if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q&&(plazaPaved(Q.a,Q.w)||(Q.w>-1.5&&Q.w<115&&Math.abs(Q.a)<115)))dens=0;}
         if(dens)for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
@@ -3480,6 +3568,7 @@ function buildRiverside(){
   const put=(n,x,y,z,fx,fz,k)=>{const m=modM(x,y,z,fz,-fx);if(k&&k!==1)m.multiply(new THREE.Matrix4().makeScale(k,k,k));(I[n]||(I[n]=[])).push({m});};
   const spots=[];                                      // (the bridge's and the docks' places: kept clear of trees)
   const clear=(x,z,m)=>{if(x<PROM1+70)return false;const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+10)return false;
+    {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m+14)return false;}
     if(inC(x,z)){const F=farmRoad(x,z);if(F&&F.d<m+4)return false;}
     if(FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<110))return false;
     return !spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]);};
@@ -3487,7 +3576,7 @@ function buildRiverside(){
   // (1) the footbridge: where both its ends (58 m out from the middle) stand within 0.9 m of each other, the deck
   // over the ground between, on the floodplain over the water by 4.5 m or more, in the country, away from the highway and the roads
   {let best=null;
-    for(let i=4;i<R.length-4;i+=2){const P=R[i];if(!inC(P.x,P.z)||P.x<PROM1+200)continue;const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<260)continue;
+    for(let i=4;i<R.length-4;i+=2){const P=R[i];if(!inC(P.x,P.z)||P.x<PROM1+200)continue;const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<260)continue;{const L6=alSV(H6,P.x,P.z);if(L6&&Math.abs(L6.v)<150)continue;}
       const nx=P.tz,nz=-P.tx,ya=gy(P.x+nx*58,P.z+nz*58),yb=gy(P.x-nx*58,P.z-nz*58);
       let mx=-99;for(let v=-56;v<=56;v+=2)mx=Math.max(mx,gy(P.x+nx*v,P.z+nz*v));
       const y=Math.max(ya,yb,mx)+0.35;if(Math.abs(ya-yb)>0.9||y-Math.min(ya,yb)>1.2||y<WL+4.5||P.hw>40)continue;
@@ -3609,6 +3698,7 @@ function buildFarms(){
   for(const R of FARM.roads){if(R.ax!=='z')continue;let prev=null;
     for(let t=R.a+20;t<=R.b-20;t+=45){const x=R.X+8.5,z=t;
       if(FARM.steads.some(S=>Math.abs(S.x-R.X)<1&&Math.abs(S.z-z)<6)||riverD(x,z)<80){prev=null;continue;}
+      {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+6)continue;}     // (none on Highway 6: the wires span it)
       const y=terrH(x,z);put('PowerPole',x,y,z,0,1);addPost(x,z,0.2);
       const tips=[[x-1.0,y+9.72,z],[x,y+10.6,z],[x+1.0,y+9.72,z]];
       if(prev)for(let k=0;k<3;k++)wire(prev[k],tips[k],0.9);
@@ -3645,8 +3735,12 @@ const HW_SIGNS=[
   {he:'כביש 2',en:'Highway 2',arrow:'up',sub:'חיפה · תל אביב',subEn:'Haifa · Tel Aviv'},
   {he:'ירושלים',en:'Jerusalem',arrow:'up',route:'1'},
   {he:'שירותי דרך',en:'Services',top:'דלק · מרכול  ·  1 ק״מ',topEn:'FUEL · FOOD  1 km',bg:'#1d4f9c'},
-  {he:'שירותי דרך',en:'Services',top:'דלק · מרכול',topEn:'FUEL · FOOD',arrow:'exit',bg:'#1d4f9c'}];
-const SIGN_ROWS=5;
+  {he:'שירותי דרך',en:'Services',top:'דלק · מרכול',topEn:'FUEL · FOOD',arrow:'exit',bg:'#1d4f9c'},
+  // (Highway 6's: the towns at its ends are made up)
+  {he:'מעלה הנחל',en:'Nahal Heights',arrow:'up',route:'6'},{he:'חוף הצדפים',en:'Shell Coast',arrow:'up',route:'6'},
+  {he:'כביש 6',en:'Highway 6',arrow:'up',sub:'מזרח · מעלה הנחל',subEn:'East · Nahal Heights'},
+  {he:'כביש 6',en:'Highway 6',arrow:'up',sub:'מערב · חוף הצדפים',subEn:'West · Shell Coast'}];
+const SIGN_ROWS=7;
 function signAtlasHW(){
   const W=512,H=288,cv=document.createElement('canvas');cv.width=W*2;cv.height=H*SIGN_ROWS;const x=cv.getContext('2d');
   const arrow=(cx,cy,s,ang)=>{x.save();x.translate(cx,cy);x.rotate(ang);x.fillStyle='#fff';x.beginPath();
@@ -3787,9 +3881,91 @@ function pzShop(P){
   U.frame=new THREE.Matrix4().makeBasis(new THREE.Vector3(ux,0,uz),_up,new THREE.Vector3(nx,0,nz)).setPosition(ax,0,az);
   const key=sgKey(U.cx,U.cz);if(!SHOP_GRID.has(key))SHOP_GRID.set(key,[]);SHOP_GRID.get(key).push(U);SHOP_UNITS.push(U);P.shop=U;
 }
+// ---- Highway 6's things: its pavement and lines, the median barrier, guard rails, lights near its bridges, the two
+// bridges (blender/make_bridge2.py: the tied arch over Highway 2, the deck arch over the river), its green signs, the
+// at-grade crossings' stop lines and stop signs; and their solids
+function alRibbon(A,G,v0,v1,s0,s1,dy,T,step){
+  const n=Math.max(1,Math.ceil((s1-s0)/step));let prev=null;
+  for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n,P=alPt(A,s,v0),Q=alPt(A,s,v1),k=G.p.length/3;
+    G.p.push(P.x,P.y+dy,P.z,Q.x,Q.y+dy,Q.z);G.n.push(0,1,0,0,1,0);G.u.push(v0/T,s/T,v1/T,s/T);
+    if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
+function alSkirt(A,G,v,s0,s1,dy,depth,T){
+  const n=Math.max(1,Math.ceil((s1-s0)/4)),sd=Math.sign(v);let prev=null;
+  for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n,P=alPt(A,s,v),k=G.p.length/3,nx=P.tz*sd,nz=-P.tx*sd;
+    G.p.push(P.x,P.y+dy,P.z,P.x+nx*0.05,P.y+dy-depth,P.z+nz*0.05);G.n.push(nx,0,nz,nx,0,nz);G.u.push(s/T,0,s/T,depth/T);
+    if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
+function stopSignTex(){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
+  const oct=(r,c)=>{x.fillStyle=c;x.beginPath();for(let k=0;k<8;k++){const a=Math.PI/8+k*Math.PI/4;x.lineTo(128+r*Math.cos(a),128+r*Math.sin(a));}x.closePath();x.fill();};
+  oct(127,'#f2f2ee');oct(116,'#c8201c');x.fillStyle='#f6f6f2';x.textAlign='center';x.textBaseline='middle';x.font='900 66px Heebo, Arial';x.fillText('עצור',128,116);
+  x.font='800 34px Arial';x.fillText('STOP',128,170);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;return t;}
+function buildH6(I,S,Bk){
+  const A=H6,s0=A.S0+2,s1=A.S0+A.N-3,spans=[A.spanA,A.spanB],X=A.cross.map(c=>c.s);
+  const nearX=(s,m)=>X.some(g=>Math.abs(s-g)<m),sl=s=>(alAt(A,s+1).y-alAt(A,s-1).y)/2;
+  const along=(s,v,dy,back,hs)=>{const P=alPt(A,s,v),u=back?-1:1;return modM(P.x,P.y+dy,P.z,u*P.tx,u*P.tz,u*sl(s),hs);};
+  // (runs of s from a to b, less the stretches cut out by cut(s))
+  const runs=(a,b,cut,step,fn)=>{let st=null;for(let s=a;s<=b;s+=step){const c=cut(s);if(c&&st!==null){fn(st,s);st=null;}else if(!c&&st===null)st=s;}if(st!==null)fn(st,b);};
+  // ---- the asphalt, its skirts (not on the bridges)
+  const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
+  const G=newG();alRibbon(A,G,-H6_HALF,H6_HALF,s0,s1,0.01,6,4);
+  for(const sd of [-1,1])runs(s0,s1,h6Span,4,(a,b)=>alSkirt(A,G,sd*H6_HALF,a,b,0.01,0.7,6));
+  meshOf(G,am);
+  // ---- the lines: the yellow inner edges, white dashes between the lanes, the white outer edges (broken over the crossings)
+  const Wh=newG(),Ye=newG(),y=0.03;
+  for(const sd of [-1,1]){
+    runs(s0,s1,s=>nearX(s,9),2,(a,b)=>{alRibbon(A,Ye,sd*1.4,sd*1.55,a,b,y,1,4);alRibbon(A,Wh,sd*8.8,sd*8.95,a,b,y,1,4);});
+    for(let s=s0;s<s1-3;s+=12)if(!nearX(s,12))alRibbon(A,Wh,sd*5.125,sd*5.275,s,s+3,y,1,3);}
+  // the farm roads' stop lines before it, and stop signs (on their right, facing the traffic coming up to it)
+  const SP=[];
+  for(const c of A.cross){const P=alAt(A,c.s),dx=c.ax==='z'?0:1,dz=c.ax==='z'?1:0;
+    for(const k of [-1,1]){const d={x:dx*k,z:dz*k},o=H6_HALF+3.2,cx=c.x-d.x*o,cz=c.z-d.z*o,rx=d.z,rz=-d.x;   // (d: toward the highway)
+      const yy=c.y+0.02,a={x:cx,z:cz},b={x:cx+rx*3.5,z:cz+rz*3.5},w={x:d.x*0.25,z:d.z*0.25};
+      const kk=Wh.p.length/3;for(const q of [[a.x-w.x,a.z-w.z],[b.x-w.x,b.z-w.z],[b.x+w.x,b.z+w.z],[a.x+w.x,a.z+w.z]]){Wh.p.push(q[0],yy,q[1]);Wh.n.push(0,1,0);Wh.u.push(0,0);}
+      Wh.i.push(kk,kk+1,kk+2,kk,kk+2,kk+3);
+      SP.push({x:cx+rx*4.8-d.x*0.6,z:cz+rz*4.8-d.z*0.6,fx:-d.x,fz:-d.z});}}
+  meshOf(Wh,new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  meshOf(Ye,new THREE.MeshStandardMaterial({color:lc('#e0ad3a'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}));
+  {const pm=new THREE.MeshStandardMaterial({color:lc('#9aa0a4'),roughness:0.4,metalness:0.7}),fm=new THREE.MeshStandardMaterial({map:stopSignTex(),roughness:0.45}),
+      bm=new THREE.MeshStandardMaterial({color:lc('#8d9396'),roughness:0.5,metalness:0.6}),og=new THREE.CircleGeometry(0.42,8);og.rotateZ(Math.PI/8);
+    for(const q of SP){const gy=terrH(q.x,q.z),post=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.035,2.5,8),pm);post.position.set(q.x,gy+1.25,q.z);post.castShadow=true;scene.add(post);
+      const a=Math.atan2(q.fx,q.fz),f=new THREE.Mesh(og,fm);f.position.set(q.x+q.fx*0.05,gy+2.25,q.z+q.fz*0.05);f.rotation.y=a;f.castShadow=true;scene.add(f);
+      const b=new THREE.Mesh(og,bm);b.position.set(q.x+q.fx*0.03,gy+2.25,q.z+q.fz*0.03);b.rotation.y=a+Math.PI;scene.add(b);addPost(q.x,q.z,0.1);}}
+  // ---- the median barrier (a gap at each crossing); the guard rails where the ground falls away, in the curve, on the
+  // bridges' approaches; lights on the median near the bridges (not on them)
+  const edgeKind=(s,sd)=>{if(nearX(s,22)||h6Span(s))return null;if(spans.some(([a,b])=>s>a-170&&s<b+170))return 'GuardRail';
+    const P=alPt(A,s,sd*(H6_HALF+4)),drop=alRoadY(A,s,sd*H6_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(alAt(A,s).bk)>0.008)?'GuardRail':null;};
+  const inC=(x,z)=>x>CTRY.x0&&x<CTRY.x1&&z>CTRY.z0&&z<CTRY.z1;
+  for(let s=s0;s<s1;s+=4){if(nearX(s,8))continue;I.Barrier.push({m:along(s,0,0)});
+    const P=alAt(A,s);if(!inC(P.x,P.z))continue;                                 // (the rails only where one can drive)
+    for(const sd of [-1,1]){if(edgeKind(s,sd))I.GuardRail.push({m:along(s,sd*(H6_HALF+0.45),-0.03,sd<0)});}}
+  for(const [a,b] of spans)for(let s=a-330;s<b+330;s+=60)if(!h6Span(s)&&!nearX(s,30))I.HwLight.push({m:along(s,0,0.81)});
+  for(let s=s0;s<s1;s+=8){const a=alPt(A,s,0),b=alPt(A,s+8,0);if(!inC(a.x,a.z))continue;
+    if(!nearX(s+4,10))addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1.6,2.8);
+    for(const sd of [-1,1]){const k=h6Span(s+4)?'P':edgeKind(s+4,sd);if(!k)continue;const v=sd*(k==='P'?H6_DECK+0.3:H6_HALF+0.45);
+      const P=alPt(A,s,v),Q=alPt(A,s+8,v);addLine(P.x,P.z,Q.x,Q.z,0.3,(P.y+Q.y)/2,-1.6,2.8);}}
+  // ---- bridge A: the tied arch, its abutments
+  {const P=alAt(A,A.sC);I.TiedArch.push({m:modM(P.x,P.y,P.z,P.tx,P.tz)});}
+  // ---- bridge B: three arch spans, the piers between them (stone, from the arches' springing down to the ground or
+  // the river's bed), the abutments
+  for(const k of [-1,0,1]){const P=alAt(A,A.sR+k*84);I.ArchSpan.push({m:modM(P.x,A.Yr,P.z,P.tx,P.tz)});}
+  for(const k of [-1,1]){const ps=A.sR+k*42,P=alAt(A,ps),top=A.Yr-15.5;let g=1e9;
+    for(const v of [-12,-9.5,0,9.5,12]){const Q=alPt(A,ps,v);g=Math.min(g,terrH(Q.x,Q.z));}
+    if(top-g<0.3)continue;I.ArchPier.push({m:modM(P.x,top,P.z,P.tx,P.tz,0,top-g+1.5)});
+    const a=alPt(A,ps,-12.7),b=alPt(A,ps,12.7);addLine(a.x,a.z,b.x,b.z,2.1,top,-(top-g)-3,1.5);}
+  for(const [sp,M] of [[A.spanA,'ArchAbut'],[A.spanB,'DeckAbut']])for(const [ps,u] of [[sp[0],-1],[sp[1],1]]){const P=alAt(A,ps);
+    I[M].push({m:modM(P.x,P.y,P.z,u*P.tx,u*P.tz)});
+    const a=alPt(A,ps+u*0.6,-15.6),b=alPt(A,ps+u*0.6,15.6);addLine(a.x,a.z,b.x,b.z,0.6,P.y,-18,-0.5);}
+  // ---- its green signs: before each bridge, for the traffic either way, on posts by the outer shoulder
+  const sm=new THREE.MeshStandardMaterial({color:lc('#9aa0a4'),roughness:0.4,metalness:0.7});
+  for(const [ss,d,k] of [[A.sC-280,1,13],[A.sR-300,1,11],[A.sR+300,-1,10],[A.sC+300,-1,12]]){
+    const Q=alPt(A,ss,-d*(H6_HALF+5)),P=alAt(A,ss),gy=terrH(Q.x,Q.z),Ms=modM(Q.x,gy,Q.z,-d*P.tz,d*P.tx);boardInto(S,Bk,Ms,0,3.9,0.08,4.4,2.5,k);
+    for(const lx of [-1.6,1.6]){const q=new THREE.Vector3(lx,0,0).applyMatrix4(Ms),m=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,5.1,10),sm);
+      m.position.set(q.x,gy+2.55,q.z);m.castShadow=true;scene.add(m);addPost(q.x,q.z,0.1);}}
+}
 function buildHighway(){
   hwPaths();
-  const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG].find(G=>G&&G.scene.getObjectByName(n));
+  const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG,BRIDGE2G].find(G=>G&&G.scene.getObjectByName(n));
     return g[n]=sc?tpl(sc.scene,n,false):null;};
   buildCountry();
   // ---- asphalt: the carriageways, the ramps, the street (up over its fill and the bridge), the station's apron
@@ -3833,7 +4009,7 @@ function buildHighway(){
   // ---- the things from Blender
   const gantryZ=[CZ-1000,CZ-560,CZ+1000,CZ+560];
   const I={Barrier:[],NoiseWall:[],GuardRail:[],HwLight:[],WallSeg:[],DeckSeg:[],Pier:[],Gantry:[],Canopy:[],FuelPump:[],Kiosk:[],PriceSign:[],
-    CsDeck:[],Pylon:[],ViaCol:[],ViaCap:[],Abut:[],GasMart:[]};
+    CsDeck:[],Pylon:[],ViaCol:[],ViaCap:[],Abut:[],GasMart:[],TiedArch:[],ArchAbut:[],ArchSpan:[],ArchPier:[],DeckAbut:[]};
   const onBr=s=>s>HWBR.s0-1&&s<HWBR.s1+1,sl=s=>(hwAt(s+1).y-hwAt(s-1).y)/2;
   // (a module along the line at s, v: its x along the line's way (or against it: back), its height and slope the road's)
   const along=(s,v,dy,back,hs)=>{const P=hwPt(s,v),u=back?-1:1;return modM(P.x,P.y+dy,P.z,u*P.tx,u*P.tz,u*sl(s),hs);};
@@ -3844,7 +4020,7 @@ function buildHighway(){
     const P=hwPt(s,sd*(HW_HALF+4)),drop=hwRoadY(s,sd*HW_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(hwAt(s).bk)>0.01)?'GuardRail':null;};
   for(let s=HW_S0+2;s<HW_S1;s+=4)for(const sd of [-1,1]){const k=edgeKind(s,sd);if(!k)continue;
     const v=sd*(k==='NoiseWall'?HW_HALF+0.6:HW_HALF+0.45);I[k].push({m:along(s,v,-0.03,sd<0)});}
-  for(let s=HW_S0+25;s<HW_S1;s+=50){if(Math.abs(s-CZ)<15||gantryZ.some(g=>Math.abs(s-g)<6))continue;I.HwLight.push({m:along(s,0,0.81)});}
+  for(let s=HW_S0+25;s<HW_S1;s+=50){if(Math.abs(s-CZ)<15||Math.abs(s-H6.sHW)<70||gantryZ.some(g=>Math.abs(s-g)<6))continue;I.HwLight.push({m:along(s,0,0.81)});}
   // their solids (8 m pieces): the median barrier, the edges' walls and rails, the bridge's parapets
   for(let s=HW_S0;s<HW_S1;s+=8){const a=hwPt(s,0),b=hwPt(s+8,0);addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1.6,2.8);
     for(const sd of [-1,1]){const k=onBr(s+4)?'P':edgeKind(s+4,sd);if(!k)continue;const v=sd*(k==='P'?18.6:k==='NoiseWall'?HW_HALF+0.6:HW_HALF+0.45);
@@ -3896,6 +4072,7 @@ function buildHighway(){
   // ---- the service plazas: their things, signs before them, the trucks parked in their lots
   const TRK={Tractor_A:[],Tractor_B:[],Tractor_C:[],Trailer_A:[],Trailer_B:[],Trailer_R:[],Tanker:[]};
   for(const P of PLAZAS)pzThings(P,I,TRK,S,Bk);
+  try{buildH6(I,S,Bk);}catch(e){console.warn('highway 6',e);}
   pzSignMesh();
   {const m=new THREE.MeshStandardMaterial({map:signAtlasHW(),roughness:0.5,metalness:0.05});
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(S.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(S.n,3));
@@ -3907,8 +4084,8 @@ function buildHighway(){
   for(const px of [733,747])for(const pz of [CZ-25.5,CZ-18.5])addPost(px,pz,0.4);
   addPost(762,CZ-11,0.7);SOLIDS.push({x0:734,x1:746,z0:CZ-48,z1:CZ-40});
   const VIS={Barrier:260,NoiseWall:400,GuardRail:220,HwLight:500,WallSeg:400,DeckSeg:900,Pier:900,Gantry:900,Canopy:700,FuelPump:200,Kiosk:700,PriceSign:600,
-    CsDeck:1700,Pylon:2400,ViaCol:1500,ViaCap:1500,Abut:1200,GasMart:900};
-  for(const n in I){const T=RT(n);if(!T||!I[n].length)continue;const big=n==='DeckSeg'||n==='Gantry'||n==='CsDeck';if(big)I[n].sc=1.2;
+    CsDeck:1700,Pylon:2400,TiedArch:2400,ArchAbut:1200,ArchSpan:2400,ArchPier:1600,DeckAbut:1200,ViaCol:1500,ViaCap:1500,Abut:1200,GasMart:900};
+  for(const n in I){const T=RT(n);if(!T||!I[n].length)continue;const big=n==='DeckSeg'||n==='Gantry'||n==='CsDeck'||n==='ArchSpan'||n==='TiedArch';if(big)I[n].sc=1.2;
     instancedM(T,I[n],n!=='Barrier'&&n!=='GuardRail',VIS[n]);}
   if(TRUCKSG)for(const n in TRK){if(!TRK[n].length)continue;const T=tpl(TRUCKSG.scene,n,false);if(T)instancedM(T,TRK[n],true,700);}
   buildFarms();
@@ -5395,17 +5572,24 @@ function hwSpawn(c,dir,lane,s){c.mode='hw';c.ai=null;c.lane=lane;
   c.hwy={dir,lane,v0:laneV(dir,lane),vv:laneV(dir,lane),lc:1,path:null,s:0,hs:s,exit:Math.random()<0.3,t:rand(0,1),pz:Math.random()<0.3};
   c.hwV=c.hwV||rand(25,27)+(3-lane)*1.6;const P=hwPt(s,laneV(dir,lane));c.x=P.x;c.z=P.z;c.y=P.y;c.a=c.prevA=Math.atan2(dir*P.tx,dir*P.tz);}
 // where another car (or a truck's part, or the player on foot) is along the highway: {s, v}
-function hwPos(o){if(o.hwy&&!o.hwy.path&&!o.hwy.park)return {s:o.hwy.hs,v:o.hwy.vv};if(o.truck)return {s:o.truck.hs+o.off*o.truck.dir,v:o.truck.vv};return hwSV(o.x,o.z);}
-function hwClear(dir,s,v,ahead,behind,self){   // (none within behind..ahead of s in the lane at v)
-  let ok=true;const P=hwPt(s,v);
-  nearCars(P.x,P.z,o=>{if(!ok||o===self||(self&&o.truck&&o.truck===self.truck)||o.hidden)return;const q=hwPos(o);if(!q)return;const d=(q.s-s)*dir;if(Math.abs(q.v-v)<2.4&&d>-behind&&d<ahead)ok=false;});
-  if(ok&&player.car&&player.car!==self){const q=hwSV(player.car.x,player.car.z);if(q&&Math.abs(q.v-v)<2.6&&(q.s-s)*dir>-behind-10&&(q.s-s)*dir<ahead+5)ok=false;}
+// (al: Highway 6's alignment, or none for Highway 2; what is on the other highway (over it on a bridge, or under
+// it) is not on this one)
+function svOf(al,x,z,y){const q=al?alSV(al,x,z):hwSV(x,z);if(!q)return null;return Math.abs((y||0)-(al?alRoadY(al,q.s,0):hwRoadY(q.s,0)))>3.5?null:q;}
+function hwPos(o,al){al=al||null;
+  if(o.hwy&&!o.hwy.path&&!o.hwy.park)return (o.hwy.al||null)===al?{s:o.hwy.hs,v:o.hwy.vv}:null;
+  if(o.truck)return (o.truck.al||null)===al?{s:o.truck.hs+o.off*o.truck.dir,v:o.truck.vv}:null;
+  return svOf(al,o.x,o.z,o.y);}
+function hwClear(dir,s,v,ahead,behind,self,al){   // (none within behind..ahead of s in the lane at v)
+  let ok=true;const P=al?alPt(al,s,v):hwPt(s,v);
+  nearCars(P.x,P.z,o=>{if(!ok||o===self||(self&&o.truck&&o.truck===self.truck)||o.hidden)return;const q=hwPos(o,al);if(!q)return;const d=(q.s-s)*dir;if(Math.abs(q.v-v)<2.4&&d>-behind&&d<ahead)ok=false;});
+  if(ok&&player.car&&player.car!==self){const q=svOf(al,player.car.x,player.car.z,player.car.y);if(q&&Math.abs(q.v-v)<2.6&&(q.s-s)*dir>-behind-10&&(q.s-s)*dir<ahead+5)ok=false;}
   return ok;}
 function initHighway(){
   for(let k=0,tries=0;k<HW_N&&tries<HW_N*30;tries++){
     const dir=Math.random()<0.5?1:-1,lane=Math.floor(Math.random()*4),s=rand(HW_END0+40,HW_END1-40);
     if(!hwClear(dir,s,laneV(dir,lane),35,35,null))continue;
     const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));hwSpawn(c,dir,lane,s);c.v=c.hwV*0.9;k++;buildGrids();}
+  initH6();
   initTrucks();
   // the plazas: cars at about half the pumps (each on its own time), a few left in the store's parking; the store
   for(const P of PLAZAS){if(!P.lanes)continue;
@@ -5419,17 +5603,17 @@ function initHighway(){
   buildGrids();
 }
 // the car ahead in the lane at v (within 60 m): [gap, its speed]
-function hwLeader(c,dir,s,v,hw,len){
-  let gap=999,lv=0;const P=hwPt(s+dir*28,v);
-  nearCars(P.x,P.z,o=>{if(o===c||o.hidden||(c.truck&&o.truck===c.truck))return;const q=hwPos(o);if(!q)return;
-    const al=(q.s-s)*dir;if(al<=0||al>60||Math.abs(q.v-v)>hw+(o.hw||1)+0.25)return;const g=al-(len+o.len)/2;
+function hwLeader(c,dir,s,v,hw,len,al){
+  let gap=999,lv=0;const P=al?alPt(al,s+dir*28,v):hwPt(s+dir*28,v);
+  nearCars(P.x,P.z,o=>{if(o===c||o.hidden||(c.truck&&o.truck===c.truck))return;const q=hwPos(o,al);if(!q)return;
+    const a=(q.s-s)*dir;if(a<=0||a>60||Math.abs(q.v-v)>hw+(o.hw||1)+0.25)return;const g=a-(len+o.len)/2;
     if(g<gap){gap=g;lv=o.mode==='parked'?0:o.mode==='free'?Math.hypot(o.vx,o.vz):Math.abs(o.v||0);}});
-  if(!player.car&&!player.hidden){const q=hwSV(player.x,player.z);if(q){const al=(q.s-s)*dir;if(al>0&&al<60&&Math.abs(q.v-v)<hw+0.6){const g=al-len/2-0.5;if(g<gap){gap=g;lv=0;}}}}
+  if(!player.car&&!player.hidden){const q=svOf(al,player.x,player.z,player.y);if(q){const a=(q.s-s)*dir;if(a>0&&a<60&&Math.abs(q.v-v)<hw+0.6){const g=a-len/2-0.5;if(g<gap){gap=g;lv=0;}}}}
   return [gap,lv];}
 function hwIDM(o,v0,gap,lv,dt,a,b,T0){const v=o.v,ss=3+v*T0+v*(v-lv)/(2*Math.sqrt(a*b));
   let acc=a*(1-Math.pow(v/Math.max(0.1,v0),4)-(gap<999?(ss/Math.max(0.5,gap))**2:0));acc=clamp(acc,-9,a);o.v=Math.max(0,v+acc*dt);return acc;}
 function updateHW(c,dt){
-  const H=c.hwy;
+  const H=c.hwy;if(H.al){updateH6(c,dt);return;}
   if(H.park){const K=H.park;c.v=0;c.braking=true;c.ind=0;K.t-=dt;          // (at a plaza's pump)
     if(K.t<=0&&pzCanLeave(K.S)){H.park=null;H.path=K.S.out;H.s=0;}
     return;}
@@ -5494,6 +5678,31 @@ function toHighway(c,extra){
   const P=c.lane===1?HW.paths.SBE:HW.paths.NBE;
   c.mode='hw';c.ai=null;c.hwV=rand(25,28);c.hwy={dir:P.merge.dir,lane:3,v0:0,vv:0,lc:1,path:P,s:extra||0,hs:0,exit:Math.random()<0.3,t:1};c.ind=0;
 }
+// ---- Highway 6's traffic: the city's cars (mode 'hw', hwy.al = H6) and the highway's rigs (T.al = H6), two lanes each
+// way, no lane changes (the faster cars keep to the inner lane, the trucks to the outer), each following the one ahead
+// (the IDM) and braking for the player; round again past the ends, out of sight
+const H6_CN=MOBILE?16:42,H6_TN=MOBILE?8:18,H6_END0=H6.S0+120,H6_END1=H6.S0+H6.N-120;
+const laneV6=(dir,k)=>-dir*(3.4+3.6*k);
+function initH6(){
+  for(let k=0,tries=0;k<H6_CN&&tries<H6_CN*30;tries++){
+    const dir=Math.random()<0.5?1:-1,lane=Math.random()<0.45?0:1,s=rand(H6_END0+40,H6_END1-40);
+    if(!hwClear(dir,s,laneV6(dir,lane),35,35,null,H6))continue;
+    const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));c.mode='hw';c.ai=null;c.lane=lane;c.stuck=0;c.ind=0;
+    c.hwy={al:H6,dir,lane,v0:laneV6(dir,lane),vv:laneV6(dir,lane),lc:1,path:null,s:0,hs:s,t:0};c.hwV=lane===0?rand(26,29):rand(23,26);
+    const P=alPt(H6,s,c.hwy.vv);c.x=P.x;c.z=P.z;c.y=P.y;c.a=c.prevA=Math.atan2(dir*P.tx,dir*P.tz);c.v=c.hwV*0.9;k++;buildGrids();}
+}
+function updateH6(c,dt){
+  const H=c.hwy,A=H.al;let v0=c.hwV;if(c.bump>0){c.bump-=dt;v0=0;}
+  let [gap,lv]=hwLeader(c,H.dir,H.hs,H.vv,c.hw,c.len,A);
+  if(c.ghost>0){c.ghost-=dt;gap=999;}
+  const acc=hwIDM(c,v0,gap,lv,dt,2.0,3.0,1.2);c.braking=acc<-1||c.v<0.3;
+  if(c.v<0.3&&gap<20){c.stuck=(c.stuck||0)+dt;if(c.stuck>6){c.ghost=2;c.stuck=0;}}else c.stuck=0;
+  H.hs+=H.dir*c.v*dt;H.vv=laneV6(H.dir,H.lane);
+  const P=alPt(A,H.hs,H.vv);c.x=P.x;c.z=P.z;if(!c.vis)c.y=P.y;
+  const na=Math.atan2(H.dir*P.tx,H.dir*P.tz);c.steer=clamp(wrapA(na-c.a)*0.5,-0.2,0.2);c.a=na;
+  if(H.dir>0?H.hs>H6_END1:H.hs<H6_END0){const to=H.dir>0?H6_END0:H6_END1,Q=alAt(A,to),cam=camera.position;
+    if(Math.hypot(cam.x-Q.x,cam.z-Q.z)>700&&Math.hypot(cam.x-c.x,cam.z-c.z)>700&&hwClear(H.dir,to,H.vv,40,40,c,A)){H.hs=to;const R=alPt(A,to,H.vv);c.x=R.x;c.z=R.z;c.y=R.y;}}
+}
 // ---- the trucks: rigs (a tractor and its 53' trailer, the trailer turning about the kingpin behind it: it cuts
 // inside on the bends), tankers, straight box trucks and coaches. Kinematic like the highway's cars, in the right
 // two lanes at 85-92 km/h, keeping longer gaps; each a box or two in the cars' grid (the cars see them, the player
@@ -5517,37 +5726,50 @@ function initTrucks(){
     T.v=T.hwV*0.9;
     for(const n of [T.head,T.tail]){if(!n)continue;const d=TK[n];T.parts.push({truck:T,model:n,off:0,mode:'truck',len:d.l,hw:d.w,x:0,z:0,y:0,a:0,v:0,hidden:false});}
     TRUCKS.push(T);placeTruck(T,true);k++;buildGrids();}
+  // (Highway 6's: in its outer lanes)
+  for(let k=0,tries=0;k<H6_TN&&tries<H6_TN*40;tries++){
+    const dir=Math.random()<0.5?1:-1,s=rand(H6_END0+60,H6_END1-60);
+    if(!hwClear(dir,s,laneV6(dir,1),50,40,null,H6))continue;
+    const r=Math.random(),kind=r<0.6?'rig':r<0.75?'tank':r<0.9?'box':'coach';
+    const T={al:H6,dir,lane:1,hs:s,vv:laneV6(dir,1),v0:laneV6(dir,1),lc:1,t:0,v:0,hwV:rand(22,24.5),bump:0,ghost:0,stuck:0,
+      head:kind==='box'?'BoxTruck':kind==='coach'?'Coach':pick(['Tractor_A','Tractor_B','Tractor_C']),
+      tail:kind==='rig'?pick(['Trailer_A','Trailer_A','Trailer_B','Trailer_R']):kind==='tank'?'Tanker':null,
+      x:0,z:0,y:0,a:0,ta:0,qx:0,qz:0,parts:[]};
+    T.v=T.hwV*0.9;
+    for(const n of [T.head,T.tail]){if(!n)continue;const d=TK[n];T.parts.push({truck:T,model:n,off:0,mode:'truck',len:d.l,hw:d.w,x:0,z:0,y:0,a:0,v:0,hidden:false});}
+    TRUCKS.push(T);placeTruck(T,true);k++;buildGrids();}
   // (their instance sets)
   for(const n in TK){const tm=tpl(TRUCKSG.scene,n,false);if(!tm)continue;
-    TK[n].ims=tm.parts.map(p=>{const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),TRUCK_N);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im;});}
+    TK[n].ims=tm.parts.map(p=>{const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),TRUCK_N+H6_TN);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im;});}
 }
 // the rig's pose from its tractor's place on the road (the trailer: dragged by its kingpin, its axle following)
 function placeTruck(T,init){
-  const P=hwPt(T.hs,T.vv);T.x=P.x;T.z=P.z;T.y=P.y;
+  const P=T.al?alPt(T.al,T.hs,T.vv):hwPt(T.hs,T.vv);T.x=P.x;T.z=P.z;T.y=P.y;
   if(init)T.a=Math.atan2(T.dir*P.tx,T.dir*P.tz);
   const fx=Math.sin(T.a),fz=Math.cos(T.a),kx=T.x+fx*0.3,kz=T.z+fz*0.3;
   if(T.tail){if(init){T.ta=T.a;}else{const ax=kx-Math.sin(T.ta)*12.6,az=kz-Math.cos(T.ta)*12.6;T.ta=Math.atan2(kx-ax,kz-az);}}
   T.parts.forEach((p,i)=>{const d=TK[p.model],a=i?T.ta:T.a,ox=i?kx:T.x,oz=i?kz:T.z;
     p.a=a;p.x=ox+Math.sin(a)*d.c;p.z=oz+Math.cos(a)*d.c;p.v=T.v;p.y=T.y;
-    const q=hwSV(p.x,p.z);p.off=q?(q.s-T.hs)*T.dir:d.c;});}
+    const q=T.al?alSV(T.al,p.x,p.z):hwSV(p.x,p.z);p.off=q?(q.s-T.hs)*T.dir:d.c;});}
 function updateTrucks(dt){
   for(const T of TRUCKS){
     let v0=T.hwV;if(T.bump>0){T.bump-=dt;v0=0;}
     const fr=T.parts[0],len=TK[T.head].l;
-    let [gap,lv]=hwLeader(fr,T.dir,T.hs+T.dir*TK[T.head].c,T.vv,TK[T.head].w,len);
+    let [gap,lv]=hwLeader(fr,T.dir,T.hs+T.dir*TK[T.head].c,T.vv,TK[T.head].w,len,T.al);
     if(T.ghost>0){T.ghost-=dt;gap=999;}
     hwIDM(T,v0,gap,lv,dt,1.1,2.6,1.9);
     if(T.v<0.3&&gap<20){T.stuck+=dt;if(T.stuck>8){T.ghost=2.5;T.stuck=0;}}else T.stuck=0;
     T.hs+=T.dir*T.v*dt;T.t-=dt;
-    if(T.lc>=1&&T.t<=0){T.t=rand(2,4);
+    if(!T.al&&T.lc>=1&&T.t<=0){T.t=rand(2,4);
       const want=gap<55&&lv<T.hwV-3&&T.lane>1?T.lane-1:(T.lane<3&&Math.random()<0.4)?T.lane+1:-1;
       if(want>=0&&hwClear(T.dir,T.hs,laneV(T.dir,want),40,T.tail?34:26,fr)){T.v0=T.vv;T.lane=want;T.lc=0;}}
     let dvdt=0;
     if(T.lc<1){const V1=laneV(T.dir,T.lane);T.lc=Math.min(1,T.lc+dt/5);const vv=lerp(T.v0,V1,sstep(0,1,T.lc));dvdt=(vv-T.vv)/Math.max(dt,1e-4);T.vv=vv;}
-    else T.vv=laneV(T.dir,T.lane);
-    const P=hwAt(T.hs),fx=T.dir*P.tx*Math.max(T.v,1)+P.tz*dvdt,fz=T.dir*P.tz*Math.max(T.v,1)-P.tx*dvdt;T.a=Math.atan2(fx,fz);
-    if(T.dir>0?T.hs>HW_END1:T.hs<HW_END0){const to=T.dir>0?HW_END0:HW_END1,Q=hwAt(to),cam=camera.position;
-      if(Math.hypot(cam.x-Q.x,cam.z-Q.z)>700&&Math.hypot(cam.x-T.x,cam.z-T.z)>700&&hwClear(T.dir,to,T.vv,50,50,fr)){T.hs=to;placeTruck(T,true);continue;}}
+    else T.vv=T.al?laneV6(T.dir,T.lane):laneV(T.dir,T.lane);
+    const P=T.al?alAt(T.al,T.hs):hwAt(T.hs),fx=T.dir*P.tx*Math.max(T.v,1)+P.tz*dvdt,fz=T.dir*P.tz*Math.max(T.v,1)-P.tx*dvdt;T.a=Math.atan2(fx,fz);
+    const E0=T.al?H6_END0:HW_END0,E1=T.al?H6_END1:HW_END1;
+    if(T.dir>0?T.hs>E1:T.hs<E0){const to=T.dir>0?E0:E1,Q=T.al?alAt(T.al,to):hwAt(to),cam=camera.position;
+      if(Math.hypot(cam.x-Q.x,cam.z-Q.z)>700&&Math.hypot(cam.x-T.x,cam.z-T.z)>700&&hwClear(T.dir,to,T.vv,50,50,fr,T.al)){T.hs=to;placeTruck(T,true);continue;}}
     placeTruck(T,false);
   }
 }
@@ -5709,7 +5931,7 @@ function collideCar(c){
       if(sp>=it.v){const mc=carSpec(c).m,J=1.3*sp/(1/it.mass+1/mc),d={x:-hit.n.x,z:-hit.n.z};
         knockOff(it,d,J);c.vx-=d.x*J/mc;c.vz-=d.z*J/mc;if(c===player.car)crash(Math.min(9,2+J/500));continue;}}
     impact=Math.max(impact,resolve(c,null,hit));A.x=c.x;A.z=c.z;}
-  const others=[];nearCars(c.x,c.z,o=>{if(o!==c&&Math.abs(o.x-c.x)<=6&&Math.abs(o.z-c.z)<=6)others.push(o);});
+  const others=[];nearCars(c.x,c.z,o=>{if(o!==c&&Math.abs(o.x-c.x)<=6&&Math.abs(o.z-c.z)<=6&&Math.abs((o.y||0)-(c.y||0))<2.5)others.push(o);});
   for(const o of others){
     const hit=boxHit(A,carBox(o));if(!hit)continue;
     const vA=pointVel(c,hit.p),vB=pointVel(o,hit.p),vn=(vA.x-vB.x)*hit.n.x+(vA.z-vB.z)*hit.n.z;
@@ -6399,7 +6621,7 @@ function drawMap(){
   for(const b of BLOCKS)if(b.park)F('#8fbf6a',b);                                    // the park
   for(const s_ of SOLIDS)if(s_.bld)F('#f6f4ef',s_);                                   // buildings
   for(const t of TOWER_SPOTS)F('#d9e2ec',t);
-  F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MINZ-800,z1:MINZ});F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MAXZ,z1:MAXZ+800});
+  F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:-HZ-800,z1:MINZ-705});F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:MAXZ+705,z1:HZ+800});F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MINZ-705,z1:MINZ});F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MAXZ,z1:MAXZ+705});
   // the open ground east, the highway, its ramps, the street out to it, the filling station
   F('#b5b98a',{x0:MAXX+22,x1:HX1+1400,z0:-HZ-800,z1:HZ+800});
   m.strokeStyle='#8d9096';m.lineCap='round';
@@ -6407,7 +6629,9 @@ function drawMap(){
   if(HW.street){m.lineWidth=15;m.beginPath();m.moveTo(MAXX,CZ);m.lineTo(RX1+70,CZ);m.stroke();m.lineWidth=7.6;m.lineTo(HX1+820,CZ);m.stroke();}
   {const line=(w,c)=>{m.strokeStyle=c;m.lineWidth=w;m.beginPath();for(let t=HW_S0;t<=HW_S1;t+=20){const P=hwAt(t);t===HW_S0?m.moveTo(P.x,P.z):m.lineTo(P.x,P.z);}m.stroke();};
     m.lineCap='butt';m.strokeStyle='#6f9fb8';m.lineWidth=60;m.beginPath();RIVER.pts.forEach((q,i)=>i?m.lineTo(q.x,q.z):m.moveTo(q.x,q.z));m.stroke();   // the river
-    line(36,'#8d9096');line(1.4,'#e0ad3a');}
+    line(36,'#8d9096');line(1.4,'#e0ad3a');
+    m.strokeStyle='#8d9096';m.lineWidth=25;m.beginPath();for(let t=0;t<H6.N;t+=20){const P=alAt(H6,t);t?m.lineTo(P.x,P.z):m.moveTo(P.x,P.z);}m.stroke();
+    m.strokeStyle='#e0ad3a';m.lineWidth=1.2;m.stroke();}
   F('#8d9096',{x0:722,x1:770,z0:CZ-52,z1:CZ-7.5});F('#f6f4ef',{x0:734,x1:746,z0:CZ-48,z1:CZ-40});
   m.fillStyle='#3a9a3a';for(const c of cash)if(c.m.visible){m.beginPath();m.arc(c.x,c.z,3,0,7);m.fill();}
   m.restore();
@@ -6696,8 +6920,8 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+  get job(){return job;},hw:{H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

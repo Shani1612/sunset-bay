@@ -1,0 +1,42 @@
+{
+ "TiedArch": {
+  "triangles": 5818,
+  "size": [
+   127.0,
+   31.4,
+   27.481
+  ]
+ },
+ "ArchAbut": {
+  "triangles": 68,
+  "size": [
+   14.0,
+   30.4,
+   13.2
+  ]
+ },
+ "ArchSpan": {
+  "triangles": 24424,
+  "size": [
+   87.0,
+   29.1,
+   24.792
+  ]
+ },
+ "ArchPier": {
+  "triangles": 24,
+  "size": [
+   4.2,
+   25.4,
+   1.0
+  ]
+ },
+ "DeckAbut": {
+  "triangles": 72,
+  "size": [
+   12.2,
+   32.0,
+   12.5
+  ]
+ }
+}
