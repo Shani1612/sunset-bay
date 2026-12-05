@@ -123,7 +123,8 @@ highway on a bridge 7 m up, and comes down on the far side. There it becomes a t
 
 ### The winding highway, the river and the cable-stayed bridge (`bridge.glb`, `trucks.glb`)
 
-- **The alignment** (`HWA`): a 1 m table of the centreline over 6.4 km.
+- **The alignment** (`HWA`): a 1 m table of the centreline over 13.2 km. The country holds 6.6 km of it; the rest
+  runs on into the far land.
   - It is straight by the interchange. North and south of it, reverse curves of radius 600–900 m swing the road
     east and back.
   - It rolls gently, and is banked up to 4.5% in the curves.
@@ -131,7 +132,7 @@ highway on a bridge 7 m up, and comes down on the far side. There it becomes a t
     The walls, rails, lights, gantries, markings and line solids are all laid along it.
 - **The land** (`TERR`): a 5 m height grid of gentle hills around the highway.
   - Cuts and fills follow the road.
-  - A river valley crosses it from north-west to south-east, with water that ripples in a shader.
+  - A river valley crosses it (see "The river" below).
   - `groundY` uses it outside the city.
 - **The bridge:** a cable-stayed bridge about 940 m long carries the highway over the river.
   - Two 85 m inverted-Y pylons, each with two fans of 10 stays.
@@ -215,6 +216,55 @@ East of the highway and north and south of the city, the land is farmed the way 
   in the hay fields.
 - **Power lines:** timber poles with crossarms every 45 m along the north–south roads, their three wires sagging
   between them.
+
+### The river (`river.glb`, the willows and cottonwoods in `palms.glb`)
+
+The river runs about 8.6 km from beyond the south edge, under the highway's cable-stayed bridge, and out east into
+the far land (`RIVER`: points every 20 m).
+
+- **Its course:** it meanders, swinging up to 40 m either side of its old line about every 900 m, but not near the
+  highway's bridge.
+  - Its water is 48–112 m wide and changes slowly along it.
+  - `riverQ(x, z)` gives a point's distance from the water's edge and where it lies along the river.
+- **Its banks** (`riverProfile`):
+  - The bed is 3 m deep in the middle and shelves up quickly to the edge.
+  - A beach sits just above the water: narrow on the outer side of a bend, and a wide sand or pebble bar on the
+    inner side.
+  - A bank rises 5 m over 22 m to the floodplain, which meets the rolling land over 150 m more.
+- **The ground by the water:** sand, pebbles on the bigger bars, and dark mud under the shallows and under the
+  reeds. The edges blend smoothly between the ground's 5 m points.
+- **The water** is a ribbon across the whole river, 14 strips wide, and runs 4 m under the beaches on either side
+  so its edge never shows. Each point carries its distance from the edge, the depth over the bed, and the river's
+  direction. The shader gives:
+  - clear brown-green water in the shallows and deep green-blue in the middle;
+  - the sky reflected more as the eye looks along it (tinted, so it never turns white);
+  - ripples that run downstream with the current;
+  - foam along the banks;
+  - a soft fade where it meets the sand.
+- **Reeds** grow in long runs along the banks without bars, from 4 m out in the water to 4 m up the beach. They are
+  a ninth kind of the real grass, 1–2.5 m tall, and sway in the wind.
+- **Trees** stand along both banks in groves:
+  - weeping willows near the water: a leaning trunk, arching limbs, and a curtain of hanging cards of narrow-leaved
+    strands;
+  - tall cottonwoods higher up.
+
+  They are made in `blender/make_palms.py` with the street trees, with full detail near you and a light version
+  further off, and they sway in the wind.
+- **Things by the river** (`blender/make_river.py`, original designs):
+  - **A suspension footbridge** for walkers, 116 m long. Green steel portal towers stand 100 m apart with arched
+    tops. Two main cables hang between them and are stayed back to the abutments, with a hanger every 2.5 m. The
+    deck is 2.2 m of grey planks between wire rails. It stands where both ends are level on the floodplain, and
+    you can walk across it.
+  - **Two fishing docks** on plank decks over round posts, each with a ladder, cleats and a bench. A rowboat is
+    tied alongside each one, and there is a picnic table on the bank. You can walk out on them.
+  - A canoe drawn up on a bar, river stones on the beaches and in the shallows, boulders, and driftwood logs.
+  - **Families of mallards**, four to seven ducks each, paddle slowly along the banks and turn back after a while.
+- **The far land:** beyond the country's ground, to the north, south and east, the land goes on past the fog. It is
+  a mesh of 25 m squares with the land's own heights, the river's valley and the highway's cuttings.
+  - The shader draws a patchwork of the same crops on it: 200 m squares with headlands, and gravel roads every
+    400 m.
+  - There is plain grass along the river and the highway.
+  - The highway's pavement and its lines carry on out to it (its alignment now runs 13.2 km).
 
 - **Speed bumps:** yellow and black, on a few of the quieter streets.
   - Cars slow to a crawl over them.

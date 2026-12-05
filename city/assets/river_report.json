@@ -1,0 +1,82 @@
+{
+ "Footbridge": {
+  "triangles": 4712,
+  "size": [
+   116.0,
+   3.8,
+   13.62
+  ]
+ },
+ "Dock": {
+  "triangles": 1140,
+  "size": [
+   3.0,
+   12.268,
+   3.722
+  ]
+ },
+ "Rowboat": {
+  "triangles": 1088,
+  "size": [
+   1.46,
+   4.1,
+   0.71
+  ]
+ },
+ "Canoe": {
+  "triangles": 1032,
+  "size": [
+   0.9,
+   5.0,
+   0.56
+  ]
+ },
+ "Duck": {
+  "triangles": 340,
+  "size": [
+   0.243,
+   0.627,
+   0.371
+  ]
+ },
+ "Rock0": {
+  "triangles": 320,
+  "size": [
+   1.338,
+   1.023,
+   0.736
+  ]
+ },
+ "Rock1": {
+  "triangles": 320,
+  "size": [
+   0.761,
+   1.018,
+   0.457
+  ]
+ },
+ "Rock2": {
+  "triangles": 320,
+  "size": [
+   3.165,
+   2.714,
+   2.105
+  ]
+ },
+ "Driftwood": {
+  "triangles": 920,
+  "size": [
+   6.702,
+   2.75,
+   1.559
+  ]
+ },
+ "PicnicTable": {
+  "triangles": 108,
+  "size": [
+   1.9,
+   1.75,
+   0.885
+  ]
+ }
+}

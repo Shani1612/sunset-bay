@@ -15,6 +15,9 @@ longest in the middle of the frond.
 The street trees Tree0, Tree1 (6.5 and 8 m) and Tree0L, Tree1L: a trunk forking into limbs and twigs (TreeBark: grey
 bark with shallow cracks, drawn here), and a rounded crown of leaf-cluster cards (Leaves: small broad leaves on a
 transparent ground).
+The riverside trees Willow, WillowL (11 m): a weeping willow, its trunk leaning, limbs arching up and out, and its
+crown a curtain of hanging cards (WillowLeaves: long strands of narrow leaves on a transparent ground), and
+Cottonwood, CottonwoodL (15 m): the street tree's form, taller and broader.
 """
 import bpy, bmesh, os, sys, math, random
 import numpy as np
@@ -361,6 +364,111 @@ def tree(name, H, seed, detailed):
     return ob
 
 
+def willow_strands(seed):
+    """long hanging strands of narrow leaves on a transparent ground: each strand from the top down (row 0 is the
+    image's top), swaying a little, its leaves in pairs pointing down and out, lighter toward its tip"""
+    n = 512
+    rng = np.random.default_rng(seed)
+    yy, xx = np.meshgrid(np.arange(n) + 0.5, np.arange(n) + 0.5, indexing='ij')
+    alpha = np.zeros((n, n)); col = np.zeros((n, n, 3))
+    c0, c1, c2 = srgb('#2a4017'), srgb('#4f6a26'), srgb('#7f9444')
+    for k in range(20):
+        x0 = rng.uniform(12, n - 12); ln = rng.uniform(0.55, 1.0) * n; amp = rng.uniform(4, 12); ph = rng.uniform(0, 6.28)
+        sx = lambda y: x0 + amp * math.sin(y / n * 3.0 + ph)
+        for y in np.arange(rng.uniform(0, 14), ln, rng.uniform(7, 10)):
+            t = y / n
+            for sd in (-1, 1):
+                ang = math.radians(rng.uniform(15, 35)) * sd
+                L, Wd = rng.uniform(11, 17), rng.uniform(1.8, 2.8)
+                cx, cy = sx(y) + sd * 1.5, y
+                dx, dy = xx - cx, yy - cy
+                ca, sa = math.cos(math.pi / 2 - ang), math.sin(math.pi / 2 - ang)
+                p = (dx * ca + dy * sa) / L - 0.9
+                q = (-dx * sa + dy * ca) / Wd
+                inside = (p * p + q * q < 1.0)
+                if not inside.any():
+                    continue
+                u = rng.random() * 0.5 + 0.5 * t
+                shade = c0 * (1 - u) + c1 * u if u < 0.8 else c1 * (1 - (u - 0.8) / 0.2) + c2 * ((u - 0.8) / 0.2)
+                lit = 0.85 + 0.15 * (1 - np.abs(q))
+                col = np.where(inside[..., None], shade[None, None, :] * lit[..., None], col)
+                alpha = np.maximum(alpha, inside * 1.0)
+        stem = (np.abs(xx - np.vectorize(sx)(yy)) < 0.9) & (yy < ln)
+        col = np.where(stem[..., None], srgb('#4b4a2a')[None, None, :], col); alpha = np.maximum(alpha, stem * 1.0)
+    return np.concatenate([to_srgb(col), alpha[..., None]], -1)
+
+
+def willow_material():
+    ml = bpy.data.materials.new('WillowLeaves'); ml.use_nodes = True
+    nt = ml.node_tree; b = nt.nodes['Principled BSDF']
+    ti = nt.nodes.new('ShaderNodeTexImage'); ti.image = image('willow_leaves', willow_strands(53), alpha=True)
+    nt.links.new(ti.outputs['Color'], b.inputs['Base Color'])
+    nt.links.new(ti.outputs['Alpha'], b.inputs['Alpha'])
+    b.inputs['Roughness'].default_value = 0.6
+    return ml
+
+
+def willow(name, H, seed, detailed):
+    """A weeping willow: a leaning trunk, four or five limbs arching up and out, and the crown a curtain of hanging
+    strand cards round its outside (each facing out, from the crown's shoulder down to near the ground) with more
+    cards across its top"""
+    rng = random.Random(seed)
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.new('UVMap')
+    seg = 10 if detailed else 6
+
+    def limb(a, b, r0, r1):
+        d = (b - a).normalized(); q = d.to_track_quat('Z', 'Y')
+        L = (b - a).length; circ = 2 * math.pi * r0
+        ra = [bm.verts.new(a + q @ Vector((r0 * math.cos(2 * math.pi * k / seg), r0 * math.sin(2 * math.pi * k / seg), 0))) for k in range(seg)]
+        rb = [bm.verts.new(b + q @ Vector((r1 * math.cos(2 * math.pi * k / seg), r1 * math.sin(2 * math.pi * k / seg), 0))) for k in range(seg)]
+        for k in range(seg):
+            k1 = (k + 1) % seg
+            f = bm.faces.new((ra[k], ra[k1], rb[k1], rb[k])); f.material_index = 0; f.smooth = True
+            for loop, c in zip(f.loops, ((k / seg, 0), ((k + 1) / seg, 0), ((k + 1) / seg, L / circ / 3), (k / seg, L / circ / 3))):
+                loop[uv].uv = c
+
+    def card(top, out, w, h, tilt):
+        """a card hanging from top, facing out (horizontal), tilted out at its foot by tilt radians"""
+        o = Vector((out.x, out.y, 0)).normalized(); side = Vector((-o.y, o.x, 0))
+        down = Vector((0, 0, -1)) * math.cos(tilt) + o * math.sin(tilt)
+        vs = [bm.verts.new(top - side * w / 2), bm.verts.new(top + side * w / 2),
+              bm.verts.new(top + side * w / 2 + down * h), bm.verts.new(top - side * w / 2 + down * h)]
+        f = bm.faces.new(vs); f.material_index = 1
+        for loop, c in zip(f.loops, ((0, 1), (1, 1), (1, 0), (0, 0))):
+            loop[uv].uv = c
+
+    lean = Vector((rng.uniform(-1, 1), rng.uniform(-1, 1), 0)).normalized() * 0.08 * H
+    top = Vector((0, 0, 0.3 * H)) + lean
+    limb(Vector((0, 0, -0.1)), top, 0.07 * H / 2.5, 0.055 * H / 2.5)
+    nl = rng.randint(4, 5)
+    for i in range(nl):
+        az = 2 * math.pi * i / nl + rng.uniform(-0.3, 0.3)
+        out = Vector((math.cos(az), math.sin(az), 0))
+        mid = top + out * 0.16 * H + Vector((0, 0, 0.28 * H))
+        end = mid + out * 0.2 * H + Vector((0, 0, 0.16 * H))
+        limb(top, mid, 0.03 * H / 2.5, 0.02 * H / 2.5)
+        if detailed:
+            limb(mid, end, 0.02 * H / 2.5, 0.008 * H / 2.5)
+    c = Vector((0, 0, 0.66 * H)) + lean * 0.6; R, Rz = 0.42 * H, 0.26 * H
+    nside, ntop = (80, 30) if detailed else (30, 12)
+    for i in range(nside):
+        az = 2 * math.pi * (i + rng.random() * 0.8) / nside; el = rng.uniform(0.15, 0.75)
+        out = Vector((math.cos(az), math.sin(az), 0))
+        p = c + out * R * math.cos(el) * rng.uniform(0.9, 1.05) + Vector((0, 0, Rz * math.sin(el)))
+        h = min(p.z - 0.6, rng.uniform(0.45, 0.72) * H)
+        card(p, out, rng.uniform(1.3, 2.0) * (1 if detailed else 1.6), h, rng.uniform(0.05, 0.22))
+    for i in range(ntop):
+        az = rng.uniform(0, 2 * math.pi); r = math.sqrt(rng.random()) * R * 0.85
+        out = Vector((math.cos(az), math.sin(az), 0))
+        p = c + out * r + Vector((0, 0, Rz * (1 - (r / R) ** 2) ** 0.5 + 0.3))
+        card(p, out, rng.uniform(1.4, 2.2) * (1 if detailed else 1.6), rng.uniform(0.2, 0.32) * H, rng.uniform(0.5, 1.0))
+    me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
+    ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
+    ob['height'] = H
+    return ob
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 MATS = materials()
 TMATS = tree_materials()
@@ -379,6 +487,17 @@ for k, (H, seed) in enumerate(((6.5, 2), (8.0, 5))):
             ob.data.materials.append(m)
         obs.append(ob)
         log(ob.name, len(ob.data.polygons), 'faces')
+WMAT = willow_material()
+for d in (True, False):
+    ob = willow('Willow%s' % ('' if d else 'L'), 11.0, 13, d)
+    ob.data.materials.append(TMATS[0]); ob.data.materials.append(WMAT)
+    obs.append(ob)
+    log(ob.name, len(ob.data.polygons), 'faces')
+    ob = tree('Cottonwood%s' % ('' if d else 'L'), 15.0, 17, d)
+    for m in TMATS:
+        ob.data.materials.append(m)
+    obs.append(ob)
+    log(ob.name, len(ob.data.polygons), 'faces')
 bpy.ops.object.select_all(action='DESELECT')
 for ob in obs:
     ob.select_set(True)

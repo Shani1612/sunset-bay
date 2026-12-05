@@ -264,10 +264,10 @@ function deckY(x){return x<=XA||x>=XD?0:x<XB?DH*sstep(XA,XB,x):x>XC?DH*sstep(XD,
 const PLAZAS=[];
 for(const d of [-1340,2780])for(const sd of [-1,1])PLAZAS.push({sp:CZ+d,sd,dir:-sd,Y0:0});
 const HWA=(()=>{
-  const S0=CZ-4000,N=8001,X=new Float64Array(N),Z=new Float64Array(N),T=new Float64Array(N),YP=new Float64Array(N),BK=new Float64Array(N);
+  const S0=CZ-6600,N=13201,X=new Float64Array(N),Z=new Float64Array(N),T=new Float64Array(N),YP=new Float64Array(N),BK=new Float64Array(N);
   const th=s=>{const d=s-CZ;return 0.36*sstep(680,1000,d)-0.36*sstep(1760,2100,d)-0.2*sstep(2260,2560,d)+0.2*sstep(3000,3400,d)
     -0.3*(1-sstep(-1120,-740,d))+0.42*(1-sstep(-1980,-1560,d))-0.12*(1-sstep(-3100,-2700,d));};
-  const i0=4000;X[i0]=HXC;Z[i0]=CZ;T[i0]=0;
+  const i0=6600;X[i0]=HXC;Z[i0]=CZ;T[i0]=0;
   for(let i=i0+1;i<N;i++){const t=th(S0+i-0.5);X[i]=X[i-1]+Math.sin(t);Z[i]=Z[i-1]+Math.cos(t);}
   for(let i=i0-1;i>=0;i--){const t=th(S0+i+0.5);X[i]=X[i+1]-Math.sin(t);Z[i]=Z[i+1]-Math.cos(t);}
   for(let i=0;i<N;i++){const s=S0+i,d=s-CZ;T[i]=th(s);
@@ -308,23 +308,67 @@ function plazaPaved(a,w){
   return false;}
 // ---- the river: from the south edge it winds north-east, under the highway on the big bridge, and out east
 const RIVER=(()=>{
-  const C=[[330,3420],[372,3100],[410,2800],[430,2520],[455,2150],[470,1880],[520,1640],[600,1440],[733,1230],[880,1100],[1040,1020],[1220,930],[1420,860],[1620,800]];
+  // (on beyond the country both ways: south past the edge, and east into the far land)
+  const C=[[290,6600],[300,5600],[318,4600],[330,3900],[330,3420],[372,3100],[410,2800],[430,2520],[455,2150],[470,1880],[520,1640],[600,1440],[733,1230],[880,1100],
+    [1040,1020],[1220,930],[1420,860],[1620,800],[1860,770],[2150,800],[2500,740],[3000,820],[3700,760],[4600,830],[5600,790]];
   const pts=[];for(let i=0;i<C.length-1;i++){const p0=C[Math.max(0,i-1)],p1=C[i],p2=C[i+1],p3=C[Math.min(C.length-1,i+2)];
     for(let k=0;k<12;k++){const t=k/12,t2=t*t,t3=t2*t;
       pts.push({x:0.5*(2*p1[0]+(-p0[0]+p2[0])*t+(2*p0[0]-5*p1[0]+4*p2[0]-p3[0])*t2+(-p0[0]+3*p1[0]-3*p2[0]+p3[0])*t3),
                 z:0.5*(2*p1[1]+(-p0[1]+p2[1])*t+(2*p0[1]-5*p1[1]+4*p2[1]-p3[1])*t2+(-p0[1]+3*p1[1]-3*p2[1]+p3[1])*t3)});}}
   pts.push({x:C[C.length-1][0],z:C[C.length-1][1]});
+  // (meanders: the line swung out to either side, 40 m at most, a swing every 900 m or so; not near the highway's
+  // bridge, where it keeps its course)
+  const way=()=>{let a=0;for(let i=0;i<pts.length;i++){const P=pts[i],A=pts[Math.max(0,i-1)],B=pts[Math.min(pts.length-1,i+1)],L=Math.hypot(B.x-A.x,B.z-A.z);
+    if(i)a+=Math.hypot(P.x-pts[i-1].x,P.z-pts[i-1].z);P.s=a;P.tx=(B.x-A.x)/L;P.tz=(B.z-A.z)/L;}};
+  way();{let sc=0,bv=1e9;for(const P of pts){const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<bv){bv=Math.abs(L.v);sc=P.s;}}
+    const off=pts.map(P=>(40*Math.sin(P.s/145+0.7)+9*Math.sin(P.s/61))*sstep(300,650,Math.abs(P.s-sc)));
+    pts.forEach((P,i)=>{P.x+=P.tz*off[i];P.z-=P.tx*off[i];});
+    // (and resampled every 20 m along)
+    way();const out=[],tot=pts[pts.length-1].s;let j=0;
+    for(let s=0;s<tot;s+=20){while(j<pts.length-2&&pts[j+1].s<s)j++;const a=pts[j],b=pts[j+1],t=(s-a.s)/Math.max(1e-6,b.s-a.s);out.push({x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t)});}
+    out.push({x:pts[pts.length-1].x,z:pts[pts.length-1].z});pts.length=0;pts.push(...out);}
+  // each point: its distance along (s), its way (tx, tz), the water's half width (hw: 26..50 m, varying slowly), and
+  // its bend (k: the turn per metre, + to the left); the bars on the bends' inner sides grow with k
+  let sAcc=0;
+  for(let i=0;i<pts.length;i++){const P=pts[i],a=pts[Math.max(0,i-1)],b=pts[Math.min(pts.length-1,i+1)],L=Math.hypot(b.x-a.x,b.z-a.z);
+    if(i)sAcc+=Math.hypot(P.x-pts[i-1].x,P.z-pts[i-1].z);P.s=sAcc;P.tx=(b.x-a.x)/L;P.tz=(b.z-a.z)/L;
+    P.hw=clamp(36+13*Math.sin(sAcc/290+1.1)+7*Math.sin(sAcc/101+0.4),24,56);}
+  for(let i=0;i<pts.length;i++){const a=pts[Math.max(0,i-2)],b=pts[Math.min(pts.length-1,i+2)],ds=Math.max(1,b.s-a.s);
+    pts[i].k=(a.tx*b.tz-a.tz*b.tx)/ds;}
   // (segments by 80 m cell, each where it is within the valley's reach)
   const G=new Map(),R=270;
   for(let i=0;i<pts.length-1;i++){const a=pts[i],b=pts[i+1];
     for(let cx=Math.floor((Math.min(a.x,b.x)-R)/80);cx<=Math.floor((Math.max(a.x,b.x)+R)/80);cx++)
       for(let cz=Math.floor((Math.min(a.z,b.z)-R)/80);cz<=Math.floor((Math.max(a.z,b.z)+R)/80);cz++){const k=cx+'|'+cz;if(!G.has(k))G.set(k,[]);G.get(k).push(i);}}
-  return {pts,G,WL:-11.4};
+  return {pts,G,WL:-11.4,len:sAcc};
 })();
 function riverD(x,z){const l=RIVER.G.get(Math.floor(x/80)+'|'+Math.floor(z/80));if(!l)return 999;let d=999;const p=RIVER.pts;
   for(const i of l){const a=p[i],b=p[i+1],ex=b.x-a.x,ez=b.z-a.z,t=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1),dd=Math.hypot(x-a.x-ex*t,z-a.z-ez*t);if(dd<d)d=dd;}return d;}
+// the river at (x, z): {d (from its line), e (from the water's edge: < 0 in the water), s (along), hw, bar (the
+// inner bank's bar: its width), beach (the beach's width), side (+1 left of its way)}, or null beyond its reach
+function riverQ(x,z){const l=RIVER.G.get(Math.floor(x/80)+'|'+Math.floor(z/80));if(!l)return null;const p=RIVER.pts;let d=1e9,bi=-1,bt=0;
+  for(const i of l){const a=p[i],b=p[i+1],ex=b.x-a.x,ez=b.z-a.z,t=clamp(((x-a.x)*ex+(z-a.z)*ez)/(ex*ex+ez*ez),0,1),dd=Math.hypot(x-a.x-ex*t,z-a.z-ez*t);if(dd<d){d=dd;bi=i;bt=t;}}
+  if(bi<0)return null;const a=p[bi],b=p[bi+1],hw=lerp(a.hw,b.hw,bt),k=lerp(a.k,b.k,bt),s=lerp(a.s,b.s,bt);
+  const side=(a.tx*(z-a.z)-a.tz*(x-a.x))>=0?1:-1,inner=k*side>0;
+  const bar=inner?clamp(Math.abs(k)*5200-2,0,24):0,beach=(bar>0?2.5+bar:1.6)+2.2*(vnoise(s/60,side*7,91)*0.5+0.5);
+  return {d,e:d-hw,s,hw,bar,beach,side};}
+// the valley's cross profile at e (from the water's edge): the bed (deepest 3 m under the water, in its middle third),
+// the beach (sand or pebbles: just over the water, near flat), the bank (rising 5 m over 22 m to the floodplain),
+// the floodplain (meeting the land over 150 m more)
+function riverProfile(Q,h){const WL=RIVER.WL,e=Q.e;
+  if(e<0)return WL-0.35-2.65*sstep(0.5,Q.hw*0.32,-e);
+  const FP=Math.max(WL+1.2,Math.min(WL+5.6,h)),b0=Q.beach;
+  if(e<b0)return WL+0.12+0.55*sstep(0,b0,e);
+  if(e<b0+22)return lerp(WL+0.67,FP,sstep(b0,b0+22,e));
+  return lerp(FP,h,sstep(b0+22,b0+150,e));}
+// what lies at Q by the water: 0 the bank's own grass, 1 sand, 2 pebbles (on the bigger bars), 3 reeds over mud (in
+// runs along the banks without bars, from 4 m out in the water to 4 m up the beach)
+function riverBank(Q){const n=vnoise(Q.s/38,Q.side*5.3,77)*0.5+0.5,reedy=Q.bar<5&&n>0.52;
+  if(Q.e<0)return reedy&&Q.e>-4?3:(Q.bar>9&&Q.e>-5?2:1);
+  if(Q.e<Q.beach)return reedy?3:Q.bar<1.5?0:(Q.bar>9&&vnoise(Q.s/20,Q.e/9,13)>-0.25?2:1);
+  return reedy&&Q.e<Q.beach+4?3:0;}
 // ---- the country's ground: rolling (two scales of smooth noise, up to about 8 m), flat by the city and the
-// interchange, the river's valley cut into it (a channel 14 m down, its banks rising over 240 m), and the highway's
+// interchange, the river's valley cut into it (riverProfile: its bed, beaches, banks, floodplain), and the highway's
 // cuttings and embankments (the ground meets its shoulders and slopes off 1 in 2.2)
 function vnoise(x,z,seed){const xi=Math.floor(x),zi=Math.floor(z),fx=x-xi,fz=z-zi;
   const h=(i,j)=>{let n=Math.imul(i*374761393+j*668265263+seed*69069,1274126177);n=(n^(n>>>13))*1103515245;return ((n^(n>>>16))&0xffff)/65535;};
@@ -337,8 +381,8 @@ function flatDist(x,z){
 function terrNatural(x,z){
   const m=sstep(0,260,flatDist(x,z));
   let h=m*(5.5*vnoise(x/430,z/430,11)+2.6*vnoise(x/170,z/170,23)+0.7*vnoise(x/48,z/48,37));
-  const d=riverD(x,z);
-  if(d<250){const bed=-14+10*sstep(28,72,d);h=lerp(bed,h,sstep(72,250,d));}
+  const Q=riverQ(x,z);
+  if(Q&&Q.e<Q.beach+172)h=riverProfile(Q,h);
   return h;}
 // the big bridge: where the natural ground under the highway's centre falls 1.5 m below the road
 const HWBR=(()=>{let a=null,b=null;
@@ -360,8 +404,9 @@ const FARM=(()=>{
   const GX=-250,GZ=CZ-3200,F={GX,GZ,roads:[],G:new Map(),steads:[]};
   const hwyNear=(x,z,m)=>{const L=hwSV(x,z);if(!L)return false;if(Math.abs(L.v)<m)return true;const Q=plazaAt(L.s,L.v);return !!(Q&&Q.w<160&&Math.abs(Q.a)<350);};
   F.out=(x,z,m)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
-    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||riverD(x,z)<(m?75:100)||hwyNear(x,z,m?42:58);
+    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58);
   F.hwyNear=hwyNear;
+  function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
   // (the roads: each line's runs of open land, 150 m or more; their profile every 5 m)
   const line=(ax,X,a0,a1)=>{let run=null;
     const end=()=>{if(run&&run.b-run.a>=150){const n=Math.round((run.b-run.a)/5)+1,raw=new Float32Array(n),pr=new Float32Array(n);
@@ -422,6 +467,16 @@ function terrH(x,z){const C=CTRY,T=TERR;let fx=(x-C.x0)/C.st,fz=(z-C.z0)/C.st;fx
   // (the mesh's own triangles: split along the cell's i+j diagonal)
   if(u+w<=1)return H[k]+(H[k+1]-H[k])*u+(H[k+T.nx]-H[k])*w;
   return H[k+T.nx+1]+(H[k+T.nx]-H[k+T.nx+1])*(1-u)+(H[k+1]-H[k+T.nx+1])*(1-w);}
+// the river's walkable decks (the footbridge, the docks): {x, z, ux, uz (along), a0..a1, hw (half its width), y}
+const DECKS=[];
+function walkDeck(x,z,hint){
+  for(const W of DECKS){const dx=x-W.x,dz=z-W.z;if(Math.abs(dx)>W.r||Math.abs(dz)>W.r)continue;
+    const a=dx*W.ux+dz*W.uz,c=-dx*W.uz+dz*W.ux;if(a<W.a0||a>W.a1||Math.abs(c)>W.hw)continue;
+    if(hint===undefined||hint>W.y-1.3)return W.y;}
+  return null;}
+// the river at s along it: {x, z, tx, tz, hw} (its points are every 20 m)
+function riverAt(s){const R=RIVER.pts;const f=clamp(s/20,0,R.length-1.001),i=Math.floor(f),t=f-i,a=R[i],b=R[i+1];
+  return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),tx:lerp(a.tx,b.tx,t),tz:lerp(a.tz,b.tz,t),hw:lerp(a.hw,b.hw,t)};}
 // the ground out of the city: the highway's pavement (on the big bridge only for what is already up there), or the country
 function countryY(x,z,hint){
   const L=hwSV(x,z);
@@ -431,6 +486,7 @@ function countryY(x,z,hint){
     if(Math.abs(Q.a-S.a)<S.hx&&Q.w>S.w0&&Q.w<S.w1)return Q.P.Y0+0.15;     // (the store's floor and the walk before it)
     if(plazaPaved(Q.a,Q.w))return Q.P.Y0;}}
   {const F=farmRoad(x,z);if(F&&F.d<3.8&&F.o===0)return F.r+0.08;}   // (a farm road's gravel)
+  {const w=walkDeck(x,z,hint);if(w!==null)return w;}                 // (the footbridge, the docks)
   return terrH(x,z);}
 // speed bumps (GY entries with bump set): 5.5 cm of rubber, 0.9 m across, over a street from curb to curb
 const BUMPS=[];
@@ -772,12 +828,13 @@ gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
 // the highway's things (blender/make_roads.py): barriers, rails, lights, the bridge, sign gantries, a filling station
-let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null;
+let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null;
 gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',e);ROADSG=false;});
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridge',e);BRIDGEG=false;});
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
+gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
 // the walk-in shops' fixtures (blender/make_shopkit.py), and the atlas of the goods' packaging, the price labels,
 // posters and the fixtures' surfaces (blender/shop_labels.js); without them the shops stay behind their glass
 let KITG=null,LABELS=null;
@@ -806,7 +863,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -922,6 +979,7 @@ function cityMat(key,src){
     // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
     if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;if(m.map){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.map.anisotropy=MAX_ANISO;}}
     if(key==='Leaves'){m.side=THREE.DoubleSide;if(!m.map)m.map=leafTex();m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);}
+    if(key==='WillowLeaves'){m.side=THREE.DoubleSide;m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);if(m.map)m.map.anisotropy=MAX_ANISO;}
   }
   return MATS[key]=m;
 }
@@ -3155,10 +3213,15 @@ function fieldTileMat(k,rough){
 function buildCountry(){
   const C=CTRY,T=TERR,st=C.st,cs=64;                                    // (64 cells of 5 m a square)
   // the fields' data, a texel for each of the ground's points: r the crop, g its rows' way, b its tint, a 1 in a field
-  const FD=new Uint8Array(T.nx*T.nz*4);
+  const FD=new Uint8Array(T.nx*T.nz*4),RB=new Int8Array(T.nx*T.nz).fill(-1);
   for(let j=0;j<T.nz;j++)for(let i=0;i<T.nx;i++){const f=fieldAt(C.x0+i*st,C.z0+j*st),o=(j*T.nx+i)*4;
-    if(f){FD[o]=f.k;FD[o+1]=f.o*255;FD[o+2]=Math.floor(f.tint*255);FD[o+3]=255;}else{FD[o]=4;FD[o+3]=0;}}
-  buildGrass(FD);
+    if(f){FD[o]=f.k;FD[o+1]=f.o*255;FD[o+2]=Math.floor(f.tint*255);FD[o+3]=255;}else{FD[o]=4;FD[o+3]=0;}
+    // (by the river: sand, pebbles, the reeds' mud)
+    if(!f){const Q=riverQ(C.x0+i*st,C.z0+j*st);if(Q&&Q.e<Q.beach+4){const b=riverBank(Q);RB[j*T.nx+i]=b;
+      // (its alpha a soft step at the beach's top, so the sand's edge runs smooth between the points)
+      const al=Math.round(255*clamp(0.5+(Q.beach-Q.e)/5,0.02,1));
+      if(b===1){FD[o]=7;FD[o+2]=Q.e<-1?30:255;FD[o+3]=al;}else if(b===2){FD[o]=6;FD[o+2]=150;FD[o+3]=al;}else if(b===3){FD[o]=7;FD[o+2]=0;FD[o+3]=al;}}}}
+  buildGrass(FD,RB);
   const fdt=new THREE.DataTexture(FD,T.nx,T.nz,THREE.RGBAFormat,THREE.UnsignedByteType);
   fdt.magFilter=fdt.minFilter=THREE.LinearFilter;fdt.generateMipmaps=false;fdt.needsUpdate=true;
   let gm;
@@ -3169,7 +3232,7 @@ function buildCountry(){
       sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform sampler2D tFd;uniform vec2 uF0,uFN;\n'+FIELD_GLSL)
         .replace('#include <map_fragment>',`vec2 fc=(vWp.xz-uF0)/5.0;
           vec4 fd=texelFetch(tFd,clamp(ivec2(floor(fc+0.5)),ivec2(0),ivec2(uFN)-1),0);
-          float fm=smoothstep(0.32,0.68,texture2D(tFd,(fc+0.5)/uFN).a);int fk=int(fd.r*255.0+0.5);
+          float fm=smoothstep(0.32,0.68,texture2D(tFd,(fc+0.5)/uFN).a+(fNoise(vWp.xz/3.3)-0.5)*0.45);int fk=int(fd.r*255.0+0.5);
           vec2 fp=fd.g>0.5?vWp.zx:vWp.xz;
           float nv=fVar(vWp.xz);
           vec4 cA=mapTexelToLinear(fSamp(map,fk,fp/FTS[fk]));cA.rgb*=FGRADE[fk]*(0.84+0.3*fd.b)*(0.82+0.36*nv);
@@ -3199,20 +3262,43 @@ function buildCountry(){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('color',new THREE.Float32BufferAttribute(Cc,3));g.setIndex(ID);g.computeBoundingSphere();
     const m=new THREE.Mesh(g,gm);m.receiveShadow=true;m.matrixAutoUpdate=false;scene.add(m);}
-  // the river: its water a ribbon 150 m wide at the water line (the banks rise out of it), slow ripples
-  const W=newG(),R=RIVER.pts;let prev=null,sAcc=0;
-  for(let i=0;i<R.length;i++){const a=R[Math.max(0,i-1)],b=R[Math.min(R.length-1,i+1)],L=Math.hypot(b.x-a.x,b.z-a.z),nx=(b.z-a.z)/L,nz=-(b.x-a.x)/L;
-    if(i)sAcc+=Math.hypot(R[i].x-R[i-1].x,R[i].z-R[i-1].z);const k=W.p.length/3;
-    W.p.push(R[i].x+nx*75,RIVER.WL,R[i].z+nz*75,R[i].x-nx*75,RIVER.WL,R[i].z-nz*75);W.n.push(0,1,0,0,1,0);W.u.push(0,sAcc/150,1,sAcc/150);
-    if(prev!==null)W.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}
-  const wm=new THREE.MeshStandardMaterial({color:lc('#1b3134'),roughness:0.3,metalness:0.0,envMapIntensity:0.45,transparent:true,opacity:0.96});
-  wm.onBeforeCompile=sh=>{sh.uniforms.uT=WATER_T;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;').replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWp;uniform float uT;')
-      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{vec2 p=vWp.xz;float a=sin(p.x*0.21+p.y*0.13+uT*0.9)+sin(p.x*-0.17+p.y*0.29+uT*1.3)+0.5*sin(p.x*0.71+p.y*0.53-uT*2.1);'+
-        'float b=cos(p.x*0.19-p.y*0.23+uT*1.1)+cos(p.x*0.37+p.y*0.11-uT*1.7)+0.5*cos(p.x*0.61-p.y*0.77+uT*2.3);'+
-        'normal=normalize(normal+(viewMatrix*vec4(a*0.035,0.0,b*0.035,0.0)).xyz);}');};
-  const wmesh=meshOf(W,wm);wmesh.receiveShadow=false;wmesh.renderOrder=1;
+  buildFarLand(gm);
+  // the river's water: a ribbon across its whole width (and 4 m under the beaches either side, where it fades out),
+  // 14 strips across; each point carries its distance from the water's edge (e), the depth over the bed, and the
+  // river's way. Its shader: clear and brown-green in the shallows, deep green-blue in the middle, the sky mirrored
+  // more as the eye looks along it, ripples that run downstream, foam along the banks.
+  {const R=RIVER.pts,P=[],N=[],U=[],A=[],ID=[],NC=14;
+    for(let i=0;i<R.length;i++){const Q=R[i],nx=Q.tz,nz=-Q.tx,half=Q.hw+4;
+      for(let c=0;c<=NC;c++){const v=-half+2*half*c/NC,e=Math.abs(v)-Q.hw,dep=e<0?0.35+2.65*sstep(0.5,Q.hw*0.32,-e):0;
+        P.push(Q.x+nx*v,RIVER.WL,Q.z+nz*v);N.push(0,1,0);U.push(v,Q.s);A.push(e,dep,Q.tx,Q.tz);}
+      if(i){const a=(i-1)*(NC+1),b=i*(NC+1);for(let c=0;c<NC;c++)ID.push(a+c,b+c,a+c+1,a+c+1,b+c,b+c+1);}}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aRv',new THREE.Float32BufferAttribute(A,4));g.setIndex(ID);g.computeBoundingSphere();
+    const wm=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.07,metalness:0.0,envMapIntensity:0.42,transparent:true,depthWrite:false});
+    wm.onBeforeCompile=sh=>{sh.uniforms.uT=WATER_T;
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aRv;varying vec4 vRv;varying vec2 vRs;varying vec3 vWp;')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nvRv=aRv;vRs=uv;')
+        .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
+varying vec4 vRv;varying vec2 vRs;varying vec3 vWp;uniform float uT;
+float rH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float rN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.0-2.0*f);return mix(mix(rH(i),rH(i+vec2(1,0)),f.x),mix(rH(i+vec2(0,1)),rH(i+vec2(1,1)),f.x),f.y);}`)
+        .replace('#include <color_fragment>',`#include <color_fragment>
+  float rE=vRv.x,rD=vRv.y;vec2 fl=vec2(vRs.x,vRs.y-uT*0.9);
+  vec3 shal=vec3(0.1,0.11,0.06),deep=vec3(0.012,0.034,0.04);
+  diffuseColor.rgb=mix(shal,deep,smoothstep(0.25,2.4,rD))*(0.9+0.2*rN(vWp.xz/21.0));
+  float foam=(1.0-smoothstep(0.0,2.6,-rE))*smoothstep(0.35,0.75,rN(fl*vec2(0.9,0.35))*0.7+rN(fl*1.7)*0.5);
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.62,0.64,0.6),foam*0.75);
+  diffuseColor.a=mix(0.62,0.97,smoothstep(0.1,1.3,rD))*(1.0-smoothstep(-0.25,0.35,rE));`)
+        .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(0.06,0.6,foam);')
+        .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.indirectSpecular*=vec3(0.52,0.62,0.66);')
+        .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
+  {vec2 T=normalize(vRv.zw),Nn=vec2(T.y,-T.x);vec2 q=fl;
+   float a=sin(q.y*0.55+q.x*0.21+uT*0.6)*0.5+sin(q.y*1.31-q.x*0.47)*0.3+sin(q.y*2.9+q.x*1.7+uT*1.4)*0.15+(rN(q*0.6)-0.5)*0.5;
+   float b=cos(q.x*0.63+q.y*0.27-uT*0.8)*0.4+cos(q.x*1.9-q.y*0.83+uT*1.1)*0.2+(rN(q*0.6+5.3)-0.5)*0.5;
+   vec2 d=(T*a+Nn*b)*0.09;normal=normalize(normal+(viewMatrix*vec4(d.x,0.0,d.y,0.0)).xyz);}`);};
+    wm.customProgramCacheKey=()=>'river2';
+    const wmesh=new THREE.Mesh(g,wm);wmesh.receiveShadow=false;wmesh.renderOrder=1;wmesh.matrixAutoUpdate=false;scene.add(wmesh);}
   // the gravel roads (7.4 m: the carriageway and a little of its shoulders), the farmsteads' drives and yards
   const RG=newG(),YG=newG(),quad=(G,pts,uv)=>{const k=G.p.length/3;for(let q=0;q<4;q++){G.p.push(pts[q][0],pts[q][1],pts[q][2]);G.n.push(0,1,0);G.u.push(uv[q][0],uv[q][1]);}G.i.push(k,k+1,k+2,k,k+2,k+3);};
   for(const F of FARM.roads){let prev=null;
@@ -3226,21 +3312,76 @@ function buildCountry(){
   const rm=fieldTileMat(6,0.92);rm.normalScale.set(0.4,0.4);rm.polygonOffset=true;rm.polygonOffsetFactor=-1;rm.polygonOffsetUnits=-1;meshOf(RG,rm);
   const ym=fieldTileMat(7,0.95);ym.polygonOffset=true;ym.polygonOffsetFactor=-1;ym.polygonOffsetUnits=-1;meshOf(YG,ym);
 }
+// ---- the far land: beyond the country's ground on the north, south and east, out to the fog's end and more, a mesh
+// of 25 m squares (the land's own heights: its rolls, the river's valley, the highway's cuttings) drawn as a patchwork
+// of fields in the shader (the same crops, a 200 m square each, its rows one way or the other, its headland, the
+// gravel roads every 400 m), plain grass along the river and the highway. The highway's pavement goes on out to it.
+function buildFarLand(gm){
+  const C=CTRY,M=2800,st=25,P=[],N=[],U=[],K=[],ID=[];
+  const xs=[],zs=[];for(let x=C.x0;x<=C.x1+M;x+=st)xs.push(x);for(let z=C.z0-M;z<=C.z1+M;z+=st)zs.push(z);
+  const inside=(x,z)=>x>C.x0+st&&x<C.x1-st&&z>C.z0+st&&z<C.z1-st;
+  const idx=new Int32Array(xs.length*zs.length).fill(-1);
+  const vid=(i,j)=>{const q=j*xs.length+i;if(idx[q]>=0)return idx[q];const x=xs[i],z=zs[j];
+    const inC=x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1,h=inC?terrH(x,z)-0.7:terrRaw(x,z);
+    P.push(x,h,z);N.push(0,1,0);U.push(x/4,z/4);
+    const L=hwSV(x,z),Q=riverQ(x,z);K.push((Q&&Q.e<Q.beach+44)||(L&&Math.abs(L.v)<58)||x<PROM1+70?1:0);
+    return idx[q]=P.length/3-1;};
+  for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){if(inside(xs[i],zs[j])&&inside(xs[i+1],zs[j+1]))continue;
+    const a=vid(i,j),b=vid(i+1,j),c=vid(i,j+1),d=vid(i+1,j+1);ID.push(a,c,b,b,c,d);}
+  // (the normals from the heights)
+  for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++){const q=idx[j*xs.length+i];if(q<0)continue;
+    const h=(ii,jj)=>{const r=idx[clamp(jj,0,zs.length-1)*xs.length+clamp(ii,0,xs.length-1)];return r>=0?P[r*3+1]:P[q*3+1];};
+    const nx=(h(i-1,j)-h(i+1,j))/(2*st),nz=(h(i,j-1)-h(i,j+1))/(2*st),L=Math.hypot(nx,1,nz);N[q*3]=nx/L;N[q*3+1]=1/L;N[q*3+2]=nz/L;}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aK',new THREE.Float32BufferAttribute(K,1));g.setIndex(ID);g.computeBoundingSphere();
+  let m;
+  if(renderer.capabilities.isWebGL2){
+    m=new THREE.MeshStandardMaterial({map:FIELD_TEX[0],normalMap:FIELD_TEX[1],roughness:0.96});m.normalScale.set(0.6,0.6);
+    m.onBeforeCompile=sh=>{sh.uniforms.uG={value:new THREE.Vector2(FARM.GX,FARM.GZ)};
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aK;varying float vK;varying vec3 vWp;')
+        .replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;vK=aK;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vK;varying vec3 vWp;uniform vec2 uG;\n'+FIELD_GLSL)
+        .replace('#include <map_fragment>',`vec2 rel=vWp.xz-uG,cl=floor(rel/200.0),inC=rel-cl*200.0;
+          float u=fHash(cl+0.37),o=fHash(cl+5.1),tn=fHash(cl+9.7);
+          int fk=u<0.36?0:u<0.6?1:u<0.73?2:u<0.81?3:u<0.9?4:5;
+          vec2 hd=vec2(mod(cl.x,2.0)<0.5?13.0:2.5,mod(cl.y,2.0)<0.5?13.0:2.5),hd2=vec2(mod(cl.x,2.0)<0.5?2.5:13.0,mod(cl.y,2.0)<0.5?2.5:13.0);
+          float inF=step(hd.x,inC.x)*step(inC.x,200.0-hd2.x)*step(hd.y,inC.y)*step(inC.y,200.0-hd2.y);
+          vec2 rr=mod(rel,400.0);float road=max(1.0-step(3.7,min(rr.x,400.0-rr.x)),1.0-step(3.7,min(rr.y,400.0-rr.y)));
+          float fm=inF*(1.0-smoothstep(0.2,0.6,vK));road*=1.0-smoothstep(0.2,0.6,vK);
+          vec2 fp=o>0.5?vWp.zx:vWp.xz;float nv=fVar(vWp.xz);
+          vec4 cA=mapTexelToLinear(fSamp(map,fk,fp/FTS[fk]));cA.rgb*=FGRADE[fk]*(0.84+0.3*tn)*(0.82+0.36*nv);
+          vec4 vA=mapTexelToLinear(mix(fSamp(map,4,vWp.xz/5.0+vec2(0.37,0.11)),fSamp(map,4,vWp.zx/13.0),smoothstep(0.3,0.7,fNoise(vWp.xz/23.0))));
+          vA.rgb*=FGRADE[4]*(0.8+0.4*nv);
+          vec4 gA=mapTexelToLinear(fSamp(map,6,vWp.xz/2.2));gA.rgb*=FGRADE[6]*0.95;
+          vec4 texelColor=mix(mix(vA,cA,fm),gA,road);diffuseColor*=texelColor;`)
+        .replace('#include <normal_fragment_maps>',`vec3 mapN=mix(fSamp(normalMap,4,vWp.xz/5.0+vec2(0.37,0.11)).xyz,fSamp(normalMap,fk,fp/FTS[fk]).xyz,fm)*2.0-1.0;
+          if(o>0.5&&fm>0.5)mapN.xy=mapN.yx;mapN.xy*=normalScale;normal=perturbNormal2Arb(-vViewPosition,normal,mapN,faceDirection);`);};
+    m.customProgramCacheKey=()=>'farland';
+  }else m=gm;
+  const mesh=new THREE.Mesh(g,m);mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;scene.add(mesh);
+  // (the highway's pavement and its lines on out, both ways, to the alignment's ends)
+  const A=newG(),Wl=newG(),A0=HWA.S0+20,A1=HWA.S0+HWA.N-21;
+  for(const [a,b] of [[A0,HW_S0+0.5],[HW_S1-0.5,A1]]){hwRibbon(A,-HW_HALF,HW_HALF,a,b,-0.02,6,8);
+    for(const v of [-15.5,15.5,-1.5,1.5])hwRibbon(Wl,v-0.1,v+0.1,a,b,0.0,1,8);
+    for(let t=a;t<b-3;t+=12)for(const v of [-5,-8.6,-12.2,5,8.6,12.2])hwRibbon(Wl,v-0.075,v+0.075,t,t+3,0.0,1,3);}
+  const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
+  const lm=new THREE.MeshStandardMaterial({color:lc('#d8d8d0'),roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});meshOf(Wl,lm);
+}
 // ---- real grass and crops near the eye: clumps of blades (instanced; ~8k round the camera, on a grid that moves
 // with it), each put on the ground and given its kind by two textures of the country: the ground's height and, at
 // each of its points, what grows there (the field's crop with its rows' way, the verges' grass, or nothing: roads,
 // yards, the paving, the water). Corn stands 2.3 m in its rows, soybeans in theirs, wheat golden, pasture and verge
 // grass, the hay's stubble. The wind sways them.
 const GRASS={meshes:[],u:null};
-function buildGrass(FD){
+function buildGrass(FD,RB){
   if(!renderer.capabilities.isWebGL2)return;
   const C=CTRY,T=TERR,GD=new Uint8Array(T.nx*T.nz*4);
   for(let j=0;j<T.nz;j++)for(let i=0;i<T.nx;i++){const k=j*T.nx+i,o=k*4,x=C.x0+i*C.st,z=C.z0+j*C.st;
     let kind=6,dens=1;
-    if(FD[o+3]){kind=FD[o];dens=kind===3?0:1;GD[o+1]=FD[o+1];}
+    if(RB[k]>=0){kind=RB[k]===3?9:6;dens=RB[k]===3||RB[k]===0?1:0;}
+    else if(FD[o+3]){kind=FD[o];dens=kind===3?0:1;GD[o+1]=FD[o+1];}
     else{
       if((x<MAXX+20&&Math.abs(z)<MAXZ+700)||(x<PROM1&&Math.abs(z)<BEACH_Z1+300)||x<PROM1+20)dens=0;
-      else if(riverD(x,z)<70)dens=0;
       else{const F=farmRoad(x,z);if(F&&F.d<3.9)dens=0;
         const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+4.5)dens=0;
         if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q&&(plazaPaved(Q.a,Q.w)||(Q.w>-1.5&&Q.w<115&&Math.abs(Q.a)<115)))dens=0;}
@@ -3287,9 +3428,9 @@ function buildGrass(FD){
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if(Math.hypot(i,j)*STEP<RAD+STEP)OFF.push(i,j);
     layer(P,N,U,Cc,ID,OFF,`vec2 cell=floor(uCam/${STEP.toFixed(2)})+aOff;vec2 bp=(cell+vec2(gH(cell),gH(cell+3.7))*0.9)*${STEP.toFixed(2)};
       vec4 gd=gdAt(bp);int k=int(gd.r*255.0+0.5);float rnd=gH(cell+9.1);
-      const float KH[9]=float[9](0.0,0.62,0.95,0.0,0.36,0.13,0.46,0.0,0.12);
-      const float KW[9]=float[9](0.0,2.6,0.8,0.0,1.0,0.9,1.0,0.0,0.85);
-      const vec3 KC[9]=vec3[9](vec3(0.0),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.78,0.86,0.58),vec3(0.9,0.88,0.78),vec3(0.86,0.9,0.6),vec3(0.0),vec3(0.8,0.95,0.6));
+      const float KH[10]=float[10](0.0,0.62,0.95,0.0,0.36,0.13,0.46,0.0,0.12,2.1);
+      const float KW[10]=float[10](0.0,2.6,0.8,0.0,1.0,0.9,1.0,0.0,0.85,0.55);
+      const vec3 KC[10]=vec3[10](vec3(0.0),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.78,0.86,0.58),vec3(0.9,0.88,0.78),vec3(0.86,0.9,0.6),vec3(0.0),vec3(0.8,0.95,0.6),vec3(0.95,0.92,0.62));
       if(k==1){float sp=0.76;if(gd.g>0.5)bp.y=(floor(bp.y/sp)+0.5)*sp;else bp.x=(floor(bp.x/sp)+0.5)*sp;}
       float dist=length(bp-uCam),sc=(1.0-smoothstep(${(RAD*0.62).toFixed(1)},${RAD.toFixed(1)},dist))*step(rnd,gd.b);
       float H=KH[k]*(0.8+0.4*gH(cell+1.3)),W=KW[k];
@@ -3326,6 +3467,91 @@ function buildGrass(FD){
 }
 function updateGrass(){if(!GRASS.meshes.length)return;const p=camera.position,v=p.x>CTRY.x0&&p.x<CTRY.x1&&p.z>CTRY.z0&&p.z<CTRY.z1&&p.y<terrH(p.x,p.z)+120;
   for(const m of GRASS.meshes)m.visible=v;}
+// ---- by the river (river.glb, and the willows and cottonwoods of palms.glb): trees along both banks in groves
+// (willows near the water, cottonwoods further up), stones and driftwood on the beaches and bars, a suspension
+// footbridge over a reach where the banks stand level, two fishing docks with a rowboat each, picnic tables, a canoe
+// drawn up on a bar, and families of ducks paddling along the banks
+const DUCKS={groups:[],ims:[],n:0};
+function buildRiverside(){
+  if(!RIVERG)return;
+  const C=CTRY,R=RIVER.pts,WL=RIVER.WL,r=rng(4242),I={},TREES={Willow:[],Cottonwood:[]};
+  const inC=(x,z)=>x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1,gy=(x,z)=>inC(x,z)?terrH(x,z):terrRaw(x,z);
+  const reach=(x,z)=>x>C.x0&&x<C.x1+1600&&z>C.z0-1600&&z<C.z1+1600;
+  const put=(n,x,y,z,fx,fz,k)=>{const m=modM(x,y,z,fz,-fx);if(k&&k!==1)m.multiply(new THREE.Matrix4().makeScale(k,k,k));(I[n]||(I[n]=[])).push({m});};
+  const spots=[];                                      // (the bridge's and the docks' places: kept clear of trees)
+  const clear=(x,z,m)=>{if(x<PROM1+70)return false;const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+10)return false;
+    if(inC(x,z)){const F=farmRoad(x,z);if(F&&F.d<m+4)return false;}
+    if(FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<110))return false;
+    return !spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]);};
+  const at=(i,side,e)=>{const P=R[i],nx=P.tz*side,nz=-P.tx*side,d=P.hw+e;return {x:P.x+nx*d,z:P.z+nz*d,nx,nz,P};};
+  // (1) the footbridge: where both its ends (58 m out from the middle) stand within 0.9 m of each other, the deck
+  // over the ground between, on the floodplain over the water by 4.5 m or more, in the country, away from the highway and the roads
+  {let best=null;
+    for(let i=4;i<R.length-4;i+=2){const P=R[i];if(!inC(P.x,P.z)||P.x<PROM1+200)continue;const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<260)continue;
+      const nx=P.tz,nz=-P.tx,ya=gy(P.x+nx*58,P.z+nz*58),yb=gy(P.x-nx*58,P.z-nz*58);
+      let mx=-99;for(let v=-56;v<=56;v+=2)mx=Math.max(mx,gy(P.x+nx*v,P.z+nz*v));
+      const y=Math.max(ya,yb,mx)+0.35;if(Math.abs(ya-yb)>0.9||y-Math.min(ya,yb)>1.2||y<WL+4.5||P.hw>40)continue;
+      let ok=true;
+      for(const v of [-58,58]){const x=P.x+nx*v,z=P.z+nz*v,F=farmRoad(x,z);if((F&&F.d<12)||FARM.out(x,z,true)===false&&FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<120))ok=false;}
+      if(!ok)continue;const sc=Math.abs(ya-yb)+P.hw*0.02;if(!best||sc<best.sc)best={i,P,y,sc};}
+    if(best){const P=best.P,nx=P.tz,nz=-P.tx;
+      put('Footbridge',P.x,best.y,P.z,P.tx,P.tz);spots.push([P.x,P.z,75]);
+      DECKS.push({x:P.x,z:P.z,ux:nx,uz:nz,a0:-58,a1:58,hw:1.05,y:best.y,r:60});
+      for(const sd of [-1,1]){const cx=P.tx*sd*1.08,cz=P.tz*sd*1.08;                       // (its rails)
+        addLine(P.x-nx*57+cx,P.z-nz*57+cz,P.x+nx*57+cx,P.z+nz*57+cz,0.06,best.y,-0.2,1.3);
+        for(const v of [-50,50])for(const w of [-1.55,1.55])addPost(P.x+nx*v+P.tx*w,P.z+nz*v+P.tz*w,0.25);}
+      RIVER.footbridge={x:P.x,z:P.z,y:best.y};}}
+  // (2) the docks: on outer banks (no bar) where the beach's top is low, a rowboat tied alongside, a picnic table
+  // and a bench of willows by it
+  {let made=0;
+    for(let i=30;i<R.length-30&&made<2;i+=7){const P=R[i];if(!inC(P.x,P.z))continue;
+      for(const side of [1,-1]){const q=at(i,side,0),Q=riverQ(q.x+q.nx*2,q.z+q.nz*2);if(!Q||Q.bar>0)continue;
+        const root=at(i,side,Q.beach+0.6),gr=gy(root.x,root.z);if(gr>WL+1.4||!clear(root.x,root.z,6))continue;
+        if(spots.some(s=>Math.hypot(s[0]-root.x,s[1]-root.z)<650))continue;
+        const y=WL+0.78,ux=-root.nx,uz=-root.nz;                                // (out over the water: toward the middle)
+        put('Dock',root.x,y,root.z,ux,uz);
+        DECKS.push({x:root.x,z:root.z,ux,uz,a0:-0.5,a1:12,hw:1.5,y,r:14});
+        const bx=root.x+ux*7-uz*2.4,bz=root.z+uz*7+ux*2.4;put('Rowboat',bx,WL-0.22,bz,P.tx,P.tz);
+        const pt=at(i+1,side,Q.beach+11);put('PicnicTable',pt.x,gy(pt.x,pt.z),pt.z,P.tx,P.tz);addPost(pt.x,pt.z,0.9);
+        (RIVER.docks||(RIVER.docks=[])).push({x:root.x,z:root.z,ux,uz,y});spots.push([root.x,root.z,16]);made++;break;}}}
+  // (3) along both banks: trees in groves, stones, driftwood, a canoe on a bar
+  let canoe=false;
+  for(let i=1;i<R.length-1;i++){const P=R[i];if(!reach(P.x,P.z))continue;
+    for(const side of [1,-1]){const Q=riverQ(P.x+P.tz*side*(P.hw+1),P.z-P.tx*side*(P.hw+1));if(!Q)continue;
+      const grove=vnoise(P.s/160,side*4.1,303)*0.5+0.5;
+      // trees: willows by the water, cottonwoods higher up
+      for(let t=0;t<2;t++)if(r()<grove*1.35-0.2){const e=Q.beach+3+r()*(grove>0.6?30:16),q=at(i,side,e),x=q.x+(r()-0.5)*14*P.tx,z=q.z+(r()-0.5)*14*P.tz;
+        if(clear(x,z,3)){const y=gy(x,z)-0.15,wil=e<Q.beach+15?r()<0.8:r()<0.25;TREES[wil?'Willow':'Cottonwood'].push([x,y,z,r()*6.28]);if(inC(x,z))addPost(x,z,0.45);}}
+      if(!inC(P.x,P.z))continue;
+      // stones on the beach and in the shallows
+      if(r()<(Q.bar>4?0.7:0.3)){const e=-2.5+r()*(Q.beach+2.5),q=at(i,side,e),x=q.x+(r()-0.5)*18*P.tx,z=q.z+(r()-0.5)*18*P.tz;
+        if(clear(x,z,1)){const k=r(),n=k<0.45?'Rock0':k<0.85?'Rock1':'Rock2',sc=0.6+r()*0.8;put(n,x,gy(x,z)-0.12*sc,z,Math.cos(k*40),Math.sin(k*40),sc);if(n==='Rock2')addPost(x,z,1.2*sc);}}
+      if(Q.bar>8&&r()<0.12){const q=at(i,side,Q.beach*0.5),a=r()*6.28;if(clear(q.x,q.z,2))put('Driftwood',q.x,gy(q.x,q.z)-0.08,q.z,Math.cos(a),Math.sin(a));}
+      if(!canoe&&Q.bar>12){const q=at(i,side,Q.beach*0.55);if(clear(q.x,q.z,4)){put('Canoe',q.x,gy(q.x,q.z)+0.02,q.z,-q.nz,q.nx);canoe=true;spots.push([q.x,q.z,10]);}}}}
+  for(const n in I){const T=tpl(RIVERG.scene,n,false);if(!T){continue;}
+    if(n==='Footbridge')I[n].sc=1;instancedM(T,I[n],n!=='Rock0'&&n!=='Rock1',n==='Footbridge'?1700:n==='Dock'||n==='Rowboat'?700:n==='Rock2'?500:300);}
+  for(const n in TREES){const hi=PALMSG.scene.getObjectByName(n)?tpl(PALMSG.scene,n,false):null,lo=PALMSG.scene.getObjectByName(n+'L')?tpl(PALMSG.scene,n+'L',false):null;
+    if(hi&&lo&&TREES[n].length)lodInstanced(hi,lo,TREES[n]);}
+  // (4) the ducks: families of 4 to 7, each paddling slowly along a bank and turning back after a while
+  const T=tpl(RIVERG.scene,'Duck',false);
+  for(let g=0;g<14;g++){const s0=200+r()*(RIVER.len-400),q=riverAt(s0);if(!reach(q.x,q.z))continue;
+    const n=4+Math.floor(r()*4),offs=[];for(let k=0;k<n;k++)offs.push({a:-k*0.9-r()*0.6,c:(r()-0.5)*1.6,ph:r()*6.28,sc:k===0?1.1:0.8+r()*0.2});
+    DUCKS.groups.push({s:s0,s0:s0-120-r()*200,s1:s0+120+r()*200,v:(r()<0.5?-1:1)*(0.35+r()*0.25),side:r()<0.5?-1:1,e:-4-r()*7,offs});DUCKS.n+=n;}
+  for(const p of T.parts){const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),Math.max(1,DUCKS.n));im.count=0;im.frustumCulled=false;im.castShadow=false;im.receiveShadow=true;scene.add(im);DUCKS.ims.push(im);}
+}
+const _dm=new THREE.Matrix4(),_dq=new THREE.Quaternion(),_dv=new THREE.Vector3(),_ds=new THREE.Vector3(),_dup=new THREE.Vector3(0,1,0);
+function updateDucks(dt){
+  if(!DUCKS.ims.length)return;const cx=camera.position.x,cz=camera.position.z;let k=0;
+  for(const G of DUCKS.groups){G.s+=G.v*dt;if(G.s<G.s0){G.s=G.s0;G.v=Math.abs(G.v);}else if(G.s>G.s1){G.s=G.s1;G.v=-Math.abs(G.v);}
+    const P=riverAt(G.s);if(Math.abs(P.x-cx)>500||Math.abs(P.z-cz)>500)continue;
+    const dir=Math.sign(G.v),nx=P.tz*G.side,nz=-P.tx*G.side,d=P.hw+G.e;
+    for(const o of G.offs){const a=o.a*dir,w=Math.sin(clock*0.4+o.ph)*0.5;
+      const x=P.x+nx*(d+o.c+w)+P.tx*a,z=P.z+nz*(d+o.c+w)+P.tz*a,y=RIVER.WL+0.01+Math.sin(clock*2.1+o.ph)*0.012;
+      const hd=Math.atan2(P.tx*dir,P.tz*dir)+Math.sin(clock*0.7+o.ph)*0.25;
+      _dq.setFromAxisAngle(_dup,hd);_dm.compose(_dv.set(x,y,z),_dq,_ds.set(o.sc,o.sc,o.sc));
+      for(const im of DUCKS.ims)im.setMatrixAt(k,_dm);k++;}}
+  for(const im of DUCKS.ims){im.count=k;im.instanceMatrix.needsUpdate=true;}
+}
 // ---- the farmsteads and the farm country's things (farm.glb): each farmstead a house by the road (a two-storey
 // farmhouse or a ranch house) behind a white board fence, a red barn with its silo, grain bins, a machine shed, a
 // windmill, a tractor, trees and a windbreak of spruces; fenced pastures with cattle, round bales in the hay
@@ -3686,6 +3912,7 @@ function buildHighway(){
     instancedM(T,I[n],n!=='Barrier'&&n!=='GuardRail',VIS[n]);}
   if(TRUCKSG)for(const n in TRK){if(!TRK[n].length)continue;const T=tpl(TRUCKSG.scene,n,false);if(T)instancedM(T,TRK[n],true,700);}
   buildFarms();
+  try{buildRiverside();}catch(e){console.warn('riverside',e);}
   // ---- speed bumps: across a few of the quieter streets, mid-block (the cars slow for them)
   const picks=[['x',0,1],['x',2,4],['x',4,0],['x',5,2],['z',1,0],['z',2,3],['z',5,1],['z',4,4]];
   const SB=[];
@@ -3943,10 +4170,10 @@ const LODSETS=[];
 function lodInstanced(hiT,loT,list){
   const mk=(T,sh)=>T.parts.map(p=>{
     const fl=/Lea|Dry/.test(p.name),key='sway|'+p.name;
-    const mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false,p.name==='Leaves'));
+    const cards=p.name==='Leaves'||p.name==='WillowLeaves',mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false,cards));
     const im=new THREE.InstancedMesh(p.geo,mat,Math.max(1,list.length));im.count=0;
     im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
-    im.customDepthMaterial=p.name==='Leaves'?swayDepth(true,p.mat.map||leafTex()):swayDepth(fl,p.mat.alphaTest>0||(fl&&p.mat.map)?p.mat.map:null);
+    im.customDepthMaterial=cards?swayDepth(true,p.mat.map||leafTex()):swayDepth(fl,p.mat.alphaTest>0||(fl&&p.mat.map)?p.mat.map:null);
     scene.add(im);return im;});
   LODSETS.push({list,hi:mk(hiT,true),lo:mk(loT,false),
     mats:list.map(([x,y,z,a])=>{_q.setFromAxisAngle(_up,a);return new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(1,1,1));})});
@@ -6433,7 +6660,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -6470,7 +6697,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

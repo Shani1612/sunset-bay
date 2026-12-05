@@ -47,7 +47,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player', 'roads', 'roads_big', 'bridge', 'trucks', 'farm'):
+for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player', 'roads', 'roads_big', 'bridge', 'trucks', 'farm', 'river'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
