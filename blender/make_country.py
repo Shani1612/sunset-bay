@@ -5,10 +5,7 @@ city/assets/country.glb.
 
 Every model stands on its origin, its front toward -y (the game's +z), metres. Original designs:
 
-  Eucalyptus   a tall river red gum, 19 m: a pale smooth trunk forking high, an open crown of grey-green clumps
-  Cypress      an Italian cypress, 10 m: a dark green column
-  Pine         an Aleppo pine, 12 m: a leaning trunk, a broad flat-topped crown
-  Shrub        a rounded evergreen bush, 1.6 m; Oleander: a taller bush, 2.4 m, flowering pink
+  (the country's trees and bushes are card trees: blender/make_trees.py, trees.glb)
   Pavilion     a picnic shelter, 8 x 6 m: four timber posts, a hipped roof of green steel, two picnic tables
   Restroom     a small block, 7 x 4.5 m: plastered walls, two doors, a flat roof with a fascia, a drinking fountain
   Billboard    a roadside billboard: two steel columns, a catwalk, the 12 x 4 m board (its face plain: the game puts
@@ -42,58 +39,6 @@ K.SPEC.update({
     'turbine_red': ('#b8322a', 0.4, 0.0, 'plain'), 'soil_bed': ('#4a3a2c', 1.0, 0.0, 'soil'),
     'concrete_p': ('#b7b3aa', 0.9, 0.0, 'concrete'),
 })
-
-
-def eucalyptus():
-    b = Build('Eucalyptus')
-    b.tube([(0, 0, -0.2), (0.15, 0.05, 4.0), (0.35, 0.0, 7.5)], 0.42, 'bark_pale', segs=10)
-    tips = [(3.2, 1.0, 13.5), (-2.4, 1.8, 14.5), (0.6, -2.8, 15.5), (-0.8, 0.4, 17.0)]
-    for (x, y, z) in tips:
-        b.tube([(0.35, 0.0, 7.2), (x * 0.5, y * 0.5, (7.2 + z) / 2 + 0.6), (x, y, z - 1.5)], 0.2, 'bark_pale', segs=6)
-    blobs = [(3.4, 1.1, 14.2, 2.6), (-2.6, 1.9, 15.0, 2.7), (0.7, -3.0, 16.0, 2.5), (-0.9, 0.5, 17.6, 2.4),
-             (1.6, 2.2, 12.6, 2.0), (-2.2, -1.4, 13.0, 2.1), (2.6, -1.4, 13.6, 1.9), (0.2, 0.6, 15.4, 2.2)]
-    for i, (x, y, z, r) in enumerate(blobs):
-        b.ball(r, 'leaf_euc' if i % 2 else 'leaf_euc2', at=(x, y, z), sub=2, scale=(1, 1, 0.75), noise=0.3, seed=i + 11)
-    return b.done()
-
-
-def cypress():
-    b = Build('Cypress')
-    b.cyl(0.18, 0.12, 1.2, 'bark', at=(0, 0, -0.2), segs=8)
-    b.ball(1.0, 'leaf_cyp', at=(0, 0, 5.2), sub=3, scale=(1.05, 1.05, 4.9), noise=0.12, seed=3)
-    b.ball(0.7, 'leaf_cyp', at=(0.1, 0.05, 8.8), sub=2, scale=(1, 1, 2.0), noise=0.15, seed=5)
-    return b.done()
-
-
-def pine():
-    b = Build('Pine')
-    b.tube([(0, 0, -0.2), (0.5, 0.2, 4.0), (1.4, 0.4, 7.5), (1.9, 0.5, 9.0)], 0.32, 'bark', segs=8)
-    b.tube([(1.1, 0.35, 6.5), (-0.8, -0.6, 8.8)], 0.16, 'bark', segs=6)
-    b.tube([(1.5, 0.45, 8.0), (3.2, -1.2, 9.6)], 0.14, 'bark', segs=6)
-    blobs = [(1.9, 0.5, 10.2, 3.0), (-0.9, -0.7, 9.6, 2.6), (3.4, -1.3, 9.9, 2.3), (0.4, 2.0, 9.8, 2.2), (2.2, 2.0, 10.6, 2.0)]
-    for i, (x, y, z, r) in enumerate(blobs):
-        b.ball(r, 'leaf_pine', at=(x, y, z), sub=2, scale=(1, 1, 0.5), noise=0.25, seed=i + 21)
-    return b.done()
-
-
-def shrub():
-    b = Build('Shrub')
-    for i, (x, y, z, r) in enumerate([(0, 0, 0.75, 0.85), (0.5, 0.3, 0.6, 0.6), (-0.5, -0.2, 0.62, 0.62), (0.1, -0.5, 0.55, 0.55)]):
-        b.ball(r, 'leaf_shrub', at=(x, y, z), sub=2, scale=(1, 1, 0.9), noise=0.25, seed=i + 31)
-    return b.done()
-
-
-def oleander():
-    b = Build('Oleander')
-    for i, (x, y, z, r) in enumerate([(0, 0, 1.3, 1.0), (0.6, 0.3, 1.0, 0.75), (-0.6, -0.3, 1.05, 0.8), (0.0, 0.0, 2.0, 0.7)]):
-        b.ball(r, 'leaf_ole', at=(x, y, z), sub=2, scale=(1, 1, 1.1), noise=0.22, seed=i + 41)
-    import random
-    rnd = random.Random(7)
-    for k in range(26):
-        a = rnd.uniform(0, 6.283); z = rnd.uniform(0.9, 2.5)
-        r = 0.95 if z < 2.0 else 0.65
-        b.ball(0.12, 'flower_pink' if k % 4 else 'flower_white', at=(math.cos(a) * r, math.sin(a) * r, z), sub=1)
-    return b.done()
 
 
 def pavilion():
@@ -204,7 +149,7 @@ def turbine_rotor():
     return b.done()
 
 
-ALL = [eucalyptus, cypress, pine, shrub, oleander, pavilion, restroom, billboard, welcome_sign, turbine_tower, turbine_rotor]
+ALL = [pavilion, restroom, billboard, welcome_sign, turbine_tower, turbine_rotor]
 
 
 def main():
@@ -232,7 +177,7 @@ def main():
         sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.5
         sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
         cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
-        groups = [(0, 5), (5, 9), (9, 11)]
+        groups = [(0, 4), (4, 6)]
         for gi, (lo, hi) in enumerate(groups):
             x = 0.0
             for k in range(lo, hi):
@@ -240,8 +185,8 @@ def main():
                 ob.location.x = x + wdt / 2; x += wdt + 3.0
             for k in range(lo, hi):
                 obs[k].location.x -= x / 2
-            if gi == 2:
-                obs[9].location = (0, 0, 0); obs[10].location = HUB
+            if gi == 1:
+                obs[4].location = (0, 0, 0); obs[5].location = HUB
             for k, ob in enumerate(obs):
                 ob.hide_render = not (lo <= k < hi)
             hmax = max(obs[k].dimensions.z for k in range(lo, hi))

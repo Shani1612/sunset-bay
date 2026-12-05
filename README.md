@@ -374,8 +374,6 @@ The trucks were made of plain boxes. `blender/make_trucks.py` now builds them fr
 ### Grass everywhere, the plazas, the way out of the city, and more in the country (`country.glb`)
 
 `blender/make_country.py` builds `city/assets/country.glb` with propkit. All the designs are original:
-- **trees:** a eucalyptus, an Italian cypress and an Aleppo pine;
-- **shrubs:** a rounded shrub, and an oleander in flower;
 - **plaza buildings:** a picnic shelter with two tables, and a restroom block;
 - **signs:** a roadside billboard (the game puts the picture on its face), and a stone wall with a planter (the
   game writes the town's name on it);
@@ -428,6 +426,60 @@ Everything is placed through one check, `xClear`. It keeps things off:
 - what already stands there (the `POSTS` and the new things' own spots).
 
 Everything is instanced and culled by distance.
+
+### The country's trees and grass, remade (`trees.glb`)
+
+**The trees** are card trees now, like the city's palms and street trees, in place of the smooth balls they were.
+`blender/make_trees.py` (with its helpers in `blender/treekit.py`) builds `city/assets/trees.glb`.
+
+Each tree:
+- has limbs of tapered rings with a bark texture;
+- has a crown of leaf cards cut out by their texture's alpha;
+- has the cards' normals turned out from the crown's centre, so a crown shades as one mass of leaves, not as flat
+  cards;
+- comes in a near version and a light far version (`...L`);
+- has its textures painted in numpy.
+
+The six designs, all original:
+
+| Model | Height | Bark | Leaves |
+|---|---|---|---|
+| A river red gum | 19 m | Pale and mottled. | An open crown of hanging clumps of sickle leaves. |
+| An Aleppo pine | 12 m | Red-brown plates. | A flat umbrella of needle tufts. |
+| An Italian cypress | 10 m | — | A slim flame of scale foliage, never black now. |
+| An olive | 6 m | Grey. | A silvery crown. |
+| A shrub | 1.6 m | — | — |
+| An oleander | 2.4 m | — | Pink and white flowers. |
+
+The script asserts, for every model:
+- each leaf texture's coverage and brightness;
+- each model's height and face count;
+- that nothing reaches below the ground.
+
+**In the game,** the trees are drawn like the palms, by `lodInstanced`:
+- near and far versions, in the wind, with alpha-cut shadows;
+- each kind out to its own reach (eucalyptus 2.2 km, shrubs 500 m);
+- each set kept in 128 m cells, and each frame walks only the cells in view;
+- a per-tree scale.
+
+A card seen from behind keeps the crown's outward normal. The farmsteads' windbreaks are cypresses now, and their
+house trees are an LOD set too.
+
+**Placement:**
+- the interchange's infields have clumps of bushes, with no lone cypresses;
+- the windbreaks mix gums and cypresses, with gaps;
+- the plazas have olives on the picnic lawn;
+- the park's groves mix gums, pines, olives and cypresses.
+
+**The grass:**
+- **Near blades:** clumps of 18 thin curved blades (1–2 cm wide), dark at the foot and light at the tip. Their
+  normals point mostly up, so the meadow shades as one surface and its facets don't flash.
+- **Colour:** each clump is tinted by the ground's own variation (the same noise as the field texture under it), and
+  by patches of lush and dry grass, so the blades and the ground vary together.
+- **Far layer:** clumps of nine narrow blades with gentle growth with distance, where before there were broad
+  spikes.
+- **Wheat:** a layer of its own. Tillers of golden stalks with nodding ears grow in the field's rows, and they sway.
+- **The park:** the park round the skyline's towers has mown lawn blades now, except on the towers' squares.
 
 ## The city's cars (`city/assets/cars.glb`)
 

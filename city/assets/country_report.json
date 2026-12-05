@@ -1,44 +1,4 @@
 {
- "Eucalyptus": {
-  "triangles": 1004,
-  "size": [
-   11.341,
-   10.192,
-   19.744
-  ]
- },
- "Cypress": {
-  "triangles": 428,
-  "size": [
-   2.174,
-   2.165,
-   10.604
-  ]
- },
- "Pine": {
-  "triangles": 660,
-  "size": [
-   9.454,
-   8.164,
-   11.977
-  ]
- },
- "Shrub": {
-  "triangles": 320,
-  "size": [
-   2.281,
-   1.973,
-   1.547
-  ]
- },
- "Oleander": {
-  "triangles": 840,
-  "size": [
-   2.751,
-   2.258,
-   2.789
-  ]
- },
  "Pavilion": {
   "triangles": 300,
   "size": [

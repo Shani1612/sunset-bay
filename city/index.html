@@ -912,13 +912,14 @@ gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
 // the highway's things (blender/make_roads.py): barriers, rails, lights, the bridge, sign gantries, a filling station
-let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null,COUNTRYG=null;
+let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null,COUNTRYG=null,TREESG=null;
 gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',e);ROADSG=false;});
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridge',e);BRIDGEG=false;});
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
+gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
 // Highway 6's two bridges (blender/make_bridge2.py)
 gltfL.load('assets/bridges2.glb',g=>{BRIDGE2G=g;},undefined,e=>{console.warn('bridges2',e);BRIDGE2G=false;});
@@ -950,7 +951,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -1040,6 +1041,7 @@ function buildWorld(){
 
 // ---- materials
 const MATS={};
+const TREE_LEAVES=['EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves'];   // (trees.glb's leaf cards)
 const SIGN_COLS=['#c0392b','#1f5f99','#2a7d4f','#7d2a6e','#b8860b','#1c1c1c'],AWN_COLS=['#8e1f1f','#1f4e79','#225c3a','#5b2a66','#7a5a1f','#2a2a2a'];
 function cityMat(key,src){
   if(MATS[key])return MATS[key];
@@ -1066,6 +1068,7 @@ function cityMat(key,src){
     // (the fronds: drawn both sides; their leaflets cut out of the card by the texture's alpha)
     if(key==='PalmLeaf'||key==='PalmLeafDry'){m.side=THREE.DoubleSide;if(m.map){m.alphaTest=0.5;m.transparent=false;m.depthWrite=true;m.map.anisotropy=MAX_ANISO;}}
     if(key==='Leaves'){m.side=THREE.DoubleSide;if(!m.map)m.map=leafTex();m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);}
+    if(TREE_LEAVES.includes(key)){m.side=THREE.DoubleSide;m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(0.84,0.86,0.82);if(m.map)m.map.anisotropy=MAX_ANISO;}
     if(key==='WillowLeaves'){m.side=THREE.DoubleSide;m.alphaTest=0.45;m.transparent=false;m.depthWrite=true;m.color.setRGB(1,1,1);if(m.map)m.map.anisotropy=MAX_ANISO;}
   }
   return MATS[key]=m;
@@ -3480,7 +3483,10 @@ function buildGrass(FD,RB){
     if(RB[k]>=0){kind=RB[k]===3?9:6;dens=RB[k]===3||RB[k]===0?1:0;}
     else if(FD[o+3]){kind=FD[o];dens=kind===3?0:1;GD[o+1]=FD[o+1];}
     else{
-      if((x<MAXX+20&&Math.abs(z)<MAXZ+700)||(x<PROM1&&Math.abs(z)<BEACH_Z1+300)||x<PROM1+20)dens=0;
+      const park=x>=MINX&&x<MAXX+20&&(z<MINZ-3||z>MAXZ+3)&&Math.abs(z)<MAXZ+700;          // (the park round the skyline's towers)
+      if(park){kind=8;for(const [sx,sz,sa] of SKY_SPOTS){const dx=x-sx,dz=z-sz,c=Math.cos(sa),sn=Math.sin(sa);
+          if(Math.abs(dx*c+dz*sn)<35&&Math.abs(-dx*sn+dz*c)<35){dens=0;break;}}}
+      else if((x<MAXX+20&&Math.abs(z)<MAXZ+700)||(x<PROM1&&Math.abs(z)<BEACH_Z1+300)||x<PROM1+20)dens=0;
       else{const F=farmRoad(x,z);if(F&&F.d<3.9)dens=0;
         const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+4.5)dens=0;
         {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+4.5&&(!h6Span(L6.s)||T.H[k]>alRoadY(H6,L6.s,0)-4.5))dens=0;}
@@ -3499,6 +3505,12 @@ function buildGrass(FD,RB){
   const st=C.st.toFixed(1);
   const HDR=`attribute vec2 aOff;uniform vec2 uCam,uF0,uFN,uL0,uLN,uC0,uC1,uG;uniform float uTime,uPR;uniform sampler2D tG,tH,tFL;varying vec3 vTint;varying float vGold;
     float gH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    float gN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(gH(i),gH(i+vec2(1,0)),f.x),mix(gH(i+vec2(0,1)),gH(i+vec2(1,1)),f.x),f.y);}
+    // (the ground's variation (FIELD_GLSL's fVar, the same hash), and the meadow's patches: lush, dry, a little straw)
+    float gVar(vec2 w){return 0.55*gN(w/37.0)+0.3*gN(w/11.0+7.3)+0.15*gN(w/3.1+2.1);}
+    vec3 patchTint(vec2 w,int k){float v=gVar(w);vec3 c=vec3(0.82+0.36*v);
+      if(k==4||k==6||k==8){float d=smoothstep(0.42,0.78,gN(w/23.0+3.1)*0.7+gN(w/7.0)*0.3);c*=mix(vec3(0.9,1.04,0.88),vec3(1.12,1.0,0.7),d);}
+      return c;}
     bool inC(vec2 p){return p.x>=uC0.x&&p.y>=uC0.y&&p.x<=uC1.x&&p.y<=uC1.y;}
     // (the far land beyond the country: its mesh's own heights, the verges' weight and the distance to pavement or
     // water from a 25 m grid, its fields as its shader draws them)
@@ -3539,52 +3551,57 @@ function buildGrass(FD,RB){
     m.customProgramCacheKey=()=>key;
     const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;scene.add(mesh);
     mesh.onBeforeRender=(r_,s_,cam)=>u.uCam.value.set(cam.position.x,cam.position.z);GRASS.meshes.push(mesh);};
-  // (1) grass, soybeans, wheat, the hay's stubble, the lawns: a clump of 11 blades, each 3 segments, tapered, leaning
+  // (1) grass, soybeans, the hay's stubble, the lawns: a clump of 18 thin blades, each 4 segments, tapered to a point
+  // and bent over (lean t^2), dark at its foot and light yellow-green at its tip; their normals mostly up (the meadow
+  // shades as one surface, no flashing facets); each clump tinted by the ground's own variation and the meadow's
+  // patches (wheat has its own layer: 2b)
   {const r=rng(777),P=[],N=[],U=[],Cc=[],ID=[];
-    for(let b=0;b<11;b++){const a=r()*Math.PI*2,ox=(r()-0.5)*0.6,oz=(r()-0.5)*0.6,w=0.02+r()*0.025,h=0.45+r()*0.75,lean=(r()-0.3)*0.5,ca=Math.cos(a),sa=Math.sin(a),k0=P.length/3,sh=0.75+r()*0.3;
-      for(let q=0;q<=3;q++){const t=q/3,ww=w*(1-t*0.92),y=h*t,f=lean*t*t;
-        for(const sd of [-1,1]){const lx=sd*ww;P.push(ox+lx*ca-f*sa,y,oz-lx*sa-f*ca);N.push(-sa*0.3,1,-ca*0.3);U.push(sd*0.5+0.5,t);
-          Cc.push(lerp(0.04,0.2,t)*sh,lerp(0.07,0.3,t)*sh,lerp(0.02,0.08,t)*sh);}
-        if(q<3){const v=k0+q*2;ID.push(v,v+1,v+3,v,v+3,v+2);}}}
-    const STEP=0.7,RAD=MOBILE?18:30,n=Math.ceil(RAD/STEP),OFF=[];
+    for(let b=0;b<18;b++){const a=r()*Math.PI*2,rd=Math.sqrt(r())*0.34,ox=Math.cos(a)*rd,oz=Math.sin(a)*rd,w=0.009+r()*0.009,h=0.42+r()*0.58;
+      const la=r()*Math.PI*2,lean=0.12+r()*0.4,ca=Math.cos(la),sa=Math.sin(la),k0=P.length/3,sh=0.8+r()*0.35,yl=r();
+      for(let q=0;q<=4;q++){const t=q/4,ww=w*(1-t*0.9),y=h*(t-0.3*lean*t*t),f=lean*h*t*t;
+        for(const sd of [-1,1]){P.push(ox+ca*f-sa*sd*ww,y,oz+sa*f+ca*sd*ww);N.push(ca*0.2,1,sa*0.2);U.push(sd*0.5+0.5,t);
+          Cc.push(lerp(0.045,0.2+0.08*yl,t)*sh,lerp(0.07,0.29,t)*sh,lerp(0.02,0.07+0.03*yl,t)*sh);}
+        if(q<4){const v=k0+q*2;ID.push(v,v+1,v+3,v,v+3,v+2);}}}
+    const STEP=0.74,RAD=MOBILE?17:27,n=Math.ceil(RAD/STEP),OFF=[];
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++)if(Math.hypot(i,j)*STEP<RAD+STEP)OFF.push(i,j);
     layer(P,N,U,Cc,ID,OFF,`vec2 cell=floor(uCam/${STEP.toFixed(2)})+aOff;vec2 bp=(cell+vec2(gH(cell),gH(cell+3.7))*0.9)*${STEP.toFixed(2)};
       vec4 gd=gdAt(bp);int k=int(gd.r*255.0+0.5);float rnd=gH(cell+9.1);
-      const float KH[10]=float[10](0.0,0.62,0.95,0.0,0.36,0.13,0.46,0.0,0.12,2.1);
-      const float KW[10]=float[10](0.0,2.6,0.8,0.0,1.0,0.9,1.0,0.0,0.85,0.55);
-      const vec3 KC[10]=vec3[10](vec3(0.0),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.78,0.86,0.58),vec3(0.9,0.88,0.78),vec3(0.86,0.9,0.6),vec3(0.0),vec3(0.8,0.95,0.6),vec3(0.95,0.92,0.62));
+      const float KH[10]=float[10](0.0,0.62,0.0,0.0,0.42,0.16,0.5,0.0,0.14,2.1);
+      const float KW[10]=float[10](0.0,2.4,0.8,0.0,1.0,0.9,1.0,0.0,0.9,0.6);
+      const vec3 KC[10]=vec3[10](vec3(0.0),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.86,0.92,0.62),vec3(1.2,1.05,0.72),vec3(0.9,0.96,0.62),vec3(0.0),vec3(0.84,1.0,0.62),vec3(0.95,0.92,0.62));
       if(k==1){float sp=0.76;if(gd.g>0.5)bp.y=(floor(bp.y/sp)+0.5)*sp;else bp.x=(floor(bp.x/sp)+0.5)*sp;}
-      float dist=length(bp-uCam),sc=(1.0-smoothstep(${(RAD*0.62).toFixed(1)},${RAD.toFixed(1)},dist))*step(rnd,gd.b);
-      float H=KH[k]*(0.8+0.4*gH(cell+1.3)),W=KW[k];
+      float dist=length(bp-uCam),sc=(1.0-smoothstep(${(RAD*0.6).toFixed(1)},${RAD.toFixed(1)},dist))*step(rnd,gd.b);
+      float H=KH[k]*(0.75+0.5*gH(cell+1.3))*(0.85+0.3*gN(bp/5.0)),W=KW[k];
       float ang=gH(cell+5.5)*6.2832,ca=cos(ang),sa=sin(ang);
       vec3 transformed=vec3((position.x*ca-position.z*sa)*W,position.y*H,(position.x*sa+position.z*ca)*W)*sc;
       float t=uv.y,wv=sin(uTime*1.9+bp.x*0.21+bp.y*0.17)*0.6+sin(uTime*3.3+bp.x*0.7)*0.25;
       transformed.xz+=vec2(0.8,0.5)*wv*t*t*H*0.22*sc;
       transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
-      vTint=KC[k]*(0.86+0.28*gH(cell+2.2));vGold=(k==2||k==5)?1.0:0.0;`,'grass');}
-  // (1b) the far grass: beyond the blades' ring, out to FAR, clumps of seven broad single-triangle blades on a coarser
-  // grid (corn as tall dark tufts in its rows' places), fading in where the near ring fades out and away at FAR, so
-  // the ground reads as grass to the horizon's haze and no edge shows
+      vTint=KC[k]*patchTint(bp,k)*(0.9+0.2*gH(cell+2.2));vGold=k==5?1.0:0.0;`,'grass');}
+  // (1b) the far grass: beyond the blades' ring, out to FAR, clumps of nine narrow blades on a coarser grid (corn as
+  // tall dark tufts in its rows' places, wheat as golden ones), tinted as the ground under them is (the same
+  // variation), fading in where the near ring fades out and away at FAR: the ground reads as a meadow to the haze
   {const r=rng(4242),P=[],N=[],U=[],Cc=[],ID=[];
-    for(let b=0;b<7;b++){const a=r()*Math.PI*2,ox=(r()-0.5)*0.9,oz=(r()-0.5)*0.9,w=0.07+r()*0.06,h=0.5+r()*0.7,lean=(r()-0.3)*0.5,ca=Math.cos(a),sa=Math.sin(a),k0=P.length/3,sh=0.75+r()*0.3;
-      for(const [lx,y,t] of [[-w,0,0],[w,0,0],[lean*0.3,h,1]]){P.push(ox+lx*ca-y*lean*sa*0.3,y,oz-lx*sa-y*lean*ca*0.3);N.push(-sa*0.3,1,-ca*0.3);U.push(0.5,t);
-        Cc.push(lerp(0.05,0.19,t)*sh,lerp(0.08,0.29,t)*sh,lerp(0.025,0.075,t)*sh);}
+    for(let b=0;b<9;b++){const a=r()*Math.PI*2,rd=Math.sqrt(r())*0.5,ox=Math.cos(a)*rd,oz=Math.sin(a)*rd,w=0.025+r()*0.015,h=0.45+r()*0.5,
+      la=r()*Math.PI*2,lean=(0.1+r()*0.35)*h,ca=Math.cos(la),sa=Math.sin(la),k0=P.length/3,sh=0.8+r()*0.3;
+      for(const [sd,t] of [[-1,0],[1,0],[0,1]]){P.push(ox+ca*lean*t-sa*sd*w,h*t,oz+sa*lean*t+ca*sd*w);N.push(ca*0.2,1,sa*0.2);U.push(0.5,t);
+        Cc.push(lerp(0.06,0.2,t)*sh,lerp(0.09,0.29,t)*sh,lerp(0.03,0.075,t)*sh);}
       ID.push(k0,k0+1,k0+2);}
-    const STEP=MOBILE?2.2:1.7,R0=MOBILE?10:17,FAR=MOBILE?70:165,n=Math.ceil(FAR/STEP),OFF=[];
+    const STEP=MOBILE?2.2:1.6,R0=MOBILE?10:16,FAR=MOBILE?70:165,n=Math.ceil(FAR/STEP),OFF=[];
     for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=Math.hypot(i,j)*STEP;if(d<FAR+STEP&&d>R0-2*STEP)OFF.push(i,j);}
     layer(P,N,U,Cc,ID,OFF,`vec2 cell=floor(uCam/${STEP.toFixed(2)})+aOff;vec2 bp=(cell+vec2(gH(cell),gH(cell+3.7))*0.9)*${STEP.toFixed(2)};
       vec4 gd=gdAt(bp);int k=int(gd.r*255.0+0.5);float rnd=gH(cell+9.1);
-      const float KH[10]=float[10](2.0,0.62,0.95,0.0,0.36,0.13,0.46,0.0,0.12,2.1);
-      const float KW[10]=float[10](0.9,2.0,1.1,0.0,1.3,1.2,1.3,0.0,1.2,0.7);
-      const vec3 KC[10]=vec3[10](vec3(0.62,0.82,0.5),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.78,0.86,0.58),vec3(0.9,0.88,0.78),vec3(0.86,0.9,0.6),vec3(0.0),vec3(0.8,0.95,0.6),vec3(0.95,0.92,0.62));
-      float dist=length(bp-uCam),sc=smoothstep(${(R0).toFixed(1)},${(R0+9).toFixed(1)},dist)*(1.0-smoothstep(${(FAR*0.72).toFixed(1)},${FAR.toFixed(1)},dist))*step(rnd,gd.b);
-      float H=KH[k]*(0.8+0.4*gH(cell+1.3))*(1.0+dist/260.0),W=KW[k]*(1.0+dist/120.0);
+      const float KH[10]=float[10](2.0,0.6,0.85,0.0,0.4,0.15,0.48,0.0,0.13,2.1);
+      const float KW[10]=float[10](1.6,1.8,1.0,0.0,1.1,1.0,1.1,0.0,1.0,0.7);
+      const vec3 KC[10]=vec3[10](vec3(0.62,0.82,0.5),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.86,0.92,0.62),vec3(1.2,1.05,0.72),vec3(0.9,0.96,0.62),vec3(0.0),vec3(0.84,1.0,0.62),vec3(0.95,0.92,0.62));
+      float dist=length(bp-uCam),sc=smoothstep(${(R0).toFixed(1)},${(R0+8).toFixed(1)},dist)*(1.0-smoothstep(${(FAR*0.72).toFixed(1)},${FAR.toFixed(1)},dist))*step(rnd,gd.b);
+      float H=KH[k]*(0.75+0.5*gH(cell+1.3))*(0.85+0.3*gN(bp/5.0))*(1.0+dist/600.0),W=KW[k]*(1.0+dist/400.0);
       float ang=gH(cell+5.5)*6.2832,ca=cos(ang),sa=sin(ang);
       vec3 transformed=vec3((position.x*ca-position.z*sa)*W,position.y*H,(position.x*sa+position.z*ca)*W)*sc;
       float t=uv.y,wv=sin(uTime*1.9+bp.x*0.21+bp.y*0.17)*0.6;
       transformed.xz+=vec2(0.8,0.5)*wv*t*H*0.15*sc;
       transformed+=vec3(bp.x,hAt(bp)-0.04,bp.y);
-      vTint=KC[k]*(0.86+0.28*gH(cell+2.2));vGold=(k==2||k==5)?1.0:0.0;`,'grassfar');}
+      vTint=KC[k]*patchTint(bp,k)*(0.9+0.2*gH(cell+2.2));vGold=(k==2||k==5)?1.0:0.0;`,'grassfar');}
   // (2) corn: a plant every 32 cm along rows 76 cm apart; a stalk, seven arching leaves, the tassel
   {const r=rng(991),P=[],N=[],U=[],Cc=[],ID=[],Hc=2.3;
     const quad=(a,b,c,d,ca,cb)=>{const k=P.length/3;for(const [p,cl] of [[a,ca],[b,ca],[c,cb],[d,cb]]){P.push(p[0],p[1],p[2]);N.push(0,1,0);U.push(0,p[1]/Hc);Cc.push(cl[0],cl[1],cl[2]);}ID.push(k,k+1,k+2,k,k+2,k+3);};
@@ -3609,6 +3626,34 @@ function buildGrass(FD,RB){
       transformed.xz+=vec2(0.7,0.5)*wv*t*t*0.22*sc;
       transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
       vTint=vec3(0.62+0.18*gH(ce+2.2));vGold=0.0;`,'corn');}
+  // (2b) wheat: a tiller of five stalks every 25 cm along rows 18 cm apart; each stalk a thin straw, a leaf, and its
+  // ear (two crossed cards, nodding), golden; the ears sway in the wind
+  {const r=rng(515),P=[],N=[],U=[],Cc=[],ID=[];
+    const quad=(a,b,c,d,ca,cb,ta,tb)=>{const k=P.length/3;for(const [p,cl,t] of [[a,ca,ta],[b,ca,ta],[c,cb,tb],[d,cb,tb]]){P.push(p[0],p[1],p[2]);N.push(0,1,0);U.push(0,t);Cc.push(cl[0],cl[1],cl[2]);}ID.push(k,k+1,k+2,k,k+2,k+3);};
+    for(let b=0;b<5;b++){const ox=(r()-0.5)*0.12,oz=(r()-0.5)*0.12,h=0.78+r()*0.2,la=r()*6.28,ln=0.04+r()*0.06,lx=Math.cos(la)*ln,lz=Math.sin(la)*ln,sh=0.85+r()*0.25,pa=r()*3.14,px=Math.cos(pa),pz=Math.sin(pa);
+      const top=[ox+lx,h,oz+lz],w=0.0035;
+      quad([ox-px*w,0,oz-pz*w],[ox+px*w,0,oz+pz*w],[top[0]+px*w,top[1]-0.1,top[2]+pz*w],[top[0]-px*w,top[1]-0.1,top[2]-pz*w],[0.36*sh,0.28*sh,0.1*sh],[0.6*sh,0.47*sh,0.17*sh],0,h-0.1);
+      // (the ear: from the straw's top, 9 cm, nodding out a little)
+      const e0=[top[0],top[1]-0.1,top[2]],e1=[top[0]+lx*0.6,top[1]+0.0,top[2]+lz*0.6];
+      for(const [qx,qz] of [[px,pz],[-pz,px]]){const W=0.014;quad([e0[0]-qx*W*0.5,e0[1],e0[2]-qz*W*0.5],[e0[0]+qx*W*0.5,e0[1],e0[2]+qz*W*0.5],[e1[0]+qx*W,e1[1],e1[2]+qz*W],[e1[0]-qx*W,e1[1],e1[2]-qz*W],
+        [0.58*sh,0.42*sh,0.13*sh],[0.8*sh,0.63*sh,0.26*sh],h-0.1,h);}
+      // (a leaf, arching out from a third of the way up)
+      const y0=0.25+r()*0.2,L=0.2+r()*0.08,qa=r()*6.28,dx=Math.cos(qa),dz=Math.sin(qa),qx=-dz*0.007,qz=dx*0.007;
+      quad([ox-qx,y0,oz-qz],[ox+qx,y0,oz+qz],[ox+dx*L+qx*0.3,y0+L*0.35,oz+dz*L+qz*0.3],[ox+dx*L-qx*0.3,y0+L*0.35,oz+dz*L-qz*0.3],[0.42*sh,0.36*sh,0.12*sh],[0.62*sh,0.5*sh,0.18*sh],y0,y0+L*0.35);}
+    const RAD=MOBILE?7:12,ni=Math.ceil(RAD/0.18),nj=Math.ceil(RAD/0.25),OFF=[];
+    for(let j=-nj;j<=nj;j++)for(let i=-ni;i<=ni;i++)if(Math.hypot(i*0.18,j*0.25)<RAD+0.3)OFF.push(i,j);
+    layer(P,N,U,Cc,ID,OFF,`vec2 ce=vec2(floor(uCam.x/0.18)+aOff.x,floor(uCam.y/0.25)+aOff.y);
+      vec2 bp=vec2((ce.x+0.5)*0.18+(gH(ce)-0.5)*0.03,(ce.y+gH(ce+1.7)*0.5)*0.25);
+      vec4 gd=gdAt(bp);float ok=float(int(gd.r*255.0+0.5)==2&&gd.g<0.5);
+      if(ok<0.5){ce=vec2(floor(uCam.x/0.25)+aOff.y,floor(uCam.y/0.18)+aOff.x);
+        bp=vec2((ce.x+gH(ce+1.7)*0.5)*0.25,(ce.y+0.5)*0.18+(gH(ce)-0.5)*0.03);gd=gdAt(bp);ok=float(int(gd.r*255.0+0.5)==2&&gd.g>0.5);}
+      float dist=length(bp-uCam),sc=(1.0-smoothstep(${(RAD*0.65).toFixed(1)},${RAD.toFixed(1)},dist))*ok*step(gH(ce+4.4),0.96)*gd.b;
+      float H=0.9+0.2*gN(bp/4.0)+0.08*gH(ce+2.9),ang=gH(ce+5.5)*6.2832,ca=cos(ang),sa=sin(ang);
+      vec3 transformed=vec3(position.x*ca-position.z*sa,position.y*H,position.x*sa+position.z*ca)*sc;
+      float t=uv.y,wv=sin(uTime*1.6+bp.x*0.3+bp.y*0.2)*0.7+sin(uTime*3.1+bp.y*0.9)*0.25;
+      transformed.xz+=vec2(0.7,0.5)*wv*t*t*0.12*sc;
+      transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
+      vTint=vec3(0.9+0.2*gVar(bp))*(0.92+0.16*gH(ce+2.2));vGold=0.0;`,'wheat');}
 }
 function updateGrass(){if(!GRASS.meshes.length)return;const p=camera.position,B=GRASS.far||CTRY,v=p.x>B.x0&&p.x<B.x1&&p.z>B.z0&&p.z<B.z1&&p.y<terrH(p.x,p.z)+120;
   for(const m of GRASS.meshes)m.visible=v;}
@@ -3724,9 +3769,9 @@ function buildFarms(){
     {const f=[S.ux*hm,S.uz*hm];at('FarmTractor',-hm*4,50,f,Y);box(-hm*4-2.8,50,-hm*4+2.6,50,1.3,3);}
     // trees: by the house, and the windbreak behind it all
     for(const [al,ac] of [[-hm*36,17],[hm*11,18],[hm*35,22],[-hm*44,40]]){const q=P(al+(r()-0.5)*3,ac+(r()-0.5)*3),y=terrH(q.x,q.z),k=1.5+r()*0.4,an=r()*6.28;
-      if(PROPS.Tree1){OAKS.push({m:modM(q.x,y,q.z,Math.cos(an),Math.sin(an)).multiply(new THREE.Matrix4().makeScale(k,k,k))});}else put('Oak',q.x,y,q.z,Math.cos(an),Math.sin(an));addPost(q.x,q.z,0.5);}
+      if(PROPS.Tree1L)OAKS.push([q.x,y,q.z,an,0,k]);else put('Oak',q.x,y,q.z,Math.cos(an),Math.sin(an));addPost(q.x,q.z,0.5);}
     for(let al=-62;al<=62;al+=6.5)for(const ac of [104,110]){if(ac===110&&r()<0.3)continue;
-      const q=at('Spruce',al+(ac===110?3.2:0)+(r()-0.5)*1.6,ac+(r()-0.5)*1.5,[r()-0.5,r()-0.5]);addPost(q.x,q.z,0.4);}
+      const q=P(al+(ac===110?3.2:0)+(r()-0.5)*1.6,ac+(r()-0.5)*1.5);treeAdd('Cypress',q.x,terrH(q.x,q.z)-0.05,q.z,r()*6.28,0.9+r()*0.2);addPost(q.x,q.z,0.4);}
     // a white board fence along the house's lawn; the mailbox at the drive; a few round bales by the barn
     for(let al=-4;al>-50;al-=2.4){const a=P(hm*al,9.5),f=[S.ux*hm,S.uz*hm];put('BoardFence',a.x-f[0]*1.2,terrH(a.x,a.z),a.z-f[1]*1.2,-f[1],f[0]);}
     {const a=P(-hm*2.8,9.5),b=P(-hm*50,9.5);addLine(a.x,a.z,b.x,b.z,0.12,Y,-1,1.4);}
@@ -3763,7 +3808,7 @@ function buildFarms(){
   for(const n in I){const T=tpl(FARMG.scene,n,false);if(!T){console.warn('farm: no '+n);continue;}
     const vis={Farmhouse:1600,Ranch:1400,Barn:1800,Silo:1800,GrainBin:1500,MachineShed:1400,Windmill:900,PowerPole:900,Oak:1200,Spruce:1100,Cow:450,HayBale:500,FencePost:260,BoardFence:300,Mailbox:200,FarmTractor:500}[n]||600;
     instancedM(T,I[n],vis>=900,vis);}
-  if(OAKS.length){OAKS.sc=1.9;instancedM(PROPS.Tree1,OAKS,true,1200);}
+  if(OAKS.length)lodInstanced(PROPS.Tree1,PROPS.Tree1L,OAKS,1600);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));
   const wl=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x26282a,transparent:true,opacity:0.85}));wl.frustumCulled=true;g.computeBoundingSphere();scene.add(wl);
   FARM.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
@@ -3776,6 +3821,15 @@ function buildFarms(){
 // groves by the highway, and a wind farm on the eastern rise, its rotors turning
 let FARLAND=null;
 const TURB={ims:[],list:[],ang:0};
+// the country's trees and bushes (trees.glb, blender/make_trees.py): gathered by kind as [x, y, z, turn, 0, scale],
+// drawn by buildTreeSets as LOD sets (near and far versions, in the wind), each out to its own reach
+const TSPEC={Eucalyptus:2200,Pine:2000,Cypress:1800,Olive:1400,Shrub:500,Oleander:600},TL={};
+function treeAdd(n,x,y,z,an,k){(TL[n]||(TL[n]=[])).push([x,y,z,an,0,k||1]);}
+function buildTreeSets(){
+  if(!TREESG)return;
+  for(const n in TL){const hi=TREESG.scene.getObjectByName(n),lo=TREESG.scene.getObjectByName(n+'L');if(!hi||!lo||!TL[n].length)continue;
+    lodInstanced(tpl(TREESG.scene,n,false),tpl(TREESG.scene,n+'L',false),TL[n],TSPEC[n]||1500);}
+  XTRA.trees=Object.fromEntries(Object.entries(TL).map(([k,v])=>[k,v.length]));}
 // the ground's height anywhere: the country's, or the far land's mesh (its 25 m grid, split as its triangles are)
 function landY(x,z){const C=CTRY;if(x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1)return terrH(x,z);
   const F=FARLAND;if(!F)return terrRaw(x,z);const fx=clamp((x-F.x0)/25,0,F.nx-1.001),fz=clamp((z-F.z0)/25,0,F.nz-1.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;
@@ -3817,12 +3871,14 @@ function buildExtras(){
   for(const k in HW.paths){const P=HW.paths[k];for(let s=0;s<=P.len;s+=3){const q=polyAt(P,s),key=Math.floor(q.x/20)+'|'+Math.floor(q.z/20);
     if(!RAMP_G.has(key))RAMP_G.set(key,[]);RAMP_G.get(key).push([q.x,q.z]);}}
   const r=rng(9090),I={},big=MOBILE?0.55:1;
+  xSpot(RX0-36,CZ-24,10);                               // (the welcome sign's place, kept from the trees round it)
   // put a model: turned an, scaled k, and kept (a post for the player and the cars, its spot for what comes after)
   const put=(n,x,z,an,k,post,y)=>{k=k||1;const m=modM(x,y!==undefined?y:landY(x,z)-0.05,z,Math.cos(an),Math.sin(an));if(k!==1)m.multiply(new THREE.Matrix4().makeScale(k,k,k));
-    (I[n]||(I[n]=[])).push({m});if(post)addPost(x,z,post*k);xSpot(x,z,(post||0.5)*k+1.2);};
-  const TREE=[['Eucalyptus',0.45],['Pine',0.4],['Cypress',0.3]];
+    if(TSPEC[n])treeAdd(n,x,y!==undefined?y:landY(x,z)-0.05,z,an,k);else (I[n]||(I[n]=[])).push({m});
+    if(post)addPost(x,z,post*k);xSpot(x,z,(post||0.5)*k+1.2);};
+  const TREE=[['Eucalyptus',0.45],['Pine',0.4],['Cypress',0.3],['Olive',0.35]];
   const tree=(x,z,kind,k)=>{const t=TREE.find(q=>q[0]===kind);put(kind,x,z,r()*6.28,k||0.85+r()*0.3,t[1]);};
-  const mix=w=>{const u=r();return u<w[0]?'Eucalyptus':u<w[0]+w[1]?'Pine':'Cypress';};
+  const mix=w=>{const u=r();return u<w[0]?'Eucalyptus':u<w[0]+w[1]?'Pine':u<w[0]+w[1]+(w[2]||0)?'Olive':'Cypress';};
   // (1) the park round the skyline's towers: paved squares under them, lawns, groves
   {const LW=newG(),PV=newG();
     for(const [z0,z1] of [[MINZ-700,MINZ-3],[MAXZ+3,MAXZ+700]]){const k=LW.p.length/3;
@@ -3833,15 +3889,15 @@ function buildExtras(){
     const lm=fieldTileMat(4,0.95);lm.polygonOffset=true;lm.polygonOffsetFactor=-1;lm.polygonOffsetUnits=-1;meshOf(LW,lm);
     const pm=texMat('sidewalk_light',0.84);pm.color.setRGB(0.82,0.81,0.79);pm.polygonOffset=true;pm.polygonOffsetFactor=-2;pm.polygonOffsetUnits=-2;meshOf(PV,pm);
     for(const [z0,z1] of [[MINZ-690,MINZ-14],[MAXZ+14,MAXZ+690]])for(let g=0;g<Math.round(46*big);g++){
-      const cx=rr(MINX+20,MAXX+8),cz=rr(z0+20,z1-20),n=4+Math.floor(r()*8),kind=mix([0.5,0.35]);
+      const cx=rr(MINX+20,MAXX+8),cz=rr(z0+20,z1-20),n=4+Math.floor(r()*8),kind=mix([0.4,0.25,0.22]);
       for(let t=0;t<n;t++){const x=cx+(r()-0.5)*40,z=cz+(r()-0.5)*40;if(z<z0||z>z1||x<MINX+4||x>MAXX+14)continue;
-        if(!SKY_SPOTS.every(q=>Math.hypot(q[0]-x,q[1]-z)>50)||!xFree(x,z,2.5))continue;tree(x,z,r()<0.75?kind:mix([0.4,0.4]));}}}
+        if(!SKY_SPOTS.every(q=>Math.hypot(q[0]-x,q[1]-z)>50)||!xFree(x,z,2.5))continue;tree(x,z,r()<0.75?kind:mix([0.35,0.3,0.2]));}}}
   // (2) the belt of trees along the city's east edge (two rows by the interchange, a wood beyond its ramps)
   for(let z=MINZ-690;z<=MAXZ+690;z+=15)for(let x=MAXX+26;x<=HX0-30;x+=15){
     if(Math.abs(z-CZ)<520&&x>RX0-24)continue;
     const X=x+(r()-0.5)*7,Z=z+(r()-0.5)*7;if(r()>(MOBILE?0.4:0.62)||!xClear(X,Z,2.5))continue;tree(X,Z,mix([0.6,0.25]));}
   // (3) the street out: palms on its sidewalks and verges, the stone wall with the town's name at the city's door
-  {const wx=RX0-30,wz=CZ-24;put('WelcomeSign',wx,wz,-Math.PI/2,1,0);for(let k=-5;k<=5;k+=2.5)xSpot(wx+0.6,wz-k,2.2);
+  {const wx=RX0-30,wz=CZ-24;put('WelcomeSign',wx,wz,-Math.PI/2,1,0);for(let k=-5;k<=5;k+=2.5)xSpot(wx+0.6,wz-k,2.2);xSpot(wx-6,wz,9);   // (nothing behind it either)
     {const a=new THREE.Vector3(),M=modM(wx,landY(wx,wz)-0.05,wz,0,-1);for(const [lz,lx0,lx1] of [[0,-5.6,5.6],[1.1,-5.3,5.3]]){const A=new THREE.Vector3(lx0,0,lz).applyMatrix4(M),B=new THREE.Vector3(lx1,0,lz).applyMatrix4(M);addLine(A.x,A.z,B.x,B.z,lz?0.8:0.45,landY(wx,wz),-1,lz?0.4:2.2);}
       const cv=document.createElement('canvas');cv.width=1024;cv.height=128;const x=cv.getContext('2d');x.textAlign='center';x.textBaseline='middle';
       x.fillStyle='#3a2c1c';x.font='800 64px Heebo, Arial';x.fillText('ברוכים הבאים למפרץ השקיעה',512,48);x.font='600 30px Heebo, Arial';x.fillText('W E L C O M E   T O   S U N S E T   B A Y',512,104);
@@ -3856,8 +3912,9 @@ function buildExtras(){
   // (4) the interchange's infields: oleanders in drifts, cypresses and palms standing up among them
   for(let z=CZ-660;z<=CZ+660;z+=9)for(const [x0,x1] of [[RX0-30,HX0-4],[HX1+4,RX1+40]])for(let x=x0;x<=x1;x+=9){
     if(Math.abs(z-CZ)<30||vnoise(x/70,z/70,313)<0.25)continue;                        // (in drifts, lawn between)
-    const X=x+(r()-0.5)*5,Z=z+(r()-0.5)*5,u=r();if(u>(MOBILE?0.22:0.36)||!xClear(X,Z,1.2,{hw:4}))continue;
-    if(u<0.06)tree(X,Z,'Cypress',0.8+r()*0.25);else put(u<0.4?'Oleander':'Shrub',X,Z,r()*6.28,0.85+r()*0.4,0.9);}
+    if(r()>(MOBILE?0.05:0.08))continue;                                                 // (a clump of 3 to 7 bushes)
+    const kind=r()<0.45?'Oleander':'Shrub',nb=3+Math.floor(r()*5);
+    for(let b=0;b<nb;b++){const X=x+(r()-0.5)*11,Z=z+(r()-0.5)*11;if(xClear(X,Z,1.2,{hw:4}))put(kind,X,Z,r()*6.28,0.85+r()*0.4,0.9);}}
   // (5) the plazas: lawns with their concrete borders (a strip along the highway, the picnic lawn, the restrooms'),
   // shrubs, the shelter, the restroom block, trees round the lots
   {const LW=newG(),BD=newG(),dy=0.03;
@@ -3871,7 +3928,7 @@ function buildExtras(){
       {const q=at(5,55);put('Pavilion',q.x,q.z,ang(5,55,0),1,0,Y+0.03);
         const p=(lx,lz)=>pzLocal(P,5,55,1,lx,lz);for(const [lx,lz] of [[-3.3,-3.3],[-3.3,3.3],[3.3,-3.3],[3.3,3.3]]){const c=p(lx,lz);addPost(c.x,c.z,0.18);}
         for(const lx of [-1.7,1.7]){const a=p(lx,-1.1),b=p(lx,1.1);addLine(a.x,a.z,b.x,b.z,0.95,Y,-1,0.85);}}
-      for(const [a,w] of [[-12,50.5],[-12,60],[22,50.5],[22,60]]){const q=at(a,w);put(a<0?'Pine':'Eucalyptus',q.x,q.z,r()*6.28,0.75+r()*0.15,0.4,Y+0.03);}
+      for(const [a,w] of [[-12,50.5],[-12,60],[22,50.5],[22,60]]){const q=at(a,w);put('Olive',q.x,q.z,r()*6.28,0.9+r()*0.2,0.35,Y+0.03);}
       for(let a=-13;a<=23;a+=4){if(nearL(a,48.2,2.6)||Math.abs(a-5)<5)continue;const q=at(a,48.2);put('Shrub',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
       {const q=at(-92,57),f=at(-92,40),fx=f.x-q.x,fz=f.z-q.z;put('Restroom',q.x,q.z,Math.atan2(-fx,fz),1,0,Y+0.03);
         const p=(lx,lz)=>pzLocal(P,-92,57,1,lx,lz);for(const [x0,z0,x1,z1] of [[-3.5,-2.2,3.5,-2.2],[-3.5,2.2,3.5,2.2],[-3.5,-2.2,-3.5,2.2],[3.5,-2.2,3.5,2.2]]){const a=p(x0,z0),b=p(x1,z1);addLine(a.x,a.z,b.x,b.z,0.15,Y,-1,3.6);}}
@@ -3924,10 +3981,11 @@ function buildExtras(){
   {const row=(ax,X,t0,t1,off,kind)=>{const sp=kind==='Cypress'?6:kind==='Eucalyptus'?11:9;
       for(let t=t0;t<=t1;t+=sp){const x=ax==='z'?X+off:t,z=ax==='z'?t:X+off,tt=t-(ax==='z'?FARM.GZ:FARM.GX);
         if(Math.min(((tt%400)+400)%400,400-((tt%400)+400)%400)<22)continue;                      // (clear of the crossroads)
+        if(r()<0.15)continue;                                                                // (gaps in the row)
         const X2=x+(r()-0.5)*1.2,Z2=z+(r()-0.5)*1.2;if(!xClear(X2,Z2,1.5,{road:false}))continue;
         if(x>CTRY.x0&&x<CTRY.x1&&z>CTRY.z0&&z<CTRY.z1){const F=farmRoad(X2,Z2);if(F&&F.R.X!==X&&F.d<14)continue;if(fieldAt(X2,Z2))continue;}
         tree(X2,Z2,kind,kind==='Cypress'?0.9+r()*0.2:0.8+r()*0.3);}};
-    for(const R of FARM.roads)if(r()<0.3){const L=R.b-R.a,t0=R.a+r()*Math.max(0,L-500);row(R.ax,R.X,t0,Math.min(R.b,t0+260+r()*240),R.ax==='z'?-10:(r()<0.5?-10:10),r()<0.55?'Cypress':'Eucalyptus');}
+    for(const R of FARM.roads)if(r()<0.3){const L=R.b-R.a,t0=R.a+r()*Math.max(0,L-500);row(R.ax,R.X,t0,Math.min(R.b,t0+260+r()*240),R.ax==='z'?-10:(r()<0.5?-10:10),r()<0.4?'Cypress':'Eucalyptus');}
     const F=FARLAND||{x0:0,nx:1,z0:0,nz:1},X0=F.x0,X1=F.x0+(F.nx-1)*25,Z0=F.z0,Z1=F.z0+(F.nz-1)*25,nSeg=Math.round(44*big);let made=0;
     for(let k=0;k<600&&made<nSeg;k++){const ax=r()<0.5?'z':'x',g=Math.floor(r()*30)*400,X=(ax==='z'?FARM.GX:FARM.GZ)+g-4000;
       const t0=(ax==='z'?Z0:X0)+300+Math.floor(r()*40)*200,t1=t0+200+Math.floor(r()*3)*200;
@@ -3935,7 +3993,7 @@ function buildExtras(){
       if(mid[0]<X0+300||mid[0]>X1-300||mid[1]<Z0+300||mid[1]>Z1-300)continue;
       if(mid[0]>CTRY.x0-50&&mid[0]<CTRY.x1+50&&mid[1]>CTRY.z0-50&&mid[1]<CTRY.z1+50)continue;
       if(Math.hypot(mid[0]-600,mid[1])>4200)continue;
-      row(ax,X,t0,t1,9,r()<0.6?'Cypress':'Eucalyptus');made++;}}
+      row(ax,X,t0,t1,9,r()<0.45?'Cypress':'Eucalyptus');made++;}}
   // (9) woods along the river's far reaches (out of the country) and groves on the open ground by the highway
   for(let k=0;k<Math.round(70*big);k++){const s=r()*RIVER.len,q=riverAt(s),sd=r()<0.5?-1:1,e=q.hw+26+r()*34,cx=q.x+q.tz*sd*e,cz=q.z-q.tx*sd*e;
     if(cx>CTRY.x0&&cx<CTRY.x1&&cz>CTRY.z0&&cz<CTRY.z1)continue;
@@ -3943,7 +4001,7 @@ function buildExtras(){
   for(let k=0;k<Math.round(80*big);k++){const s=HW_S0+300+r()*(HW_S1-HW_S0-600),sd=r()<0.5?-1:1,P=hwPt(s,sd*(HW_HALF+34+r()*40)),n=3+Math.floor(r()*6),kind=mix([0.5,0.3]);
     for(let t=0;t<n;t++){const x=P.x+(r()-0.5)*30,z=P.z+(r()-0.5)*30;if(xClear(x,z,2.5,{field:false}))tree(x,z,r()<0.8?kind:'Eucalyptus');}}
   // the models, instanced (culled by distance)
-  const VIS={Eucalyptus:1500,Pine:1300,Cypress:1100,Shrub:350,Oleander:450,Pavilion:700,Restroom:700,Billboard:1600,WelcomeSign:500};
+  const VIS={Pavilion:700,Restroom:700,Billboard:1600,WelcomeSign:500};
   for(const n in I){const T=tpl(COUNTRYG.scene,n,false);I[n].sc=1.15;instancedM(T,I[n],n!=='Shrub',VIS[n]||800);}
   XTRA.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));XTRA.turbines=TURB.list.length;
 }
@@ -4332,6 +4390,7 @@ function buildHighway(){
   buildFarms();
   try{buildRiverside();}catch(e){console.warn('riverside',e);}
   buildExtras();
+  buildTreeSets();
   // ---- speed bumps: across a few of the quieter streets, mid-block (the cars slow for them)
   const picks=[['x',0,1],['x',2,4],['x',4,0],['x',5,2],['z',1,0],['z',2,3],['z',5,1],['z',4,4]];
   const SB=[];
@@ -4458,10 +4517,15 @@ function animSea(dt){
 const WIND={time:{value:0}};
 // cards: leaf-cluster cards seen nearly edge on fade out (the alpha test drops them), not smeared into long streaks;
 // by the face's own normal (from the derivatives: the cards' normals are bent out over the crown, for its shading)
-function swayMat(m0,flutter,depth,cards){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
+function swayMat(m0,flutter,depth,cards,outN){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
   const m=m0.clone();
   if(cards)m.extensions={derivatives:true};
   m.onBeforeCompile=sh=>{
+    // (outN: the cards' normals point out of the crown (trees.glb); a card seen from behind keeps them, not flipped)
+    if(outN)sh.fragmentShader=sh.fragmentShader.replace('#include <normal_fragment_begin>',`#include <normal_fragment_begin>
+      #ifdef DOUBLE_SIDED
+        normal*=faceDirection;
+      #endif`);
     if(cards)sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>',
       `{vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(0.05,0.3,abs(dot(fn,normalize(vViewPosition))));}
       #include <alphatest_fragment>`);
@@ -4477,7 +4541,7 @@ function swayMat(m0,flutter,depth,cards){   // (a copy of a material, its vertic
       transformed.x+=ws*0.0021*wh*wh;transformed.z+=ws*0.0013*wh*wh;
       ${flutter?'transformed.y+=sin(uWind*7.0+position.x*3.1+position.z*2.3+wph)*0.012*wh;transformed.x+=cos(uWind*5.3+position.y*2.7+wph)*0.008*wh;':''}`);
   };
-  m.customProgramCacheKey=()=>'sway'+(flutter?1:0)+(depth?'d':'')+(cards?'c':'');
+  m.customProgramCacheKey=()=>'sway'+(flutter?1:0)+(depth?'d':'')+(cards?'c':'')+(outN?'o':'');
   return m;
 }
 function swayDepth(flutter,map){
@@ -4583,27 +4647,35 @@ function animLife3D(dt){
   });
   gullMesh.instanceMatrix.needsUpdate=true;
 }
-// palms and trees: full detail near the camera, the light version further away (re-sorted a few times a second); all
-// of them in the wind
+// palms and trees: full detail near the camera, the light version further away (out to far), each set's trees in
+// 128 m cells (only the cells in view and in reach are walked each frame); all of them in the wind. list: [x, y, z,
+// turn, (kind), scale]
 const LODSETS=[];
-function lodInstanced(hiT,loT,list){
+function lodInstanced(hiT,loT,list,far){
   const mk=(T,sh)=>T.parts.map(p=>{
-    const fl=/Lea|Dry/.test(p.name),key='sway|'+p.name;
-    const cards=p.name==='Leaves'||p.name==='WillowLeaves',mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false,cards));
+    const own=TREE_LEAVES.includes(p.name),fl=/Lea|Dry|Needles/.test(p.name),key='sway|'+p.name;
+    const cards=p.name==='Leaves'||p.name==='WillowLeaves'||own,mat=MATS[key]||(MATS[key]=swayMat(cityMat(p.name,p.mat),fl,false,cards,own));
     const im=new THREE.InstancedMesh(p.geo,mat,Math.max(1,list.length));im.count=0;
     im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
     im.customDepthMaterial=cards?swayDepth(true,p.mat.map||leafTex()):swayDepth(fl,p.mat.alphaTest>0||(fl&&p.mat.map)?p.mat.map:null);
     scene.add(im);return im;});
-  LODSETS.push({list,hi:mk(hiT,true),lo:mk(loT,false),
-    mats:list.map(([x,y,z,a])=>{_q.setFromAxisAngle(_up,a);return new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(1,1,1));})});
+  const cells=new Map();
+  list.forEach((p,i)=>{const k=Math.floor(p[0]/128)+'|'+Math.floor(p[2]/128);let C=cells.get(k);
+    if(!C)cells.set(k,C={x:(Math.floor(p[0]/128)+0.5)*128,z:(Math.floor(p[2]/128)+0.5)*128,y0:1e9,y1:-1e9,idx:[]});
+    C.idx.push(i);C.y0=Math.min(C.y0,p[1]);C.y1=Math.max(C.y1,p[1]+20*(p[5]||1));});
+  for(const C of cells.values()){C.y=(C.y0+C.y1)/2;C.r=Math.hypot(91,(C.y1-C.y0)/2);}
+  LODSETS.push({list,far:far||1200,cells:[...cells.values()],hi:mk(hiT,true),lo:mk(loT,false),
+    mats:list.map(p=>{_q.setFromAxisAngle(_up,p[3]);const k=p[5]||1;return new THREE.Matrix4().compose(new THREE.Vector3(p[0],p[1],p[2]),_q,new THREE.Vector3(k,k,k));})});
 }
 function updateLOD(){   // (every frame, from cullSets: the frustum is set)
-  const cx=camera.position.x,cz=camera.position.z;
+  const cx=camera.position.x,cz=camera.position.z,th=QUAL.tree;
   for(const S of LODSETS){
     let nh=0,nl=0;
-    S.list.forEach((p,i)=>{const d=Math.hypot(p[0]-cx,p[2]-cz);
-      if(d<QUAL.tree){if(!seen(p[0],p[1]+5,p[2],7,true))return;for(const im of S.hi)im.setMatrixAt(nh,S.mats[i]);nh++;}
-      else if(d<1200){if(!seen(p[0],p[1]+5,p[2],7,false))return;for(const im of S.lo)im.setMatrixAt(nl,S.mats[i]);nl++;}});
+    for(const C of S.cells){const dc=Math.hypot(C.x-cx,C.z-cz);if(dc>S.far+C.r)continue;
+      if(!seen(C.x,C.y,C.z,C.r,dc<th+C.r))continue;
+      for(const i of C.idx){const p=S.list[i],d=Math.hypot(p[0]-cx,p[2]-cz),k=p[5]||1;
+        if(d<th){if(!seen(p[0],p[1]+5*k,p[2],7*k,true))continue;for(const im of S.hi)im.setMatrixAt(nh,S.mats[i]);nh++;}
+        else if(d<S.far){if(!seen(p[0],p[1]+5*k,p[2],7*k,false))continue;for(const im of S.lo)im.setMatrixAt(nl,S.mats[i]);nl++;}}}
     for(const im of S.hi){im.count=nh;im.instanceMatrix.needsUpdate=true;}
     for(const im of S.lo){im.count=nl;im.instanceMatrix.needsUpdate=true;}
   }
@@ -7173,7 +7245,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{XTRA,TURB,landY,SKY_SPOTS,H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{XTRA,TURB,TL,LODSETS,landY,SKY_SPOTS,H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
