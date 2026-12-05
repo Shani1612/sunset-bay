@@ -493,7 +493,7 @@ The grid is still laid out at runtime from `NX`, `NZ`, `Xs` and `Zs`, so the cha
 - Four new street names, all made up for this city.
 - The skyline park around the city now has one fixed outer edge, `PARK_Z=905`. Only its inner edge moves out with the
   city.
-- More life to fill the streets: 440 moving cars, 620 parked cars and 1600 people (160, 240 and 520 on phones).
+- More life to fill the streets: 390 moving cars, 560 parked cars and 1420 people (140, 220 and 460 on phones).
 
 **Draw calls.** More blocks would mean more far meshes. The far blocks are merged into 420×300 m regions, one mesh
 per material. When a block in a region is close enough to be drawn in full, the region's mesh skips that block with
