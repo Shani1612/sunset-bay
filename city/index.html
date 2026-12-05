@@ -583,7 +583,7 @@ function groundY(x,z,hint){
 // solid things: the buildings (whole blocks, or the towers' footprints), the rows outside the city, the sea,
 // and posts (in a spatial hash)
 const SOLIDS=[];
-const TOWER_SPOTS=[];
+const TOWER_SPOTS=[],SKY_SPOTS=[];                       // (SKY_SPOTS: the skyline's towers beyond the city, [x, z, turn])
 for(const b of BLOCKS){
   if(!b.towers)continue;                                  // (the buildings' own footprints: placeBuilding)
   for(const ox of [4,52]){const t={x0:b.x0+ox,x1:b.x0+ox+40,z0:b.z0+6,z1:b.z0+46};TOWER_SPOTS.push(t);SOLIDS.push(t);}
@@ -912,12 +912,13 @@ gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
 // the highway's things (blender/make_roads.py): barriers, rails, lights, the bridge, sign gantries, a filling station
-let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null;
+let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null,COUNTRYG=null;
 gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',e);ROADSG=false;});
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridge',e);BRIDGEG=false;});
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
+gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
 // Highway 6's two bridges (blender/make_bridge2.py)
 gltfL.load('assets/bridges2.glb',g=>{BRIDGE2G=g;},undefined,e=>{console.warn('bridges2',e);BRIDGE2G=false;});
@@ -949,7 +950,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -1359,7 +1360,7 @@ function buildBuildings(){
     const side=Math.floor(R()*2);let x,z;              // (north and south: the east is open ground and the highway)
     if(side===0){x=rr(MINX+20,MAXX+10);z=rr(MINZ-320,MINZ-60);}else{x=rr(MINX+20,MAXX+10);z=rr(MAXZ+60,MAXZ+320);}
     if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<70))continue;spots.push([x,z]);
-    const a=rr(0,Math.PI*2);placeBuilding(sky,rpick(towers),x,z,Math.cos(a),Math.sin(a),1,true);
+    const a=rr(0,Math.PI*2);placeBuilding(sky,rpick(towers),x,z,Math.cos(a),Math.sin(a),1,true);SKY_SPOTS.push([x,z,a]);
   }
   // the rows closing the city (north, south, east), facing in; split into chunks of about one block
   const ringRuns=[[MINX,MINZ,1,0,MAXX-MINX],[MAXX,MAXZ,-1,0,MAXX-MINX],[MAXX,MINZ,0,1,CZ-12.5-MINZ],[MAXX,CZ+12.5,0,1,MAXZ-CZ-12.5]];   // (the east row open for the street to the highway)
@@ -3123,7 +3124,10 @@ let WATER=null;
 function buildStreets(){
   // asphalt: the city's ground, from the promenade to beyond the skyline (UV in 6 m tiles)
   const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'road');asphalt.color.setRGB(0.62,0.62,0.64);   // a little darker in the midday sun
-  const road=new THREE.Mesh(groundGeo(PROM1,MAXX+20,MINZ-700,MAXZ+700,0,0,6),asphalt);road.receiveShadow=true;scene.add(road);
+  const road=new THREE.Mesh(groundGeo(PROM1,MAXX+20,MINZ-3,MAXZ+3,0,0,6),asphalt);road.receiveShadow=true;scene.add(road);
+  // (north and south of the city: the coast road's strip by the beach in asphalt; the skyline's towers stand in a
+  // park, the lawns and their trees from buildExtras)
+  for(const [z0,z1] of [[MINZ-700,MINZ-3],[MAXZ+3,MAXZ+700]]){const m=new THREE.Mesh(groundGeo(PROM1,MINX-2,z0,z1,0,0,6),asphalt);m.receiveShadow=true;scene.add(m);}
   // sidewalks (paving on top, curb stone on the sides) and the curb strips along them
   const walkM=streetAOMat(texMat('sidewalk_light',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.82,0.81,0.79);
   const sw=new THREE.Mesh(slabGeo(WALKS,0.15,6),[walkM,curbM]);sw.receiveShadow=true;scene.add(sw);
@@ -3254,11 +3258,12 @@ function hwRibbon(G,v0,v1,s0,s1,dy,T,step){
   for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n,A=hwPt(s,v0),B=hwPt(s,v1),k=G.p.length/3;
     G.p.push(A.x,A.y+dy,A.z,B.x,B.y+dy,B.z);G.n.push(0,1,0,0,1,0);G.u.push(v0/T,s/T,v1/T,s/T);
     if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
-// a skirt down from the pavement's edge at v (hiding the step to the verge below it), its normal outward
+// a skirt down from the pavement's edge at v (hiding the step to the verge below it): a shoulder sloping out 1.5 to 1
+// into the ground, lit from above (a vertical one showed as a black band where the verge lies lower)
 function hwSkirt(G,v,s0,s1,dy,depth,T){
   const n=Math.max(1,Math.ceil((s1-s0)/4)),sd=Math.sign(v);let prev=null;
   for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n,A=hwPt(s,v),k=G.p.length/3,nx=A.tz*sd,nz=-A.tx*sd;
-    G.p.push(A.x,A.y+dy,A.z,A.x+nx*0.05,A.y+dy-depth,A.z+nz*0.05);G.n.push(nx,0,nz,nx,0,nz);G.u.push(s/T,0,s/T,depth/T);
+    G.p.push(A.x,A.y+dy,A.z,A.x+nx*depth*1.5,A.y+dy-depth,A.z+nz*depth*1.5);G.n.push(nx*0.55,0.83,nz*0.55,nx*0.55,0.83,nz*0.55);G.u.push(s/T,0,s/T,depth*1.8/T);
     if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
 // ---- the fields: each 200 m square a crop (by its own seed), its rows one way or the other, a tint of its own; a
 // headland of grass round it (13 m along the roads, 2.5 m between fields), grass wherever the land isn't farmed
@@ -3412,13 +3417,20 @@ function buildFarLand(gm){
     const inC=x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1,h=inC?terrH(x,z)-0.7:terrRaw(x,z);
     P.push(x,h,z);N.push(0,1,0);U.push(x/4,z/4);
     const L=hwSV(x,z),Q=riverQ(x,z),L6=alSV(H6,x,z);K.push((Q&&Q.e<Q.beach+44)||(L&&Math.abs(L.v)<58)||(L6&&Math.abs(L6.v)<52)||x<PROM1+70?1:0);
+    FL[q*4]=h;FL[q*4+1]=K[K.length-1];FL[q*4+2]=Math.min(100,L?Math.abs(L.v)-HW_HALF-1:100,L6?Math.abs(L6.v)-H6_HALF-1:100,Q?Q.e-1:100);FL[q*4+3]=1;
     return idx[q]=P.length/3-1;};
+  const FL=new Float32Array(xs.length*zs.length*4);FARLAND={FL,x0:xs[0],z0:zs[0],nx:xs.length,nz:zs.length};
   for(let j=0;j<zs.length-1;j++)for(let i=0;i<xs.length-1;i++){if(inside(xs[i],zs[j])&&inside(xs[i+1],zs[j+1]))continue;
     const a=vid(i,j),b=vid(i+1,j),c=vid(i,j+1),d=vid(i+1,j+1);ID.push(a,c,b,b,c,d);}
   // (the normals from the heights)
   for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++){const q=idx[j*xs.length+i];if(q<0)continue;
     const h=(ii,jj)=>{const r=idx[clamp(jj,0,zs.length-1)*xs.length+clamp(ii,0,xs.length-1)];return r>=0?P[r*3+1]:P[q*3+1];};
     const nx=(h(i-1,j)-h(i+1,j))/(2*st),nz=(h(i,j-1)-h(i,j+1))/(2*st),L=Math.hypot(nx,1,nz);N[q*3]=nx/L;N[q*3+1]=1/L;N[q*3+2]=nz/L;}
+  // (the grid as a texture for the grass: the points inside the country unused, the grass there reads the country's own)
+  if(GRASS.u){const ft=new THREE.DataTexture(FL,xs.length,zs.length,THREE.RGBAFormat,THREE.FloatType);ft.internalFormat='RGBA32F';
+    ft.magFilter=ft.minFilter=THREE.NearestFilter;ft.generateMipmaps=false;ft.needsUpdate=true;
+    GRASS.u.tFL.value=ft;GRASS.u.uL0.value.set(xs[0],zs[0]);GRASS.u.uLN.value.set(xs.length,zs.length);
+    GRASS.far={x0:xs[0]+20,x1:xs[xs.length-1]-20,z0:zs[0]+20,z1:zs[zs.length-1]-20};}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('aK',new THREE.Float32BufferAttribute(K,1));g.setIndex(ID);g.computeBoundingSphere();
   let m;
@@ -3472,7 +3484,7 @@ function buildGrass(FD,RB){
       else{const F=farmRoad(x,z);if(F&&F.d<3.9)dens=0;
         const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+4.5)dens=0;
         {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+4.5&&(!h6Span(L6.s)||T.H[k]>alRoadY(H6,L6.s,0)-4.5))dens=0;}
-        if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q&&(plazaPaved(Q.a,Q.w)||(Q.w>-1.5&&Q.w<115&&Math.abs(Q.a)<115)))dens=0;}
+        if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q){if([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].some(([da,dw])=>plazaPaved(Q.a+da,Q.w+dw)))dens=0;else kind=8;}}
         if(dens)for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
           if(Math.abs(al)<60&&ac>6&&ac<100)kind=8;}                       // (the farmsteads' lawns: mown)
@@ -3480,15 +3492,37 @@ function buildGrass(FD,RB){
     GD[o]=dens?kind:7;GD[o+2]=dens*255;GD[o+3]=255;}
   const gt=new THREE.DataTexture(GD,T.nx,T.nz,THREE.RGBAFormat,THREE.UnsignedByteType);gt.magFilter=gt.minFilter=THREE.NearestFilter;gt.generateMipmaps=false;gt.needsUpdate=true;
   const ht=new THREE.DataTexture(T.H,T.nx,T.nz,THREE.RedFormat,THREE.FloatType);ht.internalFormat='R32F';ht.magFilter=ht.minFilter=THREE.NearestFilter;ht.generateMipmaps=false;ht.needsUpdate=true;
-  const u={uCam:{value:new THREE.Vector2(1e5,1e5)},uTime:WIND.time,tG:{value:gt},tH:{value:ht},uF0:{value:new THREE.Vector2(C.x0,C.z0)},uFN:{value:new THREE.Vector2(T.nx,T.nz)}};
+  const u={uCam:{value:new THREE.Vector2(1e5,1e5)},uTime:WIND.time,tG:{value:gt},tH:{value:ht},uF0:{value:new THREE.Vector2(C.x0,C.z0)},uFN:{value:new THREE.Vector2(T.nx,T.nz)},
+    tFL:{value:null},uL0:{value:new THREE.Vector2()},uLN:{value:new THREE.Vector2(1,1)},uC0:{value:new THREE.Vector2(C.x0,C.z0)},uC1:{value:new THREE.Vector2(C.x1,C.z1)},
+    uG:{value:new THREE.Vector2(FARM.GX,FARM.GZ)},uPR:{value:PROM1+20}};
   GRASS.u=u;
   const st=C.st.toFixed(1);
-  const HDR=`attribute vec2 aOff;uniform vec2 uCam,uF0,uFN;uniform float uTime;uniform sampler2D tG,tH;varying vec3 vTint;varying float vGold;
+  const HDR=`attribute vec2 aOff;uniform vec2 uCam,uF0,uFN,uL0,uLN,uC0,uC1,uG;uniform float uTime,uPR;uniform sampler2D tG,tH,tFL;varying vec3 vTint;varying float vGold;
     float gH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-    float hAt(vec2 p){vec2 f=clamp((p-uF0)/${st},vec2(0.0),uFN-1.001);ivec2 i=ivec2(floor(f));vec2 u=f-vec2(i);
+    bool inC(vec2 p){return p.x>=uC0.x&&p.y>=uC0.y&&p.x<=uC1.x&&p.y<=uC1.y;}
+    // (the far land beyond the country: its mesh's own heights, the verges' weight and the distance to pavement or
+    // water from a 25 m grid, its fields as its shader draws them)
+    vec4 flAt(vec2 p){vec2 f=clamp((p-uL0)/25.0,vec2(0.0),uLN-1.001);ivec2 i=ivec2(floor(f));vec2 u=f-vec2(i);
+      vec4 a=texelFetch(tFL,i,0),b=texelFetch(tFL,i+ivec2(1,0),0),c=texelFetch(tFL,i+ivec2(0,1),0),d=texelFetch(tFL,i+ivec2(1,1),0);
+      return u.x+u.y<=1.0?a+(b-a)*u.x+(c-a)*u.y:d+(c-d)*(1.0-u.x)+(b-d)*(1.0-u.y);}
+    vec4 gdFar(vec2 p){vec4 F=flAt(p);vec2 q=(p-uL0)/25.0;
+      if(q.x<0.0||q.y<0.0||q.x>uLN.x-1.0||q.y>uLN.y-1.0||p.x<uPR||F.b<3.0)return vec4(7.0/255.0,0.0,0.0,1.0);
+      vec2 rel=p-uG,cl=floor(rel/200.0),ic=rel-cl*200.0;float hu=gH(cl+0.37),ho=gH(cl+5.1);
+      int fk=hu<0.36?0:hu<0.6?1:hu<0.73?2:hu<0.81?3:hu<0.9?4:5;
+      vec2 hd=vec2(mod(cl.x,2.0)<0.5?13.0:2.5,mod(cl.y,2.0)<0.5?13.0:2.5),hd2=vec2(mod(cl.x,2.0)<0.5?2.5:13.0,mod(cl.y,2.0)<0.5?2.5:13.0);
+      float inF=step(hd.x,ic.x)*step(ic.x,200.0-hd2.x)*step(hd.y,ic.y)*step(ic.y,200.0-hd2.y);
+      vec2 rr=mod(rel,400.0);float rd=min(min(rr.x,400.0-rr.x),min(rr.y,400.0-rr.y));
+      float vk=smoothstep(0.2,0.6,F.g);
+      if(rd<4.6&&vk<0.5)return vec4(7.0/255.0,0.0,0.0,1.0);
+      int k=inF*(1.0-vk)>0.5?fk:6;float dn=k==3?0.0:1.0;
+      return vec4(float(dn>0.5?k:7)/255.0,ho>0.5?1.0:0.0,dn,1.0);}
+    float hAt(vec2 p);vec4 gdAt(vec2 p);
+    float hAtC(vec2 p){vec2 f=clamp((p-uF0)/${st},vec2(0.0),uFN-1.001);ivec2 i=ivec2(floor(f));vec2 u=f-vec2(i);
       float a=texelFetch(tH,i,0).r,b=texelFetch(tH,i+ivec2(1,0),0).r,c=texelFetch(tH,i+ivec2(0,1),0).r,d=texelFetch(tH,i+ivec2(1,1),0).r;
       return u.x+u.y<=1.0?a+(b-a)*u.x+(c-a)*u.y:d+(c-d)*(1.0-u.x)+(b-d)*(1.0-u.y);}
-    vec4 gdAt(vec2 p){vec2 tf=(p-uF0)/${st}+0.5;return texelFetch(tG,clamp(ivec2(floor(tf)),ivec2(0),ivec2(uFN)-1),0);}`;
+    vec4 gdAtC(vec2 p){vec2 tf=(p-uF0)/${st}+0.5;return texelFetch(tG,clamp(ivec2(floor(tf)),ivec2(0),ivec2(uFN)-1),0);}
+    float hAt(vec2 p){return inC(p)?hAtC(p):flAt(p).r;}
+    vec4 gdAt(vec2 p){return inC(p)?gdAtC(p):gdFar(p);}`;
   // a layer: geometry (a clump or a plant), its grid offsets, and the shader's placing of it
   const layer=(P,N,U,Cc,ID,OFF,body,key)=>{
     const g=new THREE.InstancedBufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
@@ -3528,6 +3562,29 @@ function buildGrass(FD,RB){
       transformed.xz+=vec2(0.8,0.5)*wv*t*t*H*0.22*sc;
       transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
       vTint=KC[k]*(0.86+0.28*gH(cell+2.2));vGold=(k==2||k==5)?1.0:0.0;`,'grass');}
+  // (1b) the far grass: beyond the blades' ring, out to FAR, clumps of seven broad single-triangle blades on a coarser
+  // grid (corn as tall dark tufts in its rows' places), fading in where the near ring fades out and away at FAR, so
+  // the ground reads as grass to the horizon's haze and no edge shows
+  {const r=rng(4242),P=[],N=[],U=[],Cc=[],ID=[];
+    for(let b=0;b<7;b++){const a=r()*Math.PI*2,ox=(r()-0.5)*0.9,oz=(r()-0.5)*0.9,w=0.07+r()*0.06,h=0.5+r()*0.7,lean=(r()-0.3)*0.5,ca=Math.cos(a),sa=Math.sin(a),k0=P.length/3,sh=0.75+r()*0.3;
+      for(const [lx,y,t] of [[-w,0,0],[w,0,0],[lean*0.3,h,1]]){P.push(ox+lx*ca-y*lean*sa*0.3,y,oz-lx*sa-y*lean*ca*0.3);N.push(-sa*0.3,1,-ca*0.3);U.push(0.5,t);
+        Cc.push(lerp(0.05,0.19,t)*sh,lerp(0.08,0.29,t)*sh,lerp(0.025,0.075,t)*sh);}
+      ID.push(k0,k0+1,k0+2);}
+    const STEP=MOBILE?2.2:1.7,R0=MOBILE?10:17,FAR=MOBILE?70:165,n=Math.ceil(FAR/STEP),OFF=[];
+    for(let j=-n;j<=n;j++)for(let i=-n;i<=n;i++){const d=Math.hypot(i,j)*STEP;if(d<FAR+STEP&&d>R0-2*STEP)OFF.push(i,j);}
+    layer(P,N,U,Cc,ID,OFF,`vec2 cell=floor(uCam/${STEP.toFixed(2)})+aOff;vec2 bp=(cell+vec2(gH(cell),gH(cell+3.7))*0.9)*${STEP.toFixed(2)};
+      vec4 gd=gdAt(bp);int k=int(gd.r*255.0+0.5);float rnd=gH(cell+9.1);
+      const float KH[10]=float[10](2.0,0.62,0.95,0.0,0.36,0.13,0.46,0.0,0.12,2.1);
+      const float KW[10]=float[10](0.9,2.0,1.1,0.0,1.3,1.2,1.3,0.0,1.2,0.7);
+      const vec3 KC[10]=vec3[10](vec3(0.62,0.82,0.5),vec3(0.66,0.86,0.5),vec3(1.0),vec3(0.0),vec3(0.78,0.86,0.58),vec3(0.9,0.88,0.78),vec3(0.86,0.9,0.6),vec3(0.0),vec3(0.8,0.95,0.6),vec3(0.95,0.92,0.62));
+      float dist=length(bp-uCam),sc=smoothstep(${(R0).toFixed(1)},${(R0+9).toFixed(1)},dist)*(1.0-smoothstep(${(FAR*0.72).toFixed(1)},${FAR.toFixed(1)},dist))*step(rnd,gd.b);
+      float H=KH[k]*(0.8+0.4*gH(cell+1.3))*(1.0+dist/260.0),W=KW[k]*(1.0+dist/120.0);
+      float ang=gH(cell+5.5)*6.2832,ca=cos(ang),sa=sin(ang);
+      vec3 transformed=vec3((position.x*ca-position.z*sa)*W,position.y*H,(position.x*sa+position.z*ca)*W)*sc;
+      float t=uv.y,wv=sin(uTime*1.9+bp.x*0.21+bp.y*0.17)*0.6;
+      transformed.xz+=vec2(0.8,0.5)*wv*t*H*0.15*sc;
+      transformed+=vec3(bp.x,hAt(bp)-0.04,bp.y);
+      vTint=KC[k]*(0.86+0.28*gH(cell+2.2));vGold=(k==2||k==5)?1.0:0.0;`,'grassfar');}
   // (2) corn: a plant every 32 cm along rows 76 cm apart; a stalk, seven arching leaves, the tassel
   {const r=rng(991),P=[],N=[],U=[],Cc=[],ID=[],Hc=2.3;
     const quad=(a,b,c,d,ca,cb)=>{const k=P.length/3;for(const [p,cl] of [[a,ca],[b,ca],[c,cb],[d,cb]]){P.push(p[0],p[1],p[2]);N.push(0,1,0);U.push(0,p[1]/Hc);Cc.push(cl[0],cl[1],cl[2]);}ID.push(k,k+1,k+2,k,k+2,k+3);};
@@ -3553,7 +3610,7 @@ function buildGrass(FD,RB){
       transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
       vTint=vec3(0.62+0.18*gH(ce+2.2));vGold=0.0;`,'corn');}
 }
-function updateGrass(){if(!GRASS.meshes.length)return;const p=camera.position,v=p.x>CTRY.x0&&p.x<CTRY.x1&&p.z>CTRY.z0&&p.z<CTRY.z1&&p.y<terrH(p.x,p.z)+120;
+function updateGrass(){if(!GRASS.meshes.length)return;const p=camera.position,B=GRASS.far||CTRY,v=p.x>B.x0&&p.x<B.x1&&p.z>B.z0&&p.z<B.z1&&p.y<terrH(p.x,p.z)+120;
   for(const m of GRASS.meshes)m.visible=v;}
 // ---- by the river (river.glb, and the willows and cottonwoods of palms.glb): trees along both banks in groves
 // (willows near the water, cottonwoods further up), stones and driftwood on the beaches and bars, a suspension
@@ -3711,6 +3768,190 @@ function buildFarms(){
   const wl=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x26282a,transparent:true,opacity:0.85}));wl.frustumCulled=true;g.computeBoundingSphere();scene.add(wl);
   FARM.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
 }
+// ---- more of the country (country.glb, blender/make_country.py): the park round the skyline's towers north and
+// south of the city, a belt of trees along its east edge, the street out to the interchange planted (palms, a
+// stone wall with the town's name), oleanders and cypresses in the interchange's infields, the service plazas'
+// lawns (a strip along the highway, a picnic lawn with a shelter, the restrooms, trees round the lots), billboards
+// along the highways, windbreaks along the farm roads (in the far land too), woods along the river's far reaches,
+// groves by the highway, and a wind farm on the eastern rise, its rotors turning
+let FARLAND=null;
+const TURB={ims:[],list:[],ang:0};
+// the ground's height anywhere: the country's, or the far land's mesh (its 25 m grid, split as its triangles are)
+function landY(x,z){const C=CTRY;if(x>=C.x0&&x<=C.x1&&z>=C.z0&&z<=C.z1)return terrH(x,z);
+  const F=FARLAND;if(!F)return terrRaw(x,z);const fx=clamp((x-F.x0)/25,0,F.nx-1.001),fz=clamp((z-F.z0)/25,0,F.nz-1.001),i=Math.floor(fx),j=Math.floor(fz),u=fx-i,v=fz-j;
+  const H=(ii,jj)=>F.FL[(jj*F.nx+ii)*4],a=H(i,j),b=H(i+1,j),c=H(i,j+1),d=H(i+1,j+1);
+  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(c-d)*(1-u)+(b-d)*(1-v);}
+// (the interchange's ramps, sampled every 3 m, in 20 m cells)
+const RAMP_G=new Map();
+function rampNear(x,z,m){const i0=Math.floor((x-m)/20),i1=Math.floor((x+m)/20),j0=Math.floor((z-m)/20),j1=Math.floor((z+m)/20);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=RAMP_G.get(i+'|'+j);if(l)for(const q of l)if(Math.hypot(q[0]-x,q[1]-z)<m)return true;}return false;}
+const XSPOT=new Map();
+function xSpot(x,z,r){const k=Math.floor(x/20)+'|'+Math.floor(z/20);if(!XSPOT.has(k))XSPOT.set(k,[]);XSPOT.get(k).push([x,z,r]);}
+function xFree(x,z,r){const i0=Math.floor((x-r-12)/20),i1=Math.floor((x+r+12)/20),j0=Math.floor((z-r-12)/20),j1=Math.floor((z+r+12)/20);
+  for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const l=XSPOT.get(i+'|'+j);if(l)for(const q of l)if(Math.hypot(q[0]-x,q[1]-z)<q[2]+r)return false;}
+  // (and what stands there already: the lamps, the farms' things, the plazas')
+  for(let i=Math.floor((x-r-6)/8);i<=Math.floor((x+r+6)/8);i++)for(let j=Math.floor((z-r-6)/8);j<=Math.floor((z+r+6)/8);j++){
+    const l=POSTS.get(i+'|'+j);if(l)for(const q of l)if(Math.hypot(q.x-x,q.z-z)<q.r+r+0.6)return false;}
+  return true;}
+// may a thing of radius m stand at (x, z)? (o: hw, the margin from the highway's pavement; road: false to leave out
+// the farm roads' check; plaza: true inside a plaza's zone; field: false to keep out of the fields)
+function xClear(x,z,m,o){o=o||{};const C=CTRY,inC=x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1;
+  if(x<PROM1+12)return false;
+  if(x<MAXX+16&&Math.abs(z)<MAXZ+3)return false;
+  if(x>MAXX-4&&Math.abs(z-CZ)<14+m)return false;                                    // (the street east, the fill, the bridge)
+  const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+(o.hw!==undefined?o.hw:6))return false;
+  if(L&&!o.plaza){const Q=plazaAt(L.s,L.v);if(Q&&Q.w<128&&Math.abs(Q.a)<335)return false;}
+  if(L&&L.s>HWBR.s0-60&&L.s<HWBR.s1+60&&Math.abs(L.v)<70)return false;
+  {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m+(o.h6!==undefined?o.h6:8))return false;}
+  if(rampNear(x,z,m+8))return false;
+  if(o.road!==false){if(inC){const F=farmRoad(x,z);if(F&&F.d<m+10)return false;}
+    else{const rx=((x-FARM.GX)%400+400)%400,rz=((z-FARM.GZ)%400+400)%400;if(Math.min(rx,400-rx)<m+8||Math.min(rz,400-rz)<m+8)return false;}}
+  if(FARM.steads.some(S=>Math.hypot(S.x+S.nx*50-x,S.z+S.nz*50-z)<(o.stead||118)))return false;
+  {const Q=riverQ(x,z);if(Q&&Q.e<Q.beach+m+(o.river||3))return false;}
+  for(const q of SKY_SPOTS)if(Math.hypot(q[0]-x,q[1]-z)<44+m)return false;
+  if(o.field===false&&inC&&fieldAt(x,z))return false;
+  if(o.far===false&&!inC)return false;
+  return xFree(x,z,m);}
+function buildExtras(){
+  if(!COUNTRYG)return;
+  for(const k in HW.paths){const P=HW.paths[k];for(let s=0;s<=P.len;s+=3){const q=polyAt(P,s),key=Math.floor(q.x/20)+'|'+Math.floor(q.z/20);
+    if(!RAMP_G.has(key))RAMP_G.set(key,[]);RAMP_G.get(key).push([q.x,q.z]);}}
+  const r=rng(9090),I={},big=MOBILE?0.55:1;
+  // put a model: turned an, scaled k, and kept (a post for the player and the cars, its spot for what comes after)
+  const put=(n,x,z,an,k,post,y)=>{k=k||1;const m=modM(x,y!==undefined?y:landY(x,z)-0.05,z,Math.cos(an),Math.sin(an));if(k!==1)m.multiply(new THREE.Matrix4().makeScale(k,k,k));
+    (I[n]||(I[n]=[])).push({m});if(post)addPost(x,z,post*k);xSpot(x,z,(post||0.5)*k+1.2);};
+  const TREE=[['Eucalyptus',0.45],['Pine',0.4],['Cypress',0.3]];
+  const tree=(x,z,kind,k)=>{const t=TREE.find(q=>q[0]===kind);put(kind,x,z,r()*6.28,k||0.85+r()*0.3,t[1]);};
+  const mix=w=>{const u=r();return u<w[0]?'Eucalyptus':u<w[0]+w[1]?'Pine':'Cypress';};
+  // (1) the park round the skyline's towers: paved squares under them, lawns, groves
+  {const LW=newG(),PV=newG();
+    for(const [z0,z1] of [[MINZ-700,MINZ-3],[MAXZ+3,MAXZ+700]]){const k=LW.p.length/3;
+      for(const [x,z] of [[MINX-2,z0],[MINX-2,z1],[MAXX+20,z1],[MAXX+20,z0]]){LW.p.push(x,0.005,z);LW.n.push(0,1,0);LW.u.push(x,z);}LW.i.push(k,k+1,k+2,k,k+2,k+3);}
+    for(const [x,z,a] of SKY_SPOTS){const c=Math.cos(a),sn=Math.sin(a),k=PV.p.length/3;
+      for(const [lx,lz] of [[-32,-32],[-32,32],[32,32],[32,-32]]){const X=x+c*lx-sn*lz,Z=z+sn*lx+c*lz;PV.p.push(X,0.02,Z);PV.n.push(0,1,0);PV.u.push(X/6,Z/6);}
+      PV.i.push(k,k+1,k+2,k,k+2,k+3);}
+    const lm=fieldTileMat(4,0.95);lm.polygonOffset=true;lm.polygonOffsetFactor=-1;lm.polygonOffsetUnits=-1;meshOf(LW,lm);
+    const pm=texMat('sidewalk_light',0.84);pm.color.setRGB(0.82,0.81,0.79);pm.polygonOffset=true;pm.polygonOffsetFactor=-2;pm.polygonOffsetUnits=-2;meshOf(PV,pm);
+    for(const [z0,z1] of [[MINZ-690,MINZ-14],[MAXZ+14,MAXZ+690]])for(let g=0;g<Math.round(46*big);g++){
+      const cx=rr(MINX+20,MAXX+8),cz=rr(z0+20,z1-20),n=4+Math.floor(r()*8),kind=mix([0.5,0.35]);
+      for(let t=0;t<n;t++){const x=cx+(r()-0.5)*40,z=cz+(r()-0.5)*40;if(z<z0||z>z1||x<MINX+4||x>MAXX+14)continue;
+        if(!SKY_SPOTS.every(q=>Math.hypot(q[0]-x,q[1]-z)>50)||!xFree(x,z,2.5))continue;tree(x,z,r()<0.75?kind:mix([0.4,0.4]));}}}
+  // (2) the belt of trees along the city's east edge (two rows by the interchange, a wood beyond its ramps)
+  for(let z=MINZ-690;z<=MAXZ+690;z+=15)for(let x=MAXX+26;x<=HX0-30;x+=15){
+    if(Math.abs(z-CZ)<520&&x>RX0-24)continue;
+    const X=x+(r()-0.5)*7,Z=z+(r()-0.5)*7;if(r()>(MOBILE?0.4:0.62)||!xClear(X,Z,2.5))continue;tree(X,Z,mix([0.6,0.25]));}
+  // (3) the street out: palms on its sidewalks and verges, the stone wall with the town's name at the city's door
+  {const wx=RX0-30,wz=CZ-24;put('WelcomeSign',wx,wz,-Math.PI/2,1,0);for(let k=-5;k<=5;k+=2.5)xSpot(wx+0.6,wz-k,2.2);
+    {const a=new THREE.Vector3(),M=modM(wx,landY(wx,wz)-0.05,wz,0,-1);for(const [lz,lx0,lx1] of [[0,-5.6,5.6],[1.1,-5.3,5.3]]){const A=new THREE.Vector3(lx0,0,lz).applyMatrix4(M),B=new THREE.Vector3(lx1,0,lz).applyMatrix4(M);addLine(A.x,A.z,B.x,B.z,lz?0.8:0.45,landY(wx,wz),-1,lz?0.4:2.2);}
+      const cv=document.createElement('canvas');cv.width=1024;cv.height=128;const x=cv.getContext('2d');x.textAlign='center';x.textBaseline='middle';
+      x.fillStyle='#3a2c1c';x.font='800 64px Heebo, Arial';x.fillText('ברוכים הבאים למפרץ השקיעה',512,48);x.font='600 30px Heebo, Arial';x.fillText('W E L C O M E   T O   S U N S E T   B A Y',512,104);
+      const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;
+      const G=newG(),nr=new THREE.Vector3(0,0,1).transformDirection(M);
+      for(const [lx,ly,u,v] of [[-4.5,0.32,0,0],[4.5,0.32,1,0],[4.5,1.48,1,1],[-4.5,1.48,0,1]]){a.set(lx,ly,0.335).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
+      G.i.push(0,1,2,0,2,3);meshOf(G,new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}}
+  {const P0=PROPS.Palm0;if(P0){const pl=[];
+      for(const sd of [-1,1])for(let x=MAXX+6;x<RX0-14;x+=10.5){const z=CZ+sd*(x<MAXX+22?10.9:15.5);if(!xFree(x,z,1)||rampNear(x,z,7))continue;
+        const an=r()*6.28,k=0.95+r()*0.15;pl.push({m:modM(x,(x<MAXX+20?0.15:landY(x,z))-0.02,z,Math.cos(an),Math.sin(an)).multiply(new THREE.Matrix4().makeScale(k,k,k))});addPost(x,z,0.35);xSpot(x,z,1.5);}
+      if(pl.length)instancedM(P0,pl,true,700);}}
+  // (4) the interchange's infields: oleanders in drifts, cypresses and palms standing up among them
+  for(let z=CZ-660;z<=CZ+660;z+=9)for(const [x0,x1] of [[RX0-30,HX0-4],[HX1+4,RX1+40]])for(let x=x0;x<=x1;x+=9){
+    if(Math.abs(z-CZ)<30||vnoise(x/70,z/70,313)<0.25)continue;                        // (in drifts, lawn between)
+    const X=x+(r()-0.5)*5,Z=z+(r()-0.5)*5,u=r();if(u>(MOBILE?0.22:0.36)||!xClear(X,Z,1.2,{hw:4}))continue;
+    if(u<0.06)tree(X,Z,'Cypress',0.8+r()*0.25);else put(u<0.4?'Oleander':'Shrub',X,Z,r()*6.28,0.85+r()*0.4,0.9);}
+  // (5) the plazas: lawns with their concrete borders (a strip along the highway, the picnic lawn, the restrooms'),
+  // shrubs, the shelter, the restroom block, trees round the lots
+  {const LW=newG(),BD=newG(),dy=0.03;
+    const isl=(P,a0,a1,w0,w1)=>{pzStrip(LW,P,a0,a1,4,()=>w0,()=>w1,dy);
+      for(const [b0,b1,c0,c1] of [[a0,a1,w0,w0+0.3],[a0,a1,w1-0.3,w1],[a0,a0+0.3,w0,w1],[a1-0.3,a1,w0,w1]])pzStrip(BD,P,b0,b1,4,()=>c0,()=>c1,dy+0.006);};
+    const LIGHTS=[[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52]],nearL=(a,w,m)=>LIGHTS.some(q=>Math.hypot(q[0]-a,q[1]-w)<m);
+    for(const P of PLAZAS){const at=(a,w)=>plazaPt(P,a,w),ang=(a,w,t)=>{const q=at(a,w);return Math.atan2(q.fz,q.fx)+t;},Y=P.Y0;
+      isl(P,-100,100,12.6,17.4);isl(P,-16,26,47,63);isl(P,-104,-80,49,63);
+      for(let a=-96,k=0;a<=96;a+=6,k++){if(nearL(a,15,2.6))continue;const q=at(a,15);
+        if(k%4===2)put('Cypress',q.x,q.z,r()*6.28,0.75+r()*0.15,0.3,Y+0.03);else put(k%2?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.8+r()*0.25,0.9,Y+0.03);}
+      {const q=at(5,55);put('Pavilion',q.x,q.z,ang(5,55,0),1,0,Y+0.03);
+        const p=(lx,lz)=>pzLocal(P,5,55,1,lx,lz);for(const [lx,lz] of [[-3.3,-3.3],[-3.3,3.3],[3.3,-3.3],[3.3,3.3]]){const c=p(lx,lz);addPost(c.x,c.z,0.18);}
+        for(const lx of [-1.7,1.7]){const a=p(lx,-1.1),b=p(lx,1.1);addLine(a.x,a.z,b.x,b.z,0.95,Y,-1,0.85);}}
+      for(const [a,w] of [[-12,50.5],[-12,60],[22,50.5],[22,60]]){const q=at(a,w);put(a<0?'Pine':'Eucalyptus',q.x,q.z,r()*6.28,0.75+r()*0.15,0.4,Y+0.03);}
+      for(let a=-13;a<=23;a+=4){if(nearL(a,48.2,2.6)||Math.abs(a-5)<5)continue;const q=at(a,48.2);put('Shrub',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
+      {const q=at(-92,57),f=at(-92,40),fx=f.x-q.x,fz=f.z-q.z;put('Restroom',q.x,q.z,Math.atan2(-fx,fz),1,0,Y+0.03);
+        const p=(lx,lz)=>pzLocal(P,-92,57,1,lx,lz);for(const [x0,z0,x1,z1] of [[-3.5,-2.2,3.5,-2.2],[-3.5,2.2,3.5,2.2],[-3.5,-2.2,-3.5,2.2],[3.5,-2.2,3.5,2.2]]){const a=p(x0,z0),b=p(x1,z1);addLine(a.x,a.z,b.x,b.z,0.15,Y,-1,3.6);}}
+      for(const [a,w] of [[-101,61],[-83,61]]){const q=at(a,w);put('Cypress',q.x,q.z,r()*6.28,0.85,0.3,Y+0.03);}
+      for(let a=-102;a<=-82;a+=4){if(nearL(a,50.2,2.6))continue;const q=at(a,50.2);put('Oleander',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
+      // (trees round the lots, on the lawn beyond their edges)
+      const ring=[];for(let a=-104;a<=54;a+=13)ring.push([a,71]);for(let a=66;a<=104;a+=13)ring.push([a,107]);
+      for(let w=32;w<=64;w+=12)ring.push([-117,w]);for(let w=32;w<=100;w+=12)ring.push([117,w]);
+      for(const [a,w] of ring){const q=at(a+(r()-0.5)*3,w+(r()-0.5)*2);tree(q.x,q.z,mix([0.5,0.3]));}}
+    const lm=fieldTileMat(4,0.95);lm.polygonOffset=true;lm.polygonOffsetFactor=-2;lm.polygonOffsetUnits=-2;
+    for(let k=0;k<LW.u.length;k++)LW.u[k]*=6;meshOf(LW,lm);
+    const bm=texMat('curb',0.75);bm.polygonOffset=true;bm.polygonOffsetFactor=-3;bm.polygonOffsetUnits=-3;meshOf(BD,bm);}
+  // (6) billboards along the highways (facing the traffic coming up to them, turned a little toward the road)
+  {const BB=[];
+    const board=(x,z,fx,fz,cell,o)=>{if(!xClear(x,z,7,o))return false;const L=Math.hypot(fx,fz);fx/=L;fz/=L;
+      put('Billboard',x,z,Math.atan2(-fx,fz),1,0);const M=modM(x,landY(x,z)-0.05,z,fz,-fx);BB.push({M,cell});
+      for(const lx of [-3.2,3.2]){const q=new THREE.Vector3(lx,0,-0.2).applyMatrix4(M);addPost(q.x,q.z,0.35);}return true;};
+    let c=0;
+    for(const d of [-2650,-2050,-950,1350,2300,3350,4300,-3900]){const s=CZ+d,sd=c%2?1:-1,dir=-sd,P=hwPt(s,sd*(HW_HALF+26)),nx=P.tz,nz=-P.tx;   // (n: toward +v)
+      if(s<HW_S0+200||s>HW_S1-200)continue;
+      const fx=-dir*P.tx-sd*0.35*nx,fz=-dir*P.tz-sd*0.35*nz;if(board(P.x,P.z,fx,fz,c%4,{hw:-HW_HALF-1}))c++;}
+    for(const f of [0.18,0.55,0.8]){const s=H6.S0+H6.N*f,sd=c%2?1:-1,dir=-sd,P=alPt(H6,s,sd*(H6_HALF+24)),nx=P.tz,nz=-P.tx;
+      const fx=-dir*P.tx-sd*0.35*nx,fz=-dir*P.tz-sd*0.35*nz;if(board(P.x,P.z,fx,fz,c%4,{h6:-H6_HALF-1}))c++;}
+    if(BB.length){const cv=document.createElement('canvas');cv.width=1536;cv.height=2048;const x=cv.getContext('2d');x.textAlign='center';x.textBaseline='middle';
+      const ads=[['#e8742a','#fff3df','חומוס אבו־גלים','הכי טוב בדרך · יציאה 12'],['#1f6fb3','#ffffff','מפרץ השקיעה','ים, שמש וחופש · 5 ק״מ'],
+        ['#d9578a','#fff6fa','גלידת השדות','טעם של קיץ · בכל תחנה'],['#3c2a6b','#ffd84a','רדיו 98.6','המוזיקה שלך לכל הדרך']];
+      ads.forEach(([bg,fg,t1,t2],k)=>{const y0=k*512;const g=x.createLinearGradient(0,y0,1536,y0+512);g.addColorStop(0,bg);g.addColorStop(1,'#00000055');
+        x.fillStyle=bg;x.fillRect(0,y0,1536,512);x.fillStyle=g;x.fillRect(0,y0,1536,512);
+        x.fillStyle='#ffffff22';x.beginPath();x.arc(1300,y0+256,230,0,Math.PI*2);x.fill();
+        if(k===1){x.fillStyle='#ffd25a';x.beginPath();x.arc(1300,y0+300,120,0,Math.PI*2);x.fill();x.fillStyle='#1a5c98';x.fillRect(1100,y0+330,400,182);}
+        x.fillStyle=fg;x.font='900 150px Heebo, Arial';x.fillText(t1,640,y0+200);x.font='700 74px Heebo, Arial';x.fillText(t2,640,y0+370);
+        x.strokeStyle='#ffffff';x.lineWidth=10;x.strokeRect(14,y0+14,1508,484);});
+      const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;
+      const G=newG(),a=new THREE.Vector3();
+      for(const {M,cell} of BB){const k=G.p.length/3,nr=new THREE.Vector3(0,0,1).transformDirection(M),v0=1-(cell+1)/4,v1=1-cell/4;
+        for(const [lx,ly,u,v] of [[-6.05,5.98,0,v0],[6.05,5.98,1,v0],[6.05,10.02,1,v1],[-6.05,10.02,0,v1]]){a.set(lx,ly,0.3).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
+        G.i.push(k,k+1,k+2,k,k+2,k+3);}
+      meshOf(G,new THREE.MeshStandardMaterial({map:t,roughness:0.55,emissive:0xffffff,emissiveMap:t,emissiveIntensity:0.12,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}}
+  // (7) the wind farm: twelve turbines on the rise east of the country, their noses into the sea wind (west)
+  {const TT=tpl(COUNTRYG.scene,'TurbineTower',false),TR=tpl(COUNTRYG.scene,'TurbineRotor',false),tw=[];
+    for(let i=0;i<4;i++)for(let j=0;j<3;j++){let ok=false;
+      for(let t=0;t<14&&!ok;t++){const x=CTRY.x1+520+i*430+(r()-0.5)*120,z=-1900+j*400+(r()-0.5)*120;
+        if(!xClear(x,z,14,{stead:160}))continue;ok=true;const y=landY(x,z);
+        tw.push({m:modM(x,y-0.05,z,0,1)});addPost(x,z,2.6);xSpot(x,z,60);
+        TURB.list.push({x:x-6.3,y:y-0.05+85.7,z,ph:r()*6.28,w:1.35+r()*0.25});}}
+    if(tw.length){instancedM(TT,tw,true,9000);
+      for(const p of TR.parts){const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),TURB.list.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;scene.add(im);TURB.ims.push(im);}}}
+  // (8) windbreaks: rows of trees on the headland along some farm roads (west or south of them: the power line
+  // runs east), in the country and on out into the far land
+  {const row=(ax,X,t0,t1,off,kind)=>{const sp=kind==='Cypress'?6:kind==='Eucalyptus'?11:9;
+      for(let t=t0;t<=t1;t+=sp){const x=ax==='z'?X+off:t,z=ax==='z'?t:X+off,tt=t-(ax==='z'?FARM.GZ:FARM.GX);
+        if(Math.min(((tt%400)+400)%400,400-((tt%400)+400)%400)<22)continue;                      // (clear of the crossroads)
+        const X2=x+(r()-0.5)*1.2,Z2=z+(r()-0.5)*1.2;if(!xClear(X2,Z2,1.5,{road:false}))continue;
+        if(x>CTRY.x0&&x<CTRY.x1&&z>CTRY.z0&&z<CTRY.z1){const F=farmRoad(X2,Z2);if(F&&F.R.X!==X&&F.d<14)continue;if(fieldAt(X2,Z2))continue;}
+        tree(X2,Z2,kind,kind==='Cypress'?0.9+r()*0.2:0.8+r()*0.3);}};
+    for(const R of FARM.roads)if(r()<0.3){const L=R.b-R.a,t0=R.a+r()*Math.max(0,L-500);row(R.ax,R.X,t0,Math.min(R.b,t0+260+r()*240),R.ax==='z'?-10:(r()<0.5?-10:10),r()<0.55?'Cypress':'Eucalyptus');}
+    const F=FARLAND||{x0:0,nx:1,z0:0,nz:1},X0=F.x0,X1=F.x0+(F.nx-1)*25,Z0=F.z0,Z1=F.z0+(F.nz-1)*25,nSeg=Math.round(44*big);let made=0;
+    for(let k=0;k<600&&made<nSeg;k++){const ax=r()<0.5?'z':'x',g=Math.floor(r()*30)*400,X=(ax==='z'?FARM.GX:FARM.GZ)+g-4000;
+      const t0=(ax==='z'?Z0:X0)+300+Math.floor(r()*40)*200,t1=t0+200+Math.floor(r()*3)*200;
+      const mid=ax==='z'?[X,(t0+t1)/2]:[(t0+t1)/2,X];
+      if(mid[0]<X0+300||mid[0]>X1-300||mid[1]<Z0+300||mid[1]>Z1-300)continue;
+      if(mid[0]>CTRY.x0-50&&mid[0]<CTRY.x1+50&&mid[1]>CTRY.z0-50&&mid[1]<CTRY.z1+50)continue;
+      if(Math.hypot(mid[0]-600,mid[1])>4200)continue;
+      row(ax,X,t0,t1,9,r()<0.6?'Cypress':'Eucalyptus');made++;}}
+  // (9) woods along the river's far reaches (out of the country) and groves on the open ground by the highway
+  for(let k=0;k<Math.round(70*big);k++){const s=r()*RIVER.len,q=riverAt(s),sd=r()<0.5?-1:1,e=q.hw+26+r()*34,cx=q.x+q.tz*sd*e,cz=q.z-q.tx*sd*e;
+    if(cx>CTRY.x0&&cx<CTRY.x1&&cz>CTRY.z0&&cz<CTRY.z1)continue;
+    const n=4+Math.floor(r()*8);for(let t=0;t<n;t++){const x=cx+(r()-0.5)*36,z=cz+(r()-0.5)*36;if(xClear(x,z,2.5,{river:10}))tree(x,z,r()<0.7?'Eucalyptus':'Pine');}}
+  for(let k=0;k<Math.round(80*big);k++){const s=HW_S0+300+r()*(HW_S1-HW_S0-600),sd=r()<0.5?-1:1,P=hwPt(s,sd*(HW_HALF+34+r()*40)),n=3+Math.floor(r()*6),kind=mix([0.5,0.3]);
+    for(let t=0;t<n;t++){const x=P.x+(r()-0.5)*30,z=P.z+(r()-0.5)*30;if(xClear(x,z,2.5,{field:false}))tree(x,z,r()<0.8?kind:'Eucalyptus');}}
+  // the models, instanced (culled by distance)
+  const VIS={Eucalyptus:1500,Pine:1300,Cypress:1100,Shrub:350,Oleander:450,Pavilion:700,Restroom:700,Billboard:1600,WelcomeSign:500};
+  for(const n in I){const T=tpl(COUNTRYG.scene,n,false);I[n].sc=1.15;instancedM(T,I[n],n!=='Shrub',VIS[n]||800);}
+  XTRA.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));XTRA.turbines=TURB.list.length;
+}
+const XTRA={};
+const _tm=new THREE.Matrix4(),_tr=new THREE.Matrix4();
+function updateTurbines(dt){if(!TURB.ims.length)return;TURB.ang+=dt;
+  TURB.list.forEach((T,k)=>{_tm.copy(modM(T.x,T.y,T.z,0,1)).multiply(_tr.makeRotationZ(T.ph+TURB.ang*T.w));for(const im of TURB.ims)im.setMatrixAt(k,_tm);});
+  for(const im of TURB.ims)im.instanceMatrix.needsUpdate=true;}
 const WATER_T={value:0};
 // instances with whole matrices (turned, scaled, sheared), culled like instanced()'s
 function instancedM(T,items,shadow,vis){
@@ -3892,7 +4133,7 @@ function alRibbon(A,G,v0,v1,s0,s1,dy,T,step){
 function alSkirt(A,G,v,s0,s1,dy,depth,T){
   const n=Math.max(1,Math.ceil((s1-s0)/4)),sd=Math.sign(v);let prev=null;
   for(let i=0;i<=n;i++){const s=s0+(s1-s0)*i/n,P=alPt(A,s,v),k=G.p.length/3,nx=P.tz*sd,nz=-P.tx*sd;
-    G.p.push(P.x,P.y+dy,P.z,P.x+nx*0.05,P.y+dy-depth,P.z+nz*0.05);G.n.push(nx,0,nz,nx,0,nz);G.u.push(s/T,0,s/T,depth/T);
+    G.p.push(P.x,P.y+dy,P.z,P.x+nx*depth*1.5,P.y+dy-depth,P.z+nz*depth*1.5);G.n.push(nx*0.55,0.83,nz*0.55,nx*0.55,0.83,nz*0.55);G.u.push(s/T,0,s/T,depth*1.8/T);
     if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
 function stopSignTex(){
   const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d');
@@ -4090,6 +4331,7 @@ function buildHighway(){
   if(TRUCKSG)for(const n in TRK){if(!TRK[n].length)continue;const T=tpl(TRUCKSG.scene,n,false);if(T)instancedM(T,TRK[n],true,700);}
   buildFarms();
   try{buildRiverside();}catch(e){console.warn('riverside',e);}
+  buildExtras();
   // ---- speed bumps: across a few of the quieter streets, mid-block (the cars slow for them)
   const picks=[['x',0,1],['x',2,4],['x',4,0],['x',5,2],['z',1,0],['z',2,3],['z',5,1],['z',4,4]];
   const SB=[];
@@ -6631,7 +6873,7 @@ function drawMap(){
   for(const b of BLOCKS)if(b.park)F('#8fbf6a',b);                                    // the park
   for(const s_ of SOLIDS)if(s_.bld)F('#f6f4ef',s_);                                   // buildings
   for(const t of TOWER_SPOTS)F('#d9e2ec',t);
-  F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:-HZ-800,z1:MINZ-705});F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:MAXZ+705,z1:HZ+800});F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MINZ-705,z1:MINZ});F('#f6f4ef',{x0:MINX,x1:MAXX+22,z0:MAXZ,z1:MAXZ+705});
+  F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:-HZ-800,z1:MINZ-705});F('#b5b98a',{x0:PROM1,x1:MAXX+22,z0:MAXZ+705,z1:HZ+800});F('#b9c78f',{x0:MINX,x1:MAXX+22,z0:MINZ-705,z1:MINZ});F('#b9c78f',{x0:MINX,x1:MAXX+22,z0:MAXZ,z1:MAXZ+705});
   // the open ground east, the highway, its ramps, the street out to it, the filling station
   F('#b5b98a',{x0:MAXX+22,x1:HX1+1400,z0:-HZ-800,z1:HZ+800});
   m.strokeStyle='#8d9096';m.lineCap='round';
@@ -6894,7 +7136,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);updateTurbines(dt);
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -6931,7 +7173,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{XTRA,TURB,landY,SKY_SPOTS,H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

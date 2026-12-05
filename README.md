@@ -371,6 +371,64 @@ The trucks were made of plain boxes. `blender/make_trucks.py` now builds them fr
     the same gap at the same time.
 - Each model's length and offset in the traffic code match the new models.
 
+### Grass everywhere, the plazas, the way out of the city, and more in the country (`country.glb`)
+
+`blender/make_country.py` builds `city/assets/country.glb` with propkit. All the designs are original:
+- **trees:** a eucalyptus, an Italian cypress and an Aleppo pine;
+- **shrubs:** a rounded shrub, and an oleander in flower;
+- **plaza buildings:** a picnic shelter with two tables, and a restroom block;
+- **signs:** a roadside billboard (the game puts the picture on its face), and a stone wall with a planter (the
+  game writes the town's name on it);
+- **wind turbine:** the tower with its nacelle, and the rotor. The script asserts that the blades clear the tower.
+
+**Grass.** The near ring of blades (30 m) is now followed by a far layer of broad clumps that reaches 165 m (70 m on
+phones). It fades in as the near ring fades out, so no edge shows.
+
+The far land has grass too. `buildFarLand` keeps its 25 m grid as a texture for the grass shader. For each grid
+point the texture holds:
+- the mesh's own height;
+- the verges' weight;
+- the distance to pavement or water.
+
+The shader then rebuilds the far land's fields with the same hash its ground uses, so the crops and roads match.
+
+**The service plazas:**
+- **Lawns:** a planted strip along the highway, a picnic lawn with the shelter and pines, and a lawn with the
+  restroom block. Each lawn has a flush concrete border.
+- **Planting:** oleanders, shrubs and cypresses, and a ring of trees round the lots.
+- **The grass round the plazas:** the mask now keeps only the paving bare. The rest is mown lawn, where before the
+  whole zone was bare.
+- **A check:** the pumps still fill and empty in a simulation.
+
+**The way out of the city:**
+- **North and south of the city:** the 700 m of grey asphalt is now a park. The skyline's towers stand on paved
+  squares among lawns and groves, and the minimap shows it green.
+- **The east edge:** a belt of eucalyptus, pine and cypress runs along it.
+- **The street to the interchange:** palms line it, and a stone wall at the city's door reads "ברוכים הבאים למפרץ
+  השקיעה".
+- **The interchange's infields:** drifts of oleanders and shrubs, with cypresses standing among them.
+- **The highway's edge:** it no longer shows a black band. The skirt under the pavement's edge now slopes out
+  1.5:1 and is lit from above.
+
+**In the country:**
+- **Billboards:** six along Highway 2 and Highway 6, carrying four original Hebrew adverts.
+- **Windbreaks:** rows of cypress or eucalyptus on the headland of some farm roads. In the country they stand west
+  of the road, away from the power line. They also run out into the far land.
+- **Woods and groves:** woods along the river's far reaches, and groves on the open ground beside the highway.
+- **A wind farm:** twelve turbines on the rise east of the country. Their noses face the sea wind, and the rotors
+  turn.
+
+Everything is placed through one check, `xClear`. It keeps things off:
+- the highways and the ramps;
+- the plazas;
+- the farm roads;
+- the farmsteads;
+- the river;
+- the skyline's towers;
+- what already stands there (the `POSTS` and the new things' own spots).
+
+Everything is instanced and culled by distance.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
