@@ -27,7 +27,7 @@ Each is modelled along x (a run of them is laid along a road by turning x to the
              truss at 6.6-8.2 m, a catwalk, the sign boards' frame (the game hangs the boards on its front)
   Canopy     the filling station's canopy, 24 x 14 m, 5.4 m clear: four columns, a fascia with a red band, light
              panels under it
-  GasMart    a service plaza's shop, 22 x 15 m: a glass front with an open sliding door's frame in the middle (toward
+  GasMart    a service plaza's shop, 22 x 15 m: a glass front's frame (its panes are the game's) with an open sliding door's frame in the middle (toward
              -y), a fascia with a red band (the game puts its sign on it), a canopy over the walk in front, rooftop
              units; an ice chest, a propane cage, bins and bollards out front (the shop's room: the game's)
 """
@@ -291,14 +291,7 @@ def gas_mart():
         x = x0 + k * (x1 - x0) / n
         if abs(x) > 1.05:
             b.box((0.09, 0.14, 2.85), 'alu', at=(x, -D / 2 + 0.2, 0.45))
-    for k in range(n):
-        xa, xb = x0 + k * (x1 - x0) / n, x0 + (k + 1) * (x1 - x0) / n
-        if xb <= -1.05 or xa >= 1.05:
-            b.box((xb - xa - 0.09, 0.03, 2.75), 'glass_dark', at=((xa + xb) / 2, -D / 2 + 0.2, 0.5))
-        elif xa < -1.05:
-            b.box((-1.05 - xa - 0.09, 0.03, 2.75), 'glass_dark', at=((xa - 1.05) / 2, -D / 2 + 0.2, 0.5))
-        elif xb > 1.05:
-            b.box((xb - 1.05 - 0.09, 0.03, 2.75), 'glass_dark', at=((xb + 1.05) / 2, -D / 2 + 0.2, 0.5))
+    # (the panes themselves are the game's: clear glass, the shop's room seen through it)
     for x in (-1.05, 1.05):                                                        # the door's frame (sliding: open)
         b.box((0.12, 0.2, 2.6), 'alu', at=(x, -D / 2 + 0.2, 0.15))
     b.box((2.22, 0.2, 0.14), 'alu', at=(0, -D / 2 + 0.2, 2.75))

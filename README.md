@@ -140,13 +140,36 @@ highway on a bridge 7 m up, and comes down on the far side. There it becomes a t
   - Modelled in Blender (`blender/make_bridge.py`): the deck segment, the pylon, the viaduct column and its cap,
     the abutment, and a truss span and pier.
 - **Trucks** (`blender/make_trucks.py`, all original designs):
-  - three cab-over-less tractors (red, white, blue) with box, reefer and tanker trailers;
+  - three conventional (long-nose) tractors (red, white, blue) with box, reefer and tanker trailers;
   - a box truck;
   - an intercity coach.
 
   Trucks drive the right lanes at 80–95 km/h. The trailer turns about its kingpin. They are solid but kinematic:
   cars bump off them.
 - **More traffic:** 130 cars and 42 trucks on the highway (54 and 16 on phones).
+
+### Service plazas with a walk-in store (`GasMart` in `roads_big.glb`)
+
+There are four plazas, a pair facing each other across the highway north of the city and another pair south of
+the bridge. The highway was lengthened to 6.6 km to make room for them. The road runs level and unbanked past each
+plaza (`PLAZAS`, in the plaza's own coordinates `a` along the traffic, `w` out from the pavement).
+
+- **Layout:**
+  - a slip road off the outer lane: a deceleration lane along the shoulder, then curving out, with the edge line
+    broken where it leaves;
+  - two fuel canopies with eight pump islands (twelve places to stop), a price pylon at the way in;
+  - the store, its front of clear glass toward the highway, a red sign "מרכול הדרך · 24/7", with marked parking in
+    front;
+  - a trucks' lot with rigs parked side by side, lights over the lot;
+  - a slip road back with an acceleration lane;
+  - blue "שירותי דרך" (services) signs: one about 1 km before, one at the way off.
+- **The store is a real shop:** the city's shop system furnishes it as a grocery (shelves, fridges, the counter and
+  the shopkeeper) when you come near, and you walk in through the open sliding door.
+- **Traffic:** a share of the highway's cars want to stop.
+  - They move to the outer lane, take the slip road and drive to a free pump. The pumps' lanes work as queues: a
+    car takes the farthest place it can reach and leaves only when the places ahead of it are free.
+  - They wait 18–50 s, then drive out through the lot at a walking pace and merge back.
+  - At the start about half the pumps are taken and a few cars are parked at the store.
 
 - **Speed bumps:** yellow and black, on a few of the quieter streets.
   - Cars slow to a crawl over them.
