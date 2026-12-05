@@ -24,18 +24,18 @@
   ]
  },
  "Canopy": {
-  "triangles": 742,
+  "triangles": 1246,
   "size": [
-   24.26,
-   14.26,
+   24.265,
+   14.265,
    6.4
   ]
  },
  "GasMart": {
-  "triangles": 1420,
+  "triangles": 1996,
   "size": [
    23.0,
-   18.2,
+   18.27,
    6.0
   ]
  }

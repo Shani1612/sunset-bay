@@ -164,6 +164,18 @@ def canopy():
         for dy in (-0.75, 0.75):
             b.box((0.42, 0.06, 0.45), 'iron', at=(xc + 1.1, y + dy, PFH))
     b.cyl(0.24, 0.24, 0.85, 'paint_grey', at=(xc + 1.1, 0, PFH), segs=14)          # a bin
+    zs = PFH + H - 1.05                                                            # the departures screen, hung under
+    for dy in (-0.55, 0.55):                                                       # the roof over the middle
+        b.box((0.03, 0.03, 0.55), 'iron', at=(xc - 1.0, dy, zs + 0.5))
+    b.box((0.16, 1.5, 0.5), 'paint_black', at=(xc - 1.0, 0, zs), bevel=0.02)
+    for sx in (-1, 1):
+        for k in range(3):                                                         # its lines of amber text
+            for j, ln in enumerate((0.42, 0.28, 0.2)):
+                b.box((0.01, ln, 0.05), 'emit_warm', at=(xc - 1.0 + sx * 0.081, -0.6 + 0.08 + j * 0.5 + ln / 2 - 0.1, zs + 0.34 - k * 0.12))
+    b.box((0.08, 0.9, 1.25), 'paint_white', at=(xc + 0.0, 5.0 + 0.62, PFH + 0.5))      # a timetable board by a column
+    b.box((0.1, 0.8, 1.1), 'paint_blue', at=(xc + 0.0, 5.0 + 0.62, PFH + 0.57))
+    for k in range(7):
+        b.box((0.11, 0.6, 0.04), 'paint_white', at=(xc + 0.0, 5.0 + 0.62, PFH + 0.75 + k * 0.12))
     return b.done()
 
 

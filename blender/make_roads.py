@@ -16,8 +16,9 @@ Each is modelled along x (a run of them is laid along a road by turning x to the
              fill's height): a formliner pattern of vertical flutes, a coping on top
   SpeedBump  a rubber speed bump across a lane, 3.6 m: modules alternately yellow and black, end caps
   FuelPump   a filling station island: a concrete curb island, a dispenser (four nozzles, displays), bollards
-  PriceSign  a filling station's price pylon, 7 m: a red and white frame, three price panels
-  Kiosk      the station's shop, 12 x 8 m: a glass front with a door, a canopy over it, AC units on the roof
+  PriceSign  a filling station's price pylon, 7 m: a white post with the brand's teal top, three panels of LED digits
+  Kiosk      the station's shop, 12 x 8 m: a glass front with a door, a canopy on posts, timber sides, an ice chest
+  EVCharger  a car charger, 1.6 x 0.9 m: a post with screens both sides, plugs and cables, two bollards
   ---- roads_big.glb
   DeckSeg    10 m of the overpass deck, its top (the road) at z = 0, 16 m wide (y -8..8): the slab, a box girder
              under it with sloping webs, an F-shape parapet and a steel rail along each edge, drip grooves
@@ -47,7 +48,22 @@ K.SPEC.update({
     'concrete_new': ('#b9b5ac', 0.9, 0.0, 'concrete'), 'concrete_bridge': ('#a9a59d', 0.92, 0.0, 'concrete'),
     'panel_grey': ('#7d8286', 0.55, 0.3, 'galv'), 'sign_green': ('#0f6a3c', 0.45, 0.0, 'paint'),
     'plaster_white': ('#e8e5de', 0.85, 0.0, 'concrete'), 'stone_base': ('#8a8378', 0.8, 0.0, 'concrete'),
+    'brand_teal': ('#0f7d74', 0.4, 0.0, 'paint'), 'brand_lime': ('#a3c93a', 0.4, 0.0, 'paint'),
+    'digit_led': ('#ffd25a', 0.3, 0.0, 'plain'), 'wood_clad': ('#8a6142', 0.75, 0.0, 'wood'),
+    'glass_shop': ('#5b7480', 0.08, 0.0, 'plain'), 'soffit_white': ('#f2f1ec', 0.6, 0.0, 'plain'),
 })
+
+SEG = {0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg'}
+
+
+def digit(b, d, x, y, z, h, key='digit_led', t=0.012):
+    """a seven-segment digit d, h tall, its foot's middle at (x, z), on a face at y"""
+    w = h * 0.52; th = h * 0.12
+    P = {'a': (0, h, w, th), 'g': (0, h / 2, w, th), 'd': (0, 0, w, th),
+         'f': (-w / 2, h * 0.75, th, h / 2), 'b': (w / 2, h * 0.75, th, h / 2), 'e': (-w / 2, h * 0.25, th, h / 2), 'c': (w / 2, h * 0.25, th, h / 2)}
+    for sgm in SEG[d]:
+        dx, dz, sx, sz = P[sgm]
+        b.box((sx, t, sz), key, at=(x + dx, y, z + dz - sz / 2))
 
 
 def f_shape(L, key='concrete_new'):
@@ -146,11 +162,19 @@ def fuel_pump():
     b.box((4.2, 1.3, 0.18), 'concrete_new', at=(0, 0, 0), bevel=0.04)             # the island
     b.box((1.1, 0.55, 0.12), 'paint_grey', at=(0, 0, 0.18))
     b.box((1.0, 0.5, 1.75), 'plastic_white', at=(0, 0, 0.3), bevel=0.03)          # the dispenser
-    b.box((1.02, 0.52, 0.35), 'paint_red', at=(0, 0, 1.75), bevel=0.02)           # its head
+    b.box((1.02, 0.52, 0.35), 'brand_teal', at=(0, 0, 1.75), bevel=0.02)          # its head
+    b.box((1.04, 0.54, 0.06), 'brand_lime', at=(0, 0, 1.72))
+    b.box((0.9, 0.4, 0.5), 'soffit_white', at=(0, 0, 2.1), bevel=0.03)            # (the pump number's lit box)
+    for s in (-1, 1):
+        digit(b, 3 if s < 0 else 4, 0, s * 0.205, 2.18, 0.32, key='brand_teal')
+        b.box((0.24, 0.02, 0.18), 'glass_dark', at=(0.32, s * 0.26, 1.0))          # (the card reader, its keypad)
+        b.box((0.16, 0.022, 0.1), 'alu', at=(0.32, s * 0.262, 0.85))
     for s in (-1, 1):
         y = s * 0.26
         b.box((0.5, 0.02, 0.32), 'glass_dark', at=(0, y, 1.3))                    # displays
-        b.box((0.62, 0.02, 0.12), 'paint_red', at=(0, y, 0.5))
+        b.box((0.62, 0.02, 0.12), 'brand_teal', at=(0, y, 0.5))
+        for k, dg in enumerate((5, 8)):
+            digit(b, dg, -0.12 + k * 0.14, y + s * 0.012, 1.38, 0.12)
         for k, x in enumerate((-0.35, -0.12, 0.12, 0.35)):                        # nozzles in their holsters, hoses
             b.box((0.08, 0.06, 0.16), ('paint_green', 'paint_yellow', 'paint_black', 'paint_blue')[k], at=(x, y + s * 0.03, 0.95))
             b.tube([(x, y + s * 0.05, 1.0), (x, y + s * 0.18, 1.2), (x * 1.3, y + s * 0.2, 1.75)], 0.018, 'rubber', segs=6, bend=0.12)
@@ -164,12 +188,17 @@ def price_sign():
     b = Build('PriceSign')
     b.box((0.8, 0.8, 0.4), 'concrete_new', at=(0, 0, 0))
     b.box((2.2, 0.5, 6.6), 'plastic_white', at=(0, 0, 0.4), bevel=0.04)
-    b.box((2.24, 0.54, 1.4), 'paint_red', at=(0, 0, 5.6), bevel=0.03)
+    b.box((2.24, 0.54, 1.4), 'brand_teal', at=(0, 0, 5.6), bevel=0.03)
+    b.box((2.26, 0.56, 0.16), 'brand_lime', at=(0, 0, 5.5))
+    prices = ((7, 4, 2), (7, 8, 9), (8, 1, 5))                                     # (the litre's price: x.xx shekels)
     for k in range(3):                                                          # price panels, both faces
         z = 1.2 + k * 1.3
         for s in (-1, 1):
             b.box((1.8, 0.03, 1.0), 'glass_dark', at=(0, s * 0.26, z))
             b.box((0.5, 0.02, 0.85), ('paint_green', 'paint_yellow', 'paint_blue')[k], at=(-0.6, s * 0.275, z + 0.07))
+            for j, dg in enumerate(prices[k]):
+                digit(b, dg, -0.05 + j * 0.36 + (0.06 if j else 0), s * 0.283, z + 0.2, 0.6)
+            b.box((0.07, 0.012, 0.07), 'digit_led', at=(0.17, s * 0.283, z + 0.17))      # (the decimal point)
     return b.done()
 
 
@@ -187,11 +216,40 @@ def kiosk():
         b.box((0.08, 0.1, H - 0.9), 'alu', at=(x, -D / 2 + 0.2, 0.25))
     b.box((W, D, 0.3), 'paint_grey', at=(0, 0, 0.25 + H))                         # roof
     b.box((W + 0.3, D + 0.3, 0.6), 'plastic_white', at=(0, 0, 0.25 + H + 0.1))    # parapet band
-    b.box((W + 0.32, 0.05, 0.25), 'paint_red', at=(0, -D / 2 - 0.15, H + 0.55))
-    b.box((W, 2.0, 0.18), 'paint_white', at=(0, -D / 2 - 1.0, 3.2))               # canopy over the front
+    b.box((W + 0.32, 0.05, 0.3), 'brand_teal', at=(0, -D / 2 - 0.15, H + 0.5))  # the brand band
+    b.box((W + 0.33, 0.05, 0.07), 'brand_lime', at=(0, -D / 2 - 0.16, H + 0.45))
+    b.box((W, 2.0, 0.18), 'soffit_white', at=(0, -D / 2 - 1.0, 3.2))              # canopy over the front
+    for x in (-W / 2 + 0.3, W / 2 - 0.3):
+        b.box((0.12, 0.12, 2.95), 'alu', at=(x, -D / 2 - 1.85, 0.25))            # its posts
+    for x in (-W / 2 + 0.02, W / 2 - 0.02):                                     # timber cladding at the sides
+        b.box((0.06, D - 0.6, 2.4), 'wood_clad', at=(x, 0.3, 0.6))
+    b.box((W - 0.6, 0.06, 2.4), 'wood_clad', at=(0, D / 2 + 0.02, 0.6))
+    for k in range(2):
+        b.box((1.1, 0.05, 1.0), 'glass_shop', at=(-2.5 + k * 5, D / 2 + 0.05, 1.5))  # back windows
+    b.box((1.0, 0.7, 0.9), 'plastic_white', at=(W / 2 - 1.3, -D / 2 - 0.5, 0.25), bevel=0.03)  # ice chest
+    b.box((1.02, 0.72, 0.12), 'brand_teal', at=(W / 2 - 1.3, -D / 2 - 0.5, 1.15))
     for x in (-3.0, 2.5):
         b.box((1.0, 0.7, 0.6), 'galv', at=(x, 1.0, H + 0.55))                    # AC units
     b.box((1.4, 0.05, 2.3), 'alu', at=(-3.4, -D / 2 + 0.17, 0.25))              # the door's frame
+    return b.done()
+
+
+def ev_charger():
+    b = Build('EVCharger')
+    b.box((1.6, 0.9, 0.15), 'concrete_new', at=(0, 0, 0), bevel=0.03)              # the plinth
+    b.box((0.55, 0.32, 1.65), 'plastic_white', at=(0, 0, 0.15), bevel=0.04)         # the post
+    b.box((0.57, 0.34, 0.3), 'brand_teal', at=(0, 0, 1.55), bevel=0.03)
+    b.box((0.58, 0.35, 0.05), 'brand_lime', at=(0, 0, 1.5))
+    for s in (-1, 1):
+        y = s * 0.165
+        b.box((0.36, 0.015, 0.26), 'glass_dark', at=(0, y, 1.12))                  # the screen
+        b.box((0.3, 0.012, 0.04), 'digit_led', at=(0, y + s * 0.006, 1.3))
+        b.box((0.12, 0.06, 0.16), 'paint_black', at=(0.16, y + s * 0.03, 0.8))     # the plug in its holster
+        b.tube([(0.16, y + s * 0.06, 0.8), (0.28, y + s * 0.2, 0.45), (0.2, y + s * 0.12, 0.2),
+                (0.0, y + s * 0.05, 0.35)], 0.02, 'rubber', segs=6, bend=0.15)
+    for x in (-0.7, 0.7):                                                       # bollards
+        b.cyl(0.07, 0.07, 0.9, 'paint_yellow', at=(x, 0, 0.15), segs=12)
+        b.cyl(0.071, 0.071, 0.1, 'paint_black', at=(x, 0, 0.7), segs=12, caps=False)
     return b.done()
 
 
@@ -257,18 +315,22 @@ def canopy():
     for x in (-7.0, 7.0):
         for y in (-3.5, 3.5):
             b.box((0.6, 0.6, H), 'plastic_white', at=(x, y, 0), bevel=0.05)
-            b.box((0.7, 0.7, 0.9), 'paint_red', at=(x, y, 0))
+            b.box((0.72, 0.72, 1.1), 'stone_base', at=(x, y, 0), bevel=0.02)
+            b.box((0.62, 0.62, 0.25), 'brand_teal', at=(x, y, H - 0.5))
     b.box((W, D, 0.4), 'paint_grey', at=(0, 0, H))
-    b.box((W, D, 0.04), 'plastic_white', at=(0, 0, H - 0.04))                    # the soffit
+    b.box((W, D, 0.04), 'soffit_white', at=(0, 0, H - 0.04))                     # the soffit
     for x in (-9, -3, 3, 9):
         for y in (-4.5, 0, 4.5):
             b.box((1.6, 0.6, 0.03), 'emit_warm', at=(x, y, H - 0.06))           # light panels
     for s in (-1, 1):                                                           # fascia, a red band in it
         b.box((W + 0.2, 0.15, 1.2), 'plastic_white', at=(0, s * (D / 2 + 0.05), H - 0.2))
-        b.box((W + 0.22, 0.16, 0.3), 'paint_red', at=(0, s * (D / 2 + 0.05), H + 0.2))
+        b.box((W + 0.22, 0.16, 0.42), 'brand_teal', at=(0, s * (D / 2 + 0.05), H + 0.15))
+        b.box((W + 0.22, 0.165, 0.1), 'brand_lime', at=(0, s * (D / 2 + 0.05), H + 0.62))
+        b.box((W + 0.2, 0.14, 0.05), 'emit_warm', at=(0, s * (D / 2 + 0.06), H - 0.22))   # (a lit strip along its foot)
     for s in (-1, 1):
         b.box((0.15, D + 0.2, 1.2), 'plastic_white', at=(s * (W / 2 + 0.05), 0, H - 0.2))
-        b.box((0.16, D + 0.22, 0.3), 'paint_red', at=(s * (W / 2 + 0.05), 0, H + 0.2))
+        b.box((0.16, D + 0.22, 0.42), 'brand_teal', at=(s * (W / 2 + 0.05), 0, H + 0.15))
+        b.box((0.165, D + 0.22, 0.1), 'brand_lime', at=(s * (W / 2 + 0.05), 0, H + 0.62))
     return b.done()
 
 
@@ -282,6 +344,23 @@ def gas_mart():
     b.box((W, 0.3, H), 'plaster_white', at=(0, D / 2 - 0.15, 0))                   # back wall
     for x in (-W / 2 + 0.15, W / 2 - 0.15):                                        # side walls
         b.box((0.3, D, H), 'plaster_white', at=(x, 0, 0))
+    # (the sides and the back: a timber-clad band, windows, a service door and its lamp, wall lamps)
+    for sx in (-1, 1):
+        X = sx * (W / 2 + 0.01)
+        b.box((0.03, D - 1.0, 1.1), 'wood_clad', at=(X, 0, 0.15))
+        for k in range(13):
+            b.box((0.035, 0.03, 1.1), 'iron', at=(X, -D / 2 + 1.0 + k * (D - 2.0) / 12, 0.15))
+        for y in (-3.5, 1.5):
+            b.box((0.04, 2.6, 1.3), 'alu', at=(X, y, 1.55))
+            b.box((0.05, 2.4, 1.1), 'glass_shop', at=(X, y, 1.65))
+        b.box((0.06, 0.2, 0.2), 'paint_black', at=(X, 5.0, 3.0))
+        b.box((0.07, 0.16, 0.05), 'emit_warm', at=(X, 5.0, 2.98))
+    b.box((W - 1.0, 0.03, 1.1), 'wood_clad', at=(0, D / 2 + 0.01, 0.15))
+    b.box((1.1, 0.06, 2.2), 'paint_grey', at=(6.0, D / 2 + 0.02, 0.15))
+    b.box((0.25, 0.08, 0.15), 'emit_warm', at=(6.0, D / 2 + 0.03, 2.6))
+    for x in (-6.0, 0.0):
+        b.box((2.4, 0.04, 1.0), 'alu', at=(x, D / 2 + 0.02, 1.7))
+        b.box((2.2, 0.05, 0.8), 'glass_shop', at=(x, D / 2 + 0.03, 1.8))
     b.box((W, 0.3, 0.45), 'stone_base', at=(0, -D / 2 + 0.15, 0))                  # the front's riser
     for x in (-W / 2, W / 2):                                                      # its corner piers
         b.box((0.9, 0.5, H), 'stone_base', at=(x - 0.45 * (1 if x > 0 else -1), -D / 2 + 0.25, 0))
@@ -298,7 +377,8 @@ def gas_mart():
     b.box((2.2, 0.05, 0.12), 'alu', at=(0, -D / 2 + 0.06, 2.9))                    # the door's track box
     b.box((W, 0.3, 0.12), 'alu', at=(0, -D / 2 + 0.2, 3.3))                        # transom
     b.box((W + 0.4, 0.5, H - 3.42 + 0.5), 'plaster_white', at=(0, -D / 2 + 0.05, 3.42))   # fascia over the glass
-    b.box((W + 0.42, 0.52, 0.32), 'paint_red', at=(0, -D / 2 + 0.05, 3.55))         # its red band (the sign: the game's)
+    b.box((W + 0.42, 0.52, 0.32), 'brand_teal', at=(0, -D / 2 + 0.05, 3.55))        # its band (the sign: the game's)
+    b.box((W + 0.44, 0.54, 0.08), 'brand_lime', at=(0, -D / 2 + 0.05, 3.48))
     b.box((W + 0.6, 3.0, 0.22), 'plaster_white', at=(0, -D / 2 - 1.3, 3.2))        # the canopy over the walk
     for x in (-6.0, 6.0):
         b.box((0.9, 0.04, 0.05), 'emit_warm', at=(x, -D / 2 - 1.3, 3.17))
@@ -322,7 +402,7 @@ def gas_mart():
     return b.done()
 
 
-SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk]
+SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk, ev_charger]
 BIG = [deck_seg, pier, gantry, canopy, gas_mart]
 
 

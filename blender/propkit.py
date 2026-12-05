@@ -570,6 +570,13 @@ def bake_and_export(objects, out_glb, size=2048, name='Props', samples=24, texdi
     texel = uv_pack(objects, size)
     log('atlas %d: about %.1f mm a texel' % (size, texel * 1000))
     imgs = {}
+    # (the objects apart while baking, so that none shades another's occlusion: they all stand at the origin)
+    home = [ob.location.copy() for ob in objects]
+    x = 0.0
+    for ob in objects:
+        xs = [v.co.x for v in ob.data.vertices] or [0.0]
+        ob.location.x = x - min(xs); x += max(xs) - min(xs) + 8.0
+    bpy.context.view_layer.update()
     for kind in ('color', 'rough', 'metal', 'normal', 'ao'):
         im = bpy.data.images.new('%s_%s' % (name, kind), size, size, alpha=False, float_buffer=True)
         im.colorspace_settings.name = 'Non-Color'
@@ -577,6 +584,9 @@ def bake_and_export(objects, out_glb, size=2048, name='Props', samples=24, texdi
         _bake_pass(objects, im, kind)
         imgs[kind] = _pixels(im)
         log('baked', kind)
+    for ob, h in zip(objects, home):
+        ob.location = h
+    bpy.context.view_layer.update()
     col = imgs['color'][..., :3] * (0.35 + 0.65 * imgs['ao'][..., :1])           # (the occlusion into the colour)
     mr = np.ones((size, size, 4), np.float32)
     mr[..., 0] = imgs['ao'][..., 0]; mr[..., 1] = imgs['rough'][..., 0]; mr[..., 2] = imgs['metal'][..., 0]

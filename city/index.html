@@ -4112,9 +4112,11 @@ function buildExtras(){
   {const LW=newG(),BD=newG(),dy=0.03;
     const isl=(P,a0,a1,w0,w1)=>{pzStrip(LW,P,a0,a1,4,()=>w0,()=>w1,dy);
       for(const [b0,b1,c0,c1] of [[a0,a1,w0,w0+0.3],[a0,a1,w1-0.3,w1],[a0,a0+0.3,w0,w1],[a1-0.3,a1,w0,w1]])pzStrip(BD,P,b0,b1,4,()=>c0,()=>c1,dy+0.006);};
-    const LIGHTS=[[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52]],nearL=(a,w,m)=>LIGHTS.some(q=>Math.hypot(q[0]-a,q[1]-w)<m);
+    const LIGHTS=[[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52],[-50,53.5]],nearL=(a,w,m)=>LIGHTS.some(q=>Math.hypot(q[0]-a,q[1]-w)<m);
     for(const P of PLAZAS){const at=(a,w)=>plazaPt(P,a,w),ang=(a,w,t)=>{const q=at(a,w);return Math.atan2(q.fz,q.fx)+t;},Y=P.Y0;
-      isl(P,-100,100,12.6,17.4);isl(P,-16,26,47,63);isl(P,-104,-80,49,63);
+      isl(P,-100,100,12.6,17.4);isl(P,-16,26,47,63);isl(P,-104,-80,49,63);isl(P,PZ_ROW.a0-1,PZ_ROW.a0+PZ_ROW.st*PZ_ROW.n+1,PZ_ROW.pl[0],PZ_ROW.pl[1]);
+      for(let a=PZ_ROW.a0+2,k=0;a<-37;a+=4,k++){if(nearL(a,53.5,2.6))continue;const q=at(a,53.5);
+        if(k%3===1)put('Olive',q.x,q.z,r()*6.28,1.0+r()*0.2,0.35,Y+0.03);else put(k%2?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
       for(let a=-96,k=0;a<=96;a+=6,k++){if(nearL(a,15,2.6))continue;const q=at(a,15);
         if(k%4===2)put('Cypress',q.x,q.z,r()*6.28,0.75+r()*0.15,0.3,Y+0.03);else put(k%2?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.8+r()*0.25,0.9,Y+0.03);}
       {const q=at(5,55);put('Pavilion',q.x,q.z,ang(5,55,0),1,0,Y+0.03);
@@ -4270,6 +4272,8 @@ function boardInto(G,Bk,M,lx,ly,lz,w,h,k){
 // city's shop system furnishing it as a grocery), its parking, the trucks' lot, lights, a price pylon, blue
 // 'services' signs before them; the cars' ways in to each pump and out again
 const PZ_CAN=[-62,-36],PZ_LANES=[-7,0,7],PZ_CW=34;
+// (the lot past the pumps: two rows of stalls nose to nose across a planted strip, chargers at its end)
+const PZ_ROW={a0:-75,n:19,st:2.75,r1:[46,51.5],r2:[55.5,61],pl:[51.8,55.2],ev:[-34.25,-28.75,-23.25]};
 // a point at local (lx, lz) of a frame at the plaza's (a, w): its x along the traffic's way (u = -1: turned round), z to its right
 function pzLocal(P,a,w,u,lx,lz){const Q=plazaPt(P,a,w),fx=u*Q.fx,fz=u*Q.fz;return {x:Q.x+fx*lx-fz*lz,z:Q.z+fz*lx+fx*lz};}
 function pzRow(G,P,a,w0,w1,dy){const A=plazaPt(P,a,w0),B=plazaPt(P,a,w1),k=G.p.length/3,y=P.Y0+dy;
@@ -4284,6 +4288,7 @@ function pzMarks(P,Wh){
   line(-255,-101,a=>PZ.rampW(a)+PZ.rampH(a)-0.3);line(101,282,a=>PZ.rampW(a)+PZ.rampH(a)-0.3);         // (the slip roads' edges)
   line(-192,-101,a=>PZ.rampW(a)-PZ.rampH(a)+0.3);line(101,206,a=>PZ.rampW(a)-PZ.rampH(a)+0.3);
   for(let k=0;k<=9;k++){const a=32.5+2.75*k;pzStrip(Wh,P,a-0.06,a+0.06,1,()=>31.5,()=>37.0,0.03);}   // (the store's parking)
+  for(let k=0;k<=PZ_ROW.n;k++){const a=PZ_ROW.a0+PZ_ROW.st*k;for(const r of [PZ_ROW.r1,PZ_ROW.r2])pzStrip(Wh,P,a-0.06,a+0.06,1,()=>r[0],()=>r[1],0.03);}
   for(let w=58;w<=98;w+=8)pzStrip(Wh,P,66,104,8,()=>w-0.08,()=>w+0.08,0.03);                         // (the trucks')
   for(const ac of PZ_CAN)for(const lz of [-10.5,10.5])pzStrip(Wh,P,ac-12,ac+12,6,()=>PZ_CW+lz-0.06,()=>PZ_CW+lz+0.06,0.03);
 }
@@ -4309,8 +4314,9 @@ function pzThings(P,I,TRK,S,Bk){
       PZ_GLASS.i.push(g,g+1,g+2,g,g+2,g+3);}}
   // the price pylon at the way in, lights over the lot
   {const q=plazaPt(P,-112,6);I.PriceSign.push({m:modM(q.x,Y-0.03,q.z,-q.fz,q.fx)});addPost(q.x,q.z,0.7);}
-  for(const [a,w] of [[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52]]){const q=plazaPt(P,a,w);
+  for(const [a,w] of [[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52],[-50,53.5]]){const q=plazaPt(P,a,w);
     I.HwLight.push({m:modM(q.x,Y+0.01,q.z,q.fx,q.fz)});addPost(q.x,q.z,0.25);}
+  for(const a of PZ_ROW.ev){const q=plazaPt(P,a,(PZ_ROW.pl[0]+PZ_ROW.pl[1])/2);I.EVCharger.push({m:modM(q.x,Y+0.03,q.z,q.fx,q.fz)});addPost(q.x,q.z,0.45);}
   // the trucks' lot: rigs parked side by side
   const r=rng(Math.floor(Math.abs(P.sp))*7+P.sd*3+11);
   for(const w of [62,70,78,86,94]){if(r()<0.2)continue;const at=86+r()*4,Q=plazaPt(P,at,w),fx=Q.fx,fz=Q.fz;
@@ -4329,7 +4335,7 @@ function pzThings(P,I,TRK,S,Bk){
 }
 function pzSignMesh(){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=64;const x=cv.getContext('2d');
-  x.fillStyle='#b8231f';x.textAlign='center';x.textBaseline='middle';x.font='900 46px Heebo, Arial';x.fillText('מרכול הדרך  ·  24/7',512,34);
+  x.fillStyle='#0f6b66';x.textAlign='center';x.textBaseline='middle';x.font='900 46px Heebo, Arial';x.fillText('מרכול הדרך  ·  24/7',512,34);
   const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;
   const m=new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   meshOf(PZ_SIGN,m);
@@ -4601,7 +4607,7 @@ function buildHighway(){
   meshOf(Ye,(()=>{const m=new THREE.MeshStandardMaterial({color:lc('#e0ad3a'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});return m;})());
   // ---- the things from Blender
   const gantryZ=[CZ-1000,CZ-560,CZ+1000,CZ+560];
-  const I={Barrier:[],NoiseWall:[],GuardRail:[],HwLight:[],WallSeg:[],DeckSeg:[],Pier:[],Gantry:[],Canopy:[],FuelPump:[],Kiosk:[],PriceSign:[],
+  const I={Barrier:[],NoiseWall:[],GuardRail:[],HwLight:[],WallSeg:[],DeckSeg:[],Pier:[],Gantry:[],Canopy:[],FuelPump:[],Kiosk:[],PriceSign:[],EVCharger:[],
     CsDeck:[],Pylon:[],ViaCol:[],ViaCap:[],Abut:[],GasMart:[],TiedArch:[],ArchAbut:[],ArchSpan:[],ArchPier:[],DeckAbut:[]};
   const onBr=s=>s>HWBR.s0-1&&s<HWBR.s1+1,sl=s=>(hwAt(s+1).y-hwAt(s-1).y)/2;
   // (a module along the line at s, v: its x along the line's way (or against it: back), its height and slope the road's)
@@ -4676,7 +4682,7 @@ function buildHighway(){
   for(const px of [736.5,743.5])for(const pz of [CZ-25.5,CZ-18.5]){I.FuelPump.push({m:modM(px,0.011,pz,1,0)});addPost(px,pz,0.75);}
   for(const px of [733,747])for(const pz of [CZ-25.5,CZ-18.5])addPost(px,pz,0.4);
   addPost(762,CZ-11,0.7);SOLIDS.push({x0:734,x1:746,z0:CZ-48,z1:CZ-40});
-  const VIS={Barrier:260,NoiseWall:400,GuardRail:220,HwLight:500,WallSeg:400,DeckSeg:900,Pier:900,Gantry:900,Canopy:700,FuelPump:200,Kiosk:700,PriceSign:600,
+  const VIS={Barrier:260,NoiseWall:400,GuardRail:220,HwLight:500,WallSeg:400,DeckSeg:900,Pier:900,Gantry:900,Canopy:700,FuelPump:200,Kiosk:700,PriceSign:600,EVCharger:260,
     CsDeck:1700,Pylon:2400,TiedArch:2400,ArchAbut:1200,ArchSpan:2400,ArchPier:1600,DeckAbut:1200,ViaCol:1500,ViaCap:1500,Abut:1200,GasMart:900};
   for(const n in I){const T=RT(n);if(!T||!I[n].length)continue;const big=n==='DeckSeg'||n==='Gantry'||n==='CsDeck'||n==='ArchSpan'||n==='TiedArch';if(big)I[n].sc=1.2;
     instancedM(T,I[n],n!=='Barrier'&&n!=='GuardRail',VIS[n]);}
@@ -6220,6 +6226,9 @@ function initHighway(){
       c.x=Q.x;c.z=Q.z;c.y=P.Y0;c.a=c.prevA=Math.atan2(Q.fx,Q.fz);}
     for(let k=0;k<9;k++){if(Math.random()<0.4)continue;const Q=plazaPt(P,33.875+2.75*k,34.3),c=makeCar(pick(CAR_KINDS),pick(CARCOLS));
       c.x=Q.x;c.z=Q.z;c.y=P.Y0;c.a=c.prevA=Math.atan2(-Q.fz,Q.fx);c.mode='parked';}
+    for(const [r,back] of [[PZ_ROW.r1,0],[PZ_ROW.r2,1]])for(let k=0;k<PZ_ROW.n;k++){if(Math.random()<0.45)continue;
+      const Q=plazaPt(P,PZ_ROW.a0+PZ_ROW.st*(k+0.5),(r[0]+r[1])/2+(back?-0.25:0.25)),c=makeCar(pick(CAR_KINDS),pick(CARCOLS));
+      c.x=Q.x;c.z=Q.z;c.y=P.Y0;c.a=c.prevA=Math.atan2(-Q.fz,Q.fx)+(back?Math.PI:0);c.mode='parked';}
     pzShop(P);}
   buildGrids();
 }

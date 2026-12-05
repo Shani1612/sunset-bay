@@ -1,19 +1,19 @@
 {
  "LocoF": {
-  "triangles": 3260,
+  "triangles": 3388,
   "size": [
    3.02,
    21.5,
-   4.57
+   4.62
   ],
   "texel": 1.0
  },
  "LocoP": {
-  "triangles": 3260,
+  "triangles": 3388,
   "size": [
    3.02,
    21.5,
-   4.57
+   4.62
   ],
   "texel": 1.0
  },
@@ -54,20 +54,20 @@
   "texel": 1.0
  },
  "Coach": {
-  "triangles": 1916,
+  "triangles": 3644,
   "size": [
-   2.925,
+   2.98,
    26.9,
-   4.62
+   4.68
   ],
   "texel": 1.0
  },
  "CabCar": {
-  "triangles": 2124,
+  "triangles": 3720,
   "size": [
-   2.925,
+   2.98,
    26.9,
-   4.62
+   4.68
   ],
   "texel": 1.0
  },

@@ -41,7 +41,9 @@ K.SPEC.update({
     'roof_grey': ('#5f6468', 0.55, 0.1, 'paint'), 'hopper_grey': ('#9aa0a3', 0.5, 0.1, 'paint'),
     'oxide': ('#7d2f22', 0.6, 0.0, 'paint'), 'tank_black': ('#232426', 0.42, 0.1, 'paint'),
     'cont_blue': ('#285a8c', 0.5, 0.1, 'paint'), 'cont_green': ('#3a7046', 0.5, 0.1, 'paint'),
-    'cont_red': ('#a0372c', 0.5, 0.1, 'paint'), 'glass_tr': ('#1c262c', 0.06, 0.3, 'plain'),
+    'cont_red': ('#a0372c', 0.5, 0.1, 'paint'), 'glass_tr': ('#4a6672', 0.08, 0.0, 'plain'),
+    'band_dark': ('#2b3338', 0.4, 0.1, 'paint'), 'rubber': ('#18191b', 0.8, 0.0, 'plain'), 'livery_lime': ('#9cc63c', 0.4, 0.0, 'paint'),
+    'seat_blue': ('#2e4f7a', 0.8, 0.0, 'plain'), 'bellows': ('#26282a', 0.85, 0.0, 'plain'),
     'grille': ('#2e3134', 0.6, 0.4, 'galv'), 'lamp': ('#fff4dc', 0.2, 0.0, 'plain'),
     'tail': ('#c3221c', 0.2, 0.0, 'plain'), 'steel_w': ('#4a4c4f', 0.5, 0.7, 'cast'),
     'door_grey': ('#3c4246', 0.45, 0.2, 'paint'),
@@ -70,6 +72,15 @@ def couplers(b, L, z=1.0):
         b.box((0.5, 0.2, 0.35), 'iron', at=(0, y + sy * 0.15, z - 0.18))
         for sx in (-1, 1):                                                   # buffers
             b.cyl(0.18, 0.18, 0.4, 'iron', at=(sx * 0.9, y - sy * 0.2, z + 0.05), rot=RX(90), segs=12)
+
+
+def window(b, sx, x, y, z, w, h):
+    """a framed window on a side at x (sx the side): a black rubber frame, the glass set into it, and the seats'
+    backs and a passenger's head or two just inside, seen through it"""
+    b.box((0.03, w + 0.12, h + 0.12), 'rubber', at=(x, y, z - 0.06))
+    b.box((0.03, w, h), 'glass_tr', at=(x + sx * 0.008, y, z))
+    b.box((0.032, w * 0.92, h * 0.28), 'seat_blue', at=(x + sx * 0.004, y, z))     # (the seats' backs behind the lower glass)
+    b.box((0.034, 0.04, h), 'rubber', at=(x + sx * 0.012, y, z))                     # (the mullion)
 
 
 def handrail(b, x, y0, y1, z):
@@ -102,6 +113,12 @@ def loco(name, body, band, stripe):
         b.cyl(0.13, 0.13, 0.06, 'lamp', at=(sx * 0.65, cy0 + 0.33, 2.6), rot=RX(90), segs=14)
         b.cyl(0.07, 0.07, 0.05, 'tail', at=(sx * 1.15, cy0 + 0.33, 2.05), rot=RX(90), segs=12)
     b.cyl(0.11, 0.11, 0.06, 'lamp', at=(0, cy0 + 1.0, 4.0), rot=RX(70), segs=14)
+    for sx in (-1, 1):                                                              # (the horns, the radio aerials)
+        b.cyl(0.06, 0.1, 0.42, 'galv', at=(sx * 0.35, cy0 + 2.6, 4.45), rot=RX(-90), segs=10)
+    b.box((0.08, 0.5, 0.06), 'frame_black', at=(0.8, cy1 - 1.0, 4.33))
+    b.cyl(0.02, 0.02, 0.32, 'frame_black', at=(-0.8, cy1 - 1.2, 4.3), segs=6)
+    for sx in (-1, 1):
+        b.box((0.03, 1.42, 0.97), 'rubber', at=(sx * 1.495, cy0 + 2.0, 2.94))
     # the long hood: narrower, grilles and doors on its sides, fans and a stack on its roof
     hy0, hy1 = cy1, L2 - 0.6
     b.box((2.4, hy1 - hy0, 2.4), body, at=(0, (hy0 + hy1) / 2, 1.72), bevel=0.06)
@@ -109,7 +126,14 @@ def loco(name, body, band, stripe):
     for sx in (-1, 1):
         for k in range(6):
             y = hy0 + 1.2 + k * 2.3
-            b.box((0.03, 1.6, 1.4), 'door_grey' if k % 2 else 'grille', at=(sx * 1.21, y, 2.6))
+            b.box((0.03, 1.68, 1.48), 'rubber', at=(sx * 1.205, y, 2.56))           # (a hatch's outline)
+            if k % 2:
+                b.box((0.035, 1.6, 1.4), body, at=(sx * 1.21, y, 2.6))              # (a door in the body's colour)
+                b.box((0.05, 0.3, 0.05), 'galv', at=(sx * 1.235, y + 0.5, 3.2))
+            else:
+                b.box((0.035, 1.6, 1.4), 'steel_w', at=(sx * 1.21, y, 2.6))         # (a grille: louvres)
+                for j in range(9):
+                    b.box((0.05, 1.5, 0.05), 'galv', at=(sx * 1.225, y, 2.66 + j * 0.15))
         handrail(b, sx * 1.45, cy1, hy1, 2.65)
     for k in range(3):
         b.cyl(0.62, 0.62, 0.18, 'grille', at=(0, hy1 - 1.6 - k * 1.6, 4.12), segs=20)
@@ -232,28 +256,45 @@ def coach(name):
         for a0, a1 in ((y0, lo0), (lo1, L2 - 0.3)):
             b.box((0.02, a1 - a0, 0.32), 'livery_teal', at=(sx * (W2 + 0.01), (a0 + a1) / 2, 1.3))
         b.box((0.02, L - 1.0 - (3.2 if name == 'CabCar' else 0.0), 0.12), 'livery_teal', at=(sx * (W2 + 0.01), (1.6 if name == 'CabCar' else 0.0), 3.85))
+        b.box((0.02, lo1 - lo0 - 3.0, 1.06), 'band_dark', at=(sx * (W2 + 0.012), 0, 1.04))       # (the window bands)
+        b.box((0.02, lo1 - lo0 - 3.0, 1.1), 'band_dark', at=(sx * (W2 + 0.012), 0, 2.58))
+        for a0, a1 in ((y0 + 0.6, lo0 - 0.7), (lo1 + 0.7, L2 - 0.8)):
+            b.box((0.02, a1 - a0, 1.08), 'band_dark', at=(sx * (W2 + 0.012), (a0 + a1) / 2, 1.91))
+        b.box((0.02, L - 1.0 - (3.2 if name == 'CabCar' else 0.0), 0.06), 'livery_lime', at=(sx * (W2 + 0.012), (1.6 if name == 'CabCar' else 0.0), 3.7))
         # windows: two rows between the bogies, one row (the mid level) over them
         n = int((lo1 - lo0 - 3.6) / 1.9)
         for k in range(n):
             y = lo0 + 2.6 + k * (lo1 - lo0 - 5.2) / max(1, n - 1)
-            b.box((0.03, 1.5, 0.78), 'glass_tr', at=(sx * (W2 + 0.012), y, 1.18))
-            b.box((0.03, 1.5, 0.82), 'glass_tr', at=(sx * (W2 + 0.012), y, 2.72))
+            window(b, sx, sx * (W2 + 0.02), y, 1.18, 1.5, 0.78)
+            window(b, sx, sx * (W2 + 0.02), y, 2.72, 1.5, 0.82)
         for a0, a1 in ((y0 + 0.8, lo0 - 0.9), (lo1 + 0.9, L2 - 1.0)):
             m = max(1, int((a1 - a0) / 1.9))
             for k in range(m):
-                b.box((0.03, 1.3, 0.8), 'glass_tr', at=(sx * (W2 + 0.012), a0 + (a1 - a0) * (k + 0.5) / m, 2.05))
+                window(b, sx, sx * (W2 + 0.02), a0 + (a1 - a0) * (k + 0.5) / m, 2.05, 1.3, 0.8)
         # the doors: by each end of the lower deck, a pair of leaves
         for y in (lo0 + 1.15, lo1 - 1.15):
-            b.box((0.04, 1.4, 2.0), 'door_grey', at=(sx * (W2 + 0.015), y, 0.66))
-            b.box((0.045, 0.04, 1.6), 'glass_tr', at=(sx * (W2 + 0.02), y, 1.0))
+            b.box((0.04, 1.52, 2.08), 'rubber', at=(sx * (W2 + 0.012), y, 0.62))
+            b.box((0.045, 1.4, 2.0), 'livery_teal', at=(sx * (W2 + 0.016), y, 0.66))
+            for dy in (-0.36, 0.36):
+                b.box((0.05, 0.5, 0.9), 'glass_tr', at=(sx * (W2 + 0.02), y + dy, 1.5))
+            b.box((0.05, 0.03, 2.0), 'rubber', at=(sx * (W2 + 0.022), y, 0.66))
+            for dy in (-0.82, 0.82):
+                b.box((0.06, 0.04, 1.1), 'galv', at=(sx * (W2 + 0.04), y + dy, 1.2))
     # the underframe things, the bogies, the ends' gangways, the couplers
     for y in (lo0 + 3.5, lo1 - 3.5):
         b.box((2.2, 2.4, 0.4), 'frame_black', at=(0, y, 0.22))
     for sy in (-1, 1):
         bogie(b, sy * BOG[name], wb=2.5)
-    b.box((1.2, 0.3, 2.2), 'frame_black', at=(0, L2 - 0.2, 1.3))
+    for y in ((-6.0, 6.0) if name == 'Coach' else (-2.5, 7.0)):                      # (the roof's air-conditioning units)
+        b.box((1.6, 2.6, 0.25), 'roof_grey', at=(0, y, H - 0.2), bevel=0.05)
+        b.box((1.3, 2.2, 0.03), 'grille', at=(0, y, H + 0.05))
+    def gangway(y, sy):
+        for k in range(5):
+            b.box((1.35, 0.06, 2.25), 'bellows', at=(0, y - sy * k * 0.07, 1.2))
+        b.box((1.5, 0.05, 2.4), 'rubber', at=(0, y - sy * 0.37, 1.15))
+    gangway(L2 - 0.02, 1)
     if name == 'Coach':
-        b.box((1.2, 0.3, 2.2), 'frame_black', at=(0, -L2 + 0.2, 1.3))
+        gangway(-L2 + 0.02, -1)
     else:
         # the cab: a raked nose with a wide windscreen, the lamps, a coupler under it
         c0 = -L2 + 0.2
