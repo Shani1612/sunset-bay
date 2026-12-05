@@ -649,6 +649,71 @@ The minimap shows the line (dark, dashed white) and its platforms.
 - No car waits at the gates, because no traffic drives the country road east of the interchange yet. A car that
   stops on the track is shoved off by the train.
 
+## Polish before the airport (v30)
+
+I played the game through before the airport stage: the city, both highways, the plazas, a ride on the train and a
+walk on the beach. These are the faults I found and fixed, and the models I rebuilt in Blender.
+
+**Faults fixed:**
+- **The sea and the coast.** Seen from low over the sea, a green strip of land stood in the water. The far land's
+  western column was drawn in the sea. It now starts at the promenade. The sand runs the whole length of the coast,
+  the land blends down to it, and the sea and its foam reach 7 km either way.
+- **Grass on hard surfaces.** One test, `hardAt(x, z, margin)`, now says where grass may not grow. It covers:
+  - the ramps and the plazas' paths;
+  - the farm roads and the country road;
+  - both highways (not under their bridges);
+  - the plazas' paving;
+  - the railway's formation.
+
+  The grass is masked with a 3.6 m margin, because a blade can sit anywhere in its 5 m cell. A scripted audit tests
+  every grass position, about 171,000 of them, against the same surfaces: no hits.
+- **Crops in the park.** The fields and their farm road no longer reach into the park band round the towers.
+- **Black backs.** Metal parts baked with a high metalness (the gantries' and signs' backs, the canopies' soffits)
+  looked black away from the sun. The game now caps their metalness at 0.4; glass is not changed.
+- **Dark patches on the models (all Blender kits).** The baking tool, `blender/propkit.py`, baked all of a kit's
+  models in one place, at the origin, so they shaded each other's ambient occlusion. That is the dark band on the
+  middle of the tied arch's girder, where a pier stood during the bake. The tool now sets the models apart while
+  it bakes and puts them back for the export. Every kit is baked again with it.
+
+**Vegetation:**
+- **Trees** (`blender/make_trees.py`, `treekit.py`). The near versions have 2.2 times the leaf cards at 0.7 times
+  the size, so the crowns are full rather than blotchy. Other changes:
+  - the cypress has a ragged edge;
+  - the eucalyptus has more twigs;
+  - the normals face outward from the crown.
+- **Leaf edges.** The leaf textures bleed their colour under the transparent pixels. That removes the white fringes
+  on the trees and the black edges on the palms and willows (`make_palms.py`).
+- **Leaf material.** In the game the leaves are matte, with a weak specular and a little light through them. They
+  use alpha-to-coverage where there is MSAA.
+- **Grass.**
+  - 26 blades a clump, thinner, tapered, of mixed heights and leans.
+  - Greener: the dry tint only in rare patches.
+
+**The train** (`blender/make_train.py`):
+- **Windows.** Rubber frames, tinted glass, seat backs behind them and a mullion. The window bands are dark.
+- **Livery.** A lime pinstripe with the teal band.
+- **Doors.** Framed and glazed, with grab rails.
+- **Roof and ends.** Air-conditioning units with grilles on the roofs; bellows between the cars.
+- **Locomotives.** Horns, an aerial, rubber-framed cab windows, and hood hatches with louvred grilles.
+- **Platform.** A departures screen hangs under the canopy, and a timetable board stands by a column.
+
+**The filling stations** (`blender/make_roads.py`), an original brand in teal and lime:
+- **Pumps.** A teal head, a lit pump number, card readers, small digit displays, hoses and nozzles.
+- **Price pylon.** A teal top, and three prices in LED digits on both faces.
+- **Canopy.** A light soffit with lit strips, a teal and lime fascia, columns on stone bases.
+- **Shop.** Timber cladding at the sides and back, windows and wall lamps, a back door, the brand's band.
+- **Kiosk** (at the city's exit). The same brand: timber sides, a canopy on posts, an ice chest.
+- **`EVCharger`** (new). A post with screens on both faces, plugs and cables, and two bollards.
+- **The plaza's empty lot.** It now has two rows of 19 stalls each beyond the pumps, nose to nose across a planted
+  strip with olives and shrubs. About half the stalls hold parked cars. There are three chargers at the strip's end
+  and a lamp over it.
+
+**Changes from the plan:**
+- **Grass.** It stays procedural: blades built in the game, not a baked Blender atlas. The game's blades already
+  taper and vary, and they cost nothing to load.
+- **Train lamps and numbers.** The head and tail lamps are not emissive, and the cars have no numbers.
+- **Plazas.** No car wash bay or air and water post. The paving was not reduced; the lot is filled instead.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
