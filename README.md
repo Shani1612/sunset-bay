@@ -481,6 +481,24 @@ house trees are an LOD set too.
 - **Wheat:** a layer of its own. Tillers of golden stalks with nodding ears grow in the field's rows, and they sway.
 - **The park:** the park round the skyline's towers has mown lawn blades now, except on the towers' squares.
 
+### A bigger city: nine rows of blocks
+
+The city now has **9 rows of blocks** where it had 5: two new rows on the north side and two on the south side,
+54 blocks in all. It reaches from z −359 to +359 m.
+
+The grid is still laid out at runtime from `NX`, `NZ`, `Xs` and `Zs`, so the change is mostly in the numbers:
+- `JC=(NZ-1)/2` is the middle row, and its street `CZ=Zs[JC]` is still the exit street to the highway.
+- `J0=2` is the first of the old rows. The towers, the park block, the commercial streets and the speed bumps are
+  placed relative to it, so the old centre stands where it stood.
+- Four new street names, all made up for this city.
+- The skyline park around the city now has one fixed outer edge, `PARK_Z=905`. Only its inner edge moves out with the
+  city.
+- More life to fill the streets: 440 moving cars, 620 parked cars and 1600 people (160, 240 and 520 on phones).
+
+**Draw calls.** More blocks would mean more far meshes. The far blocks are merged into 420×300 m regions, one mesh
+per material. When a block in a region is close enough to be drawn in full, the region's mesh skips that block with
+draw groups: each run of far blocks is one group. A full street view stays at about 800 draw calls.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
