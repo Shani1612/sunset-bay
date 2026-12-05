@@ -17,6 +17,11 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud[hidden]{display:none}
 #money{position:absolute;top:14px;left:18px;direction:ltr;font:900 46px/1 var(--font);color:var(--green);-webkit-text-stroke:2px #14301a;paint-order:stroke fill;text-shadow:0 3px 6px #0008}
 #clock{position:absolute;top:70px;left:20px;direction:ltr;font:900 22px/1 var(--font)}
+#stars{position:absolute;top:100px;left:16px;direction:ltr;font:900 34px/1 var(--font);letter-spacing:1px}
+#stars b{color:#0005;-webkit-text-stroke:1.5px #fffa;paint-order:stroke fill}
+#stars b.on{color:#ffd23a;-webkit-text-stroke:2px #3a2a00;text-shadow:0 2px 5px #0008}
+#stars[hidden],#fade[hidden]{display:none}
+#fade{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none;z-index:4}
 #job{position:absolute;top:14px;right:18px;max-width:min(480px,46vw);text-align:right}
 #job .t{font:900 32px/1.1 var(--font);color:var(--orange);-webkit-text-stroke:1.5px #3a1d00;paint-order:stroke fill}
 #job .d{font:700 18px/1.35 var(--font);margin-top:4px}
@@ -74,6 +79,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
 <div id="hud" hidden>
   <div id="money">₪0</div>
   <div id="clock" class="out">10:00</div>
+  <div id="stars" hidden></div>
   <div id="job" class="out"></div>
   <div id="msg" class="out"></div>
   <div id="hint" class="panel"></div>
@@ -89,6 +95,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
     <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
   </div>
 </div>
+<div id="fade" hidden></div>
 <div id="touch" hidden>
   <div id="joy"><div id="knob"></div></div>
   <div class="tb" id="tF" style="right:30px;bottom:300px">רכב</div>
@@ -230,8 +237,10 @@ const blockAt=(i,j)=>(i>=0&&i<NX&&j>=0&&j<NZ)?BLOCKS[i*NZ+j]:null;
 for(const b of BLOCKS)b.towers=b.i>=NX-2&&b.j>=J0&&b.j<J0+2;                // the business district
 // one block a park; about half the others cut north-south by a 5 m paved alley (at AL); the main streets, whose
 // buildings mostly have shops (the rest of the streets are mostly flats)
+// (and one, in the north, the police station's: the building and its yard)
+const STATION_B=blockAt(1,1);STATION_B.station=true;
 {const r=rng(77);blockAt(2,J0+3).park=true;
- for(const b of BLOCKS)if(!b.towers&&!b.park&&r()<0.55)b.alley=b.x0+30+r()*36;}
+ for(const b of BLOCKS)if(!b.towers&&!b.park&&r()<0.55)b.alley=b.station?0:b.x0+30+r()*36;}
 const AL=2.5,COM_Z=new Set([1,J0+1,J0+3,NZ-1]),COM_X=new Set([3]);
 // the seafront: promenade from the west street's curb to PROM1, sand sloping down to the waterline at SHORE
 const PROM1=Xs[0]-30,SHORE=Xs[0]-78,SEA_Y=-1.3,BEACH_Z0=MINZ-150,BEACH_Z1=MAXZ+150;   // the beach falls 1.4 m to the sea
@@ -254,6 +263,7 @@ for(const c of CURBS)for(let i=Math.floor(c.x0/8);i<=Math.floor(c.x1/8);i++)for(
 // junctions at RX0 (west of the highway) and RX1 (east). Southbound (+z) is the west carriageway.
 const HX0=MAXX+180,HXC=HX0+17.9,HX1=HX0+35.8,HZ=3200,CZ=Zs[JC],PARK_Z=905;   // (PARK_Z: the outer edge of the park round the skyline's towers, north and south)
 const DH=7.0,XA=HX0-110,XB=HX0-14,XC=HX1+14,XD=HX1+110,RX0=HX0-123.5,RX1=HX1+123.5;
+const CST={x:RX1+130,z:CZ+36,Y:undefined};   // (the country's police station: its middle; its front 26 m south of the road's middle)
 function deckY(x){return x<=XA||x>=XD?0:x<XB?DH*sstep(XA,XB,x):x>XC?DH*sstep(XD,XC,x):DH;}
 // ---- the highway's line: straight past the city (the interchange, CZ +-680), then long curves (radius 600-900 m)
 // either way. s: the length along its centre line (s = z on the straight); v: across it, to the right of a car
@@ -474,7 +484,7 @@ const FARM=(()=>{
   const h6Near=(x,z,m)=>{const L=alSV(H6,x,z);return !!(L&&Math.abs(L.v)<m);};
   // (cross: for a road's own line, which goes on through Highway 6 at its two crossings)
   F.out=(x,z,m,cross)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
-    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52));
+    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52));
   F.hwyNear=hwyNear;
   function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
   // (the roads: each line's runs of open land, 150 m or more; their profile every 5 m)
@@ -524,6 +534,9 @@ function terrRaw(x,z){
   for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
     if(Math.abs(al)<75&&ac>-2&&ac<115){S.Y=S.Y===undefined?terrNatural(S.x+S.nx*50,S.z+S.nz*50):S.Y;
       const k=(1-sstep(55,75,Math.abs(al)))*(sstep(-2,12,ac))*(1-sstep(95,115,ac));h=lerp(h,S.Y,k);}}
+  // (the country's police station: its ground level, eased into the land round it; not into the road's)
+  {const ax=Math.abs(x-CST.x),dz=z-CST.z;if(ax<60&&dz>-27&&dz<50){if(CST.Y===undefined)CST.Y=terrNatural(CST.x,CST.z);
+    const k=(1-sstep(32,58,ax))*sstep(-26,-20,dz)*(1-sstep(24,48,dz));h=lerp(h,CST.Y,k);}}
   // (Highway 6: the same cuttings and embankments; under its bridges, only the cones of fill before the abutments
   // (falling 1 in 1.5 from 1.2 m under the deck), and the ground kept 2.5 m under the deck)
   {const L6=alSV(H6,x,z);
@@ -601,6 +614,16 @@ SOLIDS.push({x0:MINX,x1:MAXX+24,z0:-PARK_Z-5,z1:MINZ},{x0:MINX,x1:MAXX+24,z0:MAX
    T({x0:XB,x1:XC,z0,z1,yMin:DH-1.5});}                                             // the bridge's parapets
  for(const x of [XB,XC])T({x0:x-0.5,x1:x+0.5,z0:CZ-8.3,z1:CZ+8.3,yMax:DH-1.5});     // the abutments
  T({x0:HXC-1.1,x1:HXC+1.1,z0:CZ-1.3,z1:CZ+1.3,yMax:DH-2});}                       // the pier
+// (the solids by 32 m cells, each with what reaches within 8 m of it; the very large ones in every cell. Built again
+// when solids are added)
+const SOLG=new Map(),SOLBIG=[];let SOLN=-1;
+function solidsNear(x,z){
+  if(SOLN!==SOLIDS.length){SOLG.clear();SOLBIG.length=0;SOLN=SOLIDS.length;
+    for(const s of SOLIDS){const i0=Math.floor((s.x0-8)/32),i1=Math.floor((s.x1+8)/32),j0=Math.floor((s.z0-8)/32),j1=Math.floor((s.z1+8)/32);
+      if((i1-i0+1)*(j1-j0+1)>400){SOLBIG.push(s);continue;}
+      for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const k=i*65536+j;let l=SOLG.get(k);if(!l)SOLG.set(k,l=[]);l.push(s);}}
+    for(const l of SOLG.values())l.push(...SOLBIG);}
+  return SOLG.get(Math.floor(x/32)*65536+Math.floor(z/32))||SOLBIG;}
 const POSTS=new Map();
 const pkey=(x,z)=>Math.floor(x/8)+'|'+Math.floor(z/8);
 function addPost(x,z,r){const k=pkey(x,z);if(!POSTS.has(k))POSTS.set(k,[]);const p={x,z,r};POSTS.get(k).push(p);return p;}
@@ -619,7 +642,7 @@ function collideCircle(o,r){
   let hit=null,inShop=false;
   for(const U of SHOP_ACTIVE)if(shopCollide(o,r,U)){inShop=true;break;}   // (in a furnished shop's door or room: its own walls)
   const oy=o.y||0;
-  if(!inShop)for(const s of SOLIDS){
+  if(!inShop)for(const s of solidsNear(o.x,o.z)){
     if((s.yMin!==undefined&&oy<s.yMin)||(s.yMax!==undefined&&oy>s.yMax))continue;
     const qx=clamp(o.x,s.x0,s.x1),qz=clamp(o.z,s.z0,s.z1);let dx=o.x-qx,dz=o.z-qz,d=Math.hypot(dx,dz);
     if(d>=r)continue;
@@ -920,6 +943,9 @@ gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('truck
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
 gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
+// the police: the stations, the patrol cars' lightbar and push bar (blender/make_police.py)
+let POLICEG=null;
+gltfL.load('assets/police.glb',g=>{POLICEG=g;},undefined,e=>{console.warn('police',e);POLICEG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
 // Highway 6's two bridges (blender/make_bridge2.py)
 gltfL.load('assets/bridges2.glb',g=>{BRIDGE2G=g;},undefined,e=>{console.warn('bridges2',e);BRIDGE2G=false;});
@@ -951,7 +977,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -986,6 +1012,7 @@ function tpl(root,name,turn){
 // =====================================================================================================
 const CARS={},PEOPLE=[],BUILD={variants:[],chunks:[]},PROPS={};
 const CAR_KINDS=['hatch','sedan','suv'];
+let DRAW_KINDS=CAR_KINDS;          // (the kinds drawn: the police's too, when loaded)
 const CHUNKS=[];
 function buildWorld(){
   // ---- the cars (blender/make_cars.py): a hatchback, a sedan and a crossover; each the near model (body with its
@@ -1025,16 +1052,19 @@ function buildWorld(){
     for(const sg of [1,-1]){const bb=new THREE.Box3();for(let i=0;i<P.count;i++)if(P.getZ(i)*sg>0)bb.expandByPoint(new THREE.Vector3(P.getX(i),P.getY(i),P.getZ(i)));
       if(!bb.isEmpty())CARS[k].plates.push({sg,c:bb.getCenter(new THREE.Vector3()),w:bb.max.x-bb.min.x,h:bb.max.y-bb.min.y,z:sg>0?bb.max.z:bb.min.z});}
   }
+  try{policeKind();}catch(e){console.warn('police',e);delete CARS.police;POLICEG=false;}
   try{initShopKit();}catch(e){console.warn('shop kit',e);KITMAT=null;}
   buildBuildings();
   buildStreets();
   buildHighway();
   buildProps();
+  try{buildStations();}catch(e){console.warn('stations',e);}
   buildCurbPaint();
   {const t0=performance.now();try{buildFronts();}catch(e){console.warn('shop fronts',e);}FRONT_MS=performance.now()-t0;}
   initTraffic();
   initHighway();
   initPeds();
+  initPolice();
   initPlayer();
   initJobs();
 }
@@ -1342,7 +1372,7 @@ function buildBuildings(){
   const towers=BUILD.variants.filter(v=>v.type==='tower');
   let tk=0;
   for(const b of BLOCKS){
-    if(b.park)continue;
+    if(b.park||b.station)continue;
     const ch=newChunk();
     if(b.towers){                                        // two glass towers on a plaza, facing south
       for(const ox of [4,52])placeBuilding(ch,towers[(tk++)%towers.length],b.x0+ox,b.z0+46,1,0,1);
@@ -2918,8 +2948,8 @@ float wallDist(vec2 p,out float open){
   // (the block beyond each facade: none past the promenade's street; the towers' plazas have no wall)
   vec2 cel=floor((p-g)/st);
   float bx=k.x-(d.x<0.0?1.0:0.0),bz=k.y-(d.y<0.0?1.0:0.0);
-  bool wx=!(k.x<0.5&&d.x<0.0)&&!(bx>=${NX-2}.0&&cel.y<${J0+2}.0&&cel.y>=${J0}.0&&bx<${NX}.0);
-  bool wz=!(bz>=0.0&&bz<${NZ}.0&&cel.x>=${NX-2}.0&&cel.x<${NX}.0&&bz>=${J0}.0&&bz<${J0+2}.0);
+  bool wx=!(k.x<0.5&&d.x<0.0)&&!(bx>=${NX-2}.0&&cel.y<${J0+2}.0&&cel.y>=${J0}.0&&bx<${NX}.0)&&!(bx==${STATION_B.i}.0&&cel.y==${STATION_B.j}.0);
+  bool wz=!(bz>=0.0&&bz<${NZ}.0&&cel.x>=${NX-2}.0&&cel.x<${NX}.0&&bz>=${J0}.0&&bz<${J0+2}.0)&&!(bz==${STATION_B.j}.0&&cel.x==${STATION_B.i}.0);
   float dist=1e3;
   if(a.x<${f6(FAC)}&&a.y>=${f6(FAC)}){if(wx){dist=f.x;open=f.x;}}
   else if(a.y<${f6(FAC)}&&a.x>=${f6(FAC)}){if(wz){dist=f.y;open=f.y;}}
@@ -3864,6 +3894,7 @@ function xClear(x,z,m,o){o=o||{};const C=CTRY,inC=x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1
   if(x<PROM1+12)return false;
   if(x<MAXX+16&&Math.abs(z)<MAXZ+3)return false;
   if(x>MAXX-4&&Math.abs(z-CZ)<14+m)return false;                                    // (the street east, the fill, the bridge)
+  if(Math.abs(x-CST.x)<34+m&&Math.abs(z-CST.z)<24+m)return false;                   // (the country's police station)
   const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+(o.hw!==undefined?o.hw:6))return false;
   if(L&&!o.plaza){const Q=plazaAt(L.s,L.v);if(Q&&Q.w<128&&Math.abs(Q.a)<335)return false;}
   if(L&&L.s>HWBR.s0-60&&L.s<HWBR.s1+60&&Math.abs(L.v)<70)return false;
@@ -4742,7 +4773,7 @@ function buildProps(){
   // the courtyards inside the blocks (seen through the gaps and the alleys): a row of trees; in each alley, a
   // dumpster against a wall and a lamp
   for(const b of BLOCKS){
-    if(b.towers||b.park)continue;
+    if(b.towers||b.park||b.station)continue;
     const zc=(b.z0+b.z1)/2;
     for(let x=b.x0+12;x<b.x1-10;x+=rr(11,16)){if(b.alley&&Math.abs(x-b.alley)<4)continue;
       const z=zc+rr(-2.5,2.5);trees.push([x,0.15,z,rr(0,6.28),Math.floor(R()*2)]);addPost(x,z,0.3);}
@@ -5510,10 +5541,10 @@ function setLamps(c,on){   // on: {drl,tail,brake,indL,indR,reverse} in 0..1
 let CAR_LOD=MOBILE?25:35;         // metres: nearer cars get a detailed model (cabin, door, turning wheels); set by the quality
 // A car is its state; the nearest ones borrow a detailed model from a pool (per kind: its paint, plates and lamps
 // set for the car it is lent to), the others are drawn instanced (placeCars)
-const CAR_POOL=MOBILE?7:15,VPOOL={hatch:[],sedan:[],suv:[]};
+const CAR_POOL=MOBILE?7:15,VPOOL={hatch:[],sedan:[],suv:[],police:[]};
 function makeVis(kind){
   const T=CARS[kind],X=T.x,g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
-  const paint=MOBILE?new THREE.MeshStandardMaterial({roughness:0.35,metalness:0.4}):
+  const paint=kind==='police'?policePaint(T.cop.band):MOBILE?new THREE.MeshStandardMaterial({roughness:0.35,metalness:0.4}):
     new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06}),lamp=lampMat(T);
   const add=(parts,parent)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
     const m=new THREE.Mesh(q.geo,q.name==='Paint'?paint:q.name==='Lamps'?lamp.mat:q.mat);m.castShadow=!q.mat.transparent;m.receiveShadow=true;parent.add(m);}};
@@ -5540,7 +5571,9 @@ function makeVis(kind){
   }
   g.visible=false;scene.add(g);
   const sn=X.steer_n?new THREE.Vector3(X.steer_n[0],X.steer_n[1],X.steer_n[2]).normalize():new THREE.Vector3(0,0,-1);
-  return {kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,plate:{cv,tex:pt,num:''},car:null,shadow:undefined};
+  const v={kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,plate:{cv,tex:pt,num:''},car:null,shadow:undefined};
+  if(kind==='police')dressPolice(v);
+  return v;
 }
 function plateNumber(){
   const d=()=>Math.floor(Math.random()*10);
@@ -5563,6 +5596,7 @@ function attachVis(c){
   v.car=c;c.vis=v;c.g=v.g;c.bodyG=v.bodyG;c.near=v.near;c.far=v.far;c.wheels=v.wheels;c.lamp=v.lamp;c.door.g=v.doorG;
   v.paint.color.copy(c.col);drawPlate(v.plate,c.plate);v.lamp.key='';
   v.doorG.rotation.y=-c.door.a;v.g.visible=true;v.g.position.set(c.x,c.y,c.z);v.g.rotation.y=c.a;
+  if(v.lens)copLights(c,!!c.siren);
   return true;
 }
 function detachVis(c){
@@ -5853,9 +5887,9 @@ function updateParking(dt){
 const DRIVERS=[];
 function updateDrivers(){
   if(!DRIVERS.length)for(let k=0;k<CAR_POOL;k++){const p=makePed();p.g.visible=false;DRIVERS.push({p,car:null,look:{t:0,a:0,want:0}});}
-  const near=ALLCARS.filter(c=>(c.mode==='ai'||c.mode==='hw')&&c.vis).map(c=>({c,d:Math.hypot(c.x-camera.position.x,c.z-camera.position.z)}))
+  const near=ALLCARS.filter(c=>(c.mode==='ai'||c.mode==='hw'||c.mode==='cop')&&c.vis).map(c=>({c,d:Math.hypot(c.x-camera.position.x,c.z-camera.position.z)}))
     .sort((a,b)=>a.d-b.d).slice(0,DRIVERS.length).map(e=>e.c);
-  for(const d of DRIVERS)if(d.car&&(!near.includes(d.car)||(d.car.mode!=='ai'&&d.car.mode!=='hw'))){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
+  for(const d of DRIVERS)if(d.car&&(!near.includes(d.car)||(d.car.mode!=='ai'&&d.car.mode!=='hw'&&d.car.mode!=='cop'))){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
   for(const c of near)if(!c.driver){const d=DRIVERS.find(d=>!d.car);if(!d)break;d.car=c;c.driver=d;seatPerson(d.p,c);}
   for(const d of DRIVERS)if(d.car&&d.p.npc)npcLOD(d.p,Math.hypot(d.car.x-camera.position.x,d.car.z-camera.position.z));
 }
@@ -6131,7 +6165,7 @@ function drawTrucks(){
 // load on each wheel shifting under braking, accelerating and cornering, a friction circle), the engine through an
 // automatic gearbox, brakes (65/35), the handbrake locking the rear wheels, drag; then collisions as boxes.
 const PH=1/120,GRAV=9.81,MU=1.0;
-const CDA={hatch:0.66,sedan:0.62,suv:0.82};
+const CDA={hatch:0.66,sedan:0.62,suv:0.82,police:0.64};
 function carSpec(c){
   const T=CARS[c.kind];if(T.ph)return T.ph;const X=T.x;
   const L=X.wheels_front-X.wheels_rear,front=X.drive==='awd'?0.55:0.60;          // weight on the front axle (engine in front)
@@ -6256,7 +6290,7 @@ function resolve(A,B,hit){   // B: a car, or null for the city's solids
 }
 function collideCar(c){
   let impact=0;const A=carBox(c);
-  for(const s of SOLIDS){
+  for(const s of solidsNear(c.x,c.z)){
     if(c.x<s.x0-6||c.x>s.x1+6||c.z<s.z0-6||c.z>s.z1+6||(s.yMin!==undefined&&c.y<s.yMin)||(s.yMax!==undefined&&c.y>s.yMax))continue;
     const hit=boxHit(A,rectBox(s));if(hit){impact=Math.max(impact,resolve(c,null,hit));A.x=c.x;A.z=c.z;}
   }
@@ -6271,6 +6305,7 @@ function collideCar(c){
   for(const o of others){
     const hit=boxHit(A,carBox(o));if(!hit)continue;
     const vA=pointVel(c,hit.p),vB=pointVel(o,hit.p),vn=(vA.x-vB.x)*hit.n.x+(vA.z-vB.z)*hit.n.z;
+    if(c===player.car&&o.police&&vn<-3&&clock-WANTED.ramT>2){WANTED.ramT=clock;crime(2,'פגיעה בניידת',o.x,o.z);}
     if(o.mode==='truck'){if(vn<-2)o.truck.bump=1.2;}                     // (a truck: it brakes; it is not knocked about)
     else if(o.mode==='ai'||o.mode==='hw'){
       if(vn>-7){o.bump=1.6;if(vn<-2)horn(o);}                         // a nudge: the traffic car stops a moment
@@ -6337,8 +6372,8 @@ function loopPos(r,t){
 }
 function loopCorners(r){const w=r.x1-r.x0,h=r.z1-r.z0;return [0,w,w+h,2*w+h];}     // NW, NE, SE, SW
 const CORNER_SIGN=[[-1,-1],[1,-1],[1,1],[-1,1]];
-function spawnPed(x,z){
-  if(peds.length>=PED_N+60)return null;
+function spawnPed(x,z,force){   // (force: past the crowd's cap: the police's officers)
+  if(!force&&peds.length>=PED_N+60)return null;
   const q={pm:null,x,z,a:0,mode:'path',path:[],spd:rand(1.0,1.6),off:rand(-0.7,0.7),dir:Math.random()<0.5?1:-1,t:0,block:null,timer:0,ped:true,
     hp:PED_HP,tough:Math.random()<0.3,act:null,ph:Math.random(),dc:999,lat:0,idleT:rand(5,90),task:null,base:null};
   lookFor(q);peds.push(q);WALKERS.push(q);joinNearestLoop(q);return q;
@@ -6399,6 +6434,7 @@ function updatePed(q,dt){
         if(q.byPlayer)flee(q,player.x,player.z,6);else flee(q,q.x-q.kx,q.z-q.kz,4);}
       q.angry=false;q.byPlayer=false;}
   }else if(q.mode==='fight'){speed=updateFight(q,dt);
+  }else if(q.mode==='cop'){speed=updateOfficer(q,dt);
   }else if(q.mode==='wait'){
   }else if(q.mode==='sit'){updateSit(q,dt);
   }else if(q.mode==='still'){const T=q.task;T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0)standUp(q);
@@ -6460,10 +6496,10 @@ function updatePed(q,dt){
 function knock(q,c,lie){
   if(q.mode==='knocked'||q.mode==='ride')return;
   standUp(q);q.act=null;q.push=null;
-  q.prevMode=q.mode==='line'||(q.mode==='keeper'&&q.keep)?q.mode:'loop';q.mode='knocked';q.timer=lie||rand(1.6,2.6);q.kn={ph:'fall',t:0};q.path=[];q.after=null;
+  q.prevMode=q.mode==='line'||q.mode==='cop'||(q.mode==='keeper'&&q.keep)?q.mode:'loop';q.mode='knocked';q.timer=lie||rand(1.6,2.6);q.kn={ph:'fall',t:0};q.path=[];q.after=null;
   const s=Math.hypot(c.vx||0,c.vz||0)||c.v;q.kx=(c.vx||Math.sin(c.a)*c.v)*0.6;q.kz=(c.vz||Math.cos(c.a)*c.v)*0.6;
   q.a=Math.atan2(-q.kx,-q.kz);thud();
-  if(c===player.car){addMoney(-50);flash('פגעת בהולך רגל: קנס ₪50','#ff6b5e');}
+  if(c===player.car){addMoney(-50);flash('פגעת בהולך רגל: קנס ₪50','#ff6b5e');crime(q.cop?2:1,'פגיעה בהולך רגל',q.x,q.z);}
 }
 // =====================================================================================================
 // life: people sit down on the benches and at the cafés' chairs, stop on the phone, talk in twos and threes, look in
@@ -6537,7 +6573,7 @@ function facadePoint(b,x,z,d){
 }
 const freeAt=(x,z,r)=>!postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<p.r+r);
 function windowShop(q){
-  const b=q.block;if(!b||b.towers||b.park)return false;                         // (the towers stand back on their plazas)
+  const b=q.block;if(!b||b.towers||b.park||b.station)return false;                         // (the towers stand back on their plazas)
   const p=facadePoint(b,q.x,q.z,0.55);if(!p||!freeAt(p.x,p.z,0.4))return false;
   q.mode='path';q.path=[{x:p.x,z:p.z}];q.after=()=>stopStill(q,'Look',rand(6,15),p.face);return true;
 }
@@ -6606,7 +6642,9 @@ function nearestCar(){
   return best;
 }
 function enterCar(c){
-  if(c.mode==='ai'||c.mode==='hw'){pzRelease(c);c.hwy=null;
+  // (a crime: taking a car from its driver; any police car)
+  if(c.police){policeCarTaken(c);crime(2,'גניבת ניידת',c.x,c.z);}else if(c.mode==='ai'||c.mode==='hw')crime(1,'גניבת רכב',c.x,c.z);
+  if(c.mode==='ai'||c.mode==='hw'||c.mode==='cop'){pzRelease(c);c.hwy=null;
     if(c.driver){const d=c.driver;d.car=null;unseat(d.p);d.p.g.visible=false;c.driver=null;}
     const l={x:Math.cos(c.a),z:-Math.sin(c.a)},q=spawnPed(c.x+l.x*(c.hw+0.7),c.z+l.z*(c.hw+0.7));
     if(q){q.a=c.a;knock(q,{vx:l.x*3.5,vz:l.z*3.5,v:3.5,a:0},rand(1.2,2.2));q.angry=q.tough;q.byPlayer=true;}
@@ -6710,10 +6748,12 @@ function playerStrike(n){
 }
 function hitPed(q,n,fx,fz){
   const M=MOVES[n];q.hp=(q.hp===undefined?PED_HP:q.hp)-M.dmg;standUp(q);
-  for(const o of walkersNear(q.x,q.z,15))if(o.ped&&o!==q&&o.mode!=='fight'&&o.mode!=='knocked'&&o.mode!=='ride')flee(o,player.x,player.z,6);
-  if(q.hp<=0){q.act=null;q.angry=q.tough;q.byPlayer=true;knock(q,{vx:fx*2.6,vz:fz*2.6,v:2.6,a:0},rand(2.5,4));return;}
+  for(const o of walkersNear(q.x,q.z,15))if(o.ped&&o!==q&&o.mode!=='fight'&&o.mode!=='knocked'&&o.mode!=='ride'&&o.mode!=='cop')flee(o,player.x,player.z,6);
+  if(q.cop)crime(2,'תקיפת שוטר',q.x,q.z);
+  if(q.hp<=0){q.act=null;q.angry=q.tough&&!q.cop;q.byPlayer=true;if(!q.cop)crime(1,'תקיפה',q.x,q.z);knock(q,{vx:fx*2.6,vz:fz*2.6,v:2.6,a:0},rand(2.5,4));return;}
   const r=n==='Cross'||Math.random()<0.55?'HitHead':'HitBody';
   q.act={n:r,t:0,dur:clipDur(q.pm&&q.pm.p,r)};q.push={x:fx*M.push,z:fz*M.push};q.a=Math.atan2(-fx,-fz);   // (turned to the blow)
+  if(q.cop)return;                                   // (an officer: keeps after the player)
   if(q.tough)startFight(q);else q.fleeAfter=true;
 }
 function startFight(q){if(q.mode==='ride'||q.mode==='knocked')return;standUp(q);q.mode='fight';q.fightT=25;q.atkT=rand(0.35,0.8);q.path=[];q.after=null;q.fleeT=0;q.combo=false;}
@@ -6854,7 +6894,7 @@ function newJob(){
     setJob('משלוח','לקוח מחכה ל'+CAR_NAME[c.kind]+' המסומן. היכנס אליו.');
   }
 }
-const CAR_NAME={hatch:"האצ'בק",sedan:'סדאן',suv:'רכב פנאי'};
+const CAR_NAME={hatch:"האצ'בק",sedan:'סדאן',suv:'רכב פנאי',police:'ניידת'};
 function setJob(title,text){
   const el=$('job');el.innerHTML='';if(!title)return;
   const t=document.createElement('div');t.className='t';t.textContent=title;
@@ -7094,37 +7134,43 @@ function farCarSets(){
   // (the paint as the near cars': on computers with its clear coat, which shows the sky on it, or a dark colour looks black)
   const farPaint=()=>MOBILE?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0.4}):
     new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06});
-  for(const L of [1,2])for(const k of CAR_KINDS){const T=CARS[k][L===1?'lod1':'lod2']||CARS[k].lod1;
-    FARCAR[L][k]=[true,false].map(sh=>T.parts.filter(q=>q.name!=='Plate').map(q=>{
-      const paint=q.name==='Paint',mat=paint?farPaint():q.mat;
+  for(const L of [1,2])for(const k of DRAW_KINDS){const T=CARS[k][L===1?'lod1':'lod2']||CARS[k].lod1;
+    FARCAR[L][k]=[true,false].map(sh=>farParts(k,T).map(q=>{
+      const paint=q.name==='Paint',mat=q.lens?COPU[q.lens]:paint?(k==='police'?policePaint(CARS.police.cop.band,true):farPaint()):q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
       // (each car's paint as its instance's colour: the buffer made here, full size: three.js would make it
       // as long as the count, which is 0 now, and every far car would be drawn black)
       if(paint){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);}
-      scene.add(im);return {im,paint};}));}
+      scene.add(im);return {im,paint,lens:q.lens};}));}
 }
+// (a model's parts drawn far: the police's with the roof's bar, its lenses lit or not)
+function farParts(k,T){const P=T.parts.filter(q=>q.name!=='Plate');if(k!=='police')return P;
+  const C=CARS.police.cop,mv=g=>g.clone().translate(0,C.roofY,C.roofZ);
+  return P.concat(CARS.police.bar.parts.map(q=>({geo:mv(q.geo),mat:cityMat('Police',q.mat),name:'Bar'})),
+    ['lensOn','lensOff'].map(n=>({geo:mv(CARS.police.lens.parts[0].geo),mat:COPU[n],name:'Lens',lens:n})));}
+const _m0=new THREE.Matrix4().makeScale(0,0,0);
 function drawFarCars(){
   if(!FARCAR[1].hatch)farCarSets();
-  const cnt={};for(const L of [1,2])for(const k of CAR_KINDS)cnt[L+k]=[0,0];
+  const cnt={};for(const L of [1,2])for(const k of DRAW_KINDS)cnt[L+k]=[0,0];
   for(const c of ALLCARS){if(!c.farI)continue;
     const sh=Math.abs(c.x-sun.target.position.x)<78&&Math.abs(c.z-sun.target.position.z)<78?0:1;   // (in the shadow box: casting)
     if(sh&&!seen(c.x,0.8,c.z,2.8,false))continue;
     const S=FARCAR[c.farI][c.kind][sh],n=cnt[c.farI+c.kind],i=n[sh]++;
     _q.setFromAxisAngle(_up,c.a);_m4.compose(_v3.set(c.x,c.y,c.z),_q,_one);
-    for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);}}
-  for(const L of [1,2])for(const k of CAR_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
-    P.im.count=cnt[L+k][sh];P.im.instanceMatrix.needsUpdate=true;if(P.paint)P.im.instanceColor.needsUpdate=true;}
+    for(const P of S){P.im.setMatrixAt(i,P.lens&&(P.lens==='lensOn')!==!!c.siren?_m0:_m4);if(P.paint)P.im.setColorAt(i,c.col);}}
+  for(const L of [1,2])for(const k of DRAW_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
+    P.im.count=cnt[L+k][sh];P.im.visible=P.im.count>0;P.im.instanceMatrix.needsUpdate=true;if(P.paint)P.im.instanceColor.needsUpdate=true;}
 }
 // the nearest cars (the player's always) get the detailed models, the rest are instanced, none beyond 330 m
 function placeCars(dt){
   camera.updateMatrixWorld();_pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pv);
-  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[]},far2=CAR_LOD*3.2;
+  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[],police:[]},far2=CAR_LOD*3.2;
   for(const c of ALLCARS){
     if(c.hidden){if(c.vis)detachVis(c);c.farI=0;continue;}
     const d=Math.hypot(c.x-cx,c.z-cz);c.dc=d;
     if(c===player.car||d<CAR_LOD+(c.vis?2:-2))want[c.kind].push(c);
   }
-  for(const k of CAR_KINDS){
+  for(const k of DRAW_KINDS){
     const W=want[k].sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc)).slice(0,CAR_POOL);
     for(const c of ALLCARS)if(c.vis&&c.kind===k&&!W.includes(c))detachVis(c);
     for(const c of W)attachVis(c);
@@ -7193,6 +7239,364 @@ function buildRegions(){
   }
 }
 // =====================================================================================================
+// the police: patrol cars about the city's streets and on the highways (blender/make_police.py: their lightbar and
+// push bar; the livery painted by the paint's shader), two stations, and a wanted level of one to five stars for the
+// player's crimes. The chasing cars drive the player's own track (every 6 m he moves, a crumb), so they go wherever
+// he went and no farther; near, in sight, they go for him. On foot, the officers get out and run him down. Caught
+// (still for 3 s beside a police car, or held by an officer for 2 s, or down while wanted): a fine and the nearest
+// station. Out of their sight long enough, a star fades, then the next.
+// =====================================================================================================
+const WANTED={heat:0,stars:0,lostT:0,bustT:0,blink:0,cops:[],officers:[],trail:[],fade:0,ramT:-9,spawnT:0};
+const COP_N=[0,2,3,4,6,8],HEAT_AT=[0,0.5,3,6,10,15],PATROL_N=MOBILE?5:10,HW_PATROL_N=MOBILE?2:4,COP_POOL=8;
+const COP_WHITE='#f3f4f2',STATIONS=[];
+// (the station's measures, as blender/make_police.py builds it: width, depth, the sign's board on the parapet)
+const POLICE_EX={W:44,D:20,H:11.6,SIGN:{y:-10.13,x0:-8.6,x1:8.6,z0:9.75,z1:11.05}};
+const starsOf=h=>h>=15?5:h>=10?4:h>=6?3:h>=3?2:h>=0.5?1:0;
+const pdist=(o)=>Math.hypot(o.x-player.x,o.z-player.z);
+// ---- crimes: each adds its weight to the heat (more when police see it); the stars only go up here
+function crime(w,why,x,z){
+  if(state!=='play')return;
+  const seenBy=WANTED.cops.length>0||ALLCARS.some(c=>c.police&&!c.hidden&&Math.abs(c.x-x)<70&&Math.abs(c.z-z)<70);
+  WANTED.heat=Math.min(24,WANTED.heat+w*(seenBy?1.5:1));WANTED.lostT=0;
+  const s=Math.max(WANTED.stars,starsOf(WANTED.heat));
+  if(s>WANTED.stars){if(!WANTED.stars)flash('המשטרה בדרך! ('+why+')','#7fb2ff');WANTED.stars=s;starsHUD();}
+}
+// ---- the HUD's stars (blinking while they fade)
+function starsHUD(){const e=$('stars');if(!e)return;e.hidden=WANTED.stars<=0;
+  e.innerHTML=[0,1,2,3,4].map(i=>'<b class="'+(i<WANTED.stars?'on':'')+'">★</b>').join('');}
+// ---- the player's track: a crumb every 6 m (the chase follows it; 2.4 km of it kept)
+function trailStep(){const T=WANTED.trail,o=player.car||player,l=T[T.length-1];
+  if(!l||Math.hypot(o.x-l.x,o.z-l.z)>6){T.push({x:o.x,z:o.z,hw:!!(player.car&&player.car.y>3)});if(T.length>400)T.shift();
+    for(const c of WANTED.cops)if(c.ci!==undefined&&c.ci>=0&&T.length===400)c.ci=Math.max(0,c.ci-1);}}
+// ---- sight: a line from a to b clear of the buildings (sampled every 5 m against the blocks' footprints)
+const BLDG=new Map();
+function bldGrid(){for(const s of SOLIDS){if(!s.bld&&!s.station)continue;
+  for(let i=Math.floor(s.x0/32);i<=Math.floor(s.x1/32);i++)for(let j=Math.floor(s.z0/32);j<=Math.floor(s.z1/32);j++){const k=i+'|'+j;if(!BLDG.has(k))BLDG.set(k,[]);BLDG.get(k).push(s);}}}
+function sightClear(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/5);
+  for(let k=1;k<n;k++){const x=ax+(bx-ax)*k/n,z=az+(bz-az)*k/n,l=BLDG.get(Math.floor(x/32)+'|'+Math.floor(z/32));
+    if(l)for(const s of l)if(x>s.x0&&x<s.x1&&z>s.z0&&z<s.z1)return false;}return true;}
+// ---- the police car: the sedan, white, with its lightbar and push bar; the shared flashing lenses
+const COPU={t:{value:0}};
+function copLensMat(on){const m=new THREE.MeshStandardMaterial({color:0x222222,roughness:0.2,emissive:0xffffff,emissiveIntensity:on?3.2:0});
+  if(on)m.onBeforeCompile=s=>{s.uniforms.uT=COPU.t;
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vLx;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLx=position.x;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLx;uniform float uT;')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float ph=fract(uT*1.6),red=step(vLx,0.0);
+        float on=red>0.5?(step(ph,0.12)+step(0.22,ph)*step(ph,0.34)):(step(0.5,ph)*step(ph,0.62)+step(0.72,ph)*step(ph,0.84));
+        diffuseColor.rgb=mix(vec3(0.05,0.08,0.4),vec3(0.4,0.04,0.04),red);
+        totalEmissiveRadiance=mix(vec3(0.1,0.25,1.0),vec3(1.0,0.08,0.05),red)*on*3.0;`);};
+  m.customProgramCacheKey=()=>'copLens'+(on?1:0);return m;}
+// the livery: on the paint, by the body's own coordinates (x across, y up, z along): a blue band along each side at
+// the doors' middle, a thin one under it, and the word on the front doors (from a canvas)
+let LIVERY=null;
+function liveryTex(){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const x=cv.getContext('2d');
+  x.clearRect(0,0,512,128);x.fillStyle='#fff';x.font='900 92px Heebo, Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('משטרה',256,68);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;return t;}
+function policePaint(B,far){   // B: the body's band (y0, y1), the word's span along z (z0, z1); far: white (the instance's colour on it)
+  if(!LIVERY)LIVERY=liveryTex();
+  const col=far?0xffffff:lc(COP_WHITE);
+  const m=MOBILE?new THREE.MeshStandardMaterial({color:col,roughness:0.35,metalness:0.25}):
+    new THREE.MeshPhysicalMaterial({color:col,roughness:0.32,metalness:0.3,clearcoat:1,clearcoatRoughness:0.06});
+  m.onBeforeCompile=s=>{s.uniforms.uLiv={value:LIVERY};
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;varying vec3 vON;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvOP=position;vON=normal;');
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vOP;varying vec3 vON;uniform sampler2D uLiv;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        float side=smoothstep(0.35,0.6,abs(vON.x));
+        float band=step(${B.y0.toFixed(3)},vOP.y)*step(vOP.y,${B.y1.toFixed(3)});
+        float thin=step(${(B.y0-0.09).toFixed(3)},vOP.y)*step(vOP.y,${(B.y0-0.05).toFixed(3)});
+        vec3 blue=vec3(0.035,0.12,0.42);
+        diffuseColor.rgb=mix(diffuseColor.rgb,blue,max(band,thin)*side);
+        // (the word, read front to back on each side: u along z, flipped on the right)
+        float u=(vOP.z-(${B.z0.toFixed(3)}))/${(B.z1-B.z0).toFixed(3)};u=vOP.x>0.0?1.0-u:u;
+        float v=(vOP.y-(${B.y0.toFixed(3)}))/${(B.y1-B.y0).toFixed(3)};
+        float inW=step(0.0,u)*step(u,1.0)*band*side;
+        float a=texture2D(uLiv,vec2(u,v)).a*inW;
+        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.97),a);`);};
+  m.customProgramCacheKey=()=>'police'+(far?1:0);return m;}
+// the police kind's measures, from the sedan's body: the roof's top and middle, the nose, the band
+function policeKind(){
+  if(!POLICEG)return;
+  const S=CARS.sedan,T=Object.assign({},S);T.x=S.x;CARS.police=T;
+  const bb=new THREE.Box3();for(const p of S.body.parts){p.geo.computeBoundingBox();bb.union(p.geo.boundingBox);}
+  // (the roof: the highest vertices' middle along z)
+  let zs=0,n=0;for(const p of S.body.parts){if(p.name!=='Paint')continue;const P=p.geo.attributes.position;
+    for(let i=0;i<P.count;i++)if(P.getY(i)>bb.max.y-0.04){zs+=P.getZ(i);n++;}}
+  const H=bb.max.y-bb.min.y;
+  T.cop={roofY:bb.max.y-0.01,roofZ:n?zs/n:0,noseZ:bb.max.z,band:{y0:bb.min.y+H*0.42,y1:bb.min.y+H*0.53,z0:-0.35,z1:1.45}};
+  T.bar=tpl(POLICEG.scene,'Lightbar',false);T.lens=tpl(POLICEG.scene,'LightbarLens',false);T.push=tpl(POLICEG.scene,'PushBar',false);
+  COPU.lensOn=copLensMat(true);COPU.lensOff=copLensMat(false);
+  DRAW_KINDS=CAR_KINDS.concat(['police']);
+}
+// a police car's near model's extras (makeVis's, for the police kind)
+function dressPolice(v){
+  const T=CARS.police,C=T.cop,g=new THREE.Group();
+  for(const q of T.bar.parts){const m=new THREE.Mesh(q.geo,cityMat(q.name,q.mat));m.castShadow=true;g.add(m);}
+  const lens=new THREE.Mesh(T.lens.parts[0].geo,COPU.lensOff);g.add(lens);
+  g.position.set(0,C.roofY,C.roofZ);v.near.add(g);
+  const pb=new THREE.Group();for(const q of T.push.parts){const m=new THREE.Mesh(q.geo,cityMat(q.name,q.mat));m.castShadow=true;pb.add(m);}
+  pb.position.set(0,0.18,C.noseZ+0.02);v.near.add(pb);
+  // (the far model: the bar too)
+  const gf=new THREE.Group();for(const q of T.bar.parts)gf.add(new THREE.Mesh(q.geo,cityMat(q.name,q.mat)));
+  const lf=new THREE.Mesh(T.lens.parts[0].geo,COPU.lensOff);gf.add(lf);gf.position.copy(g.position);v.far.add(gf);
+  v.lens=[lens,lf];
+}
+function copLights(c,on){if(!c.vis||!c.vis.lens)return;const m=on?COPU.lensOn:COPU.lensOff;for(const l of c.vis.lens)if(l.material!==m)l.material=m;}
+// ---- the patrols: some of the city's traffic and of the highways' cars, the police's (lights off)
+function initPolice(){
+  if(!CARS.police)return;
+  bldGrid();
+  const ai=ALLCARS.filter(c=>c.mode==='ai'&&!c.vis&&c.kind==='sedan');
+  for(let k=0;k<PATROL_N&&ai.length;k++){const c=ai.splice(Math.floor(Math.random()*ai.length),1)[0];makePolice(c);}
+  const hw=ALLCARS.filter(c=>c.mode==='hw'&&!c.vis&&c.kind==='sedan'&&c.hwy&&!c.hwy.al&&!c.hwy.path);
+  for(let k=0;k<HW_PATROL_N&&hw.length;k++){const c=hw.splice(Math.floor(Math.random()*hw.length),1)[0];makePolice(c);}
+  // (the chasing cars: a pool, hidden till called)
+  for(let k=0;k<COP_POOL;k++){const c=makeCar('police',COP_WHITE);makePolice(c);c.hidden=true;c.mode='parked';c.pool=true;}
+  starsHUD();
+}
+function makePolice(c){c.kind='police';c.police=true;c.hex=COP_WHITE;c.col=lc(COP_WHITE);c.cruise=Math.min(c.cruise,12);}
+// ---- the chase
+function copNeed(){return COP_N[WANTED.stars];}
+function startCop(c,how){   // a car joins the chase: from its patrol (how 'patrol') or the pool, put on the track behind
+  releaseSpot(c);pzRelease(c);c.mode='cop';c.ai=null;c.hwy=null;c.ghost=0;c.stuck=0;c.rev=0;c.losT=0;c.los=false;c.gear=1;c.park=false;c.wp=null;
+  c.vx=Math.sin(c.a)*c.v;c.vz=Math.cos(c.a)*c.v;c.yr=0;c.siren=true;releaseSpot(c);
+  if(c.driver===undefined)c.driver=null;
+  c.ci=nearestCrumb(c.x,c.z,how==='patrol'?45:20);c.gn=null;
+  if(!WANTED.cops.includes(c))WANTED.cops.push(c);
+}
+function nearestCrumb(x,z,r){const T=WANTED.trail;let best=-1,bd=r;for(let i=T.length-1;i>=0;i--){const d=Math.hypot(T[i].x-x,T[i].z-z);if(d<bd){bd=d;best=i;}}return best;}
+function spawnCop(){   // a car from the pool, on the track 150 - 320 m behind the player, out of sight
+  const c=ALLCARS.find(c=>c.pool&&c.hidden);if(!c)return false;
+  const T=WANTED.trail;let along=0;
+  for(let i=T.length-2;i>=1;i--){along+=Math.hypot(T[i+1].x-T[i].x,T[i+1].z-T[i].z);if(along<150)continue;if(along>320)break;
+    const p=T[i],q=T[i+1];if(pdist(p)<120||seen(p.x,1,p.z,3,false))continue;
+    if(WANTED.cops.some(o=>Math.hypot(o.x-p.x,o.z-p.z)<14))continue;
+    c.hidden=false;c.x=p.x;c.z=p.z;c.a=c.prevA=Math.atan2(q.x-p.x,q.z-p.z);c.y=groundY(p.x,p.z,p.hw?8:0);c.v=12;
+    startCop(c,'pool');c.ci=i;return true;}
+  // (no track long enough, in the city: at a crossing 150 - 300 m off, out of sight, facing the player's way)
+  const P=player.car||player;
+  if(inCity(P.x,P.z)){const ns=NODES.filter(n=>{const d=Math.hypot(n.x-P.x,n.z-P.z);return d>150&&d<300&&!seen(n.x,1,n.z,4,false)&&
+      !WANTED.cops.some(o=>Math.hypot(o.x-n.x,o.z-n.z)<20)&&!ALLCARS.some(o=>!o.hidden&&Math.abs(o.x-n.x)<6&&Math.abs(o.z-n.z)<6);});
+    if(ns.length){const n=pick(ns);c.hidden=false;c.x=n.x;c.z=n.z;c.a=c.prevA=Math.atan2(P.x-n.x,P.z-n.z);c.y=groundY(n.x,n.z);c.v=8;
+      startCop(c,'pool');c.gn=n;return true;}}
+  return false;
+}
+const inCity=(x,z)=>x>MINX&&x<MAXX&&z>MINZ&&z<MAXZ;
+// the next crossing on the way to the player, along the streets (the axis with more to go first; at his own: none)
+function gridNext(n,P){const pi=clamp(Math.round((P.x-Xs[0])/(Xs[1]-Xs[0])),0,NX),pj=clamp(Math.round((P.z-Zs[0])/(Zs[1]-Zs[0])),0,NZ);
+  const di=pi-n.i,dj=pj-n.j;if(!di&&!dj)return null;
+  const alongX=Math.abs(di)>Math.abs(dj)||(Math.abs(di)===Math.abs(dj)&&Math.random()<0.5);
+  return nodeAt(n.i+(alongX?Math.sign(di):0),n.j+(alongX?0:Math.sign(dj)))||null;}
+function nearestNode(x,z){return nodeAt(clamp(Math.round((x-Xs[0])/(Xs[1]-Xs[0])),0,NX),clamp(Math.round((z-Zs[0])/(Zs[1]-Zs[0])),0,NZ));}
+function endCop(c){   // the chase over for this car: lights off, back to the pool (or to the traffic, out of sight)
+  c.siren=false;copLights(c,false);c.ci=-1;const i=WANTED.cops.indexOf(c);if(i>=0)WANTED.cops.splice(i,1);
+  if(c.pool){if(c.vis)detachVis(c);c.hidden=true;c.mode='parked';c.v=c.vx=c.vz=0;}
+  else{c.mode='free';c.retire=true;}       // (a patrol: rolls to a stop; when far and unseen, back into the traffic)
+}
+// steering a chasing car: at (tx, tz), at speed vt
+function copDriveTo(c,tx,tz,vt,dt){
+  const da=wrapA(Math.atan2(tx-c.x,tz-c.z)-c.a),u=c.vx*Math.sin(c.a)+c.vz*Math.cos(c.a);
+  if(c.rev>0){c.rev-=dt;vehicleStep(c,{up:false,down:u>-6,hand:false,steer:-Math.sign(da)||1},dt);return;}
+  const turn=Math.min(1,Math.abs(da)/1.2),want=vt*(1-0.65*turn);
+  vehicleStep(c,{up:u<want-0.5,down:u>want+2.5&&u>1,hand:Math.abs(da)>1.1&&u>12,steer:clamp(da*2.4,-1,1)},dt);
+  // (stuck against something: back off and turn)
+  if(Math.abs(u)<1&&want>3){c.stuck+=dt;if(c.stuck>2.2){c.rev=1.4;c.stuck=0;}}else c.stuck=Math.max(0,c.stuck-dt);
+}
+function updateCop(c,dt){
+  const T=WANTED.trail,P=player.car||player,d=pdist(c),stars=WANTED.stars;
+  c.losT-=dt;if(c.losT<=0){c.losT=0.35;c.los=d<95&&sightClear(c.x,c.z,P.x,P.z);}
+  let tx,tz,vt;
+  const pv=player.car?Math.hypot(player.car.vx,player.car.vz):0;
+  if(c.los&&d<45){
+    // in sight and near: at the player (led by their speed); rammed from three stars while he drives on, else to a
+    // stop beside him (in a car: 6 m off; on foot: 9 m, the officers get out)
+    const lead=player.car?0.5:0;tx=P.x+(player.car?player.car.vx:0)*lead;tz=P.z+(player.car?player.car.vz:0)*lead;
+    if(stars>=3&&player.car&&pv>4)vt=pv+7;
+    else vt=Math.max(0,Math.min(pv+6,(d-(player.car?6:9))*0.9));
+    c.gn=null;
+  }else{
+    // the player's track, when this car is on it (it follows it where he went, the loops cut)
+    if(c.ci>=0&&c.ci<T.length&&Math.hypot(T[c.ci].x-c.x,T[c.ci].z-c.z)>40)c.ci=-1;
+    if(c.ci<0&&T.length>1)c.ci=nearestCrumb(c.x,c.z,30);
+    if(c.ci>=0&&T.length>1){
+      while(c.ci<T.length-1&&Math.hypot(T[c.ci].x-c.x,T[c.ci].z-c.z)<9)c.ci++;
+      for(let k=Math.min(T.length-1,c.ci+8);k>c.ci;k--){const q=T[k];if(Math.hypot(q.x-c.x,q.z-c.z)<22&&sightClear(c.x,c.z,q.x,q.z)){c.ci=k;break;}}
+      const q=T[c.ci];tx=q.x;tz=q.z;
+      let bend=0;for(let k=c.ci;k<Math.min(T.length-2,c.ci+5);k++){const a1=Math.atan2(T[k+1].x-T[k].x,T[k+1].z-T[k].z),a2=Math.atan2(T[k+2].x-T[k+1].x,T[k+2].z-T[k+1].z);bend=Math.max(bend,Math.abs(wrapA(a2-a1)));}
+      vt=bend>0.9?8:bend>0.45?13:bend>0.2?20:d>150?54:c.y>3?42:30;     // (far behind, on the straight: flat out)
+      if(!player.car&&Math.hypot(q.x-P.x,q.z-P.z)<12)vt=Math.min(vt,6);
+    }else if(inCity(c.x,c.z)&&inCity(P.x,P.z)){
+      // off the track, in the city: crossing to crossing, by the streets
+      if(!c.gn)c.gn=nearestNode(c.x,c.z);
+      let dn=Math.hypot(c.gn.x-c.x,c.gn.z-c.z);
+      if(dn<7){const nx=gridNext(c.gn,P);if(nx){c.gp=c.gn;c.gn=nx;dn=Math.hypot(nx.x-c.x,nx.z-c.z);}}
+      const after=c.gn&&gridNext(c.gn,P),turn=after&&c.gp&&((after.i-c.gn.i)!==(c.gn.i-c.gp.i)||(after.j-c.gn.j)!==(c.gn.j-c.gp.j));
+      if(c.gn===nearestNode(P.x,P.z)&&dn<7){tx=P.x;tz=P.z;vt=Math.min(12,d*0.5);}
+      else{tx=c.gn.x;tz=c.gn.z;vt=turn&&dn<28?9:24;}
+    }else{tx=P.x;tz=P.z;vt=Math.min(30,Math.max(6,d*0.4));}      // (the open country: straight for him)
+  }
+  copDriveTo(c,tx,tz,vt,dt);
+  c.braking=false;
+}
+// ---- officers: out of a stopped police car when the player is on foot near it; they run him down
+function officerOut(c){
+  if(WANTED.officers.length>=4||c.outN>=2)return;
+  const l={x:Math.cos(c.a),z:-Math.sin(c.a)};
+  for(const sd of [1,-1]){if(c.outN>=2||WANTED.officers.length>=4)break;
+    const q=spawnPed(c.x+l.x*sd*(c.hw+0.6),c.z+l.z*sd*(c.hw+0.6),true);if(!q)return;
+    q.cop=c;q.mode='cop';q.after=null;q.tough=true;q.hp=PED_HP+2;q.path=[];q.look.shirt='#24365e';q.look.pants='#1c2232';q.look.shoes='#151515';
+    if(q.pm)setPalette(q.pm.p||q.pm,q.look);
+    c.outN=(c.outN||0)+1;WANTED.officers.push(q);}
+}
+function updateOfficer(q,dt){
+  const c=q.cop,stars=WANTED.stars;
+  // (the chase over, or the player driving off: back to the car, and gone)
+  if(!stars||player.car){const tx=c?c.x:q.x,tz=c?c.z:q.z,d=Math.hypot(tx-q.x,tz-q.z);
+    if(d<2.2||!c||c.hidden||(q.dc>60&&!seen(q.x,1,q.z,1,false))){officerGone(q);return 0;}
+    stepTo(q,tx,tz,4.2,dt);collideCircle(q,0.3);return 4.2;}
+  const dx=player.x-q.x,dz=player.z-q.z,d=Math.hypot(dx,dz);
+  q.a=turnTo(q.a,Math.atan2(dx,dz),dt*8);
+  let speed=0;
+  if(!q.act){
+    if(d>1.1){speed=d>4?5.2:1.6;const s=Math.min(d-1.0,speed*dt);q.x+=dx/d*s;q.z+=dz/d*s;}
+    else if(stars>=3&&player.down<=0){q.atkT=(q.atkT||0)-dt;if(q.atkT<=0){q.act={n:'Jab',t:0,dur:clipDur(q.pm&&q.pm.p,'Jab'),done:false};q.atkT=rand(1.2,2.2);}}
+  }
+  collideCircle(q,0.3);return speed;
+}
+function officerGone(q){const i=WANTED.officers.indexOf(q);if(i>=0)WANTED.officers.splice(i,1);if(q.cop)q.cop.outN=Math.max(0,(q.cop.outN||1)-1);q.cop=null;removePed(q);}
+// ---- the stations: the nearest's door, for the arrested
+function nearestStation(x,z){let best=STATIONS[0],bd=1e9;for(const S of STATIONS){const d=Math.hypot(S.door.x-x,S.door.z-z);if(d<bd){bd=d;best=S;}}return best;}
+function busted(){
+  const fine=Math.min(money,Math.max(200,Math.round(money*0.1)));addMoney(-fine);
+  const S=nearestStation(player.x,player.z);
+  if(player.car){const c=player.car;c.v=c.vx=c.vz=0;exitCar();c.mode='parked';}
+  if(S){player.x=S.door.x;player.z=S.door.z;player.y=groundY(player.x,player.z);player.a=S.door.a;camYaw=S.door.a;}
+  player.hp=100;player.down=0;player.act=null;player.push=null;
+  clearWanted();WANTED.trail.length=0;WANTED.fade=1.6;
+  flash(fine>0?'נעצרת! קנס ₪'+fine.toLocaleString('en-US'):'נעצרת!','#ff6b5e');
+}
+// the player takes a police car: out of the chase, and the pool's no longer (a car of the player's now)
+function policeCarTaken(c){const i=WANTED.cops.indexOf(c);if(i>=0)WANTED.cops.splice(i,1);c.siren=false;copLights(c,false);c.pool=false;c.yard=false;c.retire=false;}
+function clearWanted(){WANTED.heat=0;WANTED.stars=0;WANTED.lostT=0;WANTED.bustT=0;for(const c of WANTED.cops.slice())endCop(c);for(const q of WANTED.officers.slice())officerGone(q);starsHUD();}
+// ---- each frame
+function updatePolice(dt){
+  if(!CARS.police)return;
+  COPU.t.value=clock;trailStep();
+  const W=WANTED,stars=W.stars;
+  // (the patrols back from a chase: into the traffic again when far and unseen)
+  for(const c of ALLCARS)if(c.retire&&c.mode!=='cop'&&pdist(c)>220&&!seen(c.x,1,c.z,3,false)){c.retire=false;reTraffic(c);}
+  if(stars>0){
+    // the cars: patrols near enough join, then the pool, up to the stars' number
+    if(W.cops.length<copNeed()){
+      const pat=ALLCARS.filter(c=>c.police&&!c.hidden&&(c.mode==='ai'||c.mode==='hw')&&pdist(c)<160).sort((a,b)=>pdist(a)-pdist(b))[0];
+      if(pat)startCop(pat,'patrol');else if((W.spawnT=(W.spawnT||0)-dt)<=0){W.spawnT=1.5;spawnCop();}}
+    while(W.cops.length>copNeed()+1)endCop(W.cops[W.cops.length-1]);
+    let anySight=false,near=1e9;
+    for(const c of W.cops){
+      if(pdist(c)>650&&!seen(c.x,1,c.z,3,false)){endCop(c);break;}
+      if(c.los&&pdist(c)<90)anySight=true;near=Math.min(near,pdist(c));
+      copLights(c,true);
+      if(!player.car&&pdist(c)<26&&Math.hypot(c.vx,c.vz)<2.5)officerOut(c);
+    }
+    for(const q of W.officers)if(q.mode==='cop'&&Math.hypot(q.x-player.x,q.z-player.z)<25)anySight=true;
+    // (the stars: fading while unseen; up a little the longer the chase)
+    if(anySight){W.lostT=0;W.heat=Math.min(24,W.heat+dt*0.025);const s=starsOf(W.heat);if(s>W.stars){W.stars=s;starsHUD();}}
+    else{W.lostT+=dt;if(W.lostT>8+4*stars){W.stars--;W.heat=HEAT_AT[W.stars];W.lostT=0;starsHUD();
+      if(!W.stars){flash('התחמקת מהמשטרה','#9fe6a0');clearWanted();}}}
+    W.blink=W.lostT>3?(W.blink+dt):0;const e=$('stars');if(e)e.style.opacity=W.lostT>3?(Math.sin(W.blink*9)>0?1:0.35):1;
+    // caught?
+    let hold=false;
+    if(player.car){const v=Math.hypot(player.car.vx,player.car.vz);if(v<1.2&&W.cops.some(c=>pdist(c)<7.5))hold=true;}
+    else if(W.officers.some(q=>Math.hypot(q.x-player.x,q.z-player.z)<1.7))hold=true;
+    if(player.down>0&&near<40)hold=true;
+    W.bustT=hold?W.bustT+dt:Math.max(0,W.bustT-dt*0.5);
+    if(W.bustT>(player.car?3:2))busted();
+  }
+  for(const c of W.cops)if(c.mode==='cop')updateCop(c,dt);
+  siren(W.cops);
+  if(W.fade>0){W.fade-=dt;const f=$('fade');if(f){f.style.opacity=Math.min(1,W.fade/0.8);f.hidden=W.fade<=0;}}
+}
+// a patrol car back into the traffic: on the nearest street's lane (in the city), else the highway (as it was)
+function reTraffic(c){
+  if(Math.abs(c.x)<MAXX&&Math.abs(c.z)<MAXZ){
+    const n=pick(NODES),k=pick(n.dirs),B=nextNode(n,k);
+    if(B){const len=Math.hypot(B.x-n.x,B.z-n.z)-2*ROAD,s=rand(4,Math.max(5,len-24)),p0=laneStart(n,k,c.lane),d=DIRS[k],x=p0.x+d.dx*s,z=p0.z+d.dz*s;
+      if(pdist({x,z})>200&&!seen(x,1,z,3,false)){c.mode='ai';setLane(c,n,k,s);const P=pathAt(c.ai,s);c.x=P.x;c.z=P.z;c.a=c.prevA=P.a;c.v=c.cruise*0.6;c.vx=c.vz=0;return;}}
+    c.retire=true;return;
+  }
+  const dir=Math.random()<0.5?1:-1;hwSpawn(c,dir,1,rand(HW_END0+200,HW_END1-200));
+}
+// ---- the siren: two oscillators swept by a slow one (a wail; a fast yelp when near), louder as the nearest comes
+let SIREN=null;
+function siren(cops){
+  if(!AC)return;let d=1e9;for(const c of cops)d=Math.min(d,pdist(c));
+  if(!SIREN&&d<400){const o=AC.createOscillator(),lfo=AC.createOscillator(),lg=AC.createGain(),g=AC.createGain(),f=AC.createBiquadFilter();
+    o.type='sawtooth';o.frequency.value=900;lfo.type='sine';lfo.frequency.value=0.32;lg.gain.value=320;f.type='lowpass';f.frequency.value=2200;
+    lfo.connect(lg);lg.connect(o.frequency);o.connect(f);f.connect(g);g.connect(AC.destination);g.gain.value=0;o.start();lfo.start();SIREN={o,lfo,g};}
+  if(!SIREN)return;const t=AC.currentTime,v=d>400?0:0.045*Math.pow(1-d/400,2);
+  SIREN.g.gain.setTargetAtTime(v,t,0.2);SIREN.lfo.frequency.setTargetAtTime(d<60?3.2:0.32,t,0.3);
+}
+// ---- the stations (police.glb, blender/make_police.py): a three-storey building facing the street, its sign, a flag,
+// a fenced yard with a barrier at its gate and patrol cars parked in it. In the city one fills the block STATION_B
+// (the building to the west, the yard to the east); one more stands by the country road east of the interchange.
+// Each is a door to be brought back to when arrested.
+function stationSign(){
+  const cv=document.createElement('canvas');cv.width=1024;cv.height=96;const x=cv.getContext('2d');
+  x.fillStyle='#f4f4f0';x.fillRect(0,0,1024,96);
+  x.fillStyle='#1f4f9a';x.fillRect(0,0,1024,8);x.fillRect(0,88,1024,8);
+  x.fillStyle='#16335f';x.font='900 66px Heebo, Arial';x.textAlign='center';x.textBaseline='middle';x.fillText('תחנת משטרה',512,52);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;return t;
+}
+let SIGN_TEX=null;
+function placeStation(cx,cy,cz,face,yard){   // face: the way the front looks (an angle; 0 = +z); yard: {w, d} east of it, or null
+  const P=POLICEG.scene,ex=POLICE_EX,ca=Math.cos(face),sa=Math.sin(face);
+  const W=ex.W,D=ex.D,at=(lx,lz)=>({x:cx+lx*ca+lz*sa,z:cz-lx*sa+lz*ca});     // (the station's local x across, z out of the front)
+  const put=(name,lx,lz,turn,y)=>{const T=tpl(P,name,false),g=new THREE.Group(),p=at(lx,lz);
+    for(const q of T.parts){const m=new THREE.Mesh(q.geo,cityMat('Police',q.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
+    g.position.set(p.x,y===undefined?cy:y,p.z);g.rotation.y=face+(turn||0);scene.add(g);return g;};
+  put('PoliceStation',0,0);
+  // (the sign: on its board on the parapet, facing the street)
+  if(!SIGN_TEX)SIGN_TEX=stationSign();
+  const S=ex.SIGN,sg=new THREE.Mesh(new THREE.PlaneGeometry(S.x1-S.x0,S.z1-S.z0),new THREE.MeshStandardMaterial({map:SIGN_TEX,roughness:0.6}));
+  const sp=at(0,-S.y+0.01);sg.position.set(sp.x,cy+(S.z0+S.z1)/2,sp.z);sg.rotation.y=face;scene.add(sg);
+  const fp=at(-W/2+3,D/2+6);put('FlagPole',-W/2+3,D/2+6,0,groundY(fp.x,fp.z));addPost(fp.x,fp.z,0.55);
+  // (solid: the building, its canopy's posts, the flag)
+  const c0=at(-W/2,-D/2),c1=at(W/2,D/2);
+  SOLIDS.push({x0:Math.min(c0.x,c1.x),x1:Math.max(c0.x,c1.x),z0:Math.min(c0.z,c1.z),z1:Math.max(c0.z,c1.z),bld:true,station:true});
+  for(const lx of [-7.2,7.2]){const p=at(lx,D/2+3.6);addPost(p.x,p.z,0.2);}
+  const door=at(0,D/2+5.5);
+  const ST={x:cx,z:cz,door:{x:door.x,z:door.z,a:face},yard:null};STATIONS.push(ST);
+  if(!yard)return ST;
+  // the yard: east of the building, fenced on its three outer sides; the gate (booth and barrier) on the street side
+  const x0=W/2+4,x1=x0+yard.w,zf=D/2+yard.front,zb=zf-yard.d,F=tpl(P,'Fence',false);
+  const fence=[];
+  const run=(ax,az,bx,bz)=>{const L=Math.hypot(bx-ax,bz-az),n=Math.max(1,Math.round(L/10)),k=L/n/10;
+    for(let i=0;i<n;i++){const t=(i+0.5)/n,lx=ax+(bx-ax)*t,lz=az+(bz-az)*t,p=at(lx,lz);fence.push([p.x,groundY(p.x,p.z),p.z,face+Math.atan2(-(bz-az),bx-ax),k]);}
+    const a=at(ax,az),b=at(bx,bz);addLine(a.x,a.z,b.x,b.z,0.1,groundY(a.x,a.z),-0.2,2.4);};
+  const gx=x0+12;                                                  // (the gate's booth by the building; its arm 5.65 m to the east)
+  run(x0,zf,gx-2.4,zf);run(gx+6.2,zf,x1,zf);run(x1,zf,x1,zb);run(x1,zb,x0,zb);
+  const gp=at(gx,zf);put('Gate',gx,zf,0,groundY(gp.x,gp.z));{const b=at(gx-1.4,zf);addPost(b.x,b.z,1.0);}
+  {const a=at(gx,zf),b=at(gx+5.65,zf);addLine(a.x,a.z,b.x,b.z,0.06,groundY(a.x,a.z),-0.2,1.0);}   // (the barrier's arm, down)
+  for(const f of fence){const T=F,g=new THREE.Group();for(const q of T.parts){const m=new THREE.Mesh(q.geo,cityMat('Police',q.mat));m.castShadow=true;g.add(m);}
+    g.position.set(f[0],f[1],f[2]);g.rotation.y=f[3];g.scale.x=f[4];scene.add(g);}
+  // the patrol cars parked in two rows, noses to the fence
+  ST.yard={x0,x1,z0:zb,z1:zf,cars:[]};
+  for(const [lz,turn] of [[zb+3.2,Math.PI],[zf-3.2,0]])for(let lx=x0+3;lx<x1-2;lx+=3.1){
+    if(Math.random()<0.35)continue;const p=at(lx,lz);
+    if(turn===0&&Math.abs(lx-gx-2.8)<5)continue;                   // (the way in, by the gate, kept clear)
+    const c=makeCar('police',COP_WHITE);makePolice(c);c.x=p.x;c.z=p.z;c.a=c.prevA=face+turn;c.y=groundY(p.x,p.z);c.mode='parked';c.yard=true;ST.yard.cars.push(c);}
+  return ST;
+}
+function buildStations(){
+  if(!POLICEG||!CARS.police)return;
+  const b=STATION_B,ex=POLICE_EX;
+  // the city's: the building's front 7 m back from the block's south edge, its west side 5 m in
+  placeStation(b.x0+5+ex.W/2,0.15,b.z1-7-ex.D/2,0,{w:b.x1-1-(b.x0+5+ex.W+4),d:b.z1-b.z0-2,front:6});
+  // the country's: south of the road to the east, facing it
+  placeStation(CST.x,groundY(CST.x,CST.z),CST.z,Math.PI,null);
+}
+// =====================================================================================================
 // main loop
 // =====================================================================================================
 let sigT=0,drvT=0;
@@ -7205,7 +7609,7 @@ function update(dt){
     if(c.mode==='ai')updateAI(c,dt);else if(c.mode==='hw')updateHW(c,dt);else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   updateTrucks(dt);
-  updatePlayer(dt);updateParking(dt);
+  updatePlayer(dt);updateParking(dt);updatePolice(dt);
   for(let i=peds.length-1;i>=0;i--)updatePed(peds[i],dt);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
@@ -7271,6 +7675,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
+  WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
   // (comparison with Blender: export_player.py's LAB_CMP lighting, the player alone: a sky of (0.62, 0.72, 0.88) x 0.9,
   // a sun of 4 W/m2 turned (40, 0, -30) degrees, AgX at exposure 1)

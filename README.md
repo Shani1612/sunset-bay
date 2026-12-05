@@ -499,6 +499,73 @@ The grid is still laid out at runtime from `NX`, `NZ`, `Xs` and `Zs`, so the cha
 per material. When a block in a region is close enough to be drawn in full, the region's mesh skips that block with
 draw groups: each run of far blocks is one group. A full street view stays at about 800 draw calls.
 
+## The police (`city/assets/police.glb`)
+
+`blender/make_police.py` builds `city/assets/police.glb`, all original designs with no real emblem:
+
+| Model | What it is |
+|---|---|
+| `PoliceStation` | A three-storey station, 44 × 20 m: white with a blue band and a blue fin, ribbon windows, an entrance canopy on two posts with steps and a ramp, a blue lantern, a radio mast on the roof, and a board on the parapet for its sign. |
+| `FlagPole` | A pole with a plain blue flag. |
+| `Fence`, `Gate` | A 10 m run of railings; a guard booth with a red and white barrier. |
+| `Lightbar`, `LightbarLens` | A patrol car's roof bar; its lenses, red on the left and blue on the right. |
+| `PushBar` | A push bar for the patrol car's nose. |
+
+The script asserts each model's size and that nothing reaches below its origin. Everything is baked into one atlas.
+
+**The stations.**
+- **In the city:** the station takes a whole block in the new northern rows. The building faces the street, with the
+  sign "תחנת משטרה" written on its board by the game. East of it is a fenced yard with a barrier at its gate and two
+  rows of parked patrol cars.
+- **In the country:** a second station stands south of the country road, east of the interchange. Its ground is
+  levelled, and the farms, trees and grass keep clear of it.
+
+**The patrol cars** are sedans with:
+- a white paint with a blue band, and "משטרה" on the front doors, painted by a shader on the body's own coordinates;
+- the lightbar, which flashes red and blue in turns while chasing;
+- the push bar.
+
+Far away they are drawn instanced like the other cars, lightbar included. Ten patrol cars drive in the city's
+traffic and four on the highways.
+
+**The wanted level: one to five stars**, shown under the clock. Crimes raise it, and more so when police see them:
+
+| Crime | Weight |
+|---|---|
+| Running over a pedestrian | 1 |
+| Taking a car from its driver | 1 |
+| Knocking someone out in a fight | 1 |
+| Hitting an officer, ramming a patrol car, taking a patrol car | 2 |
+
+**The chase.**
+- Patrol cars near by join the chase first. Then cars come from a pool: up to 2, 3, 4, 6 and 8 cars for 1–5 stars.
+- A car from the pool appears out of sight, 150–320 m back along the player's track. Without a track (the player
+  stands still), it appears at a crossing 150–300 m away.
+- A chasing car follows the player's track (a crumb every 6 m, cutting the loops it can see across). Off the track,
+  in the city, it goes from crossing to crossing along the streets. In open country it goes straight for the player.
+  It slows for the track's bends, and backs off and turns when it gets stuck.
+- Near and in sight, it goes for the player. From three stars it rams a car that is still moving; otherwise it pulls
+  up beside the player.
+- **On foot:** when a chasing car stops near the player, two officers in navy get out and run after him. From three
+  stars they punch.
+- A siren (a swept oscillator) gets louder as the nearest chasing car comes.
+
+**Caught:**
+- in a car, standing still with a police car within 7.5 m for 3 s;
+- on foot, held by an officer for 2 s;
+- or knocked down near the police.
+
+The fine is 10% of the money (at least ₪200, and never more than the player has). The screen fades, and the player
+stands at the nearest station's door.
+
+**Getting away:** out of every police car's and officer's sight for 8 + 4 s per star, the stars blink and one goes,
+then the next.
+
+**Collisions.** The game's solids are kept in a 32 m grid, so a car's or a person's collision test looks only at what
+is near it. A five-star chase stays under 4 ms of script per frame.
+
+Not done yet: roadblocks, traffic pulling over for a siren, and a station lobby to walk into.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

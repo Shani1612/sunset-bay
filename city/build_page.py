@@ -13,7 +13,7 @@ decoder from a CDN either, so publish models without Draco compression:
     npx @gltf-transform/cli copy city/assets/city.glb c.glb && npx @gltf-transform/cli weld c.glb w.glb
     npx @gltf-transform/cli quantize w.glb out/assets/city.glb --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
 which three.js reads without a decoder; the game's dequant() turns it back to floats in its own frame.)
-(the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb, player.glb, roads.glb, roads_big.glb, bridge.glb, trucks.glb, farm.glb, river.glb, bridges2.glb, country.glb and trees.glb, and for city/assets/npc/<id>.glb as
+(the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb, player.glb, roads.glb, roads_big.glb, bridge.glb, trucks.glb, farm.glb, river.glb, bridges2.glb, country.glb, trees.glb and police.glb, and for city/assets/npc/<id>.glb as
 assets/npc/<id>.glb.txt), plus city/assets/tex/*.jpg. The city's people load after the
 city, outside the loading bar, and their list (city/assets/npc/npcs.json) is put
 into the page, as are the shops' label atlas's index (city/assets/tex/labels.json) and their wall-things atlas's
@@ -47,7 +47,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player', 'roads', 'roads_big', 'bridge', 'trucks', 'farm', 'river', 'bridges2', 'country', 'trees'):
+for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player', 'roads', 'roads_big', 'bridge', 'trucks', 'farm', 'river', 'bridges2', 'country', 'trees', 'police'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
