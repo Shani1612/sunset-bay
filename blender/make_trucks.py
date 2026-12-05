@@ -40,19 +40,22 @@ OUT = os.path.join(HERE, '..', 'city', 'assets')
 SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
 
+# (vehicle paint: clean and glossy (the kit's 'paint' darkens edges and corners, which blotches big panels); the
+# metals brighter and less mirror-like, since the game's sky reflection is plain)
+K.SPEC.update({'chrome': ('#d3d6d8', 0.14, 0.55, 'plain'), 'galv': ('#b2b7bb', 0.38, 0.4, 'plain')})
 K.SPEC.update({
-    'cab_red': ('#9f1712', 0.22, 0.0, 'paint'), 'cab_white': ('#ecebe7', 0.25, 0.0, 'paint'),
-    'cab_blue': ('#1a2f57', 0.22, 0.0, 'paint'), 'acc_silver': ('#a9adb2', 0.3, 0.5, 'paint'),
-    'acc_black': ('#141516', 0.3, 0.0, 'paint'), 'acc_gold': ('#c49a3c', 0.3, 0.4, 'paint'),
-    'van_white': ('#e6e5e0', 0.5, 0.0, 'paint'), 'van_band': ('#2b4f86', 0.45, 0.0, 'paint'),
-    'van_grey': ('#8b9096', 0.45, 0.0, 'paint'), 'skirt': ('#d9dad6', 0.55, 0.0, 'plastic'),
-    'tank_steel': ('#d4d7d9', 0.24, 0.85, 'brushed'), 'tyre': ('#1a1b1d', 0.9, 0.0, 'rubber'),
-    'rim': ('#c4c8cb', 0.28, 1.0, 'brushed'), 'glass_cab': ('#1b242a', 0.05, 0.0, 'plain'),
+    'cab_red': ('#9f1712', 0.22, 0.0, 'plain'), 'cab_white': ('#ecebe7', 0.25, 0.0, 'plain'),
+    'cab_blue': ('#1a2f57', 0.22, 0.0, 'plain'), 'acc_silver': ('#a9adb2', 0.3, 0.5, 'plain'),
+    'acc_black': ('#141516', 0.3, 0.0, 'plain'), 'acc_gold': ('#c49a3c', 0.3, 0.4, 'plain'),
+    'van_white': ('#e6e5e0', 0.5, 0.0, 'plain'), 'van_band': ('#2b4f86', 0.45, 0.0, 'plain'),
+    'van_grey': ('#8b9096', 0.45, 0.0, 'plain'), 'skirt': ('#d9dad6', 0.55, 0.0, 'plastic'),
+    'tank_steel': ('#cdd1d4', 0.22, 0.35, 'plain'), 'tyre': ('#1a1b1d', 0.9, 0.0, 'rubber'),
+    'rim': ('#c4c8cb', 0.28, 0.5, 'plain'), 'glass_cab': ('#1b242a', 0.05, 0.0, 'plain'),
     'lamp': ('#f4f2ea', 0.08, 0.0, 'plain'), 'lamp_amber': ('#ea9a22', 0.15, 0.0, 'plain'),
-    'lamp_red': ('#b3150f', 0.15, 0.0, 'plain'), 'coach_body': ('#ebebe8', 0.25, 0.0, 'paint'),
-    'coach_band': ('#2f7b88', 0.3, 0.0, 'paint'), 'coach_band2': ('#1f3d68', 0.3, 0.0, 'paint'),
-    'chassis': ('#1e2022', 0.6, 0.2, 'paint'), 'grille_dark': ('#0e0f10', 0.5, 0.3, 'paint'),
-    'box_alu': ('#d5d8da', 0.42, 0.65, 'galv'), 'sign_amber': ('#f0a428', 0.3, 0.0, 'plain'),
+    'lamp_red': ('#b3150f', 0.15, 0.0, 'plain'), 'coach_body': ('#ebebe8', 0.25, 0.0, 'plain'),
+    'coach_band': ('#2f7b88', 0.3, 0.0, 'plain'), 'coach_band2': ('#1f3d68', 0.3, 0.0, 'plain'),
+    'chassis': ('#1e2022', 0.6, 0.2, 'plain'), 'grille_dark': ('#0e0f10', 0.5, 0.3, 'plain'),
+    'box_alu': ('#dfe1e2', 0.4, 0.25, 'plain'), 'sign_amber': ('#f0a428', 0.3, 0.0, 'plain'),
 })
 
 
@@ -666,7 +669,7 @@ def main():
         assert under < floor - 0.02, (n, 'the tractor pokes into the trailer', under, floor)
         assert nose - back > 0.12, (n, 'hits the tractor', nose, back)
     out = os.path.abspath(os.path.join(OUT, 'trucks.glb'))
-    report = K.bake_and_export(obs, out, size=SIZE, name='Trucks', samples=24)
+    report = K.bake_and_export(obs, out, size=SIZE, name='Trucks', samples=96)
     for n, r in report.items():
         K.log(n, r)
     if RENDERS:

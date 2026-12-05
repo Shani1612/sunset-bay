@@ -1,74 +1,101 @@
 {
  "Tractor_A": {
-  "triangles": 4984,
+  "triangles": 13156,
   "size": [
-   2.91,
-   9.195,
-   4.4
-  ]
+   3.05,
+   9.26,
+   4.487
+  ],
+  "front": 7.56,
+  "back": 1.7,
+  "half_w": 1.525
  },
  "Tractor_B": {
-  "triangles": 4984,
+  "triangles": 13156,
   "size": [
-   2.91,
-   9.195,
-   4.4
-  ]
+   3.05,
+   9.26,
+   4.487
+  ],
+  "front": 7.56,
+  "back": 1.7,
+  "half_w": 1.525
  },
  "Tractor_C": {
-  "triangles": 4984,
+  "triangles": 13156,
   "size": [
-   2.91,
-   9.195,
-   4.4
-  ]
+   3.05,
+   9.26,
+   4.487
+  ],
+  "front": 7.56,
+  "back": 1.7,
+  "half_w": 1.525
  },
  "Trailer_A": {
-  "triangles": 3748,
+  "triangles": 8930,
   "size": [
-   2.646,
-   16.215,
+   2.7,
+   16.329,
    4.1
-  ]
+  ],
+  "front": 1.08,
+  "back": 15.249,
+  "half_w": 1.35
  },
  "Trailer_B": {
-  "triangles": 3796,
+  "triangles": 9002,
   "size": [
-   2.646,
-   16.215,
+   2.7,
+   16.329,
    4.1
-  ]
+  ],
+  "front": 1.08,
+  "back": 15.249,
+  "half_w": 1.35
  },
  "Trailer_R": {
-  "triangles": 3964,
+  "triangles": 9574,
   "size": [
-   2.646,
-   16.805,
+   2.7,
+   16.579,
    4.1
-  ]
+  ],
+  "front": 1.33,
+  "back": 15.249,
+  "half_w": 1.35
  },
  "Tanker": {
-  "triangles": 3360,
+  "triangles": 9468,
   "size": [
-   2.3,
-   13.04,
-   3.22
-  ]
+   2.64,
+   12.73,
+   3.23
+  ],
+  "front": 0.9,
+  "back": 11.83,
+  "half_w": 1.32
  },
  "BoxTruck": {
-  "triangles": 2876,
+  "triangles": 8212,
   "size": [
-   2.572,
-   11.11,
+   2.96,
+   11.25,
    4.05
-  ]
+  ],
+  "front": 7.26,
+  "back": 3.99,
+  "half_w": 1.48
  },
  "Coach": {
-  "triangles": 3704,
+  "triangles": 8356,
   "size": [
-   2.815,
-   13.79,
-   3.6
-  ]
+   2.84,
+   14.29,
+   3.835
+  ],
+  "front": 9.1,
+  "back": 5.19,
+  "half_w": 1.42
  }
 }
