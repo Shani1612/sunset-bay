@@ -120,6 +120,34 @@ highway on a bridge 7 m up, and comes down on the far side. There it becomes a t
   - **Joining from the city:** a third of the city's cars that can turn east at the city's edge do so. They go up an
     entrance and merge: from the outer lane to the south-bound side, from the inner lane over the bridge to the
     north-bound side.
+
+### The winding highway, the river and the cable-stayed bridge (`bridge.glb`, `trucks.glb`)
+
+- **The alignment** (`HWA`): a 1 m table of the centreline over 6.4 km.
+  - It is straight by the interchange. North and south of it, reverse curves of radius 600–900 m swing the road
+    east and back.
+  - It rolls gently, and is banked up to 4.5% in the curves.
+  - `hwPt(s, v)` gives a point on the road, `hwRoadY` its height, and `hwSV(x, z)` turns a point back into (s, v).
+    The walls, rails, lights, gantries, markings and line solids are all laid along it.
+- **The land** (`TERR`): a 5 m height grid of gentle hills around the highway.
+  - Cuts and fills follow the road.
+  - A river valley crosses it from north-west to south-east, with water that ripples in a shader.
+  - `groundY` uses it outside the city.
+- **The bridge:** a cable-stayed bridge about 940 m long carries the highway over the river.
+  - Two 85 m inverted-Y pylons, each with two fans of 10 stays.
+  - A steel-box deck on approach piers every 40 m, with abutments at the ends.
+  - The deck crests 3 m over its middle.
+  - Modelled in Blender (`blender/make_bridge.py`): the deck segment, the pylon, the viaduct column and its cap,
+    the abutment, and a truss span and pier.
+- **Trucks** (`blender/make_trucks.py`, all original designs):
+  - three cab-over-less tractors (red, white, blue) with box, reefer and tanker trailers;
+  - a box truck;
+  - an intercity coach.
+
+  Trucks drive the right lanes at 80–95 km/h. The trailer turns about its kingpin. They are solid but kinematic:
+  cars bump off them.
+- **More traffic:** 130 cars and 42 trucks on the highway (54 and 16 on phones).
+
 - **Speed bumps:** yellow and black, on a few of the quieter streets.
   - Cars slow to a crawl over them.
   - The suspension rides over their 5.5 cm.

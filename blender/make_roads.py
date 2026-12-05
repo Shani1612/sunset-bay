@@ -27,6 +27,9 @@ Each is modelled along x (a run of them is laid along a road by turning x to the
              truss at 6.6-8.2 m, a catwalk, the sign boards' frame (the game hangs the boards on its front)
   Canopy     the filling station's canopy, 24 x 14 m, 5.4 m clear: four columns, a fascia with a red band, light
              panels under it
+  GasMart    a service plaza's shop, 22 x 15 m: a glass front with an open sliding door's frame in the middle (toward
+             -y), a fascia with a red band (the game puts its sign on it), a canopy over the walk in front, rooftop
+             units; an ice chest, a propane cage, bins and bollards out front (the shop's room: the game's)
 """
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -43,6 +46,7 @@ RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else 
 K.SPEC.update({
     'concrete_new': ('#b9b5ac', 0.9, 0.0, 'concrete'), 'concrete_bridge': ('#a9a59d', 0.92, 0.0, 'concrete'),
     'panel_grey': ('#7d8286', 0.55, 0.3, 'galv'), 'sign_green': ('#0f6a3c', 0.45, 0.0, 'paint'),
+    'plaster_white': ('#e8e5de', 0.85, 0.0, 'concrete'), 'stone_base': ('#8a8378', 0.8, 0.0, 'concrete'),
 })
 
 
@@ -268,8 +272,65 @@ def canopy():
     return b.done()
 
 
+def gas_mart():
+    """The service plaza's shop: 22 x 15 m, its front (glass, the door's opening in the middle) toward -y at
+    y = -7.5, a walk in front of it; the room inside is the game's (its floor at z = 0.15)."""
+    b = Build('GasMart')
+    W, D, H = 22.0, 15.0, 4.6
+    b.box((W, D, 0.14), 'concrete_new', at=(0, 0, 0))                              # the slab (the shop's floor: 0.15)
+    b.box((W + 1.0, 3.2, 0.15), 'concrete_new', at=(0, -D / 2 - 1.6, 0), bevel=0.03)   # the walk in front
+    b.box((W, 0.3, H), 'plaster_white', at=(0, D / 2 - 0.15, 0))                   # back wall
+    for x in (-W / 2 + 0.15, W / 2 - 0.15):                                        # side walls
+        b.box((0.3, D, H), 'plaster_white', at=(x, 0, 0))
+    b.box((W, 0.3, 0.45), 'stone_base', at=(0, -D / 2 + 0.15, 0))                  # the front's riser
+    for x in (-W / 2, W / 2):                                                      # its corner piers
+        b.box((0.9, 0.5, H), 'stone_base', at=(x - 0.45 * (1 if x > 0 else -1), -D / 2 + 0.25, 0))
+    n = 8                                                                          # the glass front, mullions
+    x0, x1 = -W / 2 + 0.9, W / 2 - 0.9
+    for k in range(n + 1):
+        x = x0 + k * (x1 - x0) / n
+        if abs(x) > 1.05:
+            b.box((0.09, 0.14, 2.85), 'alu', at=(x, -D / 2 + 0.2, 0.45))
+    for k in range(n):
+        xa, xb = x0 + k * (x1 - x0) / n, x0 + (k + 1) * (x1 - x0) / n
+        if xb <= -1.05 or xa >= 1.05:
+            b.box((xb - xa - 0.09, 0.03, 2.75), 'glass_dark', at=((xa + xb) / 2, -D / 2 + 0.2, 0.5))
+        elif xa < -1.05:
+            b.box((-1.05 - xa - 0.09, 0.03, 2.75), 'glass_dark', at=((xa - 1.05) / 2, -D / 2 + 0.2, 0.5))
+        elif xb > 1.05:
+            b.box((xb - 1.05 - 0.09, 0.03, 2.75), 'glass_dark', at=((xb + 1.05) / 2, -D / 2 + 0.2, 0.5))
+    for x in (-1.05, 1.05):                                                        # the door's frame (sliding: open)
+        b.box((0.12, 0.2, 2.6), 'alu', at=(x, -D / 2 + 0.2, 0.15))
+    b.box((2.22, 0.2, 0.14), 'alu', at=(0, -D / 2 + 0.2, 2.75))
+    b.box((2.2, 0.05, 0.12), 'alu', at=(0, -D / 2 + 0.06, 2.9))                    # the door's track box
+    b.box((W, 0.3, 0.12), 'alu', at=(0, -D / 2 + 0.2, 3.3))                        # transom
+    b.box((W + 0.4, 0.5, H - 3.42 + 0.5), 'plaster_white', at=(0, -D / 2 + 0.05, 3.42))   # fascia over the glass
+    b.box((W + 0.42, 0.52, 0.32), 'paint_red', at=(0, -D / 2 + 0.05, 3.55))         # its red band (the sign: the game's)
+    b.box((W + 0.6, 3.0, 0.22), 'plaster_white', at=(0, -D / 2 - 1.3, 3.2))        # the canopy over the walk
+    for x in (-6.0, 6.0):
+        b.box((0.9, 0.04, 0.05), 'emit_warm', at=(x, -D / 2 - 1.3, 3.17))
+    b.box((W, D, 0.3), 'paint_grey', at=(0, 0, H))                                 # roof
+    b.box((W + 0.2, 0.2, 0.6), 'plaster_white', at=(0, D / 2 - 0.1, H))           # parapets
+    for x in (-W / 2 - 0.1, W / 2 + 0.1):
+        b.box((0.2, D, 0.6), 'plaster_white', at=(x, 0, H))
+    for (x, y) in ((-5.0, 2.0), (2.0, 3.5), (6.5, 1.0)):                          # rooftop units
+        b.box((2.0, 1.4, 1.1), 'galv', at=(x, y, H + 0.3), bevel=0.04)
+        b.box((1.6, 0.05, 0.7), 'iron', at=(x, y - 0.72, H + 0.5))
+    # out front: an ice chest, a propane cage, bins, bollards
+    b.box((1.6, 0.8, 1.1), 'plastic_white', at=(-7.5, -D / 2 - 0.9, 0.15), bevel=0.05)
+    b.box((1.62, 0.82, 0.25), 'paint_blue', at=(-7.5, -D / 2 - 0.9, 1.0))
+    b.box((1.2, 0.8, 1.6), 'galv', at=(7.6, -D / 2 - 0.9, 0.15))
+    for k in range(4):
+        b.cyl(0.15, 0.15, 0.7, 'paint_white', at=(7.3 + (k % 2) * 0.55, -D / 2 - 0.75 - (k // 2) * 0.35, 0.2), segs=12)
+    for x in (-4.0, 4.0):
+        b.cyl(0.28, 0.25, 0.95, 'plastic_grey', at=(x, -D / 2 - 0.55, 0.15), segs=16)
+    for x in (-10.0, -5.5, 5.5, 10.0):
+        b.cyl(0.11, 0.11, 1.0, 'paint_yellow', at=(x, -D / 2 - 3.0, 0.15), segs=12)
+    return b.done()
+
+
 SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk]
-BIG = [deck_seg, pier, gantry, canopy]
+BIG = [deck_seg, pier, gantry, canopy, gas_mart]
 
 
 def main():

@@ -1,0 +1,58 @@
+{
+ "CsDeck": {
+  "triangles": 912,
+  "size": [
+   10.0,
+   41.0,
+   3.85
+  ]
+ },
+ "Pylon": {
+  "triangles": 1004,
+  "size": [
+   16.0,
+   62.0,
+   90.6
+  ]
+ },
+ "ViaCol": {
+  "triangles": 248,
+  "size": [
+   2.42,
+   3.22,
+   10.0
+  ]
+ },
+ "ViaCap": {
+  "triangles": 92,
+  "size": [
+   2.6,
+   38.0,
+   2.2
+  ]
+ },
+ "Abut": {
+  "triangles": 120,
+  "size": [
+   15.0,
+   41.0,
+   10.4
+  ]
+ },
+ "Truss": {
+  "triangles": 1904,
+  "size": [
+   45.4,
+   9.8,
+   7.25
+  ]
+ },
+ "TrussPier": {
+  "triangles": 380,
+  "size": [
+   3.6,
+   12.0,
+   14.0
+  ]
+ }
+}
