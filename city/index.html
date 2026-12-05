@@ -5575,13 +5575,21 @@ function hwSpawn(c,dir,lane,s){c.mode='hw';c.ai=null;c.lane=lane;
 // (al: Highway 6's alignment, or none for Highway 2; what is on the other highway (over it on a bridge, or under
 // it) is not on this one)
 function svOf(al,x,z,y){const q=al?alSV(al,x,z):hwSV(x,z);if(!q)return null;return Math.abs((y||0)-(al?alRoadY(al,q.s,0):hwRoadY(q.s,0)))>3.5?null:q;}
+// (w: the lane it is moving into, while it changes lanes: it holds both)
 function hwPos(o,al){al=al||null;
-  if(o.hwy&&!o.hwy.path&&!o.hwy.park)return (o.hwy.al||null)===al?{s:o.hwy.hs,v:o.hwy.vv}:null;
-  if(o.truck)return (o.truck.al||null)===al?{s:o.truck.hs+o.off*o.truck.dir,v:o.truck.vv}:null;
-  return svOf(al,o.x,o.z,o.y);}
+  if(o.hwy&&!o.hwy.path&&!o.hwy.park){const H=o.hwy;return (H.al||null)===al?{s:H.hs,v:H.vv,w:H.lc<1&&!H.al?laneV(H.dir,H.lane):H.vv}:null;}
+  if(o.truck){const T=o.truck;return (T.al||null)===al?{s:T.hs+o.off*T.dir,v:T.vv,w:T.lc<1&&!T.al?laneV(T.dir,T.lane):T.vv}:null;}
+  const q=svOf(al,o.x,o.z,o.y);if(q)q.w=q.v;return q;}
+// everyone near the stretch of the lane at v from s+a0 to s+a1 (along dir), once each: the grid's cells are 16 m, so
+// the search is made from points every 24 m along the lane
+let _nStamp=0;
+function nearAlong(al,dir,s,v,a0,a1,fn){const st=++_nStamp;
+  for(let a=a0;;a=Math.min(a1,a+24)){const P=al?alPt(al,s+dir*a,v):hwPt(s+dir*a,v);
+    nearCars(P.x,P.z,o=>{if(o._ns===st)return;o._ns=st;fn(o);});if(a>=a1)break;}}
 function hwClear(dir,s,v,ahead,behind,self,al){   // (none within behind..ahead of s in the lane at v)
-  let ok=true;const P=al?alPt(al,s,v):hwPt(s,v);
-  nearCars(P.x,P.z,o=>{if(!ok||o===self||(self&&o.truck&&o.truck===self.truck)||o.hidden)return;const q=hwPos(o,al);if(!q)return;const d=(q.s-s)*dir;if(Math.abs(q.v-v)<2.4&&d>-behind&&d<ahead)ok=false;});
+  let ok=true;
+  nearAlong(al,dir,s,v,-behind,ahead,o=>{if(!ok||o===self||(self&&o.truck&&o.truck===self.truck)||o.hidden)return;const q=hwPos(o,al);if(!q)return;const d=(q.s-s)*dir;
+    if((Math.abs(q.v-v)<2.4||Math.abs(q.w-v)<2.4)&&d>-behind-(o.len||0)/2&&d<ahead+(o.len||0)/2)ok=false;});
   if(ok&&player.car&&player.car!==self){const q=svOf(al,player.car.x,player.car.z,player.car.y);if(q&&Math.abs(q.v-v)<2.6&&(q.s-s)*dir>-behind-10&&(q.s-s)*dir<ahead+5)ok=false;}
   return ok;}
 function initHighway(){
@@ -5604,9 +5612,9 @@ function initHighway(){
 }
 // the car ahead in the lane at v (within 60 m): [gap, its speed]
 function hwLeader(c,dir,s,v,hw,len,al){
-  let gap=999,lv=0;const P=al?alPt(al,s+dir*28,v):hwPt(s+dir*28,v);
-  nearCars(P.x,P.z,o=>{if(o===c||o.hidden||(c.truck&&o.truck===c.truck))return;const q=hwPos(o,al);if(!q)return;
-    const a=(q.s-s)*dir;if(a<=0||a>60||Math.abs(q.v-v)>hw+(o.hw||1)+0.25)return;const g=a-(len+o.len)/2;
+  let gap=999,lv=0;
+  nearAlong(al,dir,s,v,4,56,o=>{if(o===c||o.hidden||(c.truck&&o.truck===c.truck))return;const q=hwPos(o,al);if(!q)return;
+    const a=(q.s-s)*dir;if(a<=0||a>60||(Math.abs(q.v-v)>hw+(o.hw||1)+0.25&&Math.abs(q.w-v)>hw+(o.hw||1)-0.3))return;const g=a-(len+o.len)/2;
     if(g<gap){gap=g;lv=o.mode==='parked'?0:o.mode==='free'?Math.hypot(o.vx,o.vz):Math.abs(o.v||0);}});
   if(!player.car&&!player.hidden){const q=svOf(al,player.x,player.z,player.y);if(q){const a=(q.s-s)*dir;if(a>0&&a<60&&Math.abs(q.v-v)<hw+0.6){const g=a-len/2-0.5;if(g<gap){gap=g;lv=0;}}}}
   return [gap,lv];}
@@ -5709,9 +5717,9 @@ function updateH6(c,dt){
 // hits them). Drawn as instances, a set for each model.
 const TRUCKS=[];
 const TK={   // (each model's box along its own z: centre and length; half width)
-  Tractor_A:{c:3.0,l:8.8,w:1.27},Tractor_B:{c:3.0,l:8.8,w:1.27},Tractor_C:{c:3.0,l:8.8,w:1.27},
-  Trailer_A:{c:-7.08,l:16.2,w:1.32},Trailer_B:{c:-7.08,l:16.2,w:1.32},Trailer_R:{c:-7.35,l:16.8,w:1.32},
-  Tanker:{c:-5.5,l:13.1,w:1.16},BoxTruck:{c:1.57,l:11.0,w:1.28},Coach:{c:1.75,l:13.7,w:1.3}};
+  Tractor_A:{c:2.93,l:9.26,w:1.27},Tractor_B:{c:2.93,l:9.26,w:1.27},Tractor_C:{c:2.93,l:9.26,w:1.27},
+  Trailer_A:{c:-7.085,l:16.33,w:1.33},Trailer_B:{c:-7.085,l:16.33,w:1.33},Trailer_R:{c:-6.96,l:16.58,w:1.33},
+  Tanker:{c:-5.465,l:12.73,w:1.2},BoxTruck:{c:1.635,l:11.25,w:1.28},Coach:{c:1.715,l:13.81,w:1.3}};
 function initTrucks(){
   if(!TRUCKSG)return;
   for(let k=0,tries=0;k<TRUCK_N&&tries<TRUCK_N*40;tries++){
@@ -5747,7 +5755,9 @@ function placeTruck(T,init){
   const P=T.al?alPt(T.al,T.hs,T.vv):hwPt(T.hs,T.vv);T.x=P.x;T.z=P.z;T.y=P.y;
   if(init)T.a=Math.atan2(T.dir*P.tx,T.dir*P.tz);
   const fx=Math.sin(T.a),fz=Math.cos(T.a),kx=T.x+fx*0.3,kz=T.z+fz*0.3;
-  if(T.tail){if(init){T.ta=T.a;}else{const ax=kx-Math.sin(T.ta)*12.6,az=kz-Math.cos(T.ta)*12.6;T.ta=Math.atan2(kx-ax,kz-az);}}
+  // (the trailer's axles, 12.6 m behind the kingpin, are dragged after it: it turns toward the kingpin)
+  if(T.tail){if(init){T.ta=T.a;}else{const dx=kx-T.qx,dz=kz-T.qz,d=Math.hypot(dx,dz);if(d>1e-6)T.ta=Math.atan2(dx,dz);}
+    T.qx=kx-Math.sin(T.ta)*12.6;T.qz=kz-Math.cos(T.ta)*12.6;}
   T.parts.forEach((p,i)=>{const d=TK[p.model],a=i?T.ta:T.a,ox=i?kx:T.x,oz=i?kz:T.z;
     p.a=a;p.x=ox+Math.sin(a)*d.c;p.z=oz+Math.cos(a)*d.c;p.v=T.v;p.y=T.y;
     const q=T.al?alSV(T.al,p.x,p.z):hwSV(p.x,p.z);p.off=q?(q.s-T.hs)*T.dir:d.c;});}

@@ -146,7 +146,7 @@ highway on a bridge 7 m up, and comes down on the far side. There it becomes a t
   - an intercity coach.
 
   Trucks drive the right lanes at 80–95 km/h. The trailer turns about its kingpin. They are solid but kinematic:
-  cars bump off them.
+  cars bump off them. (Rebuilt in more detail later: see "The trucks, rebuilt" below.)
 - **More traffic:** 130 cars and 42 trucks on the highway (54 and 16 on phones).
 
 ### Service plazas with a walk-in store (`GasMart` in `roads_big.glb`)
@@ -324,6 +324,52 @@ round a curve (300 m radius at its tightest) and runs along it out into the far 
   - Cars slow to a crawl over them.
   - The suspension rides over their 5.5 cm.
   - No one parks on them.
+
+### The trucks, rebuilt (`trucks.glb`)
+
+The trucks were made of plain boxes. `blender/make_trucks.py` now builds them from lofted, rounded shapes:
+
+- **The tractors:**
+  - a rounded hood sloping down to a chrome grille, with flared front fenders over the steer wheels and the
+    headlamps in them;
+  - a wrapped chrome bumper, air cleaners on the cowl, hood mirrors;
+  - a cab with a raked two-piece windscreen in a rubber frame, doors with their windows, handles and grab bars,
+    west-coast mirrors on arms, a sun visor and five marker lamps;
+  - a mid-roof sleeper whose roof fairing rises from the windscreen, side extenders, and an accent stripe in each
+    tractor's own colour (silver, blue or gold);
+  - chrome fuel tanks on straps, steps, a tool box, twin exhaust stacks with heat shields, air horns;
+  - quarter fenders and mud flaps over the drive tandem, the fifth wheel and the air lines.
+- **The 53' vans:**
+  - composite side panels between logistic posts, rails, aerodynamic side skirts, and red-and-white reflective tape;
+  - a sliding tandem on air bags, landing gear with its crank, crossmembers under the floor;
+  - the rear frame with two swing doors (locking bars, handles, hinges), the lamps, and an under-ride bumper;
+  - the reefer van's unit has its grilles and panel, and its fuel tank hangs under the floor.
+- **The tanker:** an elliptical stainless barrel with stiffening rings, manholes inside rollover rails, a catwalk,
+  hose tubes, a valve cabinet, a rear ladder, and fenders over the tandem.
+- **The box truck:** a rounded cab over the front axle with a big windscreen, an aluminium box with rub rails, and a
+  roll-up door.
+- **The coach:** a rounded front with a raked windscreen and a destination sign, a band of tinted side windows,
+  real wheel arches, luggage bays, bug-eye mirrors, and the air-conditioning on the roof.
+- **The wheels** are lathed: tyres with rounded shoulders, dished rims, hubs and lug nuts, with duals on the drive
+  axles.
+- **Checks in the script:**
+  - the coupled rig's trailer nose (and the reefer unit) clears the tractor's back;
+  - nothing on the tractor reaches up into the trailer's floor over the fifth wheel;
+  - nothing goes below the ground.
+
+**Fixes in the game:**
+- **Trailers follow the tractor.** The trailer's axles were recomputed from the kingpin's new place along the
+  trailer's old heading, so the trailer never turned. On Highway 6's 90° curve the trailer stayed pointing the old
+  way, across the road. Now its axles are dragged after the kingpin, so it follows the tractor through the bends and
+  cuts slightly inside them.
+- **No more cars inside trucks:**
+  - The search for the vehicle ahead covered only what was within about 24 m of a single point, because the cars'
+    grid has 16 m cells. A car close in front of a truck, or a truck close in front of a car, could be missed, and
+    the follower drove into it. The search now runs along the whole stretch of the lane.
+  - The same applied to the check that a lane is clear before moving into it.
+  - A vehicle that is changing lanes now counts as being in both lanes. Before, a car and a truck could move into
+    the same gap at the same time.
+- Each model's length and offset in the traffic code match the new models.
 
 ## The city's cars (`city/assets/cars.glb`)
 
