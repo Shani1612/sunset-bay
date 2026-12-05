@@ -67,6 +67,64 @@ rather than opening the file directly. On phones, or if the models can't load, t
     fading;
   - parked cars keep off the red and white: their whole length must be clear of it.
 
+## The highway, the bridge and the interchange (`city/assets/roads.glb`, `roads_big.glb`)
+
+East of the city, past open ground, a highway runs north–south with four 3.6 m lanes each way. The city's street
+along `CZ` leaves through a gap in the east row of buildings, rises on a fill between retaining walls, crosses the
+highway on a bridge 7 m up, and comes down on the far side. There it becomes a two-lane country road.
+
+- **Modelled in Blender** (`blender/make_roads.py`, with `propkit.py`). One baked texture set per file.
+  - `roads.glb`: the small things.
+    - an F-shape concrete median barrier;
+    - a W-beam guard rail;
+    - a noise wall with ribbed steel panels;
+    - a 12 m two-armed lighting column;
+    - a retaining-wall panel;
+    - a rubber speed bump;
+    - a fuel pump island, a price pylon and the station's shop.
+  - `roads_big.glb`: the big things.
+    - the bridge deck with its box girder and parapets;
+    - a hammerhead pier;
+    - a lattice sign gantry;
+    - the filling station's canopy.
+
+  ```
+  python blender/make_roads.py [--size 2048] [--renders DIR]
+  ```
+- **In the game** (`buildHighway()`):
+  - **Road surfaces:** the asphalt and markings are drawn along polylines.
+    - Lanes are dashed. The inner edge is yellow and the outer edge white, broken where the ramps join.
+  - **Models:** the Blender modules are laid as instances, with whole matrices (`modM`).
+    - The retaining walls and the fill's parapet are sheared to follow the road's slope.
+    - The deck segments and the pier are scaled to the span and the deck height.
+  - **Signs:** four gantries carry green Hebrew/English boards, drawn on one canvas atlas:
+    - destinations;
+    - "יציאה 12 · 1 ק״מ" ("Exit 12 · 1 km") before the exit;
+    - "מפרץ השקיעה ↗" ("Sunset Bay ↗") at it.
+
+    A "כביש 2 / Highway 2" sign points the way out of the city.
+  - **Interchange:** a diamond with four ramps, which meet the street at grade in T junctions on either side of the
+    bridge.
+  - **Filling station:** beyond the east junction.
+- **The bridge is layered.** `groundY(x, z, hint)` returns the deck's height over the highway only for what was already
+  up there a moment ago (`hint`: the car's or the player's height).
+  - Cars on the highway pass under the deck, and cars on the deck drive over it.
+  - Solids carry `yMin`/`yMax`, so the parapets stop only what is on the deck and the pier only what is under it.
+  - The highway's thin solids don't push the camera.
+- **Highway traffic** (`mode 'hw'`): cars at 90–115 km/h.
+  - Each keeps its distance from the car ahead (the intelligent driver model).
+  - They change lanes to pass and drift back to the right.
+  - Past either end of the highway (out of sight in the fog) a car comes round again.
+  - **Leaving by an exit:** some take an exit down the ramp and turn into the city's street. From there they are
+    city traffic, stopping at the lights.
+  - **Joining from the city:** a third of the city's cars that can turn east at the city's edge do so. They go up an
+    entrance and merge: from the outer lane to the south-bound side, from the inner lane over the bridge to the
+    north-bound side.
+- **Speed bumps:** yellow and black, on a few of the quieter streets.
+  - Cars slow to a crawl over them.
+  - The suspension rides over their 5.5 cm.
+  - No one parks on them.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

@@ -276,7 +276,7 @@ SOLIDS.push({x0:MINX,x1:MAXX+24,z0:MINZ-500,z1:MINZ},{x0:MINX,x1:MAXX+24,z0:MAXZ
             {x0:-5000,x1:SHORE-4,z0:-5000,z1:5000,open:true},{x0:-5000,x1:MINX,z0:-5000,z1:BEACH_Z0,open:true},{x0:-5000,x1:MINX,z0:BEACH_Z1,z1:5000,open:true});
 // the highway's: (thin: the camera passes over them; yMin/yMax: only for what is above/below that height)
 {const T=r=>SOLIDS.push(Object.assign(r,{thin:true}));
- T({x0:HXC-0.32,x1:HXC+0.32,z0:-HZ,z1:HZ});                                        // the median barrier
+ T({x0:HXC-0.32,x1:HXC+0.32,z0:-HZ,z1:HZ,yMax:3});                                 // the median barrier (not for the deck over it)
  for(const s of [-1,1]){const a=s<0?-HZ:CZ+650,b=s<0?CZ-650:HZ;
    T({x0:HX0-0.75,x1:HX0-0.4,z0:a,z1:b});T({x0:HX1+0.3,x1:HX1+0.55,z0:a,z1:b});}       // noise walls (west), guard rail (east)
  let x9=XA;while(deckY(x9)<0.9)x9+=0.5;const x9b=XA+XD-x9;
