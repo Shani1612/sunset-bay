@@ -254,8 +254,7 @@ for(const c of CURBS)for(let i=Math.floor(c.x0/8);i<=Math.floor(c.x1/8);i++)for(
 // junctions at RX0 (west of the highway) and RX1 (east). Southbound (+z) is the west carriageway.
 const HX0=MAXX+180,HXC=HX0+17.9,HX1=HX0+35.8,HZ=2400,CZ=Zs[2];
 const DH=7.0,XA=HX0-110,XB=HX0-14,XC=HX1+14,XD=HX1+110,RX0=HX0-123.5,RX1=HX1+123.5;
-const sstep=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
-function deckY(x){return x<=XA||x>=XD?0:x<XB?DH*sstep((x-XA)/(XB-XA)):x>XC?DH*sstep((XD-x)/(XD-XC)):DH;}
+function deckY(x){return x<=XA||x>=XD?0:x<XB?DH*sstep(XA,XB,x):x>XC?DH*sstep(XD,XC,x):DH;}
 // speed bumps (GY entries with bump set): 5.5 cm of rubber, 0.9 m across, over a street from curb to curb
 const BUMPS=[];
 function bumpY(c,x,z){const d=(c.ax==='x'?x:z)-c.t,u=d/0.45;return Math.max(0,0.055*(1-u*u));}
@@ -4564,7 +4563,7 @@ function updateHW(c,dt){
     if(want>=0&&!(H.exit&&want<H.lane&&Math.abs(c.z-(CZ-H.dir*660))<500)&&hwFree(c,want,c.z)){c.ind=want<H.lane?1:-1;H.x0=c.x;H.lane=want;c.lane=want;H.lc=0;}}
   if(H.exit&&H.lane<3&&H.lc>=1&&(CZ-H.dir*660-c.z)*H.dir>0&&(CZ-H.dir*660-c.z)*H.dir<900&&hwFree(c,H.lane+1,c.z)){c.ind=-1;H.x0=c.x;H.lane++;c.lane=H.lane;H.lc=0;}
   let dxdt=0;
-  if(H.lc<1){const X1=hwLaneX(H.dir,H.lane);H.lc=Math.min(1,H.lc+dt/3.2);const n=sstep(H.lc);
+  if(H.lc<1){const X1=hwLaneX(H.dir,H.lane);H.lc=Math.min(1,H.lc+dt/3.2);const n=sstep(0,1,H.lc);
     const x=lerp(H.x0,X1,n);dxdt=(x-c.x)/Math.max(dt,1e-4);c.x=x;if(H.lc>=1)c.ind=0;}
   else c.x=hwLaneX(H.dir,H.lane);
   const na=Math.atan2(dxdt,H.dir*Math.max(c.v,1)),da=wrapA(na-c.a);
