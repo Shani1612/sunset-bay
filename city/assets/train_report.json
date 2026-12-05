@@ -1,0 +1,168 @@
+{
+ "LocoF": {
+  "triangles": 3260,
+  "size": [
+   3.02,
+   21.5,
+   4.57
+  ],
+  "texel": 1.0
+ },
+ "LocoP": {
+  "triangles": 3260,
+  "size": [
+   3.02,
+   21.5,
+   4.57
+  ],
+  "texel": 1.0
+ },
+ "Hopper": {
+  "triangles": 2096,
+  "size": [
+   3.06,
+   17.5,
+   4.52
+  ],
+  "texel": 1.0
+ },
+ "Boxcar": {
+  "triangles": 1676,
+  "size": [
+   3.06,
+   17.5,
+   4.5
+  ],
+  "texel": 1.0
+ },
+ "Tank": {
+  "triangles": 1732,
+  "size": [
+   3.0,
+   16.5,
+   4.71
+  ],
+  "texel": 1.0
+ },
+ "Flat": {
+  "triangles": 2372,
+  "size": [
+   2.9,
+   19.0,
+   4.05
+  ],
+  "texel": 1.0
+ },
+ "Coach": {
+  "triangles": 1916,
+  "size": [
+   2.925,
+   26.9,
+   4.62
+  ],
+  "texel": 1.0
+ },
+ "CabCar": {
+  "triangles": 2124,
+  "size": [
+   2.925,
+   26.9,
+   4.62
+  ],
+  "texel": 1.0
+ },
+ "LocoF_L": {
+  "triangles": 36,
+  "size": [
+   3.0,
+   20.8,
+   3.85
+  ],
+  "texel": 0.35
+ },
+ "LocoP_L": {
+  "triangles": 36,
+  "size": [
+   3.0,
+   20.8,
+   3.85
+  ],
+  "texel": 0.35
+ },
+ "Hopper_L": {
+  "triangles": 24,
+  "size": [
+   3.0,
+   16.8,
+   4.05
+  ],
+  "texel": 0.35
+ },
+ "Boxcar_L": {
+  "triangles": 24,
+  "size": [
+   3.0,
+   16.8,
+   4.05
+  ],
+  "texel": 0.35
+ },
+ "Tank_L": {
+  "triangles": 24,
+  "size": [
+   2.8,
+   15.8,
+   3.8
+  ],
+  "texel": 0.35
+ },
+ "Flat_L": {
+  "triangles": 36,
+  "size": [
+   2.7,
+   18.3,
+   3.6
+  ],
+  "texel": 0.35
+ },
+ "Coach_L": {
+  "triangles": 48,
+  "size": [
+   2.86,
+   26.2,
+   4.15
+  ],
+  "texel": 0.35
+ },
+ "CabCar_L": {
+  "triangles": 48,
+  "size": [
+   2.86,
+   26.2,
+   4.15
+  ],
+  "texel": 0.35
+ },
+ "_extras": {
+  "LEN": {
+   "LocoF": 21.0,
+   "LocoP": 21.0,
+   "Hopper": 17.0,
+   "Boxcar": 17.0,
+   "Tank": 16.0,
+   "Flat": 18.5,
+   "Coach": 26.4,
+   "CabCar": 26.4
+  },
+  "BOG": {
+   "LocoF": 6.6,
+   "LocoP": 6.6,
+   "Hopper": 6.1,
+   "Boxcar": 6.1,
+   "Tank": 5.6,
+   "Flat": 6.7,
+   "Coach": 9.5,
+   "CabCar": 9.5
+  }
+ }
+}

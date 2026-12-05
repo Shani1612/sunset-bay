@@ -566,6 +566,89 @@ is near it. A five-star chase stays under 4 ms of script per frame.
 
 Not done yet: roadblocks, traffic pulling over for a siren, and a station lobby to walk into.
 
+## The railway and its trains (`city/assets/rail.glb`, `city/assets/train.glb`)
+
+**The line.** About 3.9 km of double track, its centres 4.5 m apart. It runs:
+- **Central (מרכז):** a terminus north of the city at (−175, −960). The buffer stops are at its west end with a
+  station building across them; the platform is on the north side.
+- **West leg:** east along z = −960, climbing at up to 1.7% to cross Highway 2 on one 64 m through-truss span, its
+  rails 6.6 m over the pavement.
+- **The curve:** radius 430 m, then south along x = 1150.
+- **Airport station (שדה התעופה):** a platform on the east side with a small glass building. It is ready for the
+  airport, which comes next.
+- **Level crossings:** gates and lights on the country road east of the interchange, and on the gravel roads at
+  z −838.5 and z 361.5. The other farm roads end short of the line.
+- **River:** a viaduct of four 64 m truss spans on concrete piers, the rails level over the valley.
+- **The end:** a tunnel portal at z 1470 into a hill raised over it. The track ends inside, where the trains turn back
+  unseen.
+
+The line has its own alignment (1 m samples, like Highway 6's). The game shapes the land to it:
+- a formation 0.78 m under the rails' top, with cuttings and embankments at 1 in 2 (1 in 1 into the hill);
+- the ground under the bridges kept clear;
+- levelled yards beside the platforms.
+
+Fields, farm roads, trees, grass, power lines and the river's things keep clear of it. Ballast, sleepers (one every
+0.65 m) and rails are built at load, instanced.
+
+**`blender/make_rail.py`** builds `rail.glb`, all original designs:
+
+| Model | What it is |
+|---|---|
+| `TrussSpan` | One 64 m span of a Pratt through truss, 7.7 m tall, with a ballasted deck, walkways and railings |
+| `Pier`, `Abutment` | A concrete pier between two spans; a bridge's end with its wing walls |
+| `Platform`, `Canopy` | 20 m of platform (0.6 m over the rails, its edge 3.9 m from the line's centre); 20 m of winged canopy with benches |
+| `HeadHouse` | Central's building, 52 × 28 m: a glazed vaulted hall between two stone wings, a clock, a sign board ("תחנה מרכזית") |
+| `AirportStop` | The airport station's glass building with its sign ("שדה התעופה") |
+| `TunnelPortal` | An arched portal, 11.2 × 7.4 m, with a 40 m lined bore dark at its end |
+| `LCPost`, `LCLamp`, `GateBase`, `GateArm` | A level crossing's post with a cross board and two lamps; the barrier's cabinet and its red and white arm |
+| `BufferStop`, `Signal` | A track's end; a three-lamp signal |
+
+**`blender/make_train.py`** builds `train.glb`. Every car has a far version (`_L`, a few dozen faces), and the script
+asserts each one's width, height, length and face count:
+
+| Car | Length | What it is |
+|---|---|---|
+| `LocoF`, `LocoP` | 21 m | A diesel-electric locomotive with a full-width cab and a long hood, in a freight livery (orange) and a passenger one (white, a teal band) |
+| `Hopper`, `Boxcar`, `Tank`, `Flat` | 16–18.5 m | A covered hopper, a boxcar with a sliding door, a tank wagon, a flat wagon with two plain containers |
+| `Coach`, `CabCar` | 26.4 m | A double-deck coach; the same coach with a driving cab |
+
+**The trains.**
+- **Passenger:** a cab car, four coaches and a locomotive pushing, on the platforms' track. It runs at up to 30 m/s
+  and 25 m/s round the curve, and brakes on a braking curve. Its round is:
+  1. Central;
+  2. the airport (30 s);
+  3. the tunnel's end (45 s, out of sight);
+  4. the airport;
+  5. Central (50 s).
+- **Freight:** two locomotives and 14 wagons on the other track, at 22 m/s, between Central and the tunnel.
+- Each car is placed from its two bogies on the line, so it follows the curve and the grades. Near cars are drawn in
+  full and far ones (over 380 m) in their far version, instanced per model.
+
+**The crossings.** The lamps start flashing when a train is under 25 s away. The arms come down 5 s later, over 6 s,
+and go up 3 s after the train has gone.
+
+**The train is solid.**
+- Standing on the track: the player is pushed aside and, if the train is moving, hurt and knocked down.
+- A car on the track is shoved off it.
+
+**Riding the passenger train.**
+1. When it stands at a platform, walk up beside it and press **F** (the same key as for cars) to board.
+2. The camera rides over the roof, behind your car, turned the way the train goes.
+3. At the next station, press **F** to get off onto the platform.
+
+The minimap shows the line (dark, dashed white) and its platforms.
+
+**Changes from the plan:**
+- The route stays inside the country's grid, where the ground has real heights for physics. The planned route,
+  south-east to x 4200, would have left it. So there is no overbridge under Highway 6, the river crossing is on
+  x = 1150, and the tunnel is in a hill raised for it.
+- The steepest grade is 1.7%, not 1.5%. At 1.5% the line could not climb from Central over Highway 2 in time.
+- No station access road yet: the stations are reached across the fields.
+- The bridges, platforms and buildings have no far versions; they are few and cheap.
+- No bell sound at the crossings.
+- No car waits at the gates, because no traffic drives the country road east of the interchange yet. A car that
+  stops on the track is shoved off by the train.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

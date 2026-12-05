@@ -89,7 +89,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
   <div id="mapwrap"><canvas id="map" width="500" height="400"></canvas></div>
   <div id="help" class="panel">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> הליכה ונהיגה · <kbd>Shift</kbd> ריצה<br>
-    <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב<br>
+    <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב או מרכבת<br>
     <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
     <kbd>H</kbd> צופר · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
@@ -474,6 +474,98 @@ const h6Span=s=>(s>H6.spanA[0]&&s<H6.spanA[1])||(s>H6.spanB[0]&&s<H6.spanB[1]);
 const h6In=s=>{for(const [a,b] of [H6.spanA,H6.spanB])if(s>a&&s<b)return Math.min(s-a,b-s);return 0;};
 // near one of its at-grade crossings (for the farm road through it)
 const h6Cross=(x,z)=>H6.cross.some(c=>Math.hypot(c.x-x,c.z-z)<64);
+// ---- the railway (RAIL): a double track from the terminus north of the city (Central: buffer stops at its west
+// end, a head house across them) east along z = -960, over Highway 2 on a steel through truss, round a curve
+// (radius 430 m) and south along x = 1150: past the airport's station, over the country road east at a level
+// crossing, over the river on a truss viaduct of 64 m spans, into a tunnel under a hill short of Highway 6. Its own
+// alignment, as H6's (1 m samples; v to the right of a train going toward +s); the tracks' centres at v = -+RAIL_TRK
+// (the passenger trains on the +v track: the platforms on that side). The profile (YP: the rails' top): the land's,
+// smoothed; level through the stations; up over the highway (the rails 6.6 m over its pavement); level over the
+// river; at the road's own height at the crossing; never steeper than 1.7%. Farm roads that meet it where it runs
+// near the land's height cross it at grade (RAIL.cross); the others end short of it.
+const RAIL_TRK=2.25,RAIL_HALF=6.4,RAIL_G=0.017,RAIL_PF0=3.9,RAIL_PF1=9.9,RAIL_PFH=0.6;   // (the platforms: v 3.9..9.9, 0.6 m over the rails)
+const RAIL=(()=>{
+  // (the line: two straights and the curve between them)
+  const V=[[-175,-960],[1150,-960],[1150,1800]],R=430;
+  const d0=[1,0],d1=[0,1],phi=Math.PI/2,Tl=R*Math.tan(phi/2);
+  const L0=Math.hypot(V[1][0]-V[0][0],V[1][1]-V[0][1])-Tl,LA=R*phi,L1=Math.hypot(V[2][0]-V[1][0],V[2][1]-V[1][1])-Tl;
+  const N=Math.floor(L0+LA+L1)+1,X=new Float64Array(N),Z=new Float64Array(N),T=new Float64Array(N),YP=new Float64Array(N),BK=new Float64Array(N);
+  const t0=Math.atan2(d0[0],d0[1]),t1=Math.atan2(d1[0],d1[1]);
+  const th=s=>s<L0?t0:s<L0+LA?t0+(t1-t0)*(s-L0)/LA:t1;
+  X[0]=V[0][0];Z[0]=V[0][1];
+  for(let i=1;i<N;i++){const t=th(i-0.5);X[i]=X[i-1]+Math.sin(t);Z[i]=Z[i-1]+Math.cos(t);}
+  for(let i=0;i<N;i++)T[i]=th(i);
+  const sAt=(x,z)=>{let b=0,bd=1e18;for(let i=0;i<N;i++){const d=(X[i]-x)**2+(Z[i]-z)**2;if(d<bd){bd=d;b=i;}}return b;};
+  // (the land under it, smoothed: two passes of a 120 m box)
+  const raw=new Float64Array(N);for(let i=0;i<N;i++)raw[i]=terrNatural(X[i],Z[i]);
+  const box=(a,Rr)=>{const o=new Float64Array(N),c=new Float64Array(N+1);for(let i=0;i<N;i++)c[i+1]=c[i]+a[i];
+    for(let i=0;i<N;i++){const lo=Math.max(0,i-Rr),hi=Math.min(N-1,i+Rr);o[i]=(c[hi+1]-c[lo])/(hi-lo+1);}return o;};
+  const sm=box(box(raw,60),60);
+  // the fixed places: the stations' platforms (level), the crossing with the country road (its height), the tunnel
+  const ST=[{name:'מרכז',s0:5,s1:225,head:true},{name:'שדה התעופה',s0:sAt(1150,-400),s1:sAt(1150,-200)}];
+  for(const S of ST){let m=0;for(let i=S.s0;i<=S.s1;i++)m+=sm[i];S.y=m/(S.s1-S.s0+1);}
+  const sCZ=sAt(1150,CZ),yCZ=0.03;
+  const sPortal=sAt(1150,1470),yT=sm[sPortal];
+  // Highway 2: where the line crosses it, and the height its pavement reaches under the truss
+  let sHW=0;for(let i=1;i<N;i++){const a=hwSV(X[i-1],Z[i-1]),b=hwSV(X[i],Z[i]);if(a&&b&&a.v*b.v<=0&&Math.abs(a.v)<5){sHW=i;break;}}
+  let yH=-99;for(let i=sHW-40;i<=sHW+40;i++)for(const v of [-RAIL_HALF,0,RAIL_HALF]){const x=X[i]+Math.cos(T[i])*v,z=Z[i]-Math.sin(T[i])*v,L=hwSV(x,z);
+    if(L&&Math.abs(L.v)<HW_HALF+0.5)yH=Math.max(yH,hwRoadY(L.s,clamp(L.v,-HW_HALF,HW_HALF)));}
+  const yHW=yH+6.6;
+  // the river: where the line comes nearest its course; the rails level across the valley at the banks' height
+  let sR=0,rd=1e9;for(let i=sCZ;i<sPortal;i++){const d=riverD(X[i],Z[i]);if(d<rd){rd=d;sR=i;}}
+  const yR=Math.max(RIVER.WL+13.2,Math.min(sm[Math.max(0,sR-230)],sm[Math.min(N-1,sR+230)]));
+  // the profile: the smoothed land, then within the bounds the fixed places allow (each a cone of the grade)
+  const lo=new Float64Array(N).fill(-1e9),hi=new Float64Array(N).fill(1e9);
+  const fix=(a,b,y,exact)=>{for(let i=0;i<N;i++){const d=i<a?a-i:i>b?i-b:0;lo[i]=Math.max(lo[i],y-RAIL_G*d);if(exact)hi[i]=Math.min(hi[i],y+RAIL_G*d);}};
+  for(const S of ST)fix(S.s0,S.s1,S.y,true);
+  fix(sCZ-12,sCZ+12,yCZ,true);
+  fix(sPortal-60,N-1,yT,true);
+  fix(sHW-40,sHW+40,yHW,false);
+  fix(sR-150,sR+150,yR,true);
+  for(let i=0;i<N;i++)YP[i]=clamp(sm[i],lo[i],hi[i]);
+  // (no steeper than the grade anywhere: limited both ways, then the bounds again)
+  for(let it=0;it<3;it++){for(let i=1;i<N;i++)YP[i]=clamp(YP[i],YP[i-1]-RAIL_G,YP[i-1]+RAIL_G);
+    for(let i=N-2;i>=0;i--)YP[i]=clamp(YP[i],YP[i+1]-RAIL_G,YP[i+1]+RAIL_G);
+    for(let i=0;i<N;i++)YP[i]=clamp(YP[i],lo[i],hi[i]);}
+  // (the vertical curves: a light smoothing, the fixed places held)
+  {const sY=box(YP,25);for(let i=0;i<N;i++)YP[i]=clamp(sY[i],lo[i],hi[i]);}
+  // the bridges: Highway 2's (one 64 m span); the river's (64 m spans over where the land falls 5 m under the rails)
+  const spans=[];
+  spans.push({s0:sHW-32,s1:sHW+32,hw:true});
+  {let a=null,b=null;for(let i=sR-400;i<sR+400;i++){const low=terrNatural(X[i],Z[i])<YP[i]-5;if(low&&a===null)a=i;if(low)b=i;}
+    const n=Math.max(1,Math.ceil((b-a)/64)),c=(a+b)/2;for(let k=0;k<n;k++){const s0=c-n*32+k*64;spans.push({s0,s1:s0+64,river:true});}}
+  // the farm roads it meets: at grade where the rails are within 1.1 m of the road's land, and clear of the
+  // stations, the bridges and the crossing; the rest end short of it
+  const cross=[{s:sCZ,x:X[sCZ],z:CZ,y:yCZ,ax:'x',X:CZ,road:true}];
+  const near=s=>ST.some(S=>s>S.s0-90&&s<S.s1+90)||spans.some(B=>s>B.s0-120&&s<B.s1+120)||Math.abs(s-sCZ)<120||s>sPortal-150;
+  for(let i=1;i<N;i++){
+    for(let X0=-250;X0<=HX1+880;X0+=400)if((X[i-1]-X0)*(X[i]-X0)<=0&&!near(i)&&Math.abs(YP[i]-raw[i])<1.1)cross.push({s:i,x:X0,z:Z[i],y:YP[i],ax:'z',X:X0});
+    for(let Z0=CZ-3200;Z0<=CZ+3200;Z0+=400)if(Z0!==CZ&&(Z[i-1]-Z0)*(Z[i]-Z0)<=0&&!near(i)&&Math.abs(YP[i]-raw[i])<1.1)cross.push({s:i,x:X[i],z:Z0,y:YP[i],ax:'x',X:Z0});}
+  // the segments' grid (each 10 m segment in every 40 m cell within 110 m of it)
+  const G=new Map(),RR=110;
+  for(let i=0;i+10<N;i+=10){const x0=Math.min(X[i],X[i+10])-RR,x1=Math.max(X[i],X[i+10])+RR,zz0=Math.min(Z[i],Z[i+10])-RR,zz1=Math.max(Z[i],Z[i+10])+RR;
+    for(let cx=Math.floor(x0/40);cx<=Math.floor(x1/40);cx++)for(let cz=Math.floor(zz0/40);cz<=Math.floor(zz1/40);cz++){const k=cx+'|'+cz;if(!G.has(k))G.set(k,[]);G.get(k).push(i);}}
+  // (its bounds, for a cheap test before the grid)
+  let bx0=1e9,bx1=-1e9,bz0=1e9,bz1=-1e9;for(let i=0;i<N;i++){bx0=Math.min(bx0,X[i]);bx1=Math.max(bx1,X[i]);bz0=Math.min(bz0,Z[i]);bz1=Math.max(bz1,Z[i]);}
+  // the hill the tunnel goes into (raised on the land: its crest 17 m over the rails, 300 m long, 260 m across),
+  // and the head house's yard at Central (level with the platforms)
+  const hill={x:X[sPortal]+(X[N-1]-X[sPortal])*0.5,z:Z[sPortal]+(Z[N-1]-Z[sPortal])*0.55,ax:Math.sin(T[N-1]),az:Math.cos(T[N-1]),a:200,b:150,top:yT+17};
+  const head={x0:V[0][0]-62,x1:V[0][0]+2,z0:V[0][1]-30,z1:V[0][1]+38,y:ST[0].y+RAIL_PFH-0.02};
+  return {S0:0,N,X,Z,T,YP,BK,G,ST,sCZ,sHW,yHW,sR,yR,sPortal,yT,spans,cross,raw,sm,hill,head,bb:[bx0-120,bx1+120,bz0-120,bz1+120]};
+})();
+const railSV=(x,z)=>{const b=RAIL.bb;return x<b[0]||x>b[1]||z<b[2]||z>b[3]?null:alSV(RAIL,x,z);};
+// on one of its bridges' spans? how far inside one (0 off them)?
+const railSpan=s=>RAIL.spans.some(B=>s>B.s0&&s<B.s1);
+// (a bridge's run: its spans end to end; the land rises to its deck only at the run's two ends, not at its piers)
+RAIL.runs=[];for(const B of RAIL.spans){const r=RAIL.runs[RAIL.runs.length-1];if(r&&Math.abs(r.s1-B.s0)<0.5)r.s1=B.s1;else RAIL.runs.push({s0:B.s0,s1:B.s1});}
+const railIn=s=>{for(const B of RAIL.runs)if(s>B.s0&&s<B.s1)return Math.min(s-B.s0,B.s1-s);return 0;};
+// at one of its level crossings (for the road through it)?
+const railCross=(x,z)=>RAIL.cross.some(c=>Math.hypot(c.x-x,c.z-z)<64);
+// the tunnel's hill: 0 off it, 1 on its crest (an ellipse, a, b its half lengths along and across the line)
+const railHill=(x,z)=>{const H=RAIL.hill,dx=x-H.x,dz=z-H.z,u=(dx*H.ax+dz*H.az)/H.a,w=(dx*H.az-dz*H.ax)/H.b,r=Math.hypot(u,w);return r>=1?0:sstep(1,0.35,r);};
+// kept clear of the railway: its corridor (m out from the centre), the head house's yard, the hill
+const railNear=(x,z,m,hill)=>{const H=RAIL.head;if(x>H.x0-m+20&&x<H.x1&&z>H.z0-m+20&&z<H.z1+m-20)return true;if(hill!==false&&railHill(x,z)>0)return true;
+  const L=railSV(x,z);return !!(L&&Math.abs(L.v)<m);};
 // ---- the farm country (FARM): gravel section roads on a 400 m grid (where the land allows: not over the highway's
 // ground, the river's valley, the city, the interchange, the plazas, the shore), fields of 200 m squares between
 // them (corn, soybeans, wheat, plowed ground, pasture, hay; each its rows one way or the other), farmsteads by the
@@ -484,7 +576,7 @@ const FARM=(()=>{
   const h6Near=(x,z,m)=>{const L=alSV(H6,x,z);return !!(L&&Math.abs(L.v)<m);};
   // (cross: for a road's own line, which goes on through Highway 6 at its two crossings)
   F.out=(x,z,m,cross)=>x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&z>MINZ-100&&z<MAXZ+100)||
-    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52));
+    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52))||(!(cross&&railCross(x,z))&&railNear(x,z,m?34:50));
   F.hwyNear=hwyNear;
   function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
   // (the roads: each line's runs of open land, 150 m or more; their profile every 5 m)
@@ -493,7 +585,7 @@ const FARM=(()=>{
         for(let i=0;i<n;i++){const t=run.a+i*5;raw[i]=ax==='z'?terrNatural(X,t):terrNatural(t,X);}
         for(let i=0;i<n;i++){let m=0,w=0;for(let k=-6;k<=6;k++){const j=clamp(i+k,0,n-1),q=1-Math.abs(k)/7;m+=raw[j]*q;w+=q;}pr[i]=m/w;}
         // (through Highway 6 at grade: eased to its pavement's height over 90 m either side)
-        for(const c of H6.cross)if(c.ax===ax&&c.X===X){const ct=ax==='z'?c.z:c.x;
+        for(const c of [...H6.cross,...RAIL.cross])if(c.ax===ax&&c.X===X&&!c.road){const ct=ax==='z'?c.z:c.x;
           for(let i=0;i<n;i++){const w=1-sstep(14,90,Math.abs(run.a+i*5-ct));if(w>0)pr[i]=lerp(pr[i],c.y-0.08,w);}}
         const R={ax,X,a:run.a,b:run.b,pr};F.roads.push(R);
         const lo=Math.floor((R.a-14)/40),hi=Math.floor((R.b+14)/40),c=Math.floor(X/40);
@@ -537,6 +629,18 @@ function terrRaw(x,z){
   // (the country's police station: its ground level, eased into the land round it; not into the road's)
   {const ax=Math.abs(x-CST.x),dz=z-CST.z;if(ax<60&&dz>-27&&dz<50){if(CST.Y===undefined)CST.Y=terrNatural(CST.x,CST.z);
     const k=(1-sstep(32,58,ax))*sstep(-26,-20,dz)*(1-sstep(24,48,dz));h=lerp(h,CST.Y,k);}}
+  // (the railway: the hill over its tunnel; its formation (0.78 m under the rails' top, 5.4 m out either side) with
+  // cuttings and embankments (1 in 2; 1 in 1 into the hill); at its level crossings, the road's height; under its
+  // bridges, the cones of fill before the abutments and the ground kept 3.2 m under the deck; by its platforms, the
+  // station's yard level with them; Central's head house's yard)
+  {const k=railHill(x,z);if(k>0)h=lerp(h,RAIL.hill.top,k);}
+  {const Hd=RAIL.head,e=Math.hypot(Math.max(Hd.x0-x,0,x-Hd.x1),Math.max(Hd.z0-z,0,z-Hd.z1));if(e<25)h=lerp(h,Hd.y,1-sstep(0,25,e));}
+  {const L=railSV(x,z);
+    if(L&&Math.abs(L.v)<80&&L.s<RAIL.sPortal+2){const P=alAt(RAIL,L.s);let r=P.y-0.78;const av=Math.abs(L.v),din=railIn(L.s);
+      for(const c of RAIL.cross){const d=Math.abs(L.s-c.s);if(d<22)r=lerp(r,c.y-0.03,1-sstep(8,22,d));}
+      if(din<=0){const w=1-sstep(5.4,5.4+Math.max(4,Math.abs(h-r)*(railHill(x,z)>0?1.0:2.0)),av);h=lerp(h,r,w);}
+      else{const e=Math.max(0,av-6.5);h=Math.max(h,r-0.3-Math.hypot(e,din)/1.5);if(av<7.5)h=Math.min(h,r-3.2);}
+      for(const S of RAIL.ST){const e=Math.max(S.s0-15-L.s,0,L.s-S.s1-15);if(e<30&&L.v>5.4&&L.v<70){const k=(1-sstep(0,30,e))*(1-sstep(45,68,L.v));h=lerp(h,S.y+RAIL_PFH-0.02,k);}}}}
   // (Highway 6: the same cuttings and embankments; under its bridges, only the cones of fill before the abutments
   // (falling 1 in 1.5 from 1.2 m under the deck), and the ground kept 2.5 m under the deck)
   {const L6=alSV(H6,x,z);
@@ -571,6 +675,10 @@ function riverAt(s){const R=RIVER.pts;const f=clamp(s/20,0,R.length-1.001),i=Mat
   return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),tx:lerp(a.tx,b.tx,t),tz:lerp(a.tz,b.tz,t),hw:lerp(a.hw,b.hw,t)};}
 // the ground out of the city: the highway's pavement (on the big bridge only for what is already up there), or the country
 function countryY(x,z,hint){
+  // (the railway's bridges: their decks, for what is already up there; its platforms)
+  {const L=railSV(x,z);if(L&&Math.abs(L.v)<RAIL_PF1){const av=Math.abs(L.v);
+    if(av<5.6&&railSpan(L.s)){const r=alAt(RAIL,L.s).y-0.22;if(hint!==undefined&&hint>r-1.3)return r;}
+    if(L.v>RAIL_PF0)for(const S of RAIL.ST)if(L.s>S.s0&&L.s<S.s1)return S.y+RAIL_PFH;}}
   // (Highway 6 first: its bridge over Highway 2 is for what is already up on it)
   {const L6=alSV(H6,x,z);if(L6){const sp=h6Span(L6.s),av=Math.abs(L6.v);
     if(av<(sp?H6_DECK:H6_HALF+0.3)){const r=alRoadY(H6,L6.s,clamp(L6.v,-H6_HALF,H6_HALF));if(!sp||(hint!==undefined&&hint>r-1.3))return r;}}}
@@ -944,6 +1052,9 @@ gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
 gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
 // the police: the stations, the patrol cars' lightbar and push bar (blender/make_police.py)
+let RAILG=null,TRAING=null;
+gltfL.load('assets/rail.glb',g=>{RAILG=g;},undefined,e=>{console.warn('rail',e);RAILG=false;});
+gltfL.load('assets/train.glb',g=>{TRAING=g;},undefined,e=>{console.warn('train',e);TRAING=false;});
 let POLICEG=null;
 gltfL.load('assets/police.glb',g=>{POLICEG=g;},undefined,e=>{console.warn('police',e);POLICEG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
@@ -977,7 +1088,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -1057,6 +1168,7 @@ function buildWorld(){
   buildBuildings();
   buildStreets();
   buildHighway();
+  try{buildRailway();}catch(e){console.warn('railway',e);}
   buildProps();
   try{buildStations();}catch(e){console.warn('stations',e);}
   buildCurbPaint();
@@ -1065,6 +1177,7 @@ function buildWorld(){
   initHighway();
   initPeds();
   initPolice();
+  try{initTrains();}catch(e){console.warn('trains',e);TRAIN_IM=null;}
   initPlayer();
   initJobs();
 }
@@ -3531,11 +3644,14 @@ function buildGrass(FD,RB){
       else{const F=farmRoad(x,z);if(F&&F.d<3.9)dens=0;
         const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+4.5)dens=0;
         {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+4.5&&(!h6Span(L6.s)||T.H[k]>alRoadY(H6,L6.s,0)-4.5))dens=0;}
+        {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal&&(Math.abs(LR.v)<6.6||(LR.v<RAIL_PF1+0.6&&RAIL.ST.some(S=>LR.s>S.s0-2&&LR.s<S.s1+2)))&&(!railSpan(LR.s)||T.H[k]>alAt(RAIL,LR.s).y-3.5))dens=0;
+          const Hd=RAIL.head;if(x>Hd.x0&&x<Hd.x1&&z>Hd.z0&&z<Hd.z1)dens=0;}
         if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q){if([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].some(([da,dw])=>plazaPaved(Q.a+da,Q.w+dw)))dens=0;else kind=8;}}
         if(dens)for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
           if(Math.abs(al)<60&&ac>6&&ac<100)kind=8;}                       // (the farmsteads' lawns: mown)
-        if(dens&&x>RX0-40&&x<RX1+120&&Math.abs(z-CZ)<60)dens=0;}}
+        if(dens&&x>RX0-40&&x<RX1+120&&Math.abs(z-CZ)<60)dens=0;
+        if(dens&&x>=RX1+120&&x<HX1+824&&Math.abs(z-CZ)<4.6)dens=0;}}                    // (the country road on east)
     GD[o]=dens?kind:7;GD[o+2]=dens*255;GD[o+3]=255;}
   const gt=new THREE.DataTexture(GD,T.nx,T.nz,THREE.RGBAFormat,THREE.UnsignedByteType);gt.magFilter=gt.minFilter=THREE.NearestFilter;gt.generateMipmaps=false;gt.needsUpdate=true;
   const ht=new THREE.DataTexture(T.H,T.nx,T.nz,THREE.RedFormat,THREE.FloatType);ht.internalFormat='R32F';ht.magFilter=ht.minFilter=THREE.NearestFilter;ht.generateMipmaps=false;ht.needsUpdate=true;
@@ -3712,6 +3828,7 @@ function buildRiverside(){
   const spots=[];                                      // (the bridge's and the docks' places: kept clear of trees)
   const clear=(x,z,m)=>{if(x<PROM1+70)return false;const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+10)return false;
     {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m+14)return false;}
+    if(railNear(x,z,RAIL_HALF+m+14,false))return false;
     if(inC(x,z)){const F=farmRoad(x,z);if(F&&F.d<m+4)return false;}
     if(FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<110))return false;
     return !spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]);};
@@ -3719,7 +3836,7 @@ function buildRiverside(){
   // (1) the footbridge: where both its ends (58 m out from the middle) stand within 0.9 m of each other, the deck
   // over the ground between, on the floodplain over the water by 4.5 m or more, in the country, away from the highway and the roads
   {let best=null;
-    for(let i=4;i<R.length-4;i+=2){const P=R[i];if(!inC(P.x,P.z)||P.x<PROM1+200)continue;const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<260)continue;{const L6=alSV(H6,P.x,P.z);if(L6&&Math.abs(L6.v)<150)continue;}
+    for(let i=4;i<R.length-4;i+=2){const P=R[i];if(!inC(P.x,P.z)||P.x<PROM1+200)continue;const L=hwSV(P.x,P.z);if(L&&Math.abs(L.v)<260)continue;{const L6=alSV(H6,P.x,P.z);if(L6&&Math.abs(L6.v)<150)continue;}if(railNear(P.x,P.z,150,false))continue;
       const nx=P.tz,nz=-P.tx,ya=gy(P.x+nx*58,P.z+nz*58),yb=gy(P.x-nx*58,P.z-nz*58);
       let mx=-99;for(let v=-56;v<=56;v+=2)mx=Math.max(mx,gy(P.x+nx*v,P.z+nz*v));
       const y=Math.max(ya,yb,mx)+0.35;if(Math.abs(ya-yb)>0.9||y-Math.min(ya,yb)>1.2||y<WL+4.5||P.hw>40)continue;
@@ -3842,6 +3959,7 @@ function buildFarms(){
     for(let t=R.a+20;t<=R.b-20;t+=45){const x=R.X+8.5,z=t;
       if(FARM.steads.some(S=>Math.abs(S.x-R.X)<1&&Math.abs(S.z-z)<6)||riverD(x,z)<80){prev=null;continue;}
       {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+6)continue;}     // (none on Highway 6: the wires span it)
+      if(railNear(x,z,RAIL_HALF+6,false))continue;                         // (nor on the railway)
       const y=terrH(x,z);put('PowerPole',x,y,z,0,1);addPost(x,z,0.2);
       const tips=[[x-1.0,y+9.72,z],[x,y+10.6,z],[x+1.0,y+9.72,z]];
       if(prev)for(let k=0;k<3;k++)wire(prev[k],tips[k],0.9);
@@ -3899,6 +4017,7 @@ function xClear(x,z,m,o){o=o||{};const C=CTRY,inC=x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1
   if(L&&!o.plaza){const Q=plazaAt(L.s,L.v);if(Q&&Q.w<128&&Math.abs(Q.a)<335)return false;}
   if(L&&L.s>HWBR.s0-60&&L.s<HWBR.s1+60&&Math.abs(L.v)<70)return false;
   {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m+(o.h6!==undefined?o.h6:8))return false;}
+  if(railNear(x,z,RAIL_HALF+m+(o.rail!==undefined?o.rail:8),false))return false;
   if(rampNear(x,z,m+8))return false;
   if(o.road!==false){if(inC){const F=farmRoad(x,z);if(F&&F.d<m+10)return false;}
     else{const rx=((x-FARM.GX)%400+400)%400,rz=((z-FARM.GZ)%400+400)%400;if(Math.min(rx,400-rx)<m+8||Math.min(rz,400-rz)<m+8)return false;}}
@@ -4303,6 +4422,108 @@ function buildH6(I,S,Bk){
     const Q=alPt(A,ss,-d*(H6_HALF+5)),P=alAt(A,ss),gy=terrH(Q.x,Q.z),Ms=modM(Q.x,gy,Q.z,-d*P.tz,d*P.tx);boardInto(S,Bk,Ms,0,3.9,0.08,4.4,2.5,k);
     for(const lx of [-1.6,1.6]){const q=new THREE.Vector3(lx,0,0).applyMatrix4(Ms),m=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,5.1,10),sm);
       m.position.set(q.x,gy+2.55,q.z);m.castShadow=true;scene.add(m);addPost(q.x,q.z,0.1);}}
+}
+// ---- the railway's track: the ballast (its bed between the shoulders, v -+4.4, 0.25 m under the rails' top, falling
+// to the formation at v -+5.4), the concrete sleepers (2.6 m, every 0.65 m; one instanced mesh), the rails (each a
+// head and two sides). At the level crossings: a flush concrete deck over the road's width
+const RAILWAY={sleepers:null,rails:null,ballast:null};
+function buildRailway(){
+  const A=RAIL,s1=A.N-2,B=newG();
+  for(let s=0;s<s1;s+=2){const t=Math.min(s1,s+2);
+    alRibbon(A,B,-4.4,4.4,s,t,-0.25,1,2);
+    for(const sd of [-1,1]){const n0=B.p.length/3;
+      for(const q of [s,t]){const P=alPt(A,q,sd*4.4),Q=alPt(A,q,sd*5.5);B.p.push(P.x,P.y-0.25,P.z,Q.x,Q.y-0.8,Q.z);B.n.push(P.tz*sd*0.4,0.92,-P.tx*sd*0.4,P.tz*sd*0.4,0.92,-P.tx*sd*0.4);B.u.push(sd*4.4,q,sd*5.5,q);}
+      B.i.push(n0,n0+1,n0+3,n0,n0+3,n0+2);}}
+  const bm=fieldTileMat(6,0.97);bm.color.setRGB(0.6,0.6,0.62);RAILWAY.ballast=meshOf(B,bm);
+  // the sleepers
+  const ss=[];for(const v of [-RAIL_TRK,RAIL_TRK])for(let s=1;s<s1;s+=0.65)ss.push([s,v]);
+  const sg=new THREE.BoxGeometry(2.6,0.2,0.26),sm=new THREE.MeshStandardMaterial({color:lc('#77736c'),roughness:0.92});
+  const im=new THREE.InstancedMesh(sg,sm,ss.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),one=new THREE.Vector3(1,1,1);
+  ss.forEach(([s,v],k)=>{const P=alPt(A,s,v);e.set(0,Math.atan2(P.tx,P.tz),0);q.setFromEuler(e);M.compose(new THREE.Vector3(P.x,P.y-0.27,P.z),q,one);im.setMatrixAt(k,M);});
+  im.receiveShadow=true;im.frustumCulled=false;scene.add(im);RAILWAY.sleepers=im;
+  // the rails (1.435 m between their inner faces: the heads' centres 0.75 out from the track's)
+  const R=newG();
+  for(const tv of [-RAIL_TRK,RAIL_TRK])for(const o of [-0.7525,0.7525]){const v=tv+o;let prev=null;
+    for(let s=0;s<=s1;s+=2){const c=alPt(A,s,v),nx=c.tz,nz=-c.tx,k=R.p.length/3,y=c.y;
+      for(const [dv,dy,ny,nn] of [[-0.036,-0.17,0,-1],[-0.036,0,1,0],[0.036,0,1,0],[0.036,-0.17,0,1]])
+        {R.p.push(c.x+nx*dv,y+dy,c.z+nz*dv);R.n.push(nx*nn,ny,nz*nn);R.u.push(dv,s);}
+      if(prev!==null)for(const [a,b] of [[0,1],[1,2],[2,3]])R.i.push(prev+a,prev+b,k+b,prev+a,k+b,k+a);prev=k;}}
+  const rm=new THREE.MeshStandardMaterial({color:lc('#8a8580'),roughness:0.35,metalness:0.85});RAILWAY.rails=meshOf(R,rm,true);
+  // the level crossings' decks
+  const D=newG();
+  for(const c of A.cross){const half=c.road?7.5:4.2;alRibbon(A,D,-6.2,6.2,c.s-half,c.s+half,-0.012,3,1);}
+  const dm=texMat('asphalt_light',0.9);dm.color.setRGB(0.62,0.62,0.63);dm.polygonOffset=true;dm.polygonOffsetFactor=-2;dm.polygonOffsetUnits=-2;meshOf(D,dm);
+  if(RAILG)railModels();
+}
+// a sign board's texture: dark blue, the name in white (the stations' names)
+function railSign(text,w,h){
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d');
+  x.fillStyle='#173a63';x.fillRect(0,0,w,h);x.fillStyle='#f4f4f0';x.fillRect(0,h*0.1,w,h*0.04);x.fillRect(0,h*0.86,w,h*0.04);
+  x.font='800 '+Math.round(h*0.56)+'px Heebo, Arial';x.textAlign='center';x.textBaseline='middle';x.fillText(text,w/2,h*0.52);
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;return t;}
+// the railway's things (rail.glb, blender/make_rail.py): the bridges' spans, piers and abutments, the platforms and
+// canopies, Central's head house, the airport's stop, the tunnel's portal, the buffer stops, signals; the level
+// crossings' posts, lamps and barriers (RAILWAY.lc: the game raises and lowers the arms, flashes the lamps)
+function railModels(){
+  const G=RAILG.scene,I={};
+  // (from make_rail.py: the head house's and the airport stop's sign boards, the gate arm's pivot)
+  const ex={SIGN:{y:-14.3,x0:-9,x1:9,z0:8.6,z1:10.2},ASIGN:{x:10.4,y0:-6,y1:6,z0:3.3,z1:4.1},GATE_PIVOT:[0,0,1.05]};
+  const put=(n,x,y,z,a,sx)=>{const M=new THREE.Matrix4().makeRotationY(a);M.setPosition(x,y,z);if(sx)M.multiply(new THREE.Matrix4().makeScale(sx,1,1));(I[n]||(I[n]=[])).push(M);};
+  const onT=(n,s,v,turn,dy)=>{const P=alPt(RAIL,s,v);put(n,P.x,P.y+(dy||0),P.z,Math.atan2(P.tx,P.tz)+(turn||0));return P;};
+  // the bridges: the spans, piers between the river's spans, an abutment at each end of each bridge
+  const runs=RAIL.runs;for(const B of RAIL.spans)onT('TrussSpan',(B.s0+B.s1)/2,0);
+  for(const r of runs){onT('Abutment',r.s0,0,0);onT('Abutment',r.s1,0,Math.PI);}
+  for(let k=1;k<RAIL.spans.length;k++){const a=RAIL.spans[k-1],b=RAIL.spans[k];if(Math.abs(a.s1-b.s0)<0.5){const P=onT('Pier',b.s0,0);
+    for(const v of [-5,0,5]){const q=alPt(RAIL,b.s0,v);addPost(q.x,q.z,1.6);}}}
+  // the trusses: solid sides for what is on the deck (the train, someone walking over)
+  for(const B of RAIL.spans)for(const v of [-5.75,5.75]){const a=alPt(RAIL,B.s0+1,v),b=alPt(RAIL,B.s1-1,v);addLine(a.x,a.z,b.x,b.z,0.35,a.y,-1.0,7.6);}
+  // the stations: platforms (20 m pieces), canopies, the buildings and their signs
+  for(const [k,S] of RAIL.ST.entries()){
+    for(let s=S.s0+10;s<S.s1;s+=20)onT('Platform',s,0,0);
+    const mid=(S.s0+S.s1)/2,cn=k===0?6:4;for(let j=0;j<cn;j++)onT('Canopy',(k===0?S.s0+10:mid-(cn/2-0.5)*20)+j*20,0,0);
+    if(k===0){const P=alAt(RAIL,0),hx=P.x-P.tx*16,hz=P.z-P.tz*16,hy=S.y+RAIL_PFH,a=Math.atan2(P.tx,P.tz)+Math.PI;
+      put('HeadHouse',hx,hy,hz,a);
+      SOLIDS.push({x0:hx-14.5,x1:hx+14.5,z0:hz-26.5,z1:hz+26.5,bld:true});
+      const SG=ex.SIGN,m=new THREE.Mesh(new THREE.PlaneGeometry(SG.x1-SG.x0,SG.z1-SG.z0),new THREE.MeshStandardMaterial({map:railSign('תחנה מרכזית',1024,96),roughness:0.6}));
+      m.position.set(hx-Math.sin(a)*(-SG.y+0.02)*-1,hy+(SG.z0+SG.z1)/2,hz-Math.cos(a)*(-SG.y+0.02)*-1);m.rotation.y=a;scene.add(m);
+      for(const v of [-RAIL_TRK,RAIL_TRK]){const q=onT('BufferStop',1.6,v,0);addPost(q.x,q.z,0.9);}}
+    else{const P=onT('AirportStop',mid,0,0,RAIL_PFH),a=Math.atan2(P.tx,P.tz),AS=ex.ASIGN;
+      const c=alPt(RAIL,mid,15.5);SOLIDS.push({x0:c.x-(Math.abs(P.tz)*5+Math.abs(P.tx)*15),x1:c.x+(Math.abs(P.tz)*5+Math.abs(P.tx)*15),z0:c.z-(Math.abs(P.tx)*5+Math.abs(P.tz)*15),z1:c.z+(Math.abs(P.tx)*5+Math.abs(P.tz)*15),bld:true});
+      const q=alPt(RAIL,mid,AS.x-0.03),m=new THREE.Mesh(new THREE.PlaneGeometry(AS.y1-AS.y0,AS.z1-AS.z0),new THREE.MeshStandardMaterial({map:railSign('שדה התעופה',768,64),roughness:0.6}));
+      m.position.set(q.x,S.y+RAIL_PFH+(AS.z0+AS.z1)/2,q.z);m.rotation.y=a-Math.PI/2;scene.add(m);}
+    // its name on boards hung under the canopies, facing the track either way
+    const bm=new THREE.MeshStandardMaterial({map:railSign(S.name,512,80),roughness:0.6});
+    for(const ds of [-30,30])for(const f of [-1,1]){const P=alPt(RAIL,(S.s0+S.s1)/2+ds,6.2),m=new THREE.Mesh(new THREE.PlaneGeometry(3.2,0.5),bm);
+      m.position.set(P.x+P.tx*f*0.02,S.y+RAIL_PFH+2.9,P.z+P.tz*f*0.02);m.rotation.y=Math.atan2(P.tx,P.tz)+(f>0?0:Math.PI);scene.add(m);}}
+  // the tunnel's portal, its bore closed a little way in
+  {const P=onT('TunnelPortal',RAIL.sPortal,0,0),a=alPt(RAIL,RAIL.sPortal+3,-5.8),b=alPt(RAIL,RAIL.sPortal+3,5.8);addLine(a.x,a.z,b.x,b.z,0.5,P.y,-1.5,8);
+    for(const sd of [-1,1]){const q=alPt(RAIL,RAIL.sPortal-0.5,sd*7.5);addPost(q.x,q.z,1.8);}}
+  // signals: by the stations' ends and before the crossings, for the trains either way, outside the tracks
+  for(const [s,sd] of [[260,1],[RAIL.ST[1].s0-60,1],[RAIL.ST[1].s1+60,-1],[RAIL.sCZ-180,1],[RAIL.sCZ+180,-1],[RAIL.sPortal-120,-1]]){
+    const q=onT('Signal',s,sd*5.1,sd>0?Math.PI:0);addPost(q.x,q.z,0.3);}
+  // the level crossings: a post and a barrier each side, on the road's right for the traffic coming to it
+  RAILWAY.lc=[];
+  for(const c of RAIL.cross){const rx=c.ax==='x'?1:0,rz=c.ax==='x'?0:1,hw=c.road?3.8:3.7,P=alAt(RAIL,c.s);
+    // (the road's line through the crossing: c.x, c.z; the distance along the road from the rails' centre to clear them)
+    const cos=Math.abs(P.tx*rz-P.tz*rx)||1,clear=(RAIL_HALF+1.2)/cos;
+    const L={c,arms:[],lamps:[],mat:new THREE.MeshStandardMaterial({color:lc('#3a0b0b'),emissive:new THREE.Color(1,0.08,0.05),emissiveIntensity:0,roughness:0.3}),down:0,on:false};
+    L.mat.onBeforeCompile=sh=>{sh.uniforms.uA=L.uA={value:0};sh.uniforms.uB=L.uB={value:0};
+      sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vLX;').replace('#include <begin_vertex>','#include <begin_vertex>\nvLX=position.x;');
+      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vLX;uniform float uA,uB;')
+        .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance*=vLX<0.0?uA:uB;');};
+    L.mat.emissiveIntensity=2.2;
+    for(const sd of [-1,1]){const dx=-sd*rx,dz=-sd*rz,ox=-dz,oz=dx;       // (d: the traffic's way toward the rails; o: its right)
+      const bx=c.x+sd*rx*clear,bz=c.z+sd*rz*clear,face=Math.atan2(-dx,-dz);
+      const px=bx+ox*(hw+1.4),pz=bz+oz*(hw+1.4),py=countryY(px,pz);put('LCPost',px,py,pz,face);addPost(px,pz,0.3);
+      const lm=new THREE.Group();for(const q of tpl(G,'LCLamp',false).parts)lm.add(new THREE.Mesh(q.geo,L.mat));lm.position.set(px,py,pz);lm.rotation.y=face;scene.add(lm);L.lamps.push(lm);
+      const gx=bx+ox*(hw+0.6)+dx*-1.3,gz=bz+oz*(hw+0.6)+dz*-1.3,gy=countryY(gx,gz);put('GateBase',gx,gy,gz,face);addPost(gx,gz,0.35);
+      const arm=new THREE.Group(),piv=new THREE.Group();for(const q of tpl(G,'GateArm',false).parts){const m=new THREE.Mesh(q.geo,cityMat('Rail',q.mat));m.castShadow=true;arm.add(m);}
+      arm.scale.x=(hw+0.6+0.3)/7.2;piv.add(arm);piv.position.set(gx,gy+ex.GATE_PIVOT[2],gz);piv.rotation.y=Math.atan2(oz,-ox);arm.rotation.z=1.45;scene.add(piv);L.arms.push(arm);}
+    RAILWAY.lc.push(L);}
+  // all the still things: instanced, one draw each
+  for(const n in I){const T=tpl(G,n,false);for(const q of T.parts){const im=new THREE.InstancedMesh(q.geo,cityMat('Rail',q.mat),I[n].length);
+    I[n].forEach((M,k)=>im.setMatrixAt(k,M));im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);}}
+  RAILWAY.models=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
 }
 function buildHighway(){
   hwPaths();
@@ -6817,6 +7038,16 @@ function updateCamera(dt){
   if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=!!FREECAM.show;
     const sx=Math.round(FREECAM.t.x),sz=Math.round(FREECAM.t.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
+  // riding the train: over its roof, behind the car the player is in, turned the way it goes (unless looking round)
+  if(RIDE){const T=RIDE.T,p=T.at&&T.at[RIDE.k];
+    if(p){camTarget.set(player.x,player.y+2.9,player.z);
+      if(lookT<=0&&T.spd>0.5){const P=alAt(RAIL,clamp(p.s,0,RAIL.N-1));camYaw=turnTo(camYaw,Math.atan2(P.tx*T.dir,P.tz*T.dir),dt*1.5);}
+      lookT-=dt;const dist=camFar?28:17,pt=Math.max(camPitch,0.3),cp=Math.cos(pt);
+      camPos.set(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(pt)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
+      const gy=groundY(camPos.x,camPos.z)+1.5;if(camPos.y<gy)camPos.y=gy;
+      camera.position.copy(camPos);camera.lookAt(camTarget);
+      const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
+      sky.position.copy(camera.position);return;}}
   const c=player.car;
   if(c){camTarget.set(c.x,c.y+1.35,c.z);
     if(lookT<=0&&Math.abs(c.v)>1.5){const want=c.v>=0?c.a:c.a+Math.PI;camYaw=turnTo(camYaw,want,dt*2.6);}}
@@ -7007,7 +7238,13 @@ function drawMap(){
     m.lineCap='butt';m.strokeStyle='#6f9fb8';m.lineWidth=60;m.beginPath();RIVER.pts.forEach((q,i)=>i?m.lineTo(q.x,q.z):m.moveTo(q.x,q.z));m.stroke();   // the river
     line(36,'#8d9096');line(1.4,'#e0ad3a');
     m.strokeStyle='#8d9096';m.lineWidth=25;m.beginPath();for(let t=0;t<H6.N;t+=20){const P=alAt(H6,t);t?m.lineTo(P.x,P.z):m.moveTo(P.x,P.z);}m.stroke();
-    m.strokeStyle='#e0ad3a';m.lineWidth=1.2;m.stroke();}
+    m.strokeStyle='#e0ad3a';m.lineWidth=1.2;m.stroke();
+    // the railway: dark, dashed white; its stations' platforms
+    m.beginPath();for(let t=0;t<RAIL.sPortal;t+=10){const P=alAt(RAIL,t);t?m.lineTo(P.x,P.z):m.moveTo(P.x,P.z);}
+    m.strokeStyle='#4a4038';m.lineWidth=10;m.stroke();m.setLineDash([18,18]);m.strokeStyle='#f4f1ea';m.lineWidth=3.5;m.stroke();m.setLineDash([]);
+    m.lineCap='round';for(const S of RAIL.ST){m.beginPath();for(let t=S.s0;t<=S.s1;t+=10){const P=alPt(RAIL,t,7);t>S.s0?m.lineTo(P.x,P.z):m.moveTo(P.x,P.z);}
+      m.strokeStyle='#2f6db5';m.lineWidth=14;m.stroke();}
+    m.lineCap='butt';}
   F('#8d9096',{x0:722,x1:770,z0:CZ-52,z1:CZ-7.5});F('#f6f4ef',{x0:734,x1:746,z0:CZ-48,z1:CZ-40});
   m.fillStyle='#3a9a3a';for(const c of cash)if(c.m.visible){m.beginPath();m.arc(c.x,c.z,3,0,7);m.fill();}
   m.restore();
@@ -7031,7 +7268,9 @@ function updateHUD(dt){
   const mins=600+Math.floor(clock/2),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
   if($('clock').textContent!==txt)$('clock').textContent=txt;
   let h='';
-  if(!player.car){const c=nearestCar();if(c)h='<b>F</b> '+(c.mode==='ai'||c.mode==='hw'?'לקחת את הרכב':'להיכנס לרכב');}
+  if(RIDE)h=canLeaveTrain()?'<b>F</b> לרדת מהרכבת':'ברכבת…';
+  else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
+  else if(!player.car){const c=nearestCar();if(c)h='<b>F</b> '+(c.mode==='ai'||c.mode==='hw'?'לקחת את הרכב':'להיכנס לרכב');}
   else if(Math.abs(player.car.v)<4)h='<b>F</b> לצאת מהרכב';
   if($('hint').innerHTML!==h)$('hint').innerHTML=h;
 }
@@ -7040,12 +7279,18 @@ function updateHUD(dt){
 // input
 // =====================================================================================================
 let state='menu',paused=false;
+// F / E: off the train at a stop, onto the train by its doors, out of the car, into the nearest car
+function useKey(){
+  if(RIDE){if(canLeaveTrain())leaveTrain();return;}
+  if(player.car){exitCar();return;}
+  const T=trainBoardable();if(T){boardTrain(T);return;}
+  const c=nearestCar();if(c)enterCar(c);}
 addEventListener('keydown',e=>{
   if(state!=='play')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
   if(e.repeat)return;
   keys.add(e.code);
-  if(e.code==='KeyF'||e.code==='KeyE'){if(player.car)exitCar();else{const c=nearestCar();if(c)enterCar(c);}}
+  if(e.code==='KeyF'||e.code==='KeyE')useKey();
   if(e.code==='KeyH'&&player.car){hornT=0;horn(player.car);for(const q of peds)if(Math.hypot(q.x-player.x,q.z-player.z)<12)flee(q,player.x,player.z,3);}
   if(e.code==='KeyC')camFar=!camFar;
   if(e.code==='KeyQ')startMove();
@@ -7079,7 +7324,7 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
   addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;touch.x=touch.y=0;knob.style.transform='';}if(t.identifier===lid)lid=null;}});
   canvas.addEventListener('touchstart',e=>{const t=e.changedTouches[0];if(t.clientX>innerWidth*0.35){lid=t.identifier;tlx=t.clientX;tly=t.clientY;}},{passive:true});
   const btn=(id,down,up)=>{const b=$(id);b.addEventListener('touchstart',e=>{e.preventDefault();b.classList.add('on');down();},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();b.classList.remove('on');if(up)up();},{passive:false});};
-  btn('tF',()=>{if(player.car)exitCar();else{const c=nearestCar();if(c)enterCar(c);}});
+  btn('tF',useKey);
   btn('tJ',()=>keys.add('Space'),()=>keys.delete('Space'));
   btn('tR',()=>{touch.run=!touch.run;$('tR').classList.toggle('on',touch.run);});
   btn('tH',()=>{if(player.car){hornT=0;horn(player.car);}});
@@ -7600,6 +7845,123 @@ function buildStations(){
 // main loop
 // =====================================================================================================
 let sigT=0,drvT=0;
+// ---- the trains (train.glb, blender/make_train.py): a passenger set (push-pull: the locomotive at Central's end,
+// the cab car at the other; it stops at both stations, waits, and turns back in the tunnel and at Central's buffers)
+// on the +v track, and a freight train (a locomotive at each end, 14 wagons) on the other, running through. Each
+// runs by arc length (s of its +s end, A) with braking curves to its next stop; its cars placed from their bogies'
+// points, drawn instanced (near and far versions). Solid for the player and the cars; the crossings' lamps and
+// barriers work by the trains' times to them. The player rides the passenger train: E by its doors at a stop.
+const TRN_LEN={LocoF:21.0,LocoP:21.0,Hopper:17.0,Boxcar:17.0,Tank:16.0,Flat:18.5,Coach:26.4,CabCar:26.4};
+const TRN_BOG={LocoF:6.6,LocoP:6.6,Hopper:6.1,Boxcar:6.1,Tank:5.6,Flat:6.7,Coach:9.5,CabCar:9.5};
+const TRAINS=[];let TRAIN_IM=null,RIDE=null;
+function makeTrain(kind,names,flip,v,vmax,acc,dec){
+  // names from the +s end; flip: the cars that face -s (their front, -y in Blender, toward -s)
+  const T={kind,v,vmax,acc,dec,cars:[],A:0,dir:1,spd:0,state:'run',wait:0,stops:[],stopI:0};let o=0;
+  names.forEach((n,i)=>{const L=TRN_LEN[n];T.cars.push({n,L,bog:TRN_BOG[n],off:o+L/2,flip:!!flip[i]});o+=L+0.4;});
+  T.len=o-0.4;TRAINS.push(T);return T;}
+function initTrains(){
+  if(!TRAING||!RAILG)return;
+  const P=makeTrain('P',['CabCar','Coach','Coach','Coach','Coach','LocoP'],[0,0,0,0,0,1],RAIL_TRK,30,0.55,0.75);
+  const W=['Hopper','Hopper','Boxcar','Tank','Flat','Hopper','Boxcar','Flat','Tank','Hopper','Boxcar','Flat','Hopper','Tank'];
+  const F=makeTrain('F',['LocoF',...W,'LocoF'],[0,...W.map(()=>0),1],-RAIL_TRK,22,0.3,0.45);
+  // the stops (s of the +s end, the way the train goes there, the wait): Central's buffers, the airport's platform,
+  // the tunnel's far end (hidden); the freight only at the ends
+  const ST1=RAIL.ST[1],mid=(ST1.s0+ST1.s1)/2,end=RAIL.N-4,cen=6+P.len;
+  P.stops=[{A:mid+P.len/2,dir:1,wait:30},{A:end,dir:1,wait:45,turn:true},{A:mid+P.len/2,dir:-1,wait:30},{A:cen,dir:-1,wait:50,turn:true}];
+  // (each starts waiting at its turn stop, the way it came in: its turn sends it out)
+  P.A=cen;P.dir=-1;P.state='wait';P.wait=12;P.stopI=3;
+  F.stops=[{A:end,dir:1,wait:70,turn:true},{A:6+F.len,dir:-1,wait:80,turn:true}];
+  F.A=end;F.dir=1;F.state='wait';F.wait=25;F.stopI=0;
+  // the instanced meshes: per model, near and far, as many as the trains have of each
+  const cnt={};for(const T of TRAINS)for(const c of T.cars)cnt[c.n]=(cnt[c.n]||0)+1;
+  TRAIN_IM={};
+  for(const n in cnt)for(const far of [false,true]){const t=tpl(TRAING.scene,far?n+'_L':n,false),ims=[];
+    for(const q of t.parts){const im=new THREE.InstancedMesh(q.geo,cityMat('Train',q.mat),cnt[n]);im.count=0;im.castShadow=!far;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);ims.push(im);}
+    TRAIN_IM[n+(far?'_L':'')]=ims;}
+}
+// a train's next stop and its speed: up to the line's top (and less on the curve), down on a braking curve
+function trainStep(T,dt){
+  if(T.state==='wait'){T.spd=0;T.wait-=dt;if(T.wait<=0){const S=T.stops[T.stopI];if(S.turn)T.dir=-T.dir;T.stopI=(T.stopI+1)%T.stops.length;T.state='run';}return;}
+  const S=T.stops[T.stopI],d=Math.max(0,(S.A-T.A)*T.dir);
+  const curve=(T.A>RAIL.sHW+120&&T.A-T.len<RAIL.sHW+820)?Math.min(T.vmax,25):T.vmax;
+  const lim=Math.min(curve,Math.sqrt(2*T.dec*Math.max(0,d-0.5)));
+  if(T.spd<lim)T.spd=Math.min(lim,T.spd+T.acc*dt);else T.spd=Math.max(lim,T.spd-T.dec*1.6*dt);
+  T.A+=T.dir*Math.min(T.spd*dt,d);
+  if(d<0.6&&T.spd<0.8){T.A=S.A;T.spd=0;T.state='wait';T.wait=S.wait;}
+}
+const _rmx=new THREE.Matrix4(),_rqx=new THREE.Quaternion(),_rex=new THREE.Euler(0,0,0,'YXZ'),_rvx=new THREE.Vector3(),_rsx=new THREE.Vector3(1,1,1);
+// a car's place: {x, y, z, yaw, pitch, s (its middle), hidden (in the tunnel)}
+function trainCarAt(T,c){
+  const sc=T.A-c.off,fwd=c.flip?-1:1,F=alPt(RAIL,sc+fwd*c.bog,T.v),B=alPt(RAIL,sc-fwd*c.bog,T.v);
+  const h=Math.hypot(F.x-B.x,F.z-B.z)||1;
+  return {x:(F.x+B.x)/2,y:(F.y+B.y)/2,z:(F.z+B.z)/2,yaw:Math.atan2(F.x-B.x,F.z-B.z),pitch:-Math.atan2(F.y-B.y,h),s:sc,hidden:sc>RAIL.sPortal+8||sc<-2};}
+function drawTrains(){
+  if(!TRAIN_IM)return;
+  for(const k in TRAIN_IM)for(const im of TRAIN_IM[k])im.count=0;
+  const cx=camera.position.x,cz=camera.position.z;
+  for(const T of TRAINS){T.at=[];for(const c of T.cars){const p=trainCarAt(T,c);T.at.push(p);if(p.hidden)continue;
+    const far=Math.hypot(p.x-cx,p.z-cz)>380,ims=TRAIN_IM[c.n+(far?'_L':'')];
+    _rex.set(p.pitch,p.yaw,0);_rqx.setFromEuler(_rex);_rvx.set(p.x,p.y,p.z);_rmx.compose(_rvx,_rqx,_rsx);
+    for(const im of ims){im.setMatrixAt(im.count,_rmx);im.count++;}}}
+  for(const k in TRAIN_IM)for(const im of TRAIN_IM[k])im.instanceMatrix.needsUpdate=true;
+}
+// the crossings: lamps from 25 s before a train reaches one (or while it is on it), the barriers down from 5 s after
+// the lamps start (taking 6 s), up 3 s after the last train has gone
+function updateCrossings(dt){
+  if(!RAILWAY.lc)return;
+  for(const L of RAILWAY.lc){const s=L.c.s;let warn=false;
+    for(const T of TRAINS){const tail=T.A-T.len;
+      if(s>tail-8&&s<T.A+8){warn=true;break;}
+      if(T.state!=='run')continue;
+      const d=T.dir>0?s-T.A:tail-s;if(d<0)continue;
+      const t=Math.min(d/Math.max(T.spd,0.1),Math.sqrt(2*d/T.acc));if(t<25){warn=true;break;}}
+    L.warnT=warn?(L.warnT||0)+dt:0;L.clearT=warn?0:(L.clearT||0)+dt;L.on=warn||L.clearT<3&&L.down>0.02;
+    const want=warn&&L.warnT>5?1:(!warn&&L.clearT>3?0:L.down);L.down=want>L.down?Math.min(want,L.down+dt/6):Math.max(want,L.down-dt/6);
+    for(const a of L.arms)a.rotation.z=1.45*(1-L.down);
+    if(L.uA){const f=L.on?(Math.floor(clock*2)%2):-1;L.uA.value=f===0?1:0;L.uB.value=f===1?1:0;}}
+}
+// the trains hit what stands on their track: the player (knocked down), cars (thrown aside); nothing passes through
+function trainHits(){
+  for(const T of TRAINS){if(!T.at||!T.at.length)continue;
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of T.at){x0=Math.min(x0,p.x);x1=Math.max(x1,p.x);z0=Math.min(z0,p.z);z1=Math.max(z1,p.z);}
+    x0-=16;x1+=16;z0-=16;z1+=16;
+    const tdx=T.dir,hit=(x,z,y,r)=>{if(x<x0||x>x1||z<z0||z>z1)return null;const L=railSV(x,z);if(!L)return null;
+      if(L.s<T.A-T.len-r||L.s>T.A+r)return null;const dv=L.v-T.v;if(Math.abs(dv)>1.55+r)return null;
+      const P=alAt(RAIL,L.s);if(Math.abs(y-P.y)>4)return null;
+      const sd=dv>=0?1:-1;return {L,sd,push:1.55+r-Math.abs(dv),nx:P.tz*sd,nz:-P.tx*sd,tx:P.tx*tdx,tz:P.tz*tdx};};
+    if(!player.car&&!RIDE&&player.down<=0){const H=hit(player.x,player.z,player.y,0.35);
+      if(H){player.x+=H.nx*H.push;player.z+=H.nz*H.push;if(T.spd>1.5){hurtPlayer(Math.min(60,10+T.spd*2),player.x-H.nx,player.z-H.nz,'Cross');if(player.hp>0)knockPlayer(H.nx,H.nz,Math.min(6,2+T.spd*0.2),2);}}}
+    for(const c of ALLCARS){if(c.hidden)continue;
+      const H=hit(c.x,c.z,c.y||0,1.0);if(!H)continue;
+      c.x+=H.nx*H.push;c.z+=H.nz*H.push;
+      const sp=T.spd;c.vx=(c.vx||0)*0.3+H.nx*(2+sp*0.35)+H.tx*sp*0.6;c.vz=(c.vz||0)*0.3+H.nz*(2+sp*0.35)+H.tz*sp*0.6;
+      c.v*=0.3;
+      if(sp>3&&c===player.car)smack(1);}}
+}
+// riding: board at a stop by the coaches' doors, the camera with the train; off at the next stop, onto the platform
+function trainBoardable(){
+  if(player.car||RIDE||player.down>0)return null;
+  const T=TRAINS.find(t=>t.kind==='P');if(!T||T.state!=='wait'||T.wait<2)return null;
+  const S=RAIL.ST.find(S=>T.A-T.len>S.s0-20&&T.A<S.s1+20);if(!S)return null;
+  const L=railSV(player.x,player.z);if(!L||L.v<RAIL_PF0-0.2||L.v>RAIL_PF0+3.5||L.s<T.A-T.len+2||L.s>T.A-2)return null;
+  return T;}
+function boardTrain(T){
+  const L=railSV(player.x,player.z);let k=0,b=1e9;T.cars.forEach((c,i)=>{const d=Math.abs(T.A-c.off-L.s);if(d<b){b=d;k=i;}});
+  RIDE={T,k};player.spd=0;if(player.model&&player.model.g)player.model.g.visible=false;flash('ברכבת – '+(T.dir>0?'לכיוון המנהרה':'לתחנה המרכזית'),'#9fe3ff');}
+function leaveTrain(){
+  const T=RIDE.T,c=T.cars[RIDE.k],P=alPt(RAIL,T.A-c.off,RAIL_PF0+2.2),S=RAIL.ST.find(S=>P&&T.A-T.len>S.s0-20&&T.A<S.s1+20);
+  player.x=P.x;player.z=P.z;player.y=(S?S.y:P.y)+RAIL_PFH;player.a=Math.atan2(P.tz,-P.tx);RIDE=null;if(player.model&&player.model.g)player.model.g.visible=true;}
+function canLeaveTrain(){if(!RIDE)return false;const T=RIDE.T;return T.state==='wait'&&RAIL.ST.some(S=>T.A-T.len>S.s0-20&&T.A<S.s1+20);}
+function updateRide(){
+  const T=RIDE.T,p=T.at&&T.at[RIDE.k]||trainCarAt(T,T.cars[RIDE.k]);
+  player.x=p.x;player.z=p.z;player.y=p.y+2.2;player.spd=0;player.a=p.yaw;
+}
+function updateTrains(dt){
+  if(!TRAIN_IM)return;
+  for(const T of TRAINS)trainStep(T,dt);
+  drawTrains();updateCrossings(dt);trainHits();
+  if(RIDE)updateRide();
+}
 function update(dt){
   clock+=dt;hornT-=dt;
   buildGrids();
@@ -7609,7 +7971,7 @@ function update(dt){
     if(c.mode==='ai')updateAI(c,dt);else if(c.mode==='hw')updateHW(c,dt);else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   updateTrucks(dt);
-  updatePlayer(dt);updateParking(dt);updatePolice(dt);
+  if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);
   for(let i=peds.length-1;i>=0;i--)updatePed(peds[i],dt);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
@@ -7664,7 +8026,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{XTRA,TURB,TL,LODSETS,landY,SKY_SPOTS,H6,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{XTRA,TURB,TL,LODSETS,landY,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
@@ -7675,6 +8037,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
+  TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
   // (comparison with Blender: export_player.py's LAB_CMP lighting, the player alone: a sky of (0.62, 0.72, 0.88) x 0.9,
