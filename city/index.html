@@ -2901,8 +2901,12 @@ const newG=()=>({p:[],n:[],u:[],i:[]});
 function meshOf(G,mat,shadow){
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));g.setIndex(G.i);
-  // (faces wound either way: drawn from above, both sides)
-  mat.side=THREE.DoubleSide;const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!shadow;scene.add(m);return m;}
+  // (faces wound either way as built: each turned to face its normal)
+  const P=G.p,I=G.i;for(let t=0;t<I.length;t+=3){const a=I[t]*3,b=I[t+1]*3,c=I[t+2]*3;
+    const ex=P[b]-P[a],ey=P[b+1]-P[a+1],ez=P[b+2]-P[a+2],fx=P[c]-P[a],fy=P[c+1]-P[a+1],fz=P[c+2]-P[a+2];
+    const cx=ey*fz-ez*fy,cy=ez*fx-ex*fz,cz=ex*fy-ey*fx,n=I[t]*3;
+    if(cx*G.n[n]+cy*G.n[n+1]+cz*G.n[n+2]<0){const q=I[t+1];I[t+1]=I[t+2];I[t+2]=q;}}
+  g.setIndex(I);const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!shadow;scene.add(m);return m;}
 function quadInto(G,x0,z0,x1,z1,y,T){const k=G.p.length/3;G.p.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1);for(let q=0;q<4;q++)G.n.push(0,1,0);
   G.u.push(x0/T,z0/T,x1/T,z0/T,x1/T,z1/T,x0/T,z1/T);G.i.push(k,k+2,k+1,k,k+3,k+2);}
 // instances with whole matrices (turned, scaled, sheared), culled like instanced()'s
@@ -2916,7 +2920,7 @@ function instancedM(T,items,shadow,vis){
   CULL.push(out.cull);return out;
 }
 // a module's matrix: its x along (ux, uz) on the ground, rising sl per metre along; its height scaled by hs; at (x, y, z)
-function modM(x,y,z,ux,uz,sl,hs,sx){const L=Math.hypot(ux,uz);ux/=L;uz/=L;sx=sx||1;
+function modM(x,y,z,ux,uz,sl,hs,sx){const L=Math.hypot(ux,uz);ux/=L;uz/=L;sx=sx||1;sl=sl||0;
   // (local x -> (ux, sl, uz) * sx; local y -> up * hs; local z, the module's front -> (-uz, 0, ux))
   return new THREE.Matrix4().set(ux*sx,0,-uz,x, sl*sx,hs||1,0,y, uz*sx,0,ux,z, 0,0,0,1);}
 // ---- the green signs (Israel's highway signs: white lettering on green, Hebrew over English, a white border)
@@ -2965,7 +2969,7 @@ function buildHighway(){
   const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=(ROADSG&&ROADSG.scene.getObjectByName(n))?ROADSG.scene:(ROADBG&&ROADBG.scene.getObjectByName(n))?ROADBG.scene:null;
     return g[n]=sc?tpl(sc,n,false):null;};
   // ---- the ground east of the city: dry grass and fields' edges (the countryside's own fields: later)
-  const gm=texMat('grass',0.97);gm.color.setRGB(0.82,0.8,0.6);gm.normalScale.set(0.7,0.7);
+  const gm=texMat('grass',0.97);gm.color.setRGB(0.92,0.83,0.56);gm.normalScale.set(0.7,0.7);
   const grass=new THREE.Mesh(groundGeo(MAXX+20,HX1+1400,-HZ-700,HZ+700,-0.03,-0.03,4),gm);grass.receiveShadow=true;scene.add(grass);
   // ---- asphalt: the carriageways, the ramps, the street (up over its fill and the bridge), the station's apron
   const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
