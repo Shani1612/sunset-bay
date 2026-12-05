@@ -1,0 +1,312 @@
+"""The highway's things, for the game: made here with blender/propkit.py (shapes, materials, a baked texture set),
+exported to city/assets/roads.glb (the small things) and city/assets/roads_big.glb (the bridge's parts, the sign
+gantry, the filling station's canopy: big things, on an atlas of their own so their texels stay fine).
+
+    python blender/make_roads.py [--size 2048] [--renders DIR]
+
+Each is modelled along x (a run of them is laid along a road by turning x to the road's way), its front toward -y
+(the game's +z), standing on z = 0 at its origin, unless said otherwise:
+
+  Barrier    a precast concrete median barrier, the F-shape, 4 m (0.81 m tall, 0.61 m at the foot): lifting slots,
+             a drain slot at the foot, the joint's chamfers, a reflector on top
+  GuardRail  a steel W-beam guard rail, 4 m: two galvanised C-posts, spacer blocks, the beam's bolts
+  NoiseWall  a highway noise wall, 4 m: a concrete plinth, ribbed absorptive steel panels to 4.5 m, H-posts
+  HwLight    a median lighting column, 12 m: base plate and bolts, a tapered galvanised pole, two arms, LED heads
+  WallSeg    a precast retaining wall panel of the bridge's approach fill, 4 m by 1 m (the game stretches it to the
+             fill's height): a formliner pattern of vertical flutes, a coping on top
+  SpeedBump  a rubber speed bump across a lane, 3.6 m: modules alternately yellow and black, end caps
+  FuelPump   a filling station island: a concrete curb island, a dispenser (four nozzles, displays), bollards
+  PriceSign  a filling station's price pylon, 7 m: a red and white frame, three price panels
+  Kiosk      the station's shop, 12 x 8 m: a glass front with a door, a canopy over it, AC units on the roof
+  ---- roads_big.glb
+  DeckSeg    10 m of the overpass deck, its top (the road) at z = 0, 16 m wide (y -8..8): the slab, a box girder
+             under it with sloping webs, an F-shape parapet and a steel rail along each edge, drip grooves
+  Pier       an overpass pier, its cap's top at z = 5.8 (where the girder bears): a rounded column, a hammerhead
+             cap 13 m across, bearings
+  Gantry     a sign gantry over one carriageway (posts at x = 0 and x = 19.5): lattice posts on footings, a box
+             truss at 6.6-8.2 m, a catwalk, the sign boards' frame (the game hangs the boards on its front)
+  Canopy     the filling station's canopy, 24 x 14 m, 5.4 m clear: four columns, a fascia with a red band, light
+             panels under it
+"""
+import bpy, sys, os, math
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import propkit as K
+from propkit import Build, RX, RY, RZ
+from mathutils import Vector
+
+A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+HERE = os.path.dirname(os.path.abspath(__file__))
+OUT = os.path.join(HERE, '..', 'city', 'assets')
+SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
+RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
+
+K.SPEC.update({
+    'concrete_new': ('#b9b5ac', 0.9, 0.0, 'concrete'), 'concrete_bridge': ('#a9a59d', 0.92, 0.0, 'concrete'),
+    'panel_grey': ('#7d8286', 0.55, 0.3, 'galv'), 'sign_green': ('#0f6a3c', 0.45, 0.0, 'paint'),
+})
+
+
+def f_shape(L, key='concrete_new'):
+    """The F-shape profile (y, z) extruded along x over L."""
+    prof = [(-0.305, 0.0), (0.305, 0.0), (0.305, 0.075), (0.205, 0.33), (0.075, 0.81), (-0.075, 0.81), (-0.205, 0.33),
+            (-0.305, 0.075)]
+    return prof
+
+
+def barrier():
+    b = Build('Barrier')
+    L = 3.98
+    b.prism(f_shape(L), L, 'concrete_new', axis='x', at=(0, 0, 0), bevel=0.012)
+    for x in (-1.2, 1.2):                                                       # lifting slots (dark recesses)
+        b.box((0.3, 0.62, 0.06), 'concrete_dark', at=(x, 0, 0.5))
+    b.box((0.5, 0.63, 0.05), 'concrete_dark', at=(0, 0, 0.0))                   # the drain slot at the foot
+    b.box((0.08, 0.05, 0.06), 'reflect', at=(0, 0, 0.81))                       # a reflector on top
+    b.box((0.06, 0.02, 0.05), 'reflect_red', at=(0.3, -0.06, 0.78), rot=RX(-14))
+    return b.done()
+
+
+def wbeam_profile():
+    """The W-beam's section (y, z) as a thin closed outline, 3 mm steel, 0.31 m tall, 0.083 m deep."""
+    c = [(0.0, -0.155), (-0.083, -0.105), (-0.083, -0.055), (0.0, 0.0), (-0.083, 0.055), (-0.083, 0.105), (0.0, 0.155)]
+    t = 0.004
+    outer = c
+    inner = [(y + t, z) for (y, z) in c[::-1]]
+    return outer + inner
+
+
+def guard_rail():
+    b = Build('GuardRail')
+    for x in (-1.0, 1.0):                                                       # posts
+        b.box((0.1, 0.15, 1.1), 'galv', at=(x, 0.17, -0.0))
+        b.box((0.15, 0.15, 0.36), 'galv', at=(x, 0.03, 0.42))                   # the spacer block
+    prof = [(y - 0.08, z + 0.6) for (y, z) in wbeam_profile()]
+    b.prism(prof, 4.04, 'galv', axis='x', at=(0, 0, 0))
+    for x in (-1.0, 1.0):                                                       # the beam's bolts
+        for z in (0.55, 0.65):
+            b.cyl(0.013, 0.013, 0.02, 'steel', at=(x, -0.165, z), rot=RX(90), segs=8)
+    return b.done()
+
+
+def noise_wall():
+    b = Build('NoiseWall')
+    b.box((4.0, 0.3, 0.6), 'concrete_new', at=(0, 0, 0), bevel=0.01)             # plinth
+    for x in (-2.0, ):                                                          # one H-post a panel (the next is next door)
+        b.box((0.2, 0.2, 4.6), 'galv', at=(x, 0, 0))
+        b.box((0.26, 0.04, 4.6), 'galv', at=(x, -0.1, 0)); b.box((0.26, 0.04, 4.6), 'galv', at=(x, 0.1, 0))
+    for k in range(4):                                                          # four absorptive panels, ribbed
+        z0 = 0.6 + k * 0.97
+        b.box((3.8, 0.12, 0.95), 'panel_grey', at=(0, 0, z0))
+        for r in range(6):
+            b.box((3.8, 0.02, 0.05), 'galv', at=(0, -0.07, z0 + 0.1 + r * 0.15))
+    b.box((4.0, 0.16, 0.06), 'galv', at=(0, 0, 4.5))                            # cap
+    return b.done()
+
+
+def hw_light():
+    b = Build('HwLight')
+    b.box((0.5, 0.5, 0.04), 'galv', at=(0, 0, 0))
+    for (x, y) in ((-0.18, -0.18), (0.18, -0.18), (-0.18, 0.18), (0.18, 0.18)):
+        b.cyl(0.018, 0.018, 0.08, 'steel', at=(x, y, 0.0), segs=6)
+    b.cyl(0.11, 0.06, 12.0, 'galv', at=(0, 0, 0.04), segs=16, caps=True)
+    for s in (-1, 1):                                                           # two arms, rising a little
+        pts = [(0, 0, 11.4), (0, s * 1.2, 11.6), (0, s * 2.4, 11.75)]
+        b.tube(pts, 0.04, 'galv', segs=8, bend=0.3)
+        b.box((0.32, 0.62, 0.09), 'paint_grey', at=(0, s * 2.55, 11.68), bevel=0.02)
+        b.box((0.26, 0.5, 0.02), 'plastic_white', at=(0, s * 2.55, 11.665))
+    return b.done()
+
+
+def wall_seg():
+    b = Build('WallSeg')
+    b.box((4.0, 0.3, 1.0), 'concrete_bridge', at=(0, 0, 0))
+    for k in range(10):                                                         # the formliner's flutes
+        x = -1.8 + k * 0.4
+        b.box((0.08, 0.02, 0.96), 'concrete_dark', at=(x, -0.16, 0.0))
+    b.box((0.03, 0.31, 1.0), 'concrete_dark', at=(-1.99, 0, 0))                 # the joint
+    return b.done()
+
+
+def speed_bump():
+    b = Build('SpeedBump')
+    prof = [(-0.45, 0.0), (0.45, 0.0), (0.3, 0.035), (0.12, 0.055), (-0.12, 0.055), (-0.3, 0.035)]
+    for k in range(7):
+        x = -1.8 + 0.5 * k + 0.25
+        b.prism(prof, 0.49, 'paint_yellow' if k % 2 == 0 else 'rubber', axis='x', at=(x, 0, 0), bevel=0.006)
+    for x in (-1.85, 1.85):                                                     # end caps
+        b.prism([(y * 0.9, z * 0.9) for (y, z) in prof], 0.1, 'rubber', axis='x', at=(x, 0, 0))
+    return b.done()
+
+
+def fuel_pump():
+    b = Build('FuelPump')
+    b.box((4.2, 1.3, 0.18), 'concrete_new', at=(0, 0, 0), bevel=0.04)             # the island
+    b.box((1.1, 0.55, 0.12), 'paint_grey', at=(0, 0, 0.18))
+    b.box((1.0, 0.5, 1.75), 'plastic_white', at=(0, 0, 0.3), bevel=0.03)          # the dispenser
+    b.box((1.02, 0.52, 0.35), 'paint_red', at=(0, 0, 1.75), bevel=0.02)           # its head
+    for s in (-1, 1):
+        y = s * 0.26
+        b.box((0.5, 0.02, 0.32), 'glass_dark', at=(0, y, 1.3))                    # displays
+        b.box((0.62, 0.02, 0.12), 'paint_red', at=(0, y, 0.5))
+        for k, x in enumerate((-0.35, -0.12, 0.12, 0.35)):                        # nozzles in their holsters, hoses
+            b.box((0.08, 0.06, 0.16), ('paint_green', 'paint_yellow', 'paint_black', 'paint_blue')[k], at=(x, y + s * 0.03, 0.95))
+            b.tube([(x, y + s * 0.05, 1.0), (x, y + s * 0.18, 1.2), (x * 1.3, y + s * 0.2, 1.75)], 0.018, 'rubber', segs=6, bend=0.12)
+    for x in (-1.9, 1.9):                                                       # bollards at the island's ends
+        b.cyl(0.08, 0.08, 1.0, 'paint_yellow', at=(x, 0, 0.18), segs=12)
+        b.cyl(0.081, 0.081, 0.12, 'paint_black', at=(x, 0, 0.75), segs=12, caps=False)
+    return b.done()
+
+
+def price_sign():
+    b = Build('PriceSign')
+    b.box((0.8, 0.8, 0.4), 'concrete_new', at=(0, 0, 0))
+    b.box((2.2, 0.5, 6.6), 'plastic_white', at=(0, 0, 0.4), bevel=0.04)
+    b.box((2.24, 0.54, 1.4), 'paint_red', at=(0, 0, 5.6), bevel=0.03)
+    for k in range(3):                                                          # price panels, both faces
+        z = 1.2 + k * 1.3
+        for s in (-1, 1):
+            b.box((1.8, 0.03, 1.0), 'glass_dark', at=(0, s * 0.26, z))
+            b.box((0.5, 0.02, 0.85), ('paint_green', 'paint_yellow', 'paint_blue')[k], at=(-0.6, s * 0.275, z + 0.07))
+    return b.done()
+
+
+def kiosk():
+    b = Build('Kiosk')
+    W, D, H = 12.0, 8.0, 3.8
+    b.box((W, D, 0.25), 'concrete_new', at=(0, 0, 0))                             # slab
+    b.box((W, 0.25, H), 'plastic_white', at=(0, D / 2 - 0.12, 0.25))             # back wall
+    for x in (-W / 2 + 0.12, W / 2 - 0.12):                                     # side walls
+        b.box((0.25, D, H), 'plastic_white', at=(x, 0, 0.25))
+    b.box((W, 0.3, 0.9), 'plastic_white', at=(0, -D / 2 + 0.15, 0.25 + H - 0.9))  # over the glass
+    for k in range(6):                                                          # glass front, mullions
+        x = -W / 2 + 0.25 + k * (W - 0.5) / 6
+        b.box(((W - 0.5) / 6 - 0.08, 0.04, H - 0.9), 'glass_dark', at=(x + (W - 0.5) / 12, -D / 2 + 0.2, 0.25))
+        b.box((0.08, 0.1, H - 0.9), 'alu', at=(x, -D / 2 + 0.2, 0.25))
+    b.box((W, D, 0.3), 'paint_grey', at=(0, 0, 0.25 + H))                         # roof
+    b.box((W + 0.3, D + 0.3, 0.6), 'plastic_white', at=(0, 0, 0.25 + H + 0.1))    # parapet band
+    b.box((W + 0.32, 0.05, 0.25), 'paint_red', at=(0, -D / 2 - 0.15, H + 0.55))
+    b.box((W, 2.0, 0.18), 'paint_white', at=(0, -D / 2 - 1.0, 3.2))               # canopy over the front
+    for x in (-3.0, 2.5):
+        b.box((1.0, 0.7, 0.6), 'galv', at=(x, 1.0, H + 0.55))                    # AC units
+    b.box((1.4, 0.05, 2.3), 'alu', at=(-3.4, -D / 2 + 0.17, 0.25))              # the door's frame
+    return b.done()
+
+
+def deck_seg():
+    b = Build('DeckSeg')
+    L = 10.0
+    b.box((L, 16.0, 0.3), 'concrete_bridge', at=(0, 0, -0.3))                    # the slab (the road is the game's)
+    girder = [(-5.6, -0.3), (5.6, -0.3), (4.4, -1.65), (-4.4, -1.65)]
+    b.prism(girder, L, 'concrete_bridge', axis='x', at=(0, 0, 0))
+    for s in (-1, 1):
+        b.box((L, 0.04, 0.03), 'concrete_dark', at=(0, s * 7.3, -0.33))          # drip grooves
+        prof = [(y + s * 7.65, z) for (y, z) in f_shape(L)]
+        prof = [(s * 0.0 + y, z) for (y, z) in prof]
+        b.prism(prof, L, 'concrete_bridge', axis='x', at=(0, 0, 0))              # parapet
+        b.box((L, 0.06, 0.06), 'galv', at=(0, s * 7.65, 1.05))                   # rail
+        for k in range(5):
+            b.box((0.06, 0.06, 0.25), 'galv', at=(-L / 2 + 1 + k * 2, s * 7.65, 0.81))
+    return b.done()
+
+
+def pier():
+    b = Build('Pier')
+    b.lathe([(0.0, 0.0), (1.0, 0.0), (1.0, 4.6), (0.0, 4.6)], 'concrete_bridge', segs=24)    # column
+    b.box((1.2, 2.4, 4.6), 'concrete_bridge', at=(0, 0, 0))
+    cap = [(-6.5, 4.9), (6.5, 4.9), (6.5, 5.8), (-6.5, 5.8), ]
+    b.prism([(-6.5, 5.3), (-1.2, 4.6), (1.2, 4.6), (6.5, 5.3), (6.5, 5.8), (-6.5, 5.8)], 2.0, 'concrete_bridge', axis='x')
+    for y in (-3.6, 3.6):
+        b.box((0.6, 0.6, 0.12), 'rubber', at=(0, y, 5.8))
+    return b.done()
+
+
+def gantry():
+    b = Build('Gantry')
+    S = 19.5
+    for x in (0.0, S):
+        b.box((1.0, 1.0, 0.5), 'concrete_new', at=(x, 0, 0))
+        for (dx, dy) in ((-0.3, -0.3), (0.3, -0.3), (-0.3, 0.3), (0.3, 0.3)):   # a four-chord lattice post
+            b.cyl(0.07, 0.07, 8.3, 'galv', at=(x + dx, dy, 0.5), segs=10)
+        for k in range(9):
+            z = 0.9 + k * 0.85
+            b.tube([(x - 0.3, -0.3, z), (x + 0.3, -0.3, z + 0.42), (x - 0.3, -0.3, z + 0.84)], 0.03, 'galv', segs=6, bend=0.01)
+            b.tube([(x - 0.3, 0.3, z), (x + 0.3, 0.3, z + 0.42), (x - 0.3, 0.3, z + 0.84)], 0.03, 'galv', segs=6, bend=0.01)
+    for (y, z) in ((-0.5, 6.6), (0.5, 6.6), (-0.5, 8.2), (0.5, 8.2)):           # the box truss's chords
+        b.tube([(-0.5, y, z), (S + 0.5, y, z)], 0.09, 'galv', segs=10)
+    n = 16
+    for k in range(n):                                                          # its diagonals
+        x0, x1 = S * k / n, S * (k + 1) / n
+        for y in (-0.5, 0.5):
+            b.tube([(x0, y, 6.6), (x1, y, 8.2)], 0.035, 'galv', segs=6)
+        b.tube([(x0, -0.5, 6.6), (x0, 0.5, 6.6)], 0.03, 'galv', segs=6)
+        b.tube([(x0, -0.5, 8.2), (x0, 0.5, 8.2)], 0.03, 'galv', segs=6)
+    b.box((S, 0.8, 0.04), 'galv', at=(S / 2, 1.0, 6.55))                         # the catwalk behind
+    b.box((S, 0.04, 0.9), 'galv', at=(S / 2, 1.42, 6.6))
+    for x in (3.0, 9.75, 16.5):                                                 # the boards' frames (boards: the game)
+        b.box((0.12, 0.12, 2.9), 'galv', at=(x - 2.6, -0.65, 5.75))
+        b.box((0.12, 0.12, 2.9), 'galv', at=(x + 2.6, -0.65, 5.75))
+    return b.done()
+
+
+def canopy():
+    b = Build('Canopy')
+    W, D, H = 24.0, 14.0, 5.4
+    for x in (-7.0, 7.0):
+        for y in (-3.5, 3.5):
+            b.box((0.6, 0.6, H), 'plastic_white', at=(x, y, 0), bevel=0.05)
+            b.box((0.7, 0.7, 0.9), 'paint_red', at=(x, y, 0))
+    b.box((W, D, 0.4), 'paint_grey', at=(0, 0, H))
+    b.box((W, D, 0.04), 'plastic_white', at=(0, 0, H - 0.04))                    # the soffit
+    for x in (-9, -3, 3, 9):
+        for y in (-4.5, 0, 4.5):
+            b.box((1.6, 0.6, 0.03), 'emit_warm', at=(x, y, H - 0.06))           # light panels
+    for s in (-1, 1):                                                           # fascia, a red band in it
+        b.box((W + 0.2, 0.15, 1.2), 'plastic_white', at=(0, s * (D / 2 + 0.05), H - 0.2))
+        b.box((W + 0.22, 0.16, 0.3), 'paint_red', at=(0, s * (D / 2 + 0.05), H + 0.2))
+    for s in (-1, 1):
+        b.box((0.15, D + 0.2, 1.2), 'plastic_white', at=(s * (W / 2 + 0.05), 0, H - 0.2))
+        b.box((0.16, D + 0.22, 0.3), 'paint_red', at=(s * (W / 2 + 0.05), 0, H + 0.2))
+    return b.done()
+
+
+SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk]
+BIG = [deck_seg, pier, gantry, canopy]
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    for name, fns in (('Roads', SMALL), ('RoadsBig', BIG)):
+        for ob in list(bpy.data.objects):
+            bpy.data.objects.remove(ob)
+        obs = [fn() for fn in fns]
+        for ob in obs:
+            co = [v.co.z for v in ob.data.vertices]
+            if ob.name != 'DeckSeg':
+                assert min(co) > -0.006, (ob.name, 'below the ground', min(co))
+        out = os.path.abspath(os.path.join(OUT, 'roads.glb' if name == 'Roads' else 'roads_big.glb'))
+        report = K.bake_and_export(obs, out, size=SIZE, name=name, samples=24)
+        for n, r in report.items():
+            K.log(n, r)
+        if RENDERS:
+            os.makedirs(RENDERS, exist_ok=True)
+            sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24
+            sc.render.resolution_x, sc.render.resolution_y = 1800, 800
+            x = 0.0
+            for ob in obs:
+                w = max(ob.dimensions.x, 0.8)
+                ob.location.x = x + w / 2; x += w + 1.0
+            for ob in obs:
+                ob.location.x -= x / 2
+            w = bpy.data.worlds.new('W'); sc.world = w; w.use_nodes = True
+            w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.78, 0.82, 1)
+            sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.5
+            sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
+            cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
+            cam.location = (0, -x * 0.75, x * 0.18); cam.data.lens = 30
+            cam.rotation_euler = (Vector((0, 0, 1.5)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+            sc.render.filepath = os.path.join(RENDERS, name + '.jpg'); sc.render.image_settings.file_format = 'JPEG'
+            bpy.ops.render.render(write_still=True)
+            for o in (sun, cam):
+                bpy.data.objects.remove(o)
+
+
+main()
