@@ -309,6 +309,9 @@ const HW_HALF=17.9;                              // (the paved half width: lanes
 const PZ={rampW:a=>a<0?1.8+20.2*sstep(0.45,1,(a+280)/175):1.8+20.2*sstep(0.45,1,(300-a)/195),
   rampH:a=>a<0?3.5*sstep(0,0.25,(a+280)/175):3.5*sstep(0,0.25,(300-a)/195),
   store:{a:45,w:48,hx:11.5,w0:37.2,w1:55.6},lots:[[-108,60,12,64],[60,108,12,100]]};
+// (the raised walks round the store and the café terrace: their height; the groves of the lawn round the lot)
+const PZ_WALK=0.12,PZ_WALKS=[[32.4,34,37.3,57.2],[56,57.9,37.3,57.2],[32.4,57.9,55.6,57.2],[57.9,69.5,40,54.6]],
+  PZ_GROVES=[[-88,88],[-40,94],[10,86],[44,98],[-62,108]];
 function plazaSV(P,a,w){return {s:P.sp+P.dir*a,v:P.sd*(HW_HALF+w)};}
 function plazaPt(P,a,w){const q=plazaSV(P,a,w),R=hwPt(q.s,q.v);R.y=P.Y0;R.fx=P.dir*R.tx;R.fz=P.dir*R.tz;return R;}
 function plazaAt(s,v){for(const P of PLAZAS){const a=(s-P.sp)*P.dir;if(a<-345||a>345)continue;const w=P.sd*v-HW_HALF;if(w>-1.5&&w<150)return {P,a,w};}return null;}
@@ -690,6 +693,7 @@ function countryY(x,z,hint){
     if(!(L.s>HWBR.s0&&L.s<HWBR.s1)||(hint!==undefined&&hint>r-1.3))return r;}
   if(L){const Q=plazaAt(L.s,L.v);if(Q){const S=PZ.store;
     if(Math.abs(Q.a-S.a)<S.hx&&Q.w>S.w0&&Q.w<S.w1)return Q.P.Y0+0.15;     // (the store's floor and the walk before it)
+    for(const r of PZ_WALKS)if(Q.a>r[0]&&Q.a<r[1]&&Q.w>r[2]&&Q.w<r[3])return Q.P.Y0+PZ_WALK;   // (the raised walks, the terrace)
     if(plazaPaved(Q.a,Q.w))return Q.P.Y0;}}
   {const F=farmRoad(x,z);if(F&&F.d<3.8&&F.o===0)return F.r+0.08;}   // (a farm road's gravel)
   {const w=walkDeck(x,z,hint);if(w!==null)return w;}                 // (the footbridge, the docks)
@@ -4115,6 +4119,9 @@ function buildExtras(){
     const LIGHTS=[[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52],[-50,53.5]],nearL=(a,w,m)=>LIGHTS.some(q=>Math.hypot(q[0]-a,q[1]-w)<m);
     for(const P of PLAZAS){const at=(a,w)=>plazaPt(P,a,w),ang=(a,w,t)=>{const q=at(a,w);return Math.atan2(q.fz,q.fx)+t;},Y=P.Y0;
       isl(P,-100,100,12.6,17.4);isl(P,-16,26,47,63);isl(P,-104,-80,49,63);isl(P,PZ_ROW.a0-1,PZ_ROW.a0+PZ_ROW.st*PZ_ROW.n+1,PZ_ROW.pl[0],PZ_ROW.pl[1]);
+      // (a planted island in the aisle before the store, clear of the cars' ways)
+      isl(P,17,29,27,44);for(const [a,w] of [[23,31],[23,39.5]]){const q=at(a,w);put('Olive',q.x,q.z,r()*6.28,1.05+r()*0.15,0.35,Y+0.03);}
+      for(const [a,w] of [[19,28.5],[27,28.5],[19,35],[27,35],[19,42.5],[27,42.5],[23,35.3]]){const q=at(a+(r()-0.5),w);put(r()<0.5?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
       for(let a=PZ_ROW.a0+2,k=0;a<-37;a+=4,k++){if(nearL(a,53.5,2.6))continue;const q=at(a,53.5);
         if(k%3===1)put('Olive',q.x,q.z,r()*6.28,1.0+r()*0.2,0.35,Y+0.03);else put(k%2?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.7+r()*0.2,0.8,Y+0.03);}
       for(let a=-96,k=0;a<=96;a+=6,k++){if(nearL(a,15,2.6))continue;const q=at(a,15);
@@ -4146,6 +4153,10 @@ function buildExtras(){
     const lm=fieldTileMat(4,0.95);lm.polygonOffset=true;lm.polygonOffsetFactor=-2;lm.polygonOffsetUnits=-2;
     for(let k=0;k<LW.u.length;k++)LW.u[k]*=6;meshOf(LW,lm);
     const bm=texMat('curb',0.75);bm.polygonOffset=true;bm.polygonOffsetFactor=-3;bm.polygonOffsetUnits=-3;meshOf(BD,bm);}
+  // (5b) Central station: a row of trees behind its platform, shrubs between them
+  for(let s=14,k=0;s<=RAIL.ST[0].s1;s+=11,k++){const q=alPt(RAIL,s,17+(r()-0.5)*2);if(hardAt(q.x,q.z,2)||!xFree(q.x,q.z,1.5))continue;
+    tree(q.x,q.z,k%3===1?'Cypress':k%3===2?'Olive':'Eucalyptus',0.85+r()*0.25);
+    const b=alPt(RAIL,s+5.5,13.5);if(!hardAt(b.x,b.z,1)&&xFree(b.x,b.z,1))put(k%2?'Oleander':'Shrub',b.x,b.z,r()*6.28,0.8+r()*0.3,0.9);}
   // (6) billboards along the highways (facing the traffic coming up to them, turned a little toward the road)
   {const BB=[];
     const board=(x,z,fx,fz,cell,o)=>{if(!xClear(x,z,7,o))return false;const L=Math.hypot(fx,fz);fx/=L;fz/=L;
@@ -4284,9 +4295,6 @@ function boardInto(G,Bk,M,lx,ly,lz,w,h,k){
 // 'services' signs before them; the cars' ways in to each pump and out again
 const PZ_CAN=[-62,-36],PZ_LANES=[-7,0,7],PZ_CW=34;
 // (the lot past the pumps: two rows of stalls nose to nose across a planted strip, chargers at its end)
-// (the raised walks round the store and the café terrace: their height; the groves of the lawn round the lot)
-const PZ_WALK=0.12,PZ_WALKS=[[32.4,34,37.3,57.2],[56,57.9,37.3,57.2],[32.4,57.9,55.6,57.2],[57.9,69.5,40,54.6]],
-  PZ_GROVES=[[-88,88],[-40,94],[10,86],[44,98],[-62,108]];
 const PZ_ROW={a0:-75,n:19,st:2.75,r1:[46,51.5],r2:[55.5,61],pl:[51.8,55.2],ev:[-34.25,-28.75,-23.25]};
 // a point at local (lx, lz) of a frame at the plaza's (a, w): its x along the traffic's way (u = -1: turned round), z to its right
 function pzLocal(P,a,w,u,lx,lz){const Q=plazaPt(P,a,w),fx=u*Q.fx,fz=u*Q.fz;return {x:Q.x+fx*lx-fz*lz,z:Q.z+fz*lx+fx*lz};}
