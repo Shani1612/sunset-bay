@@ -708,11 +708,32 @@ walk on the beach. These are the faults I found and fixed, and the models I rebu
   strip with olives and shrubs. About half the stalls hold parked cars. There are three chargers at the strip's end
   and a lamp over it.
 
+**The railway, rebuilt** (`blender/make_rail.py`, `buildRailway` and `railLineside` in the game):
+- **Track.** Concrete sleepers with rail pads, cast shoulders and clips, in 6.5 m `TrackSeg` pieces that follow the
+  grade (about 1,100 of them, drawn instanced and culled beyond 450 m). The rails have a flat-bottomed profile: a
+  bright running head, the web and foot in rust.
+- **Ballast.** Coloured across the line: grey at the shoulders, darker and rust-brown under each track. A gravel
+  cess walk runs each side, with concrete cable-trough covers on one side.
+- **Lineside.** A post-and-wire fence at 12 m each side, telegraph poles every 50 m with four sagging wires,
+  kilometre posts and relay cabinets by the signals and crossings. They stop at the bridges, the stations, the
+  level crossings and the tunnel.
+- **Stations.** Canopies along most of each platform, lamps on the open ends, a railing along the platform's back.
+  The track crew's shed stands across the line from Central's platform.
+
+**The filling stations' surroundings:**
+- **The yard.** A drive-through car wash (`CarWash`), three vacuum posts and an air and water post.
+- **The store.** A raised walk round its sides and back, a propane-cylinder cage on its side, a café terrace with
+  four tables under teal parasols, flower beds and a bike rack, and a painted crossing from the pumps to its door.
+- **The way in.** Three flagpoles and flower beds by the price pylon.
+- **The slip roads.** Two staggered rows of trees on the outer side, shrubs between them and the highway.
+- **The lawn.** Five groves of olives and eucalyptus round picnic tables, and a row of trees along the back.
+
 **Changes from the plan:**
 - **Grass.** It stays procedural: blades built in the game, not a baked Blender atlas. The game's blades already
   taper and vary, and they cost nothing to load.
 - **Train lamps and numbers.** The head and tail lamps are not emissive, and the cars have no numbers.
-- **Plazas.** No car wash bay or air and water post. The paving was not reduced; the lot is filled instead.
+- **Plazas.** The paving was not reduced; the lot is filled instead.
+- **Railway.** No siding at the crew's shed, and no dog run on the plazas' lawn.
 
 ## The city's cars (`city/assets/cars.glb`)
 
