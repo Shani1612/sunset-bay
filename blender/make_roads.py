@@ -19,6 +19,8 @@ Each is modelled along x (a run of them is laid along a road by turning x to the
   PriceSign  a filling station's price pylon, 7 m: a white post with the brand's teal top, three panels of LED digits
   Kiosk      the station's shop, 12 x 8 m: a glass front with a door, a canopy on posts, timber sides, an ice chest
   EVCharger  a car charger, 1.6 x 0.9 m: a post with screens both sides, plugs and cables, two bollards
+  AirPost, VacuumPost, PropaneCage, BikeRack, CafeSet, FlagPoles, FlowerBed   the filling station's yard
+  CarWash    (roads_big) a drive-through car wash, 14 x 7 m, open along x, its brushes inside
   ---- roads_big.glb
   DeckSeg    10 m of the overpass deck, its top (the road) at z = 0, 16 m wide (y -8..8): the slab, a box girder
              under it with sloping webs, an F-shape parapet and a steel rail along each edge, drip grooves
@@ -51,6 +53,13 @@ K.SPEC.update({
     'brand_teal': ('#0f7d74', 0.4, 0.0, 'paint'), 'brand_lime': ('#a3c93a', 0.4, 0.0, 'paint'),
     'digit_led': ('#ffd25a', 0.3, 0.0, 'plain'), 'wood_clad': ('#8a6142', 0.75, 0.0, 'wood'),
     'glass_shop': ('#5b7480', 0.08, 0.0, 'plain'), 'soffit_white': ('#f2f1ec', 0.6, 0.0, 'plain'),
+    'brush_blue': ('#2f6fc0', 0.8, 0.0, 'plastic'), 'brush_red': ('#c8402c', 0.8, 0.0, 'plastic'),
+    'tile_floor': ('#8f948f', 0.7, 0.0, 'concrete'), 'gas_blue': ('#3f74b5', 0.4, 0.2, 'paint'),
+    'mesh_cage': ('#9da3a7', 0.45, 0.8, 'galv'), 'canvas_teal': ('#16857b', 0.85, 0.0, 'canvas'),
+    'canvas_cream': ('#efe6cf', 0.85, 0.0, 'canvas'), 'flower_red': ('#c8323a', 0.7, 0.0, 'leaf'),
+    'flower_yel': ('#e8bf2a', 0.7, 0.0, 'leaf'), 'flower_pur': ('#8a4bb0', 0.7, 0.0, 'leaf'),
+    'flag_white': ('#f2f2ee', 0.8, 0.0, 'canvas'), 'flag_teal': ('#0f7d74', 0.8, 0.0, 'canvas'),
+    'flag_lime': ('#a3c93a', 0.8, 0.0, 'canvas'),
 })
 
 SEG = {0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg'}
@@ -253,6 +262,150 @@ def ev_charger():
     return b.done()
 
 
+def car_wash():
+    """A drive-through car wash, 14 x 7 m, open at both ends (along x): a steel frame clad in teal and white panels,
+    the gantry's two big brushes (one blue, one red) inside, a tiled floor with a drain, the brand's band, a pay
+    terminal at the way in."""
+    b = Build('CarWash')
+    L, W, H = 14.0, 7.0, 4.6
+    b.box((L, W, 0.1), 'tile_floor', at=(0, 0, 0))
+    b.box((L - 1.0, 0.3, 0.02), 'iron', at=(0, 0, 0.1))                           # the drain's grating
+    for sy in (-1, 1):
+        b.box((L, 0.2, H), 'plaster_white', at=(0, sy * (W / 2 - 0.1), 0.1))
+        b.box((L + 0.1, 0.22, 0.6), 'brand_teal', at=(0, sy * (W / 2 - 0.1), H - 0.6))
+        b.box((L + 0.12, 0.23, 0.1), 'brand_lime', at=(0, sy * (W / 2 - 0.1), H - 0.75))
+        for k in range(4):                                                         # windows high up
+            b.box((1.8, 0.05, 0.6), 'glass_shop', at=(-4.5 + k * 3.0, sy * (W / 2 + 0.01), 2.6))
+        for x in (-1, 1):
+            b.box((0.3, 0.3, H), 'brand_teal', at=(x * (L / 2 - 0.15), sy * (W / 2 - 0.15), 0.1))
+    b.box((L + 0.4, W + 0.4, 0.35), 'plaster_white', at=(0, 0, H + 0.1))          # the roof
+    b.box((L + 0.42, W + 0.42, 0.08), 'brand_teal', at=(0, 0, H + 0.4))
+    b.box((0.4, W - 0.6, 0.4), 'galv', at=(1.0, 0, 3.4))                          # the gantry and its brushes
+    for sy in (-1, 1):
+        b.box((0.3, 0.3, 3.3), 'galv', at=(1.0, sy * (W / 2 - 0.6), 0.1))
+        b.cyl(0.55, 0.55, 2.4, 'brush_blue' if sy < 0 else 'brush_red', at=(1.0, sy * 1.7, 0.6), segs=16)
+    b.cyl(0.5, 0.5, W - 2.2, 'brush_blue', at=(1.0, 0, 2.8), rot=RX(90), segs=16)
+    b.box((0.5, 0.4, 1.4), 'plastic_white', at=(-L / 2 - 1.4, -W / 2 + 0.6, 0.0), bevel=0.03)   # the pay terminal
+    b.box((0.4, 0.05, 0.3), 'glass_dark', at=(-L / 2 - 1.4, -W / 2 + 0.38, 1.0))
+    b.box((0.52, 0.42, 0.2), 'brand_teal', at=(-L / 2 - 1.4, -W / 2 + 0.6, 1.4))
+    return b.done()
+
+
+def air_post():
+    """The air and water post: a teal pillar with a gauge, two hoses on reels, a small concrete island."""
+    b = Build('AirPost')
+    b.box((1.4, 0.8, 0.15), 'concrete_new', at=(0, 0, 0), bevel=0.03)
+    b.box((0.45, 0.35, 1.5), 'brand_teal', at=(0, 0, 0.15), bevel=0.03)
+    b.box((0.47, 0.37, 0.08), 'brand_lime', at=(0, 0, 1.3))
+    for sx in (-1, 1):
+        b.cyl(0.13, 0.13, 0.06, 'paint_black', at=(sx * 0.255, 0, 1.0), rot=RY(90), segs=14)    # the reels
+        b.tube([(sx * 0.28, 0, 0.9), (sx * 0.45, -0.1, 0.5), (sx * 0.35, -0.25, 0.3)], 0.015, 'rubber', segs=5, bend=0.12)
+    b.cyl(0.07, 0.07, 0.02, 'plastic_white', at=(0, -0.18, 1.1), rot=RX(90), segs=14)              # the gauge
+    for x in (-0.6, 0.6):
+        b.cyl(0.07, 0.07, 0.8, 'paint_yellow', at=(x, 0, 0.15), segs=10)
+    return b.done()
+
+
+def vacuum_post():
+    """A coin vacuum post: a round drum on a pillar, its hose hanging from a boom."""
+    b = Build('VacuumPost')
+    b.box((0.9, 0.9, 0.12), 'concrete_new', at=(0, 0, 0))
+    b.cyl(0.32, 0.32, 0.9, 'brand_teal', at=(0, 0, 0.12), segs=18)
+    b.cyl(0.33, 0.33, 0.08, 'brand_lime', at=(0, 0, 0.95), segs=18)
+    b.cyl(0.07, 0.07, 1.6, 'galv', at=(0, 0, 1.03), segs=10)
+    b.box((1.2, 0.08, 0.08), 'galv', at=(0.5, 0, 2.55))
+    b.tube([(1.05, 0, 2.5), (1.15, 0, 1.6), (0.6, 0, 1.2), (0.35, -0.1, 1.05)], 0.035, 'rubber', segs=6, bend=0.15)
+    b.box((0.2, 0.02, 0.3), 'glass_dark', at=(0, -0.33, 0.55))
+    return b.done()
+
+
+def propane_cage():
+    """The gas-cylinder cage beside a shop: a galvanised mesh cage, its door, twelve blue cylinders in two rows."""
+    b = Build('PropaneCage')
+    b.box((2.2, 0.9, 0.08), 'concrete_new', at=(0, 0, 0))
+    for k in range(6):
+        for j in range(2):
+            b.cyl(0.15, 0.15, 0.55, 'gas_blue', at=(-0.85 + k * 0.34, -0.18 + j * 0.36, 0.08), segs=12)
+            b.cyl(0.05, 0.05, 0.08, 'galv', at=(-0.85 + k * 0.34, -0.18 + j * 0.36, 0.63), segs=8)
+    for x in (-1.05, 1.05):
+        for y in (-0.42, 0.42):
+            b.box((0.04, 0.04, 1.4), 'galv', at=(x, y, 0.08))
+    b.box((2.14, 0.84, 0.03), 'galv', at=(0, 0, 1.48))
+    for y in (-0.43, 0.43):
+        for z in (0.12, 0.75, 1.42):
+            b.box((2.1, 0.03, 0.03), 'galv', at=(0, y, z))
+        for k in range(13):
+            b.box((0.018, 0.018, 1.32), 'mesh_cage', at=(-0.96 + k * 0.16, y, 0.12))
+    for x in (-1.06, 1.06):
+        for z in (0.12, 0.75, 1.42):
+            b.box((0.03, 0.84, 0.03), 'galv', at=(x, 0, z))
+        for k in range(5):
+            b.box((0.018, 0.018, 1.32), 'mesh_cage', at=(x, -0.32 + k * 0.16, 0.12))
+    b.box((0.7, 0.02, 0.25), 'gas_blue', at=(0, -0.45, 1.15))
+    return b.done()
+
+
+def bike_rack():
+    """A row of five steel hoops for bicycles."""
+    b = Build('BikeRack')
+    for k in range(5):
+        x = -1.6 + k * 0.8
+        b.tube([(x, -0.3, 0), (x, -0.3, 0.6), (x, -0.2, 0.75), (x, 0.2, 0.75), (x, 0.3, 0.6), (x, 0.3, 0)], 0.025, 'galv', segs=6, bend=0.08)
+    return b.done()
+
+
+def cafe_set():
+    """A café table on the terrace: a round table, four chairs, a parasol in the brand's teal."""
+    b = Build('CafeSet')
+    b.cyl(0.35, 0.35, 0.03, 'wood_clad', at=(0, 0, 0.72), segs=18)
+    b.cyl(0.03, 0.03, 0.72, 'iron', at=(0, 0, 0), segs=8)
+    b.cyl(0.25, 0.25, 0.02, 'iron', at=(0, 0, 0), segs=12)
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        x, y = math.cos(a) * 0.62, math.sin(a) * 0.62
+        b.box((0.42, 0.42, 0.03), 'wood_clad', at=(x, y, 0.44), rot=RZ(math.degrees(a)))
+        for dx in (-0.18, 0.18):
+            for dy in (-0.18, 0.18):
+                b.box((0.025, 0.025, 0.44), 'iron', at=(x + dx, y + dy, 0))
+        bx, by = math.cos(a) * 0.82, math.sin(a) * 0.82
+        b.box((0.42, 0.03, 0.4), 'wood_clad', at=(bx, by, 0.5), rot=RZ(math.degrees(a) + 90))
+    b.cyl(0.025, 0.025, 2.4, 'alu', at=(0, 0, 0.75), segs=8)
+    b.cyl(1.4, 0.05, 0.45, 'canvas_teal', at=(0, 0, 2.6), segs=8)
+    b.cyl(1.42, 1.42, 0.08, 'canvas_teal', at=(0, 0, 2.55), segs=8, caps=False)
+    return b.done()
+
+
+def flag_poles():
+    """Three flagpoles in a row, 9 m, each with a plain flag (white, teal, lime: the brand's, no emblem)."""
+    b = Build('FlagPoles')
+    b.box((5.0, 1.0, 0.2), 'concrete_new', at=(0, 0, 0), bevel=0.03)
+    for k, key in enumerate(('flag_white', 'flag_teal', 'flag_lime')):
+        x = -1.8 + k * 1.8
+        b.cyl(0.06, 0.04, 9.0, 'alu', at=(x, 0, 0.2), segs=10)
+        b.ball(0.07, 'alu', at=(x, 0, 9.25))
+        pts = [(x + 0.04, 0, 8.9), (x + 0.45, 0.1, 8.9), (x + 0.9, -0.04, 8.9), (x + 1.35, 0.08, 8.9)]
+        for j in range(len(pts) - 1):
+            (x0, y0, z0), (x1, y1, z1) = pts[j], pts[j + 1]
+            b.prism([(0, 0), (x1 - x0, 0), (x1 - x0, -1.1), (0, -1.1)], 0.02, key, axis='y', at=(x0, (y0 + y1) / 2, z0))
+    return b.done()
+
+
+def flower_bed():
+    """A raised flower bed, 4 x 1.5 m: a timber-faced kerb, earth, three bands of flowers and low shrubs."""
+    b = Build('FlowerBed')
+    b.box((4.0, 1.5, 0.45), 'wood_clad', at=(0, 0, 0))
+    b.box((3.8, 1.3, 0.05), 'soil', at=(0, 0, 0.42))
+    import random
+    R = random.Random(7)
+    for k in range(34):
+        x, y = R.uniform(-1.75, 1.75), R.uniform(-0.55, 0.55)
+        key = ('flower_red', 'flower_yel', 'flower_pur')[int((x + 2) / 1.34) % 3]
+        b.ball(R.uniform(0.09, 0.15), key, at=(x, y, 0.55), scale=(1, 1, 0.7), sub=1)
+    for x in (-1.6, 0, 1.6):
+        b.ball(0.3, 'leaf', at=(x, 0.3, 0.68), scale=(1, 1, 0.8), sub=2, noise=0.05, seed=int(x * 10) + 20)
+    return b.done()
+
+
 def deck_seg():
     b = Build('DeckSeg')
     L = 10.0
@@ -402,8 +555,9 @@ def gas_mart():
     return b.done()
 
 
-SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk, ev_charger]
-BIG = [deck_seg, pier, gantry, canopy, gas_mart]
+SMALL = [barrier, guard_rail, noise_wall, hw_light, wall_seg, speed_bump, fuel_pump, price_sign, kiosk, ev_charger, air_post,
+         vacuum_post, propane_cage, bike_rack, cafe_set, flag_poles, flower_bed]
+BIG = [deck_seg, pier, gantry, canopy, gas_mart, car_wash]
 
 
 def main():

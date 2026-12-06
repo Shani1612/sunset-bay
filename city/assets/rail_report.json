@@ -27,7 +27,7 @@
   "texel": 0.6
  },
  "Platform": {
-  "triangles": 72,
+  "triangles": 216,
   "size": [
    6.03,
    20.0,
@@ -117,7 +117,75 @@
    6.1
   ]
  },
+ "TrackSeg": {
+  "triangles": 1320,
+  "size": [
+   2.6,
+   6.15,
+   0.28
+  ]
+ },
+ "LineFence": {
+  "triangles": 504,
+  "size": [
+   0.11,
+   10.0,
+   1.65
+  ],
+  "texel": 0.6
+ },
+ "KmPost": {
+  "triangles": 144,
+  "size": [
+   0.2,
+   0.3,
+   1.35
+  ]
+ },
+ "RelayBox": {
+  "triangles": 312,
+  "size": [
+   1.4,
+   1.05,
+   1.86
+  ]
+ },
+ "TelePole": {
+  "triangles": 288,
+  "size": [
+   1.7,
+   0.26,
+   8.0
+  ]
+ },
+ "PlatLamp": {
+  "triangles": 312,
+  "size": [
+   1.05,
+   0.6,
+   4.785
+  ]
+ },
+ "PlatFence": {
+  "triangles": 1104,
+  "size": [
+   0.06,
+   20.06,
+   1.15
+  ],
+  "texel": 0.6
+ },
+ "MaintShed": {
+  "triangles": 302,
+  "size": [
+   22.8,
+   11.0,
+   6.8
+  ],
+  "texel": 0.6
+ },
  "_extras": {
+  "TSEG": 6.5,
   "SPAN": 64.0,
   "TX": 5.9,
   "TOP": 7.7,

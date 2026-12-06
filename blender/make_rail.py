@@ -52,7 +52,15 @@ K.SPEC.update({
     'lens_green': ('#2fb34a', 0.15, 0.0, 'plain'), 'lens_amber': ('#e09a1c', 0.15, 0.0, 'plain'),
     'tactile': ('#d9b91e', 0.7, 0.0, 'plastic'), 'coping': ('#e8e5de', 0.6, 0.0, 'concrete'),
     'clock_face': ('#f3f1ea', 0.4, 0.0, 'plain'),
+    'sleeper': ('#9a958b', 0.9, 0.0, 'concrete'), 'pad': ('#1a1b1c', 0.85, 0.0, 'plain'),
+    'clip': ('#3a3d40', 0.5, 0.5, 'cast'), 'plat_pave': ('#b3ada2', 0.85, 0.0, 'concrete'),
+    'joint': ('#6f6a62', 0.9, 0.0, 'plain'), 'post_conc': ('#a29e95', 0.9, 0.0, 'concrete'),
+    'wire': ('#5d6266', 0.45, 0.8, 'galv'), 'pole_wood': ('#6b5038', 0.85, 0.0, 'wood'),
+    'insul': ('#e8e4da', 0.25, 0.0, 'plain'), 'cab_grey': ('#8e9497', 0.55, 0.1, 'paint'),
+    'shed_clad': ('#7f8a8e', 0.5, 0.3, 'galv'), 'door_roll': ('#c4c6c4', 0.5, 0.3, 'galv'),
+    'lamp_glass': ('#f4f0de', 0.2, 0.0, 'plain'), 'sign_blue': ('#173a63', 0.4, 0.0, 'paint'),
 })
+TSEG = 6.5                                # a track segment's length (10 sleepers at 0.65 m)
 
 
 def beam(b, p0, p1, r, key):
@@ -141,7 +149,11 @@ def platform():
     b.box((0.5, 20.0, 0.08), 'coping', at=(PF0 + 0.22, 0, PFH))                   # the coping, over the edge
     b.box((0.12, 20.0, 0.012), 'paint_yellow', at=(PF0 + 0.95, 0, PFH))           # the line not to cross
     b.box((0.6, 20.0, 0.015), 'tactile', at=(PF0 + 1.35, 0, PFH))                 # the tactile strip
-    b.box((w - 1.8, 20.0, 0.02), 'terrazzo', at=(PF0 + 1.65 + (w - 1.8) / 2, 0, PFH - 0.01))
+    b.box((w - 1.8, 20.0, 0.02), 'plat_pave', at=(PF0 + 1.65 + (w - 1.8) / 2, 0, PFH - 0.01))
+    for k in range(10):                                                            # the paving's joints
+        b.box((w - 1.8, 0.03, 0.004), 'joint', at=(PF0 + 1.65 + (w - 1.8) / 2, -10 + 1.0 + k * 2.0, PFH + 0.01))
+    for x in (PF0 + 3.2, PF0 + 4.6):
+        b.box((0.03, 20.0, 0.004), 'joint', at=(x, 0, PFH + 0.01))
     b.box((0.25, 20.0, 0.55), 'concrete_dark', at=(PF0 + 0.12, 0, -0.85))        # the edge wall's shadow recess
     return b.done()
 
@@ -371,8 +383,119 @@ def signal():
     return b.done()
 
 
+def track_seg():
+    """6.5 m of one track: ten prestressed concrete sleepers (tapered), their rail pads, cast shoulders and spring
+    clips (the rails are the game's), the origin on the track's centre at the rails' top."""
+    b = Build('TrackSeg')
+    for k in range(10):
+        y = -TSEG / 2 + 0.325 + k * 0.65
+        b.prism([(-0.15, -0.405), (0.15, -0.405), (0.11, -0.185), (-0.11, -0.185)], 2.6, 'sleeper', axis='x', at=(0, y, 0))
+        for sx in (-1, 1):
+            x = sx * 0.7525
+            b.box((0.16, 0.19, 0.012), 'pad', at=(x, y, -0.185))
+            for o in (-1, 1):
+                b.box((0.05, 0.11, 0.06), 'clip', at=(x + o * 0.095, y, -0.185))
+                b.box((0.07, 0.018, 0.018), 'clip', at=(x + o * 0.095, y, -0.145))
+    return b.done()
+
+
+def line_fence():
+    """10 m of the lineside fence: concrete posts every 2.5 m, five tensioned wires, a strand of barbed wire on top."""
+    b = Build('LineFence')
+    for k in range(4):
+        y = -5 + 1.25 + k * 2.5
+        b.box((0.11, 0.11, 1.65), 'post_conc', at=(0, y, 0), bevel=0.015)
+    for z in (0.25, 0.55, 0.85, 1.15, 1.45):
+        b.box((0.012, 10.0, 0.012), 'wire', at=(0, 0, z))
+    b.box((0.016, 10.0, 0.016), 'iron', at=(0, 0, 1.6))
+    return b.done()
+
+
+def km_post():
+    """A kilometre post: a white concrete post with a black plate on both faces (the number is the game's)."""
+    b = Build('KmPost')
+    b.box((0.16, 0.16, 1.3), 'post_conc', at=(0, 0, 0), bevel=0.02)
+    for sx in (-1, 1):
+        b.box((0.012, 0.3, 0.22), 'black_matt', at=(sx * 0.085, 0, 0.95))
+    b.box((0.2, 0.2, 0.05), 'concrete_dark', at=(0, 0, 1.3))
+    return b.done()
+
+
+def relay_box():
+    """A relay cabinet on its concrete plinth beside the track: two doors, louvres, a cable duct into the ground."""
+    b = Build('RelayBox')
+    b.box((1.4, 0.8, 0.25), 'concrete', at=(0, 0, 0))
+    b.box((1.2, 0.65, 1.55), 'cab_grey', at=(0, 0, 0.25), bevel=0.02)
+    b.box((1.28, 0.72, 0.06), 'cab_grey', at=(0, 0, 1.8))
+    for x in (-0.3, 0.3):
+        b.box((0.56, 0.012, 1.4), 'galv', at=(x, -0.33, 0.32))
+        b.box((0.03, 0.03, 0.12), 'iron', at=(x + (0.22 if x < 0 else -0.22), -0.345, 1.0))
+        for k in range(5):
+            b.box((0.4, 0.016, 0.025), 'iron', at=(x, -0.34, 1.3 + k * 0.05))
+    b.box((0.35, 0.3, 0.3), 'concrete_dark', at=(0.0, 0.5, 0.0))
+    return b.done()
+
+
+def tele_pole():
+    """A lineside pole: a tarred timber pole, 8 m, with a crossarm and four glass insulators."""
+    b = Build('TelePole')
+    b.cyl(0.13, 0.1, 8.0, 'pole_wood', at=(0, 0, 0), segs=10)
+    b.box((1.7, 0.1, 0.1), 'pole_wood', at=(0, 0, 7.25))
+    for x in (-0.75, -0.3, 0.3, 0.75):
+        b.cyl(0.018, 0.018, 0.12, 'iron', at=(x, 0, 7.35), segs=6)
+        b.cyl(0.045, 0.035, 0.1, 'insul', at=(x, 0, 7.45), segs=10)
+    b.tube([(0, 0, 6.9), (-0.45, 0, 7.25)], 0.02, 'iron', segs=5, bend=0.0)
+    return b.done()
+
+
+def plat_lamp():
+    """A platform lamp: a slim post, a curved arm, a lantern; a small blue board halfway up."""
+    b = Build('PlatLamp')
+    b.box((0.3, 0.3, 0.06), 'iron', at=(0, 0, 0))
+    b.cyl(0.06, 0.05, 4.4, 'paint_grey', at=(0, 0, 0.06), segs=12)
+    b.tube([(0, 0, 4.4), (0, 0, 4.6), (0.15, 0, 4.75), (0.55, 0, 4.75)], 0.035, 'paint_grey', segs=8, bend=0.1)
+    b.box((0.5, 0.24, 0.12), 'paint_grey', at=(0.65, 0, 4.66))
+    b.box((0.44, 0.2, 0.03), 'emit_warm', at=(0.65, 0, 4.63))
+    b.box((0.04, 0.6, 0.35), 'sign_blue', at=(0.06, 0, 2.6))
+    return b.done()
+
+
+def plat_fence():
+    """20 m of railing along a platform's back: posts every 2.5 m, a top rail, a mid rail and vertical bars."""
+    b = Build('PlatFence')
+    for k in range(9):
+        b.box((0.06, 0.06, 1.15), 'paint_grey', at=(0, -10 + k * 2.5, 0))
+    for z in (0.1, 0.55, 1.1):
+        b.box((0.05, 20.0, 0.05), 'paint_grey', at=(0, 0, z))
+    for k in range(80):
+        b.box((0.02, 0.02, 1.0), 'paint_grey', at=(0, -10 + 0.125 + k * 0.25, 0.12))
+    return b.done()
+
+
+def maint_shed():
+    """The track crew's shed at Central: 18 x 10 m, corrugated walls, two roller doors toward the track (-y), an
+    office at one end with windows and a door, a roof with a ridge, a skip and a stack of spare sleepers."""
+    b = Build('MaintShed')
+    W, D, H = 18.0, 10.0, 5.2
+    b.box((W + 1, D + 1, 0.2), 'concrete', at=(0, 0, 0))
+    b.box((W, D, H), 'shed_clad', at=(0, 0, 0.2))
+    b.prism([(-D / 2 - 0.3, H + 0.2), (D / 2 + 0.3, H + 0.2), (0, H + 1.6)], W + 0.6, 'paint_grey', axis='x')
+    for x in (-4.5, 1.5):
+        b.box((4.0, 0.06, 4.0), 'door_roll', at=(x, -D / 2 - 0.02, 0.2))
+        b.box((4.3, 0.12, 0.3), 'paint_grey', at=(x, -D / 2 - 0.05, 4.2))
+    b.box((4.8, 0.08, 4.4), 'paint_white', at=(6.5, -D / 2 - 0.03, 0.2))            # the office's front
+    for x in (5.3, 7.7):
+        b.box((1.2, 0.05, 1.0), 'glass_hall', at=(x, -D / 2 - 0.08, 1.6))
+    b.box((0.95, 0.05, 2.1), 'paint_blue', at=(6.5, -D / 2 - 0.08, 0.2))
+    b.box((3.6, 1.8, 1.2), 'paint_yellow', at=(-W / 2 - 2.5, -2.0, 0.0), bevel=0.03)   # a skip
+    for k in range(6):                                                              # spare sleepers
+        b.box((2.6, 0.26, 0.2), 'sleeper', at=(-W / 2 - 2.5, 2.0 + (k % 3) * 0.3, (k // 3) * 0.2))
+    return b.done()
+
+
 ALL = [truss_span, pier, abutment, platform, canopy, head_house, airport_stop, tunnel_portal, lc_post, lc_lamp,
-       gate_base, gate_arm, buffer_stop, signal]
+       gate_base, gate_arm, buffer_stop, signal, track_seg, line_fence, km_post, relay_box, tele_pole, plat_lamp,
+       plat_fence, maint_shed]
 
 
 def main():
@@ -397,10 +520,10 @@ def main():
             raise AssertionError(('the bore too tight', tuple(c)))
     out = os.path.abspath(os.path.join(OUT, 'rail.glb'))
     for ob in obs:                                       # (the big things get no more of the atlas than they need)
-        if ob.name in ('TrussSpan', 'HeadHouse', 'TunnelPortal', 'Pier', 'Abutment', 'AirportStop'):
+        if ob.name in ('TrussSpan', 'HeadHouse', 'TunnelPortal', 'Pier', 'Abutment', 'AirportStop', 'MaintShed', 'LineFence', 'PlatFence'):
             ob['texel'] = 0.6
     report = K.bake_and_export(obs, out, size=SIZE, name='Rail', samples=32,
-                               extras=dict(SPAN=SPAN, TX=TX, TOP=TOP, PF0=PF0, PF1=PF1, PFH=PFH, SIGN=SIGN, ASIGN=ASIGN, GATE_PIVOT=GATE_PIVOT))
+                               extras=dict(TSEG=TSEG, SPAN=SPAN, TX=TX, TOP=TOP, PF0=PF0, PF1=PF1, PFH=PFH, SIGN=SIGN, ASIGN=ASIGN, GATE_PIVOT=GATE_PIVOT))
     for n, r in report.items():
         K.log(n, r)
     if RENDERS:
@@ -417,13 +540,17 @@ def main():
                  ('Rail1', ['HeadHouse'], (-40, -55, 15), (0, 0, 6), 32),
                  ('Rail2', ['TunnelPortal'], (-14, 28, 9), (0, 0, 5), 32),
                  ('Rail3', ['Platform', 'Canopy', 'AirportStop'], (-12, -40, 12), (10, 0, 2), 32),
-                 ('Rail4', ['LCPost', 'LCLamp', 'GateBase', 'GateArm', 'BufferStop', 'Signal'], (6, -12, 4), (3, 0, 1.6), 35)]
+                 ('Rail4', ['LCPost', 'LCLamp', 'GateBase', 'GateArm', 'BufferStop', 'Signal'], (6, -12, 4), (3, 0, 1.6), 35),
+                 ('Rail5', ['TrackSeg'], (3.5, -5.5, 2.2), (0, 0, -0.3), 40),
+                 ('Rail6', ['MaintShed', 'RelayBox', 'TelePole', 'KmPost', 'LineFence', 'PlatLamp', 'PlatFence'], (-26, -40, 12), (0, 0, 3), 40)]
         pos = {'LCPost': (0, 0, 0), 'LCLamp': (0, 0, 0), 'GateBase': (1.2, 0, 0), 'GateArm': (1.2, 0, 1.05),
                'BufferStop': (6, 2, 0), 'Signal': (9, 0, 0)}
+        pos6 = {'RelayBox': (12, -9, 0), 'TelePole': (15, -9, 0), 'KmPost': (17, -10, 0), 'LineFence': (-15, -10, 0),
+                'PlatLamp': (19, -8, 0), 'PlatFence': (-22, -14, 0)}
         for name, show, cl, tg, lens in shots:
             for o in obs:
                 o.hide_render = o.name not in show
-                o.location = pos.get(o.name, (0, 0, 0)) if name == 'Rail4' else (0, 0, 0)
+                o.location = pos.get(o.name, (0, 0, 0)) if name == 'Rail4' else pos6.get(o.name, (0, 0, 0)) if name == 'Rail6' else (0, 0, 0)
             cam.location = cl; cam.data.lens = lens
             cam.rotation_euler = (Vector(tg) - cam.location).to_track_quat('-Z', 'Y').to_euler()
             sc.render.filepath = os.path.join(RENDERS, name + '.jpg'); sc.render.image_settings.file_format = 'JPEG'

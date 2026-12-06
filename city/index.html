@@ -4022,7 +4022,7 @@ function hardAt(x,z,m){
   {const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m&&!(L.s>HWBR.s0&&L.s<HWBR.s1))return true;
     if(L&&L.v>-150&&L.v<150){const Q=plazaAt(L.s,L.v);if(Q)for(let da=-m;da<=m;da+=m/2)for(let dw=-m;dw<=m;dw+=m/2)if(plazaPaved(Q.a+da,Q.w+dw))return true;}}
   {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m&&!(h6Span(L6.s)&&terrH(x,z)<alRoadY(H6,L6.s,0)-3))return true;}
-  {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal+m&&Math.abs(LR.v)<4.3+m&&!(railSpan(LR.s)&&terrH(x,z)<alAt(RAIL,LR.s).y-3))return true;}
+  {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal+m&&Math.abs(LR.v)<6.8+Math.min(m,1.5)&&!(railSpan(LR.s)&&terrH(x,z)<alAt(RAIL,LR.s).y-3))return true;}
   if(x>=RX1+100&&x<HX1+824&&Math.abs(z-CZ)<4.3+m)return true;
   return false;}
 // (the interchange's ramps, sampled every 3 m, in 20 m cells)
@@ -4131,7 +4131,18 @@ function buildExtras(){
       // (trees round the lots, on the lawn beyond their edges)
       const ring=[];for(let a=-104;a<=54;a+=13)ring.push([a,71]);for(let a=66;a<=104;a+=13)ring.push([a,107]);
       for(let w=32;w<=64;w+=12)ring.push([-117,w]);for(let w=32;w<=100;w+=12)ring.push([117,w]);
-      for(const [a,w] of ring){const q=at(a+(r()-0.5)*3,w+(r()-0.5)*2);tree(q.x,q.z,mix([0.5,0.3]));}}
+      for(const [a,w] of ring){const q=at(a+(r()-0.5)*3,w+(r()-0.5)*2);tree(q.x,q.z,mix([0.5,0.3]));}
+      // (the slip roads: a row of trees on the outer side with shrubs between, oleanders between them and the highway)
+      for(const [a0,a1] of [[-268,-118],[118,288]])for(let a=a0,k=0;a<=a1;a+=14,k++){const ow=PZ.rampW(a)+PZ.rampH(a);
+        const ok=(q,m)=>!hardAt(q.x,q.z,m)&&xFree(q.x,q.z,0.2);
+        {const q=at(a,ow+7+(r()-0.5)*2);if(ok(q,3))tree(q.x,q.z,k%3===2?'Cypress':mix([0.45,0.15,0.4]));}
+        {const q=at(a+7,ow+17+(r()-0.5)*3);if(ok(q,3))tree(q.x,q.z,mix([0.5,0.2,0.3]));}
+        for(const dw of [4.5,11])if(r()<0.8){const q=at(a+7+(r()-0.5)*4,ow+dw);if(ok(q,1.5))put(r()<0.5?'Oleander':'Shrub',q.x,q.z,r()*6.28,0.8+r()*0.3,0.9);}
+        const iw=PZ.rampW(a)-PZ.rampH(a);if(iw>9){const q=at(a+3,iw/2+1.5);if(ok(q,1.5))put(k%2?'Shrub':'Oleander',q.x,q.z,r()*6.28,0.75+r()*0.25,0.9);}}
+      // (the groves on the lawn: olives and eucalyptus round the picnic tables)
+      for(const [a,w] of PZ_GROVES)for(let j=0;j<5;j++){const t=j/5*6.28+r()*0.6,d=7+r()*3,q=at(a+Math.cos(t)*d,w+Math.sin(t)*d);
+        if(xFree(q.x,q.z,1.5))tree(q.x,q.z,j%2?'Olive':'Eucalyptus',0.8+r()*0.3);}
+      for(let a=-104;a<=50;a+=9){if(PZ_GROVES.some(g=>Math.abs(g[0]-a)<14))continue;const q=at(a+(r()-0.5)*4,116+(r()-0.5)*6);if(xFree(q.x,q.z,2))tree(q.x,q.z,mix([0.4,0.4]));}}
     const lm=fieldTileMat(4,0.95);lm.polygonOffset=true;lm.polygonOffsetFactor=-2;lm.polygonOffsetUnits=-2;
     for(let k=0;k<LW.u.length;k++)LW.u[k]*=6;meshOf(LW,lm);
     const bm=texMat('curb',0.75);bm.polygonOffset=true;bm.polygonOffsetFactor=-3;bm.polygonOffsetUnits=-3;meshOf(BD,bm);}
@@ -4273,6 +4284,9 @@ function boardInto(G,Bk,M,lx,ly,lz,w,h,k){
 // 'services' signs before them; the cars' ways in to each pump and out again
 const PZ_CAN=[-62,-36],PZ_LANES=[-7,0,7],PZ_CW=34;
 // (the lot past the pumps: two rows of stalls nose to nose across a planted strip, chargers at its end)
+// (the raised walks round the store and the café terrace: their height; the groves of the lawn round the lot)
+const PZ_WALK=0.12,PZ_WALKS=[[32.4,34,37.3,57.2],[56,57.9,37.3,57.2],[32.4,57.9,55.6,57.2],[57.9,69.5,40,54.6]],
+  PZ_GROVES=[[-88,88],[-40,94],[10,86],[44,98],[-62,108]];
 const PZ_ROW={a0:-75,n:19,st:2.75,r1:[46,51.5],r2:[55.5,61],pl:[51.8,55.2],ev:[-34.25,-28.75,-23.25]};
 // a point at local (lx, lz) of a frame at the plaza's (a, w): its x along the traffic's way (u = -1: turned round), z to its right
 function pzLocal(P,a,w,u,lx,lz){const Q=plazaPt(P,a,w),fx=u*Q.fx,fz=u*Q.fz;return {x:Q.x+fx*lx-fz*lz,z:Q.z+fz*lx+fx*lz};}
@@ -4280,6 +4294,13 @@ function pzRow(G,P,a,w0,w1,dy){const A=plazaPt(P,a,w0),B=plazaPt(P,a,w1),k=G.p.l
   G.p.push(A.x,y,A.z,B.x,y,B.z);G.n.push(0,1,0,0,1,0);G.u.push(A.x/6,A.z/6,B.x/6,B.z/6);return k;}
 function pzStrip(G,P,a0,a1,step,f0,f1,dy){let prev=null;const n=Math.max(1,Math.ceil((a1-a0)/step));
   for(let i=0;i<=n;i++){const a=a0+(a1-a0)*i/n,k=pzRow(G,P,a,f0(a),f1(a),dy);if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
+// the raised walks: a paved top PZ_WALK up, a curb face round each
+function pzWalks(P,W,K){
+  for(const [a0,a1,w0,w1] of PZ_WALKS){pzStrip(W,P,a0,a1,3,()=>w0,()=>w1,PZ_WALK);
+    const face=(A,B)=>{const k=K.p.length/3,dx=B.x-A.x,dz=B.z-A.z,L=Math.hypot(dx,dz),nx=dz/L,nz=-dx/L;
+      for(const [q,y] of [[A,P.Y0],[B,P.Y0],[B,P.Y0+PZ_WALK],[A,P.Y0+PZ_WALK]]){K.p.push(q.x,y,q.z);K.n.push(nx,0,nz);K.u.push((q.x+q.z)/1.2,y*4);}
+      K.i.push(k,k+1,k+2,k,k+2,k+3,k,k+2,k+1,k,k+3,k+2);};
+    const c=[plazaPt(P,a0,w0),plazaPt(P,a1,w0),plazaPt(P,a1,w1),plazaPt(P,a0,w1)];for(let j=0;j<4;j++)face(c[j],c[(j+1)%4]);}}
 function pzPaving(P,A){
   for(const r of PZ.lots)pzStrip(A,P,r[0],r[1],6,()=>r[2],()=>r[3],0.014);
   for(const [a0,a1] of [[-280,-100],[100,300]])pzStrip(A,P,a0,a1,2.5,a=>Math.max(0,PZ.rampW(a)-PZ.rampH(a)),a=>PZ.rampW(a)+PZ.rampH(a),0.012);}
@@ -4289,7 +4310,8 @@ function pzMarks(P,Wh){
   line(-192,-101,a=>PZ.rampW(a)-PZ.rampH(a)+0.3);line(101,206,a=>PZ.rampW(a)-PZ.rampH(a)+0.3);
   for(let k=0;k<=9;k++){const a=32.5+2.75*k;pzStrip(Wh,P,a-0.06,a+0.06,1,()=>31.5,()=>37.0,0.03);}   // (the store's parking)
   for(let k=0;k<=PZ_ROW.n;k++){const a=PZ_ROW.a0+PZ_ROW.st*k;for(const r of [PZ_ROW.r1,PZ_ROW.r2])pzStrip(Wh,P,a-0.06,a+0.06,1,()=>r[0],()=>r[1],0.03);}
-  for(let w=58;w<=98;w+=8)pzStrip(Wh,P,66,104,8,()=>w-0.08,()=>w+0.08,0.03);                         // (the trucks')
+  for(let w=58;w<=98;w+=8)pzStrip(Wh,P,66,104,8,()=>w-0.08,()=>w+0.08,0.03);
+  for(let k=0;k<8;k++){const w=23.2+k*1.05;pzStrip(Wh,P,42.5,47.5,5,()=>w,()=>w+0.5,0.03);}                    // (the crossing to the store's door)                         // (the trucks')
   for(const ac of PZ_CAN)for(const lz of [-10.5,10.5])pzStrip(Wh,P,ac-12,ac+12,6,()=>PZ_CW+lz-0.06,()=>PZ_CW+lz+0.06,0.03);
 }
 const PZ_SIGN=newG(),PZ_GLASS=newG();
@@ -4317,6 +4339,22 @@ function pzThings(P,I,TRK,S,Bk){
   for(const [a,w] of [[-96,17],[-50,17],[-4,17],[40,19],[84,17],[104,56],[104,86],[62,96],[-100,52],[-4,52],[-50,53.5]]){const q=plazaPt(P,a,w);
     I.HwLight.push({m:modM(q.x,Y+0.01,q.z,q.fx,q.fz)});addPost(q.x,q.z,0.25);}
   for(const a of PZ_ROW.ev){const q=plazaPt(P,a,(PZ_ROW.pl[0]+PZ_ROW.pl[1])/2);I.EVCharger.push({m:modM(q.x,Y+0.03,q.z,q.fx,q.fz)});addPost(q.x,q.z,0.45);}
+  // the yard beside the store: the car wash (a 73..87), vacuum posts, the air post; the propane cage on the store's
+  // side; the café terrace (a raised slab, tables, flower beds, bicycles); flags and flowers by the price pylon
+  {const at=(a,w)=>plazaPt(P,a,w),along=(a,w,dy)=>{const q=at(a,w);return modM(q.x,Y+(dy||0.012),q.z,q.fx,q.fz);},
+      across=(a,w,dy)=>{const q=at(a,w);return modM(q.x,Y+(dy||0.012),q.z,-q.fz,q.fx);};
+    I.CarWash.push({m:along(80,39)});
+    for(const lz of [-3.45,3.45]){const a=pzLocal(P,80,39,1,-7,lz),b=pzLocal(P,80,39,1,7,lz);addLine(a.x,a.z,b.x,b.z,0.18,Y,-1,4.6);}
+    for(const a of [93,98,103]){I.VacuumPost.push({m:across(a,31.2)});const q=at(a,31.2);addPost(q.x,q.z,0.5);}
+    {I.AirPost.push({m:across(66,31.2)});const q=at(66,31.2);addPost(q.x,q.z,0.6);}
+    {I.PropaneCage.push({m:across(57.4,44,PZ_WALK+0.012)});const a=at(57.4,42.9),b=at(57.4,45.1);addLine(a.x,a.z,b.x,b.z,0.5,Y,-1,1.6);}
+    for(const [a,w] of [[61.5,43.5],[66.5,43.5],[61.5,48.5],[66.5,48.5]]){I.CafeSet.push({m:along(a,w,PZ_WALK+0.012)});const q=at(a,w);addPost(q.x,q.z,0.95);}
+    for(const [a,w,t] of [[64,52.6,0],[59.8,52.6,0]]){I.FlowerBed.push({m:along(a,w,PZ_WALK+0.012)});const A=at(a-2,w),B=at(a+2,w);addLine(A.x,A.z,B.x,B.z,0.75,Y,-1,0.6);}
+    {I.BikeRack.push({m:along(64,40.6,PZ_WALK+0.012)});const A=at(62,40.6),B=at(66,40.6);addLine(A.x,A.z,B.x,B.z,0.35,Y,-1,0.8);}
+    {I.FlagPoles.push({m:along(-126,8.5,0.0)});const A=at(-128.5,8.5),B=at(-123.5,8.5);addLine(A.x,A.z,B.x,B.z,0.5,Y,-1,1);}
+    for(const [a,w] of [[-118.5,6],[-105.5,6],[-102,10],[102,10]]){I.FlowerBed.push({m:along(a,w,0.0)});const A=at(a-2,w),B=at(a+2,w);addLine(A.x,A.z,B.x,B.z,0.75,Y,-1,0.6);}
+    // (picnic tables in the groves on the lawn beyond the lots)
+    for(const [a,w] of PZ_GROVES)for(const [da,dw] of [[-3,0],[3,1.5]]){const q=at(a+da,w+dw);I.PicnicTable.push({m:modM(q.x,terrH(q.x,q.z),q.z,q.fx,q.fz)});addPost(q.x,q.z,1.0);}}
   // the trucks' lot: rigs parked side by side
   const r=rng(Math.floor(Math.abs(P.sp))*7+P.sd*3+11);
   for(const w of [62,70,78,86,94]){if(r()<0.2)continue;const at=86+r()*4,Q=plazaPt(P,at,w),fx=Q.fx,fz=Q.fz;
@@ -4465,27 +4503,41 @@ function buildH6(I,S,Bk){
 // head and two sides). At the level crossings: a flush concrete deck over the road's width
 const RAILWAY={sleepers:null,rails:null,ballast:null};
 function buildRailway(){
-  const A=RAIL,s1=A.N-2,B=newG();
-  for(let s=0;s<s1;s+=2){const t=Math.min(s1,s+2);
-    alRibbon(A,B,-4.4,4.4,s,t,-0.25,1,2);
-    for(const sd of [-1,1]){const n0=B.p.length/3;
-      for(const q of [s,t]){const P=alPt(A,q,sd*4.4),Q=alPt(A,q,sd*5.5);B.p.push(P.x,P.y-0.25,P.z,Q.x,Q.y-0.8,Q.z);B.n.push(P.tz*sd*0.4,0.92,-P.tx*sd*0.4,P.tz*sd*0.4,0.92,-P.tx*sd*0.4);B.u.push(sd*4.4,q,sd*5.5,q);}
-      B.i.push(n0,n0+1,n0+3,n0,n0+3,n0+2);}}
-  const bm=fieldTileMat(6,0.97);bm.color.setRGB(0.6,0.6,0.62);RAILWAY.ballast=meshOf(B,bm);
-  // the sleepers
-  const ss=[];for(const v of [-RAIL_TRK,RAIL_TRK])for(let s=1;s<s1;s+=0.65)ss.push([s,v]);
-  const sg=new THREE.BoxGeometry(2.6,0.2,0.26),sm=new THREE.MeshStandardMaterial({color:lc('#77736c'),roughness:0.92});
-  const im=new THREE.InstancedMesh(sg,sm,ss.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),one=new THREE.Vector3(1,1,1);
-  ss.forEach(([s,v],k)=>{const P=alPt(A,s,v);e.set(0,Math.atan2(P.tx,P.tz),0);q.setFromEuler(e);M.compose(new THREE.Vector3(P.x,P.y-0.27,P.z),q,one);im.setMatrixAt(k,M);});
-  im.receiveShadow=true;im.frustumCulled=false;scene.add(im);RAILWAY.sleepers=im;
-  // the rails (1.435 m between their inner faces: the heads' centres 0.75 out from the track's)
-  const R=newG();
-  for(const tv of [-RAIL_TRK,RAIL_TRK])for(const o of [-0.7525,0.7525]){const v=tv+o;let prev=null;
-    for(let s=0;s<=s1;s+=2){const c=alPt(A,s,v),nx=c.tz,nz=-c.tx,k=R.p.length/3,y=c.y;
-      for(const [dv,dy,ny,nn] of [[-0.036,-0.17,0,-1],[-0.036,0,1,0],[0.036,0,1,0],[0.036,-0.17,0,1]])
-        {R.p.push(c.x+nx*dv,y+dy,c.z+nz*dv);R.n.push(nx*nn,ny,nz*nn);R.u.push(dv,s);}
-      if(prev!==null)for(const [a,b] of [[0,1],[1,2],[2,3]])R.i.push(prev+a,prev+b,k+b,prev+a,k+b,k+a);prev=k;}}
-  const rm=new THREE.MeshStandardMaterial({color:lc('#8a8580'),roughness:0.35,metalness:0.85});RAILWAY.rails=meshOf(R,rm,true);
+  const A=RAIL,s1=A.N-2,B=newG();B.c=[];
+  // (the ballast's colour across the line: clean grey at the shoulders and between the tracks, darker and rust-brown
+  // under each track from the brakes' dust, darkest between its rails)
+  const bcol=v=>{let k=0;for(const tv of [-RAIL_TRK,RAIL_TRK]){const d=Math.abs(v-tv);k=Math.max(k,1-sstep(0.9,1.7,d)+0.35*(1-sstep(0.45,0.75,d)));}
+    return [lerp(0.7,0.44,k)-0.1*k*k,lerp(0.68,0.39,k)-0.08*k*k,lerp(0.64,0.34,k)-0.07*k*k];};
+  const VS=[];for(let v=-4.4;v<=4.401;v+=0.4)VS.push(+v.toFixed(2));
+  for(let s=0;s<s1;s+=2){const t=Math.min(s1,s+2),n0=B.p.length/3;
+    for(const q of [s,t])for(const v of VS){const P=alPt(A,q,v),c=bcol(v);B.p.push(P.x,P.y-0.25,P.z);B.n.push(0,1,0);B.u.push(v,q);B.c.push(...c);}
+    const m=VS.length;for(let j=0;j<m-1;j++)B.i.push(n0+j,n0+j+1,n0+m+j+1,n0+j,n0+m+j+1,n0+m+j);
+    for(const sd of [-1,1]){const n1=B.p.length/3;
+      for(const q of [s,t]){const P=alPt(A,q,sd*4.4),Q=alPt(A,q,sd*5.5);B.p.push(P.x,P.y-0.25,P.z,Q.x,Q.y-0.8,Q.z);B.n.push(P.tz*sd*0.4,0.92,-P.tx*sd*0.4,P.tz*sd*0.4,0.92,-P.tx*sd*0.4);B.u.push(sd*4.4,q,sd*5.5,q);
+        B.c.push(0.7,0.68,0.64,0.62,0.6,0.56);}
+      B.i.push(n1,n1+1,n1+3,n1,n1+3,n1+2);}}
+  const bm=fieldTileMat(6,0.97);bm.vertexColors=true;RAILWAY.ballast=meshOf(B,bm);
+  RAILWAY.ballast.geometry.setAttribute('color',new THREE.Float32BufferAttribute(B.c,3));
+  // the cess (a gravel walkway each side at the formation's level) and the cable trough's concrete covers (the -v side)
+  {const C=newG(),T=newG(),skip=s=>A.spans.some(b=>s>b.s0-2&&s<b.s1+2)||A.cross.some(c=>Math.abs(c.s-s)<(c.road?9:6))||s>A.sPortal-2||A.ST.some(S=>s>S.s0-4&&s<S.s1+4);
+    for(let s=2;s<s1-2;s+=4){if(skip(s)||skip(s+4))continue;
+      for(const sd of [-1,1])alRibbon(A,C,sd<0?-6.7:5.5,sd<0?-5.5:6.7,s,s+4,-0.785,1,4);
+      alRibbon(A,T,-6.55,-6.05,s,s+4,-0.66,1,4);alSkirt(A,T,-6.55,s,s+4,-0.66,0.13,1);alSkirt(A,T,-6.05,s,s+4,-0.66,0.13,1);}
+    const cm=fieldTileMat(6,0.97);cm.color.setRGB(0.8,0.76,0.7);cm.polygonOffset=true;cm.polygonOffsetFactor=-2;cm.polygonOffsetUnits=-2;meshOf(C,cm);
+    const tm=texMat('curb',0.85);meshOf(T,tm,true);}
+  // (the sleepers: TrackSeg pieces from rail.glb, placed in railLineside)
+  // the rails (1.435 m between their inner faces: the heads' centres 0.75 out from the track's): a flat-bottomed
+  // profile, its foot, web and the head's sides rust-brown, the running top bright from the wheels
+  const RH=newG(),RW=newG();
+  const PROF=[[-0.075,-0.172],[-0.075,-0.162],[-0.012,-0.148],[-0.009,-0.052],[-0.036,-0.036],[-0.036,-0.006],[-0.03,0],[0.03,0],[0.036,-0.006],[0.036,-0.036],[0.009,-0.052],[0.012,-0.148],[0.075,-0.162],[0.075,-0.172]];
+  for(const tv of [-RAIL_TRK,RAIL_TRK])for(const o of [-0.7525,0.7525]){const v=tv+o;
+    for(let j=0;j<PROF.length-1;j++){const [a0,b0]=PROF[j],[a1,b1]=PROF[j+1],G=(j>=5&&j<=7)?RH:RW;
+      let ny=a1-a0,nv=-(b1-b0);const L=Math.hypot(ny,nv);ny/=L;nv/=L;let prev=null;
+      for(let s=0;s<=s1;s+=2){const c=alPt(A,s,v),nx=c.tz,nz=-c.tx,k=G.p.length/3;
+        G.p.push(c.x+nx*a0,c.y+b0,c.z+nz*a0,c.x+nx*a1,c.y+b1,c.z+nz*a1);G.n.push(nx*nv,ny,nz*nv,nx*nv,ny,nz*nv);G.u.push(0,s,1,s);
+        if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}}
+  RAILWAY.rails=meshOf(RH,new THREE.MeshStandardMaterial({color:lc('#c9c6c0'),roughness:0.28,metalness:0.9}),true);
+  meshOf(RW,new THREE.MeshStandardMaterial({color:lc('#5e4334'),roughness:0.8,metalness:0.25}),true);
   // the level crossings' decks
   const D=newG();
   for(const c of A.cross){const half=c.road?7.5:4.2;alRibbon(A,D,-6.2,6.2,c.s-half,c.s+half,-0.012,3,1);}
@@ -4501,12 +4553,49 @@ function railSign(text,w,h){
 // the railway's things (rail.glb, blender/make_rail.py): the bridges' spans, piers and abutments, the platforms and
 // canopies, Central's head house, the airport's stop, the tunnel's portal, the buffer stops, signals; the level
 // crossings' posts, lamps and barriers (RAILWAY.lc: the game raises and lowers the arms, flashes the lamps)
+// the lineside (rail.glb): the track's sleepers, pads and clips (TrackSeg, 6.5 m pieces along the grade), the fences
+// along the line, the telegraph poles and their wires, kilometre posts, relay cabinets, the crew's shed at Central
+function railLineside(G,put,onT){
+  const A=RAIL,TSEG=6.5,cross=(s,m)=>A.cross.some(c=>Math.abs(c.s-s)<(c.road?7.5:4.2)+m),span=(s,m)=>A.spans.some(b=>s>b.s0-m&&s<b.s1+m),
+    stn=(s,m)=>A.ST.some(S=>s>S.s0-m&&s<S.s1+m),free=(x,z,m)=>!hardAt(x,z,m)&&riverD(x,z)>m+6,L={};
+  const add=(n,m)=>(L[n]||(L[n]=[])).push({m});
+  const X=new THREE.Vector3(),Y=new THREE.Vector3(),Z=new THREE.Vector3();
+  // (a piece on the grade: its z along the line's 3D tangent, its x across, flat)
+  const seg=(s,v)=>{const a=alPt(A,s-1,v),b=alPt(A,s+1,v),P=alPt(A,s,v);Z.set(b.x-a.x,b.y-a.y,b.z-a.z).normalize();X.set(P.tz,0,-P.tx);Y.crossVectors(Z,X).normalize();
+    const M=new THREE.Matrix4().makeBasis(X,Y,Z);M.setPosition(P.x,P.y,P.z);return M;};
+  for(const v of [-RAIL_TRK,RAIL_TRK])for(let s=TSEG/2;s<A.sPortal+40;s+=TSEG)if(!cross(s,TSEG/2))add('TrackSeg',seg(s,v));
+  // the fences (10 m pieces at v -+12), clear of the bridges, the stations, the crossings, the tunnel and Central's yard
+  for(const sd of [-1,1])for(let s=255;s<A.sPortal-15;s+=10){const sm=s+5;
+    if(span(sm,20)||stn(sm,35)||cross(sm,14))continue;
+    const a=alPt(A,s,sd*12),b=alPt(A,s+10,sd*12),c=alPt(A,sm,sd*12);if(!free(a.x,a.z,1)||!free(b.x,b.z,1))continue;
+    const ya=countryY(a.x,a.z),yb=countryY(b.x,b.z),M=modM(c.x,(ya+yb)/2,c.z,b.x-a.x,b.z-a.z,(yb-ya)/10,1);
+    // (modM's local x runs along: the piece is built along its y, so turned a quarter)
+    M.multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));add('LineFence',M);addLine(a.x,a.z,b.x,b.z,0.08,(ya+yb)/2,-0.5,1.7);}
+  // the telegraph poles (v -14, every 50 m) and their four wires, sagging between
+  const wires=[];let prev=null;
+  for(let s=270;s<A.sPortal-30;s+=50){const q=alPt(A,s,-14);
+    if(span(s,25)||stn(s,10)||cross(s,16)||!free(q.x,q.z,1.5)){prev=null;continue;}
+    const y=countryY(q.x,q.z),a=Math.atan2(q.tx,q.tz),M=new THREE.Matrix4().makeRotationY(a);M.setPosition(q.x,y,q.z);add('TelePole',M);addPost(q.x,q.z,0.2);
+    const tips=[-0.75,-0.3,0.3,0.75].map(o=>[q.x+q.tz*o,y+7.5,q.z-q.tx*o]);
+    if(prev)for(let k=0;k<4;k++){const p0=prev[k],p1=tips[k];let l=p0;for(let j=1;j<=8;j++){const t=j/8,n=[p0[0]+(p1[0]-p0[0])*t,p0[1]+(p1[1]-p0[1])*t-0.8*4*t*(1-t),p0[2]+(p1[2]-p0[2])*t];wires.push(...l,...n);l=n;}}
+    prev=tips;}
+  if(wires.length){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));g.computeBoundingSphere();
+    const wl=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x2a2b2c,transparent:true,opacity:0.8}));scene.add(wl);}
+  // kilometre posts (v +6.8) and relay cabinets (v -7.6: by the signals, the crossings and every 900 m)
+  for(let s=500;s<A.sPortal;s+=500){if(span(s,4)||cross(s,4))continue;const q=alPt(A,s,6.8);const M=new THREE.Matrix4().makeRotationY(Math.atan2(q.tx,q.tz));M.setPosition(q.x,countryY(q.x,q.z),q.z);add('KmPost',M);addPost(q.x,q.z,0.15);}
+  const rs=[260,A.ST[1].s0-60,A.ST[1].s1+60,A.sPortal-130,...A.cross.map(c=>c.s+(c.road?16:12))];for(let s=700;s<A.sPortal-100;s+=900)rs.push(s);
+  for(const s0 of rs){let s=s0;while(span(s,4)||cross(s,6)||stn(s,4))s+=8;const q=alPt(A,s,-7.6);if(!free(q.x,q.z,0.3))continue;
+    const M=new THREE.Matrix4().makeRotationY(Math.atan2(q.tx,q.tz)+Math.PI/2);M.setPosition(q.x,countryY(q.x,q.z),q.z);add('RelayBox',M);addPost(q.x,q.z,0.8);}
+  for(const n in L){const T=tpl(G,n,false);const vis={TrackSeg:450,LineFence:320,TelePole:900,KmPost:260,RelayBox:420}[n]||500;instancedM(T,L[n],n==='TelePole',vis);}
+  RAILWAY.lineside=Object.fromEntries(Object.entries(L).map(([k,v])=>[k,v.length]));
+}
 function railModels(){
   const G=RAILG.scene,I={};
   // (from make_rail.py: the head house's and the airport stop's sign boards, the gate arm's pivot)
   const ex={SIGN:{y:-14.3,x0:-9,x1:9,z0:8.6,z1:10.2},ASIGN:{x:10.4,y0:-6,y1:6,z0:3.3,z1:4.1},GATE_PIVOT:[0,0,1.05]};
   const put=(n,x,y,z,a,sx)=>{const M=new THREE.Matrix4().makeRotationY(a);M.setPosition(x,y,z);if(sx)M.multiply(new THREE.Matrix4().makeScale(sx,1,1));(I[n]||(I[n]=[])).push(M);};
   const onT=(n,s,v,turn,dy)=>{const P=alPt(RAIL,s,v);put(n,P.x,P.y+(dy||0),P.z,Math.atan2(P.tx,P.tz)+(turn||0));return P;};
+  railLineside(G,put,onT);
   // the bridges: the spans, piers between the river's spans, an abutment at each end of each bridge
   const runs=RAIL.runs;for(const B of RAIL.spans)onT('TrussSpan',(B.s0+B.s1)/2,0);
   for(const r of runs){onT('Abutment',r.s0,0,0);onT('Abutment',r.s1,0,Math.PI);}
@@ -4517,13 +4606,20 @@ function railModels(){
   // the stations: platforms (20 m pieces), canopies, the buildings and their signs
   for(const [k,S] of RAIL.ST.entries()){
     for(let s=S.s0+10;s<S.s1;s+=20)onT('Platform',s,0,0);
-    const mid=(S.s0+S.s1)/2,cn=k===0?6:4;for(let j=0;j<cn;j++)onT('Canopy',(k===0?S.s0+10:mid-(cn/2-0.5)*20)+j*20,0,0);
+    const mid=(S.s0+S.s1)/2,cn=Math.floor((S.s1-S.s0)/20)-2,c0=mid-(cn/2-0.5)*20;for(let j=0;j<cn;j++)onT('Canopy',c0+j*20,0,0);
+    // (the open ends: lamps along the edge; the back railing all along, broken for the airport stop's building)
+    for(let s=S.s0+4;s<S.s1-2;s+=9)if(s<c0-12||s>c0+(cn-0.5)*20+2)onT('PlatLamp',s,8.6,0,RAIL_PFH);
+    for(let s=S.s0+10;s<S.s1;s+=20)if(k===0||Math.abs(s-mid)>18){onT('PlatFence',s,9.85,0,RAIL_PFH);const a=alPt(RAIL,s-10,9.85),b=alPt(RAIL,s+10,9.85);addLine(a.x,a.z,b.x,b.z,0.08,S.y+RAIL_PFH,-0.5,1.3);}
     if(k===0){const P=alAt(RAIL,0),hx=P.x-P.tx*16,hz=P.z-P.tz*16,hy=S.y+RAIL_PFH,a=Math.atan2(P.tx,P.tz)+Math.PI;
       put('HeadHouse',hx,hy,hz,a);
       SOLIDS.push({x0:hx-14.5,x1:hx+14.5,z0:hz-26.5,z1:hz+26.5,bld:true});
       const SG=ex.SIGN,m=new THREE.Mesh(new THREE.PlaneGeometry(SG.x1-SG.x0,SG.z1-SG.z0),new THREE.MeshStandardMaterial({map:railSign('תחנה מרכזית',1024,96),roughness:0.6}));
       m.position.set(hx-Math.sin(a)*(-SG.y+0.02)*-1,hy+(SG.z0+SG.z1)/2,hz-Math.cos(a)*(-SG.y+0.02)*-1);m.rotation.y=a;scene.add(m);
-      for(const v of [-RAIL_TRK,RAIL_TRK]){const q=onT('BufferStop',1.6,v,0);addPost(q.x,q.z,0.9);}}
+      for(const v of [-RAIL_TRK,RAIL_TRK]){const q=onT('BufferStop',1.6,v,0);addPost(q.x,q.z,0.9);}
+      // (the track crew's shed on the far side, its roller doors toward the line)
+      {const P=alPt(RAIL,120,-22);put('MaintShed',P.x,countryY(P.x,P.z),P.z,Math.atan2(P.tz,-P.tx));
+        const c=[[110.5,-16.5],[129.5,-16.5],[129.5,-27.5],[110.5,-27.5]].map(([s,v])=>alPt(RAIL,s,v));
+        for(let j=0;j<4;j++){const a=c[j],b=c[(j+1)%4];addLine(a.x,a.z,b.x,b.z,0.2,countryY(a.x,a.z),-1,6);}}}
     else{const P=onT('AirportStop',mid,0,0,RAIL_PFH),a=Math.atan2(P.tx,P.tz),AS=ex.ASIGN;
       const c=alPt(RAIL,mid,15.5);SOLIDS.push({x0:c.x-(Math.abs(P.tz)*5+Math.abs(P.tx)*15),x1:c.x+(Math.abs(P.tz)*5+Math.abs(P.tx)*15),z0:c.z-(Math.abs(P.tx)*5+Math.abs(P.tz)*15),z1:c.z+(Math.abs(P.tx)*5+Math.abs(P.tz)*15),bld:true});
       const q=alPt(RAIL,mid,AS.x-0.03),m=new THREE.Mesh(new THREE.PlaneGeometry(AS.y1-AS.y0,AS.z1-AS.z0),new THREE.MeshStandardMaterial({map:railSign('שדה התעופה',768,64),roughness:0.6}));
@@ -4564,7 +4660,7 @@ function railModels(){
 }
 function buildHighway(){
   hwPaths();
-  const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG,BRIDGE2G].find(G=>G&&G.scene.getObjectByName(n));
+  const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG,BRIDGE2G,RIVERG].find(G=>G&&G.scene.getObjectByName(n));
     return g[n]=sc?tpl(sc.scene,n,false):null;};
   buildCountry();
   // ---- asphalt: the carriageways, the ramps, the street (up over its fill and the bridge), the station's apron
@@ -4580,6 +4676,8 @@ function buildHighway(){
   for(const rx of [RX0,RX1])for(const s of [-1,1])quadInto(A,rx-11,s<0?CZ-13:CZ+7.5,rx+11,s<0?CZ-7.5:CZ+13,0.011,6);   // (the junctions' corners)
   quadInto(A,722,CZ-52,770,CZ-7.5,0.011,6);                                                         // the filling station
   for(const P of PLAZAS)pzPaving(P,A);
+  {const W=newG(),K=newG();for(const P of PLAZAS)pzWalks(P,W,K);const wm=texMat('sidewalk_light',0.85);wm.polygonOffset=true;wm.polygonOffsetFactor=-1;wm.polygonOffsetUnits=-1;
+    for(let k=0;k<W.u.length;k++)W.u[k]*=2;meshOf(W,wm,false);meshOf(K,texMat('curb',0.8),false);}
   meshOf(A,am);
   // ---- markings
   const Wh=newG(),Ye=newG(),y=0.03;
@@ -4608,7 +4706,8 @@ function buildHighway(){
   // ---- the things from Blender
   const gantryZ=[CZ-1000,CZ-560,CZ+1000,CZ+560];
   const I={Barrier:[],NoiseWall:[],GuardRail:[],HwLight:[],WallSeg:[],DeckSeg:[],Pier:[],Gantry:[],Canopy:[],FuelPump:[],Kiosk:[],PriceSign:[],EVCharger:[],
-    CsDeck:[],Pylon:[],ViaCol:[],ViaCap:[],Abut:[],GasMart:[],TiedArch:[],ArchAbut:[],ArchSpan:[],ArchPier:[],DeckAbut:[]};
+    CsDeck:[],Pylon:[],ViaCol:[],ViaCap:[],Abut:[],GasMart:[],TiedArch:[],ArchAbut:[],ArchSpan:[],ArchPier:[],DeckAbut:[],
+    CarWash:[],VacuumPost:[],AirPost:[],PropaneCage:[],CafeSet:[],FlowerBed:[],BikeRack:[],FlagPoles:[],PicnicTable:[]};
   const onBr=s=>s>HWBR.s0-1&&s<HWBR.s1+1,sl=s=>(hwAt(s+1).y-hwAt(s-1).y)/2;
   // (a module along the line at s, v: its x along the line's way (or against it: back), its height and slope the road's)
   const along=(s,v,dy,back,hs)=>{const P=hwPt(s,v),u=back?-1:1;return modM(P.x,P.y+dy,P.z,u*P.tx,u*P.tz,u*sl(s),hs);};
@@ -4683,7 +4782,8 @@ function buildHighway(){
   for(const px of [733,747])for(const pz of [CZ-25.5,CZ-18.5])addPost(px,pz,0.4);
   addPost(762,CZ-11,0.7);SOLIDS.push({x0:734,x1:746,z0:CZ-48,z1:CZ-40});
   const VIS={Barrier:260,NoiseWall:400,GuardRail:220,HwLight:500,WallSeg:400,DeckSeg:900,Pier:900,Gantry:900,Canopy:700,FuelPump:200,Kiosk:700,PriceSign:600,EVCharger:260,
-    CsDeck:1700,Pylon:2400,TiedArch:2400,ArchAbut:1200,ArchSpan:2400,ArchPier:1600,DeckAbut:1200,ViaCol:1500,ViaCap:1500,Abut:1200,GasMart:900};
+    CsDeck:1700,Pylon:2400,TiedArch:2400,ArchAbut:1200,ArchSpan:2400,ArchPier:1600,DeckAbut:1200,ViaCol:1500,ViaCap:1500,Abut:1200,GasMart:900,
+    CarWash:700,VacuumPost:220,AirPost:220,PropaneCage:200,CafeSet:180,FlowerBed:240,BikeRack:150,FlagPoles:700,PicnicTable:260};
   for(const n in I){const T=RT(n);if(!T||!I[n].length)continue;const big=n==='DeckSeg'||n==='Gantry'||n==='CsDeck'||n==='ArchSpan'||n==='TiedArch';if(big)I[n].sc=1.2;
     instancedM(T,I[n],n!=='Barrier'&&n!=='GuardRail',VIS[n]);}
   if(TRUCKSG)for(const n in TRK){if(!TRK[n].length)continue;const T=tpl(TRUCKSG.scene,n,false);if(T)instancedM(T,TRK[n],true,700);}
