@@ -69,6 +69,8 @@ body.touch #money{font-size:32px}
 body.touch #clock{top:52px;font-size:16px}
 #nightBtn{position:absolute;top:64px;left:100px;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff80;background:#00000040;font-size:17px;line-height:1;padding:0;pointer-events:auto;cursor:pointer}
 body.touch #nightBtn{top:46px;left:76px;width:30px;height:30px;font-size:15px}
+#wxBtn{position:absolute;top:64px;left:140px;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff80;background:#00000040;font-size:17px;line-height:1;padding:0;pointer-events:auto;cursor:pointer}
+body.touch #wxBtn{top:46px;left:110px;width:30px;height:30px;font-size:15px}
 body.touch #job{max-width:60vw}
 body.touch #job .t{font-size:22px}
 body.touch #job .d{font-size:14px}
@@ -83,7 +85,8 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
 <div id="hud" hidden>
   <div id="money">₪0</div>
   <div id="clock" class="out">10:00</div>
-  <button id="nightBtn" title="יום / לילה (N)">🌙</button>
+  <button id="nightBtn" title="שעה ביום: שקיעה, לילה, יום (N)">🌅</button>
+  <button id="wxBtn" title="מזג אוויר (T)">🌤️</button>
   <div id="stars" hidden></div>
   <div id="job" class="out"></div>
   <div id="msg" class="out"></div>
@@ -98,7 +101,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
     <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
     <kbd>H</kbd> צופר · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     במטוס: <kbd>W</kbd><kbd>S</kbd> מנוע · <kbd>↓</kbd><kbd>↑</kbd> אף · <kbd>←</kbd><kbd>→</kbd> הטיה · <kbd>A</kbd><kbd>D</kbd> הגה · <kbd>B</kbd> בלמים · <kbd>V</kbd> תא טייס<br>
-    <kbd>N</kbd> יום / לילה · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
+    <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
   </div>
 </div>
 <div id="fade" hidden></div>
@@ -175,11 +178,11 @@ const camera=new THREE.PerspectiveCamera(60,1,0.2,2600);
 const SUN=new THREE.Vector3(-0.47,0.77,0.43).normalize();      // late morning, from the south-west (over the sea)
 scene.fog=new THREE.Fog(lc('#c9d8e8'),240,1700);
 const SKYU={sunDir:{value:new THREE.Vector3().copy(SUN)},moonDir:{value:new THREE.Vector3(0.3,0.8,-0.5).normalize()},time:{value:0},night:{value:0},
-  cover:{value:0},storm:{value:0},flash:{value:0},bow:{value:0}};
+  cover:{value:0},storm:{value:0},flash:{value:0},bow:{value:0},fogC:{value:scene.fog.color},fogK:{value:0}};
 // (v41) the sky: blue by day; at a low sun a sunset round it (orange low down, the clouds lit from below, the pink
 // Belt of Venus opposite, a big reddened sun); cover (0 clear .. 1 overcast) thickens the clouds into a grey deck,
 // storm darkens it, flash is the lightning's; bow a rainbow round the point opposite the sun (39.6..42.2 degrees)
-const SKY_FS=`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;uniform float night;uniform float cover;uniform float storm;uniform float flash;uniform float bow;varying vec3 vDir;
+const SKY_FS=`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;uniform float night;uniform float cover;uniform float storm;uniform float flash;uniform float bow;uniform vec3 fogC;uniform float fogK;varying vec3 vDir;
     float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
     float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.03+vec2(17.0,9.0);a*=0.5;}return v;}
@@ -220,6 +223,7 @@ const SKY_FS=`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;unifor
       gl_FragColor=vec4(c,1.0);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
+      gl_FragColor.rgb=mix(gl_FragColor.rgb,fogC,fogK*exp(-max(h,0.0)*mix(9.0,3.5,storm)));
     }`;
 const SKY_VS='varying vec3 vDir;void main(){vDir=position;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;}';
 const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,32,16),new THREE.ShaderMaterial({
@@ -303,15 +307,17 @@ function applySky(n){
   const cov=W.cover,stm=W.storm,fl=W.flash,nk=smoothS(0.5,1,n);
   NIGHT.n=n;NIGHT.U.value=n;SKYU.night.value=n;SKYU.cover.value=cov;SKYU.storm.value=stm;SKYU.bow.value=W.bow;SKYU.flash.value=fl;
   // the sun by day (weaker low down and under cloud), the moon by night
-  sun.intensity=D.sun*sk*(1-0.85*cov)+T.sun*nk*(1-0.8*cov);
+  sun.intensity=D.sun*sk*Math.max(0,1-cov*(0.85+0.15*stm))+T.sun*nk*(1-0.8*cov);
   sun.color.copy(D.sc).lerp(C.amber,gold*0.85).lerp(C.ember,set*0.75).lerp(T.sc,nk);
-  hemi.intensity=(D.hemi*(0.55+0.45*smoothS(-0.05,0.35,e))*(1-0.22*cov-0.28*stm))*(1-n)+T.hemi*(1-0.35*stm)*n+fl*2.6;
+  hemi.intensity=(D.hemi*(0.55+0.45*smoothS(-0.05,0.35,e))*(1-0.3*cov-0.3*stm))*(1-n)+T.hemi*(1-0.35*stm)*n+fl*2.6;
   hemi.color.copy(D.hc).lerp(C.peach,gold*0.45*(1-cov)).lerp(C.grey,cov*0.65).lerp(C.duskH,tw*0.5).lerp(T.hc,n).lerp(C.flash,Math.min(1,fl));
   hemi.groundColor.copy(D.hg).lerp(C.peachG,gold*0.4*(1-cov)).lerp(C.greyG,cov*0.5).lerp(T.hg,n);
   const lv=0.35+0.65*smoothS(-0.05,0.3,e);
   scene.fog.color.copy(D.fog).lerp(C.fogGold,gold*0.5*(1-cov)).lerp(C.fogGrey,cov*0.8).multiplyScalar(1-(1-lv)*cov*0.6).lerp(C.fogStorm,stm*0.7).lerp(C.fogDusk,tw*0.55).lerp(T.fog,n);
   scene.fog.near=D.fn+(Math.max(25,D.fn*0.15)-D.fn)*Math.max(W.rain*0.8,stm);scene.fog.far=D.ff+((stm>0.01?420:680)-D.ff)*Math.max(W.rain,stm*0.9)*0.92;
-  renderer.toneMappingExposure=(D.exp*(1+0.08*gold+0.1*cov))*(1-n)+T.exp*n;
+  renderer.toneMappingExposure=(D.exp*(1+0.08*gold+0.04*cov))*(1-n)+T.exp*n;
+  SKYU.fogK.value=Math.min(1,Math.max(W.rain*0.85,cov*0.35+stm*0.6));
+  if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);WATER.color.setRGB(1-0.5*k,1-0.45*k,1-0.4*k);WATER.roughness=0.06+0.16*stm;WATER.normalScale.set(0.35+0.5*stm,0.35+0.5*stm);}
   scene.environment=n>0.5?ENV_NIGHT:(ENVS.ok?ENVS.rt.texture:ENV_DAY);
   const gl=(sun.intensity*Math.max(0,SUN.y)+hemi.intensity*0.7)/(D.sun*0.77+D.hemi*0.7);
   ENVS.gk.value.setRGB(1,1,1).lerp(sun.color,0.35*(1-cov)).multiplyScalar(Math.min(1.1,gl));
@@ -368,6 +374,127 @@ function nightPools(list,col,k){if(!list.length)return;const geo=new THREE.Plane
     polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   const im=new THREE.InstancedMesh(geo,m,list.length),M=new THREE.Matrix4();list.forEach((q,i)=>im.setMatrixAt(i,M.makeScale(q[3],1,q[3]).setPosition(q[0],q[1],q[2])));
   im.frustumCulled=false;im.visible=NIGHT.n>0.01;im.renderOrder=2;scene.add(im);NIGHT.pools.push(im);return im;}
+
+// ---- (v41) the weather: clear, cloudy, rain, storm, clearing, on its own (each 2..7 minutes; a shower every 10..15)
+// or held by the key T / the button by the clock (auto, clear, rain, storm); ?weather=rain|storm|cloudy|clear holds
+// it from the start. The states' targets eased: cover in 25 s, the rain in 12 s, the storm in 15 s (4 s held by the
+// key); wet follows the rain (soaked in 40 s, dry in 2.5 minutes); a rainbow while it clears with the sun up and
+// low enough; the lightning's flashes in a storm (each one, two or three flickers; thunder after, see wxThunder)
+const WXS={clear:{cover:0.04,rain:0,storm:0,d:[240,420]},cloudy:{cover:0.72,rain:0,storm:0,d:[90,150]},rain:{cover:0.96,rain:0.72,storm:0.12,d:[150,270]},
+  storm:{cover:1,rain:1,storm:1,d:[100,170]},clearing:{cover:0.32,rain:0,storm:0,d:[100,160]}};
+const WX_MODES=['auto','clear','rain','storm'],WX_ICON={auto:'🌤️',clear:'☀️',rain:'🌧️',storm:'⛈️',cloudy:'☁️'},WX_NAME={auto:'מזג אוויר משתנה',clear:'שמיים בהירים',rain:'גשם',storm:'סערה',cloudy:'מעונן'};
+WX.r=rng((Date.now()&0xffff)+7);
+{const q=LOOKQ.get('weather');if(q&&WXS[q]){WX.mode=q==='cloudy'?'auto':q;WX.st=q;WX.T=q==='cloudy'?120:1e9;const S=WXS[q];WX.cover=S.cover;WX.rain=S.rain;WX.storm=S.storm;WX.wet=S.rain>0?1:0;}
+  else{WX.T=150+WX.r()*90;}}
+WX.ft=4;WX.fq=[];WX.fast=0;
+function wxNext(){const r=WX.r(),s=WX.st;return s==='clear'?'cloudy':s==='cloudy'?(r<0.7?'rain':'clearing'):s==='rain'?(r<0.45?'storm':'clearing'):s==='storm'?'rain2':'clear';}
+function wxSet(st){if(st==='rain2'){WX.st='rain';WX.T=60+WX.r()*60;return;}WX.st=st;const d=WXS[st].d;WX.T=d[0]+WX.r()*(d[1]-d[0]);}
+function wxToggle(){const i=(WX_MODES.indexOf(WX.mode)+1)%WX_MODES.length;WX.mode=WX_MODES[i];WX.fast=8;
+  if(WX.mode==='auto')wxSet('clearing');else{WX.st=WX.mode;WX.T=1e9;}
+  if(typeof flash==='function')flash(WX_ICON[WX.mode]+' '+WX_NAME[WX.mode]);wxIcon();}
+function wxIcon(){const b=document.getElementById('wxBtn');if(b)b.textContent=WX_ICON[WX.mode==='auto'?(WX.st==='storm'?'storm':WX.st==='rain'?'rain':'auto'):WX.mode];}
+const wxEase=(v,t,r)=>v+Math.max(-r,Math.min(r,t-v));
+function wxStep(dt){
+  const W=WX;if(W.mode==='auto'){W.T-=dt;if(W.T<=0){wxSet(wxNext());wxIcon();}}
+  const S=WXS[W.st],f=W.fast>0?6:1;W.fast=Math.max(0,W.fast-dt);
+  const c0=W.cover,r0=W.rain,s0=W.storm,w0=W.wet,b0=W.bow,f0=W.flash;
+  W.cover=wxEase(W.cover,S.cover,dt*f/25);W.rain=wxEase(W.rain,S.rain*smoothS(0.55,0.85,W.cover),dt*f/12);W.storm=wxEase(W.storm,S.storm,dt*f/15);
+  W.wet=W.rain>0.08?Math.min(1,W.wet+dt*f*W.rain/40):Math.max(0,W.wet-dt*f/150);
+  const e=SKY.sun.y,bw=W.st==='clearing'&&W.wet>0.25&&e>0.06&&e<0.62?1:0;W.bow=wxEase(W.bow,bw,dt/10);
+  W.wind=0.25+0.45*W.rain+0.9*W.storm;
+  // the lightning: in a storm, every 4..14 s a flash of one to three flickers (and a bolt now and then)
+  W.flash=0;
+  if(W.storm>0.55){W.ft-=dt;if(W.ft<=0){W.ft=4+W.r()*10;const n=1+Math.floor(W.r()*3);let t=0;
+      for(let i=0;i<n;i++){W.fq.push([t,0.06+W.r()*0.12,0.6+W.r()*0.6]);t+=0.08+W.r()*0.16;}
+      if(typeof wxBolt==='function')wxBolt(W.r()<0.55);}}
+  for(let i=W.fq.length-1;i>=0;i--){const q=W.fq[i];q[0]-=dt;if(q[0]<=0){W.flash=Math.max(W.flash,q[2]*Math.min(1,(q[0]+q[1])/q[1]));if(q[0]+q[1]<=0)W.fq.splice(i,1);}}
+  if(Math.abs(W.cover-c0)+Math.abs(W.rain-r0)+Math.abs(W.storm-s0)+Math.abs(W.wet-w0)*0.5+Math.abs(W.bow-b0)>0.003||W.flash!==f0)SKY.dirty=true;
+  rainFrame(dt);
+}
+
+// ---- (v41) the rain: streaks (one draw call: up to 12000, in a 50 x 30 x 50 m box round the camera, wrapped in the
+// vertex shader; as many shown as the rain is heavy), slanted by the wind, none under a roof, a bridge, an awning
+// or a tree (a map of the highest surface round the camera, drawn from above when the camera has moved 6 m, every
+// 2 s while it rains); splashes on that surface (one draw call); the streaks lit as the sky is
+const RAIN={mesh:null,spl:null,U:null,occ:null,oc:null,om:null,c:new THREE.Vector3(1e9,0,1e9),t:-9,
+  vt:renderer.capabilities.maxVertexTextures>0,S:64,res:256,top:120,near:0.1,far:300};
+function rainInit(){
+  const N=MOBILE?4000:12000,NS=MOBILE?260:700,r=rng(77);
+  RAIN.occ=new THREE.WebGLRenderTarget(RAIN.res,RAIN.res,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});
+  RAIN.oc=new THREE.OrthographicCamera(-RAIN.S/2,RAIN.S/2,RAIN.S/2,-RAIN.S/2,RAIN.near,RAIN.far);RAIN.oc.up.set(0,0,-1);
+  RAIN.om=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking,side:THREE.DoubleSide});
+  const U=RAIN.U={camP:{value:new THREE.Vector3()},t:{value:0},fall:{value:new THREE.Vector3(2,-9.5,1)},len:{value:0.6},rainK:{value:0},box:{value:new THREE.Vector3(50,30,50)},
+    col:{value:new THREE.Color(0.75,0.78,0.82)},alpha:{value:MOBILE?0.42:0.3},occ:{value:RAIN.occ.texture},occC:{value:new THREE.Vector3(0,-1e4,0)},occS:{value:RAIN.S},
+    occN:{value:RAIN.near},occF:{value:RAIN.far},occOn:{value:0},ground:{value:0}};
+  const OCC=`uniform sampler2D occ;uniform vec3 occC;uniform float occS,occN,occF,occOn;
+    #include <packing>
+    float roofY(vec2 xz){vec2 uv=vec2((xz.x-occC.x)/occS+0.5,(occC.z-xz.y)/occS+0.5);
+      if(occOn<0.5||uv.x<=0.0||uv.x>=1.0||uv.y<=0.0||uv.y>=1.0)return -1e4;
+      float d=unpackRGBAToDepth(texture2D(occ,uv));return d>0.999?-1e4:occC.y-(occN+d*(occF-occN));}`;
+  // the streaks: 4 corners a drop (position: its place in the box; s2: its own random, the corner's side and end)
+  {const P=new Float32Array(N*12),Q=new Float32Array(N*12),I=new Uint16Array(N*6);
+    for(let i=0;i<N;i++){const a=r(),b=r(),c=r(),w=r();for(let k=0;k<4;k++){P.set([a,b,c],(i*4+k)*3);Q.set([w,k&1?1:-1,k>>1],(i*4+k)*3);}
+      I.set([i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3],i*6);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('s2',new THREE.BufferAttribute(Q,3));g.setIndex(new THREE.BufferAttribute(I,1));
+    const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,
+      vertexShader:`attribute vec3 s2;uniform vec3 camP,fall,box;uniform float t,len,rainK;varying float vA;varying vec2 vC;`+(RAIN.vt?OCC:'float roofY(vec2 xz){return -1e4;}')+`
+        void main(){vC=s2.yz;vA=0.0;
+          if(s2.x>rainK){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+          vec3 p=position*box+fall*t*(0.85+0.3*s2.x);p=mod(p-camP+box*0.5,box)+camP-box*0.5;
+          if(p.y<roofY(p.xz)-0.05){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+          vec3 dir=normalize(fall);vec3 q=p-dir*len*(0.7+0.6*fract(s2.x*13.7))*s2.z;float dc=distance(p,cameraPosition);
+          q+=normalize(cross(dir,normalize(q-cameraPosition)))*s2.y*(0.006+dc*0.0011);
+          vA=smoothstep(1.2,3.5,dc)*(1.0-smoothstep(box.x*0.33,box.x*0.5,dc));
+          gl_Position=projectionMatrix*viewMatrix*vec4(q,1.0);}`,
+      fragmentShader:`uniform vec3 col;uniform float alpha;varying float vA;varying vec2 vC;
+        void main(){float a=vA*alpha*(1.0-abs(vC.x))*(0.35+0.65*(1.0-vC.y));if(a<0.004)discard;gl_FragColor=vec4(col,a);}`});
+    const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=5;o.visible=false;scene.add(o);RAIN.mesh=o;}
+  // the splashes: a ring and a crown of drops, 0.6 s each, at a new place each time
+  {const P=new Float32Array(NS*12),Q=new Float32Array(NS*12),I=new Uint16Array(NS*6);
+    for(let i=0;i<NS;i++){const a=r(),b=r(),w=r();for(let k=0;k<4;k++){P.set([a,w,b],(i*4+k)*3);Q.set([r(),k&1?1:-1,k>>1?1:-1],(i*4+k)*3);}
+      I.set([i*4,i*4+1,i*4+2,i*4+2,i*4+1,i*4+3],i*6);}
+    for(let i=0;i<NS;i++)for(let k=1;k<4;k++)Q[(i*4+k)*3]=Q[i*12];
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('s2',new THREE.BufferAttribute(Q,3));g.setIndex(new THREE.BufferAttribute(I,1));
+    const m=new THREE.ShaderMaterial({uniforms:U,transparent:true,depthWrite:false,fog:false,
+      vertexShader:`attribute vec3 s2;uniform vec3 camP;uniform float t,rainK,ground;varying float vA,vR;varying vec2 vC;`+(RAIN.vt?OCC:'float roofY(vec2 xz){return -1e4;}')+`
+        void main(){vC=s2.yz;vA=0.0;
+          if(position.y>rainK){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
+          float k=t*1.7+s2.x*9.0,ph=fract(k),cy=floor(k);
+          vec2 xz=fract(position.xz+vec2(0.618,0.382)*cy)*24.0;xz=mod(xz-camP.xz+12.0,24.0)+camP.xz-12.0;
+          float y=roofY(xz);if(y<-1e3)y=ground;
+          float sz=0.05+0.2*ph;vR=ph;
+          vec3 q=vec3(xz.x+s2.y*sz,y+0.03,xz.y+s2.z*sz);float dc=distance(q,cameraPosition);
+          vA=(1.0-ph)*(1.0-smoothstep(8.0,12.0,distance(xz,camP.xz)))*smoothstep(0.8,2.0,dc);
+          gl_Position=projectionMatrix*viewMatrix*vec4(q,1.0);}`,
+      fragmentShader:`uniform vec3 col;uniform float alpha;varying float vA,vR;varying vec2 vC;
+        void main(){float d=length(vC),ring=smoothstep(0.62,0.82,d)*(1.0-smoothstep(0.82,1.0,d));
+          float a=vA*ring*alpha*2.2;if(a<0.004)discard;gl_FragColor=vec4(col*1.2,a);}`});
+    const o=new THREE.Mesh(g,m);o.frustumCulled=false;o.renderOrder=5;o.visible=false;scene.add(o);RAIN.spl=o;}
+}
+// (the highest surface round the camera: drawn from above, as depth, by the scene's own meshes; the rain, the
+// splashes, the glows, the sky and the fog left out)
+function rainOcc(cx,cy,cz){
+  const c=RAIN.c,s=RAIN.S/RAIN.res;cx=Math.round(cx/s)*s;cz=Math.round(cz/s)*s;c.set(cx,cy+RAIN.top,cz);RAIN.t=clock;
+  const oc=RAIN.oc;oc.position.copy(c);oc.lookAt(cx,c.y-1,cz);oc.updateMatrixWorld();
+  const hid=[RAIN.mesh,RAIN.spl,sky,...NIGHT.ptObj,...NIGHT.pools];if(NIGHT.beams)hid.push(NIGHT.beams);const vis=hid.map(o=>o.visible);for(const o of hid)o.visible=false;
+  const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,om=scene.overrideMaterial,bg=scene.background,fog=scene.fog,cc=new THREE.Color();renderer.getClearColor(cc);const ca=renderer.getClearAlpha();
+  sm.autoUpdate=false;sm.needsUpdate=false;scene.overrideMaterial=RAIN.om;scene.background=null;scene.fog=null;
+  renderer.setRenderTarget(RAIN.occ);renderer.setClearColor(0xffffff,1);renderer.clear();renderer.render(scene,oc);renderer.setRenderTarget(null);
+  renderer.setClearColor(cc,ca);sm.autoUpdate=au;sm.needsUpdate=nu;scene.overrideMaterial=om;scene.background=bg;scene.fog=fog;
+  hid.forEach((o,i)=>o.visible=vis[i]);
+  RAIN.U.occC.value.copy(c);RAIN.U.occOn.value=1;
+}
+function rainFrame(dt){
+  const W=WX,on=W.rain>0.01;
+  if(!RAIN.mesh){if(!on)return;rainInit();}
+  const U=RAIN.U,cp=camera.position;
+  RAIN.mesh.visible=RAIN.spl.visible=on;if(!on){U.occOn.value=0;RAIN.c.set(1e9,0,1e9);return;}
+  U.camP.value.copy(cp);U.t.value=clock%600;U.rainK.value=W.rain;
+  U.fall.value.set(1.2+4.5*W.wind,-9.5-2*W.storm,0.6+1.5*W.wind);U.len.value=0.5+0.35*W.storm;
+  const lv=Math.min(1,hemi.intensity*0.75+sun.intensity*0.12);U.col.value.setRGB(0.75,0.78,0.82).multiplyScalar(0.25+0.75*lv).lerp(SKY.C.flash,Math.min(1,W.flash*0.8));
+  U.ground.value=player.y||0;
+  if(RAIN.vt&&(Math.hypot(cp.x-RAIN.c.x,cp.z-RAIN.c.z)>6||Math.abs(cp.y+RAIN.top-RAIN.c.y)>40||clock-RAIN.t>2))rainOcc(cp.x,cp.y,cp.z);
+}
 
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -8905,6 +9032,7 @@ function useKey(){
   const T=trainBoardable();if(T){boardTrain(T);return;}
   const c=nearestCar();if(c)enterCar(c);}
 $('nightBtn').addEventListener('click',e=>{e.stopPropagation();nightToggle();e.currentTarget.blur();});
+$('wxBtn').addEventListener('click',e=>{e.stopPropagation();wxToggle();e.currentTarget.blur();});wxIcon();
 addEventListener('keydown',e=>{
   if(state!=='play')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
@@ -8917,6 +9045,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyQ')startMove();
   if(e.code==='KeyG')$('fps').hidden=!$('fps').hidden;
   if(e.code==='KeyN')nightToggle();
+  if(e.code==='KeyT')wxToggle();
   if(e.code==='Tab')$('help').hidden=!$('help').hidden;
   if(e.code==='KeyP')paused=!paused;
 });
@@ -9670,6 +9799,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
+  WX,SKY,RAIN,ENVS,wxToggle,wxSet,nightToggle,applySky,rainOcc,
   TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
