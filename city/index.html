@@ -349,6 +349,49 @@ function nightFrame(dt){
       _nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count++,_nbm);}
     B.material.opacity=NIGHT.n*0.75;B.visible=B.count>0;B.instanceMatrix.needsUpdate=true;}
   wetRefl();NIGHT.bq.length=0;}
+// ---- (v41) the storm's lightning: a bolt now and then (a jagged stroke from the cloud base to the ground or the sea,
+// 600..1600 m off, with branches; a bright core and a faint wide halo, lit while the flash lasts) and its thunder
+// (a crack if near, then a long rumble, after distance / 343 m/s); the rain's hiss (louder on a car's roof)
+const BOLT={mesh:null,max:900,dist:1000};
+function wxBolt(show){
+  const cp=camera.position,r=WX.r,fw=camera.getWorldDirection(_wv),a=r()<0.75?Math.atan2(fw.x,fw.z)+(r()-0.5)*1.6:r()*Math.PI*2,d=600+r()*1000;BOLT.dist=d;   // (mostly where one looks)
+  if(typeof wxThunder==='function')wxThunder(d);
+  if(!show)return;
+  if(!BOLT.mesh){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(BOLT.max*3),3));
+    g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(BOLT.max*3),3));
+    BOLT.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false,side:THREE.DoubleSide}));
+    BOLT.mesh.frustumCulled=false;BOLT.mesh.renderOrder=6;scene.add(BOLT.mesh);}
+  const P=BOLT.mesh.geometry.attributes.position,C=BOLT.mesh.geometry.attributes.color;let n=0;
+  const bx=cp.x+Math.sin(a)*d,bz=cp.z+Math.cos(a)*d,rx=Math.cos(a),rz=-Math.sin(a);    // (the stroke's plane faces the camera)
+  const quad=(x0,y0,x1,y1,w,k)=>{if(n+6>BOLT.max)return;const pts=[[x0-w,y0],[x0+w,y0],[x1+w,y1],[x0-w,y0],[x1+w,y1],[x1-w,y1]];
+    for(const [u,y] of pts){P.setXYZ(n,bx+rx*u,y,bz+rz*u);C.setXYZ(n,0.75*k,0.8*k,k);n++;}};
+  let drift=(r()-0.5)*0.8;
+  const stroke=(x,y,yEnd,w,k,depth)=>{while(y>yEnd){const dy=5+r()*16,nx=x+((r()-0.5)*1.7+drift*(depth?2.5:1))*dy;quad(x,y,nx,y-dy,w,k);quad(x,y,nx,y-dy,w*3.5,k*0.06);
+      if(depth<2&&r()<0.2){drift=(r()-0.5)*1.2;stroke(nx,y-dy,y-dy-40-r()*140,w*0.55,k*0.5,depth+1);drift=(r()-0.5)*0.8;}x=nx;y-=dy;}};
+  stroke(0,420+r()*80,Math.max(-2,SEA_Y_SAFE()),1.2+d*0.0011,1.8,0);
+  for(let i=n;i<BOLT.max;i++)P.setXYZ(i,0,0,0);
+  P.needsUpdate=true;C.needsUpdate=true;BOLT.t=0.6;BOLT.mesh.visible=true;
+}
+function SEA_Y_SAFE(){return typeof SEA_Y==='number'?SEA_Y:0;}
+function boltFrame(dt){const B=BOLT.mesh;if(!B||!B.visible)return;BOLT.t-=dt;B.material.opacity=Math.min(1,WX.flash*1.4+0.15*Math.max(0,BOLT.t));if(BOLT.t<=0&&WX.flash<=0)B.visible=false;}
+let WXA=null;
+function wxThunder(d){
+  if(!AC)return;const t0=AC.currentTime+Math.min(6,d/343),dur=2.5+WX.r()*2.5,v=0.5/(1+d/700);
+  if(!BOLT.buf){const nb=AC.createBuffer(1,AC.sampleRate*6,AC.sampleRate),nd=nb.getChannelData(0);let q=0;     // (one brown noise, made once)
+    for(let i=0;i<nd.length;i++){q=0.985*q+0.015*(Math.random()*2-1);nd[i]=q*6*(0.6+0.4*Math.sin(i/AC.sampleRate*3.3*Math.PI*2));}BOLT.buf=nb;}
+  const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=BOLT.buf;s.playbackRate.value=0.8+WX.r()*0.4;f.type='lowpass';f.frequency.value=d<900?520:260;
+  g.gain.setValueAtTime(0,t0);g.gain.linearRampToValueAtTime(v*(d<900?1.4:0.8),t0+0.05);g.gain.exponentialRampToValueAtTime(v*0.45,t0+0.6);
+  g.gain.linearRampToValueAtTime(v*0.6,t0+0.9+WX.r()*0.6);g.gain.exponentialRampToValueAtTime(0.0005,t0+dur);
+  s.connect(f);f.connect(g);g.connect(AC.destination);s.start(t0);s.stop(t0+dur+0.3);
+}
+function wxSound(){
+  if(!AC)return;
+  if(!WXA){const nb=AC.createBuffer(1,AC.sampleRate*2,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+    const s=AC.createBufferSource(),hp=AC.createBiquadFilter(),lp=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nb;s.loop=true;
+    hp.type='highpass';hp.frequency.value=500;lp.type='lowpass';lp.frequency.value=5200;g.gain.value=0;s.connect(hp);hp.connect(lp);lp.connect(g);g.connect(AC.destination);s.start();WXA={g,lp};}
+  const inCar=!!player.car,v=WX.rain*(inCar?0.09:0.06)*(paused?0:1);
+  WXA.g.gain.setTargetAtTime(v,AC.currentTime,0.4);WXA.lp.frequency.setTargetAtTime(inCar?1800:5200,AC.currentTime,0.3);
+}
 // (v41) the lights mirrored in the wet road: for each street lamp, floodlight and near car's lamp, a long soft streak
 // on the ground where its reflection falls (on the line from the light's foot to the camera, where the heights divide
 // it), stretched toward the camera as a wet road smears it; the lamps' at night, the cars' too in the rain by day
@@ -438,7 +481,8 @@ function wxStep(dt){
   for(let i=W.fq.length-1;i>=0;i--){const q=W.fq[i];q[0]-=dt;if(q[0]<=0){W.flash=Math.max(W.flash,q[2]*Math.min(1,(q[0]+q[1])/q[1]));if(q[0]+q[1]<=0)W.fq.splice(i,1);}}
   if(Math.abs(W.cover-c0)+Math.abs(W.rain-r0)+Math.abs(W.storm-s0)+Math.abs(W.wet-w0)*0.5+Math.abs(W.bow-b0)>0.003||W.flash!==f0)SKY.dirty=true;
   WETU.uWet.value=W.wet;WETU.uRain.value=W.rain;WETU.uWT.value=clock%1000;
-  rainFrame(dt);
+  if(typeof WIND!=='undefined'&&WIND.k)WIND.k.value=1+0.7*W.rain+1.5*W.storm;
+  rainFrame(dt);boltFrame(dt);wxSound();
 }
 
 // ---- (v41) the rain: streaks (one draw call: up to 12000, in a 50 x 30 x 50 m box round the camera, wrapped in the
@@ -6496,7 +6540,7 @@ function animSea(dt){
 }
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
-const WIND={time:{value:0}};
+const WIND={time:{value:0},k:{value:1}};
 // cards: leaf-cluster cards seen nearly edge on fade out (the alpha test drops them), not smeared into long streaks;
 // by the face's own normal (from the derivatives: the cards' normals are bent out over the crown, for its shading)
 function swayMat(m0,flutter,depth,cards,outN){   // (a copy of a material, its vertices moved by the wind; its shadow's too)
@@ -6512,15 +6556,15 @@ function swayMat(m0,flutter,depth,cards,outN){   // (a copy of a material, its v
     if(cards)sh.fragmentShader=sh.fragmentShader.replace('#include <alphatest_fragment>',
       `{vec3 fn=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));diffuseColor.a*=smoothstep(0.05,0.3,abs(dot(fn,normalize(vViewPosition))));}
       #include <alphatest_fragment>`);
-    sh.uniforms.uWind=WIND.time;
-    sh.vertexShader='uniform float uWind;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    sh.uniforms.uWind=WIND.time;sh.uniforms.uWindK=WIND.k;
+    sh.vertexShader='uniform float uWind;uniform float uWindK;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
       #ifdef USE_INSTANCING
         vec2 wo=vec2(instanceMatrix[3][0],instanceMatrix[3][2]);
       #else
         vec2 wo=vec2(0.0);
       #endif
       float wph=wo.x*0.11+wo.y*0.07,wh=max(transformed.y-0.6,0.0);
-      float ws=sin(uWind*1.05+wph)*0.65+sin(uWind*2.2+wph*1.7)*0.25+sin(uWind*0.37+wph*0.3)*0.35;
+      float ws=(sin(uWind*1.05*(0.6+0.4*uWindK)+wph)*0.65+sin(uWind*2.2*(0.6+0.4*uWindK)+wph*1.7)*0.25+sin(uWind*0.37+wph*0.3)*0.35)*uWindK+(uWindK-1.0)*0.5;
       transformed.x+=ws*0.0021*wh*wh;transformed.z+=ws*0.0013*wh*wh;
       ${flutter?'transformed.y+=sin(uWind*7.0+position.x*3.1+position.z*2.3+wph)*0.012*wh;transformed.x+=cos(uWind*5.3+position.y*2.7+wph)*0.008*wh;':''}`);
   };
@@ -9852,7 +9896,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
@@ -9863,7 +9907,6 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
   PSH,peopleShadowPass,shadowFocus,
-  WX,SKY,RAIN,ENVS,wxToggle,wxSet,nightToggle,applySky,rainOcc,
   TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
