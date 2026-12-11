@@ -1,42 +1,26 @@
 {
  "Jet": {
-  "triangles": 22070,
+  "triangles": 20518,
   "size": [
-   35.4,
-   38.6,
-   10.75
+   34.847,
+   37.632,
+   11.21
   ]
  },
- "Turboprop": {
-  "triangles": 9492,
+ "Widebody": {
+  "triangles": 25222,
   "size": [
-   27.2,
-   27.5,
-   7.9
+   60.547,
+   64.5,
+   16.95
   ]
  },
- "TurboProp": {
-  "triangles": 96,
+ "Freighter": {
+  "triangles": 18472,
   "size": [
-   3.747,
-   0.78,
-   3.747
-  ]
- },
- "LightPlane": {
-  "triangles": 2230,
-  "size": [
-   11.12,
-   8.35,
-   2.994
-  ]
- },
- "LightProp": {
-  "triangles": 74,
-  "size": [
-   0.331,
-   0.37,
-   1.9
+   34.847,
+   37.632,
+   11.21
   ]
  }
 }

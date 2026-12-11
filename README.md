@@ -989,6 +989,45 @@ What changed:
 Under phone emulation (`tools/test/mob_test.js`), scene textures are about 150 MB and the CPU copies of geometry about
 320 MB. The game reaches play with no errors. The desktop view is unchanged.
 
+## v34: real-looking planes, seven types
+
+Every plane was rebuilt after the proportions of real types (looked up on the web), in made-up liveries:
+
+- **Shapes** (`blender/make_planes.py`, which no longer uses lathed tubes and slab wings):
+  - **Bodies** are lofted from sections: a drooped nose whose top rounds in over a longer run than its bottom (the
+    windscreen's slope), and an upswept tail cone ending at the APU's exhaust.
+  - **Wings, fins and tailplanes** are airfoils lofted between stations: taper, 15% thick down to 10%, sweep,
+    dihedral, the jet's trailing-edge crank, blended winglets or a raked tip.
+  - **Turbofans** are lathed: a rounded intake lip, a fan with its blades and spinner, cowl seams, and the core cowl,
+    hot nozzle and plug out of the back. They hang on forward-swept pylons.
+  - **Flight deck glass:** six panes and a middle post that follow the nose.
+  - **Windows, doors and lettering** lie on the skin.
+  - **Paint:** the skin's panel lines are faint, and the control surfaces' seams are drawn on the wings.
+- **Types:**
+
+  | Type | Model | Livery |
+  |---|---|---|
+  | narrow-body twin, 37.6 m, 35 m span with sharklets | `Jet` | Sunset Bay, at the jet bridges |
+  | wide-body twin, 63 m, 60 m span, four-wheel bogies | `Widebody` | Sunset Bay |
+  | narrow-body freighter, no windows, a main-deck cargo door | `Freighter` | Northcove Cargo, red and grey |
+  | rear-engined regional jet with a T-tail, 32 m | `RegionalJet` | Alderwind, green |
+  | business jet, rear engines, T-tail, 20 m | `BizJet` | private, grey and gold |
+  | high-wing turboprop with a T-tail, 27 m, six-bladed propellers | `Turboprop` | Alderwind |
+  | four-seat trainer, 8.3 m, its cabin furnished | `LightPlane` | white with red and blue stripes |
+
+  `planes.glb` holds the first three; `planes2.glb` holds the rest, so each gets a 2048 atlas.
+- **The airport:** the four jet bridges take the narrow-bodies. The others nose in at five remote stands north of the
+  terminal (x 1255–1270, z −790 to −565), with their tails clear of the taxilane's wingtips. They push back south and
+  taxi out north, along the parallel taxiway to the runway. The fuel and stairs trucks moved off those stands. The
+  fleet is ten planes (nine airliners and the light plane).
+  - A taxiing plane no longer stops for the parked ones. The stands are clear of the routes, and a wide plane's box
+    reached over them.
+- **Checks:**
+  - `ap_soak` (30 minutes): no runway conflicts, nothing stuck, every type cycles.
+  - The new `ap_clear` draws the planes in plan as segments, heights ignored. The closest a moving plane came to
+    another in 20 minutes was 11.4 m.
+  - `cg_perf`: street 745 calls / 3.85 ms, high 486 / 4.04 ms, sea 558 / 4.31 ms.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
