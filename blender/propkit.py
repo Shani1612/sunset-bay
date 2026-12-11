@@ -455,6 +455,21 @@ def material(key):
         w = S.noise(1.0, 2.0, vec=S.scale_vec((900.0, 900.0, 900.0)))
         col = S.mix(S.math('MULTIPLY', w, 0.12), col, tuple(c * 0.85 for c in (base[:3])) + (1,))
         S.bump(w, 0.15, 0.001)
+    elif kind in ('hazard', 'checker'):
+        # (hazard: black stripes at 45 degrees, 15 cm, on the yellow (a bumper's warning band); checker: 20 cm black
+        # squares (the follow-me car's band))
+        xyz = S.n('ShaderNodeSeparateXYZ'); S.link(S.co, xyz.inputs[0])
+        if kind == 'hazard':
+            t = S.math('ADD', S.math('ADD', xyz.outputs[0], xyz.outputs[1]), xyz.outputs[2])
+            st = S.math('GREATER_THAN', S.math('FRACT', S.math('DIVIDE', t, 0.3)), 0.5)
+        else:
+            f = lambda o: S.math('FLOOR', S.math('DIVIDE', S.math('ADD', o, 0.013), 0.2))
+            t = S.math('ADD', S.math('ADD', f(xyz.outputs[0]), f(xyz.outputs[1])), f(xyz.outputs[2]))
+            st = S.math('GREATER_THAN', S.math('FRACT', S.math('MULTIPLY', t, 0.5)), 0.25)
+        col = S.mix(st, base, (0.05, 0.05, 0.055, 1))
+        var = S.noise(6.0, 3.0)
+        col = S.mix(S.math('MULTIPLY', var, 0.12), col, (0.3, 0.3, 0.3, 1))
+        S.bump(S.noise(900.0, 2.0), 0.08, 0.001)
     elif kind == 'hull':
         cav = S.ramp(S.ao(0.08), 0.45, 1.0)
         col = S.mix(S.math('MULTIPLY', S.math('SUBTRACT', 1.0, cav), 0.4), base, (0.08, 0.08, 0.08, 1))

@@ -623,7 +623,11 @@ const railNear=(x,z,m,hill)=>{const H=RAIL.head;if(x>H.x0-m+20&&x<H.x1&&z>H.z0-m
 const RSZ=[
   {k:'diner',x0:968,x1:1062,z0:-2424,z1:-2360,Y:3.1,ease:14},
   {k:'stripN',x0:800,x1:942,z0:CZ-75,z1:CZ-9,Y:0,ease:12},
-  {k:'stripS',x0:962,x1:1062,z0:CZ+9,z1:CZ+70,Y:0,ease:12}];
+  {k:'stripS',x0:962,x1:1062,z0:CZ+9,z1:CZ+70,Y:0,ease:12},
+  // (v37) the airport's car park, behind the terminal (west of the railway; the footbridge over it), and its way in
+  // off the farm road to the north (z -438.5: kept clear of it, the road's line not cut)
+  {k:'apPark',x0:986,x1:1113,z0:-424,z1:-262,Y:0.4,ease:14},
+  {k:'apParkIn',x0:1027,x1:1043,z0:-433,z1:-424,Y:0.4,ease:5}];
 function rsIn(x,z,m){for(const Z of RSZ)if(x>Z.x0-m&&x<Z.x1+m&&z>Z.z0-m&&z<Z.z1+m)return Z;return null;}
 const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:terrNatural(P.x,P.z)+11,b0:CZ+1830,b1:CZ+1930};})();
 function rsHill(x,z){const d=Math.hypot(x-RSL.x,z-RSL.z);return d>=74?0:1-sstep(26,74,d);}
@@ -632,7 +636,8 @@ function inBay(L,m){return !!L&&L.s>RSL.b0-m&&L.s<RSL.b1+m&&L.v<-HW_HALF+0.5&&-L
 // ---- the airport, east of the railway's airport station: its ground one level (the station's yard's), eased into
 // the land over 30 m. The runway north-south (thresholds at rz0 and rz1, 2000 m; 45 m wide, 7.5 m shoulders, 30 m
 // blast pads), the parallel taxiway 70 m west of it with four links, the apron before the terminal and the hangars,
-// the landside pad (tower, hangars, fuel farm), the car park south of the fence and the road in from the CZ road
+// the landside pad (tower, hangars, fuel farm), the service road in from the CZ road to the gate (v37: the car park
+// behind the terminal, across the railway: RSZ apPark)
 const AP=(()=>{const S=RAIL.ST[1],Y=S.y+RAIL_PFH-0.02;
   const A={x0:1176,x1:1488,z0:-2395,z1:-112,Y,ease:30,RX:1440,RW:22.5,RSH:7.5,rz0:-2300,rz1:-300,TX:1370,TW:11.5,TSH:5,
     links:[-2300,-1650,-1000,-320],fenceZ0:-2390,fenceZ1:-252,fenceX0:1180,fenceX1:1497,gate:[1296,1304],
@@ -649,13 +654,22 @@ const AP=(()=>{const S=RAIL.ST[1],Y=S.y+RAIL_PFH-0.02;
     [1268,-1240,A.TX-T+0.5,-1160,'apron'],                     // (the fire station's, out to the taxiway)
     [1204,-1312,1228,-1290,'pad'],                             // (the radar's)
     [1159,-400,1190.5,-300,'walk'],
-    [1185,-246,1340,-128,'park'],
-    [1294,-128.5,1306,-40,'road']];
+    [1294,-252,1306,-40,'road']];
   return A;})();
-// the car park's bays (v36): six pairs of rows either side of an aisle, 2.6 x 5 m, west and east of the lane up the
-// middle (x 1290..1310, from the road in to the gate); [x0, bays] blocks; each row's z0, its back line, the cars' heading
-const AP_PARK={w:2.6,blocks:[[1189,38],[1311,10]],rows:[]};
-for(let k=0;k<6;k++){const z=-244+k*17;AP_PARK.rows.push({z0:z,back:z,a:Math.PI},{z0:z+12,back:z+17,a:0});}
+// (v37) the footbridge from the car park over the railway to the station's walk before the terminal: its deck (yD,
+// 6 m over the rails: the trains pass under, out of reach) from x 1102 to 1163 along z -360; stairs down from it at
+// both ends, north into the car park's walk (41 risers to its ground, Y 0.4) and east onto the station's walk (30, to
+// AP.Y); walkable boxes {x0, x1, z0, z1, y}, for what is already up there (hint)
+const AP_FB=(()=>{const F={x0:1100,x1:1174,z0:-376,z1:-356,yD:7.8,B:[]},Yp=RSZ.find(z=>z.k==='apPark').Y,yD=F.yD;
+  F.deck={x0:1102,x1:1163,z0:-361.8,z1:-358.2};F.B.push({...F.deck,y:yD});
+  F.west={x0:1104.6,x1:1107.4,z1:-361.8,n:41,run:0.3,y0:Yp};F.west.z0=F.west.z1-(F.west.n-1)*0.3;
+  for(let i=1;i<F.west.n;i++)F.B.push({x0:F.west.x0,x1:F.west.x1,z0:F.west.z0+(i-1)*0.3,z1:F.west.z0+i*0.3,y:Yp+i*(yD-Yp)/F.west.n});
+  F.east={z0:-361.4,z1:-358.6,x0:1163,n:30,run:0.3,y0:AP.Y};F.east.x1=F.east.x0+(F.east.n-1)*0.3;
+  for(let i=1;i<F.east.n;i++)F.B.push({x0:F.east.x0+(F.east.n-1-i)*0.3,x1:F.east.x0+(F.east.n-i)*0.3,z0:F.east.z0,z1:F.east.z1,y:AP.Y+i*(yD-AP.Y)/F.east.n});
+  return F;})();
+function fbY(x,z,hint){const F=AP_FB;if(hint===undefined||x<F.x0||x>F.x1||z<F.z0||z>F.z1)return null;let y=null;
+  for(const b of F.B)if(x>=b.x0&&x<=b.x1&&z>=b.z0&&z<=b.z1&&hint>b.y-1.3&&(y===null||b.y>y))y=b.y;
+  return y;}
 function apIn(x,z,m){return x>AP.x0-m&&x<AP.x1+m&&z>AP.z0-m&&z<AP.z1+m;}
 function apPaved(x,z,m){if(!apIn(x,z,m+40)&&!(x>1290-m&&x<1310+m&&z>-130-m&&z<-38))return false;
   for(const r of AP.rects)if(x>r[0]-m&&x<r[2]+m&&z>r[1]-m&&z<r[3]+m)return true;
@@ -777,6 +791,7 @@ function riverAt(s){const R=RIVER.pts;const f=clamp(s/20,0,R.length-1.001),i=Mat
   return {x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t),tx:lerp(a.tx,b.tx,t),tz:lerp(a.tz,b.tz,t),hw:lerp(a.hw,b.hw,t)};}
 // the ground out of the city: the highway's pavement (on the big bridge only for what is already up there), or the country
 function countryY(x,z,hint){
+  {const w=fbY(x,z,hint);if(w!==null)return w;}                     // (v37: the airport's footbridge, for what is up on it)
   // (the interchanges added: the road over its fill and bridge (the bridge for what is already up there), paved)
   for(const I of ICS){const az=Math.abs(z-I.Z);if(az>8.3||x<I.x0||x>I.x1)continue;const ax=Math.abs(x-I.X);
     if(ax<I.XA){const h=I.Y0+icDeck(I,ax);if(ax>I.XB||(hint!==undefined&&hint>h-1.3))return h;}
@@ -5018,6 +5033,24 @@ function buildRoadside(){
     for(const x of [988,1048]){add('FlagPoles',modM(x,Y,CZ+11.5,1,0));addLine(x-2.5,CZ+11.5,x+2.5,CZ+11.5,0.5,Y,-1,1);}
     for(const x of [1000,1036])add('FlowerBed',modM(x,Y,CZ+12,1,0));
     for(let x=962;x<=1064;x+=9)RS_TREES.push([x,CZ+74,r()<0.5?'Cypress':'Olive']);}
+  // ================= (v37) the airport's car park, behind the terminal across the railway (as at real airports: the
+  // car parks landside, the way in from behind): in off the farm road to the north past the booth and its barrier
+  // (the airport's builder: the booth, the signs, the footbridge); a road down the middle (x 1028..1042), nine
+  // pairs of rows of bays (2.6 x 5 m, back to back, 7 m aisles) either side of it; along the east side a walk to the
+  // footbridge's stairs (x 1101..1113); trees round it
+  {const Z=RSZ.find(z=>z.k==='apPark'),Y=Z.Y,W=2.6;
+    drape(A,Z.x0,Z.z0,1100.5,Z.z1,0.012,6,6);drape(A,1027,-436,1043,Z.z0,0.012,2,6);
+    drape(Cb,1100.5,Z.z0,Z.x1,Z.z1,0.03,3,3);
+    for(let z=Z.z0+4;z<Z.z1-2;z+=6)flat(Mk,1034.9,z,1035.1,z+3,Y+0.04,1);                    // (the road's middle)
+    for(let k=0;k<9;k++){const z0=-416+k*17;
+      for(const [xa,n] of [[988,15],[1043,22]]){
+        for(let j=0;j<=n;j++){const x=xa+j*W;flat(Mk,x-0.06,z0,x+0.06,z0+5,Y+0.04,1);flat(Mk,x-0.06,z0+12,x+0.06,z0+17,Y+0.04,1);}
+        flat(Mk,xa,z0-0.06,xa+n*W,z0+0.06,Y+0.04,1);flat(Mk,xa,z0+16.94,xa+n*W,z0+17.06,Y+0.04,1);
+        for(let j=0;j<n;j++){const x=xa+(j+0.5)*W;
+          RS_CARS.push({x,z:z0+2.5,a:Math.PI,y:Y,p:MOBILE?0.86:0.7},{x,z:z0+14.5,a:0,y:Y,p:MOBILE?0.86:0.7});}}}
+    for(let z=Z.z0+6;z<=Z.z1-4;z+=10)RS_TREES.push([Z.x0-4,z,r()<0.5?'Cypress':'Olive']);
+    for(let x=Z.x0+4;x<=1096;x+=10)RS_TREES.push([x,Z.z1+4,r()<0.5?'Cypress':'Olive']);
+    for(let x=Z.x0+4;x<=1100;x+=10)if(x<1016||x>1074)RS_TREES.push([x,Z.z0-4,r()<0.5?'Cypress':'Olive']);}
   // ---- the meshes: asphalt, the stalls' lines, the walks, the gravel path, the signs; the models, instanced
   {const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
     const mm=new THREE.MeshStandardMaterial({color:lc('#e8e6df'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});meshOf(Mk,mm);
@@ -5108,7 +5141,7 @@ function buildAirport(){
   // (v36) the remote stands' lead-ins, stop bars and numbers (5 to 9); each stand's red safety line round where its
   // plane stands (halfway to a neighbour at most); the service road behind the jets' tails (to the gate); the
   // taxiways' edges (double yellow, open where the aprons and links join); the centre lines' curves (the planes'
-  // own: 22 m) into the links, the apron and onto the runway; the car park's bays
+  // own: 22 m) into the links, the apron and onto the runway
   const RD=R(12,268,8,8);
   const ln=(x0,z0,x1,z1,w,uv)=>{const L=Math.hypot(x1-x0,z1-z0);if(L>0.01)mq((x0+x1)/2,(z0+z1)/2,(x1-x0)/L,(z1-z0)/L,w,L,uv);};
   const STS=apStands(),zs=STS.map(o=>o.z).sort((a,b)=>a-b);
@@ -5133,17 +5166,14 @@ function buildAirport(){
   for(const z of A.links){if(z!==A.links[3])arc(A.TX+22,z+22,PI,1.5*PI);if(z!==A.links[0])arc(A.TX+22,z-22,PI,0.5*PI);}
   arc(A.RX-22,-1628,0,-0.5*PI);arc(A.RX-22,-342,0,0.5*PI);
   arc(A.TX-22,-827,0,0.5*PI);arc(A.TX-22,-783,0,-0.5*PI);arc(1347,-783,PI,1.5*PI);arc(1347,-342,PI,0.5*PI);
-  for(const r of AP_PARK.rows)for(const [xa,n] of AP_PARK.blocks){const xb=xa+n*AP_PARK.w;
-    for(let j=0;j<=n;j++)ln(xa+j*AP_PARK.w,r.z0,xa+j*AP_PARK.w,r.z0+5,0.12,WH);ln(xa,r.back,xb,r.back,0.12,WH);
-    for(let j=0;j<n;j++)RS_CARS.push({x:xa+(j+0.5)*AP_PARK.w,z:r.z0+2.5,a:r.a,y:Y+0.09,p:MOBILE?0.86:0.7});}
-  for(let z=-240;z<-130;z+=8)mq(1300,z,0,-1,0.6,3,WH);                // (the lane's arrows: dashes up its middle)
+  for(let z=-240;z<-50;z+=8)mq(1300,z,0,-1,0.6,3,WH);                 // (the service road's middle: dashes)
   M.u.length&&(AP_STATE.marks=M.p.length/12);
   meshOf(M,new THREE.MeshStandardMaterial({map:MT,roughness:0.7,transparent:true,alphaTest:0.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),false);
   // the buildings and things (airport.glb, airport_big.glb): the terminal (its front on the apron, its back to the
   // station), the tower, two hangars, the fuel farm, the gate's booth; the runway's and taxiway's lights, the PAPIs, a
   // windsock, the taxiway signs; the ground vehicles parked by the stands and the hangars
   const TM=n=>{const G=[AIRPORTG,AIRPORTBG,AIRPORTGG,PLANESG,PLANES2G].find(G=>G&&G.scene.getObjectByName(n));return G?tpl(G.scene,n,false):null;};
-  const I={},add=(n,m)=>(I[n]||(I[n]=[])).push({m});
+  const I={},add=(n,m)=>{(I[n]||(I[n]=[])).push({m});if(n!=='GseWheel')gseParts(n,m,add);};
   add('Terminal',modM(1214,Y,-405,0,-1));SOLIDS.push({x0:1191,x1:1237,z0:-545,z1:-265});
   // (the jet bridges: from a rotunda by the terminal (1242.5, z+9) to a cab at (1256.4, z+3.25), where a jet's door is;
   // over the cars; the rotundas' columns, the legs by the cabs)
@@ -5164,8 +5194,8 @@ function buildAirport(){
   add('Windsock',modM(A.RX+A.RW+20,Y,-1300,1,0));addPost(A.RX+A.RW+20,-1300,0.5);
   for(const z of A.links.slice(0,3)){add('TaxiSign',modM(A.TX-A.TW-A.TSH-3,Y+0.08,z+A.TW+A.TSH+4,1,0));}
   // (the ground vehicles: fuel and stairs trucks by the hangars; the stands' own come and go: gseStep)
-  add('FuelTruck',modM(1290,Y+0.08,-588,1,0));SOLIDS.push({x0:1284.8,x1:1295.2,z0:-589.3,z1:-586.7});
-  add('StairsTruck',modM(1290,Y+0.08,-600,1,0));SOLIDS.push({x0:1285.6,x1:1294.6,z0:-601.2,z1:-598.8});
+  add('FuelTruck',modM(1290,Y+0.08,-588,1,0));SOLIDS.push({x0:1284.4,x1:1295.5,z0:-589.5,z1:-586.5});
+  add('StairsTruck',modM(1290,Y+0.08,-600,1,0));SOLIDS.push({x0:1287.7,x1:1293.7,z0:-601.4,z1:-598.6});
   // ---- (v36) the field's aids and the apron's life (airport_gse.glb; the fire station and the cargo shed in
   // airport_big.glb). Runway 36's approach lights: a barrette every 30 m from the threshold 600 m out over the farms
   // (their lamps level with the runway: taller posts where the land falls), the crossbar 300 m out; the threshold's
@@ -5195,11 +5225,65 @@ function buildAirport(){
     SOLIDS.push({x0:1246.5,x1:1269.8,z0:z-1,z1:z+1});}
   // (the GSE yard: tugs, belt loaders, GPUs, a catering truck, a fuel truck, buses, stairs, in rows lined up north-south)
   const yard=[['PushTug',1296,-1090,8],['PushTug',1305,-1090,8],['BeltLoader',1314,-1090,8],['BeltLoader',1321,-1090,8],['BeltLoader',1328,-1090,8],
-    ['GPU',1296,-1076,4],['GPU',1301,-1076,4],['GPU',1306,-1076,4],['CateringTruck',1316,-1076,10],['FuelTruck',1330,-1076,10],
+    ['GPU',1296,-1076,4],['GPU',1301,-1076,4],['GPU',1306,-1076,4],['CateringTruck',1316,-1076,10],['FuelTruck',1330,-1076,11.2],
     ['ApronBus',1302,-1062,14],['ApronBus',1322,-1062,14],['StairsTruck',1302,-1048,8],['Cone',1288,-1098,0],['Cone',1334,-1098,0]];
-  for(const [n,x,z,L] of yard){add(n,modM(x,Y+0.08,z,0,-1));if(L)SOLIDS.push({x0:x-1.6,x1:x+1.6,z0:z-L/2,z1:z+L/2});}
+  for(const [n,x,z,L] of yard){add(n,modM(x,Y+0.08,z,0,-1));const w=n==='PushTug'?2.0:1.6;if(L)SOLIDS.push({x0:x-w,x1:x+w,z0:z-L/2,z1:z+L/2});}
   for(const x of [1258,1274]){add('ApronBus',modM(x,Y+0.08,-277,1,0));SOLIDS.push({x0:x-6.8,x1:x+6.8,z0:-278.5,z1:-275.5});}
-  add('Totem',modM(1312,countryY(1312,-133),-133,1,0));addPost(1312,-133,0.8);
+  // (v37) the car park's way in, behind the terminal off the farm road: the booth and its barrier over the lane in,
+  // the totem (its signs both ways); the airport's sign by the road (below). The footbridge (AP_FB) over the
+  // railway: a glazed, roofed deck on three piers; its stairs, stringers and handrails; its walls, the bollards at the
+  // stairs' feet (no car up them), the stairs' undersides closed
+  add('GateHouse',modM(1024.5,countryY(1024.5,-430),-430,1,0));SOLIDS.push({x0:1022.8,x1:1026.2,z0:-431.4,z1:-428.6});
+  add('Totem',modM(1047,countryY(1047,-429),-429,1,0));addPost(1047,-429,0.8);
+  {const F=AP_FB,yD=F.yD,C=newG(),Sg=newG(),Gl=newG();
+    const box=(G,x0,y0,z0,x1,y1,z1)=>{const f=(a,b,c,d,nx,ny,nz)=>{const k=G.p.length/3;G.p.push(...a,...b,...c,...d);for(let q=0;q<4;q++)G.n.push(nx,ny,nz);
+        const uv=p=>nx?[p[2]/2,p[1]/2]:ny?[p[0]/2,p[2]/2]:[p[0]/2,p[1]/2];G.u.push(...uv(a),...uv(b),...uv(c),...uv(d));G.i.push(k,k+1,k+2,k,k+2,k+3);};
+      f([x0,y0,z0],[x0,y1,z0],[x0,y1,z1],[x0,y0,z1],-1,0,0);f([x1,y0,z0],[x1,y1,z0],[x1,y1,z1],[x1,y0,z1],1,0,0);
+      f([x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1],0,-1,0);f([x0,y1,z0],[x1,y1,z0],[x1,y1,z1],[x0,y1,z1],0,1,0);
+      f([x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0],0,0,-1);f([x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1],0,0,1);};
+    // (a slab along a line, from a to b: (sx, sz) its half width across, h down from the line)
+    const skew=(G,a,b,sx,sz,h)=>{const P=[[a[0]-sx,a[1],a[2]-sz],[a[0]+sx,a[1],a[2]+sz],[b[0]+sx,b[1],b[2]+sz],[b[0]-sx,b[1],b[2]-sz]],Q=P.map(p=>[p[0],p[1]-h,p[2]]);
+      const c=[(a[0]+b[0])/2,(a[1]+b[1])/2-h/2,(a[2]+b[2])/2];
+      const face=(p,q,r,t)=>{const e=[q[0]-p[0],q[1]-p[1],q[2]-p[2]],f=[t[0]-p[0],t[1]-p[1],t[2]-p[2]];let n=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];
+        const m=[(p[0]+r[0])/2-c[0],(p[1]+r[1])/2-c[1],(p[2]+r[2])/2-c[2]];if(n[0]*m[0]+n[1]*m[1]+n[2]*m[2]<0)n=n.map(v=>-v);const L=Math.hypot(...n)||1;
+        const k=G.p.length/3;G.p.push(...p,...q,...r,...t);for(let i=0;i<4;i++)G.n.push(n[0]/L,n[1]/L,n[2]/L);G.u.push(0,0,1,0,1,1,0,1);G.i.push(k,k+1,k+2,k,k+2,k+3);};
+      face(P[0],P[1],P[2],P[3]);face(Q[0],Q[1],Q[2],Q[3]);face(P[0],P[1],Q[1],Q[0]);face(P[1],P[2],Q[2],Q[1]);face(P[2],P[3],Q[3],Q[2]);face(P[3],P[0],Q[0],Q[3]);};
+    const D=F.deck,Wn=F.west,E=F.east;
+    box(C,D.x0,yD-0.55,D.z0-0.2,D.x1,yD,D.z1+0.2);                                                  // the deck
+    box(C,D.x0-0.3,yD+2.6,D.z0-0.5,D.x1+0.3,yD+2.85,D.z1+0.5);                                       // its roof
+    for(const [x0,x1] of [[D.x0,Wn.x0-0.1],[Wn.x1+0.1,D.x1]])box(Gl,x0,yD,D.z0-0.2,x1,yD+2.6,D.z0-0.14);
+    box(Gl,D.x0,yD,D.z1+0.14,D.x1,yD+2.6,D.z1+0.2);box(Gl,D.x0-0.06,yD,D.z0-0.2,D.x0,yD+2.6,D.z1+0.2);
+    for(let x=D.x0;x<=D.x1+0.01;x+=3.05)for(const z of [D.z0-0.17,D.z1+0.17]){if(z<-361&&x>Wn.x0-0.2&&x<Wn.x1+0.2)continue;box(Sg,x-0.07,yD,z-0.07,x+0.07,yD+2.6,z+0.07);}
+    for(const x of [1103.5,1134,1162.3]){const g=countryY(x,-360);box(C,x-0.4,g-0.5,-360.4,x+0.4,yD-0.55,-359.6);addPost(x,-360,0.6);}
+    // the stairs: the treads (each a riser high) on a sloped slab, steel stringers and handrails either side
+    const rw=(yD-Wn.y0)/Wn.n,re=(yD-E.y0)/E.n;
+    for(const b of F.B){if(b===F.B[0])continue;const r=b.x1-b.x0<1?re:rw;box(C,b.x0,b.y-r,b.z0,b.x1,b.y,b.z1);}
+    skew(C,[(Wn.x0+Wn.x1)/2,Wn.y0+rw,Wn.z0],[(Wn.x0+Wn.x1)/2,yD,Wn.z1],(Wn.x1-Wn.x0)/2,0,0.3);
+    skew(C,[E.x1+0.3,E.y0+re,(E.z0+E.z1)/2],[E.x0,yD,(E.z0+E.z1)/2],0,(E.z1-E.z0)/2,0.3);
+    for(const x of [Wn.x0-0.05,Wn.x1+0.05]){skew(Sg,[x,Wn.y0+0.25,Wn.z0-0.3],[x,yD+0.25,Wn.z1],0.05,0,0.45);
+      skew(Sg,[x,Wn.y0+1.05,Wn.z0-0.3],[x,yD+1.05,Wn.z1],0.03,0,0.06);
+      for(let t=0;t<=1.001;t+=0.25){const z=Wn.z0-0.3+(Wn.z1-Wn.z0+0.3)*t,y=Wn.y0+(yD-Wn.y0)*t;box(Sg,x-0.025,y,z-0.025,x+0.025,y+1.05,z+0.025);}}
+    for(const z of [E.z0-0.05,E.z1+0.05]){skew(Sg,[E.x1+0.3,E.y0+0.25,z],[E.x0,yD+0.25,z],0,0.05,0.45);
+      skew(Sg,[E.x1+0.3,E.y0+1.05,z],[E.x0,yD+1.05,z],0,0.03,0.06);
+      for(let t=0;t<=1.001;t+=0.25){const x=E.x1+0.3-(E.x1+0.3-E.x0)*t,y=E.y0+(yD-E.y0)*t;box(Sg,x-0.025,y,z-0.025,x+0.025,y+1.05,z+0.025);}}
+    box(C,(Wn.x0+Wn.x1)/2-0.3,Wn.y0-0.3,(Wn.z0+Wn.z1)/2-0.3,(Wn.x0+Wn.x1)/2+0.3,(Wn.y0+yD)/2-0.3,(Wn.z0+Wn.z1)/2+0.3);   // (the props under the flights)
+    box(C,(E.x0+E.x1)/2-0.3,E.y0-0.3,-360.3,(E.x0+E.x1)/2+0.3,(E.y0+yD)/2-0.3,-359.7);
+    const cm=new THREE.MeshStandardMaterial({color:lc('#c4c0b6'),roughness:0.85});meshOf(C,cm,true);
+    meshOf(Sg,new THREE.MeshStandardMaterial({color:lc('#59616a'),roughness:0.4,metalness:0.5}),true);
+    meshOf(Gl,new THREE.MeshStandardMaterial({color:lc('#86aab8'),roughness:0.08,metalness:0.2,transparent:true,opacity:0.32,depthWrite:false}));
+    // (its walls: the deck's sides and end; the stairs' sides, their undersides shut at the ground; the bollards)
+    const hy=yD,lw=0.08;
+    addLine(D.x0,D.z0-0.15,Wn.x0-0.05,D.z0-0.15,lw,hy,-0.3,2.6);addLine(Wn.x1+0.05,D.z0-0.15,D.x1,D.z0-0.15,lw,hy,-0.3,2.6);
+    addLine(D.x0,D.z1+0.15,D.x1,D.z1+0.15,lw,hy,-0.3,2.6);addLine(D.x1-0.05,D.z0-0.15,D.x1-0.05,E.z0,lw,hy,-0.3,2.6);addLine(D.x1-0.05,E.z1,D.x1-0.05,D.z1+0.15,lw,hy,-0.3,2.6);addLine(D.x0+0.05,D.z0-0.15,D.x0+0.05,D.z1+0.15,lw,hy,-0.3,2.6);
+    for(const x of [Wn.x0-0.05,Wn.x1+0.05])addLine(x,Wn.z0-0.3,x,Wn.z1,lw,Wn.y0,-0.6,yD-Wn.y0+1.5);
+    addLine(Wn.x0-0.05,Wn.z1-0.05,Wn.x1+0.05,Wn.z1-0.05,lw,Wn.y0,-0.6,4.0);
+    for(const z of [E.z0-0.05,E.z1+0.05])addLine(E.x0,z,E.x1+0.3,z,lw,E.y0,-0.6,yD-E.y0+1.5);
+    addLine(E.x0+0.05,E.z0-0.05,E.x0+0.05,E.z1+0.05,lw,E.y0,-0.6,4.0);
+    for(const x of [Wn.x0+0.2,(Wn.x0+Wn.x1)/2,Wn.x1-0.2])addPost(x,Wn.z0-0.6,0.12);
+    for(const z of [E.z0+0.2,(E.z0+E.z1)/2,E.z1-0.2])addPost(E.x1+0.6,z,0.12);
+    {const Bo=newG();for(const x of [Wn.x0+0.2,(Wn.x0+Wn.x1)/2,Wn.x1-0.2])box(Bo,x-0.1,Wn.y0,Wn.z0-0.7,x+0.1,Wn.y0+0.9,Wn.z0-0.5);
+      for(const z of [E.z0+0.2,(E.z0+E.z1)/2,E.z1-0.2])box(Bo,E.x1+0.5,E.y0,z-0.1,E.x1+0.7,E.y0+0.9,z+0.1);
+      meshOf(Bo,new THREE.MeshStandardMaterial({color:lc('#d8a522'),roughness:0.5}),true);}}
   add('Windsock',modM(A.RX+A.RW+20,Y,-450,1,0));addPost(A.RX+A.RW+20,-450,0.5);
   {const h=TM('RadarHead');if(h){const G=new THREE.Group();for(const p of h.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;G.add(m);}
     G.position.set(1215,Y+0.08+19.3,-1300);scene.add(G);AP_STATE.radar=G;}}
@@ -5208,11 +5292,11 @@ function buildAirport(){
     c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='bold 82px Arial, sans-serif';c.fillText('נמל התעופה מפרץ השקיעה',512,78);
     c.font='bold 50px Arial, sans-serif';c.fillText('SUNSET BAY AIRPORT',512,160);
     const tx=new THREE.CanvasTexture(cv2);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=MAX_ANISO;
-    const gy=countryY(1318,-100),fm=new THREE.MeshStandardMaterial({map:tx,roughness:0.5});
-    const base=new THREE.Mesh(new THREE.BoxGeometry(12.6,4.2,0.8),new THREE.MeshStandardMaterial({color:0xd6d2c8,roughness:0.85}));base.position.set(1318,gy+1.8,-100);
+    const sx=1062,sz=-430.6,gy=countryY(sx,sz),fm=new THREE.MeshStandardMaterial({map:tx,roughness:0.5});
+    const base=new THREE.Mesh(new THREE.BoxGeometry(12.6,4.2,0.8),new THREE.MeshStandardMaterial({color:0xd6d2c8,roughness:0.85}));base.position.set(sx,gy+1.8,sz);
     base.castShadow=base.receiveShadow=true;scene.add(base);
-    for(const sd of [1,-1]){const f=new THREE.Mesh(new THREE.PlaneGeometry(12,3),fm);f.position.set(1318,gy+2.3,-100+sd*0.41);f.rotation.y=sd>0?0:Math.PI;scene.add(f);}
-    SOLIDS.push({x0:1311.7,x1:1324.3,z0:-100.4,z1:-99.6});}
+    for(const sd of [1,-1]){const f=new THREE.Mesh(new THREE.PlaneGeometry(12,3),fm);f.position.set(sx,gy+2.3,sz+sd*0.41);f.rotation.y=sd>0?0:Math.PI;scene.add(f);}
+    SOLIDS.push({x0:sx-6.3,x1:sx+6.3,z0:sz-0.4,z1:sz+0.4});}
   const VIS={Terminal:3200,Tower:4200,Hangar:2600,FuelFarm:1800,GateHouse:600,EdgeLight:520,TaxiLight:380,Papi:900,Windsock:800,TaxiSign:320,
     BagTug:420,BagCart:380,FuelTruck:600,StairsTruck:600,
     PushTug:500,BeltLoader:500,CateringTruck:600,GPU:400,ULDDolly:420,FollowMe:500,FireTruck:800,FloodMast:2200,ApproachBar:1600,Localizer:900,
@@ -5393,23 +5477,41 @@ function apHits(){const Y=APF.Y;
 // l to its left (+) or right (-); (oa, ol) the vehicle's own x; d: a point on its +x end (the belt's top, the
 // platform) d metres from its middle; how: 's' from the side, 'b' from behind, 'c' a cone (set down once all are in)
 const GSE={st:[],IM:null,box:{},on:false};
+// (v37) each vehicle's extras: its wheels' places ([x, y, r] in blender's axes: the game's (x, r, -y); the one
+// wheel model, GseWheel, r 0.5 m, scaled to r), its reach (the +x end's working point: the belt's top, the
+// platform's edge), the catering truck's scissor foot (lift_z)
+const GSEX={},_gwm=new THREE.Matrix4();
+function gseX(n){if(GSEX[n])return GSEX[n];const G=[AIRPORTGG,AIRPORTG].find(G=>G&&G.scene.getObjectByName(n)),u=G?G.scene.getObjectByName(n).userData:{};
+  let wh=[];try{wh=JSON.parse(u.wheels||'[]').map(([x,y,r])=>({x,y:r,z:-y,r,s:r/0.5}));}catch(e){console.warn('gse: wheels of',n,e);}
+  return GSEX[n]={wh,reach:u.reach||0,liftZ:u.lift_z||0};}
+// a wheel's matrix: its vehicle at (x, Y, z), the vehicle's x along (ux, uz); the wheel turned by the distance
+// the vehicle has rolled along its x (about the axle, the game's z: rolling toward +x turns it by -roll / r)
+function gseWheelM(m,x,Y,z,ux,uz,w,roll){const a=-roll/w.r,c=Math.cos(a)*w.s,sn=Math.sin(a)*w.s,s=w.s;
+  return m.set(c*ux,-sn*ux,-uz*s,x+ux*w.x-uz*w.z, sn,c,0,Y+w.y, c*uz,-sn*uz,ux*s,z+uz*w.x+ux*w.z, 0,0,0,1);}
+// a parked vehicle's parts (its matrix m): its wheels, the catering truck's box and scissor lowered
+function gseParts(n,m,put){const X=gseX(n);
+  for(const w of X.wh)put('GseWheel',m.clone().multiply(_gwm.makeScale(w.s,w.s,w.s).setPosition(w.x,w.y,w.z)));
+  if(n==='CateringTruck'){put('CateringBox',m.clone().multiply(_gwm.makeTranslation(0,X.liftZ+0.15,0)));
+    put('CateringScissor',m.clone().multiply(_gwm.makeScale(1,0.15,1).setPosition(0,X.liftZ,0)));}}
+// (the catering box's lift: the door's sill (the jet's front left, the wide-body's) less its floor lowered)
+const GSE_SILL={Jet:2.13,Widebody:3.53};
 function gseSpec(type){const T=APT[type],s=(T.nose+T.tail)/38.6,R=T.R,sp=T.span,N=T.nose,L=[];
-  const v=(n,a,l,oa,ol,d,how)=>L.push({n,a:a-oa*(d||0),l:l-ol*(d||0),oa,ol,how:how||'s'});
-  const train=(car,l,a0,k)=>{v('BagTug',a0,l,-1,0);for(let i=0;i<k;i++)v(car,a0-0.15-(car==='ULDDolly'?4.3:4.0)*(i+1),l,-1,0);};
+  const v=(n,a,l,oa,ol,d,how)=>L.push({n,a:a-oa*(d||0),l:l-ol*(d||0),oa,ol,how:how||'s'}),RC=n=>gseX(n).reach;
+  const train=(car,l,a0,k)=>{v('BagTug',a0,l,-1,0);for(let i=0;i<k;i++)v(car,a0-0.15-4.4*(i+1),l,-1,0);};
   const cones=()=>{for(const sd of [-1,1]){v('Cone',-4*s,sd*(sp/2+1),1,0,0,'c');v('Cone',N-8.5*s,sd*0.165*sp,1,0,0,'c');}v('Cone',-T.tail-1.5,0,1,0,0,'c');};
   if(type==='Jet'||type==='Widebody'){
-    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,3.8,'b');
-    v('CateringTruck',-12.5*s,-(R+0.35),0,1,5.45,'b');v('FuelTruck',4.8*s,-0.4*sp,-1,0);
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,RC('BeltLoader'));v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,RC('BeltLoader'),'b');
+    v('CateringTruck',-12.5*s,-(R+0.35),0,1,RC('CateringTruck'),'b');L[L.length-1].lh=Math.max(0,GSE_SILL[type]-(gseX('CateringTruck').liftZ+0.25));v('FuelTruck',4.8*s,-0.4*sp,-1,0);
     train(type==='Jet'?'BagCart':'ULDDolly',-0.32*sp,N+1,type==='Jet'?2:3);cones();}
   else if(type==='Freighter'){
-    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,3.8,'b');
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,RC('BeltLoader'));v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,RC('BeltLoader'),'b');
     v('FuelTruck',4.8*s,-0.4*sp,-1,0);train('ULDDolly',0.32*sp,N+1,3);cones();}
   else if(type==='RegionalJet'){
-    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('FuelTruck',4.8*s,-0.4*sp,-1,0);
-    v('StairsTruck',N-3.5,R+0.4,0,-1,4.9);train('BagCart',-0.45*sp,N+1,2);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,RC('BeltLoader'));v('FuelTruck',4.8*s,-0.4*sp,-1,0);
+    train('BagCart',-0.45*sp,N+1,2);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
   else if(type==='BizJet'){v('GPU',N+2.5,-(R+2),1,0);v('FuelTruck',5,-0.45*sp,-1,0);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
   else if(type==='Turboprop'){
-    v('GPU',N+2.5,-(R+2),1,0);v('FuelTruck',0,-9,-1,0);v('BeltLoader',N-4.4,R+0.3,-0.5,-0.866,3.8);
+    v('GPU',N+2.5,-(R+2),1,0);v('FuelTruck',0,-9,-1,0);v('BeltLoader',N-4.4,R+0.3,-0.5,-0.866,RC('BeltLoader'));
     train('BagCart',0.45*sp,N+1,2);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
   return L;}
 function gseInit(){
@@ -5418,32 +5520,38 @@ function gseInit(){
       const sx=q.how==='b'?-(T.tail+10):q.a,sl=q.how==='s'?Math.sign(q.l||-1)*(T.span/2+6):q.l;
       cnt[q.n]=(cnt[q.n]||0)+1;return {...q,sa:sx,sl,k:0,out:false};});
     cnt.PushTug++;
+    for(const q of vs)cnt.GseWheel=(cnt.GseWheel||0)+gseX(q.n).wh.length;cnt.GseWheel+=gseX('PushTug').wh.length;
     const rest={x:st.x-(N+8),z:st.z,ux:1,uz:0};
     return {st,vs,tug:{s:'rest',x:rest.x,z:rest.z,ux:1,uz:0,k:0,rest,conn:{x:st.x-(N-1.5),z:st.z,ux:1,uz:0},p:null,from:null,L:1}};});
-  GSE.IM={};
-  for(const n in cnt){const G=[AIRPORTGG,AIRPORTG].find(G=>G.scene.getObjectByName(n));if(!G){console.warn('gse: no model',n);continue;}
+  GSE.IM={};cnt.CateringBox=cnt.CateringScissor=cnt.CateringTruck||0;const _bv=new THREE.Vector3();
+  for(const n in cnt){if(!cnt[n])continue;const G=[AIRPORTGG,AIRPORTG].find(G=>G.scene.getObjectByName(n));if(!G){console.warn('gse: no model',n);continue;}
     const t=tpl(G.scene,n,false),ims=[],bb=new THREE.Box3();
     for(const q of t.parts){q.geo.computeBoundingBox();bb.union(q.geo.boundingBox);
       const im=new THREE.InstancedMesh(q.geo,cityMat(q.name,q.mat),cnt[n]);im.count=0;im.castShadow=n!=='Cone';im.receiveShadow=true;im.frustumCulled=false;scene.add(im);ims.push(im);}
+    for(const w of gseX(n).wh){bb.expandByPoint(_bv.set(w.x-w.r,0,w.z-0.18*w.s));bb.expandByPoint(_bv.set(w.x+w.r,0,w.z+0.18*w.s));}
     GSE.IM[n]=ims;GSE.box[n]={x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z};}
   // (the planes parked at the start: their vehicles already in)
   for(const S of GSE.st){const p=S.st.by;if(p&&p.st==='turn'&&p.t>16)for(const q of S.vs)q.k=1;}
   GSE.on=true;}
 const _gm=new THREE.Matrix4();
 const gsS=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+// (the distance a vehicle has rolled along its own x: its wheels turned by it; a jump (a new trip) not counted)
+function gseRoll(o,x,z,ux,uz){if(o.px!==undefined){const d=(x-o.px)*ux+(z-o.pz)*uz;if(Math.abs(d)<5)o.rl=(o.rl||0)+d;}o.px=x;o.pz=z;}
 function gseAng(ax,az,bx,bz,w){let a=Math.atan2(az,ax),b=Math.atan2(bz,bx),d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;const c=a+d*w;return [Math.cos(c),Math.sin(c)];}
 // one step: where each vehicle is; draw lists (n, x, z, ux, uz) into GSE.now
 function gseStep(dt){if(!GSE.on)return;const now=[];
   for(const S of GSE.st){const st=S.st,p=st.by,serve=!!p&&p.st==='turn'&&p.t>16&&p.stT>4;
     let all=true;
-    for(const q of S.vs){if(q.how==='c')continue;const tgt=serve?1:0;if(q.k!==tgt){q.out=tgt<q.k;q.k=tgt>q.k?Math.min(1,q.k+dt/9):Math.max(0,q.k-dt/9);}if(q.k<1)all=false;}
+    for(const q of S.vs){if(q.how==='c')continue;const tgt=serve?1:0;
+      if(q.lh!==undefined){const up=serve&&q.k>=1;q.lift=Math.max(0,Math.min(q.lh,(q.lift||0)+(up?0.3:-0.5)*dt));}
+      if(q.k!==tgt&&!(tgt<q.k&&q.lift>0)){q.out=tgt<q.k;q.k=tgt>q.k?Math.min(1,q.k+dt/9):Math.max(0,q.k-dt/9);}if(q.k<1)all=false;}
     for(const q of S.vs){
       if(q.how==='c'){if(serve&&all)now.push([q.n,st.x-q.a,st.z+q.l,1,0]);continue;}
       if(q.k<=0)continue;const e=gsS(q.k);
       const x0=st.x-q.sa,z0=st.z+q.sl,x1=st.x-q.a,z1=st.z+q.l,L=Math.hypot(x1-x0,z1-z0)||1;
       let dx=(x1-x0)/L,dz=(z1-z0)/L;if(q.out){dx=-dx;dz=-dz;}
       const [ux,uz]=gseAng(-dx,-dz,-q.oa,q.ol,gsS((e-0.75)/0.25));
-      now.push([q.n,x0+(x1-x0)*e,z0+(z1-z0)*e,ux,uz]);}
+      const px=x0+(x1-x0)*e,pz=z0+(z1-z0)*e;gseRoll(q,px,pz,ux,uz);now.push([q.n,px,pz,ux,uz,q]);}
     // the pushback tug
     const g=S.tug;
     if(g.s==='rest'){g.x=g.rest.x;g.z=g.rest.z;g.ux=1;g.uz=0;if(p&&p.st==='turn'&&p.t<18){g.s='in';g.k=0;g.p=p;}}
@@ -5456,11 +5564,15 @@ function gseStep(dt){if(!GSE.on)return;const now=[];
       const dx=(g.rest.x-f.x)/g.L,dz=(g.rest.z-f.z)/g.L;
       let [ux,uz]=gseAng(f.ux,f.uz,-dx,-dz,gsS(e/0.2));[ux,uz]=gseAng(ux,uz,1,0,gsS((e-0.8)/0.2));g.ux=ux;g.uz=uz;
       if(g.k>=1)g.s='rest';}
-    now.push(['PushTug',g.x,g.z,g.ux,g.uz]);}
+    gseRoll(g,g.x,g.z,g.ux,g.uz);now.push(['PushTug',g.x,g.z,g.ux,g.uz,g]);}
   GSE.now=now;}
 function gseDraw(){if(!GSE.on)return;const IM=GSE.IM,Y=AP.Y+0.08;for(const n in IM)for(const im of IM[n])im.count=0;
   const far=Math.hypot(camera.position.x-1290,camera.position.z-560)>2200;
-  if(!far)for(const [n,x,z,ux,uz] of GSE.now){_gm.set(ux,0,-uz,x, 0,1,0,Y, uz,0,ux,z, 0,0,0,1);for(const im of IM[n]||[]){im.setMatrixAt(im.count,_gm);im.count++;}}
+  const put=(n,m)=>{for(const im of IM[n]||[]){im.setMatrixAt(im.count,m);im.count++;}};
+  if(!far)for(const [n,x,z,ux,uz,o] of GSE.now){put(n,_gm.set(ux,0,-uz,x, 0,1,0,Y, uz,0,ux,z, 0,0,0,1));
+    const X=gseX(n);for(const w of X.wh)put('GseWheel',gseWheelM(_gm,x,Y,z,ux,uz,w,o&&o.rl||0));
+    if(n==='CateringTruck'){const L=o&&o.lift||0;put('CateringBox',_gm.set(ux,0,-uz,x, 0,1,0,Y+X.liftZ+0.15+L, uz,0,ux,z, 0,0,0,1));
+      put('CateringScissor',_gm.set(ux,0,-uz,x, 0,0.15+L,0,Y+X.liftZ, uz,0,ux,z, 0,0,0,1));}}
   for(const n in IM)for(const im of IM[n]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;}}
 // (the player and the player's car kept out of them: a circle out of each one's box)
 function gseHits(){if(!GSE.on||!GSE.now)return;const who=player.car&&!player.car.hidden?player.car:(!RIDE&&!FLY?player:null);if(!who)return;
@@ -7457,7 +7569,17 @@ function initTrucks(){
   // (their instance sets)
   for(const n in TK){const tm=tpl(TRUCKSG.scene,n,false);if(!tm)continue;
     TK[n].ims=tm.parts.map(p=>{const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),TRUCK_N+H6_TN);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im;});}
+  // (v37) the wheels: models of their own (TkWheel, TkWheelC, TkDual), each model's places in its extras ([model,
+  // x, y, r] in blender's axes: the game's (x, r, -y)); turned by the distance the truck has gone, the left ones
+  // turned round (their outer face out)
+  const need={};
+  for(const n in TK){let u=[];try{u=JSON.parse((TRUCKSG.scene.getObjectByName(n)||{userData:{}}).userData.wheels||'[]');}catch(e){console.warn('trucks: wheels of',n,e);}
+    TK[n].wh=u.filter(w=>TRUCKSG.scene.getObjectByName(w[0])).map(([m,x,y,r])=>({m,x,y:r,z:-y,r,s:r/0.52,left:x<0}));}
+  for(const T of TRUCKS)for(const p of T.parts)for(const w of TK[p.model].wh)need[w.m]=(need[w.m]||0)+1;
+  for(const m in need){const tm=tpl(TRUCKSG.scene,m,false);
+    TKW[m]=tm.parts.map(p=>{const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),need[m]);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);return im;});}
 }
+const TKW={};
 // the rig's pose from its tractor's place on the road (the trailer: dragged by its kingpin, its axle following)
 function placeTruck(T,init){
   const P=T.al?alPt(T.al,T.hs,T.vv):hwPt(T.hs,T.vv);T.x=P.x;T.z=P.z;T.y=P.y;
@@ -7491,7 +7613,7 @@ function updateTrucks(dt){
     placeTruck(T,false);
   }
 }
-const _tkE=new THREE.Euler(0,0,0,'YXZ'),_tkQ=new THREE.Quaternion(),_tkM=new THREE.Matrix4(),_tkV=new THREE.Vector3();
+const _tkE=new THREE.Euler(0,0,0,'YXZ'),_tkQ=new THREE.Quaternion(),_tkM=new THREE.Matrix4(),_tkV=new THREE.Vector3(),_tkW=new THREE.Matrix4();
 function drawTrucks(){
   if(!TRUCKS.length)return;
   const cam=camera.position,cnt={};for(const n in TK)cnt[n]=0;
@@ -7501,8 +7623,13 @@ function drawTrucks(){
     const h=d.l*0.4,fy=groundY(p.x+Math.sin(p.a)*h,p.z+Math.cos(p.a)*h,p.y+0.5),by=groundY(p.x-Math.sin(p.a)*h,p.z-Math.cos(p.a)*h,p.y+0.5);
     _tkE.set(-Math.atan2(fy-by,2*h),p.a,0);_tkQ.setFromEuler(_tkE);
     const oy=(fy+by)/2,ox=p.x-Math.sin(p.a)*d.c,oz=p.z-Math.cos(p.a)*d.c;
-    _tkM.compose(_tkV.set(ox,oy,oz),_tkQ,_one);for(const im of d.ims)im.setMatrixAt(cnt[p.model],_tkM);cnt[p.model]++;}
+    _tkM.compose(_tkV.set(ox,oy,oz),_tkQ,_one);for(const im of d.ims)im.setMatrixAt(cnt[p.model],_tkM);cnt[p.model]++;
+    const roll=p.truck.hs*p.truck.dir;
+    for(const w of d.wh||[]){const ims=TKW[w.m];if(!ims)continue;const a=roll/w.r,c=Math.cos(a)*w.s,sn=Math.sin(a)*w.s,k=w.s;
+      if(w.left)_tkW.set(-k,0,0,w.x, 0,c,sn,w.y, 0,sn,-c,w.z, 0,0,0,1);else _tkW.set(k,0,0,w.x, 0,c,-sn,w.y, 0,sn,c,w.z, 0,0,0,1);
+      _tkW.premultiply(_tkM);const i=cnt[w.m]||0;for(const im of ims)im.setMatrixAt(i,_tkW);cnt[w.m]=i+1;}}
   for(const n in TK){const d=TK[n];if(!d.ims)continue;for(const im of d.ims){im.count=cnt[n];im.instanceMatrix.needsUpdate=true;}}
+  for(const m in TKW)for(const im of TKW[m]){im.count=cnt[m]||0;im.instanceMatrix.needsUpdate=true;}
 }
 
 // =====================================================================================================
@@ -9192,7 +9319,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

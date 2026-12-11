@@ -26,7 +26,9 @@ Original designs (no makers' names or marks), North-American style. Every model 
                  band of tinted side windows, wheel arches, luggage bays, bug-eye mirrors, the air-conditioning
                  on its roof. Its origin the drive axle
 
-Wheels are lathed: tyres with rounded shoulders, dished rims, hubs and lug nuts (duals on the drive axles).
+Wheels are lathed: tyres with rounded shoulders, dished rims, hubs and lug nuts (duals on the drive axles). (v37)
+They are models of their own (TkWheel, TkWheelC with a chrome rim, TkDual a pair), each about its axle along x at
+the origin, the outer face toward +x; the models' extras list their wheels: 'wheels': [[model, x, y, r], ...].
 """
 import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -111,24 +113,47 @@ def arc(b, key, yc, zc, R, x0, x1, a0, a1, th=0.03, n=10):
     loft(b, key, rings)
 
 
+# (v37) the wheels are not in the models' meshes: the game draws them, turning. Each model's extras list them
+# ('wheels': [[model, x, y, r], ...], x the wheel's (a dual pair's) middle); the wheel models (TkWheel, TkWheelC: a
+# chrome rim; TkDual: a pair), r 0.52, about their axle along x at the origin, their outer face toward +x (the game
+# turns the left ones round)
+WH = []
+TW = {('rim', False): 'TkWheel', ('chrome', False): 'TkWheelC', ('rim', True): 'TkDual'}
+WR, WW = 0.52, 0.3
+
+
 def wheel(b, x, y, r=0.52, w=0.3, dual=False, rim='rim', hub='chrome', nuts=10):
-    """A wheel at (x, y), turning about x: lathed tyre(s), a dished rim, a hub, lug nuts (dual: two tyres)."""
+    """A wheel's (or a dual pair's) place at (x, y): kept for the game."""
     s = 1 if x > 0 else -1
-    rot = RY(90 * s)                                       # (the lathe's z toward the outside)
+    WH.append([TW[(rim, dual)], round(x - s * (w + 0.035) / 2 if dual else x, 4), round(y, 4), round(r, 4)])
+
+
+def wheel_model(name, rim='rim', hub='chrome', dual=False, nuts=10):
+    """A wheel (dual: a pair) about its axle along x at the origin: lathed tyre(s), a dished rim, a hub, lug nuts on
+    the outer face (+x)."""
+    b = Build(name)
+    r, w = WR, WW
+    rot = RY(90)                                           # (the lathe's z toward the outside)
     hw = w / 2
-    for o in ([0.0, -s * (w + 0.035)] if dual else [0.0]):
+    offs = [(w + 0.035) / 2, -(w + 0.035) / 2] if dual else [0.0]
+    for o in offs:
         prof = [(r * 0.62, -hw), (r * 0.88, -hw - 0.006), (r * 0.965, -hw + 0.022), (r, -hw + 0.065),
                 (r, hw - 0.065), (r * 0.965, hw - 0.022), (r * 0.88, hw + 0.006), (r * 0.62, hw)]
-        b.lathe(prof, 'tyre', segs=22, at=(x + o, y, r), rot=rot)
-    xo = x + s * (hw - 0.004)                               # (the outer tyre's outer face)
+        b.lathe(prof, 'tyre', segs=22, at=(o, 0, 0), rot=rot)
+    xo = offs[0] + hw - 0.004                               # (the outer tyre's outer face)
     prof = [(r * 0.64, 0.0), (r * 0.6, -0.025), (r * 0.42, -0.06), (r * 0.31, -0.065), (r * 0.27, -0.03),
             (r * 0.2, -0.02), (r * 0.15, 0.03 if hub else -0.02), (0, 0.05 if hub else -0.02)]
-    b.lathe(prof[:5], rim, segs=22, at=(xo, y, r), rot=rot)
-    b.lathe(prof[4:], hub or rim, segs=16, at=(xo, y, r), rot=rot)
+    b.lathe(prof[:5], rim, segs=22, at=(xo, 0, 0), rot=rot)
+    b.lathe(prof[4:], hub or rim, segs=16, at=(xo, 0, 0), rot=rot)
+    if dual:                                                # (the inner tyre's rim, seen between them)
+        b.lathe(prof[:4], rim, segs=22, at=(offs[1] + hw - 0.004, 0, 0), rot=rot)
     for k in range(nuts):
         a = 2 * math.pi * k / nuts
-        b.cyl(0.017, 0.015, 0.035, 'chrome', at=(xo - s * 0.058, y + math.cos(a) * r * 0.36, r + math.sin(a) * r * 0.36),
+        b.cyl(0.017, 0.015, 0.035, 'chrome', at=(xo - 0.058, math.cos(a) * r * 0.36, math.sin(a) * r * 0.36),
               rot=rot, segs=6)
+    ob = b.done()
+    ob['axle'] = 1
+    return ob
 
 
 def axle(b, y, dual, track=0.98, r=0.52, rim='rim', hub='chrome'):
@@ -639,10 +664,16 @@ def coach():
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = [tractor('Tractor_A', 'cab_red', 'acc_silver'), tractor('Tractor_B', 'cab_white', 'cab_blue'),
-           tractor('Tractor_C', 'cab_blue', 'acc_gold'),
-           trailer_van('Trailer_A'), trailer_van('Trailer_B', band='van_band'), trailer_van('Trailer_R', reefer=True),
-           tanker(), box_truck(), coach()]
+    import json
+    obs = []
+    for fn in (lambda: tractor('Tractor_A', 'cab_red', 'acc_silver'), lambda: tractor('Tractor_B', 'cab_white', 'cab_blue'),
+               lambda: tractor('Tractor_C', 'cab_blue', 'acc_gold'),
+               lambda: trailer_van('Trailer_A'), lambda: trailer_van('Trailer_B', band='van_band'),
+               lambda: trailer_van('Trailer_R', reefer=True), tanker, box_truck, coach):
+        WH.clear()
+        ob = fn()
+        ob['wheels'] = json.dumps(WH)
+        obs.append(ob)
     for ob in obs:
         co = [v.co.z for v in ob.data.vertices]
         assert min(co) > -0.006, (ob.name, 'below the ground', min(co))
@@ -668,6 +699,7 @@ def main():
         K.log(n, 'under the trailer: the tractor up to', round(under, 3), 'its floor at', round(floor, 3))
         assert under < floor - 0.02, (n, 'the tractor pokes into the trailer', under, floor)
         assert nose - back > 0.12, (n, 'hits the tractor', nose, back)
+    obs += [wheel_model('TkWheel'), wheel_model('TkWheelC', rim='chrome'), wheel_model('TkDual', dual=True)]
     out = os.path.abspath(os.path.join(OUT, 'trucks.glb'))
     report = K.bake_and_export(obs, out, size=SIZE, name='Trucks', samples=96)
     for n, r in report.items():

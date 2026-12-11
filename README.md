@@ -1082,6 +1082,29 @@ The airport got what a real one has around its runway and apron (all original de
   - `grass_audit`: no grass on the new pavement.
   - `cg_perf`: street 819 calls / 3.97 ms, high 496 / 4.27 ms, sea 557 / 3.95 ms.
 
+## v37: real-looking ground vehicles, turning wheels, the car park behind the terminal
+
+- **The ground vehicles, rebuilt from real ones** (`blender/make_airport.py`, `airport_gse.glb`). Every vehicle was
+  redrawn from manufacturers' data sheets and photos of its class (original designs, no brands): wheel arches cut
+  round each tyre, cabs with raked glass, mirrors, lamps, grilles and bumpers, and two new procedural materials in
+  `propkit.py`: a black-and-yellow `hazard` stripe and a red/white `checker`.
+  - Towbarless pushback tug: low and wide (8 × 3.8 m), the U-shaped nose-gear cradle at the back, an offset cab.
+  - Baggage tug (bonnet, open cab with a roof, ballast) and baggage carts with side curtains (one down, one rolled up).
+  - Container dolly with a roller deck and an LD3; a ground power unit with louvres and its cable coil.
+  - Belt loader with its boom along the slope; catering truck whose box rises on a scissor lift to the door sill.
+  - Fuel truck with a rounded tank, walkway, rails and a hose reel; stairs truck (the cab under the platform).
+  - Follow-me car with its roof sign; a 6×6 crash tender with roof and bumper turrets and side shutters; an apron
+    bus with three double doors a side.
+- **Turning wheels.** Each vehicle's wheels are separate instances of one `GseWheel` (positions stored in the
+  model's `wheels` extra) and roll with the distance driven. The highway trucks do the same: `make_trucks.py`
+  exports `TkWheel`, `TkWheelC` and `TkDual`, and every truck's wheels roll by its speed.
+- **The catering lift** goes up (0.3 m/s) once the truck stops at the plane and comes down (0.5 m/s) before it leaves.
+- **The car park moved behind the terminal**, west of the railway, as at real airports: its way in is from the farm
+  road at the back (z −430), through a booth with a barrier, past the airport's sign and the totem. Nine rows of
+  bays and parked cars, trees round its edges. A glazed, roofed footbridge (deck 7.8 m up, on three piers) crosses the
+  railway to the terminal, with stairs at both ends (bollards at their feet). The old car park east of the
+  terminal is gone; its road stays as the service road.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
