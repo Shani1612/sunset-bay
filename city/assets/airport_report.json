@@ -183,5 +183,39 @@
    1.08
   ],
   "axle": 1
+ },
+ "Heli": {
+  "triangles": 4474,
+  "size": [
+   8.73,
+   2.2,
+   3.23
+  ]
+ },
+ "HeliRotor": {
+  "triangles": 144,
+  "size": [
+   10.4,
+   0.44,
+   0.38
+  ],
+  "axle": 1
+ },
+ "HeliTail": {
+  "triangles": 64,
+  "size": [
+   0.16,
+   0.1,
+   1.51
+  ],
+  "axle": 1
+ },
+ "Helipad": {
+  "triangles": 1352,
+  "size": [
+   24.4,
+   24.0,
+   3.259
+  ]
  }
 }

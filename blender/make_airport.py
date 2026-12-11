@@ -174,8 +174,8 @@ def tower():
     return b.done()
 
 
-def hangar():
-    b = Build('Hangar')
+def hangar(name='Hangar', open_=False):
+    b = Build(name)
     L, D, H = 50.0, 40.0, 12.0
     b.box((L + 2, D + 2, 0.3), 'concrete', at=(0, 0, 0))
     for s in (-1, 1):
@@ -187,17 +187,84 @@ def hangar():
     b.prism(poly, D + 1.0, 'hangar_clad', axis='y', at=(0, 0, 0))
     b.prism([(-L / 2 + 0.2, H + 0.3)] + prof[1:-1] + [(L / 2 - 0.2, H + 0.3)], 0.3, 'hangar_clad', axis='y', at=(0, -D / 2 + 0.15, 0))
     # the doors: four leaves, the middle two slid aside (a dark inside behind)
-    b.box((L - 1.0, 0.2, H - 0.3), 'dark_inside', at=(0, -D / 2 + 3.0, 0.3))
-    b.box((L - 1.0, D - 4.0, 0.05), 'floor_grey', at=(0, 1.0, 0.31))
+    if not open_:
+        b.box((L - 1.0, 0.2, H - 0.3), 'dark_inside', at=(0, -D / 2 + 3.0, 0.3))
+        b.box((L - 1.0, D - 4.0, 0.05), 'floor_grey', at=(0, 1.0, 0.31))
+    else:
+        hangar_inside(b, L, D, H)
     for x, y in ((-18.5, -D / 2 + 0.3), (-6.5, -D / 2 - 0.3), (6.5, -D / 2 - 0.3), (18.5, -D / 2 + 0.3)):
         if abs(x) < 10:
-            x = x * 1.9
+            x = x * 1.9 if not open_ else math.copysign(19.0, x)       # (open: all four leaves stacked at the ends)
         b.box((12.0, 0.25, H - 0.3), 'hangar_clad', at=(x, y, 0.3))
         for k in range(5):
             b.box((12.0, 0.3, 0.12), 'clad_silver', at=(x, y, 1.5 + k * 2.2))
     b.box((L, 0.5, 0.8), 'paint_blue', at=(0, -D / 2 + 0.2, H - 0.5))
     b.box((4.0, 0.12, 2.6), 'paint_grey', at=(L / 2 - 4, D / 2 + 0.05, 0.3))           # a back door
     return b.done()
+
+
+def hangar_inside(b, L, D, H):
+    """(v39) The maintenance hangar's inside, open to the apron: an epoxy floor with its yellow lines and a parking
+    T, the back wall's lining, lamp rows under the vault, tool chests and a workbench, parts racks, an engine on its
+    stand, a scaffold tower and a mobile step (the jet parked inside is the game's)."""
+    b.box((L - 1.0, D - 1.0, 0.05), 'floor_epoxy', at=(0, 0, 0.31))
+    for x in (-10.5, 10.5):
+        b.box((0.15, D - 6.0, 0.012), 'paint_yellow', at=(x, 1.5, 0.36))
+    b.box((0.25, 26.0, 0.012), 'paint_yellow', at=(0, -4.0, 0.36))
+    b.box((4.0, 0.25, 0.012), 'paint_yellow', at=(0, 9.0, 0.36))
+    for x in (-L / 2 + 0.45, L / 2 - 0.45):
+        b.box((0.1, D - 1.0, 3.0), 'paint_grey', at=(x, 0, 0.3))
+    b.box((L - 1.0, 0.1, 3.0), 'paint_grey', at=(0, D / 2 - 0.45, 0.3))
+    for x in (-15.0, -5.0, 5.0, 15.0):                                                # the lamp rows
+        for y in (-12.0, -2.0, 8.0, 16.0):
+            b.box((1.4, 0.5, 0.12), 'emit_warm', at=(x, y, H + 2.6 + 1.5 * math.cos(x / 25 * math.pi / 2)))
+            b.box((1.5, 0.6, 0.08), 'galv', at=(x, y, H + 2.72 + 1.5 * math.cos(x / 25 * math.pi / 2)))
+    for k in range(5):                                                                # tool chests along the back
+        x = -20.0 + k * 1.6
+        b.box((1.4, 0.7, 1.05), 'paint_red', at=(x, D / 2 - 1.0, 0.33), bevel=0.03)
+        for z in (0.55, 0.75, 0.95, 1.15):
+            b.box((1.3, 0.02, 0.03), 'steel', at=(x, D / 2 - 1.36, 0.33 + z - 0.3))
+    b.box((3.0, 0.9, 0.08), 'wood_bench', at=(-10.0, D / 2 - 1.0, 1.25))                  # the workbench, a vice
+    for s in (-1, 1):
+        b.box((0.08, 0.8, 0.92), 'galv', at=(-10.0 + s * 1.4, D / 2 - 1.0, 0.33))
+    b.box((0.2, 0.15, 0.18), 'paint_blue', at=(-11.0, D / 2 - 1.2, 1.33))
+    for x in (8.0, 12.0, 16.0, 20.0):                                                 # the parts racks
+        for z in (0.35, 1.35, 2.35, 3.2):
+            b.box((3.6, 1.0, 0.05), 'galv', at=(x, D / 2 - 1.2, z))
+        for s in (-1, 1):
+            b.box((0.06, 1.0, 3.3), 'paint_blue', at=(x + s * 1.8, D / 2 - 1.2, 0.3))
+        for z in (0.4, 1.4, 2.4):
+            b.box((1.0, 0.8, 0.6), 'cardboard', at=(x - 1.0, D / 2 - 1.2, z))
+            b.box((0.8, 0.7, 0.45), 'cardboard', at=(x + 0.9, D / 2 - 1.2, z))
+    # an engine on its transport stand (a turbofan, its fan seen)
+    ex, ey = 16.0, 6.0
+    b.box((3.0, 1.6, 0.12), 'paint_yellow', at=(ex, ey, 0.55))
+    for s in (-1, 1):
+        for t in (-1, 1):
+            b.cyl(0.12, 0.12, 0.1, 'rubber', at=(ex + s * 1.3, ey + t * 0.7, 0.33), segs=10)
+        b.box((0.12, 0.12, 0.7), 'paint_yellow', at=(ex + s * 0.9, ey, 0.67))
+    b.cyl(0.62, 0.55, 2.6, 'clad_silver', at=(ex - 1.3, ey, 1.75), segs=20, rot=RY(90))
+    b.cyl(0.6, 0.6, 0.05, 'paint_black', at=(ex - 1.32, ey, 1.75), segs=20, rot=RY(90))
+    b.cyl(0.15, 0.05, 0.3, 'steel', at=(ex - 1.35, ey, 1.75), segs=10, rot=RY(-90))
+    # a scaffold tower (by the jet's tail engine) and a mobile step (by its door)
+    sx, sy = -3.8, 8.0
+    for s in (-1, 1):
+        for t in (-1, 1):
+            b.cyl(0.04, 0.04, 3.2, 'galv', at=(sx + s * 0.9, sy + t * 1.4, 0.33), segs=6)
+            b.cyl(0.09, 0.09, 0.08, 'rubber', at=(sx + s * 0.9, sy + t * 1.4, 0.33), segs=8)
+    b.box((2.0, 3.0, 0.08), 'tread_plate', at=(sx, sy, 2.6))
+    for z in (1.2, 3.5):
+        b.box((2.0, 0.05, 0.05), 'paint_yellow', at=(sx, sy - 1.45, z))
+        b.box((2.0, 0.05, 0.05), 'paint_yellow', at=(sx, sy + 1.45, z))
+    b.box((0.05, 3.0, 0.05), 'paint_yellow', at=(sx - 0.95, sy, 3.5))
+    for k in range(6):
+        b.box((0.6, 0.25, 0.04), 'galv', at=(sx + 1.3, sy - 1.0 + k * 0.4, 0.75 + k * 0.38))
+    b.box((1.2, 2.0, 0.06), 'paint_yellow', at=(9.0, -6.5, 1.1))
+    for k in range(4):
+        b.box((1.0, 0.3, 0.05), 'tread_plate', at=(9.0, -7.9 + k * 0.32, 0.38 + k * 0.24))
+    for s in (-1, 1):
+        b.tube([(9.0 + s * 0.6, -8.1, 1.3), (9.0 + s * 0.6, -6.9, 2.1)], 0.025, 'paint_yellow', segs=5)
+        b.cyl(0.03, 0.03, 0.8, 'galv', at=(9.0 + s * 0.55, -6.5, 0.33), segs=6)
 
 
 def fuel_farm():
@@ -788,6 +855,102 @@ def marshaller_arm():
     return ob
 
 
+# ---------------------------------------------------------------- (v39) the helicopter and its pad
+# A light tour helicopter, nose +x, its skids on the ground (z 0), the rotor mast over the origin: an orange and
+# white cabin pod with a wrap-round canopy, the engine fairing, a tapered boom, a swept fin, the stabilizer, skids
+# on cross tubes. The main rotor (two blades, its hub at z 2.98) and the tail rotor (on the fin's right, about y) are
+# their own models, turned by the game.
+K.SPEC.update({'heli_orange': ('#e2611d', 0.35, 0.15, 'plain'), 'heli_white': ('#eceeef', 0.35, 0.15, 'plain'),
+               'heli_blade': ('#26292c', 0.5, 0.3, 'plain'), 'floor_epoxy': ('#7c8589', 0.35, 0.0, 'concrete'),
+               'wood_bench': ('#8d6a45', 0.7, 0.0, 'plain'), 'cardboard': ('#b08a5a', 0.9, 0.0, 'plain')})
+HELI_HUB = (0.0, 0.0, 2.98)
+HELI_TAIL = (-6.05, -0.22, 2.35)
+
+
+def heli():
+    b = Build('Heli')
+    b.ball(1.0, 'heli_white', at=(0.35, 0, 1.5), sub=3, scale=(1.75, 0.82, 0.86))          # the cabin pod
+    b.ball(1.0, 'heli_orange', at=(0.2, 0, 1.36), sub=3, scale=(1.85, 0.84, 0.74))         # (its lower half orange)
+    b.ball(1.0, 'glass_dark', at=(1.02, 0, 1.62), sub=3, scale=(1.16, 0.79, 0.8))          # the canopy
+    b.box((0.05, 1.66, 1.1), 'heli_white', at=(0.55, 0, 1.05))                            # (the door frames)
+    for s in (-1, 1):
+        b.box((0.9, 0.02, 0.75), 'glass_dark', at=(-0.35, s * 0.8, 1.45))                 # the rear windows
+        b.box((0.03, 0.02, 0.55), 'steel', at=(0.0, s * 0.83, 1.5))                       # (door handles' strip)
+    b.ball(1.0, 'heli_white', at=(-0.55, 0, 2.18), sub=2, scale=(1.35, 0.58, 0.42))         # the engine fairing
+    b.box((0.5, 0.06, 0.22), 'paint_black', at=(-1.25, 0, 2.2))                           # (its exhaust)
+    for s in (-1, 1):
+        b.box((0.45, 0.02, 0.18), 'paint_black', at=(-0.4, s * 0.57, 2.25))               # (the intakes)
+    b.cyl(0.1, 0.08, 0.5, 'steel', at=(0, 0, 2.5), segs=10)                                # the mast
+    b.cyl(0.3, 0.15, 4.9, 'heli_orange', at=(-1.25, 0, 1.75), segs=14, rot=RY(-90))         # the tail boom
+    b.box((3.2, 0.02, 0.12), 'heli_white', at=(-3.0, 0.22, 1.82))
+    b.box((3.2, 0.02, 0.12), 'heli_white', at=(-3.0, -0.22, 1.82))
+    b.prism([(-5.55, 1.85), (-6.2, 1.85), (-6.55, 3.15), (-6.1, 3.15)], 0.1, 'heli_orange', axis='y')     # the fin
+    b.prism([(-5.7, 1.75), (-6.1, 1.75), (-6.4, 1.2), (-6.1, 1.2)], 0.08, 'heli_orange', axis='y')         # (its lower)
+    b.box((0.55, 2.0, 0.06), 'heli_white', at=(-4.9, 0, 1.86))                               # the stabilizer
+    for s in (-1, 1):
+        b.box((0.4, 0.05, 0.35), 'heli_orange', at=(-4.9, s * 1.0, 1.78))                   # (its endplates)
+    b.cyl(0.07, 0.07, 0.2, 'steel', at=HELI_TAIL[:1] + (HELI_TAIL[1] + 0.12, HELI_TAIL[2]), segs=8, rot=RX(90))
+    for s in (-1, 1):                                                                       # the skids
+        b.tube([(-1.45, s * 1.05, 0.06), (1.45, s * 1.05, 0.06), (1.85, s * 1.05, 0.3)], 0.05, 'steel', segs=8, bend=0.25)
+        for x in (-0.75, 0.85):
+            b.tube([(x, s * 1.05, 0.06), (x, s * 0.95, 0.5), (x, s * 0.5, 0.82)], 0.045, 'steel', segs=8, bend=0.2)
+        b.box((0.35, 0.18, 0.04), 'paint_black', at=(0.6, s * 0.86, 0.62))                 # (a step)
+    b.cyl(0.07, 0.07, 0.08, 'emit_red', at=(-0.4, 0, 0.6), segs=8)                           # the belly's beacon
+    b.ball(0.06, 'emit_red', at=(-6.4, 0, 3.18), sub=1)                                     # (the fin's)
+    b.ball(0.05, 'emit_red', at=(-4.9, 1.04, 1.95), sub=1); b.ball(0.05, 'emit_green', at=(-4.9, -1.04, 1.95), sub=1)
+    flat_text(b, 'SUNSET BAY HELI TOURS', 0.17, (-3.0, -0.3, 1.82), 'paint_black', width=2.6, face=-1)
+    flat_text(b, 'SUNSET BAY HELI TOURS', 0.17, (-3.0, 0.3, 1.82), 'paint_black', width=2.6, face=1)
+    flat_text(b, 'SB-HTA', 0.2, (-0.4, -0.86, 1.15), 'paint_black', width=0.9, face=-1)
+    flat_text(b, 'SB-HTA', 0.2, (-0.4, 0.86, 1.15), 'paint_black', width=0.9, face=1)
+    return b.done()
+
+
+def heli_rotor():
+    """The main rotor about its hub (the origin): two blades, 10.4 m, their tips white; the hub, its links."""
+    b = Build('HeliRotor')
+    b.cyl(0.22, 0.18, 0.2, 'steel', at=(0, 0, -0.1), segs=12)
+    b.cyl(0.08, 0.02, 0.18, 'steel', at=(0, 0, 0.1), segs=8)
+    for s in (-1, 1):
+        b.box((4.6, 0.3, 0.04), 'heli_blade', at=(s * 2.75, 0, -0.02))
+        b.box((0.4, 0.3, 0.042), 'heli_white', at=(s * 5.0, 0, -0.021))
+        b.box((0.6, 0.16, 0.08), 'steel', at=(s * 0.4, 0, -0.04))
+    ob = b.done()
+    ob['axle'] = 1
+    return ob
+
+
+def heli_tail_rotor():
+    """The tail rotor about its hub (the origin), turning about y: two blades, 1.5 m."""
+    b = Build('HeliTail')
+    b.cyl(0.08, 0.08, 0.1, 'steel', at=(0, -0.05, 0), segs=8, rot=RX(-90))
+    b.box((0.13, 0.025, 1.5), 'heli_blade', at=(0, 0, -0.75))
+    for s in (-1, 1):
+        b.box((0.13, 0.027, 0.15), 'heli_white', at=(0, 0, s * 0.68 - 0.075))
+    ob = b.done()
+    ob['axle'] = 1
+    return ob
+
+
+def helipad():
+    """A helipad, 24 m square on the grass: a concrete deck, its touchdown circle and the H in white, a yellow
+    aiming ring, green edge lights, a small windsock on its corner."""
+    b = Build('Helipad')
+    b.box((24.0, 24.0, 0.25), 'concrete', at=(0, 0, 0))
+    b.lathe([(6.4, 0.0), (6.9, 0.0), (6.9, 0.012), (6.4, 0.012), (6.4, 0.0)], 'paint_white', segs=48, at=(0, 0, 0.25), smooth=False)
+    b.lathe([(4.3, 0.0), (4.6, 0.0), (4.6, 0.012), (4.3, 0.012), (4.3, 0.0)], 'paint_yellow', segs=48, at=(0, 0, 0.25), smooth=False)
+    for s in (-1, 1):
+        b.box((0.6, 3.6, 0.012), 'paint_white', at=(s * 1.0, 0, 0.25))
+    b.box((1.4, 0.6, 0.012), 'paint_white', at=(0, 0, 0.25))
+    for k in range(16):
+        a = k * math.pi / 8
+        b.cyl(0.09, 0.07, 0.18, 'emit_green', at=(math.cos(a) * 11.5, math.sin(a) * 11.5, 0.25), segs=8)
+    b.box((11.6, 0.3, 0.012), 'paint_white', at=(0, -11.6, 0.25))
+    b.box((11.6, 0.3, 0.012), 'paint_white', at=(0, 11.6, 0.25))
+    b.cyl(0.04, 0.035, 3.0, 'paint_white', at=(11.0, 11.0, 0.25), segs=8)
+    b.cyl(0.22, 0.08, 1.3, 'sock_orange', at=(11.1, 11.0, 3.05), segs=10, rot=RY(90))
+    return b.done()
+
+
 # ---------------------------------------------------------------- the vehicles
 def push_tug():
     """A towbarless pushback tug, 8 x 3.8 m, 1.25 m high (2.5 at the cab): a low body, open toward +x in a U where the
@@ -1330,8 +1493,9 @@ SMALL2 = [gse_wheel, push_tug, bag_tug, bag_cart, uld_dolly, gpu, belt_loader, c
 SMALL = [edge_light, lambda: edge_light('TaxiLight', 'emit_blue'), papi, windsock, taxi_sign, gate_house,
          flood_mast, approach_bar, localizer, glide_slope, radar, radar_head, hold_sign, blast_fence,
          lambda: thresh_light('ThreshLight', 'emit_green'), lambda: thresh_light('EndLight', 'emit_red'), inset_light,
-         car_park_sign, bridge_outer, bridge_inner, bridge_cab, marshaller, marshaller_arm]
-BIG = [terminal, tower, hangar, fuel_farm, fire_station, cargo_shed]
+         car_park_sign, bridge_outer, bridge_inner, bridge_cab, marshaller, marshaller_arm, heli, heli_rotor,
+         heli_tail_rotor, helipad]
+BIG = [terminal, tower, hangar, lambda: hangar('HangarOpen', True), fuel_farm, fire_station, cargo_shed]
 
 
 def main():
