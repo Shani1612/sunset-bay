@@ -140,9 +140,11 @@ def loft(b, rings, key, cap0=True, cap1=True, smooth=True):
     return faces
 
 
-def ell(u):
+def ell(u, b=2.0):
+    """A quarter of a super-ellipse: 0 at u = 0 rising to 1 at u = 1, flat there; b = 2 a round end, nearer 1 a more
+    tapered (pointed) one."""
     u = min(max(u, 0.0), 1.0)
-    return math.sqrt(max(0.0, 1.0 - (1.0 - u) ** 2))
+    return max(0.0, 1.0 - (1.0 - u) ** 2) ** (1.0 / b)
 
 
 def spow(v, p):
@@ -154,9 +156,9 @@ class Body:
     rounds in over Lw, the top over Lt (longer: the windscreen's slope), the bottom over Lb; its tip at zc + tip * hh.
     The tail cone over the last Lc: the belly sweeps up to the tail's end (centred at zc + ttip * hh, rapu round). ex:
     the sections' squareness (2 an ellipse)."""
-    def __init__(s, y0, L, R, hh, zc, Lw, Lb, Lt, tip, Lc, ttip, rapu, n=40, ex=2.0, tpow=1.8, bpow=1.25):
+    def __init__(s, y0, L, R, hh, zc, Lw, Lb, Lt, tip, Lc, ttip, rapu, n=40, ex=2.0, tpow=1.8, bpow=1.25, nb=(2.0, 2.0, 2.0)):
         s.__dict__.update(y0=y0, L=L, R=R, hh=hh, zc=zc, Lw=Lw, Lb=Lb, Lt=Lt, tip=tip, Lc=Lc, ttip=ttip, rapu=rapu, n=n,
-                          ex=ex, tpow=tpow, bpow=bpow)
+                          ex=ex, tpow=tpow, bpow=bpow, nb=nb)
 
     def sec(s, y):
         d = y - s.y0
@@ -164,7 +166,8 @@ class Body:
         w, zt, zb = s.R, ztop, zbot
         if d < max(s.Lw, s.Lb, s.Lt):
             tz = s.zc + s.tip * s.hh
-            w = s.R * ell(d / s.Lw); zt = tz + (ztop - tz) * ell(d / s.Lt); zb = tz - (tz - zbot) * ell(d / s.Lb)
+            bw, bt, bb = s.nb
+            w = s.R * ell(d / s.Lw, bw); zt = tz + (ztop - tz) * ell(d / s.Lt, bt); zb = tz - (tz - zbot) * ell(d / s.Lb, bb)
         c0 = s.L - s.Lc
         if d > c0:
             u = min((d - c0) / s.Lc, 1.0); te = s.zc + s.ttip * s.hh
@@ -192,7 +195,7 @@ class Body:
     def build(s, b, key, stations=None):
         if stations is None:
             Ln = max(s.Lw, s.Lb, s.Lt)
-            st = [Ln * (k / 16) ** 1.6 for k in range(1, 17)]
+            st = [Ln * (k / 22) ** 1.7 for k in range(1, 23)]
             c0 = s.L - s.Lc
             st += [Ln + (c0 - Ln) * k / 8 for k in range(1, 9)]
             st += [c0 + s.Lc * k / 16 for k in range(1, 17)]
@@ -217,7 +220,7 @@ def decal(b, body, side, yc, zc, w, h, key, p=4.0, off=0.012, n=16):
     outward(body, loft(b, [[(side * cx, yc, cz)], rim], key, cap0=False, cap1=False, smooth=False))
 
 
-def pane(b, body, side, corners, key, off=0.012, n=4):
+def pane(b, body, side, corners, key, off=0.02, n=6):
     """A quad lying on the skin, its corners (y, angle in degrees round the section), cut n by n to follow it."""
     (y0, a0), (y1, a1), (y2, a2), (y3, a3) = corners
     bm = b.bm; before = set(bm.faces)
@@ -513,7 +516,7 @@ def airliner(name, P):
 
 def jet_spec(name='Jet'):
     zc, R, hh, y0, L = 3.15, 1.98, 2.06, -19.0, 37.6
-    B = Body(y0, L, R, hh, zc, Lw=4.2, Lb=3.2, Lt=6.0, tip=-0.3, Lc=12.0, ttip=0.5, rapu=0.26)
+    B = Body(y0, L, R, hh, zc, Lw=4.6, Lb=3.6, Lt=6.4, tip=-0.22, Lc=12.0, ttip=0.5, rapu=0.26, nb=(1.55, 1.3, 1.5))
     W = Wing([(0.5, -4.7, 7.3, 0.15), (6.2, -1.75, 4.45, 0.125), (16.9, 3.75, 1.55, 0.105)], zc - 1.35, 5.0,
              winglet=(0.45, 2.0, 0.7, 1.3))
     tp_z = B.sec(14.6)
@@ -526,7 +529,7 @@ def jet_spec(name='Jet'):
                 windows=(-12.6, 0.635, 42, zc + 0.32, 0.23, 0.33, (-13.6, 0.6, 14.4)), wp=3.0,
                 doors=[(-13.6, zc - 0.1, 0.82, 1.85), (14.4, zc - 0.1, 0.76, 1.85), (0.0, zc + 0.05, 0.5, 1.0)],
                 cargo=[(-8.8, zc - 1.15, 1.25, 1.0, -1), (7.0, zc - 1.15, 1.25, 1.0, -1)],
-                deck=deck(y0, 1.0),
+                deck=deck(B, 1.0),
                 title=('SUNSET BAY', -5.5, zc + 0.98, 0.6, 'title_blue'), reg=('Q-SBAY', 11.6, zc + 0.98, 0.34),
                 wlines=[(0.8, 0.39, 1.9, 6.2), (2.0, 0.51, 6.2, 16.9), (-4.25, 0.515, 2.2, 16.6), (1.35, 0.51, 6.2, 12.8),
                         (-0.6, 0.0, 1.9, 6.1)],
@@ -543,7 +546,7 @@ def jet_spec(name='Jet'):
 
 def widebody_spec():
     zc, R, hh, y0, L = 4.55, 2.9, 3.0, -33.0, 63.0
-    B = Body(y0, L, R, hh, zc, Lw=6.0, Lb=4.6, Lt=8.4, tip=-0.32, Lc=19.0, ttip=0.48, rapu=0.4, n=48)
+    B = Body(y0, L, R, hh, zc, Lw=6.7, Lb=5.3, Lt=9.4, tip=-0.22, Lc=19.0, ttip=0.48, rapu=0.4, n=48, nb=(1.55, 1.3, 1.5))
     W = Wing([(0.8, -9.6, 12.0, 0.15), (10.5, -3.4, 7.1, 0.12), (28.6, 8.7, 2.6, 0.1), (30.2, 11.6, 0.9, 0.09)],
              zc - 1.95, 6.0, winglet=None)
     tp = B.sec(25.0)
@@ -555,7 +558,7 @@ def widebody_spec():
                 windows=(-25.0, 0.82, 64, zc + 0.5, 0.29, 0.44, (-23.4, -6.5, 11.6, 25.0)), wp=3.0,
                 doors=[(-23.4, zc - 0.05, 1.07, 1.95), (-6.5, zc - 0.05, 1.07, 1.95), (11.6, zc - 0.05, 1.07, 1.95), (25.0, zc - 0.05, 1.07, 1.95)],
                 cargo=[(-16.0, zc - 1.95, 2.7, 1.7, -1), (12.0, zc - 1.95, 2.7, 1.7, -1)],
-                deck=deck(y0, R / 1.98),
+                deck=deck(B, R / 1.98),
                 title=('SUNSET BAY', -10.0, zc + 1.45, 1.0, 'title_blue'), reg=('Q-SBWB', 20.0, zc + 1.4, 0.5),
                 wlines=[(1.9, 0.40, 2.9, 10.5), (4.1, 0.665, 10.5, 28.0), (-8.9, 0.64, 3.2, 28.0), (2.7, 0.62, 10.5, 20.0)],
                 canoes=(6.0, 12.5, 17.5, 22.5),
@@ -587,7 +590,7 @@ def freighter_spec():
 
 def regional_spec():
     zc, R, hh, y0, L = 2.05, 1.36, 1.4, -18.0, 32.0
-    B = Body(y0, L, R, hh, zc, Lw=3.0, Lb=2.3, Lt=4.3, tip=-0.3, Lc=9.0, ttip=0.45, rapu=0.22, n=36)
+    B = Body(y0, L, R, hh, zc, Lw=3.3, Lb=2.6, Lt=4.6, tip=-0.22, Lc=9.0, ttip=0.45, rapu=0.22, n=36, nb=(1.5, 1.28, 1.45))
     W = Wing([(0.4, -3.2, 5.0, 0.14), (4.2, -1.2, 3.2, 0.12), (11.6, 2.6, 1.25, 0.1)], zc - 0.95, 3.5,
              winglet=(0.3, 1.25, 0.55, 0.9))
     ex = R + 1.05
@@ -597,7 +600,7 @@ def regional_spec():
                 windows=(-12.4, 0.81, 28, zc + 0.26, 0.24, 0.34, (-13.6, 8.6)), wp=3.0,
                 doors=[(-13.6, zc - 0.25, 0.8, 1.7), (8.6, zc - 0.25, 0.7, 1.5)],
                 cargo=[(-9.8, zc - 0.85, 0.9, 0.75, -1), (6.6, zc - 0.85, 0.9, 0.75, -1)],
-                deck=deck(y0, R / 1.98 * 1.05),
+                deck=deck(B, R / 1.98 * 1.05),
                 title=('ALDERWIND', -4.0, zc + 0.72, 0.48, 'title_green'), reg=('Q-AWRJ', 5.0, zc - 0.62, 0.26),
                 wlines=[(0.7, 0.42, 1.4, 4.2), (1.4, 0.55, 4.2, 11.4), (-2.95, 0.53, 1.6, 11.3)],
                 canoes=(3.2, 6.6),
@@ -614,7 +617,7 @@ def regional_spec():
 
 def bizjet_spec():
     zc, R, hh, y0, L = 1.6, 0.98, 1.0, -11.2, 20.2
-    B = Body(y0, L, R, hh, zc, Lw=2.6, Lb=1.8, Lt=3.6, tip=-0.25, Lc=6.4, ttip=0.4, rapu=0.16, n=32)
+    B = Body(y0, L, R, hh, zc, Lw=2.7, Lb=2.0, Lt=3.9, tip=-0.2, Lc=6.4, ttip=0.4, rapu=0.16, n=32, nb=(1.4, 1.2, 1.4))
     W = Wing([(0.3, -2.3, 3.6, 0.13), (3.0, -0.75, 2.3, 0.12), (8.6, 2.45, 0.95, 0.1)], zc - 0.68, 3.0,
              winglet=(0.22, 1.05, 0.45, 0.85))
     ex = R + 0.78
@@ -623,9 +626,9 @@ def bizjet_spec():
                                  (zc - 0.33, zc - 0.28, y0 + 2.2, y0 + 16.4, GOLD)],
                           fin=CHAR, fin_bands=[(zc + 1.6, zc + 1.72, 5.0, 10.0, GOLD)]),
                 windows=(-5.6, 0.95, 7, zc + 0.12, 0.34, 0.46, ()), wp=2.0,
-                doors=[(-7.6, zc - 0.15, 0.82, 1.6)],
+                doors=[(-7.6, zc - 0.05, 0.8, 1.35)],
                 cargo=[(4.0, zc - 0.25, 0.6, 0.6, -1)],
-                deck=deck(y0, R / 1.98 * 1.2),
+                deck=deck(B, R / 1.98 * 1.2),
                 title=None, reg=('Q-PRVT', 2.9, zc + 0.1, 0.36),
                 wlines=[(0.5, 0.45, 1.0, 3.0), (1.1, 0.57, 3.0, 8.4), (-2.05, 0.57, 1.2, 8.3)],
                 canoes=(),
@@ -686,13 +689,20 @@ def join(ob, other):
 DOOR_Y = -13.6
 
 
-def deck(y0, k):
-    """An airliner's flight deck glass (its +x side): the front pane up to the middle post, the sliding side window,
-    the small one behind; k scales the 1.98 m-radius narrow-body's."""
-    q = lambda pts: [(y0 + d * k, a) for d, a in pts]
-    return [q([(2.1, 54), (2.95, 50), (3.0, 88.4), (2.25, 88.4)]),
-            q([(3.04, 50), (3.95, 47), (3.95, 71), (3.07, 74)]),
-            q([(4.04, 47), (4.7, 46.5), (4.62, 64), (4.04, 69.5)])]
+def deck(B, k, z0=0.3):
+    """An airliner's flight deck glass (its +x side), after the narrow-body's (1.98 m radius; k scales the lengths):
+    the windscreen's pane up to the middle post, the sliding side window, the small one behind; corners (distance from
+    the nose, height as a fraction of the body's half height over its axis) or (distance, 'p', angle round the
+    section) for the edge by the post. z0: the glass's lower edge."""
+    def q(pts):
+        out = []
+        for c in pts:
+            y = B.y0 + c[0] * k
+            out.append((y, c[2]) if c[1] == 'p' else (y, math.degrees(B.phi_at(y, B.zc + c[1] * B.hh))))
+        return out
+    return [q([(2.05, z0 + 0.08), (2.95, z0), (3.05, 'p', 87.6), (2.3, 'p', 87.6)]),
+            q([(3.03, z0), (3.98, z0 - 0.02), (3.98, z0 + 0.4), (3.08, z0 + 0.48)]),
+            q([(4.06, z0 - 0.02), (4.68, z0 - 0.02), (4.6, z0 + 0.28), (4.06, z0 + 0.37)])]
 
 
 def jet():
@@ -723,7 +733,7 @@ PROPS = {}
 def turboprop():
     b = Build('Turboprop')
     zc, R, hh, y0, L = 2.2, 1.35, 1.38, -13.0, 27.2
-    B = Body(y0, L, R, hh, zc, Lw=2.6, Lb=1.9, Lt=3.7, tip=-0.3, Lc=10.0, ttip=0.55, rapu=0.18, n=36, bpow=1.1)
+    B = Body(y0, L, R, hh, zc, Lw=3.0, Lb=2.3, Lt=4.2, tip=-0.22, Lc=10.0, ttip=0.55, rapu=0.18, n=36, bpow=1.1, nb=(1.6, 1.35, 1.5))
     skin('skin_tp', '#f1f2f2', 0.33, zc=zc, rad=R, p1=1.3, ylim=(y0 + 0.9, y0 + 26.8),
          bands=[(-1.0, zc - 0.6, y0 + 1.0, y0 + 26.6, GREEN), (zc - 0.56, zc - 0.48, y0 + 3.0, y0 + 24.0, LIME)])
     skin('wing_tp', '#e4e6e8', 0.38, second='x', p1=0.8, p2=1.2, wlines=[(0.75, 0.0, 1.0, 13.2), (-0.95, 0.03, 1.0, 13.2)])
@@ -737,15 +747,13 @@ def turboprop():
     b.ball(1.0, 'skin_tp', at=(0, -0.2, zc + hh - 0.25), sub=3, scale=(1.0, 3.6, 0.6))
     for side in (-1, 1):
         for k in range(17):
-            y = -8.6 + k * 0.86
-            if abs(y - (-10.4 if side > 0 else 8.4)) < 0.6:
+            y = -7.6 + k * 0.84
+            if abs(y - (-8.6 if side > 0 else 8.4)) < 0.6:
                 continue
             decal(b, B, side, y, zc + 0.25, 0.26, 0.36, 'win_dark', p=2.6)
-        outline(b, B, side, -10.4 if side < 0 else 8.4, zc - 0.25, 0.75, 1.6)
-        outline(b, B, side, -10.4 if side > 0 else 9.6, zc - 0.5, 0.9, 1.0, corner=0.12)
-        for c in ([(y0 + 1.75, 52), (y0 + 2.35, 47), (y0 + 2.4, 67), (y0 + 1.9, 71)],
-                  [(y0 + 2.45, 45), (y0 + 3.05, 45), (y0 + 3.05, 61), (y0 + 2.5, 64)],
-                  [(y0 + 1.3, 72), (y0 + 1.9, 72), (y0 + 2.1, 87), (y0 + 1.5, 87)]):
+        outline(b, B, side, -8.6 if side > 0 else 8.4, zc - 0.25, 0.75, 1.6)
+        outline(b, B, side, -8.6 if side < 0 else 9.6, zc - 0.5, 0.9, 1.0, corner=0.12)
+        for c in deck(B, R / 1.98 * 1.1):
             pane(b, B, side, c, 'win_dark')
         text(b, 'ALDERWIND', side, -4.0, zc + 0.86, 0.42, 'title_green', lambda y, z, sd=side: B.x_at(y, z, sd, 0.016))
         text(b, 'Q-AWTP', side, 7.4, zc - 0.32, 0.26, 'reg_black', lambda y, z, sd=side: B.x_at(y, z, sd, 0.016))
@@ -903,7 +911,8 @@ FILES = {'big': ('planes.glb', 'Planes'), 'small': ('planes2.glb', 'Planes2')}
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    obs = [fn() for _, fn in SETS[SET]]
+    only = A[A.index('--only') + 1].split(',') if '--only' in A else None
+    obs = [fn() for n, fn in SETS[SET] if not only or n in only]
     for ob in obs:
         co = [v.co.z for v in ob.data.vertices]
         if ob.name not in ('TurboProp', 'LightProp'):
@@ -930,8 +939,23 @@ def main():
         sc.render.image_settings.file_format = 'JPEG'
         for ob in obs:
             ob.hide_render = True
+        NOSE = '--nose' in A
         for ob in obs:
             ob.hide_render = False
+            if NOSE:                                           # (close-ups of the nose: side, three-quarter, front)
+                ys = min(v.co.y for v in ob.data.vertices)
+                zs = ob.dimensions.z * 0.3
+                for k, (az, el, dd) in enumerate(((0, 4, 1.0), (-40, 10, 1.0), (-90, 6, 1.0), (-60, 30, 0.9))):
+                    a, e = math.radians(az), math.radians(el)
+                    dist = max(6.0, ob.dimensions.z * 1.6) * dd
+                    tgt = Vector((0, ys + dist * 0.35, zs))
+                    cam.location = tgt + Vector((dist * math.cos(e) * math.cos(a), dist * math.cos(e) * math.sin(a), dist * math.sin(e)))
+                    cam.data.lens = 35
+                    cam.rotation_euler = (tgt - cam.location).to_track_quat('-Z', 'Y').to_euler()
+                    sc.render.filepath = os.path.join(RENDERS, 'nose_%s_%d.jpg' % (ob.name, k))
+                    bpy.ops.render.render(write_still=True)
+                ob.hide_render = True
+                continue
             d = max(ob.dimensions.x, ob.dimensions.y)
             for k, (az, el) in enumerate(((-35, 12), (215, 18), (-90, 2))):
                 a, e = math.radians(az), math.radians(el)

@@ -1,6 +1,6 @@
 {
  "RegionalJet": {
-  "triangles": 17308,
+  "triangles": 17980,
   "size": [
    23.947,
    33.95,
@@ -8,7 +8,7 @@
   ]
  },
  "BizJet": {
-  "triangles": 12300,
+  "triangles": 12924,
   "size": [
    17.787,
    21.8,
@@ -16,7 +16,7 @@
   ]
  },
  "Turboprop": {
-  "triangles": 12372,
+  "triangles": 13044,
   "size": [
    27.187,
    27.5,
@@ -32,7 +32,7 @@
   ]
  },
  "LightPlane": {
-  "triangles": 7032,
+  "triangles": 7352,
   "size": [
    11.112,
    8.55,

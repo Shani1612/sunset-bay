@@ -1,6 +1,6 @@
 {
  "Jet": {
-  "triangles": 20518,
+  "triangles": 21238,
   "size": [
    34.847,
    37.632,
@@ -8,7 +8,7 @@
   ]
  },
  "Widebody": {
-  "triangles": 25222,
+  "triangles": 26038,
   "size": [
    60.547,
    64.5,
@@ -16,7 +16,7 @@
   ]
  },
  "Freighter": {
-  "triangles": 18472,
+  "triangles": 19192,
   "size": [
    34.847,
    37.632,

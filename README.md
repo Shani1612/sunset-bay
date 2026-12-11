@@ -1001,6 +1001,10 @@ Every plane was rebuilt after the proportions of real types (looked up on the we
   - **Turbofans** are lathed: a rounded intake lip, a fan with its blades and spinner, cowl seams, and the core cowl,
     hot nozzle and plug out of the back. They hang on forward-swept pylons.
   - **Flight deck glass:** six panes and a middle post that follow the nose.
+  - **The nose** (revised after the first version looked like a round bulb): each of its sides rounds in along a
+    super-ellipse with its own exponent, so the radome tapers to a tip a little below the axis. The flight deck's
+    glass is set by height on the body (its lower edge at 30% of the half-height above the axis), so the windows are
+    large and sit where real ones do.
   - **Windows, doors and lettering** lie on the skin.
   - **Paint:** the skin's panel lines are faint, and the control surfaces' seams are drawn on the wings.
 - **Types:**
