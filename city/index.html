@@ -5416,7 +5416,7 @@ function apGearStep(dt){const Y=APF.Y,L=APF.log;
     p.gear=Math.min(1,Math.max(0,p.gear+(up?dt:-dt)/8));
     if(agl<1&&p.st!=='gone'&&p.gx!==undefined){const d=(p.x-p.gx)*Math.sin(p.yaw)+(p.z-p.gz)*Math.cos(p.yaw);if(Math.abs(d)<20)p.rl=(p.rl||0)+d;}
     p.gx=p.x;p.gz=p.z;
-    if(agl<0.5&&p.st!=='gone'&&p.gear>0)L.gearGround=(L.gearGround||0)+1;
+    if(agl<0.5&&p.st!=='gone'&&p._gst===p.st&&p.gear>0)L.gearGround=(L.gearGround||0)+1;   // (not in the frame it appears: placed next step)
     if(p._gst!==p.st){if(p.st==='roll'&&p.gear>0)L.gearBad=(L.gearBad||0)+1;if(p._gst==='to'&&p.st==='gone'&&p.gear<1)L.gearLate=(L.gearLate||0)+1;p._gst=p.st;}}}
 function apStep(dt){
   const A=AP,Y=APF.Y,L=APF.log;

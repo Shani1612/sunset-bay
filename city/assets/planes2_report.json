@@ -1,27 +1,30 @@
 {
  "RegionalJet": {
-  "triangles": 17980,
+  "triangles": 15376,
   "size": [
    23.947,
    33.95,
-   7.184
-  ]
+   6.656
+  ],
+  "gear": "[[\"RegionalJetNoseGear\", 0.0, 0.95, 13.9, 1, 0, 0, -1.5708, [[-0.16, -0.63, 0.0, 0.32, 0.17], [0.16, -0.63, 0.0, 0.32, 0.17]]], [\"RegionalJetMainGearR\", -2.15, 1.1, -0.0, 0, 0, -1, -1.5708, [[-0.3, -0.63, -0.0, 0.47, 0.24], [0.3, -0.63, -0.0, 0.47, 0.24]]], [\"RegionalJetMainGearL\", 2.15, 1.1, -0.0, 0, 0, -1, 1.5708, [[-0.3, -0.63, -0.0, 0.47, 0.24], [0.3, -0.63, -0.0, 0.47, 0.24]]]]"
  },
  "BizJet": {
-  "triangles": 12924,
+  "triangles": 11304,
   "size": [
    17.787,
    21.8,
-   5.397
-  ]
+   4.909
+  ],
+  "gear": "[[\"BizJetNoseGear\", 0.0, 0.82, 7.4, 1, 0, 0, -1.5708, [[0.0, -0.58, -0.0, 0.24, 0.13]]], [\"BizJetMainGearR\", -1.5, 0.92, -0.0, 0, 0, -1, -1.5708, [[0.0, -0.56, -0.0, 0.36, 0.2]]], [\"BizJetMainGearL\", 1.5, 0.92, -0.0, 0, 0, -1, 1.5708, [[0.0, -0.56, -0.0, 0.36, 0.2]]]]"
  },
  "Turboprop": {
-  "triangles": 13044,
+  "triangles": 10548,
   "size": [
    27.187,
    27.5,
-   7.905
-  ]
+   7.215
+  ],
+  "gear": "[[\"TurbopropMainGearR\", -1.45, 1.22, -0.2, 1, 0, 0, -1.5708, [[-0.25, -0.77, 0.0, 0.45, 0.24], [0.25, -0.77, 0.0, 0.45, 0.24]]], [\"TurbopropMainGearL\", 1.45, 1.22, -0.2, 1, 0, 0, -1.5708, [[-0.25, -0.77, 0.0, 0.45, 0.24], [0.25, -0.77, 0.0, 0.45, 0.24]]], [\"TurbopropNoseGear\", 0.0, 1.07, 10.6, 1, 0, 0, -1.5708, [[-0.17, -0.77, -0.0, 0.3, 0.16], [0.17, -0.77, -0.0, 0.3, 0.16]]]]"
  },
  "TurboProp": {
   "triangles": 1268,
@@ -46,5 +49,86 @@
    0.334,
    1.9
   ]
+ },
+ "RegionalJetNoseGear": {
+  "triangles": 220,
+  "size": [
+   0.684,
+   1.458,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "RegionalJetMainGearR": {
+  "triangles": 208,
+  "size": [
+   1.744,
+   1.6,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "RegionalJetMainGearL": {
+  "triangles": 208,
+  "size": [
+   1.744,
+   1.6,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "BizJetNoseGear": {
+  "triangles": 220,
+  "size": [
+   0.548,
+   1.234,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "BizJetMainGearR": {
+  "triangles": 208,
+  "size": [
+   1.422,
+   1.6,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "BizJetMainGearL": {
+  "triangles": 208,
+  "size": [
+   1.422,
+   1.6,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "TurbopropMainGearR": {
+  "triangles": 176,
+  "size": [
+   0.74,
+   0.656,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "TurbopropMainGearL": {
+  "triangles": 176,
+  "size": [
+   0.74,
+   0.656,
+   1.397
+  ],
+  "gearunit": 1
+ },
+ "TurbopropNoseGear": {
+  "triangles": 176,
+  "size": [
+   0.5,
+   0.641,
+   1.397
+  ],
+  "gearunit": 1
  }
 }
