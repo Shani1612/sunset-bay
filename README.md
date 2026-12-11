@@ -843,6 +843,104 @@ parked cars, so you can take them.
 - **Old sign.** The old welcome sign stays, next to the new wall.
 - **Not done.** The building backs at the city's edge were not given a new facade.
 
+
+## The airport and a flyable plane (v32)
+
+### Where
+East of the airport rail station (x 1176–1488, z −2395..−112), levelled to the station yard's height.
+- **Runway 36/18:** north–south at x 1440, z −2300..−300 (2000 × 45 m), with edge lights, PAPIs and a windsock.
+- **Taxiway:** parallel at x 1370, with four links to the runway.
+- **Apron:** x 1238–1353, z −820..−265, with a taxilane at x 1325 and four stands with jet bridges.
+- **Landside:** the terminal faces the station (a walk from the platform to its doors), plus a car park and an access road with a gate.
+- **Other buildings:** a control tower, two hangars and a fuel farm.
+- **Fence:** around the airside.
+- The farm roads, farmsteads and windbreaks inside the area were removed.
+
+### Models
+- `blender/make_airport.py` → `airport.glb` and `airport_big.glb`:
+  - lights, PAPIs, the windsock, signs and the gate house;
+  - ground vehicles: baggage tugs with carts, a fuel truck and a stairs truck;
+  - the terminal and its four jet bridges, the tower, the hangars and the fuel farm.
+- `blender/make_planes.py` → `planes.glb`, original designs in a made-up airline's livery:
+  - a twin-jet narrow-body (38 m);
+  - a regional turboprop (27 m);
+  - a four-seat light plane with a cockpit inside;
+  - two propellers that turn.
+
+### AI airliners
+Three jets and a turboprop fly a full cycle, landing and taking off northbound on runway 36.
+1. A straight-in approach on a 3° glide path.
+2. A flare and touchdown.
+3. Rollout, then exit at the north link.
+4. Taxi south to the apron and park at a stand. Jets park at the bridges, with the bridge cab at the front door.
+5. A turnaround of 60–90 s.
+6. Pushback.
+7. Taxi to link −320.
+8. Line-up and take-off, then the climb away north.
+
+**Locks.** Two locks keep planes apart:
+- **Runway lock.**
+  - An arrival holds it from 3 km out until it has passed the exit's holding line.
+  - A departure holds it from its holding line until it is 50 m up.
+  - A departure lines up only when the next arrival is beyond 7.5 km.
+  - Arrivals are 7 km apart.
+  - No new arrival appears while a departure waits at the holding line.
+- **Apron lock.** One plane moves on the apron at a time.
+
+**Go-around.** If the runway is not the arrival's at 1 km out, or someone stands on it, the arrival goes around.
+
+**Taxiing.** Taxiing planes stop for a plane, the player or a car ahead. On the ground, planes push away whatever is in their way; a moving plane knocks the player down.
+
+**Sound.** One shared engine roar, as loud as the nearest moving plane is close.
+
+**Drawing.** The planes are drawn each frame, like the trains.
+
+### The light plane
+It is parked by the north hangar. F gets in.
+
+**Flight model:** arcade but grounded.
+- Thrust that falls off with speed, lift from the angle of attack, a stall past 16°, drag and a side force.
+- Control rates grow with speed. The nose weathervanes into the airflow, and the wings level when the stick is let go.
+- On the ground: rolling, brakes and nose-wheel steering. The nose comes up only once the plane is fast enough.
+- Liftoff at about 27 m/s, stall at about 23 m/s, top speed about 150 km/h.
+
+**Crashes.** The plane crashes when it:
+- comes down too hard, too banked or nose first;
+- lands in the sea;
+- flies into a building, a turbine or an airliner.
+
+After a crash, the plane goes back by its hangar and the player is put by it.
+
+**World edge:** past it, the plane banks back by itself.
+
+**Controls:**
+- **Keys:** W/S throttle, the arrows pitch (up: nose down) and roll, A/D rudder, B brakes, V the cockpit view.
+- **Touch:** the stick pitches and rolls; + and − set the throttle.
+
+**HUD and minimap.**
+- The HUD shows speed, throttle and height.
+- The minimap zooms out while flying. It shows the airport, the planes, the trains and the police cars.
+
+**Police.** They can't chase a plane in the air. The chase goes on after landing.
+
+### Checks
+- **`tools/test/ap_soak.js`:** an hour of simulated time gave 17 landings and 18 take-offs. It had:
+  - 0 runway violations;
+  - 0 planes stuck;
+  - 0 go-arounds;
+  - the closest two planes on the ground 39 m apart: a jet on the taxilane passing the turboprop's stand.
+- **Go-around:** with the player on the runway, the arrival goes around.
+- **Taxiing:** a taxiing plane stops 14 m before the player and goes on once the player moves away.
+- **`tools/test/fly_test.js`:** an autopilot run.
+  - It takes off and flies round the city at 260 m.
+  - It lands on runway 36's centreline and stops.
+  - A dive into the fields crashes, and so does a low pass into a building.
+- **Other tests:**
+  - grass audit: 0 hits;
+  - trains and train collisions pass;
+  - planes cost about 0.001 ms of JS per frame;
+  - draw calls stay under 760.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
