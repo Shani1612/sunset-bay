@@ -1121,6 +1121,34 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v39: real-looking ground vehicles, life at the stands, new places at the airport
+
+- **The vehicles** (`blender/make_airport.py`, `airport_gse.glb`):
+  - Every paint is a worn version (`propkit.py` kind `worn`): grime toward the bottom, rain streaks, chipped edges.
+    There is also tread plate (`diamond`) and red-white chevrons (`chevron`).
+  - Each vehicle has fleet numbers, steps and handles, wipers, exhausts, extinguishers, chocks, reflectors and
+    plates. The fuel truck also has the orange hazard plate.
+  - The airport's field items moved to `airport.glb`, so the vehicles get the whole atlas.
+- **Animations at the stands** (`apxDraw`, `gseX`):
+  - The vehicles' beacons turn (amber; red on the fire truck): the lens lights up and glows as the beam sweeps past
+    the camera. A model's extra `beacons` lists them.
+  - The belt loader's cleats run up the belt while it loads (its extra `belt`).
+  - The fuel truck's hose reaches up to the wing's underside, and the power unit's cable runs along the ground to the
+    nose. A ray into the plane's model finds each end, once per vehicle.
+  - The jet bridges are their own models (`BridgeOuter`, `BridgeInner`, `BridgeCab`). Once a jet has stopped they
+    swing out and extend until the cab is on its front door, and they come back before the pushback.
+  - A marshaller in a hi-vis vest waves each arrival in, then crosses the wands above the head when it stops.
+- **New at the airport:**
+  - A helipad by the fuel farm, with an orange tour helicopter (`HELI`, `heliStep`). It lands, waits a few minutes
+    with its rotor slowed, takes off, and flies away to the west over the city, at least 25 m above the ground.
+  - The south hangar is open (`HangarOpen`): its doors are pushed to the ends. Inside: lamp rows, tool chests, parts
+    racks, an engine on its stand, a scaffold, a business jet (from the fleet, parked) and two mechanics.
+  - Sequenced strobes run along the approach lights toward the threshold twice a second.
+  - The tower has a turning beacon (white and green).
+- **Fixed:** the business jet's power unit no longer touches its tug.
+- **Checks:** `gse_soak` (no clashes), `ap_soak`, `gear_soak`, `grass_audit`. A heli soak (50 simulated minutes)
+  covers its whole cycle, at least 25 m above the ground away from the pad, and never near the tower.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
