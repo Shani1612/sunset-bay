@@ -518,6 +518,14 @@ K.SPEC.update({
     'cab_white': ('#ecebe6', 0.35, 0.0, 'paint'), 'paint_orange2': ('#e8641a', 0.4, 0.0, 'paint'),
 })
 WR = 0.5                                         # (the wheel model's radius)
+# (v39) the vehicles' paints worn: grime toward the bottom, rain streaks, chipped edges (propkit's 'worn'); tread
+# plate for steps and decks; red and white chevrons on the back ends
+for _k in ('gse_yellow', 'gse_white', 'gse_grey', 'paint_yellow', 'paint_red', 'bus_white', 'tank_white', 'cab_white',
+           'arff_lime', 'paint_orange2', 'paint_blue'):
+    K.SPEC[_k + '_w'] = K.SPEC[_k][:3] + ('worn',)
+K.SPEC.update({'tread_plate': ('#9aa0a5', 0.42, 0.7, 'diamond'), 'chevron_red': ('#c8281f', 0.4, 0.0, 'chevron'),
+               'reflect_amber': ('#ffa31a', 0.3, 0.0, 'plain'), 'ext_red': ('#c21f1a', 0.35, 0.0, 'paint'),
+               'decal_white': ('#f2f2ee', 0.5, 0.0, 'plain'), 'decal_black': ('#17181a', 0.5, 0.0, 'plain')})
 
 
 class Veh:
@@ -594,6 +602,85 @@ def truck_cab(b, key, x0, x1, W, z0, zt, wheel, front=-1, slope=0.12):
     b.box((0.2, W + 0.04, 0.3), 'paint_black', at=(xf + front * 0.09, 0, max(0.32, z0 - 0.08)), bevel=0.03)
 
 
+# ---------------------------------------------------------------- (v39) the vehicles' small things
+def fleet(b, txt, x, yside, z, size=0.2, key='decal_black', width=None, sides=(-1, 1)):
+    """The fleet number on the sides (made up: the airport's own ground handling)."""
+    for s in sides:
+        flat_text(b, txt, size, (x, s * (yside + 0.013), z), key, width=width, face=s)
+
+
+def chevrons(b, x, y, w, z0, h, face):
+    """A red and white chevron panel on an end face (at x; face -1: the -x end)."""
+    b.box((0.02, w, h), 'chevron_red', at=(x + face * 0.012, y, z0))
+
+
+def step(b, x, y, z, w=0.42, d=0.22):
+    """A tread-plate step hung off a side (y: its middle), its two hangers."""
+    b.box((w, d, 0.035), 'tread_plate', at=(x, y, z))
+    for dx in (-w / 2 + 0.02, w / 2 - 0.02):
+        b.box((0.02, d, 0.16), 'paint_black', at=(x + dx, y, z + 0.035))
+
+
+def handle(b, x, y, z0, z1):
+    """A grab handle standing off a side."""
+    b.tube([(x, y, z0), (x, y, z1)], 0.017, 'steel', segs=6)
+    for z in (z0, z1):
+        b.box((0.03, 0.05, 0.03), 'steel', at=(x, y - math.copysign(0.03, y), z - 0.015))
+
+
+def exhaust(b, x, y, z0, z1):
+    """An upright exhaust stack, its rain cap."""
+    b.cyl(0.055, 0.055, z1 - z0, 'steel', at=(x, y, z0), segs=10)
+    b.cyl(0.07, 0.065, 0.07, 'paint_black', at=(x, y, z1 - 0.07), segs=10)
+    b.box((0.12, 0.012, 0.05), 'paint_black', at=(x + 0.04, y, z1), rot=RY(-25))
+
+
+def extinguisher(b, x, y, z):
+    """A fire extinguisher in its bracket."""
+    b.cyl(0.075, 0.075, 0.4, 'ext_red', at=(x, y, z), segs=10)
+    b.cyl(0.03, 0.03, 0.07, 'paint_black', at=(x, y, z + 0.4), segs=6)
+    b.tube([(x, y, z + 0.47), (x + 0.1, y, z + 0.44)], 0.012, 'paint_black', segs=4)
+    for zz in (z + 0.1, z + 0.3):
+        b.cyl(0.082, 0.082, 0.025, 'paint_black', at=(x, y, zz), segs=10)
+
+
+def chocks(b, x, y, z):
+    """Two wheel chocks hung on a side."""
+    for dx in (-0.13, 0.13):
+        b.prism([(x + dx - 0.11, z), (x + dx + 0.11, z), (x + dx + 0.11, z + 0.03), (x + dx - 0.06, z + 0.16), (x + dx - 0.11, z + 0.16)],
+                0.16, 'paint_yellow_w', axis='y', at=(0, y, 0))
+    b.box((0.4, 0.03, 0.03), 'steel', at=(x, y, z + 0.17))
+
+
+def wipers(b, x, W, z, face):
+    """Two wipers parked at the windscreen's foot (at x; face -1: a -x windscreen)."""
+    for yy in (-W * 0.22, W * 0.2):
+        b.box((0.02, 0.55, 0.02), 'paint_black', at=(x + face * 0.03, yy, z), rot=RX(12))
+
+
+def reflectors(b, xs, y, z):
+    """Amber side reflectors."""
+    for x in xs:
+        for s in (-1, 1):
+            b.box((0.1, 0.012, 0.05), 'reflect_amber', at=(x, s * (y + 0.007), z))
+
+
+def plate(b, x, y, z, face):
+    """A number plate on an end face (blank yellow: the airside registration is on the sides)."""
+    b.box((0.012, 0.5, 0.12), 'decal_white', at=(x + face * 0.012, y, z))
+    b.box((0.014, 0.46, 0.012), 'decal_black', at=(x + face * 0.013, y, z + 0.054))
+
+
+def hazmat(b, x, yside, z):
+    """The fuel's orange hazard plate (30 over 1863: a made-up airport's jet fuel as the rules number it) both sides."""
+    for s in (-1, 1):
+        y = s * (yside + 0.012)
+        b.box((0.42, 0.012, 0.32), 'paint_orange2_w', at=(x, y, z))
+        b.box((0.4, 0.014, 0.012), 'decal_black', at=(x, y, z + 0.154))
+        flat_text(b, '30', 0.1, (x, s * (yside + 0.02), z + 0.24), 'decal_black', face=s)
+        flat_text(b, '1863', 0.1, (x, s * (yside + 0.02), z + 0.08), 'decal_black', face=s)
+
+
 # ---------------------------------------------------------------- the wheel (each vehicle's, drawn by the game)
 def gse_wheel():
     """The one wheel, r 0.5 m, 0.36 m wide, about its axle along y at the origin: a treaded tyre, a dished rim with
@@ -627,38 +714,44 @@ def push_tug():
     W, x0, x1, z0, z1, r, ws = 3.8, -4.0, 4.0, 0.3, 1.25, 0.55, 0.5
     xr, xf, yw, xm = -2.55, 2.55, 1.64, 0.6
     top_r, top_f = [(xm, z1), (x0 + 0.1, z1), (x0, z1 - 0.12)], [(x1, z1 - 0.15), (x1 - 0.12, z1), (xm, z1)]
-    b.prism(arch_prof(x0, xm, z0, [], top_r), W - 2 * ws, 'gse_yellow', axis='y')
+    b.prism(arch_prof(x0, xm, z0, [], top_r), W - 2 * ws, 'gse_yellow_w', axis='y')
     for s in (-1, 1):
-        b.prism(arch_prof(x0, xm, z0, [(xr, r)], top_r), ws, 'gse_yellow', axis='y', at=(0, s * (W / 2 - ws / 2), 0))
-        b.prism(arch_prof(xm, x1, z0, [(xf, r)], top_f), ws, 'gse_yellow', axis='y', at=(0, s * (W / 2 - ws / 2), 0))
-        b.prism(arch_prof(xm, x1, z0, [], top_f), W / 2 - ws - 0.85, 'gse_yellow', axis='y', at=(0, s * (0.85 + (W / 2 - ws - 0.85) / 2), 0))
+        b.prism(arch_prof(x0, xm, z0, [(xr, r)], top_r), ws, 'gse_yellow_w', axis='y', at=(0, s * (W / 2 - ws / 2), 0))
+        b.prism(arch_prof(xm, x1, z0, [(xf, r)], top_f), ws, 'gse_yellow_w', axis='y', at=(0, s * (W / 2 - ws / 2), 0))
+        b.prism(arch_prof(xm, x1, z0, [], top_f), W / 2 - ws - 0.85, 'gse_yellow_w', axis='y', at=(0, s * (0.85 + (W / 2 - ws - 0.85) / 2), 0))
         b.box((0.03, W / 2 - 0.85 - 0.1, 0.55), 'gse_hazard', at=(x1 + 0.012, s * (0.85 + (W / 2 - 0.85) / 2), 0.42))
         b.box((x1 - x0 - 0.3, 0.07, 0.09), 'paint_black', at=(0, s * (W / 2 + 0.03), z1 - 0.06))   # (the top edge's rubbing strip)
         lamp(b, x1, s * 1.62, 1.02, 'emit_warm', w=0.22, h=0.1, face=1)
         lamp(b, x0, s * 1.62, 1.0, 'emit_red', w=0.22, h=0.1)
-        b.box((2.3, 0.2, 0.32), 'gse_grey', at=(2.25, s * 0.74, 0.34))                              # the clamp arms
+        b.box((2.3, 0.2, 0.32), 'gse_grey_w', at=(2.25, s * 0.74, 0.34))                              # the clamp arms
         b.cyl(0.065, 0.065, 1.6, 'steel', at=(1.0, s * 0.62, 0.78), segs=8, rot=RY(90))           # (their rams)
-        b.cyl(0.1, 0.1, 0.8, 'gse_grey', at=(1.0, s * 0.62, 0.78), segs=8, rot=RY(90))
+        b.cyl(0.1, 0.1, 0.8, 'gse_grey_w', at=(1.0, s * 0.62, 0.78), segs=8, rot=RY(90))
         b.box((3.2, 0.92, 0.02), 'paint_black', at=(2.3, s * 1.39, z1))                             # (the arms' tread plate)
         v.wheel(xr, s * yw, r); v.wheel(xf, s * yw, r)
-    b.box((x1 - xm - 0.1, 1.7, 0.1), 'gse_grey', at=((xm + x1) / 2, 0, 0.12))                         # the cradle's floor
+    b.box((x1 - xm - 0.1, 1.7, 0.1), 'gse_grey_w', at=((xm + x1) / 2, 0, 0.12))                         # the cradle's floor
     b.box((0.35, 1.5, 0.62), 'rubber', at=(xm + 0.17, 0, 0.24), bevel=0.04)                          # the push pad
     b.box((0.3, W + 0.1, 0.36), 'paint_black', at=(x0 - 0.1, 0, 0.36), bevel=0.04)                   # the back bumper
     b.box((0.03, W - 0.5, 0.36), 'gse_hazard', at=(x0 - 0.012, 0, 0.74))
-    b.box((1.9, 1.9, 0.2), 'gse_yellow', at=(-0.45, 0.45, z1), bevel=0.05)                           # the engine's cover
+    b.box((1.9, 1.9, 0.2), 'gse_yellow_w', at=(-0.45, 0.45, z1), bevel=0.05)                           # the engine's cover
     for k in range(7):
         b.box((0.06, 1.7, 0.02), 'paint_black', at=(-1.2 + k * 0.25, 0.45, z1 + 0.2))
     cx0, cx1, cy0, cy1 = -3.8, -1.7, -1.86, -0.42                                                   # the cab
     cxm, cym, cl, cw = (cx0 + cx1) / 2, (cy0 + cy1) / 2, cx1 - cx0, cy1 - cy0
-    b.box((cl, cw, 0.32), 'gse_yellow', at=(cxm, cym, z1), bevel=0.04)
+    b.box((cl, cw, 0.32), 'gse_yellow_w', at=(cxm, cym, z1), bevel=0.04)
     b.box((cl - 0.05, cw - 0.05, 0.8), 'glass_term', at=(cxm, cym, z1 + 0.32))
     for px in (cx0 + 0.05, cx1 - 0.05):
         for py in (cy0 + 0.05, cy1 - 0.05):
-            b.box((0.09, 0.09, 0.8), 'gse_yellow', at=(px, py, z1 + 0.32))
-    b.box((cl + 0.14, cw + 0.14, 0.12), 'gse_yellow', at=(cxm, cym, z1 + 1.12), bevel=0.04)
+            b.box((0.09, 0.09, 0.8), 'gse_yellow_w', at=(px, py, z1 + 0.32))
+    b.box((cl + 0.14, cw + 0.14, 0.12), 'gse_yellow_w', at=(cxm, cym, z1 + 1.12), bevel=0.04)
     beacon(b, cxm, cym, z1 + 1.24)
     b.tube([(cx1 + 0.12, cy0 + 0.1, z1), (cx1 + 0.12, cy0 + 0.1, z1 + 0.9), (cx1 + 0.12, cy0 + 0.6, z1 + 0.9)], 0.025, 'steel', segs=6)
     v.extra['reach'] = x1
+    fleet(b, 'PT 02', 0.25, W / 2, 0.85, size=0.24, width=1.3)
+    fleet(b, 'SUNSET GROUND', 0.25, W / 2, 0.66, size=0.09, width=1.3)
+    step(b, -1.55, -2.02, 0.72); handle(b, -1.78, -1.93, 1.4, 2.2)
+    exhaust(b, -1.6, -0.3, 1.25, 2.75)
+    extinguisher(b, -3.55, 1.45, 1.25); chocks(b, -3.0, 1.95, 0.75)
+    reflectors(b, (-3.7, 3.7), W / 2, 0.95)
     return v.done()
 
 
@@ -668,7 +761,7 @@ def bag_tug():
     v = Veh('BagTug'); b = v.b
     W, r, ws, yw = 1.42, 0.3, 0.3, 0.56
     wh = [(-0.95, r), (0.9, r)]
-    slabs(b, 'gse_yellow', -1.55, 1.55, 0.22, [(1.55, 0.82), (-0.55, 0.82), (-0.62, 1.02), (-1.48, 0.98), (-1.55, 0.78)], W, ws, wh)
+    slabs(b, 'gse_yellow_w', -1.55, 1.55, 0.22, [(1.55, 0.82), (-0.55, 0.82), (-0.62, 1.02), (-1.48, 0.98), (-1.55, 0.78)], W, ws, wh)
     for s in (-1, 1):
         for x, _ in wh:
             v.wheel(x, s * yw, r)
@@ -679,17 +772,22 @@ def bag_tug():
     b.box((0.03, 0.8, 0.3), 'paint_black', at=(-1.562, 0, 0.42))
     b.box((0.14, W + 0.06, 0.18), 'paint_black', at=(-1.6, 0, 0.26), bevel=0.03)
     b.box((0.03, 1.22, 0.92), 'glass_term', at=(-0.58, 0, 1.02))
-    b.box((1.86, 1.48, 0.07), 'gse_yellow', at=(0.22, 0, 1.95), bevel=0.03)
+    b.box((1.86, 1.48, 0.07), 'gse_yellow_w', at=(0.22, 0, 1.95), bevel=0.03)
     b.box((0.3, 1.2, 0.26), 'paint_black', at=(-0.42, 0, 0.82))                                        # the dash
     b.tube([(-0.32, 0, 1.0), (-0.12, 0, 1.3)], 0.025, 'paint_black', segs=6)
     b.cyl(0.17, 0.17, 0.035, 'paint_black', at=(-0.1, 0, 1.3), segs=12, rot=RY(-55))
     b.box((0.48, 0.56, 0.13), 'paint_black', at=(0.35, 0, 0.82), bevel=0.04)                           # the seat
     b.box((0.1, 0.56, 0.5), 'paint_black', at=(0.62, 0, 0.92), bevel=0.04)
-    b.box((0.5, 1.36, 0.42), 'gse_yellow', at=(1.24, 0, 0.82), bevel=0.04)                              # the ballast
+    b.box((0.5, 1.36, 0.42), 'gse_yellow_w', at=(1.24, 0, 0.82), bevel=0.04)                              # the ballast
     b.box((0.02, 1.2, 0.2), 'gse_hazard', at=(1.5, 0, 0.92))
     b.box((0.22, 0.2, 0.12), 'steel', at=(1.64, 0, 0.32))
     b.cyl(0.03, 0.03, 0.26, 'steel', at=(1.7, 0, 0.26), segs=8)
     beacon(b, 0.7, 0, 2.02)
+    fleet(b, 'BT 31', -0.05, W / 2, 0.6, size=0.15, width=0.7)
+    step(b, 0.3, -0.84, 0.38, w=0.36, d=0.18)
+    exhaust(b, -1.3, 0.5, 0.95, 1.7)
+    extinguisher(b, 0.88, -0.48, 0.82)
+    reflectors(b, (-1.45, 1.45), W / 2, 0.5)
     return v.done()
 
 
@@ -697,15 +795,15 @@ def bag_cart():
     """A covered baggage cart, 3.2 m (a drawbar toward -x): a frame on r 0.2 wheels, a steel floor, posts, a roof, a
     canvas curtain down on the left and rolled up on the right, bags inside."""
     v = Veh('BagCart'); b = v.b
-    b.box((3.2, 1.52, 0.1), 'gse_grey', at=(0, 0, 0.42))
+    b.box((3.2, 1.52, 0.1), 'gse_grey_w', at=(0, 0, 0.42))
     b.box((3.14, 1.46, 0.02), 'steel', at=(0, 0, 0.52))
     for x in (-1.56, 0.0, 1.56):
         for s in (-1, 1):
-            b.box((0.06, 0.06, 1.5), 'gse_grey', at=(x, s * 0.73, 0.54))
+            b.box((0.06, 0.06, 1.5), 'gse_grey_w', at=(x, s * 0.73, 0.54))
     for s in (-1, 1):
-        b.box((3.14, 0.04, 0.06), 'gse_grey', at=(0, s * 0.73, 1.1))
+        b.box((3.14, 0.04, 0.06), 'gse_grey_w', at=(0, s * 0.73, 1.1))
     b.box((3.3, 1.64, 0.07), 'plastic_grey', at=(0, 0, 2.03), bevel=0.03)
-    b.box((0.03, 1.44, 1.48), 'gse_grey', at=(-1.57, 0, 0.54))
+    b.box((0.03, 1.44, 1.48), 'gse_grey_w', at=(-1.57, 0, 0.54))
     b.box((3.12, 0.02, 1.42), 'canvas_blue', at=(0, -0.755, 0.6))                                  # (the curtain, down)
     b.cyl(0.085, 0.085, 3.1, 'canvas_blue', at=(-1.55, 0.74, 1.93), segs=10, rot=RY(90))            # (and rolled up)
     for k, (c, x, y, z, sx, sy, sz) in enumerate([
@@ -716,12 +814,15 @@ def bag_cart():
             ('plastic_red', 1.25, 0.3, 0.54, 0.5, 0.36, 0.55)]):
         b.box((sx, sy, sz), c, at=(x, y, z), bevel=0.04)
     for s in (-1, 1):
-        b.tube([(-1.6, s * 0.45, 0.42), (-2.5, 0, 0.42)], 0.03, 'gse_grey', segs=6)
+        b.tube([(-1.6, s * 0.45, 0.42), (-2.5, 0, 0.42)], 0.03, 'gse_grey_w', segs=6)
         lamp(b, 1.6, s * 0.6, 0.45, 'reflect_red', w=0.1, h=0.08, face=1)
         for x in (-1.1, 1.1):
             v.wheel(x, s * 0.62, 0.2)
-    b.cyl(0.07, 0.07, 0.05, 'gse_grey', at=(-2.58, 0, 0.4), segs=10)
+    b.cyl(0.07, 0.07, 0.05, 'gse_grey_w', at=(-2.58, 0, 0.4), segs=10)
     b.box((0.12, 0.12, 0.1), 'steel', at=(1.66, 0, 0.36))
+    chevrons(b, 1.6, 0, 1.3, 0.17, 0.22, 1)
+    fleet(b, 'C 118', 0.9, 0.755, 1.62, size=0.2, key='decal_white', sides=(-1,))
+    reflectors(b, (-1.5, 1.5), 0.76, 0.47)
     return v.done()
 
 
@@ -730,18 +831,18 @@ def uld_dolly():
     container: 1.56 m base, 2.01 m across the top (its contour over the left side), 1.63 high, 1.53 deep; the door's
     curtain on its +x face."""
     v = Veh('ULDDolly'); b = v.b
-    b.box((3.3, 1.9, 0.12), 'gse_grey', at=(0, 0, 0.44))
+    b.box((3.3, 1.9, 0.12), 'gse_grey_w', at=(0, 0, 0.44))
     for y in (-0.6, -0.2, 0.2, 0.6):
         b.box((3.16, 0.12, 0.04), 'galv', at=(0, y, 0.56))
     for s in (-1, 1):
-        b.box((3.3, 0.06, 0.14), 'paint_yellow', at=(0, s * 0.95, 0.56))
+        b.box((3.3, 0.06, 0.14), 'paint_yellow_w', at=(0, s * 0.95, 0.56))
         for x in (-1.6, 1.6):
             b.box((0.06, 0.4, 0.26), 'gse_hazard', at=(x, s * 0.62, 0.56))
-        b.tube([(-1.65, s * 0.5, 0.44), (-2.55, 0, 0.44)], 0.03, 'gse_grey', segs=6)
+        b.tube([(-1.65, s * 0.5, 0.44), (-2.55, 0, 0.44)], 0.03, 'gse_grey_w', segs=6)
         lamp(b, 1.65, s * 0.85, 0.46, 'reflect_red', w=0.1, h=0.08, face=1)
         for x in (-1.15, 1.15):
             v.wheel(x, s * 0.7, 0.2)
-    b.cyl(0.07, 0.07, 0.05, 'gse_grey', at=(-2.62, 0, 0.42), segs=10)
+    b.cyl(0.07, 0.07, 0.05, 'gse_grey_w', at=(-2.62, 0, 0.42), segs=10)
     yo, zb = 0.17, 0.6
     poly = [(-0.78, 0.0), (0.78, 0.0), (0.78, 1.63), (-1.2, 1.63), (-1.2, 0.55)]
     b.prism([(y + yo, z + zb) for y, z in poly], 1.53, 'uld_alu', axis='x')
@@ -753,6 +854,8 @@ def uld_dolly():
     for k in range(3):
         b.box((0.025, 1.4, 0.05), 'paint_black', at=(0.786, yo + 0.04, zb + 0.4 + k * 0.42))
     flat_text(b, 'AKE 20417 SB', 0.12, (0.0, yo + 0.785, zb + 1.42), 'paint_black', width=1.3, face=1)
+    chevrons(b, 1.65, 0, 1.4, 0.18, 0.24, 1)
+    reflectors(b, (-1.5, 1.5), 0.96, 0.5)
     return v.done()
 
 
@@ -761,16 +864,16 @@ def gpu():
     door, the cable coiled on top, the plug's lead hanging, an exhaust; wheels under mudguards."""
     v = Veh('GPU'); b = v.b
     b.box((3.0, 1.3, 0.12), 'paint_black', at=(0, 0, 0.48))
-    b.box((2.8, 1.5, 1.22), 'gse_yellow', at=(0.1, 0, 0.6), bevel=0.08)
+    b.box((2.8, 1.5, 1.22), 'gse_yellow_w', at=(0.1, 0, 0.6), bevel=0.08)
     for s in (-1, 1):
-        b.box((1.05, 0.01, 0.72), 'gse_grey', at=(0.8, s * 0.752, 0.86))
+        b.box((1.05, 0.01, 0.72), 'gse_grey_w', at=(0.8, s * 0.752, 0.86))
         for k in range(7):
-            b.box((1.05, 0.03, 0.03), 'gse_yellow', at=(0.8, s * 0.76, 0.9 + k * 0.1))
+            b.box((1.05, 0.03, 0.03), 'gse_yellow_w', at=(0.8, s * 0.76, 0.9 + k * 0.1))
         b.tube([(-1.5, s * 0.4, 0.5), (-2.5, 0, 0.45)], 0.035, 'paint_black', segs=6)
         fender(b, 'paint_black', -0.8, 0.3, s * 0.88, 0.28)
         fender(b, 'paint_black', 0.9, 0.3, s * 0.88, 0.28)
         v.wheel(-0.8, s * 0.88, 0.3); v.wheel(0.9, s * 0.88, 0.3)
-    b.box((0.7, 0.012, 0.8), 'gse_grey', at=(-0.7, -0.752, 0.8))                                       # the control door
+    b.box((0.7, 0.012, 0.8), 'gse_grey_w', at=(-0.7, -0.752, 0.8))                                       # the control door
     b.box((0.3, 0.014, 0.16), 'glass_dark', at=(-0.7, -0.756, 1.3))
     b.cyl(0.04, 0.04, 0.03, 'plastic_red', at=(-0.5, -0.76, 1.05), segs=8, rot=RX(90))
     b.box((0.02, 1.3, 0.24), 'gse_hazard', at=(1.51, 0, 0.66))
@@ -779,6 +882,10 @@ def gpu():
     b.tube([(-0.2, -0.46, 1.9), (-0.2, -0.8, 1.6), (-0.1, -0.82, 0.9)], 0.03, 'belt_rubber', segs=6)
     b.box((0.16, 0.1, 0.12), 'paint_black', at=(-0.1, -0.83, 0.78))
     b.cyl(0.07, 0.07, 0.05, 'paint_black', at=(-2.56, 0, 0.42), segs=10)
+    fleet(b, 'GPU 12', 0.8, 0.75, 1.64, size=0.15, width=1.0)
+    extinguisher(b, -1.45, 0.4, 0.6)
+    chevrons(b, 1.5, 0, 1.2, 0.95, 0.3, 1)
+    reflectors(b, (-1.2, 1.4), 0.75, 0.7)
     return v.done()
 
 
@@ -789,7 +896,7 @@ def belt_loader():
     v = Veh('BeltLoader'); b = v.b
     W, r, ws, yw = 2.0, 0.3, 0.3, 0.85
     wh = [(-2.7, r), (2.5, r)]
-    slabs(b, 'gse_white', -3.9, 3.7, 0.25, [(3.7, 0.72), (3.6, 0.78), (-3.8, 0.78), (-3.9, 0.7)], W, ws, wh)
+    slabs(b, 'gse_white_w', -3.9, 3.7, 0.25, [(3.7, 0.72), (3.6, 0.78), (-3.8, 0.78), (-3.9, 0.7)], W, ws, wh)
     for s in (-1, 1):
         for x, _ in wh:
             v.wheel(x, s * yw, r)
@@ -803,7 +910,7 @@ def belt_loader():
     zb = lambda x: S.z + (x - S.x) * d.z / d.x                                                       # (the boom's bottom at x)
     mid = (S + E) / 2
     for s in (-1, 1):
-        b.box((L, 0.1, 0.34), 'gse_yellow', at=(mid.x, yc + s * 0.5, mid.z), rot=RY(-a))             # the side channels
+        b.box((L, 0.1, 0.34), 'gse_yellow_w', at=(mid.x, yc + s * 0.5, mid.z), rot=RY(-a))             # the side channels
         b.tube([tuple(S + d * L * 0.3 + nz * 0.78 + Vector((0, yc + s * 0.47, 0))), tuple(E - d * 0.15 + nz * 0.78 + Vector((0, yc + s * 0.47, 0)))],
                0.025, 'galv', segs=6)                                                               # the guide rails
         for t in (0.3, 0.55, 0.8, 0.98):
@@ -818,19 +925,23 @@ def belt_loader():
         b.cyl(0.11, 0.11, 0.92, 'steel', at=(p.x, yc - 0.46, p.z), segs=10, rot=RX(-90))
     b.box((0.12, 1.06, 0.2), 'rubber', at=(E.x + 0.05, yc, E.z - 0.02), rot=RY(-a))                 # the top's bumper
     for s in (-1, 1):                                                                                  # the ram, the pivot
-        b.tube([(1.8, yc + s * 0.28, 0.78), (2.6, yc + s * 0.28, zb(2.6) - 0.02)], 0.09, 'gse_grey', segs=8)
+        b.tube([(1.8, yc + s * 0.28, 0.78), (2.6, yc + s * 0.28, zb(2.6) - 0.02)], 0.09, 'gse_grey_w', segs=8)
         b.tube([(2.15, yc + s * 0.28, 0.78 + (zb(2.6) - 0.8) * 0.4), (2.6, yc + s * 0.28, zb(2.6) - 0.02)], 0.05, 'steel', segs=8)
-        b.box((0.3, 0.1, zb(-3.25) - 0.78), 'gse_grey', at=(-3.25, yc + s * 0.4, 0.78))
-    b.box((1.25, 0.62, 0.48), 'gse_white', at=(-3.15, -0.64, 0.78), bevel=0.05)                    # the engine's hood
+        b.box((0.3, 0.1, zb(-3.25) - 0.78), 'gse_grey_w', at=(-3.25, yc + s * 0.4, 0.78))
+    b.box((1.25, 0.62, 0.48), 'gse_white_w', at=(-3.15, -0.64, 0.78), bevel=0.05)                    # the engine's hood
     for k in range(5):
         b.box((0.9, 0.012, 0.03), 'paint_black', at=(-3.15, -0.956, 0.9 + k * 0.07))
     beacon(b, -3.5, -0.64, 1.26)
     b.box((0.5, 0.5, 0.12), 'paint_black', at=(-1.0, -0.66, 0.78), bevel=0.04)                     # the seat, the wheel
     b.box((0.1, 0.5, 0.5), 'paint_black', at=(-1.27, -0.66, 0.86), bevel=0.04)
-    b.box((0.3, 0.4, 0.45), 'gse_white', at=(-0.35, -0.66, 0.78), bevel=0.04)
+    b.box((0.3, 0.4, 0.45), 'gse_white_w', at=(-0.35, -0.66, 0.78), bevel=0.04)
     b.tube([(-0.35, -0.66, 1.2), (-0.55, -0.66, 1.42)], 0.025, 'paint_black', segs=6)
     b.cyl(0.17, 0.17, 0.035, 'paint_black', at=(-0.58, -0.66, 1.43), segs=12, rot=RY(55))
     v.extra['reach'] = round(E.x, 3)
+    fleet(b, 'BL 07', -0.2, W / 2, 0.42, size=0.2, width=1.0)
+    step(b, -1.0, -1.1, 0.4, w=0.4, d=0.2); handle(b, -1.42, -0.96, 0.82, 1.6)
+    extinguisher(b, -2.3, -0.75, 0.78); chocks(b, -1.6, 1.08, 0.35)
+    reflectors(b, (-3.7, 3.5), W / 2, 0.6)
     return v.done()
 
 
@@ -841,20 +952,30 @@ def catering_truck():
     """A hi-lift catering truck, 9.4 m: a cab-over cab at -x, a subframe behind; its box (CateringBox) and scissor
     (CateringScissor) are models of their own, lifted by the game: the box's floor from 1.55 m to the door's sill."""
     v = Veh('CateringTruck'); b = v.b
-    truck_cab(b, 'cab_white', -4.72, -2.9, 2.3, 0.55, 2.95, (-3.7, 0.5))
+    truck_cab(b, 'cab_white_w', -4.72, -2.9, 2.3, 0.55, 2.95, (-3.7, 0.5))
     b.box((7.4, 0.9, 0.3), 'paint_black', at=(0.6, 0, 0.62))                                         # the chassis
-    b.box((6.9, 2.24, 0.28), 'gse_grey', at=(0.65, 0, 1.02))                                         # the subframe
+    b.box((6.9, 2.24, 0.28), 'gse_grey_w', at=(0.65, 0, 1.02))                                         # the subframe
     for s in (-1, 1):
         fender(b, 'paint_black', 2.6, 0.5, s * 0.96, 0.42)
         v.wheel(-3.7, s * 0.96, 0.5); v.wheel(2.6, s * 0.96, 0.5)
         lamp(b, 4.1, s * 0.9, 0.95, 'emit_red', w=0.2, h=0.12, face=1)
-        b.box((0.25, 0.25, 0.75), 'gse_grey', at=(3.85, s * 0.98, 0.3))                               # (the jacks)
+        b.box((0.25, 0.25, 0.75), 'gse_grey_w', at=(3.85, s * 0.98, 0.3))                               # (the jacks)
         b.box((0.32, 0.32, 0.06), 'paint_black', at=(3.85, s * 0.98, 0.25))
         b.box((6.9, 0.012, 0.2), 'gse_hazard', at=(0.65, s * 1.126, 1.06))
     b.box((0.03, 2.2, 0.26), 'gse_hazard', at=(4.112, 0, 1.03))
     beacon(b, -3.7, 0, 2.95)
     v.extra['reach'] = 4.95
     v.extra['lift_z'] = CAT_Z
+    fleet(b, 'CT 14', -3.55, 1.15, 1.38, size=0.2, width=0.9)
+    for s in (-1, 1):
+        step(b, -4.45, s * 1.26, 0.42, w=0.34); step(b, -4.45, s * 1.26, 0.82, w=0.34)
+        handle(b, -4.66, s * 1.18, 1.05, 2.2)
+    wipers(b, -4.72, 2.3, 1.9, -1)
+    exhaust(b, -2.75, 0.95, 1.3, 3.25)
+    extinguisher(b, -2.5, -1.18, 0.62)
+    chevrons(b, 4.3, 0, 2.0, 0.62, 0.3, 1)
+    plate(b, -4.72, 0, 0.62, -1)
+    reflectors(b, (-1.0, 1.5, 3.8), 1.12, 0.9)
     return v.done()
 
 
@@ -863,16 +984,16 @@ def catering_box():
     band, a door at +x onto the platform; the platform (1 m, its floor level with the box's) with folding rails and
     a rubber bumper at its edge."""
     b = Build('CateringBox')
-    b.box((6.5, 2.44, 2.44), 'bus_white', at=(0.65, 0, 0), bevel=0.05)
+    b.box((6.5, 2.44, 2.44), 'bus_white_w', at=(0.65, 0, 0), bevel=0.05)
     for s in (-1, 1):
-        b.box((6.3, 0.012, 0.32), 'paint_blue', at=(0.65, s * 1.222, 1.35))
-        b.box((6.3, 0.012, 0.08), 'paint_orange2', at=(0.65, s * 1.222, 1.2))
+        b.box((6.3, 0.012, 0.32), 'paint_blue_w', at=(0.65, s * 1.222, 1.35))
+        b.box((6.3, 0.012, 0.08), 'paint_orange2_w', at=(0.65, s * 1.222, 1.2))
         for x in (-2.58, 3.88):
             b.box((0.05, 0.05, 2.44), 'clad_silver', at=(x, s * 1.205, 0))
-        b.box((1.0, 0.04, 0.05), 'paint_yellow', at=(4.4, s * 1.18, 1.05))
-        b.box((1.0, 0.04, 0.05), 'paint_yellow', at=(4.4, s * 1.18, 0.6))
+        b.box((1.0, 0.04, 0.05), 'paint_yellow_w', at=(4.4, s * 1.18, 1.05))
+        b.box((1.0, 0.04, 0.05), 'paint_yellow_w', at=(4.4, s * 1.18, 0.6))
         for x in (3.95, 4.85):
-            b.box((0.05, 0.05, 1.0), 'paint_yellow', at=(x, s * 1.18, 0.1))
+            b.box((0.05, 0.05, 1.0), 'paint_yellow_w', at=(x, s * 1.18, 0.1))
     b.box((0.02, 1.2, 2.05), 'clad_silver', at=(3.91, 0, 0.12))                                       # the door
     b.box((1.0, 2.44, 0.1), 'galv', at=(4.4, 0, 0.0))
     b.box((0.1, 2.2, 0.14), 'rubber', at=(4.95, 0, -0.02))
@@ -887,8 +1008,8 @@ def catering_scissor():
     b = Build('CateringScissor')
     for s in (-1, 1):
         y = s * 0.95
-        b.tube([(-2.2, y, 0.05), (3.4, y, 0.95)], 0.07, 'gse_grey', segs=8)
-        b.tube([(-2.2, y, 0.95), (3.4, y, 0.05)], 0.07, 'gse_grey', segs=8)
+        b.tube([(-2.2, y, 0.05), (3.4, y, 0.95)], 0.07, 'gse_grey_w', segs=8)
+        b.tube([(-2.2, y, 0.95), (3.4, y, 0.05)], 0.07, 'gse_grey_w', segs=8)
         b.cyl(0.09, 0.09, 0.2, 'steel', at=(0.6, y - 0.1, 0.5), segs=10, rot=RX(-90))
     for x in (-2.2, 3.4):
         b.cyl(0.05, 0.05, 1.9, 'steel', at=(x, -0.95, 0.05), segs=8, rot=RX(-90))
@@ -902,25 +1023,25 @@ def fuel_truck():
     """An aircraft refueller, 10.6 m: a cab-over cab at -x, a rounded tank (2.4 x 1.84 m) with a walkway, its rails,
     manholes and a ladder; the hose reel on the rear cabinet; a tandem behind under mudguards."""
     v = Veh('FuelTruck'); b = v.b
-    truck_cab(b, 'cab_white', -5.3, -3.55, 2.4, 0.55, 2.9, (-4.4, 0.5))
+    truck_cab(b, 'cab_white_w', -5.3, -3.55, 2.4, 0.55, 2.9, (-4.4, 0.5))
     b.box((8.6, 0.9, 0.3), 'paint_black', at=(0.9, 0, 0.62))
-    b.box((7.4, 1.6, 0.18), 'gse_grey', at=(0.4, 0, 0.92))
-    b.box((7.3, 2.4, 1.84), 'tank_white', at=(0.25, 0, 1.12), bevel=0.45, segs=4)
+    b.box((7.4, 1.6, 0.18), 'gse_grey_w', at=(0.4, 0, 0.92))
+    b.box((7.3, 2.4, 1.84), 'tank_white_w', at=(0.25, 0, 1.12), bevel=0.45, segs=4)
     for s in (-1, 1):
-        b.box((7.0, 0.012, 0.16), 'paint_red', at=(0.25, s * 1.206, 1.62))
+        b.box((7.0, 0.012, 0.16), 'paint_red_w', at=(0.25, s * 1.206, 1.62))
         flat_text(b, 'JET A-1', 0.32, (0.25, s * 1.207, 2.15), 'paint_black', width=2.0, face=s)
-        b.tube([(-2.9, s * 0.38, 2.96), (-2.9, s * 0.38, 3.5), (3.4, s * 0.38, 3.5), (3.4, s * 0.38, 2.96)], 0.025, 'paint_yellow', segs=6)
+        b.tube([(-2.9, s * 0.38, 2.96), (-2.9, s * 0.38, 3.5), (3.4, s * 0.38, 3.5), (3.4, s * 0.38, 2.96)], 0.025, 'paint_yellow_w', segs=6)
         fender(b, 'paint_black', 2.3, 0.5, s * 1.0, 0.42, a0=90, a1=170)
         fender(b, 'paint_black', 3.45, 0.5, s * 1.0, 0.42, a0=10, a1=90)
         b.box((1.15, 0.42, 0.05), 'paint_black', at=(2.875, s * 1.0, 1.04))
         for x in (-4.4, 2.3, 3.45):
             v.wheel(x, s * 1.0, 0.5)
-        b.box((4.9, 0.05, 0.06), 'paint_yellow', at=(-0.85, s * 1.12, 0.62))                          # (the side guard)
+        b.box((4.9, 0.05, 0.06), 'paint_yellow_w', at=(-0.85, s * 1.12, 0.62))                          # (the side guard)
         lamp(b, 5.3, s * 1.0, 0.85, 'emit_red', w=0.2, h=0.12, face=1)
     b.box((6.2, 0.62, 0.04), 'galv', at=(0.25, 0, 2.95))
     for x in (-2.0, 0.3, 2.6):
         b.cyl(0.26, 0.26, 0.06, 'steel', at=(x, 0, 2.93), segs=14)
-    b.box((1.38, 2.4, 1.95), 'tank_white', at=(4.6, 0, 0.95), bevel=0.04)                            # the rear cabinet
+    b.box((1.38, 2.4, 1.95), 'tank_white_w', at=(4.6, 0, 0.95), bevel=0.04)                            # the rear cabinet
     for s in (-1, 1):
         b.box((1.1, 0.012, 1.6), 'shutter', at=(4.6, s * 1.205, 1.1))
     b.box((0.012, 2.1, 1.6), 'shutter', at=(5.296, 0, 1.1))
@@ -928,13 +1049,23 @@ def fuel_truck():
     for y in (-0.88, 0.85):
         b.cyl(0.44, 0.44, 0.03, 'steel', at=(4.6, y, 3.25), segs=16, rot=RX(-90))
     for y in (-0.95, 0.95):
-        b.box((0.08, 0.08, 0.45), 'gse_grey', at=(4.6, y, 2.88))
+        b.box((0.08, 0.08, 0.45), 'gse_grey_w', at=(4.6, y, 2.88))
     b.tube([(5.32, 0.7, 0.9), (5.32, 0.7, 2.95)], 0.025, 'steel', segs=5)
     b.tube([(5.32, 0.35, 0.9), (5.32, 0.35, 2.95)], 0.025, 'steel', segs=5)
     for k in range(6):
         b.tube([(5.32, 0.35, 1.0 + k * 0.32), (5.32, 0.7, 1.0 + k * 0.32)], 0.018, 'steel', segs=5)
     b.box((0.16, 2.4, 0.22), 'gse_hazard', at=(5.36, 0, 0.42))
     beacon(b, -4.4, 0, 2.9)
+    fleet(b, 'FT 05', -4.05, 1.2, 1.4, size=0.2, width=0.9)
+    for s in (-1, 1):
+        step(b, -5.1, s * 1.31, 0.42, w=0.3); step(b, -5.1, s * 1.31, 0.82, w=0.3)
+        handle(b, -5.25, s * 1.22, 1.05, 2.2)
+    wipers(b, -5.3, 2.4, 1.86, -1)
+    exhaust(b, -3.47, -1.0, 1.1, 3.3)
+    extinguisher(b, -3.15, 1.22, 0.66)
+    hazmat(b, 3.2, 1.2, 1.25)
+    plate(b, -5.3, 0, 0.62, -1); plate(b, 5.3, 0, 0.62, 1)
+    reflectors(b, (-2.5, 0.0, 1.6), 1.2, 1.2)
     return v.done()
 
 
@@ -944,32 +1075,37 @@ def stairs_truck():
     bumper at its edge."""
     v = Veh('StairsTruck'); b = v.b
     zp, xp0, xp1 = 2.13, 1.35, 3.45
-    truck_cab(b, 'gse_white', 1.75, 3.3, 2.2, 0.5, 1.88, (2.55, 0.42), front=1, slope=0.1)
+    truck_cab(b, 'gse_white_w', 1.75, 3.3, 2.2, 0.5, 1.88, (2.55, 0.42), front=1, slope=0.1)
     b.box((3.8, 0.9, 0.24), 'paint_black', at=(1.3, 0, 0.45))
     x0, z0, n = -2.05, 0.42, 10
     run, rise = (xp0 - x0) / n, (zp - z0) / n
     for k in range(n):
         b.box((run + 0.02, 1.36, 0.045), 'galv', at=(x0 + run * (k + 0.5), 0, z0 + rise * k - 0.045 + 0.0))
-        b.box((0.02, 1.36, rise), 'gse_grey', at=(x0 + run * k, 0, z0 + rise * k - rise))
+        b.box((0.02, 1.36, rise), 'gse_grey_w', at=(x0 + run * k, 0, z0 + rise * k - rise))
     for s in (-1, 1):
-        b.prism([(x0 - 0.1, z0 - 0.2), (xp0, zp - 0.4), (xp0, zp + 0.08), (x0 - 0.1, z0 + 0.25)], 0.05, 'gse_white', axis='y', at=(0, s * 0.71, 0))
+        b.prism([(x0 - 0.1, z0 - 0.2), (xp0, zp - 0.4), (xp0, zp + 0.08), (x0 - 0.1, z0 + 0.25)], 0.05, 'gse_white_w', axis='y', at=(0, s * 0.71, 0))
         b.tube([(x0 + 0.05, s * 0.73, z0 + 0.95), (xp0, s * 0.73, zp + 1.0), (xp1 - 0.05, s * 0.73, zp + 1.0)], 0.03, 'steel', segs=6)
         for t in (0.0, 0.33, 0.66, 1.0):
             x = x0 + 0.05 + (xp0 - x0 - 0.05) * t
             zz = z0 + (zp - z0) * t
             b.tube([(x, s * 0.73, zz), (x, s * 0.73, zz + 1.0)], 0.022, 'steel', segs=5)
         for x in (xp0 + 0.05, xp1 - 0.05):
-            b.box((0.07, 0.07, 1.95), 'gse_white', at=(x, s * 0.75, zp))                          # (the canopy's posts)
-        b.box((xp1 - xp0, 0.03, 0.75), 'gse_white', at=((xp0 + xp1) / 2, s * 0.75, zp + 0.25))
+            b.box((0.07, 0.07, 1.95), 'gse_white_w', at=(x, s * 0.75, zp))                          # (the canopy's posts)
+        b.box((xp1 - xp0, 0.03, 0.75), 'gse_white_w', at=((xp0 + xp1) / 2, s * 0.75, zp + 0.25))
         fender(b, 'paint_black', -0.7, 0.42, s * 0.85, 0.32)
         v.wheel(-0.7, s * 0.85, 0.42); v.wheel(2.55, s * 0.82, 0.42)
         lamp(b, x0 - 0.12, s * 0.55, 0.35, 'emit_red', w=0.14, h=0.1)
     b.box((xp1 - xp0, 1.56, 0.1), 'galv', at=((xp0 + xp1) / 2, 0, zp - 0.1))                            # the platform
-    b.box((xp1 - xp0 + 0.3, 1.8, 0.08), 'gse_white', at=((xp0 + xp1) / 2 + 0.05, 0, zp + 1.95), bevel=0.03)
+    b.box((xp1 - xp0 + 0.3, 1.8, 0.08), 'gse_white_w', at=((xp0 + xp1) / 2 + 0.05, 0, zp + 1.95), bevel=0.03)
     b.box((0.12, 1.5, 0.16), 'rubber', at=(xp1 + 0.06, 0, zp - 0.12))
-    b.box((0.2, 1.4, 0.5), 'gse_grey', at=(0.6, 0, 0.74))                                          # (the stairs' prop)
+    b.box((0.2, 1.4, 0.5), 'gse_grey_w', at=(0.6, 0, 0.74))                                          # (the stairs' prop)
     beacon(b, (xp0 + xp1) / 2, 0, zp + 2.03)
     v.extra['reach'] = xp1 + 0.12
+    fleet(b, 'ST 03', 2.45, 1.1, 1.0, size=0.13, width=0.6)
+    fleet(b, 'ST 03', -0.4, 0.735, 0.5, size=0.16, width=0.7)
+    extinguisher(b, 3.3, 0.62, zp)
+    chevrons(b, -2.15, 0, 1.2, 0.2, 0.2, -1)
+    reflectors(b, (-1.5, 0.5), 0.74, 0.45)
     return v.done()
 
 
@@ -979,14 +1115,14 @@ def follow_me():
     v = Veh('FollowMe'); b = v.b
     W, r, ws, yw = 1.86, 0.36, 0.3, 0.78
     wh = [(-1.5, r), (1.45, r)]
-    slabs(b, 'gse_yellow', -2.4, 2.4, 0.3, [(2.4, 0.55), (2.38, 1.06), (-1.0, 1.08), (-2.25, 0.98), (-2.4, 0.78), (-2.42, 0.5)], W, ws, wh)
+    slabs(b, 'gse_yellow_w', -2.4, 2.4, 0.3, [(2.4, 0.55), (2.38, 1.06), (-1.0, 1.08), (-2.25, 0.98), (-2.4, 0.78), (-2.42, 0.5)], W, ws, wh)
     b.prism([(-1.0, 1.08), (2.3, 1.06), (2.24, 1.7), (-0.06, 1.74)], W - 0.16, 'glass_dark', axis='y')
-    b.box((2.36, W - 0.2, 0.07), 'gse_yellow', at=(1.1, 0, 1.7), bevel=0.03)
+    b.box((2.36, W - 0.2, 0.07), 'gse_yellow_w', at=(1.1, 0, 1.7), bevel=0.03)
     for s in (-1, 1):
         y = s * (W / 2 - 0.1)
-        b.prism([(-1.02, 1.08), (-0.9, 1.08), (0.0, 1.72), (-0.1, 1.72)], 0.06, 'gse_yellow', axis='y', at=(0, y, 0))
-        b.box((0.12, 0.06, 0.64), 'gse_yellow', at=(0.95, y, 1.07))
-        b.box((0.14, 0.06, 0.64), 'gse_yellow', at=(2.24, y, 1.06))
+        b.prism([(-1.02, 1.08), (-0.9, 1.08), (0.0, 1.72), (-0.1, 1.72)], 0.06, 'gse_yellow_w', axis='y', at=(0, y, 0))
+        b.box((0.12, 0.06, 0.64), 'gse_yellow_w', at=(0.95, y, 1.07))
+        b.box((0.14, 0.06, 0.64), 'gse_yellow_w', at=(2.24, y, 1.06))
         b.box((3.5, 0.012, 0.19), 'gse_check', at=(0.55, s * (W / 2 + 0.006), 0.82))
         for x, _ in wh:
             v.wheel(x, s * yw, r)
@@ -1001,6 +1137,9 @@ def follow_me():
         b.box((1.6, 0.01, 0.12), 'gse_check', at=(0.4, s * 0.155, 2.21))
         flat_text(b, 'FOLLOW ME', 0.3, (0.4, s * 0.156, 1.98), 'check_black', width=1.45, face=s)
     b.box((1.2, 0.26, 0.1), 'emit_amber', at=(0.4, 0, 2.33))
+    fleet(b, 'FM 1', 1.7, W / 2, 0.58, size=0.13, width=0.5)
+    plate(b, -2.53, 0, 0.42, -1); plate(b, 2.53, 0, 0.42, 1)
+    wipers(b, -1.0, 1.4, 1.12, -1)
     return v.done()
 
 
@@ -1014,8 +1153,8 @@ def fire_truck():
     wf = (-3.95, r)
     wb = [(1.7, r), (3.55, r)]
     a, c = (-5.62, 2.0), (-4.9, 3.15)
-    slabs(b, 'arff_lime', xc0, xc1, 0.55, [(xc1, 3.15), c, a, (xc0, 1.7)], W, ws, [wf])
-    slabs(b, 'arff_lime', xc1, 5.75, 0.6, [(5.75, 2.9), (5.62, 3.0), (xc1, 3.0)], W, ws, wb)
+    slabs(b, 'arff_lime_w', xc0, xc1, 0.55, [(xc1, 3.15), c, a, (xc0, 1.7)], W, ws, [wf])
+    slabs(b, 'arff_lime_w', xc1, 5.75, 0.6, [(5.75, 2.9), (5.62, 3.0), (xc1, 3.0)], W, ws, wb)
     dx, dz = c[0] - a[0], c[1] - a[1]; ll = math.hypot(dx, dz); ux, uz = dx / ll, dz / ll; nx, nz = -uz, ux
     p0 = (a[0] + ux * 0.1, a[1] + uz * 0.1); p1 = (c[0] - ux * 0.12, c[1] - uz * 0.12)
     b.prism([(p0[0] + nx * 0.005, p0[1] + nz * 0.005), (p1[0] + nx * 0.005, p1[1] + nz * 0.005),
@@ -1024,9 +1163,9 @@ def fire_truck():
         b.box((1.35, 0.02, 0.85), 'glass_term', at=(-3.95, s * 1.505, 2.1))
         for x0, x1 in ((-2.75, -0.35), (-0.25, 1.0), (1.1, 2.3), (2.4, 3.55), (3.65, 4.6), (4.7, 5.55)):
             b.box((x1 - x0, 0.02, 1.48), 'shutter', at=((x0 + x1) / 2, s * 1.505, 1.36))
-        b.box((8.6, 0.02, 0.12), 'paint_red', at=(1.4, s * 1.506, 2.86))
-        b.box((2.6, 0.02, 0.12), 'paint_red', at=(-4.35, s * 1.506, 1.85))
-        flat_text(b, 'RESCUE 1', 0.24, (-4.1, s * 1.512, 1.52), 'paint_red', width=1.4, face=s)
+        b.box((8.6, 0.02, 0.12), 'paint_red_w', at=(1.4, s * 1.506, 2.86))
+        b.box((2.6, 0.02, 0.12), 'paint_red_w', at=(-4.35, s * 1.506, 1.85))
+        flat_text(b, 'RESCUE 1', 0.24, (-4.1, s * 1.512, 1.52), 'paint_red_w', width=1.4, face=s)
         mirror(b, -5.35, s * W / 2, 2.3, s)
         lamp(b, -5.75, s * 1.1, 1.05, 'emit_warm', w=0.3, h=0.16)
         lamp(b, 5.75, s * 1.2, 0.9, 'emit_red', w=0.2, h=0.16, face=1)
@@ -1034,7 +1173,7 @@ def fire_truck():
         v.wheel(wf[0], s * yw, r)
         for x, _ in wb:
             v.wheel(x, s * yw, r)
-    b.box((0.02, 1.5, 0.42), 'gse_grey', at=(-5.762, 0, 1.08))
+    b.box((0.02, 1.5, 0.42), 'gse_grey_w', at=(-5.762, 0, 1.08))
     b.box((0.28, W + 0.06, 0.42), 'paint_black', at=(-5.85, 0, 0.5), bevel=0.04)
     b.box((0.02, 2.7, 0.5), 'gse_hazard', at=(5.762, 0, 0.72))
     b.box((0.3, 2.5, 0.14), 'emit_red', at=(-3.2, 0, 3.15))                                          # the light bar
@@ -1045,11 +1184,19 @@ def fire_truck():
     b.cyl(0.08, 0.05, 0.75, 'clad_silver', at=(-5.98, 0, 0.98), segs=8, rot=RY(-82))
     b.box((7.6, 1.1, 0.04), 'galv', at=(1.4, 0, 3.0))
     for x in (0.4, 2.6):
-        b.cyl(0.35, 0.35, 0.5, 'paint_red', at=(x, -0.9, 3.0 + 0.35), segs=14, rot=RX(-90))
+        b.cyl(0.35, 0.35, 0.5, 'paint_red_w', at=(x, -0.9, 3.0 + 0.35), segs=14, rot=RX(-90))
     for y in (-0.35, 0.35):
         b.tube([(5.78, y, 0.6), (5.78, y, 3.3)], 0.025, 'steel', segs=5)
     for k in range(8):
         b.tube([(5.78, -0.35, 0.8 + k * 0.32), (5.78, 0.35, 0.8 + k * 0.32)], 0.018, 'steel', segs=5)
+    fleet(b, 'ARFF 1', 0.3, 1.5, 0.82, size=0.18, width=1.0)
+    for s in (-1, 1):
+        step(b, -5.2, s * 1.62, 0.5, w=0.42); step(b, -5.2, s * 1.62, 0.95, w=0.42)
+        handle(b, -4.78, s * 1.53, 1.25, 2.45)
+        chevrons(b, 5.75, s * 1.0, 0.85, 2.15, 0.6, 1)
+    exhaust(b, -2.8, -1.32, 2.6, 3.6)
+    plate(b, -5.99, 0.9, 0.55, -1)
+    reflectors(b, (-1.5, 2.95, 5.3), 1.5, 0.95)
     return v.done()
 
 
@@ -1059,14 +1206,14 @@ def apron_bus():
     v = Veh('ApronBus'); b = v.b
     W, r, ws, yw = 3.0, 0.45, 0.4, 1.3
     wh = [(-4.9, r), (4.9, r)]
-    slabs(b, 'bus_white', -6.5, 6.5, 0.25, [(6.5, 1.0), (-6.5, 1.0)], W, ws, wh)
+    slabs(b, 'bus_white_w', -6.5, 6.5, 0.25, [(6.5, 1.0), (-6.5, 1.0)], W, ws, wh)
     b.box((12.9, W - 0.04, 1.57), 'glass_term', at=(0, 0, 0.98))
-    b.box((13.0, W, 0.4), 'bus_white', at=(0, 0, 2.55), bevel=0.14)
-    b.box((13.02, W + 0.02, 0.1), 'paint_blue', at=(0, 0, 2.52))
+    b.box((13.0, W, 0.4), 'bus_white_w', at=(0, 0, 2.55), bevel=0.14)
+    b.box((13.02, W + 0.02, 0.1), 'paint_blue_w', at=(0, 0, 2.52))
     doors = (-2.6, 0.2, 3.0)
     px = [-6.42, -5.1, -3.5] + [x + d for x in doors for d in (-0.86, 0.86)] + [4.0, 5.2, 6.42]
     for x in px:
-        b.box((0.12, W, 1.57), 'bus_white', at=(x, 0, 0.98))
+        b.box((0.12, W, 1.57), 'bus_white_w', at=(x, 0, 0.98))
     for s in (-1, 1):
         for xd in doors:
             for d in (-0.38, 0.38):
@@ -1083,18 +1230,24 @@ def apron_bus():
         b.box((0.16, W + 0.04, 0.26), 'paint_black', at=(x + (0.07 if x > 0 else -0.07), 0, 0.22), bevel=0.04)
         b.box((0.012, 1.3, 0.16), 'emit_amber', at=(x + (0.006 if x > 0 else -0.006), 0, 2.33))
     for x in (-2.6, 2.6):
-        b.box((2.2, 1.7, 0.26), 'bus_white', at=(x, 0, 2.95), bevel=0.08)
+        b.box((2.2, 1.7, 0.26), 'bus_white_w', at=(x, 0, 2.95), bevel=0.08)
+    fleet(b, 'SB 04', -3.95, W / 2, 0.55, size=0.22, width=0.8)
+    fleet(b, 'SB 04', 4.1, W / 2, 1.75, size=0.25, key='decal_black', width=0.8)
+    wipers(b, -6.5, 2.6, 1.1, -1)
+    plate(b, -6.59, 0, 0.42, -1); plate(b, 6.59, 0, 0.42, 1)
+    reflectors(b, (-5.8, -1.0, 1.6, 5.8), W / 2, 0.45)
     return v.done()
 
 
+# (v39) the vehicles alone in the GSE atlas (their lettering and plates legible); the field's things with the lights
 SMALL2 = [gse_wheel, push_tug, bag_tug, bag_cart, uld_dolly, gpu, belt_loader, catering_truck, catering_box, catering_scissor,
-          fuel_truck, stairs_truck, follow_me, fire_truck, flood_mast, approach_bar,
-          localizer, glide_slope, radar, radar_head, hold_sign, blast_fence, apron_bus, cone,
-          lambda: thresh_light('ThreshLight', 'emit_green'), lambda: thresh_light('EndLight', 'emit_red'), inset_light,
-          car_park_sign]
+          fuel_truck, stairs_truck, follow_me, fire_truck, apron_bus, cone]
 
 
-SMALL = [edge_light, lambda: edge_light('TaxiLight', 'emit_blue'), papi, windsock, taxi_sign, gate_house]
+SMALL = [edge_light, lambda: edge_light('TaxiLight', 'emit_blue'), papi, windsock, taxi_sign, gate_house,
+         flood_mast, approach_bar, localizer, glide_slope, radar, radar_head, hold_sign, blast_fence,
+         lambda: thresh_light('ThreshLight', 'emit_green'), lambda: thresh_light('EndLight', 'emit_red'), inset_light,
+         car_park_sign]
 BIG = [terminal, tower, hangar, fuel_farm, fire_station, cargo_shed]
 
 
