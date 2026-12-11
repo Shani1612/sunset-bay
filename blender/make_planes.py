@@ -26,7 +26,7 @@ import bpy, bmesh, sys, os, math, json
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import propkit as K
 from propkit import Build, RX, RY, RZ
-from mathutils import Vector
+from mathutils import Vector, Matrix
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -50,7 +50,7 @@ K.SPEC.update({
     'title_green': ('#2e7d4f', 0.3, 0.0, 'plain'), 'title_red': ('#b8312a', 0.3, 0.0, 'plain'),
     'title_grey': ('#3a3d42', 0.3, 0.0, 'plain'), 'lip': ('#d5d8db', 0.25, 0.0, 'plain'),
     'reg_black': ('#1a1c1e', 0.4, 0.0, 'plain'), 'hot': ('#5a5550', 0.6, 0.0, 'plain'),
-    'rubber': ('#1d1e20', 0.85, 0.0, 'plain'), 'hub': ('#b9bec3', 0.4, 0.0, 'plain'),
+    'rubber': ('#1d1e20', 0.85, 0.0, 'plain'), 'hub': ('#b9bec3', 0.4, 0.0, 'plain'), 'tyre_groove': ('#08090a', 0.9, 0.0, 'plain'),
     'tip_yellow': ('#e8c22a', 0.4, 0.0, 'paint'), 'spinner_white': ('#eceef0', 0.3, 0.0, 'paint'),
 })
 
@@ -408,9 +408,10 @@ def wheel(b, x, y, r, w, key='rubber'):
         b.cyl(r * 0.55, r * 0.5, 0.02, 'hub', at=(x + sx * (w / 2), y, r), segs=12, rot=RY(90 * sx))
 
 
-def leg(b, x, y, top, r_wheel, w, track, axles=(0.0,), key='gear_grey'):
+def leg(b, x, y, top, r_wheel, w, track, axles=(0.0,), key='gear_grey', wl=None):
     """A landing gear's leg standing at (x, y) up to top: an oleo (the shiny inner tube below), wheels on each axle (y
-    offsets), track apart in pairs, a bogie beam when more than one axle."""
+    offsets), track apart in pairs, a bogie beam when more than one axle. With wl, the wheels are not made: their
+    (x, y, z, r, w) go in wl (they are the game's own PlaneWheel instances, turning)."""
     zr = r_wheel
     b.cyl(w * 0.18 + 0.05, w * 0.18 + 0.05, top - zr - 0.35, key, at=(x, y, zr + 0.35), segs=10)
     b.cyl(w * 0.12 + 0.03, w * 0.12 + 0.03, 0.45, 'hub', at=(x, y, zr), segs=10)
@@ -419,8 +420,52 @@ def leg(b, x, y, top, r_wheel, w, track, axles=(0.0,), key='gear_grey'):
     for a in axles:
         b.cyl(0.07, 0.07, track + w, key, at=(x - (track + w) / 2, y + a, zr), segs=8, rot=RY(90))
         for dx in ((-track / 2, track / 2) if track > 0 else (0.0,)):
-            wheel(b, x + dx, y + a, r_wheel, w)
+            if wl is None:
+                wheel(b, x + dx, y + a, r_wheel, w)
+            else:
+                wl.append((x + dx, y + a, r_wheel, r_wheel, w))
     b.tube([(x, y + 0.05, zr + 0.6), (x, y + 0.55, zr + 0.95), (x, y + 0.05, zr + 1.3)], 0.035, key, segs=5)   # (the torque link)
+
+
+# ---------------------------------------------------------------- the retracting gear
+# Each leg is its own object (NAME + NoseGear / MainGearL / MainGearR), its hinge at its origin; its wheels are the
+# shared PlaneWheel (r 0.5, 0.36 wide, its axle along x). The airframe's extra 'gear' (JSON, game axes) lists each unit:
+# [name, hinge x, y, z, fold axis x, y, z, fold angle (rad), [[wheel x, y, z from the hinge, r, w], ...]]
+UNITS = []          # (the units' objects: exported with the set)
+WR_P, WW_P = 0.5, 0.36
+
+
+def unit(name, hinge, axis, ang, make, out):
+    """A gear unit: make(b, wl) builds it in the airframe's own place; moved so its hinge is the origin."""
+    b = Build(name)
+    wl = []
+    make(b, wl)
+    ob = b.done()
+    h = Vector(hinge)
+    ob.data.transform(Matrix.Translation(-h))
+    ob['gearunit'] = 1
+    UNITS.append(ob)
+    g = lambda v: (v[0], v[2], -v[1])                                  # (Blender to the game's axes)
+    W = [[round(c, 4) for c in g((x - h.x, y - h.y, z - h.z))] + [round(r, 4), round(w, 4)] for x, y, z, r, w in wl]
+    out.append([name] + [round(c, 4) for c in g(hinge)] + [round(c, 4) for c in g(axis)] + [round(ang, 4), W])
+
+
+def plane_wheel():
+    """The airliners' wheel: a tyre with its shoulders rounded, two grooves, the hubs both sides."""
+    b = Build('PlaneWheel')
+    r, w = WR_P, WW_P
+    b.cyl(r, r, w, 'rubber', at=(-w / 2, 0, 0), segs=20, rot=RY(90), bevel=r * 0.25)
+    for dx in (-0.06, 0.06):
+        b.cyl(r + 0.002, r + 0.002, 0.012, 'tyre_groove', at=(dx - 0.006, 0, 0), segs=20, rot=RY(90), caps=False)
+    for sx in (-1, 1):
+        b.cyl(r * 0.58, r * 0.52, 0.02, 'hub', at=(sx * (w / 2), 0, 0), segs=12, rot=RY(90 * sx))
+        for k in range(6):
+            a = k * math.pi / 3
+            b.cyl(0.025, 0.025, 0.012, 'gear_grey', at=(sx * (w / 2 + 0.018), r * 0.33 * math.cos(a), r * 0.33 * math.sin(a)),
+                  segs=6, rot=RY(90 * sx))
+    ob = b.done()
+    ob['gearunit'] = 1
+    return ob
 
 
 def light(b, key, at, r=0.07):
@@ -500,18 +545,26 @@ def airliner(name, P):
     for y in P['antennas']:
         z = B.sec(y)[1]
         b.prism([(y - 0.2, z - 0.05), (y + 0.15, z - 0.05), (y + 0.2, z + 0.3), (y + 0.05, z + 0.3)], 0.03, 'liv_white', axis='x')
-    # the gear
+    # the gear: its own units (the nose leg folds forward, the main legs inboard), see unit()
+    G = []
     ny, nz, nr, nw, ntr = P['nose_gear']
-    leg(b, 0, ny, nz, nr, nw, ntr)
-    for sx in (-1, 1):                                                 # (its doors, open)
-        b.box((0.04, nr * 3.6, nr * 1.7), 'skin_' + name, at=(sx * (nr * 0.85 + 0.05), ny - nr, nz - nr * 1.75))
-    light(b, 'lamp', (0, ny - 0.2, nz - 0.5), 0.07)
+
+    def nose(g, wl):
+        leg(g, 0, ny, nz, nr, nw, ntr, wl=wl)
+        for sx in (-1, 1):                                             # (its doors, open)
+            g.box((0.04, nr * 3.6, nr * 1.7), 'skin_' + name, at=(sx * (nr * 0.85 + 0.05), ny - nr, nz - nr * 1.75))
+        light(g, 'lamp', (0, ny - 0.2, nz - 0.5), 0.07)
+    unit(name + 'NoseGear', (0.0, ny, nz), (1, 0, 0), -math.pi / 2, nose, G)
     mx, mz, mr, mw, mtr, ax = P['main_gear']
     for side in (-1, 1):
-        leg(b, side * mx, 0.0, mz, mr, mw, mtr, axles=ax)
-        b.tube([(side * mx, 0.0, mr + 1.0), (side * (mx - 1.2), 0.5, mz)], 0.06, 'gear_grey', segs=6)
-        b.box((0.05, 1.6, mz - mr - 0.4), 'wing_' + name, at=(side * (mx + mtr / 2 + mw * 0.6 + 0.05), 0.0, mr + 0.5))
-    return b.done()
+        def main(g, wl, side=side):
+            leg(g, side * mx, 0.0, mz, mr, mw, mtr, axles=ax, wl=wl)
+            g.tube([(side * mx, 0.0, mr + 1.0), (side * (mx - 1.2), 0.5, mz)], 0.06, 'gear_grey', segs=6)
+            g.box((0.05, 1.6, mz - mr - 0.4), 'wing_' + name, at=(side * (mx + mtr / 2 + mw * 0.6 + 0.05), 0.0, mr + 0.5))
+        unit(name + ('MainGearL' if side > 0 else 'MainGearR'), (side * mx, 0.0, mz), (0, 1, 0), side * math.pi / 2, main, G)
+    ob = b.done()
+    ob['gear'] = json.dumps(G)
+    return ob
 
 
 def jet_spec(name='Jet'):
@@ -782,10 +835,15 @@ def turboprop():
         tailplane(b, [(0.0, 11.8, 2.3, 0.11), (3.9, 13.3, 1.2, 0.1)], zc + hh + 4.2, 0.0, 'tp_tp', side)
     light(b, 'lamp', (0, y0 + L - 0.05, B.zc + B.ttip * hh), 0.05)
     # the gear: the main wheels under the sponsons, the nose leg
+    G = []
     for side in (-1, 1):
-        leg(b, side * 1.45, 0.2, zc - hh + 0.4, 0.45, 0.24, 0.5)
-    leg(b, 0, -10.6, zc - hh + 0.25, 0.3, 0.16, 0.34)
-    return b.done()
+        unit('Turboprop' + ('MainGearL' if side > 0 else 'MainGearR'), (side * 1.45, 0.2, zc - hh + 0.4), (1, 0, 0), -math.pi / 2,
+             lambda g, wl, side=side: leg(g, side * 1.45, 0.2, zc - hh + 0.4, 0.45, 0.24, 0.5, wl=wl), G)
+    unit('TurbopropNoseGear', (0.0, -10.6, zc - hh + 0.25), (1, 0, 0), -math.pi / 2,
+         lambda g, wl: leg(g, 0, -10.6, zc - hh + 0.25, 0.3, 0.16, 0.34, wl=wl), G)
+    ob = b.done()
+    ob['gear'] = json.dumps(G)
+    return ob
 
 
 def blade(b, key, R0, R1, c0, c1, t, twist0, twist1, a, sweep=0.0, n=7, tipkey=None):
@@ -913,9 +971,12 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     only = A[A.index('--only') + 1].split(',') if '--only' in A else None
     obs = [fn() for n, fn in SETS[SET] if not only or n in only]
+    if SET == 'big':
+        obs.append(plane_wheel())
+    obs += UNITS
     for ob in obs:
         co = [v.co.z for v in ob.data.vertices]
-        if ob.name not in ('TurboProp', 'LightProp'):
+        if ob.name not in ('TurboProp', 'LightProp') and not ob.get('gearunit'):
             assert min(co) > -0.006, (ob.name, "below the ground", min(co), [tuple(round(c, 2) for c in v.co) for v in ob.data.vertices if v.co.z < -0.006][:6])
     K.log('props', json.dumps({k: [[round(c, 3) for c in p] for p in v] for k, v in PROPS.items()}))
     fn, nm = FILES[SET]
