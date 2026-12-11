@@ -1121,6 +1121,24 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v40: night
+
+- **Game clock:** `gameHour()` = 10:00 + one game hour per 2 real minutes, so dusk comes after about 16 minutes of play.
+  `?hour=22` starts at that hour. The **N** key or the 🌙/☀️ button by the clock jumps to night or day; the change
+  fades over a few seconds (`nightFrame`).
+- **`nightOf(h)`:** dawn is 5–7 and dusk 18–20:30. `applyNight(n)` blends:
+  - the fog, the hemisphere light and the sun (moonlight) toward the `NIGHT.nt` colours, and the exposure;
+  - the reflection map, which swaps to a dark one at n 0.5.
+- **Sky shader** (`SKYU.night`): a dark gradient, the city's glow on the horizon, stars, a moon and dark clouds.
+- **Lights:**
+  - street lamps: additive glow points (`nightPoints`) and light pools on the road and pavement (`nightPools`);
+  - airport: runway edge, threshold and end lights, taxiway lights, approach bars, floodlight masts with apron pools,
+    hangar lamps; the beacons and strobes glow brighter;
+  - cars: headlight beams for the nearest 16 cars, brighter tail lights, and an emissive lamp texture on far cars
+    (`farLampMat`).
+- **Windows:** the flats' glass shader takes `uNight`; about two windows in five are lit at night.
+- **Cost:** one draw call for each point set and pool set, and one for the beams. Use `STUDIO` to turn night off.
+
 ## v39: real-looking ground vehicles, life at the stands, new places at the airport
 
 - **The vehicles** (`blender/make_airport.py`, `airport_gse.glb`):
