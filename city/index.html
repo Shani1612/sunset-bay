@@ -329,7 +329,7 @@ function applySky(n){
   for(const o of NIGHT.ptObj)o.visible=n>0.01;
   const b=document.getElementById('nightBtn');if(b)b.textContent=n>0.5?'☀️':(SKY.h>=18.7||SKY.h<6)?'🌙':'🌅';
 }
-NIGHT.ptObj=[];
+NIGHT.ptObj=[];NIGHT.refl=[];
 // (each frame: the shown hour follows the game's, running on fast after a jump; the sun and the moon on their paths,
 // the weather eased; the lights set again when they have moved; the near cars' headlight beams on the road ahead)
 function nightFrame(dt){
@@ -348,12 +348,40 @@ function nightFrame(dt){
   const B=NIGHT.beams;if(B){B.count=0;if(NIGHT.n>0.02)for(const [x,y,z,a] of NIGHT.bq){if(B.count>=B.instanceMatrix.count)break;
       _nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count++,_nbm);}
     B.material.opacity=NIGHT.n*0.75;B.visible=B.count>0;B.instanceMatrix.needsUpdate=true;}
-  NIGHT.bq.length=0;}
+  wetRefl();NIGHT.bq.length=0;}
+// (v41) the lights mirrored in the wet road: for each street lamp, floodlight and near car's lamp, a long soft streak
+// on the ground where its reflection falls (on the line from the light's foot to the camera, where the heights divide
+// it), stretched toward the camera as a wet road smears it; the lamps' at night, the cars' too in the rain by day
+const WREF={im:null,cap:MOBILE?90:220,m:new THREE.Matrix4(),c:new THREE.Color()};
+function wrefTex(){const W=32,H=128,c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d'),d=x.createImageData(W,H),r=rng(31);
+  for(let j=0;j<H;j++){const v=j/(H-1),ln=Math.pow(Math.sin(Math.PI*v),1.4)*(0.75+0.25*Math.sin(v*40+r()*0.6));
+    for(let i=0;i<W;i++){const u=(i+0.5)/W-0.5,a=Math.exp(-u*u*38)*ln,o=(j*W+i)*4;d.data[o]=d.data[o+1]=d.data[o+2]=255;d.data[o+3]=Math.round(255*Math.max(0,Math.min(1,a)));}}
+  x.putImageData(d,0,0);return new THREE.CanvasTexture(c);}
+function wetRefl(){
+  const kl=WX.wet*NIGHT.n,kc=WX.wet*Math.max(NIGHT.n,0.45*WX.rain);
+  if(kl<0.02&&kc<0.02){if(WREF.im)WREF.im.visible=false;return;}
+  if(!WREF.im){const m=new THREE.MeshBasicMaterial({map:wrefTex(),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,toneMapped:false,
+      polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6});
+    const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),m,WREF.cap);
+    for(let i=0;i<WREF.cap;i++)im.setColorAt(i,WREF.c.setRGB(0,0,0));im.count=0;im.frustumCulled=false;im.renderOrder=2;scene.add(im);WREF.im=im;}
+  const im=WREF.im,cp=camera.position,M=WREF.m,C=WREF.c;let n=0;
+  const add=(x,gy,z,h,r,g,b,k)=>{if(n>=WREF.cap||k<0.01)return;const dx=cp.x-x,dz=cp.z-z,d=Math.hypot(dx,dz);if(d>95||d<0.8)return;
+    const hc=Math.max(0.4,cp.y-gy);if(cp.y<gy)return;const t=h/(h+hc),L=2.2+d*0.32,w=0.45+d*0.012;
+    M.makeRotationY(Math.atan2(dx,dz)).scale(_wv.set(w,1,L)).setPosition(x+dx*t,gy+0.05,z+dz*t);im.setMatrixAt(n,M);
+    const f=k*(1-d/95);im.setColorAt(n,C.setRGB(r*f,g*f,b*f));n++;};
+  if(kl>=0.02)for(const q of NIGHT.refl){const dx=cp.x-q[0],dz=cp.z-q[2];if(dx*dx+dz*dz<9025)add(q[0],q[1],q[2],q[3],q[4],q[5],q[6],kl*0.9);}
+  for(const [x,y,z,a] of NIGHT.bq){const s=Math.sin(a),c=Math.cos(a);
+    for(const sd of [-0.72,0.72]){add(x+s*2.2+c*sd,y,z+c*2.2-s*sd,0.7,1,0.95,0.85,kc*0.8);add(x-s*2.3+c*sd,y,z-c*2.3-s*sd,0.85,1,0.12,0.06,kc*0.7);}}
+  im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
+}
+const _wv=new THREE.Vector3();
 const _nbm=new THREE.Matrix4();
 // (the headlights' beams: a long soft patch on the road ahead of each near car, up to 16)
-function nightBeams(){const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d');
-  const g=x.createRadialGradient(32,0,4,32,32,110);g.addColorStop(0,'rgba(255,250,235,0.9)');g.addColorStop(0.5,'rgba(255,245,225,0.3)');g.addColorStop(1,'rgba(255,240,220,0)');
-  x.fillStyle=g;x.fillRect(0,0,64,128);const t=new THREE.CanvasTexture(c);
+function nightBeams(){const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d'),d=x.createImageData(64,128);
+  // (v41: soft to its every edge: brightest near the car, widening and fading ahead)
+  for(let j=0;j<128;j++){const v=j/127,wd=0.18+0.32*v;for(let i=0;i<64;i++){const u=Math.abs((i+0.5)/64-0.5)/wd,o=(j*64+i)*4;
+    const a=Math.max(0,1-u*u)*Math.pow(1-v,1.6)*Math.min(1,v*9);d.data[o]=255;d.data[o+1]=248;d.data[o+2]=230;d.data[o+3]=Math.round(230*a);}}
+  x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);
   const geo=new THREE.PlaneGeometry(4.2,14).rotateX(-Math.PI/2);       // (its near end (the texture's bottom) toward the car: -z)
   const m=new THREE.MeshBasicMaterial({map:t,color:new THREE.Color(0.55,0.52,0.46),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
   const im=new THREE.InstancedMesh(geo,m,16);im.count=0;im.frustumCulled=false;im.renderOrder=2;scene.add(im);NIGHT.beams=im;}
@@ -409,6 +437,7 @@ function wxStep(dt){
       if(typeof wxBolt==='function')wxBolt(W.r()<0.55);}}
   for(let i=W.fq.length-1;i>=0;i--){const q=W.fq[i];q[0]-=dt;if(q[0]<=0){W.flash=Math.max(W.flash,q[2]*Math.min(1,(q[0]+q[1])/q[1]));if(q[0]+q[1]<=0)W.fq.splice(i,1);}}
   if(Math.abs(W.cover-c0)+Math.abs(W.rain-r0)+Math.abs(W.storm-s0)+Math.abs(W.wet-w0)*0.5+Math.abs(W.bow-b0)>0.003||W.flash!==f0)SKY.dirty=true;
+  WETU.uWet.value=W.wet;WETU.uRain.value=W.rain;WETU.uWT.value=clock%1000;
   rainFrame(dt);
 }
 
@@ -3594,12 +3623,46 @@ vec3 roadWear(vec3 c,vec3 p){
   return w;
 }
 `;
+// ---- (v41) wet ground: with the weather's wet (0..1) the ground darkens and turns glossy, and puddles gather (in
+// the hollows of a noise, more as it gets wetter), flat, a mirror of the sky, rings spreading on them from the rain's
+// drops; walls darken a little. One set of uniforms for every material that takes it (wetGLSL's code, put in by
+// streetAOMat and wetMat)
+const WETU={uWet:{value:0},uRain:{value:0},uWT:{value:0}};
+const WET_GLSL=`uniform float uWet,uRain,uWT;
+float wetPud(vec3 p,float k){float thr=mix(0.92,0.5,uWet)+k;return smoothstep(thr,thr+0.06,wfbm(p.xz*0.11+vec2(3.1,7.7)))*smoothstep(0.2,0.55,uWet);}
+vec2 wetRip(vec2 xz){vec2 c=floor(xz/0.4),f=xz-(c+0.5)*0.4,g=vec2(0.0);
+  for(int i=0;i<2;i++){float fi=float(i),h=wh(c+fi*17.3);vec2 o=(vec2(wh(c+3.7+fi),wh(c+9.1+fi))-0.5)*0.16;
+    float ph=fract(uWT*1.3+h),r=ph*0.14,L=length(f-o)+1e-4;
+    g+=(f-o)/L*(1.0-ph)*sin(clamp((L-r)*70.0,-3.14159,3.14159))*(1.0-smoothstep(0.0,0.045,abs(L-r)));}
+  return g*0.22*uRain*clamp(0.012/max(fwidth(xz.x),1e-5)-0.4,0.0,1.0);}
+`;
+// (the pieces put into a standard material's fragment shader: p, n its world position and normal, k how hard
+// puddles come (0 a road; more for a pavement), wall whether it stands)
+function wetFrag(f,p,n,k,wall){
+  if(wall)return f.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=mix(1.0,0.78,uWet*(0.6+0.4*(1.0-smoothstep(0.0,2.5,'+p+'.y))));')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.42,uWet*0.4);');
+  const P='float wH=smoothstep(0.6,0.85,normalize('+n+').y),wP=wetPud('+p+','+k.toFixed(3)+')*wH;';
+  return f.replace('#include <map_fragment>','#include <map_fragment>\n{'+P+'diffuseColor.rgb*=mix(1.0,mix(0.52,0.4,wP),uWet*(0.55+0.45*wH));}')
+    .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n{'+P+'roughnessFactor=mix(roughnessFactor,0.2,uWet*0.85*wH);roughnessFactor=mix(roughnessFactor,0.035,wP);}')
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+P+'vec3 wUp=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz);normal=normalize(mix(normal,wUp,clamp(uWet*0.45*wH+wP,0.0,1.0)));'+
+      'vec2 rp=wetRip('+p+'.xz);normal=normalize(normal+(viewMatrix*vec4(rp.x,0.0,rp.y,0.0)).xyz*wP);}');
+}
+function wetUniforms(sh){sh.uniforms.uWet=WETU.uWet;sh.uniforms.uRain=WETU.uRain;sh.uniforms.uWT=WETU.uWT;}
+// (a material of its own (the highway's and the bridges' asphalt): its world position and normal passed on)
+function wetMat(m,k){
+  if(!WEAR)return m;
+  m.onBeforeCompile=sh=>{wetUniforms(sh);
+    sh.vertexShader='varying vec3 vWtP;varying vec3 vWtN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWtP=(modelMatrix*vec4(transformed,1.0)).xyz;vWtN=mat3(modelMatrix)*objectNormal;');
+    sh.fragmentShader=wetFrag('varying vec3 vWtP;varying vec3 vWtN;\n'+WEAR_GLSL+WET_GLSL+sh.fragmentShader,'vWtP','vWtN',k||0,false);};
+  m.customProgramCacheKey=()=>'wet'+(k||0);m.needsUpdate=true;return m;
+}
 function streetAOMat(m,wall,kind){
   if(!STREET_AO&&!WEAR)return m;
   kind=kind||(wall?'wall':'walk');
-  m.onBeforeCompile=sh=>{
+  m.onBeforeCompile=sh=>{wetUniforms(sh);
     sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;');
-    let f=AO_GLSL+WEAR_GLSL+sh.fragmentShader;
+    let f=AO_GLSL+WEAR_GLSL+WET_GLSL+sh.fragmentShader;
+    f=wetFrag(f,'vAoP','vAoN',kind==='road'?0:0.05,kind==='wall');
     if(STREET_AO)f=f.replace('#include <aomap_fragment>',
       `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao;reflectedLight.indirectSpecular*=sao;}`);
     if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':'walkWear(diffuseColor.rgb,vAoP)'};`);
@@ -4101,7 +4164,7 @@ function buildFarLand(gm){
   for(const [a,b] of [[A0,HW_S0+0.5],[HW_S1-0.5,A1]]){hwRibbon(A,-HW_HALF,HW_HALF,a,b,-0.02,6,8);
     for(const v of [-15.5,15.5,-1.5,1.5])hwRibbon(Wl,v-0.1,v+0.1,a,b,0.0,1,8);
     for(let t=a;t<b-3;t+=12)for(const v of [-5,-8.6,-12.2,5,8.6,12.2])hwRibbon(Wl,v-0.075,v+0.075,t,t+3,0.0,1,3);}
-  const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
+  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
   const lm=new THREE.MeshStandardMaterial({color:lc('#d8d8d0'),roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});meshOf(Wl,lm);
 }
 // ---- real grass and crops near the eye: clumps of blades (instanced; ~8k round the camera, on a grid that moves
@@ -4940,7 +5003,7 @@ function buildH6(I,S,Bk){
   // (runs of s from a to b, less the stretches cut out by cut(s))
   const runs=(a,b,cut,step,fn)=>{let st=null;for(let s=a;s<=b;s+=step){const c=cut(s);if(c&&st!==null){fn(st,s);st=null;}else if(!c&&st===null)st=s;}if(st!==null)fn(st,b);};
   // ---- the asphalt, its skirts (not on the bridges)
-  const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
+  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
   const G=newG();alRibbon(A,G,-H6_HALF,H6_HALF,s0,s1,0.01,6,4);
   for(const sd of [-1,1])runs(s0,s1,h6Span,4,(a,b)=>alSkirt(A,G,sd*H6_HALF,a,b,0.01,0.7,6));
   meshOf(G,am);
@@ -5042,7 +5105,7 @@ function buildRailway(){
   // the level crossings' decks
   const D=newG();
   for(const c of A.cross){const half=c.road?7.5:4.2;alRibbon(A,D,-6.2,6.2,c.s-half,c.s+half,-0.012,3,1);}
-  const dm=texMat('asphalt_light',0.9);dm.color.setRGB(0.62,0.62,0.63);dm.polygonOffset=true;dm.polygonOffsetFactor=-2;dm.polygonOffsetUnits=-2;meshOf(D,dm);
+  const dm=wetMat(texMat('asphalt_light',0.9));dm.color.setRGB(0.62,0.62,0.63);dm.polygonOffset=true;dm.polygonOffsetFactor=-2;dm.polygonOffsetUnits=-2;meshOf(D,dm);
   if(RAILG)railModels();
 }
 // a sign board's texture: dark blue, the name in white (the stations' names)
@@ -5260,7 +5323,7 @@ function buildRoadside(){
     // (the milled lane: darker, fresh)
     {const G=newG();for(let s=1965;s<2160;s+=5){const k=G.p.length/3;for(const ss of [s,s+5])for(const v of [12.9,15.6]){const q=hwPt(ss,v);G.p.push(q.x,q.y+0.022,q.z);G.n.push(0,1,0);G.u.push(v/4,ss/4);}
       G.i.push(k,k+1,k+3,k,k+3,k+2);}
-      const m=texMat('asphalt_light',0.95);m.color.setRGB(0.24,0.24,0.25);m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-2;meshOf(G,m);}}
+      const m=wetMat(texMat('asphalt_light',0.95));m.color.setRGB(0.24,0.24,0.25);m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-2;meshOf(G,m);}}
   // ================= the LED screens: big billboards on one column (both faces), the gantries' boards; speed cameras
   {const LC=document.createElement('canvas');LC.width=1024;LC.height=1024;RS_LED.cv=LC;RS_LED.tex=new THREE.CanvasTexture(LC);RS_LED.tex.encoding=THREE.sRGBEncoding;RS_LED.tex.anisotropy=MAX_ANISO;
     const slot=(y,h)=>[0,1-(y+h)/1024,1,1-y/1024],SL={A:slot(0,352),B:slot(352,352),G1:slot(704,158),G2:slot(862,158)};
@@ -5331,7 +5394,7 @@ function buildRoadside(){
     for(let x=Z.x0+4;x<=1096;x+=10)RS_TREES.push([x,Z.z1+4,r()<0.5?'Cypress':'Olive']);
     for(let x=Z.x0+4;x<=1100;x+=10)if(x<1016||x>1074)RS_TREES.push([x,Z.z0-4,r()<0.5?'Cypress':'Olive']);}
   // ---- the meshes: asphalt, the stalls' lines, the walks, the gravel path, the signs; the models, instanced
-  {const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
+  {const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
     const mm=new THREE.MeshStandardMaterial({color:lc('#e8e6df'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});meshOf(Mk,mm);
     const cm=texMat('curb',0.75);cm.polygonOffset=true;cm.polygonOffsetFactor=-2;cm.polygonOffsetUnits=-2;meshOf(Cb,cm);
     meshOf(Gv,new THREE.MeshStandardMaterial({color:lc('#b8ab90'),roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
@@ -5598,7 +5661,7 @@ function buildAirport(){
     at('ThreshLight',(x,y,z)=>L.push([x,y+0.15,z,0.3,1,0.45]));at('EndLight',(x,y,z)=>L.push([x,y+0.15,z,1,0.15,0.1]));
     at('InsetLight',(x,y,z)=>L.push([x,y+0.1,z,0.3,1,0.45]));
     at('ApproachBar',(x,y,z,e)=>{for(let k=0;k<5;k++)L.push([x-1.6+k*0.8,y+e[5]*1.0,z,1,0.9,0.7]);});
-    at('FloodMast',(x,y,z,e)=>{for(let k=0;k<4;k++)F.push([x+e[0]*(-1.5+k),y+25,z+e[2]*(-1.5+k),1,0.92,0.75]);PL.push([x+e[8]*22,y+0.03,z+e[10]*22,34]);});
+    at('FloodMast',(x,y,z,e)=>{for(let k=0;k<4;k++)F.push([x+e[0]*(-1.5+k),y+25,z+e[2]*(-1.5+k),1,0.92,0.75]);PL.push([x+e[8]*22,y+0.03,z+e[10]*22,34]);NIGHT.refl.push([x,y,z,25,1,0.92,0.75]);});
     for(const bx of [-15,-5,5,15])for(const by of [-12,-2,8,16]){F.push([1214-by,Y+13.6+1.5*Math.cos(bx/25*Math.PI/2),-750-bx,1,0.9,0.75]);PL.push([1214-by,Y+0.42,-750-bx,9]);}
     nightPoints(L,1.3);nightPoints(F,2.6);nightPools(PL,new THREE.Color(1,0.9,0.72),0.42);}
   // the fence: the railway's pieces, every 10 m round the airside (west side, north, east, south with the gate)
@@ -6150,7 +6213,7 @@ function buildHighway(){
     return g[n]=sc?tpl(sc.scene,n,false):null;};
   buildCountry();
   // ---- asphalt: the carriageways, the ramps, the street (up over its fill and the bridge), the station's apron
-  const am=texMat('asphalt_light',0.9);am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
+  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;
   const A=newG();
   hwRibbon(A,-HW_HALF,HW_HALF,HW_S0,HW_S1,0.01,6,4);
   for(const sd of [-1,1])for(const [a,b] of [[HW_S0,HWBR.s0],[HWBR.s1,HW_S1]])hwSkirt(A,sd*HW_HALF,a,b,0.01,0.7,6);
@@ -6690,6 +6753,7 @@ function buildProps(){
   // (v40) the street lamps at night: each head's glow, its pool of light on the road under it and on the pavement
   {const H=[],P=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);H.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
       P.push([x+sx*3.4,0.035,z+cz*3.4,9.5]);P.push([x+sx*0.6,y+0.03,z+cz*0.6,5]);}
+    for(const [x,y,z,a] of lamps)NIGHT.refl.push([x+Math.sin(a)*2.05,y,z+Math.cos(a)*2.05,7.3,1,0.72,0.42]);
     nightPoints(H,2.2);nightPools(P,new THREE.Color(1,0.68,0.38),0.6);}thingSet('Hydrant',hyd);thingSet('StreetBin',bins.concat(SPOTS.StreetBin));thingSet('Bench',benches);
   for(const n of STREET_THINGS)if(n!=='StreetBin')thingSet(n,SPOTS[n]);
   streetSigns();buildSeats();
@@ -7538,8 +7602,8 @@ function carVisuals(c,dt){
   D.g.rotation.y=-D.a;
   // lamps: running lights always, brake, reverse, the indicators blinking at 1.5 Hz
   const blink=(clock*1.5)%1<0.5?1:0,occupied=c.mode==='ai'||c.mode==='hw'||c.mode==='player';
-  if(occupied&&NIGHT.n>0.02)NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
-  setLamps(c,{drl:occupied?0.85+0.15*NIGHT.n:0,tail:occupied?0.12+0.45*NIGHT.n:0,brake:occupied&&c.braking?1:0,indL:c.ind>0?blink:0,indR:c.ind<0?blink:0,
+  if(occupied&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
+  setLamps(c,{drl:occupied?0.85+0.15*NIGHT.n:0,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):0,brake:occupied&&c.braking?1:0,indL:c.ind>0?blink:0,indR:c.ind<0?blink:0,
     reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
 }
 
