@@ -735,6 +735,114 @@ walk on the beach. These are the faults I found and fixed, and the models I rebu
 - **Plazas.** The paving was not reduced; the lot is filled instead.
 - **Railway.** No siding at the crew's shed, and no dog run on the plazas' lawn.
 
+## Two more interchanges, things along the highway, the way out of the city (v31)
+
+### Two new interchanges
+
+| | Where |
+|---|---|
+| **North** | On Highway 2, where the farm road z = CZ−2400 crosses it |
+| **South** | On Highway 6's coast leg, where the farm road z = CZ+2800 crosses it |
+
+Each is a diamond like the city's:
+- **The road.** The farm road climbs a fill between retaining walls and crosses the highway on a short bridge, 7 m
+  up.
+- **The ramps.** Four ramps meet the road at grade in T junctions.
+- **The highway and the ground.** The highway runs level and unbanked through the interchange, and the ground round it
+  is levelled to match.
+- **Signs.** Exit signs.
+- **Traffic.** Cars leave and join the highway through all eight new ramps.
+
+### Things along the highway (`blender/make_roadside.py` → `roadside.glb`, `roadside_big.glb`)
+
+All the models are original designs, built in Blender:
+
+| File | Models |
+|---|---|
+| `roadside.glb` | Cone, barrier, arrow board, excavator, roller, site trailer, work light, speed camera, binoculars, truck fuel island |
+| `roadside_big.glb` | Diner, arc sculpture, lookout deck, LED billboard, fountain, gateway wall, strip mall, drive-through, car showroom |
+
+**Diner and truck stop** (north interchange, north-east corner):
+- **The diner.** A retro diner with a neon sign, "דיינר הצומת" (the Junction Diner). It is open all day.
+- **The car park.** Marked stalls with parked cars, two driveways from the interchange's road, and a walk and picnic
+  tables by the door.
+- **The trucks.** A yard with five parked rigs and a fuel island for trucks.
+
+**River lookout:**
+- **Location.** West of Highway 2 at d = CZ+1870, looking over the river and the cable-stayed bridge.
+- **The hill.** It rises 11 m on a flat top 26 m across.
+- **On top:**
+  - **The sculpture.** About 21 m high, made of five interlocking painted steel arcs, all standing on a stone
+    plinth.
+  - **The rest.** A timber viewing deck, three binoculars and picnic tables.
+- **From the highway.** A paved lay-by off the +s carriageway, with a sign, "תצפית הנהר" (River Lookout). The edge
+  barriers and lamps stop for it, and a gravel path climbs from the lay-by to the top.
+
+**Road works** (the −s carriageway, s 1840–2340):
+- **What's there:**
+  - the outer lane is closed off with cone tapers and a line of barriers;
+  - a blinking arrow board stands before the closure;
+  - an excavator, a roller, a site trailer and work lights;
+  - a milled strip on the closed lane.
+- **How traffic behaves** (`updateHW`):
+  - No car changes into the closed lane in the last 700 m before it, or inside it.
+  - A car already in that lane moves out when there is room. If it can't, it slows to stop before the taper, and
+    inside the works it is moved out regardless.
+
+**LED screens:**
+- **Billboards and gantries.** Three LED billboards and two LED screens on gantries.
+- **Messages.** One canvas texture, redrawn every 2.5 s, shows:
+  - travel times;
+  - "סע בזהירות" (drive carefully);
+  - a warning of the road works ahead;
+  - original adverts for the new places.
+- **Speed cameras.** Four poles along the verges.
+
+### The way out of the city
+
+**West (between the city and the interchange):**
+- **Gateway wall.** "ברוכים הבאים למפרץ השקיעה" (Welcome to Sunset Bay) in stone letters, with lamps and flower beds.
+- **Fountain plaza.** A three-tier fountain, a paved ring, flower beds, a ring of trees, and a walk to the street.
+
+**East (on the country road):**
+- **North side.** A strip mall with five shops (bakery, pharmacy, café, toy shop, greengrocer) and a burger
+  drive-through, with a shared car park and cars.
+- **South side.** A car showroom, "מכוניות השקיעה" (Sunset Cars), with cars on display and flagpoles.
+
+### How it is built (`city/index.html`)
+
+**Zones and terrain.** The flat ground for the places is a list of zones, `RSZ`, each levelled with an eased edge. The
+lookout is `RSL`: its hill and its lay-by. Each zone is wired into the rest of the game:
+
+| Where | What it does there |
+|---|---|
+| `terrRaw` | The ground's height |
+| `countryY` | The lay-by's surface |
+| `FARM.out` | No fields or farmsteads on it |
+| `hardAt` | Its grass mask |
+| `xClear` | Nothing else is placed on it |
+
+The highway's edge barriers and lamps stop at the lay-by.
+
+**Building it.** `buildRoadside()` places the models instanced and distance-culled, with solids for collision. The
+paving and stalls are draped over the ground. The signs come from one canvas atlas. The parked cars are ordinary
+parked cars, so you can take them.
+
+**Each frame.** `updateRoadside()` redraws the LED screens and blinks the arrow board.
+
+**Tests:**
+- grass on hard surfaces: 0 hits out of 170,046;
+- road works: no car in the closed lane inside the works, none stuck, no NaN;
+- interchanges: cars exit and enter at all of them, none stuck;
+- trains, riding and collisions;
+- `groundY` continuous over the lots, the hill and the lay-by;
+- performance: 467–772 draw calls, about 4–4.5 ms of JS.
+
+**Changes from the plan:**
+- **Placement.** The diner is at the north interchange, not the south one.
+- **Old sign.** The old welcome sign stays, next to the new wall.
+- **Not done.** The building backs at the city's edge were not given a new facade.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

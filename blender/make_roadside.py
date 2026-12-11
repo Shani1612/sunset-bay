@@ -308,20 +308,21 @@ def sculpture():
     b = Build('Sculpture')
     b.box((26.0, 12.0, 0.8), 'stone_warm', at=(0, 0, 0), bevel=0.06)
     b.box((26.4, 12.4, 0.12), 'stone_base', at=(0, 0, 0))
-    arcs = [((0, 0, 0.8), 9.5, 1.2, 0, 'sculpt_red'), ((1.5, 0.5, 0.8), 7.5, 1.0, 28, 'sculpt_white'),
-            ((-1.2, -0.6, 0.8), 12.0, 1.1, -22, 'sculpt_blue'), ((0.4, 0.2, 8.0), 8.0, 0.9, 60, 'sculpt_red'),
-            ((-0.5, 0.0, 12.5), 10.5, 0.85, -50, 'sculpt_white')]
-    for (cx, cy, cz), R, r, yaw, key in arcs:
+    # every arc is a tall half-ellipse whose two feet stand on the plinth top (z 0.8); they interlock by yaw
+    arcs = [((0, 0, 0.8), 11.0, 1.2, 0, 1.75, 'sculpt_red'), ((0.8, 0.3, 0.8), 9.6, 1.0, 24, 1.95, 'sculpt_white'),
+            ((-0.8, -0.3, 0.8), 8.6, 1.05, -26, 2.15, 'sculpt_blue'), ((0.3, 0.6, 0.8), 6.8, 0.9, 45, 2.4, 'sculpt_red'),
+            ((-0.3, -0.5, 0.8), 5.4, 0.8, -58, 2.9, 'sculpt_white')]
+    for (cx, cy, cz), R, r, yaw, zs, key in arcs:
         pts = []
         n = 14
-        tilt = math.radians(14)
+        tilt = math.radians(10)
         for k in range(n + 1):
             a = math.pi * k / n
-            x, z = math.cos(a) * R, math.sin(a) * R
+            x, z = math.cos(a) * R, math.sin(a) * R * zs
             y = math.sin(a) * R * math.sin(tilt) * 0.5
             yr = math.radians(yaw)
             X = x * math.cos(yr) - y * math.sin(yr); Y = x * math.sin(yr) + y * math.cos(yr)
-            pts.append((cx + X, cy + Y, cz + z * 0.95))
+            pts.append((cx + X, cy + Y, cz + z))
         # (stand the arc's feet on what's below)
         b.tube(pts, r, key, segs=12, bend=0.01)
         for p in (pts[0], pts[-1]):

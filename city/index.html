@@ -4849,7 +4849,7 @@ function buildRoadside(){
       flat(Mk,x-0.06,z0,x+0.06,z1,Y+0.04,1);if(k<13)RS_CARS.push({x:x+1.4,z:(z0+z1)/2,a,y:Y,p:0.45});}
     I.TruckFuel=I.TruckFuel||[];add('TruckFuel',modM(1041,Y,-2409,1,0));
     for(const x of [1037.5,1044.5])addPost(x,-2409,0.6);addLine(1037,-2409,1045,-2409,0.75,Y,-1,0.3);
-    for(const x of [1028,1036,1044,1052]){if(r()<0.15)continue;const tr=['Tractor_A','Tractor_B','Tractor_C'][Math.floor(r()*3)],tl=['Trailer_A','Trailer_B','Trailer_R','Tanker'][Math.floor(r()*4)];
+    for(const x of [1026,1033,1040,1047,1054]){const tr=['Tractor_A','Tractor_B','Tractor_C'][Math.floor(r()*3)],tl=['Trailer_A','Trailer_B','Trailer_R','Tanker'][Math.floor(r()*4)];
       const q={x,z:-2379};TRK[tr].push({m:modM(q.x,Y+0.014,q.z,-1,0)});TRK[tl].push({m:modM(q.x,Y+0.014,q.z-0.3,-1,0)});addLine(q.x,q.z-7.3,q.x,q.z+15,1.3,Y,-0.5,4.2);}
     for(const z of [-2370,-2380]){add('PicnicTable',modM(1014,Y+0.03,z,1,0));addPost(1014,z,1.0);}
     for(let x=966;x<=1064;x+=10)RS_TREES.push([x+(r()-0.5)*3,-2355,r()<0.5?'Olive':'Eucalyptus']);
