@@ -939,7 +939,20 @@ After a crash, the plane goes back by its hangar and the player is put by it.
   - grass audit: 0 hits;
   - trains and train collisions pass;
   - planes cost about 0.001 ms of JS per frame;
-  - draw calls stay under 760.
+  - `cg_perf`: 488–757 draw calls, 3.8–4.7 ms of JS (as in v31); 576 calls flying over the city.
+- **Interactions:**
+  - the light plane parked on the runway sends an arrival round again;
+  - the player flying 200 m over the runway does not;
+  - the obstacle list stays at 1885 boxes after a drive round the city.
+
+**Changes from the plan:**
+- **Site.** The airport is east of the airport rail station, not in Region A: the north interchange and the diner had taken part of that area.
+- **Far models.** The planes have no `_L` versions; there are only a few of them.
+- **Not built:**
+  - landing lights;
+  - a second police station on the access road.
+- **After a crash** the player is put by the hangar, not at the hospital.
+- **Pitch keys.** ↑ pushes the nose down, as in a real plane.
 
 ## The city's cars (`city/assets/cars.glb`)
 

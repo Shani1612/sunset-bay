@@ -28,6 +28,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #job .tm{font:900 24px/1.2 var(--font);color:#ffd36b;direction:ltr;text-align:right}
 #msg{position:absolute;top:28%;left:50%;transform:translateX(-50%);font:900 30px var(--font);opacity:0;transition:opacity .3s;text-align:center;white-space:nowrap}
 #hint{position:absolute;bottom:90px;left:50%;transform:translateX(-50%);font:700 16px var(--font)}
+body.flying:not(.touch) #hint{bottom:132px}
 #hint:empty{display:none}
 #speed{position:absolute;left:20px;bottom:18px;text-align:left}
 #hp{position:absolute;left:20px;bottom:22px;width:230px;height:14px;border-radius:7px;background:#0007;border:2px solid #fffc;overflow:hidden;box-shadow:0 2px 6px #0006}
@@ -5165,9 +5166,10 @@ function apDepPath(P,st){const A=AP,hx=A.RX-A.RW-A.RSH-7-APT[P.type].nose-1;
   Pa.holds.push({dep:true,s:Pa.s[hi]-(Pa.P[hi].x-hx),cond:Q=>!APF.rwy&&apRwyClear()&&!APF.planes.some(o=>o.st==='app'&&o.z-AP_ZAIM<7500),on:Q=>{APF.rwy=Q;}});
   Pa.evs.push({s:Pa.s[Pa.P.findIndex(p=>p.z===-320&&p.x>1375)]||0,on:Q=>{if(APF.apron===Q)APF.apron=null;}});
   return Pa;}
-// nobody (the player, a car) on the runway's strip
+// nobody (the player, a car, the light plane) on the runway's strip (the player low: not flying over it)
 function apRwyClear(){const A=AP,R=A.RW+A.RSH+5,on=(x,z)=>Math.abs(x-A.RX)<R&&z>A.rz0-60&&z<A.rz1+60;
-  if(on(player.x,player.z))return false;for(const c of ALLCARS){if(!c.hidden&&c.x>A.RX-R&&on(c.x,c.z))return false;}return true;}
+  if(player.y-A.Y<30&&on(player.x,player.z))return false;
+  const L=APF.light;if(L&&(L.st==='park'||L.st==='fly'&&L.y-A.Y<30)&&on(L.x,L.z))return false;for(const c of ALLCARS){if(!c.hidden&&c.x>A.RX-R&&on(c.x,c.z))return false;}return true;}
 function apInit(){
   if(!PLANESG)return;const A=AP,Y=A.Y+0.08,S=apStands();APF.stands=S;APF.Y=Y;
   const mk=(type,st)=>{const p={type,T:APT[type],st,x:0,y:Y,z:0,yaw:0,pitch:0,v:0,s:0,k:0,t:0,stand:null,path:null,rev:false,stT:0,cyc:0};APF.planes.push(p);return p;};
@@ -7917,7 +7919,7 @@ function updateFight(q,dt){
 // the player's health: a blow, a thing flying into him, a car; knocked down (at nothing, or by a car) he falls back,
 // lies a while and gets up (at nothing: the hospital's bill)
 function hurtPlayer(dmg,fx,fz,n){
-  if(player.car||player.down>0)return;
+  if(player.car||FLY||player.down>0)return;
   player.hp-=dmg;player.hitT=clock;player.guardT=clock+4;
   const dx=player.x-fx,dz=player.z-fz,d=Math.hypot(dx,dz)||1;player.push={x:dx/d*(n==='Cross'?1.3:0.9),z:dz/d*(n==='Cross'?1.3:0.9)};
   if(player.hp<=0){player.hp=0;knockPlayer(dx/d,dz/d,1.5,3);flash('נפלת!','#ff6b5e');for(const q of peds)endFight(q);return;}
@@ -8200,7 +8202,8 @@ function updateHUD(dt){
   if(player.car){const v=Math.round(Math.abs(player.car.v)*3.6),gr=player.car.gear;
     sp.querySelector('.n').textContent=CAR_NAME[player.car.kind]+'  ·  '+(gr===-1?'R':gr===0?'N':'D'+gr);
     sp.querySelector('.v').firstChild.nodeValue=v;sp.querySelector('.bar i').style.width=Math.min(100,v/1.6)+'%';}
-  if(FLY){sp.querySelector('.n').textContent='מטוס קל  ·  מנוע '+Math.round(FLY.thr*100)+'%  ·  גובה '+Math.max(0,Math.round(FLY.alt))+' מ׳';
+  document.body.classList.toggle('flying',!!FLY);
+  if(FLY){sp.querySelector('.n').textContent='גובה '+Math.max(0,Math.round(FLY.alt))+' מ׳  ·  מנוע '+Math.round(FLY.thr*100)+'%';
     sp.querySelector('.v').firstChild.nodeValue=Math.round(FLY.V.length()*3.6);sp.querySelector('.bar i').style.width=Math.round(FLY.thr*100)+'%';}
   {const t=$('touch');if(t&&!t.hidden){$('tTu').hidden=$('tTd').hidden=!FLY;}}
   const mins=600+Math.floor(clock/2),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
@@ -8658,6 +8661,7 @@ function officerGone(q){const i=WANTED.officers.indexOf(q);if(i>=0)WANTED.office
 // ---- the stations: the nearest's door, for the arrested
 function nearestStation(x,z){let best=STATIONS[0],bd=1e9;for(const S of STATIONS){const d=Math.hypot(S.door.x-x,S.door.z-z);if(d<bd){bd=d;best=S;}}return best;}
 function busted(){
+  if(FLY)leavePlane();                                    // (caught by the light plane: out of it first)
   const fine=Math.min(money,Math.max(200,Math.round(money*0.1)));addMoney(-fine);
   const S=nearestStation(player.x,player.z);
   if(player.car){const c=player.car;c.v=c.vx=c.vz=0;exitCar();c.mode='parked';}
