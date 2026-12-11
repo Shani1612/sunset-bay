@@ -644,10 +644,18 @@ const AP=(()=>{const S=RAIL.ST[1],Y=S.y+RAIL_PFH-0.02;
     ...A.links.map(z=>[A.TX+T-0.5,z-T,A.RX-R+0.5,z+T,'twy']),
     [1238,-820,A.TX-T+0.5,-265,'apron'],
     [1184,-1000,1238.5,-556,'pad'],
+    [1238,-1100,A.TX-T+0.5,-819.5,'apron'],                    // (v36: the cargo apron and the GSE yard, north of the stands)
+    [1184,-1100,1238.5,-999.5,'pad'],                          // (the cargo shed's)
+    [1268,-1240,A.TX-T+0.5,-1160,'apron'],                     // (the fire station's, out to the taxiway)
+    [1204,-1312,1228,-1290,'pad'],                             // (the radar's)
     [1159,-400,1190.5,-300,'walk'],
     [1185,-246,1340,-128,'park'],
     [1294,-128.5,1306,-40,'road']];
   return A;})();
+// the car park's bays (v36): six pairs of rows either side of an aisle, 2.6 x 5 m, west and east of the lane up the
+// middle (x 1290..1310, from the road in to the gate); [x0, bays] blocks; each row's z0, its back line, the cars' heading
+const AP_PARK={w:2.6,blocks:[[1189,38],[1311,10]],rows:[]};
+for(let k=0;k<6;k++){const z=-244+k*17;AP_PARK.rows.push({z0:z,back:z,a:Math.PI},{z0:z+12,back:z+17,a:0});}
 function apIn(x,z,m){return x>AP.x0-m&&x<AP.x1+m&&z>AP.z0-m&&z<AP.z1+m;}
 function apPaved(x,z,m){if(!apIn(x,z,m+40)&&!(x>1290-m&&x<1310+m&&z>-130-m&&z<-38))return false;
   for(const r of AP.rects)if(x>r[0]-m&&x<r[2]+m&&z>r[1]-m&&z<r[3]+m)return true;
@@ -1173,9 +1181,10 @@ gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 let ROADSIDEG=null,ROADSIDEBG=null;
 gltfL.load('assets/roadside.glb',g=>{ROADSIDEG=g;},undefined,e=>{console.warn('roadside',e);ROADSIDEG=false;});
-let AIRPORTG=null,AIRPORTBG=null,PLANESG=null,PLANES2G=null;
+let AIRPORTG=null,AIRPORTBG=null,AIRPORTGG=null,PLANESG=null,PLANES2G=null;
 gltfL.load('assets/airport.glb',g=>{AIRPORTG=g;},undefined,e=>{console.warn('airport',e);AIRPORTG=false;});
 gltfL.load('assets/airport_big.glb',g=>{AIRPORTBG=g;},undefined,e=>{console.warn('airport_big',e);AIRPORTBG=false;});
+gltfL.load('assets/airport_gse.glb',g=>{AIRPORTGG=g;},undefined,e=>{console.warn('airport_gse',e);AIRPORTGG=false;});
 gltfL.load('assets/planes.glb',g=>{PLANESG=g;},undefined,e=>{console.warn('planes',e);PLANESG=false;});
 gltfL.load('assets/planes2.glb',g=>{PLANES2G=g;},undefined,e=>{console.warn('planes2',e);PLANES2G=false;});
 gltfL.load('assets/roadside_big.glb',g=>{ROADSIDEBG=g;},undefined,e=>{console.warn('roadside big',e);ROADSIDEBG=false;});
@@ -1221,7 +1230,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -5061,13 +5070,14 @@ function buildAirport(){
   for(const [k,m] of [['rwy',asph],['twy',asph],['apron',conc],['pad',conc],['walk',texMat('sidewalk_light',0.8)],['park',park],['road',park]])
     if(K[k].p.length)meshOf(K[k],m,false);
   // the markings' atlas (512 x 256): white, yellow; the runway's numbers; the stands' numbers
-  const cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
+  const cv=document.createElement('canvas');cv.width=512;cv.height=512;const g=cv.getContext('2d');
   g.fillStyle='#f4f4f0';g.fillRect(0,0,32,32);g.fillStyle='#f2c230';g.fillRect(32,0,32,32);
   g.textAlign='center';g.textBaseline='middle';g.font='bold 170px Arial, sans-serif';g.fillStyle='#f4f4f0';
   g.fillText('36',128,166);g.fillText('18',384,166);
   g.font='bold 56px Arial, sans-serif';g.fillStyle='#f2c230';for(let i=0;i<4;i++)g.fillText(String(i+1),96+i*64,34);
+  for(let i=0;i<5;i++)g.fillText(String(i+5),96+i*64,290);g.fillStyle='#d8262a';g.fillRect(0,256,32,32);
   const MT=new THREE.CanvasTexture(cv);MT.encoding=THREE.sRGBEncoding;MT.anisotropy=MAX_ANISO;
-  const R=(x,y,w,h)=>[x/512,1-(y+h)/256,(x+w)/512,1-y/256];
+  const R=(x,y,w,h)=>[x/512,1-(y+h)/512,(x+w)/512,1-y/512];
   const WH=R(12,12,8,8),YE=R(44,12,8,8);
   const M=newG(),ym=Y+0.11;
   // (a quad: its middle (cx, cz), its top toward (ux, uz), w across, h along; uv rect)
@@ -5093,14 +5103,46 @@ function buildAirport(){
   for(const z of A.links){yl(A.TX,z,A.RX,z);const hx=A.RX-RR-7;
     for(const [o,dash] of [[0,0],[0.45,0],[0.9,1],[1.35,1]]){if(!dash)yl(hx+o,z-A.TW,hx+o,z+A.TW);else for(let q=z-A.TW;q<z+A.TW;q+=2)yl(hx+o,q,hx+o,Math.min(q+1,z+A.TW));}}
   // the apron: its taxilane, the ways to the taxiway, the stands' lead-in lines, stop bars and numbers
-  yl(1325,-805,1325,-300);yl(1325,-805,A.TX,-805);yl(1325,-300,A.TX,-300);
+  yl(1325,-805,1325,-320);yl(1325,-805,A.TX,-805);yl(1325,-320,A.TX,-320);
   A.stands.forEach((z,i)=>{yl(1325,z,1250,z);yl(1251,z-2,1251,z+2);mq(1259,z,-1,0,6,6,R(64+i*64,2,64,64));});
+  // (v36) the remote stands' lead-ins, stop bars and numbers (5 to 9); each stand's red safety line round where its
+  // plane stands (halfway to a neighbour at most); the service road behind the jets' tails (to the gate); the
+  // taxiways' edges (double yellow, open where the aprons and links join); the centre lines' curves (the planes'
+  // own: 22 m) into the links, the apron and onto the runway; the car park's bays
+  const RD=R(12,268,8,8);
+  const ln=(x0,z0,x1,z1,w,uv)=>{const L=Math.hypot(x1-x0,z1-z0);if(L>0.01)mq((x0+x1)/2,(z0+z1)/2,(x1-x0)/L,(z1-z0)/L,w,L,uv);};
+  const STS=apStands(),zs=STS.map(o=>o.z).sort((a,b)=>a-b);
+  STS.forEach((st,i)=>{const T=APT[st.type],nx=st.x-T.nose;
+    if(st.remote){yl(1325,st.z,nx-1,st.z);yl(nx,st.z-2,nx,st.z+2);mq(nx+8,st.z,-1,0,6,6,R(64+(i-4)*64,258,64,64));}
+    const k=zs.indexOf(st.z),h=T.span/2+3;
+    const zn=k>0?Math.max(st.z-h,(zs[k-1]+st.z)/2+0.3):st.z-h,zp=k<zs.length-1?Math.min(st.z+h,(zs[k+1]+st.z)/2-0.3):st.z+h;
+    const x0=nx-3,x1=st.x+T.tail+3;
+    ln(x0,zn,x1,zn,0.2,RD);ln(x0,zp,x1,zp,0.2,RD);ln(x1,zn,x1,zp,0.2,RD);ln(x0,zn,x0,zp,0.2,RD);});
+  for(const x of [1296,1306])ln(x,-540,x,-262,0.15,WH);
+  for(let z=-540;z<-266;z+=6)ln(1301,z,1301,z+3,0.15,WH);
+  const y2=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0),nx=-(z1-z0)/L*0.15,nz=(x1-x0)/L*0.15;
+    ln(x0+nx,z0+nz,x1+nx,z1+nz,0.15,YE);ln(x0-nx,z0-nz,x1-nx,z1-nz,0.15,YE);};
+  y2(A.TX-A.TW,A.rz0-A.TW,A.TX-A.TW,-1240);y2(A.TX-A.TW,-1160,A.TX-A.TW,-1100);
+  for(let i=0;i<A.links.length-1;i++)y2(A.TX+A.TW,A.links[i]+A.TW,A.TX+A.TW,A.links[i+1]-A.TW);
+  y2(A.TX-A.TW,A.rz0-A.TW,A.TX+A.TW,A.rz0-A.TW);
+  for(const z of A.links)for(const sz of [-1,1])y2(A.TX+A.TW,z+sz*A.TW,A.RX-RR,z+sz*A.TW);
+  y2(A.TX-A.TW,A.links[3]+A.TW,A.TX+A.TW,A.links[3]+A.TW);
+  const arc=(cx,cz,a0,a1)=>{const n=10;for(let k=0;k<n;k++){const p=a0+(a1-a0)*k/n,q=a0+(a1-a0)*(k+1)/n;
+    yl(cx+22*Math.cos(p),cz+22*Math.sin(p),cx+22*Math.cos(q),cz+22*Math.sin(q));}};
+  const PI=Math.PI;
+  for(const z of A.links){if(z!==A.links[3])arc(A.TX+22,z+22,PI,1.5*PI);if(z!==A.links[0])arc(A.TX+22,z-22,PI,0.5*PI);}
+  arc(A.RX-22,-1628,0,-0.5*PI);arc(A.RX-22,-342,0,0.5*PI);
+  arc(A.TX-22,-827,0,0.5*PI);arc(A.TX-22,-783,0,-0.5*PI);arc(1347,-783,PI,1.5*PI);arc(1347,-342,PI,0.5*PI);
+  for(const r of AP_PARK.rows)for(const [xa,n] of AP_PARK.blocks){const xb=xa+n*AP_PARK.w;
+    for(let j=0;j<=n;j++)ln(xa+j*AP_PARK.w,r.z0,xa+j*AP_PARK.w,r.z0+5,0.12,WH);ln(xa,r.back,xb,r.back,0.12,WH);
+    for(let j=0;j<n;j++)RS_CARS.push({x:xa+(j+0.5)*AP_PARK.w,z:r.z0+2.5,a:r.a,y:Y+0.09,p:MOBILE?0.86:0.7});}
+  for(let z=-240;z<-130;z+=8)mq(1300,z,0,-1,0.6,3,WH);                // (the lane's arrows: dashes up its middle)
   M.u.length&&(AP_STATE.marks=M.p.length/12);
   meshOf(M,new THREE.MeshStandardMaterial({map:MT,roughness:0.7,transparent:true,alphaTest:0.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),false);
   // the buildings and things (airport.glb, airport_big.glb): the terminal (its front on the apron, its back to the
   // station), the tower, two hangars, the fuel farm, the gate's booth; the runway's and taxiway's lights, the PAPIs, a
   // windsock, the taxiway signs; the ground vehicles parked by the stands and the hangars
-  const TM=n=>{const G=[AIRPORTG,AIRPORTBG,PLANESG,PLANES2G].find(G=>G&&G.scene.getObjectByName(n));return G?tpl(G.scene,n,false):null;};
+  const TM=n=>{const G=[AIRPORTG,AIRPORTBG,AIRPORTGG,PLANESG,PLANES2G].find(G=>G&&G.scene.getObjectByName(n));return G?tpl(G.scene,n,false):null;};
   const I={},add=(n,m)=>(I[n]||(I[n]=[])).push({m});
   add('Terminal',modM(1214,Y,-405,0,-1));SOLIDS.push({x0:1191,x1:1237,z0:-545,z1:-265});
   // (the jet bridges: from a rotunda by the terminal (1242.5, z+9) to a cab at (1256.4, z+3.25), where a jet's door is;
@@ -5121,15 +5163,63 @@ function buildAirport(){
   add('Papi',modM(A.RX+A.RW+15,Y+0.08,A.rz1-300,1,0));add('Papi',modM(A.RX+A.RW+15,Y+0.08,A.rz0+300,-1,0));
   add('Windsock',modM(A.RX+A.RW+20,Y,-1300,1,0));addPost(A.RX+A.RW+20,-1300,0.5);
   for(const z of A.links.slice(0,3)){add('TaxiSign',modM(A.TX-A.TW-A.TSH-3,Y+0.08,z+A.TW+A.TSH+4,1,0));}
-  // (the ground vehicles: a tug and two carts by each stand; fuel and stairs trucks by the hangars)
-  A.stands.forEach((z,i)=>{const zc=z-24;add('BagTug',modM(1262,Y+0.08,zc,1,0));add('BagCart',modM(1267.5,Y+0.08,zc,1,0));add('BagCart',modM(1271.5,Y+0.08,zc,1,0));
-    SOLIDS.push({x0:1260.4,x1:1273.5,z0:zc-0.9,z1:zc+0.9});});
+  // (the ground vehicles: fuel and stairs trucks by the hangars; the stands' own come and go: gseStep)
   add('FuelTruck',modM(1290,Y+0.08,-588,1,0));SOLIDS.push({x0:1284.8,x1:1295.2,z0:-589.3,z1:-586.7});
   add('StairsTruck',modM(1290,Y+0.08,-600,1,0));SOLIDS.push({x0:1285.6,x1:1294.6,z0:-601.2,z1:-598.8});
+  // ---- (v36) the field's aids and the apron's life (airport_gse.glb; the fire station and the cargo shed in
+  // airport_big.glb). Runway 36's approach lights: a barrette every 30 m from the threshold 600 m out over the farms
+  // (their lamps level with the runway: taller posts where the land falls), the crossbar 300 m out; the threshold's
+  // green lights, the far end's red; the taxiway's green centre-line lights; the ILS (the localizer beyond the far
+  // end, the glide-slope mast by the touchdown zone); the radar; the red holding signs; blast fences behind the
+  // line-up; floodlight masts by the stands; the fire station midfield with its tenders and the follow-me car; the
+  // cargo shed with container trains, the GSE yard; the apron buses; the landside's sign and totem
+  for(let z=A.rz1+30;z<=A.rz1+600.1;z+=30){const gy=z<A.fenceZ1?Y:countryY(A.RX,z),hs=Math.max(1,(Y+1.1-gy)/1.0);
+    add('ApproachBar',modM(A.RX,gy,z,1,0,0,hs));addPost(A.RX,z,0.35);
+    if(Math.abs(z-(A.rz1+300))<1)for(const sx of [-1,1])for(const d of [6.5,11,15.5]){const gx=countryY(A.RX+sx*d,z),h2=Math.max(1,(Y+1.1-gx)/1.0);
+      add('ApproachBar',modM(A.RX+sx*d,gx,z,1,0,0,h2));addPost(A.RX+sx*d,z,0.35);}}
+  for(let x=A.RX-A.RW+1.5;x<=A.RX+A.RW-1.4;x+=3){add('ThreshLight',modM(x,Y+0.09,A.rz1+1.5,1,0));add('EndLight',modM(x,Y+0.09,A.rz0-1.5,1,0));}
+  for(let z=A.rz0+15;z<=A.links[3]-15;z+=15){if(A.links.some(l=>Math.abs(z-l)<A.TW+2))continue;add('InsetLight',modM(A.TX,Y+0.09,z,1,0));}
+  for(const z of A.links)for(let x=A.TX+22;x<A.RX-A.RW-2;x+=15)add('InsetLight',modM(x,Y+0.09,z,0,1));
+  add('Localizer',modM(A.RX,Y,A.rz0-65,1,0));addLine(A.RX-14.3,A.rz0-65,A.RX+14.3,A.rz0-65,0.3,Y,-0.5,2.6);SOLIDS.push({x0:A.RX-1.6,x1:A.RX+1.6,z0:A.rz0-72.2,z1:A.rz0-69.8});
+  add('GlideSlope',modM(1485,Y,-640,1,0));addPost(1485,-640,0.8);SOLIDS.push({x0:1487,x1:1490,z0:-642.7,z1:-640.3});bldAdd(1484,1486,-641,-639,Y+15.3);
+  add('Radar',modM(1215,Y+0.08,-1300,1,0));SOLIDS.push({x0:1211.5,x1:1218.5,z0:-1303.5,z1:-1296.5},{x0:1217.3,x1:1220.7,z0:-1304.5,z1:-1301.5});bldAdd(1211,1219,-1304,-1296,Y+20);
+  for(const z of A.links){const hx=A.RX-RR-7;add('HoldSign',modM(hx,Y+0.08,z-A.TW-A.TSH-3,0,1));}
+  for(const x of [A.RX-25,A.RX+25]){add('BlastFence',modM(x,Y,A.rz1+38,1,0));addLine(x-10,A.rz1+38.4,x+10,A.rz1+38.4,0.6,Y,-0.5,4.3);}
+  for(const [x,z] of [[1243,-535],[1243,-475],[1243,-415],[1243,-355],[1243,-290],[1236,-588],[1233,-631],[1241,-738],[1222,-822]]){
+    add('FloodMast',modM(x,Y+0.08,z,0,-1));addPost(x,z,0.6);bldAdd(x-1,x+1,z-2.3,z+2.3,Y+26);}
+  add('FireStation',modM(1290,Y+0.08,-1200,0,-1));SOLIDS.push({x0:1278.2,x1:1301.8,z0:-1223.3,z1:-1176.7});bldAdd(1278,1302,-1223,-1177,Y+12);
+  for(const z of [-1214.5,-1199.7])add('FireTruck',modM(1317,Y+0.08,z,-1,0));SOLIDS.push({x0:1310.4,x1:1323.6,z0:-1216.2,z1:-1198});
+  add('FollowMe',modM(1315,Y+0.08,-1187,-1,0));SOLIDS.push({x0:1312.6,x1:1317.4,z0:-1188,z1:-1186});
+  add('CargoShed',modM(1215,Y+0.08,-1062,0,-1));SOLIDS.push({x0:1197,x1:1233,z0:-1092,z1:-1032});bldAdd(1197,1233,-1092,-1032,Y+13.5);
+  for(const z of [-1074,-1062,-1050]){add('BagTug',modM(1248,Y+0.08,z,1,0));for(let k=0;k<4;k++)add('ULDDolly',modM(1254.2+k*4,Y+0.08,z,1,0));
+    SOLIDS.push({x0:1246.5,x1:1269.8,z0:z-1,z1:z+1});}
+  // (the GSE yard: tugs, belt loaders, GPUs, a catering truck, a fuel truck, buses, stairs, in rows lined up north-south)
+  const yard=[['PushTug',1296,-1090,8],['PushTug',1305,-1090,8],['BeltLoader',1314,-1090,8],['BeltLoader',1321,-1090,8],['BeltLoader',1328,-1090,8],
+    ['GPU',1296,-1076,4],['GPU',1301,-1076,4],['GPU',1306,-1076,4],['CateringTruck',1316,-1076,10],['FuelTruck',1330,-1076,10],
+    ['ApronBus',1302,-1062,14],['ApronBus',1322,-1062,14],['StairsTruck',1302,-1048,8],['Cone',1288,-1098,0],['Cone',1334,-1098,0]];
+  for(const [n,x,z,L] of yard){add(n,modM(x,Y+0.08,z,0,-1));if(L)SOLIDS.push({x0:x-1.6,x1:x+1.6,z0:z-L/2,z1:z+L/2});}
+  for(const x of [1258,1274]){add('ApronBus',modM(x,Y+0.08,-277,1,0));SOLIDS.push({x0:x-6.8,x1:x+6.8,z0:-278.5,z1:-275.5});}
+  add('Totem',modM(1312,countryY(1312,-133),-133,1,0));addPost(1312,-133,0.8);
+  add('Windsock',modM(A.RX+A.RW+20,Y,-450,1,0));addPost(A.RX+A.RW+20,-450,0.5);
+  {const h=TM('RadarHead');if(h){const G=new THREE.Group();for(const p of h.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;G.add(m);}
+    G.position.set(1215,Y+0.08+19.3,-1300);scene.add(G);AP_STATE.radar=G;}}
+  {const cv2=document.createElement('canvas');cv2.width=1024;cv2.height=256;const c=cv2.getContext('2d');
+    c.fillStyle='#1c4d93';c.fillRect(0,0,1024,256);c.fillStyle='#f2c230';c.fillRect(0,206,1024,16);
+    c.fillStyle='#ffffff';c.textAlign='center';c.textBaseline='middle';c.font='bold 82px Arial, sans-serif';c.fillText('נמל התעופה מפרץ השקיעה',512,78);
+    c.font='bold 50px Arial, sans-serif';c.fillText('SUNSET BAY AIRPORT',512,160);
+    const tx=new THREE.CanvasTexture(cv2);tx.encoding=THREE.sRGBEncoding;tx.anisotropy=MAX_ANISO;
+    const gy=countryY(1318,-100),fm=new THREE.MeshStandardMaterial({map:tx,roughness:0.5});
+    const base=new THREE.Mesh(new THREE.BoxGeometry(12.6,4.2,0.8),new THREE.MeshStandardMaterial({color:0xd6d2c8,roughness:0.85}));base.position.set(1318,gy+1.8,-100);
+    base.castShadow=base.receiveShadow=true;scene.add(base);
+    for(const sd of [1,-1]){const f=new THREE.Mesh(new THREE.PlaneGeometry(12,3),fm);f.position.set(1318,gy+2.3,-100+sd*0.41);f.rotation.y=sd>0?0:Math.PI;scene.add(f);}
+    SOLIDS.push({x0:1311.7,x1:1324.3,z0:-100.4,z1:-99.6});}
   const VIS={Terminal:3200,Tower:4200,Hangar:2600,FuelFarm:1800,GateHouse:600,EdgeLight:520,TaxiLight:380,Papi:900,Windsock:800,TaxiSign:320,
-    BagTug:420,BagCart:380,FuelTruck:600,StairsTruck:600};
+    BagTug:420,BagCart:380,FuelTruck:600,StairsTruck:600,
+    PushTug:500,BeltLoader:500,CateringTruck:600,GPU:400,ULDDolly:420,FollowMe:500,FireTruck:800,FloodMast:2200,ApproachBar:1600,Localizer:900,
+    GlideSlope:1500,Radar:2500,HoldSign:400,BlastFence:900,ApronBus:700,Cone:200,ThreshLight:700,EndLight:700,InsetLight:350,Totem:500,
+    FireStation:2600,CargoShed:2800};
   for(const n in I){const t=TM(n);if(!t){console.warn('airport: no model',n);continue;}if(VIS[n]>=1800)I[n].sc=1.2;
-    instancedM(t,I[n],!/Light|Papi|TaxiSign/.test(n),VIS[n]||600);}
+    instancedM(t,I[n],!/Light|Papi|Sign|ApproachBar|Cone/.test(n),VIS[n]||600);}
   AP_STATE.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
   // the fence: the railway's pieces, every 10 m round the airside (west side, north, east, south with the gate)
   const FG=RAILG&&RAILG.scene.getObjectByName('LineFence')?tpl(RAILG.scene,'LineFence',false):null;
@@ -5221,6 +5311,7 @@ function apInit(){
       const im=new THREE.InstancedMesh(q.geo,mt,cnt[n]);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);ims.push(im);}
     APF.IM[n]=ims;}
   AP_STATE.fleet=APF;
+  try{gseInit();}catch(e){console.warn('gse',e);GSE.on=false;}
 }
 function apSet(p,st){p.st=st;p.stT=0;}
 // one step of the planes (no drawing): the soak test runs this alone
@@ -5294,6 +5385,92 @@ function apHits(){const Y=APF.Y;
     for(const c of ALLCARS){if(c.hidden||Math.abs(c.x-p.x)>45||Math.abs(c.z-p.z)>45)continue;const H=hit(c.x,c.z,1.0);if(!H)continue;
       c.x+=H.nx*H.push;c.z+=H.nz*H.push;if(p.v>2){c.vx=(c.vx||0)*0.3+H.nx*(2+p.v*0.35);c.vz=(c.vz||0)*0.3+H.nz*(2+p.v*0.35);c.v*=0.3;if(c===player.car)smack(1);}}}
 }
+// ---- (v36) the turnaround: each stand's ground vehicles (airport_gse.glb, airport.glb) drive in to their places by
+// the parked plane once it has stopped, and out again before its pushback: from the side (at their own distance
+// along the plane, clear ahead of the swept wing's leading edge or behind its trailing edge) or from behind the tail
+// (under the tailplane, along the fuselage). The pushback tug waits at the stand's head, comes onto the nose gear,
+// pushes the plane back and drives home. Places in the stand's frame: a along the nose (from the plane's origin),
+// l to its left (+) or right (-); (oa, ol) the vehicle's own x; d: a point on its +x end (the belt's top, the
+// platform) d metres from its middle; how: 's' from the side, 'b' from behind, 'c' a cone (set down once all are in)
+const GSE={st:[],IM:null,box:{},on:false};
+function gseSpec(type){const T=APT[type],s=(T.nose+T.tail)/38.6,R=T.R,sp=T.span,N=T.nose,L=[];
+  const v=(n,a,l,oa,ol,d,how)=>L.push({n,a:a-oa*(d||0),l:l-ol*(d||0),oa,ol,how:how||'s'});
+  const train=(car,l,a0,k)=>{v('BagTug',a0,l,-1,0);for(let i=0;i<k;i++)v(car,a0-0.15-(car==='ULDDolly'?4.3:4.0)*(i+1),l,-1,0);};
+  const cones=()=>{for(const sd of [-1,1]){v('Cone',-4*s,sd*(sp/2+1),1,0,0,'c');v('Cone',N-8.5*s,sd*0.165*sp,1,0,0,'c');}v('Cone',-T.tail-1.5,0,1,0,0,'c');};
+  if(type==='Jet'||type==='Widebody'){
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,3.8,'b');
+    v('CateringTruck',-12.5*s,-(R+0.35),0,1,5.45,'b');v('FuelTruck',4.8*s,-0.4*sp,-1,0);
+    train(type==='Jet'?'BagCart':'ULDDolly',-0.32*sp,N+1,type==='Jet'?2:3);cones();}
+  else if(type==='Freighter'){
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('BeltLoader',-6*s,-(R+0.3),0.5,0.866,3.8,'b');
+    v('FuelTruck',4.8*s,-0.4*sp,-1,0);train('ULDDolly',0.32*sp,N+1,3);cones();}
+  else if(type==='RegionalJet'){
+    v('GPU',N+2.5,-(R+2),1,0);v('BeltLoader',N-8*s,-(R+0.3),-0.5,0.866,3.8);v('FuelTruck',4.8*s,-0.4*sp,-1,0);
+    v('StairsTruck',N-3.5,R+0.4,0,-1,4.9);train('BagCart',-0.45*sp,N+1,2);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
+  else if(type==='BizJet'){v('GPU',N+2.5,-(R+2),1,0);v('FuelTruck',5,-0.45*sp,-1,0);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
+  else if(type==='Turboprop'){
+    v('GPU',N+2.5,-(R+2),1,0);v('FuelTruck',0,-9,-1,0);v('BeltLoader',N-4.4,R+0.3,-0.5,-0.866,3.8);
+    train('BagCart',0.45*sp,N+1,2);v('Cone',-T.tail-1.5,0,1,0,0,'c');}
+  return L;}
+function gseInit(){
+  if(!AIRPORTGG||!AIRPORTG)return;const cnt={PushTug:0};
+  GSE.st=APF.stands.map(st=>{const T=APT[st.type],N=T.nose,vs=gseSpec(st.type).map(q=>{
+      const sx=q.how==='b'?-(T.tail+10):q.a,sl=q.how==='s'?Math.sign(q.l||-1)*(T.span/2+6):q.l;
+      cnt[q.n]=(cnt[q.n]||0)+1;return {...q,sa:sx,sl,k:0,out:false};});
+    cnt.PushTug++;
+    const rest={x:st.x-(N+8),z:st.z,ux:1,uz:0};
+    return {st,vs,tug:{s:'rest',x:rest.x,z:rest.z,ux:1,uz:0,k:0,rest,conn:{x:st.x-(N-1.5),z:st.z,ux:1,uz:0},p:null,from:null,L:1}};});
+  GSE.IM={};
+  for(const n in cnt){const G=[AIRPORTGG,AIRPORTG].find(G=>G.scene.getObjectByName(n));if(!G){console.warn('gse: no model',n);continue;}
+    const t=tpl(G.scene,n,false),ims=[],bb=new THREE.Box3();
+    for(const q of t.parts){q.geo.computeBoundingBox();bb.union(q.geo.boundingBox);
+      const im=new THREE.InstancedMesh(q.geo,cityMat(q.name,q.mat),cnt[n]);im.count=0;im.castShadow=n!=='Cone';im.receiveShadow=true;im.frustumCulled=false;scene.add(im);ims.push(im);}
+    GSE.IM[n]=ims;GSE.box[n]={x0:bb.min.x,x1:bb.max.x,z0:bb.min.z,z1:bb.max.z};}
+  // (the planes parked at the start: their vehicles already in)
+  for(const S of GSE.st){const p=S.st.by;if(p&&p.st==='turn'&&p.t>16)for(const q of S.vs)q.k=1;}
+  GSE.on=true;}
+const _gm=new THREE.Matrix4();
+const gsS=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+function gseAng(ax,az,bx,bz,w){let a=Math.atan2(az,ax),b=Math.atan2(bz,bx),d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;const c=a+d*w;return [Math.cos(c),Math.sin(c)];}
+// one step: where each vehicle is; draw lists (n, x, z, ux, uz) into GSE.now
+function gseStep(dt){if(!GSE.on)return;const now=[];
+  for(const S of GSE.st){const st=S.st,p=st.by,serve=!!p&&p.st==='turn'&&p.t>16&&p.stT>4;
+    let all=true;
+    for(const q of S.vs){if(q.how==='c')continue;const tgt=serve?1:0;if(q.k!==tgt){q.out=tgt<q.k;q.k=tgt>q.k?Math.min(1,q.k+dt/9):Math.max(0,q.k-dt/9);}if(q.k<1)all=false;}
+    for(const q of S.vs){
+      if(q.how==='c'){if(serve&&all)now.push([q.n,st.x-q.a,st.z+q.l,1,0]);continue;}
+      if(q.k<=0)continue;const e=gsS(q.k);
+      const x0=st.x-q.sa,z0=st.z+q.sl,x1=st.x-q.a,z1=st.z+q.l,L=Math.hypot(x1-x0,z1-z0)||1;
+      let dx=(x1-x0)/L,dz=(z1-z0)/L;if(q.out){dx=-dx;dz=-dz;}
+      const [ux,uz]=gseAng(-dx,-dz,-q.oa,q.ol,gsS((e-0.75)/0.25));
+      now.push([q.n,x0+(x1-x0)*e,z0+(z1-z0)*e,ux,uz]);}
+    // the pushback tug
+    const g=S.tug;
+    if(g.s==='rest'){g.x=g.rest.x;g.z=g.rest.z;g.ux=1;g.uz=0;if(p&&p.st==='turn'&&p.t<18){g.s='in';g.k=0;g.p=p;}}
+    else if(g.s==='in'){g.k=Math.min(1,g.k+dt/7);const e=gsS(g.k);g.x=g.rest.x+(g.conn.x-g.rest.x)*e;g.z=g.rest.z+(g.conn.z-g.rest.z)*e;if(g.k>=1)g.s='att';}
+    else if(g.s==='att'){const q=g.p;
+      if(q&&(q.st==='turn'||q.st==='push')){const fx=Math.sin(q.yaw),fz=Math.cos(q.yaw),N=q.T.nose-1.5;g.x=q.x+fx*N;g.z=q.z+fz*N;g.ux=-fx;g.uz=-fz;}
+      else{g.s='ret';g.k=0;g.from={x:g.x,z:g.z,ux:g.ux,uz:g.uz};g.L=Math.max(1,Math.hypot(g.rest.x-g.x,g.rest.z-g.z));g.p=null;}}
+    else if(g.s==='ret'){g.k=Math.min(1,g.k+dt*3.5/g.L);const e=gsS(g.k),f=g.from;
+      g.x=f.x+(g.rest.x-f.x)*e;g.z=f.z+(g.rest.z-f.z)*e;
+      const dx=(g.rest.x-f.x)/g.L,dz=(g.rest.z-f.z)/g.L;
+      let [ux,uz]=gseAng(f.ux,f.uz,-dx,-dz,gsS(e/0.2));[ux,uz]=gseAng(ux,uz,1,0,gsS((e-0.8)/0.2));g.ux=ux;g.uz=uz;
+      if(g.k>=1)g.s='rest';}
+    now.push(['PushTug',g.x,g.z,g.ux,g.uz]);}
+  GSE.now=now;}
+function gseDraw(){if(!GSE.on)return;const IM=GSE.IM,Y=AP.Y+0.08;for(const n in IM)for(const im of IM[n])im.count=0;
+  const far=Math.hypot(camera.position.x-1290,camera.position.z-560)>2200;
+  if(!far)for(const [n,x,z,ux,uz] of GSE.now){_gm.set(ux,0,-uz,x, 0,1,0,Y, uz,0,ux,z, 0,0,0,1);for(const im of IM[n]||[]){im.setMatrixAt(im.count,_gm);im.count++;}}
+  for(const n in IM)for(const im of IM[n]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;}}
+// (the player and the player's car kept out of them: a circle out of each one's box)
+function gseHits(){if(!GSE.on||!GSE.now)return;const who=player.car&&!player.car.hidden?player.car:(!RIDE&&!FLY?player:null);if(!who)return;
+  const r=who===player?0.35:1.2;if(Math.abs(who.x-1290)>160||who.z<-1000||who.z>-200||Math.abs((who.y||AP.Y)-AP.Y)>4)return;
+  for(const [n,x,z,ux,uz] of GSE.now){if(n==='Cone')continue;const B=GSE.box[n];if(!B)continue;const ax=who.x-x,az=who.z-z;if(ax*ax+az*az>200)continue;
+    const lx=ax*ux+az*uz,lz=-ax*uz+az*ux;                   // (in its own frame: x along (ux, uz), z along (-uz, ux))
+    const cx=Math.max(B.x0,Math.min(B.x1,lx)),cz=Math.max(B.z0,Math.min(B.z1,lz)),ex=lx-cx,ez=lz-cz,d=Math.hypot(ex,ez);
+    if(d>=r)continue;let nx,nz,push;
+    if(d>1e-4){nx=ex/d;nz=ez/d;push=r-d;}else{const o=[[lx-B.x0,-1,0],[B.x1-lx,1,0],[lz-B.z0,0,-1],[B.z1-lz,0,1]].sort((a,b)=>a[0]-b[0])[0];nx=o[1];nz=o[2];push=o[0]+r;}
+    who.x+=(nx*ux-nz*uz)*push;who.z+=(nx*uz+nz*ux)*push;}}
 const _amx=new THREE.Matrix4(),_aqx=new THREE.Quaternion(),_aex=new THREE.Euler(0,0,0,'YXZ'),_avx=new THREE.Vector3(),_asx=new THREE.Vector3(1,1,1),_apm=new THREE.Matrix4(),_apr=new THREE.Matrix4();
 function drawPlanes(dt){
   const IM=APF.IM;for(const k in IM)for(const im of IM[k])im.count=0;
@@ -5309,7 +5486,7 @@ function drawPlanes(dt){
   for(const k in IM)for(const im of IM[k]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;}
   if(eng&&eng.pl){let g=near<2500?0.16*Math.pow(1-near/2500,2):0;if(FLY&&FLY.crashT<=0)g=Math.max(g,0.03+0.1*FLY.thr);eng.pl.g.gain.setTargetAtTime(g,AC.currentTime,0.3);}
 }
-function updatePlanes(dt){if(!APF.IM)return;apStep(dt);apHits();drawPlanes(dt);}
+function updatePlanes(dt){if(AP_STATE.radar)AP_STATE.radar.rotation.y-=dt*1.3;if(!APF.IM)return;apStep(dt);gseStep(dt);apHits();gseHits();drawPlanes(dt);gseDraw();}
 // ---- the light plane, flown by the player (F by it). Arcade but grounded: thrust (less with speed), lift from the
 // angle of attack (stalling past 16 degrees), drag, a side force; the controls' rates grow with speed; the nose
 // weathervanes into the airflow and the wings level when the stick is let go. On the ground: rolling, brakes,
@@ -9015,7 +9192,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
