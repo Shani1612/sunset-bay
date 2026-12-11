@@ -639,7 +639,7 @@ const AP=(()=>{const S=RAIL.ST[1],Y=S.y+RAIL_PFH-0.02;
     ...A.links.map(z=>[A.TX+T-0.5,z-T,A.RX-R+0.5,z+T,'twy']),
     [1238,-820,A.TX-T+0.5,-265,'apron'],
     [1184,-1000,1238.5,-556,'pad'],
-    [1160,-420,1190.5,-300,'walk'],
+    [1159,-400,1190.5,-300,'walk'],
     [1185,-246,1340,-128,'park'],
     [1294,-128.5,1306,-40,'road']];
   return A;})();
@@ -1149,6 +1149,9 @@ gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 let ROADSIDEG=null,ROADSIDEBG=null;
 gltfL.load('assets/roadside.glb',g=>{ROADSIDEG=g;},undefined,e=>{console.warn('roadside',e);ROADSIDEG=false;});
+let AIRPORTG=null,AIRPORTBG=null;
+gltfL.load('assets/airport.glb',g=>{AIRPORTG=g;},undefined,e=>{console.warn('airport',e);AIRPORTG=false;});
+gltfL.load('assets/airport_big.glb',g=>{AIRPORTBG=g;},undefined,e=>{console.warn('airport_big',e);AIRPORTBG=false;});
 gltfL.load('assets/roadside_big.glb',g=>{ROADSIDEBG=g;},undefined,e=>{console.warn('roadside big',e);ROADSIDEBG=false;});
 gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridge',e);BRIDGEG=false;});
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
@@ -1192,7 +1195,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -4776,7 +4779,7 @@ function railModels(){
     const mid=(S.s0+S.s1)/2,cn=Math.floor((S.s1-S.s0)/20)-2,c0=mid-(cn/2-0.5)*20;for(let j=0;j<cn;j++)onT('Canopy',c0+j*20,0,0);
     // (the open ends: lamps along the edge; the back railing all along, broken for the airport stop's building)
     for(let s=S.s0+4;s<S.s1-2;s+=9)if(s<c0-12||s>c0+(cn-0.5)*20+2)onT('PlatLamp',s,8.6,0,RAIL_PFH);
-    for(let s=S.s0+10;s<S.s1;s+=20)if(k===0||Math.abs(s-mid)>18){onT('PlatFence',s,9.85,0,RAIL_PFH);const a=alPt(RAIL,s-10,9.85),b=alPt(RAIL,s+10,9.85);addLine(a.x,a.z,b.x,b.z,0.08,S.y+RAIL_PFH,-0.5,1.3);}
+    for(let s=S.s0+10;s<S.s1;s+=20)if(k===0||(Math.abs(s-mid)>18&&!(alPt(RAIL,s,9.85).z>-402&&alPt(RAIL,s,9.85).z<-298))){onT('PlatFence',s,9.85,0,RAIL_PFH);const a=alPt(RAIL,s-10,9.85),b=alPt(RAIL,s+10,9.85);addLine(a.x,a.z,b.x,b.z,0.08,S.y+RAIL_PFH,-0.5,1.3);}
     if(k===0){const P=alAt(RAIL,0),hx=P.x-P.tx*16,hz=P.z-P.tz*16,hy=S.y+RAIL_PFH,a=Math.atan2(P.tx,P.tz)+Math.PI;
       put('HeadHouse',hx,hy,hz,a);
       SOLIDS.push({x0:hx-14.5,x1:hx+14.5,z0:hz-26.5,z1:hz+26.5,bld:true});
@@ -5066,6 +5069,37 @@ function buildAirport(){
   A.stands.forEach((z,i)=>{yl(1325,z,1250,z);yl(1251,z-2,1251,z+2);mq(1259,z,-1,0,6,6,R(64+i*64,2,64,64));});
   M.u.length&&(AP_STATE.marks=M.p.length/12);
   meshOf(M,new THREE.MeshStandardMaterial({map:MT,roughness:0.7,transparent:true,alphaTest:0.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),false);
+  // the buildings and things (airport.glb, airport_big.glb): the terminal (its front on the apron, its back to the
+  // station), the tower, two hangars, the fuel farm, the gate's booth; the runway's and taxiway's lights, the PAPIs, a
+  // windsock, the taxiway signs; the ground vehicles parked by the stands and the hangars
+  const TM=n=>{const G=[AIRPORTG,AIRPORTBG].find(G=>G&&G.scene.getObjectByName(n));return G?tpl(G.scene,n,false):null;};
+  const I={},add=(n,m)=>(I[n]||(I[n]=[])).push({m});
+  add('Terminal',modM(1214,Y,-405,0,-1));SOLIDS.push({x0:1191,x1:1237,z0:-545,z1:-265});
+  for(const z of A.stands){addLine(1242.5,z-6,1252.5,z+2.2,1.6,Y,2.7,5.8);SOLIDS.push({x0:1237,x1:1241,z0:z-10,z1:z-2});addPost(1251,z+1.2,0.4);}   // (the jet bridges: over the cars; the pier stubs, the legs)
+  add('Tower',modM(1215,Y,-590,0,-1));SOLIDS.push({x0:1210,x1:1220,z0:-597,z1:-583});
+  for(const zc of [-690,-750]){add('Hangar',modM(1214,Y,zc,0,-1));
+    addLine(1194,zc-25,1234,zc-25,0.3,Y,-0.5,13);addLine(1194,zc+25,1234,zc+25,0.3,Y,-0.5,13);addLine(1194,zc-25,1194,zc+25,0.3,Y,-0.5,13);
+    addLine(1234,zc-25,1234,zc-6.5,0.4,Y,-0.5,12);addLine(1234,zc+6.5,1234,zc+25,0.4,Y,-0.5,12);}
+  add('FuelFarm',modM(1212,Y,-900,0,-1));for(const zc of [-914,-900,-886])addPost(1208,zc,6.0);
+  addLine(1192,-924,1192,-876,0.3,Y,-0.5,1.45);addLine(1232,-924,1232,-876,0.3,Y,-0.5,1.45);addLine(1192,-924,1232,-924,0.3,Y,-0.5,1.45);addLine(1192,-876,1232,-876,0.3,Y,-0.5,1.45);
+  add('GateHouse',modM(1289,Y,-247,1,0));SOLIDS.push({x0:1287.5,x1:1290.5,z0:-248.2,z1:-245.8});
+  // (lights: the runway's edges every 60 m; the taxiway's edges every 30 m, clear of the links and the apron)
+  for(let z=A.rz0;z<=A.rz1+0.1;z+=60)for(const sx of [-1,1])add('EdgeLight',modM(A.RX+sx*(A.RW+1.2),Y+0.08,z,1,0));
+  for(let z=A.rz0+20;z<=A.links[3]-20;z+=30){if(A.links.some(l=>Math.abs(z-l)<A.TW+A.TSH+4))continue;
+    for(const sx of [-1,1]){if(sx<0&&z>-830)continue;add('TaxiLight',modM(A.TX+sx*(A.TW+1.0),Y+0.08,z,1,0));}}
+  add('Papi',modM(A.RX+A.RW+15,Y+0.08,A.rz1-300,1,0));add('Papi',modM(A.RX+A.RW+15,Y+0.08,A.rz0+300,-1,0));
+  add('Windsock',modM(A.RX+A.RW+20,Y,-1300,1,0));addPost(A.RX+A.RW+20,-1300,0.5);
+  for(const z of A.links.slice(0,3)){add('TaxiSign',modM(A.TX-A.TW-A.TSH-3,Y+0.08,z+A.TW+A.TSH+4,1,0));}
+  // (the ground vehicles: a tug and two carts by each stand; fuel and stairs trucks by the hangars)
+  A.stands.forEach((z,i)=>{const zc=z-24;add('BagTug',modM(1262,Y+0.08,zc,1,0));add('BagCart',modM(1267.5,Y+0.08,zc,1,0));add('BagCart',modM(1271.5,Y+0.08,zc,1,0));
+    SOLIDS.push({x0:1260.4,x1:1273.5,z0:zc-0.9,z1:zc+0.9});});
+  add('FuelTruck',modM(1262,Y+0.08,-628,1,0));SOLIDS.push({x0:1256.8,x1:1267.2,z0:-629.3,z1:-626.7});
+  add('StairsTruck',modM(1262,Y+0.08,-640,1,0));SOLIDS.push({x0:1257.6,x1:1266.6,z0:-641.2,z1:-638.8});
+  const VIS={Terminal:3200,Tower:4200,Hangar:2600,FuelFarm:1800,GateHouse:600,EdgeLight:520,TaxiLight:380,Papi:900,Windsock:800,TaxiSign:320,
+    BagTug:420,BagCart:380,FuelTruck:600,StairsTruck:600};
+  for(const n in I){const t=TM(n);if(!t){console.warn('airport: no model',n);continue;}if(VIS[n]>=1800)I[n].sc=1.2;
+    instancedM(t,I[n],!/Light|Papi|TaxiSign/.test(n),VIS[n]||600);}
+  AP_STATE.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
   // the fence: the railway's pieces, every 10 m round the airside (west side, north, east, south with the gate)
   const FG=RAILG&&RAILG.scene.getObjectByName('LineFence')?tpl(RAILG.scene,'LineFence',false):null;
   if(FG){const L=[];const run=(ax,az,bx,bz,skip)=>{const n=Math.round(Math.hypot(bx-ax,bz-az)/10);

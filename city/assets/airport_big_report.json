@@ -1,0 +1,34 @@
+{
+ "Terminal": {
+  "triangles": 3264,
+  "size": [
+   286.3,
+   73.95,
+   16.4
+  ]
+ },
+ "Tower": {
+  "triangles": 488,
+  "size": [
+   16.0,
+   12.8,
+   49.2
+  ]
+ },
+ "Hangar": {
+  "triangles": 580,
+  "size": [
+   52.0,
+   42.0,
+   16.8
+  ]
+ },
+ "FuelFarm": {
+  "triangles": 1744,
+  "size": [
+   48.0,
+   40.0,
+   11.55
+  ]
+ }
+}

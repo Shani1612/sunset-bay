@@ -1,0 +1,82 @@
+{
+ "EdgeLight": {
+  "triangles": 128,
+  "size": [
+   0.171,
+   0.18,
+   0.51
+  ]
+ },
+ "TaxiLight": {
+  "triangles": 128,
+  "size": [
+   0.171,
+   0.18,
+   0.51
+  ]
+ },
+ "Papi": {
+  "triangles": 944,
+  "size": [
+   10.3,
+   0.97,
+   1.15
+  ]
+ },
+ "Windsock": {
+  "triangles": 368,
+  "size": [
+   4.4,
+   1.0,
+   6.3
+  ]
+ },
+ "TaxiSign": {
+  "triangles": 160,
+  "size": [
+   2.4,
+   0.31,
+   1.25
+  ]
+ },
+ "GateHouse": {
+  "triangles": 276,
+  "size": [
+   9.75,
+   3.0,
+   3.0
+  ]
+ },
+ "BagTug": {
+  "triangles": 400,
+  "size": [
+   3.05,
+   1.64,
+   2.16
+  ]
+ },
+ "BagCart": {
+  "triangles": 736,
+  "size": [
+   3.95,
+   1.6,
+   2.13
+  ]
+ },
+ "FuelTruck": {
+  "triangles": 664,
+  "size": [
+   10.284,
+   2.525,
+   3.38
+  ]
+ },
+ "StairsTruck": {
+  "triangles": 836,
+  "size": [
+   8.846,
+   2.3,
+   4.28
+  ]
+ }
+}
