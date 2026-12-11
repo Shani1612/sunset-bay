@@ -18,8 +18,8 @@ Each is modelled along x, its front toward -y (the game's +z), standing on z = 0
   StairsTruck  a passenger stairs truck, 8 m: a small cab toward -x, the stairs rising toward +x to 3.2 m
   ---- airport_big.glb
   Terminal     the terminal, 280 x 46 m: a glass front toward -y (the apron), a wave roof, a landside entrance
-               canopy toward +y (the station), four gates (at x = 100, 40, -20, -80) with a jet bridge each, its
-               cab end at (x - 2.2, -40.5), its floor 3.0 m up
+               canopy toward +y (the station), four gates (at x = 100, 40, -20, -80) with a jet bridge each from a rotunda
+               at (x - 9, -28.5) to its cab at (x - 3.25, -42.4), its floor 3.0 m up (a jet's door, its nose at y -37)
   Tower        the control tower, 44 m: a tapered shaft, a glazed cab, a base building
   Hangar       a hangar, 50 x 40 m: an arched roof, sliding doors toward -y (half open: a dark inside)
   FuelFarm     the fuel farm, 48 x 40 m: three tanks in a bund wall, pipes, a pump house, a loading bay
@@ -211,20 +211,22 @@ def terminal():
     b.box((60.0, 0.3, 2.4), 'paint_blue', at=(0, W / 2 + 0.2, 7.0))
     # four gates: a pier stub on the front, a rotunda, the bridge to the cab
     for xs in (100.0, 40.0, -20.0, -80.0):
-        b.box((8.0, 4.0, 6.0), 'clad_silver', at=(xs + 6, -W / 2 - 2.0, 0.4))
-        b.cyl(1.6, 1.6, 3.0, 'bridge_grey', at=(xs + 6, -W / 2 - 5.5, 0.4), segs=16)    # the rotunda's column
-        b.cyl(2.2, 2.2, 3.4, 'clad_silver', at=(xs + 6, -W / 2 - 5.5, 2.6), segs=20)
-        p0, p1 = Vector((xs + 6, -W / 2 - 5.5)), Vector((xs - 2.2, -38.5))
+        xr, xc = xs - 9.0, xs - 3.25                                                  # (the rotunda; the cab, by the door)
+        b.box((8.0, 4.0, 6.0), 'clad_silver', at=(xr, -W / 2 - 2.0, 0.4))
+        b.cyl(1.6, 1.6, 3.0, 'bridge_grey', at=(xr, -W / 2 - 5.5, 0.4), segs=16)      # the rotunda's column
+        b.cyl(2.2, 2.2, 3.4, 'clad_silver', at=(xr, -W / 2 - 5.5, 2.6), segs=20)
+        p0, p1 = Vector((xr, -W / 2 - 5.5)), Vector((xc, -40.7))
         d = p1 - p0; Ln = d.length; ang = math.degrees(math.atan2(d.y, d.x))
         mid = (p0 + p1) / 2
         b.box((Ln, 2.8, 2.9), 'bridge_grey', at=(mid.x, mid.y, 2.75), rot=RZ(ang))
         for k in range(1, 4):
             q = p0 + d * (k / 4.0)
             b.box((0.12, 3.0, 0.15), 'clad_silver', at=(q.x, q.y, 5.6), rot=RZ(ang))
-        b.box((2.6, 3.4, 3.2), 'clad_silver', at=(xs - 2.2, -39.2, 2.6))               # the cab
-        b.box((2.4, 0.3, 0.3), 'rubber', at=(xs - 2.2, -40.8, 3.0))
-        b.cyl(0.25, 0.25, 2.75, 'steel', at=(p1.x + 1.5 * d.x / Ln * -1, p1.y - 1.5 * d.y / Ln, 0.0), segs=8)   # its leg
-        b.box((1.6, 0.6, 0.6), 'paint_black', at=(p1.x - 1.5 * d.x / Ln, p1.y - 1.5 * d.y / Ln, 0.0))
+        b.box((2.6, 3.4, 3.2), 'clad_silver', at=(xc, -42.4, 2.6))                     # the cab
+        b.box((0.3, 2.4, 0.3), 'rubber', at=(xc + 1.32, -42.4, 3.0))                   # (its bumper, toward the plane)
+        q = p1 - d * (1.5 / Ln)
+        b.cyl(0.25, 0.25, 2.75, 'steel', at=(q.x, q.y, 0.0), segs=8)                   # its leg, wheels
+        b.box((1.6, 0.6, 0.6), 'paint_black', at=(q.x, q.y, 0.0))
     # rooftop plant
     for x in (-110, -45, 15, 75, 120):
         b.box((8.0, 5.0, 2.0), 'galv', at=(x, 10.0, H + 2.4), bevel=0.05)

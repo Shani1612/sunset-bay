@@ -1,0 +1,42 @@
+{
+ "Jet": {
+  "triangles": 3064,
+  "size": [
+   35.4,
+   38.6,
+   10.75
+  ]
+ },
+ "Turboprop": {
+  "triangles": 1998,
+  "size": [
+   27.001,
+   27.5,
+   7.9
+  ]
+ },
+ "TurboProp": {
+  "triangles": 96,
+  "size": [
+   3.747,
+   0.78,
+   3.747
+  ]
+ },
+ "LightPlane": {
+  "triangles": 1310,
+  "size": [
+   11.02,
+   8.35,
+   2.994
+  ]
+ },
+ "LightProp": {
+  "triangles": 74,
+  "size": [
+   0.331,
+   0.37,
+   1.9
+  ]
+ }
+}
