@@ -11,8 +11,7 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 - Commit and push after each working step.
 
 ## Next stage
-S4 (v32): the airport and a flyable light plane. The plan is in the plan file, if one is attached, or in the README's
-"Plan" notes. First re-pick the airport's site: the north interchange (z ≈ −2438) and the diner (x 968–1062,
+S4 (v32): the airport and a flyable light plane. The plan is in `PLAN.md`. First re-pick the airport's site: the north interchange (z ≈ −2438) and the diner (x 968–1062,
 z −2424..−2360) now sit inside the originally planned area (x 900–1500, z −3150..−700).
 After S4: E4 (a country town, moving life), then E5 (materials, bug sweep).
 
