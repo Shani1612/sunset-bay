@@ -5397,6 +5397,7 @@ function apInit(){
     APF.IM[n]=ims;}
   AP_STATE.fleet=APF;
   try{gseInit();}catch(e){console.warn('gse',e);GSE.on=false;}
+  try{apxInit();}catch(e){console.warn('apx',e);APX.on=false;}
 }
 function apSet(p,st){p.st=st;p.stT=0;}
 // one step of the planes (no drawing): the soak test runs this alone
@@ -5502,7 +5503,10 @@ const GSE={st:[],IM:null,box:{},on:false};
 const GSEX={},_gwm=new THREE.Matrix4();
 function gseX(n){if(GSEX[n])return GSEX[n];const G=[AIRPORTGG,AIRPORTG].find(G=>G&&G.scene.getObjectByName(n)),u=G?G.scene.getObjectByName(n).userData:{};
   let wh=[];try{wh=JSON.parse(u.wheels||'[]').map(([x,y,r])=>({x,y:r,z:-y,r,s:r/0.5}));}catch(e){console.warn('gse: wheels of',n,e);}
-  return GSEX[n]={wh,reach:u.reach||0,liftZ:u.lift_z||0};}
+  // (v39: its beacons' lenses [x, y, z, red] and the belt loader's belt line (its cleats' feet), blender's axes)
+  let bc=[],belt=null;try{bc=JSON.parse(u.beacons||'[]').map(([x,y,z,r])=>({x,y:z,z:-y,red:r}));
+    if(u.belt){const b=JSON.parse(u.belt);belt={a:[b[0],b[2],-b[1]],b:[b[3],b[5],-b[4]]};}}catch(e){console.warn('gse: extras of',n,e);}
+  return GSEX[n]={wh,reach:u.reach||0,liftZ:u.lift_z||0,bc,belt};}
 // a wheel's matrix: its vehicle at (x, Y, z), the vehicle's x along (ux, uz); the wheel turned by the distance
 // the vehicle has rolled along its x (about the axle, the game's z: rolling toward +x turns it by -roll / r)
 function gseWheelM(m,x,Y,z,ux,uz,w,roll){const a=-roll/w.r,c=Math.cos(a)*w.s,sn=Math.sin(a)*w.s,s=w.s;
@@ -5558,10 +5562,10 @@ const gsS=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
 function gseRoll(o,x,z,ux,uz){if(o.px!==undefined){const d=(x-o.px)*ux+(z-o.pz)*uz;if(Math.abs(d)<5)o.rl=(o.rl||0)+d;}o.px=x;o.pz=z;}
 function gseAng(ax,az,bx,bz,w){let a=Math.atan2(az,ax),b=Math.atan2(bz,bx),d=b-a;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;const c=a+d*w;return [Math.cos(c),Math.sin(c)];}
 // one step: where each vehicle is; draw lists (n, x, z, ux, uz) into GSE.now
-function gseStep(dt){if(!GSE.on)return;const now=[];
+function gseStep(dt){if(!GSE.on)return;const now=[];GSE.t=(GSE.t||0)+dt;
   for(const S of GSE.st){const st=S.st,p=st.by,serve=!!p&&p.st==='turn'&&p.t>16&&p.stT>4;
     let all=true;
-    for(const q of S.vs){if(q.how==='c')continue;const tgt=serve?1:0;
+    for(const q of S.vs){if(q.how==='c')continue;const tgt=serve?1:0;q.pl=serve?p:null;
       if(q.lh!==undefined){const up=serve&&q.k>=1;q.lift=Math.max(0,Math.min(q.lh,(q.lift||0)+(up?0.3:-0.5)*dt));}
       if(q.k!==tgt&&!(tgt<q.k&&q.lift>0)){q.out=tgt<q.k;q.k=tgt>q.k?Math.min(1,q.k+dt/9):Math.max(0,q.k-dt/9);}if(q.k<1)all=false;}
     for(const q of S.vs){
@@ -5602,6 +5606,87 @@ function gseHits(){if(!GSE.on||!GSE.now)return;const who=player.car&&!player.car
     if(d>=r)continue;let nx,nz,push;
     if(d>1e-4){nx=ex/d;nz=ez/d;push=r-d;}else{const o=[[lx-B.x0,-1,0],[B.x1-lx,1,0],[lz-B.z0,0,-1],[B.z1-lz,0,1]].sort((a,b)=>a[0]-b[0])[0];nx=o[1];nz=o[2];push=o[0]+r;}
     who.x+=(nx*ux-nz*uz)*push;who.z+=(nx*uz+nz*ux)*push;}}
+// ---- (v39) the stands' life: the vehicles' beacons turning (amber; the fire truck's red), the belt loaders' cleats
+// running up while they load, the fuel truck's hose up to the wing and the power unit's cable to the nose, the jet
+// bridges swinging out to the door once a jet has stopped (and back before its pushback), a marshaller waving each
+// arrival in and crossing the wands as it stops
+const APX={on:false,br:[]};const _xm=new THREE.Matrix4(),_xn=new THREE.Matrix4(),_xq=new THREE.Quaternion(),_xv=new THREE.Vector3(),_xw=new THREE.Vector3(),_xs=new THREE.Vector3(),_xc=new THREE.Color(),_xup=new THREE.Vector3(0,1,0);
+function apxIM(geo,mat,n){const im=new THREE.InstancedMesh(geo,mat,Math.max(1,n));im.count=0;im.frustumCulled=false;scene.add(im);return im;}
+function apxModel(n,k){const G=[AIRPORTG,AIRPORTBG,AIRPORTGG].find(G=>G&&G.scene.getObjectByName(n));if(!G){console.warn('apx: no model',n);return [];}
+  return tpl(G.scene,n,false).parts.map(q=>{const im=apxIM(q.geo,cityMat(q.name,q.mat),k);im.castShadow=true;im.receiveShadow=true;return im;});}
+function apxInit(){if(!GSE.on)return;
+  let nb=gseX('PushTug').bc.length*GSE.st.length,nc=0,nh=0;
+  for(const S of GSE.st)for(const q of S.vs){const X=gseX(q.n);nb+=X.bc.length;if(X.belt)nc+=12;if(q.n==='FuelTruck')nh+=6;if(q.n==='GPU')nh+=3;}
+  APX.lens=apxIM(new THREE.CylinderGeometry(0.1,0.115,0.17,10),new THREE.MeshBasicMaterial({toneMapped:false}),nb);
+  const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),gr=x.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(0.2,'rgba(255,255,255,0.6)');gr.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=gr;x.fillRect(0,0,64,64);
+  APX.glow=apxIM(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false}),nb);
+  for(let i=0;i<Math.max(1,nb);i++){APX.lens.setColorAt(i,_xc.set(0));APX.glow.setColorAt(i,_xc);}
+  APX.cleat=apxIM(new THREE.BoxGeometry(0.05,0.035,0.78).translate(0,0.017,0),new THREE.MeshStandardMaterial({color:0x1c1c1c,roughness:0.85}),nc);
+  APX.hose=apxIM(new THREE.CylinderGeometry(1,1,1,7,1,true).translate(0,0.5,0),new THREE.MeshStandardMaterial({color:0x151515,roughness:0.7}),nh);
+  APX.hose.castShadow=true;
+  // the jet bridges: a rotunda (1242.5, z+9); docked, the cab's bumper on the jet's skin at its front door (x 1256.4)
+  const A=AP,Rj=APT.Jet.R;
+  APX.br=A.stands.map(z=>{const st=APF.stands.find(s=>!s.remote&&Math.abs(s.z-(z-0.25))<0.01),rx=1242.5,rz=z+9,cx=1256.4,cz=z-0.25+Rj+1.88;
+    const a1=Math.atan2(cz-rz,cx-rx),p=st&&st.by,e=p&&p.st==='turn'&&p.t>28?1:0;
+    return {st,rx,rz,a1,a0:a1+0.26,L1:Math.hypot(cx-rx,cz-rz),L0:11,e};});
+  APX.bo=apxModel('BridgeOuter',4);APX.bi=apxModel('BridgeInner',4);APX.bcab=apxModel('BridgeCab',4);
+  APX.man=apxModel('Marshaller',GSE.st.length);APX.arm=apxModel('MarshallerArm',2*GSE.st.length);
+  APX.on=true;}
+// (a hose's ends on the plane, in its own axes: the wing's underside above and behind the fuel truck's reel, the
+// nose's belly for the power unit's cable: found once (per vehicle) by a ray up into the plane's model)
+const _xrc=new THREE.Raycaster();
+function apxHit(type,x,z0,z1,y1){const ms=(APX.pm||(APX.pm={}))[type]||(APX.pm[type]=(APF.IM[type]||[]).map(im=>new THREE.Mesh(im.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}))));
+  const st=z1>z0?0.5:-0.5;for(let z=z0;st>0?z<=z1:z>=z1;z+=st){_xrc.set(_xv.set(x,0.3,z),_xup);_xrc.far=y1;const h=_xrc.intersectObjects(ms,false)[0];if(h)return [x,h.point.y,z];}
+  return null;}
+function apxSeg(a,b,r){_xw.subVectors(b,a);const L=_xw.length();if(L<1e-3)return;_xw.multiplyScalar(1/L);_xq.setFromUnitVectors(_xup,_xw);
+  APX.hose.setMatrixAt(APX.hose.count++,_xn.compose(a,_xq,_xs.set(r,L,r)));}
+function apxDraw(dt){if(!APX.on)return;const Y=AP.Y+0.08,t=GSE.t||0,cx=camera.position.x,cy=camera.position.y,cz=camera.position.z;
+  for(const im of [APX.lens,APX.glow,APX.cleat,APX.hose,...APX.bo,...APX.bi,...APX.bcab,...APX.man,...APX.arm])im.count=0;
+  const far=Math.hypot(cx-1290,cz+560)>2200;
+  // the bridges (drawn from afar too: part of the terminal)
+  for(const B of APX.br){const p=B.st&&B.st.by,dock=!!p&&p.st==='turn'&&p.stT>3&&p.t>28;
+    B.e=dock?Math.min(1,B.e+dt/10):Math.max(0,B.e-dt/10);if(far)continue;
+    const sw=gsS(Math.min(1,B.e*1.6)),ex=gsS(Math.max(0,B.e*1.6-0.6)),a=B.a0+(B.a1-B.a0)*sw,L=B.L0+(B.L1-B.L0)*ex,ux=Math.cos(a),uz=Math.sin(a);
+    const put=(ims,x,z,vx,vz)=>{_xm.set(vx,0,-vz,x, 0,1,0,AP.Y, vz,0,vx,z, 0,0,0,1);for(const im of ims)im.setMatrixAt(im.count++,_xm);};
+    put(APX.bo,B.rx,B.rz,ux,uz);put(APX.bi,B.rx+ux*(L-1.3),B.rz+uz*(L-1.3),ux,uz);
+    const ca=a+(-Math.PI/2-a)*gsS(Math.max(0,B.e*1.6-0.6));put(APX.bcab,B.rx+ux*L,B.rz+uz*L,Math.cos(ca),Math.sin(ca));}
+  if(!far&&GSE.now){
+    // beacons: each a turning lamp; its lens lit (and a glow toward the camera) as the beam sweeps past it
+    for(const [n,x,z,ux,uz,o] of GSE.now){const X=gseX(n);if(!X.bc.length||n==='PushTug'&&o&&o.s==='rest')continue;
+      if(Math.abs(x-cx)>700||Math.abs(z-cz)>700)continue;
+      for(let i=0;i<X.bc.length;i++){const b=X.bc[i],wx=x+ux*b.x-uz*b.z,wy=Y+b.y,wz=z+uz*b.x+ux*b.z;
+        const ph=t*(b.red?11:8.4)+i*1.7+(x*0.37+z*0.61),I=Math.pow(Math.max(0,Math.cos(ph-Math.atan2(cz-wz,cx-wx))),6);
+        const cr=b.red?[1,0.08,0.05]:[1,0.52,0.06],k=0.35+1.9*I;
+        APX.lens.setMatrixAt(APX.lens.count,_xn.makeTranslation(wx,wy,wz));APX.lens.setColorAt(APX.lens.count++,_xc.setRGB(cr[0]*k,cr[1]*k,cr[2]*k));
+        _xv.set(cx-wx,cy-wy,cz-wz);const d=_xv.length();_xv.multiplyScalar(0.25/d).add(_xw.set(wx,wy,wz));const sz=(0.5+1.6*I)*Math.max(1,d/60);
+        APX.glow.setMatrixAt(APX.glow.count,_xn.compose(_xv,camera.quaternion,_xs.set(sz,sz,1)));APX.glow.setColorAt(APX.glow.count++,_xc.setRGB(cr[0]*I,cr[1]*I,cr[2]*I));}}
+    for(const [n,x,z,ux,uz,o] of GSE.now){if(!o||Math.abs(x-cx)>400||Math.abs(z-cz)>400)continue;const X=gseX(n);
+      _xm.set(ux,0,-uz,x, 0,1,0,Y, uz,0,ux,z, 0,0,0,1);
+      // the belt's cleats: up the belt (0.7 m/s) while it loads, still otherwise
+      if(X.belt){const A=X.belt.a,B=X.belt.b,dx=B[0]-A[0],dy=B[1]-A[1],dz=B[2]-A[2],L=Math.hypot(dx,dy,dz),sp=L/12,run=o.k>=1&&o.pl;
+        if(run)o.bo=((o.bo||0)+dt*0.7)%sp;const ex=dx/L,ey=dy/L;
+        for(let i=0;i<12;i++){const s=i*sp+(o.bo||0);if(s>L-0.05)continue;
+          _xn.set(ex,-ey,0,A[0]+dx*s/L, ey,ex,0,A[1]+dy*s/L, 0,0,1,A[2]+dz*s/L, 0,0,0,1).premultiply(_xm);APX.cleat.setMatrixAt(APX.cleat.count++,_xn);}}
+      // the hoses: once in its place by a plane being served
+      const p=o.pl;if(!p||o.k<1||(n!=='FuelTruck'&&n!=='GPU'))continue;
+      const sy=Math.sin(p.yaw),cyw=Math.cos(p.yaw),toW=(l,v)=>v.set(p.x+l[0]*cyw+l[2]*sy,p.y+l[1],p.z-l[0]*sy+l[2]*cyw);
+      if(n==='FuelTruck'){if(o.he===undefined)o.he=apxHit(p.type,o.l,o.a-1.6,o.a-12,9);if(!o.he)continue;
+        const S=_xv.set(5.36,1.25,0.35).applyMatrix4(_xm).clone(),E=toW(o.he,new THREE.Vector3()),P=[];
+        for(let k=0;k<=6;k++){const f=k/6;P.push(new THREE.Vector3().lerpVectors(S,E,f).add(_xw.set(0,-0.35*4*f*(1-f),0)));}
+        for(let k=0;k<6;k++)apxSeg(P[k],P[k+1],0.05);}
+      else{if(o.he===undefined)o.he=apxHit(p.type,-0.6,p.T.nose-3.5,p.T.nose-8,6);if(!o.he)continue;
+        const S=_xv.set(-0.1,0.78,0.83).applyMatrix4(_xm).clone(),E=toW(o.he,new THREE.Vector3()),G0=new THREE.Vector3(S.x,Y+0.04,S.z),G1=new THREE.Vector3(E.x,Y+0.04,E.z);
+        apxSeg(S,G0,0.035);apxSeg(G0,G1,0.035);apxSeg(G1,E,0.035);}}
+    // the marshallers: ahead of an arriving plane's stand (its left of the line), facing it; waving it in, then the
+    // wands crossed above the head once it has stopped
+    for(const S of GSE.st){const st=S.st,p=st.by;if(!p)continue;const rolling=p.st==='roll'&&Math.hypot(p.x-st.x,p.z-st.z)<300,stop=p.st==='turn'&&p.stT<8;
+      if(!rolling&&!stop)continue;const mx=st.x-p.T.nose-3,mz=st.z+2.5;if(Math.abs(mx-cx)>500||Math.abs(mz-cz)>500)continue;
+      _xm.makeTranslation(mx,Y,mz);for(const im of APX.man)im.setMatrixAt(im.count++,_xm);
+      const near=Math.hypot(p.x-st.x,p.z-st.z),a=stop||near<0.6?Math.PI+0.22:2.55+0.4*Math.sin(t*(near<25?4:6));
+      for(const sd of [-1,1]){_xn.makeRotationX(-sd*a).setPosition(0,1.42,sd*0.22).premultiply(_xm);for(const im of APX.arm)im.setMatrixAt(im.count++,_xn);}}
+  }
+  for(const im of [APX.lens,APX.glow,APX.cleat,APX.hose,...APX.bo,...APX.bi,...APX.bcab,...APX.man,...APX.arm]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}}
 const _agq=new THREE.Quaternion(),_agv=new THREE.Vector3(),_ags=new THREE.Vector3(),_agu=new THREE.Matrix4(),_agw=new THREE.Matrix4();
 const _amx=new THREE.Matrix4(),_aqx=new THREE.Quaternion(),_aex=new THREE.Euler(0,0,0,'YXZ'),_avx=new THREE.Vector3(),_asx=new THREE.Vector3(1,1,1),_apm=new THREE.Matrix4(),_apr=new THREE.Matrix4();
 function drawPlanes(dt){
@@ -5627,7 +5712,7 @@ function drawPlanes(dt){
   for(const k in IM)for(const im of IM[k]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;}
   if(eng&&eng.pl){let g=near<2500?0.16*Math.pow(1-near/2500,2):0;if(FLY&&FLY.crashT<=0)g=Math.max(g,0.03+0.1*FLY.thr);eng.pl.g.gain.setTargetAtTime(g,AC.currentTime,0.3);}
 }
-function updatePlanes(dt){if(AP_STATE.radar)AP_STATE.radar.rotation.y-=dt*1.3;if(!APF.IM)return;apStep(dt);apGearStep(dt);gseStep(dt);apHits();gseHits();drawPlanes(dt);gseDraw();}
+function updatePlanes(dt){if(AP_STATE.radar)AP_STATE.radar.rotation.y-=dt*1.3;if(!APF.IM)return;apStep(dt);apGearStep(dt);gseStep(dt);apHits();gseHits();drawPlanes(dt);gseDraw();apxDraw(dt);}
 // ---- the light plane, flown by the player (F by it). Arcade but grounded: thrust (less with speed), lift from the
 // angle of attack (stalling past 16 degrees), drag, a side force; the controls' rates grow with speed; the nose
 // weathervanes into the airflow and the wings level when the stick is let go. On the ground: rolling, brakes,
@@ -9348,7 +9433,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{drawTrucks,gseDraw,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

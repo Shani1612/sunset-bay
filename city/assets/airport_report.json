@@ -142,5 +142,46 @@
    0.4,
    4.5
   ]
+ },
+ "BridgeOuter": {
+  "triangles": 108,
+  "size": [
+   9.4,
+   3.0,
+   3.18
+  ]
+ },
+ "BridgeInner": {
+  "triangles": 368,
+  "size": [
+   9.0,
+   2.6,
+   5.55
+  ]
+ },
+ "BridgeCab": {
+  "triangles": 240,
+  "size": [
+   3.2,
+   3.454,
+   3.5
+  ]
+ },
+ "Marshaller": {
+  "triangles": 1092,
+  "size": [
+   0.315,
+   0.41,
+   1.784
+  ]
+ },
+ "MarshallerArm": {
+  "triangles": 104,
+  "size": [
+   0.1,
+   0.1,
+   1.08
+  ],
+  "axle": 1
  }
 }

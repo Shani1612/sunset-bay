@@ -146,18 +146,8 @@ def terminal():
         b.box((8.0, 4.0, 6.0), 'clad_silver', at=(xr, -W / 2 - 2.0, 0.4))
         b.cyl(1.6, 1.6, 3.0, 'bridge_grey', at=(xr, -W / 2 - 5.5, 0.4), segs=16)      # the rotunda's column
         b.cyl(2.2, 2.2, 3.4, 'clad_silver', at=(xr, -W / 2 - 5.5, 2.6), segs=20)
-        p0, p1 = Vector((xr, -W / 2 - 5.5)), Vector((xc, -40.7))
-        d = p1 - p0; Ln = d.length; ang = math.degrees(math.atan2(d.y, d.x))
-        mid = (p0 + p1) / 2
-        b.box((Ln, 2.8, 2.9), 'bridge_grey', at=(mid.x, mid.y, 2.75), rot=RZ(ang))
-        for k in range(1, 4):
-            q = p0 + d * (k / 4.0)
-            b.box((0.12, 3.0, 0.15), 'clad_silver', at=(q.x, q.y, 5.6), rot=RZ(ang))
-        b.box((2.6, 3.4, 3.2), 'clad_silver', at=(xc, -42.4, 2.6))                     # the cab
-        b.box((0.3, 2.4, 0.3), 'rubber', at=(xc + 1.32, -42.4, 3.0))                   # (its bumper, toward the plane)
-        q = p1 - d * (1.5 / Ln)
-        b.cyl(0.25, 0.25, 2.75, 'steel', at=(q.x, q.y, 0.0), segs=8)                   # its leg, wheels
-        b.box((1.6, 0.6, 0.6), 'paint_black', at=(q.x, q.y, 0.0))
+        # (v39: the bridge itself, its tunnels and cab, are models of their own (BridgeOuter, BridgeInner,
+        # BridgeCab), moved by the game: out to the door once a plane stops, back before it is pushed)
     # rooftop plant
     for x in (-110, -45, 15, 75, 120):
         b.box((8.0, 5.0, 2.0), 'galv', at=(x, 10.0, H + 2.4), bevel=0.05)
@@ -269,7 +259,11 @@ def flat_text(b, txt, size, at, key, width=None, face=-1):
     bpy.data.meshes.remove(me)
 
 
+BEACONS = []            # (the vehicle being made: its beacons' lenses (x, y, z of the middle, amber 0 / red 1))
+
+
 def beacon(b, x, y, z, key='emit_amber'):
+    BEACONS.append([round(x, 3), round(y, 3), round(z + 0.14, 3), 1 if key == 'emit_red' else 0])
     b.cyl(0.13, 0.13, 0.06, 'paint_black', at=(x, y, z), segs=10)
     b.cyl(0.11, 0.09, 0.16, key, at=(x, y, z + 0.06), segs=10)
 
@@ -532,6 +526,7 @@ class Veh:
     """A vehicle being made: its mesh, and its wheels' places (taken out of the mesh)."""
     def __init__(self, name):
         self.b = Build(name); self.wheels = []; self.extra = {}
+        BEACONS.clear()
 
     def wheel(self, x, y, r):
         self.wheels.append([round(x, 3), round(y, 3), round(r, 3)])
@@ -539,6 +534,9 @@ class Veh:
     def done(self):
         ob = self.b.done()
         ob['wheels'] = json.dumps(self.wheels)
+        if BEACONS:
+            ob['beacons'] = json.dumps(BEACONS)
+            BEACONS.clear()
         for k, v in self.extra.items():
             ob[k] = v
         return ob
@@ -700,6 +698,91 @@ def gse_wheel():
         for k in range(4):                                                             # (its holes: the turning seen)
             a = 2 * math.pi * k / 4 + (math.pi / 4 if s > 0 else 0)
             b.box((0.075, 0.012, 0.06), 'paint_black', at=(math.cos(a) * r * 0.38, -s * (hw - 0.064), math.sin(a) * r * 0.38 - 0.03))
+    ob = b.done()
+    ob['axle'] = 1
+    return ob
+
+
+# ---------------------------------------------------------------- (v39) the jet bridges' moving parts
+# Each along its own +x (from the terminal's rotunda toward the plane), its origin on the ground: the outer tunnel
+# from the rotunda (its origin at the rotunda's middle), the inner one back from the joint by the cab (its origin
+# there; it slides inside the outer), the cab (its origin at its middle; +x: its face, toward the plane's door).
+def bridge_outer():
+    b = Build('BridgeOuter')
+    b.box((9.4, 2.8, 2.9), 'bridge_grey', at=(6.5, 0, 2.75))
+    for x in (2.2, 4.6, 7.0, 9.4, 11.1):
+        b.box((0.16, 3.0, 3.1), 'clad_silver', at=(x, 0, 2.65))
+    for s in (-1, 1):
+        b.box((8.8, 0.03, 0.85), 'glass_term', at=(6.6, s * 1.41, 4.1))
+    b.box((9.0, 0.7, 0.18), 'galv', at=(6.5, 0, 5.65))                                   # (the cable tray on top)
+    return b.done()
+
+
+def bridge_inner():
+    b = Build('BridgeInner')
+    b.box((9.0, 2.5, 2.6), 'bridge_grey', at=(-4.5, 0, 2.9))
+    for x in (-8.6, -5.8, -3.0, -0.2):
+        b.box((0.12, 2.6, 2.7), 'clad_silver', at=(x, 0, 2.85))
+    for s in (-1, 1):
+        b.box((8.4, 0.03, 0.8), 'glass_term', at=(-4.4, s * 1.26, 4.1))
+    # the drive unit under the joint: two columns, the beam, the bogie, its wheels
+    for s in (-1, 1):
+        b.cyl(0.16, 0.16, 2.95, 'steel', at=(-0.9, s * 0.7, 0.0), segs=10)
+        b.cyl(0.24, 0.24, 1.4, 'gse_grey', at=(-0.9, s * 0.7, 1.5), segs=10)
+        b.cyl(0.36, 0.36, 0.3, 'rubber', at=(-0.9, s * 0.95 - 0.15, 0.36), segs=14, rot=RX(-90))
+    b.box((0.7, 1.9, 0.35), 'gse_grey', at=(-0.9, 0, 0.36))
+    b.box((0.5, 1.6, 0.22), 'gse_hazard', at=(-0.9, 0, 0.72))
+    b.box((0.8, 1.8, 0.25), 'galv', at=(-0.9, 0, 2.75))
+    return b.done()
+
+
+def bridge_cab():
+    b = Build('BridgeCab')
+    b.box((2.6, 3.4, 3.2), 'clad_silver', at=(0, 0, 2.6), bevel=0.05)
+    b.box((0.45, 3.0, 2.7), 'rubber', at=(1.52, 0, 2.75))                                # the canopy's bellows
+    for k in range(4):
+        b.box((0.06, 3.1, 2.8), 'paint_black', at=(1.34 + k * 0.12, 0, 2.7))
+    b.box((0.16, 2.4, 0.25), 'rubber', at=(1.82, 0, 2.92))                               # (the bumper at the sill)
+    for s in (-1, 1):
+        b.box((1.5, 0.03, 0.9), 'glass_term', at=(-0.2, s * 1.712, 4.1))
+    b.box((0.03, 1.8, 0.9), 'glass_term', at=(1.312, 0, 4.6))
+    b.box((0.8, 0.5, 0.3), 'paint_black', at=(-0.6, 1.0, 5.8))                            # (its control box, a lamp)
+    b.box((0.25, 0.25, 0.12), 'emit_warm', at=(1.2, 0, 5.7))
+    return b.done()
+
+
+# ---------------------------------------------------------------- (v39) the marshaller
+# A ground marshaller in a hi-vis vest and ear defenders, 1.78 m, facing +x; the arms are their own models (from the
+# shoulder, hanging down -z), raised and waved by the game, an orange wand in each hand.
+K.SPEC.update({'hivis': ('#ff7a12', 0.6, 0.0, 'canvas'), 'hivis_band': ('#d8dadb', 0.3, 0.3, 'plain'),
+               'work_navy': ('#1e2a3b', 0.85, 0.0, 'canvas'), 'skin_tan': ('#b98563', 0.6, 0.0, 'plain'),
+               'wand': ('#ff6a00', 0.3, 0.0, 'plain')})
+
+
+def marshaller():
+    b = Build('Marshaller')
+    for s in (-1, 1):
+        b.box((0.16, 0.15, 0.82), 'work_navy', at=(0, s * 0.1, 0.08), bevel=0.04)            # the legs
+        b.box((0.28, 0.13, 0.09), 'paint_black', at=(0.04, s * 0.1, 0.0), bevel=0.03)        # (boots)
+    b.box((0.26, 0.4, 0.62), 'hivis', at=(0, 0, 0.88), bevel=0.08)                           # the vest, its bands
+    for z in (1.0, 1.25):
+        b.box((0.27, 0.41, 0.05), 'hivis_band', at=(0, 0, z), bevel=0.02)
+    b.cyl(0.055, 0.055, 0.08, 'skin_tan', at=(0, 0, 1.5), segs=8)
+    b.ball(0.11, 'skin_tan', at=(0, 0, 1.66), sub=2, scale=(1.0, 0.9, 1.1))                 # the head
+    b.ball(0.115, 'work_navy', at=(-0.01, 0, 1.71), sub=2, scale=(1.0, 0.95, 0.6))           # (a cap)
+    for s in (-1, 1):
+        b.cyl(0.05, 0.05, 0.035, 'paint_red', at=(0, s * 0.125, 1.66), segs=10, rot=RX(-90 * s))   # ear defenders
+    b.tube([(0, -0.125, 1.68), (0, 0, 1.79), (0, 0.125, 1.68)], 0.012, 'paint_black', segs=5)
+    return b.done()
+
+
+def marshaller_arm():
+    """An arm from the shoulder (the origin), down -z: the sleeve, the hand, the wand (lit orange) along it."""
+    b = Build('MarshallerArm')
+    b.cyl(0.05, 0.045, 0.56, 'hivis', at=(0, 0, -0.56), segs=8)
+    b.ball(0.045, 'skin_tan', at=(0, 0, -0.6), sub=1)
+    b.cyl(0.022, 0.03, 0.45, 'wand', at=(0, 0, -1.08), segs=8)
+    b.cyl(0.03, 0.03, 0.06, 'paint_black', at=(0, 0, -0.66), segs=8)
     ob = b.done()
     ob['axle'] = 1
     return ob
@@ -918,9 +1001,9 @@ def belt_loader():
             b.tube([tuple(p + nz * 0.3), tuple(p + nz * 0.78)], 0.02, 'galv', segs=5)
     q = mid + nz * 0.2
     b.box((L - 0.1, 0.82, 0.05), 'belt_rubber', at=(q.x, yc, q.z), rot=RY(-a))            # the belt, its cleats
-    for k in range(17):
-        p = S + d * (0.25 + k * (L - 0.5) / 16) + nz * 0.25
-        b.box((0.035, 0.78, 0.03), 'belt_rubber', at=(p.x, yc, p.z), rot=RY(-a))
+    # (its cleats: the game's, running up the belt while it loads: the belt's line (the cleats' feet) in 'belt')
+    p0, p1 = S + nz * 0.25 + d * 0.25, E + nz * 0.25 - d * 0.25
+    v.extra['belt'] = json.dumps([round(c, 3) for c in (p0.x, yc, p0.z, p1.x, yc, p1.z)])
     for p in (S + nz * 0.17 + d * 0.06, E + nz * 0.17 - d * 0.06):                                    # the end rollers
         b.cyl(0.11, 0.11, 0.92, 'steel', at=(p.x, yc - 0.46, p.z), segs=10, rot=RX(-90))
     b.box((0.12, 1.06, 0.2), 'rubber', at=(E.x + 0.05, yc, E.z - 0.02), rot=RY(-a))                 # the top's bumper
@@ -1247,7 +1330,7 @@ SMALL2 = [gse_wheel, push_tug, bag_tug, bag_cart, uld_dolly, gpu, belt_loader, c
 SMALL = [edge_light, lambda: edge_light('TaxiLight', 'emit_blue'), papi, windsock, taxi_sign, gate_house,
          flood_mast, approach_bar, localizer, glide_slope, radar, radar_head, hold_sign, blast_fence,
          lambda: thresh_light('ThreshLight', 'emit_green'), lambda: thresh_light('EndLight', 'emit_red'), inset_light,
-         car_park_sign]
+         car_park_sign, bridge_outer, bridge_inner, bridge_cab, marshaller, marshaller_arm]
 BIG = [terminal, tower, hangar, fuel_farm, fire_station, cargo_shed]
 
 
