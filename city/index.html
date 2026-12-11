@@ -67,6 +67,8 @@ body.touch #help{display:none}
 body.touch #mapwrap{top:auto;bottom:12px;right:12px;width:150px;height:120px}
 body.touch #money{font-size:32px}
 body.touch #clock{top:52px;font-size:16px}
+#nightBtn{position:absolute;top:64px;left:100px;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff80;background:#00000040;font-size:17px;line-height:1;padding:0;pointer-events:auto;cursor:pointer}
+body.touch #nightBtn{top:46px;left:76px;width:30px;height:30px;font-size:15px}
 body.touch #job{max-width:60vw}
 body.touch #job .t{font-size:22px}
 body.touch #job .d{font-size:14px}
@@ -81,6 +83,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
 <div id="hud" hidden>
   <div id="money">₪0</div>
   <div id="clock" class="out">10:00</div>
+  <button id="nightBtn" title="יום / לילה (N)">🌙</button>
   <div id="stars" hidden></div>
   <div id="job" class="out"></div>
   <div id="msg" class="out"></div>
@@ -95,7 +98,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
     <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
     <kbd>H</kbd> צופר · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     במטוס: <kbd>W</kbd><kbd>S</kbd> מנוע · <kbd>↓</kbd><kbd>↑</kbd> אף · <kbd>←</kbd><kbd>→</kbd> הטיה · <kbd>A</kbd><kbd>D</kbd> הגה · <kbd>B</kbd> בלמים · <kbd>V</kbd> תא טייס<br>
-    <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
+    <kbd>N</kbd> יום / לילה · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
   </div>
 </div>
 <div id="fade" hidden></div>
@@ -171,11 +174,11 @@ const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(60,1,0.2,2600);
 const SUN=new THREE.Vector3(-0.47,0.77,0.43).normalize();      // late morning, from the south-west (over the sea)
 scene.fog=new THREE.Fog(lc('#c9d8e8'),240,1700);
-const SKYU={sunDir:{value:SUN},time:{value:0}};
+const SKYU={sunDir:{value:SUN},time:{value:0},night:{value:0}};
 const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,32,16),new THREE.ShaderMaterial({
   side:THREE.BackSide,depthWrite:false,fog:false,uniforms:SKYU,
   vertexShader:'varying vec3 vDir;void main(){vDir=position;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;}',
-  fragmentShader:`uniform vec3 sunDir;uniform float time;varying vec3 vDir;
+  fragmentShader:`uniform vec3 sunDir;uniform float time;uniform float night;varying vec3 vDir;
     float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
     float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.03+vec2(17.0,9.0);a*=0.5;}return v;}
@@ -191,6 +194,17 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,32,16),new THREE.ShaderMa
         vec3 cc=mix(vec3(0.72,0.76,0.84),vec3(1.0),smoothstep(0.55,0.9,fbm(uv*1.3+vec2(0.4,0.2))))*(1.0+pow(s,5.0)*0.4);
         c=mix(c,cc,cl*0.9);
       }
+      if(night>0.0){                                  // (night: a dark blue sky, stars, the moon where the sun was, the
+        vec3 nz=vec3(0.004,0.008,0.024),nh=vec3(0.028,0.04,0.075);       // city's glow low on the horizon, dark clouds)
+        vec3 n=mix(nh,nz,pow(clamp(h,0.0,1.0),0.45))+vec3(0.07,0.045,0.025)*exp(-max(h,0.0)*9.0);
+        if(h<0.0)n=mix(nh,vec3(0.012,0.016,0.024),clamp(-h*5.0,0.0,1.0));
+        vec3 q=floor(d*420.0);float st=h2(q.xy+q.z*7.13);
+        n+=vec3(0.9,0.92,1.0)*step(0.9965,st)*smoothstep(0.03,0.25,h)*(0.4+0.6*fract(st*91.7))*(0.75+0.25*sin(time*3.0+st*60.0));
+        n+=vec3(0.95,0.95,0.88)*smoothstep(0.99955,0.9997,s)*2.2+vec3(0.5,0.55,0.7)*pow(s,300.0)*0.25;
+        if(h>0.0){vec2 uv=d.xz/(h+0.1)*1.5+vec2(time*0.006,time*0.002);float cl=smoothstep(0.5,0.78,fbm(uv))*smoothstep(0.0,0.15,h);
+          n=mix(n,vec3(0.035,0.04,0.055)+vec3(0.05,0.035,0.02)*exp(-h*6.0),cl*0.85);}
+        c=mix(c,n,night)+vec3(0.9,0.42,0.16)*exp(-abs(h)*7.0)*sin(3.14159*night)*0.35;   // (dusk: a glow low down)
+      }
       gl_FragColor=vec4(c,1.0);
       #include <tonemapping_fragment>
       #include <encodings_fragment>
@@ -198,6 +212,7 @@ const sky=new THREE.Mesh(new THREE.SphereGeometry(2400,32,16),new THREE.ShaderMa
 }));
 scene.add(sky);
 // reflections: the same sky (blue, light clouds, bright horizon) as an equirectangular picture
+let ENV_DAY=null;
 (function(){
   const cv=document.createElement('canvas');cv.width=1024;cv.height=512;const x=cv.getContext('2d'),r=rng(5);
   const g=x.createLinearGradient(0,0,0,512);
@@ -208,7 +223,7 @@ scene.add(sky);
   const sx=(Math.atan2(SUN.x,SUN.z)/(2*Math.PI)+0.5)*1024,sy=(0.5-Math.asin(SUN.y)/Math.PI)*512;
   const rg=x.createRadialGradient(sx,sy,0,sx,sy,60);rg.addColorStop(0,'rgba(255,255,245,1)');rg.addColorStop(1,'rgba(255,250,235,0)');x.fillStyle=rg;x.fillRect(0,0,1024,512);
   const t=new THREE.CanvasTexture(cv);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;
-  scene.environment=t;
+  scene.environment=t;ENV_DAY=t;
 })();
 const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',1.0));scene.add(hemi);
 const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',2.7));
@@ -216,6 +231,76 @@ sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 const SC=sun.shadow.camera;SC.left=-75;SC.right=75;SC.top=75;SC.bottom=-75;SC.near=10;SC.far=500;
 sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
+
+// ---- (v40) day and night. The game's hour runs from the clock (a game minute every 2 s, from 10:00: night falls
+// about 20 minutes into play); N (0 day .. 1 night) eased toward the hour's. The key N (or the moon button by the
+// clock) jumps to 21:30 or back to 10:00; ?hour=22 starts at that hour. The sun stays where it is (as the moon at
+// night: the shadows' boxes follow it); only the lights' strength and colour, the sky, the fog, the reflections and
+// the lamps change, and only when N moves (no material is rebuilt: the night's lights are made at the start)
+let DAYOFF=LOOKQ.has('hour')?(+LOOKQ.get('hour')-10)*120:0;
+function gameHour(){return (((10+(clock+DAYOFF)/120)%24)+24)%24;}
+function nightOf(h){const sm=(a,b,x)=>{const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);};return h<12?1-sm(5,7,h):sm(18,20.5,h);}
+const NIGHT={n:-1,s:-1,U:{value:0},pts:[],pools:[],beams:null,bq:[],
+  day:{fog:new THREE.Color().copy(scene.fog.color),hemi:hemi.intensity,hc:hemi.color.clone(),hg:hemi.groundColor.clone(),sun:sun.intensity,sc:sun.color.clone(),exp:renderer.toneMappingExposure},
+  nt:{fog:lc('#0b1322'),hemi:0.13,hc:lc('#5a6f9c'),hg:lc('#231e1a'),sun:0.26,sc:lc('#9db4e6'),exp:renderer.toneMappingExposure*1.12}};
+function nightToggle(){const to=NIGHT.s>0.5?10:21.5,h=gameHour();let d=to-h;if(d<0)d+=24;DAYOFF+=d*120;}
+// (the night's reflections: a dark sky, the city's lights low round the horizon)
+const ENV_NIGHT=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.height=256;const x=cv.getContext('2d'),r=rng(11);
+  const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#03060d');g.addColorStop(0.45,'#0b1222');g.addColorStop(0.5,'#2a2118');g.addColorStop(0.56,'#0d0c0b');g.addColorStop(1,'#060606');
+  x.fillStyle=g;x.fillRect(0,0,512,256);
+  for(let k=0;k<260;k++){x.fillStyle=r()<0.7?'rgba(255,200,130,0.8)':'rgba(220,230,255,0.7)';x.fillRect(r()*512,124+r()*12,1+r()*2,1);}
+  const t=new THREE.CanvasTexture(cv);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;return t;})();
+function applyNight(n){
+  if(typeof STUDIO!=='undefined'&&STUDIO)return;
+  const D=NIGHT.day,T=NIGHT.nt;NIGHT.n=n;NIGHT.U.value=n;SKYU.night.value=n;
+  scene.fog.color.copy(D.fog).lerp(T.fog,n);
+  hemi.intensity=D.hemi+(T.hemi-D.hemi)*n;hemi.color.copy(D.hc).lerp(T.hc,n);hemi.groundColor.copy(D.hg).lerp(T.hg,n);
+  sun.intensity=D.sun+(T.sun-D.sun)*n;sun.color.copy(D.sc).lerp(T.sc,n);
+  renderer.toneMappingExposure=D.exp+(T.exp-D.exp)*n;
+  scene.environment=n>0.5?ENV_NIGHT:ENV_DAY;
+  if(typeof MATS!=='undefined'&&MATS.LampGlow)MATS.LampGlow.emissiveIntensity=0.15+3.6*n;
+  if(NIGHT.farLamps)for(const m of NIGHT.farLamps.values())m.emissiveIntensity=2.4*n;
+  if(!NIGHT.beams&&typeof scene!=='undefined')nightBeams();
+  for(const m of NIGHT.pts)m.opacity=n;
+  for(const o of NIGHT.pools){o.material.opacity=n;o.visible=n>0.01;}
+  for(const o of NIGHT.ptObj)o.visible=n>0.01;
+  const b=document.getElementById('nightBtn');if(b)b.textContent=n>0.5?'☀️':'🌙';
+}
+NIGHT.ptObj=[];
+// (each frame: N eased toward the hour's (3 s for a jump), the lights set when it has moved; the near cars' headlight
+// beams on the road ahead)
+function nightFrame(dt){const tgt=nightOf(gameHour());
+  NIGHT.s=NIGHT.s<0?tgt:NIGHT.s+Math.max(-dt/3,Math.min(dt/3,tgt-NIGHT.s));
+  if(Math.abs(NIGHT.s-NIGHT.n)>0.008||(NIGHT.s!==NIGHT.n&&(NIGHT.s===0||NIGHT.s===1)))applyNight(NIGHT.s);
+  const B=NIGHT.beams;if(B){B.count=0;if(NIGHT.n>0.02)for(const [x,y,z,a] of NIGHT.bq){if(B.count>=B.instanceMatrix.count)break;
+      _nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count++,_nbm);}
+    B.material.opacity=NIGHT.n*0.75;B.visible=B.count>0;B.instanceMatrix.needsUpdate=true;}
+  NIGHT.bq.length=0;}
+const _nbm=new THREE.Matrix4();
+// (the headlights' beams: a long soft patch on the road ahead of each near car, up to 16)
+function nightBeams(){const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d');
+  const g=x.createRadialGradient(32,0,4,32,32,110);g.addColorStop(0,'rgba(255,250,235,0.9)');g.addColorStop(0.5,'rgba(255,245,225,0.3)');g.addColorStop(1,'rgba(255,240,220,0)');
+  x.fillStyle=g;x.fillRect(0,0,64,128);const t=new THREE.CanvasTexture(c);
+  const geo=new THREE.PlaneGeometry(4.2,14).rotateX(-Math.PI/2);       // (its near end (the texture's bottom) toward the car: -z)
+  const m=new THREE.MeshBasicMaterial({map:t,color:new THREE.Color(0.55,0.52,0.46),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const im=new THREE.InstancedMesh(geo,m,16);im.count=0;im.frustumCulled=false;im.renderOrder=2;scene.add(im);NIGHT.beams=im;}
+// a soft round spot (glows, light pools)
+function glowTex(){if(NIGHT.gt)return NIGHT.gt;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
+  g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.18,'rgba(255,255,255,0.7)');g.addColorStop(0.5,'rgba(255,255,255,0.18)');g.addColorStop(1,'rgba(255,255,255,0)');
+  x.fillStyle=g;x.fillRect(0,0,64,64);return NIGHT.gt=new THREE.CanvasTexture(c);}
+// the night's lamps as glowing points (one draw call a set: [x, y, z, r, g, b] each; size in metres, never under
+// 2.5 pixels), and pools of light on the ground (an instanced disc each: [x, y, z, radius])
+function nightPoints(list,size){if(!list.length)return;const P=new Float32Array(list.length*3),C=new Float32Array(list.length*3);
+  list.forEach((q,i)=>{P.set([q[0],q[1],q[2]],i*3);C.set([q[3],q[4],q[5]],i*3);});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(P,3));g.setAttribute('color',new THREE.BufferAttribute(C,3));
+  const m=new THREE.PointsMaterial({size,map:glowTex(),vertexColors:true,transparent:true,opacity:Math.max(0,NIGHT.n),blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
+  m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <fog_vertex>','gl_PointSize=max(gl_PointSize,2.5);\n#include <fog_vertex>');};
+  const o=new THREE.Points(g,m);o.frustumCulled=false;o.visible=NIGHT.n>0.01;o.renderOrder=3;scene.add(o);NIGHT.pts.push(m);NIGHT.ptObj.push(o);return o;}
+function nightPools(list,col,k){if(!list.length)return;const geo=new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2);
+  const m=new THREE.MeshBasicMaterial({map:glowTex(),color:col.clone().multiplyScalar(k),transparent:true,opacity:Math.max(0,NIGHT.n),blending:THREE.AdditiveBlending,depthWrite:false,
+    polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
+  const im=new THREE.InstancedMesh(geo,m,list.length),M=new THREE.Matrix4();list.forEach((q,i)=>im.setMatrixAt(i,M.makeScale(q[3],1,q[3]).setPosition(q[0],q[1],q[2])));
+  im.frustumCulled=false;im.visible=NIGHT.n>0.01;im.renderOrder=2;scene.add(im);NIGHT.pools.push(im);return im;}
 
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
 addEventListener('resize',resize);resize();
@@ -1490,12 +1575,12 @@ function flatGlassMat(lit){
   if(FLATMAT[lit])return FLATMAT[lit];
   const S=FLAT_ROOM,m=new THREE.MeshStandardMaterial({color:0x050505,roughness:0.04,metalness:0,envMapIntensity:1.0});
   m.onBeforeCompile=sh=>{
-    sh.uniforms.roomTex={value:ROOM_TEX};
+    sh.uniforms.roomTex={value:ROOM_TEX};sh.uniforms.uNight=NIGHT.U;
     // (the pane's room is hashed here, from its exact middle: see shopGlass)
     sh.vertexShader='attribute vec4 paneC;attribute float paneH;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
       '#include <worldpos_vertex>\nvWinP=(modelMatrix*vec4(transformed,1.0)).xyz;vWinN=normalize(mat3(modelMatrix)*objectNormal);vPaneC=paneC;vPaneH=paneH;'+
       'vPaneR=(floor(fract(sin(dot(floor(paneC.xyz*2.0),vec3(12.9898,78.233,37.719)))*43758.5453)*4096.0)+0.5)/4096.0;');
-    sh.fragmentShader=`uniform sampler2D roomTex;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;
+    sh.fragmentShader=`uniform sampler2D roomTex;uniform float uNight;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;
 ${GLASS_GLSL}${roomGLSL('flatRoom',S,'roomTex')}
 vec3 flatInterior(out float fres,out float cover){
   vec3 V,N,T;glassFrame(vWinP,vWinN,V,N,T);
@@ -1515,7 +1600,7 @@ vec3 flatInterior(out float fres,out float cover){
     cc=vec3(0.6,0.6,0.58)*slat;cv=step(1.0-drop,t)*0.95;}
   else if(h2<0.7){cc=mix(vec3(0.42,0.34,0.26),vec3(0.3,0.33,0.4),fract(hs*2.1))*(0.85+0.15*sin(u*40.0));cv=0.92;}
   cover=cv;fres=fresnel(V,N);
-  return mix(c*${f6(lit?FLAT_LIT:FLAT_DAY)},cc*${f6(lit?0.75:0.55)},cv);
+  return mix(c*${f6(lit?FLAT_LIT:FLAT_DAY)},cc*${f6(lit?0.75:0.55)},cv)*${lit?'(1.0+0.7*uNight)':'mix(1.0,fract(hs*7.31)<0.4?1.5:0.05,uNight)'};   // (at night: the lit rooms brighter; of the others two in five lit, the rest dark)
 }
 `+sh.fragmentShader.replace('#include <emissivemap_fragment>',
       '#include <emissivemap_fragment>\n{float fr,cv;vec3 inside=flatInterior(fr,cv);totalEmissiveRadiance=inside*(1.0-fr);}');
@@ -5311,6 +5396,17 @@ function buildAirport(){
   for(const n in I){const t=TM(n);if(!t){console.warn('airport: no model',n);continue;}if(VIS[n]>=1800)I[n].sc=1.2;
     instancedM(t,I[n],!/Light|Papi|Sign|ApproachBar|Cone/.test(n),VIS[n]||600);}
   AP_STATE.counts=Object.fromEntries(Object.entries(I).map(([k,v])=>[k,v.length]));
+  // (v40) the field's lights at night: the runway's edges (warm white), the taxiway's (blue), the threshold's and
+  // the centre line's (green), the far end's (red), the approach barrettes' five lamps, the floodlight masts (and
+  // their pools on the apron), the open hangar's lamp rows
+  {const L=[],F=[],PL=[],at=(n,f)=>{for(const it of I[n]||[]){const e=it.m.elements;f(e[12],e[13],e[14],e);}};
+    at('EdgeLight',(x,y,z)=>L.push([x,y+0.45,z,1,0.86,0.6]));at('TaxiLight',(x,y,z)=>L.push([x,y+0.4,z,0.25,0.45,1]));
+    at('ThreshLight',(x,y,z)=>L.push([x,y+0.15,z,0.3,1,0.45]));at('EndLight',(x,y,z)=>L.push([x,y+0.15,z,1,0.15,0.1]));
+    at('InsetLight',(x,y,z)=>L.push([x,y+0.1,z,0.3,1,0.45]));
+    at('ApproachBar',(x,y,z,e)=>{for(let k=0;k<5;k++)L.push([x-1.6+k*0.8,y+e[5]*1.0,z,1,0.9,0.7]);});
+    at('FloodMast',(x,y,z,e)=>{for(let k=0;k<4;k++)F.push([x+e[0]*(-1.5+k),y+25,z+e[2]*(-1.5+k),1,0.92,0.75]);PL.push([x+e[8]*22,y+0.03,z+e[10]*22,34]);});
+    for(const bx of [-15,-5,5,15])for(const by of [-12,-2,8,16]){F.push([1214-by,Y+13.6+1.5*Math.cos(bx/25*Math.PI/2),-750-bx,1,0.9,0.75]);PL.push([1214-by,Y+0.42,-750-bx,9]);}
+    nightPoints(L,1.3);nightPoints(F,2.6);nightPools(PL,new THREE.Color(1,0.9,0.72),0.42);}
   // the fence: the railway's pieces, every 10 m round the airside (west side, north, east, south with the gate)
   const FG=RAILG&&RAILG.scene.getObjectByName('LineFence')?tpl(RAILG.scene,'LineFence',false):null;
   if(FG){const L=[];const run=(ax,az,bx,bz,skip)=>{const n=Math.round(Math.hypot(bx-ax,bz-az)/10);
@@ -5687,7 +5783,7 @@ function apxDraw(dt){if(!APX.on)return;const Y=AP.Y+0.08,t=GSE.t||0,cx=camera.po
     put(APX.bo,B.rx,B.rz,ux,uz);put(APX.bi,B.rx+ux*(L-1.3),B.rz+uz*(L-1.3),ux,uz);
     const ca=a+(-Math.PI/2-a)*gsS(Math.max(0,B.e*1.6-0.6));put(APX.bcab,B.rx+ux*L,B.rz+uz*L,Math.cos(ca),Math.sin(ca));}
   // the strobes, the tower's beacon (from afar too); the helicopter
-  const glow=(wx,wy,wz,r,gg,b,I,sz0)=>{_xv.set(cx-wx,cy-wy,cz-wz);const d=_xv.length()||1;_xv.multiplyScalar(0.3/d).add(_xw.set(wx,wy,wz));const sz=sz0*(0.4+0.6*I)*Math.max(1,d/80);
+  const nk=1+1.4*Math.max(0,NIGHT.n),glow=(wx,wy,wz,r,gg,b,I,sz0)=>{I*=nk;_xv.set(cx-wx,cy-wy,cz-wz);const d=_xv.length()||1;_xv.multiplyScalar(0.3/d).add(_xw.set(wx,wy,wz));const sz=sz0*(0.4+0.6*I)*Math.max(1,d/80);
     APX.glow.setMatrixAt(APX.glow.count,_xn.compose(_xv,camera.quaternion,_xs.set(sz,sz,1)));APX.glow.setColorAt(APX.glow.count++,_xc.setRGB(r*I,gg*I,b*I));};
   if(Math.hypot(cx-AP.RX,cz-AP.rz1-300)<4000){const f=(t*2)%1*AP_RAB.length;
     for(let k=0;k<AP_RAB.length;k++){const z=AP_RAB[k],I=Math.max(0,1-Math.abs(f-k)*1.2);if(I<=0)continue;glow(AP.RX,AP.Y+1.45,z,1,1,1,I*I,4.5);}}
@@ -5706,7 +5802,7 @@ function apxDraw(dt){if(!APX.on)return;const Y=AP.Y+0.08,t=GSE.t||0,cx=camera.po
     for(const [n,x,z,ux,uz,o] of GSE.now){const X=gseX(n);if(!X.bc.length||n==='PushTug'&&o&&o.s==='rest')continue;
       if(Math.abs(x-cx)>700||Math.abs(z-cz)>700)continue;
       for(let i=0;i<X.bc.length;i++){const b=X.bc[i],wx=x+ux*b.x-uz*b.z,wy=Y+b.y,wz=z+uz*b.x+ux*b.z;
-        const ph=t*(b.red?11:8.4)+i*1.7+(x*0.37+z*0.61),I=Math.pow(Math.max(0,Math.cos(ph-Math.atan2(cz-wz,cx-wx))),6);
+        const ph=t*(b.red?11:8.4)+i*1.7+(x*0.37+z*0.61),I=(1+1.5*Math.max(0,NIGHT.n))*Math.pow(Math.max(0,Math.cos(ph-Math.atan2(cz-wz,cx-wx))),6);
         const cr=b.red?[1,0.08,0.05]:[1,0.52,0.06],k=0.35+1.9*I;
         APX.lens.setMatrixAt(APX.lens.count,_xn.makeTranslation(wx,wy,wz));APX.lens.setColorAt(APX.lens.count++,_xc.setRGB(cr[0]*k,cr[1]*k,cr[2]*k));
         _xv.set(cx-wx,cy-wy,cz-wz);const d=_xv.length();_xv.multiplyScalar(0.25/d).add(_xw.set(wx,wy,wz));const sz=(0.5+1.6*I)*Math.max(1,d/60);
@@ -6396,7 +6492,11 @@ function buildProps(){
       sig.push([x,0.15,z,Math.atan2(-d.dx,-d.dz)]);SIGNALS.push({n,ax:d.ax});addPost(x,z,0.15);
     }
   }
-  thingSet('Lamp',lamps);thingSet('Hydrant',hyd);thingSet('StreetBin',bins.concat(SPOTS.StreetBin));thingSet('Bench',benches);
+  thingSet('Lamp',lamps);
+  // (v40) the street lamps at night: each head's glow, its pool of light on the road under it and on the pavement
+  {const H=[],P=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);H.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
+      P.push([x+sx*3.4,0.035,z+cz*3.4,9.5]);P.push([x+sx*0.6,y+0.03,z+cz*0.6,5]);}
+    nightPoints(H,2.2);nightPools(P,new THREE.Color(1,0.68,0.38),0.6);}thingSet('Hydrant',hyd);thingSet('StreetBin',bins.concat(SPOTS.StreetBin));thingSet('Bench',benches);
   for(const n of STREET_THINGS)if(n!=='StreetBin')thingSet(n,SPOTS[n]);
   streetSigns();buildSeats();
   instanced(PROPS.Bollard,bol,true,100);instanced(PROPS.Manhole,man,false,70);
@@ -7244,7 +7344,8 @@ function carVisuals(c,dt){
   D.g.rotation.y=-D.a;
   // lamps: running lights always, brake, reverse, the indicators blinking at 1.5 Hz
   const blink=(clock*1.5)%1<0.5?1:0,occupied=c.mode==='ai'||c.mode==='hw'||c.mode==='player';
-  setLamps(c,{drl:occupied?0.85:0,tail:occupied?0.12:0,brake:occupied&&c.braking?1:0,indL:c.ind>0?blink:0,indR:c.ind<0?blink:0,
+  if(occupied&&NIGHT.n>0.02)NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
+  setLamps(c,{drl:occupied?0.85+0.15*NIGHT.n:0,tail:occupied?0.12+0.45*NIGHT.n:0,brake:occupied&&c.braking?1:0,indL:c.ind>0?blink:0,indR:c.ind<0?blink:0,
     reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
 }
 
@@ -8711,7 +8812,7 @@ function updateHUD(dt){
   if(FLY){sp.querySelector('.n').textContent='גובה '+Math.max(0,Math.round(FLY.alt))+' מ׳  ·  מנוע '+Math.round(FLY.thr*100)+'%';
     sp.querySelector('.v').firstChild.nodeValue=Math.round(FLY.V.length()*3.6);sp.querySelector('.bar i').style.width=Math.round(FLY.thr*100)+'%';}
   {const t=$('touch');if(t&&!t.hidden){$('tTu').hidden=$('tTd').hidden=!FLY;}}
-  const mins=600+Math.floor(clock/2),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
+  const mins=Math.floor(gameHour()*60),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
   if($('clock').textContent!==txt)$('clock').textContent=txt;
   let h='';
   if(RIDE)h=canLeaveTrain()?'<b>F</b> לרדת מהרכבת':'ברכבת…';
@@ -8736,6 +8837,7 @@ function useKey(){
   const LP=planeNear();if(LP){enterPlane(LP);return;}
   const T=trainBoardable();if(T){boardTrain(T);return;}
   const c=nearestCar();if(c)enterCar(c);}
+$('nightBtn').addEventListener('click',e=>{e.stopPropagation();nightToggle();e.currentTarget.blur();});
 addEventListener('keydown',e=>{
   if(state!=='play')return;
   if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Tab'].includes(e.code))e.preventDefault();
@@ -8747,6 +8849,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyV'&&FLY)FLY.cock=!FLY.cock;
   if(e.code==='KeyQ')startMove();
   if(e.code==='KeyG')$('fps').hidden=!$('fps').hidden;
+  if(e.code==='KeyN')nightToggle();
   if(e.code==='Tab')$('help').hidden=!$('help').hidden;
   if(e.code==='KeyP')paused=!paused;
 });
@@ -8834,13 +8937,19 @@ function farCarSets(){
     new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06});
   for(const L of [1,2])for(const k of DRAW_KINDS){const T=CARS[k][L===1?'lod1':'lod2']||CARS[k].lod1;
     FARCAR[L][k]=[true,false].map(sh=>farParts(k,T).map(q=>{
-      const paint=q.name==='Paint',mat=q.lens?COPU[q.lens]:paint?(k==='police'?policePaint(CARS.police.cop.band,true):farPaint()):q.mat;
+      const paint=q.name==='Paint',mat=q.lens?COPU[q.lens]:paint?(k==='police'?policePaint(CARS.police.cop.band,true):farPaint()):q.name==='Lamps'?farLampMat(q.mat):q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
       // (each car's paint as its instance's colour: the buffer made here, full size: three.js would make it
       // as long as the count, which is 0 now, and every far car would be drawn black)
       if(paint){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);}
       scene.add(im);return {im,paint,lens:q.lens};}));}
 }
+// (v40: the far cars' lamps: their headlights and tail lights lit at night (the lamp map as the near cars', one texel
+// per lamp: the running lights white, the tail red); one material per model's own)
+function farLampMat(src){const L=NIGHT.farLamps||(NIGHT.farLamps=new Map());if(L.has(src))return L.get(src);
+  const data=new Uint8Array(32),tex=new THREE.DataTexture(data,8,1,THREE.RGBAFormat);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
+  data.set([255,246,232,255, 200,20,8,255],0);for(let i=2;i<8;i++)data[i*4+3]=255;tex.needsUpdate=true;
+  const m=src.clone();m.emissiveMap=tex;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=2.4*Math.max(0,NIGHT.n);L.set(src,m);return m;}
 // (a model's parts drawn far: the police's with the roof's bar, its lenses lit or not)
 function farParts(k,T){const P=T.parts.filter(q=>q.name!=='Plate');if(k!=='police')return P;
   const C=CARS.police.cop,mv=g=>g.clone().translate(0,C.roofY,C.roofZ);
@@ -9467,7 +9576,7 @@ function frame(now){
     assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);drawCrowd();
     updateChunks();
   }
-  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;peopleShadowPass(shadowFocus());renderer.render(scene,camera);FT.calls=renderer.info.render.calls;}
+  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;nightFrame(dt);peopleShadowPass(shadowFocus());renderer.render(scene,camera);FT.calls=renderer.info.render.calls;}
   frameRate(now,dtMs,performance.now()-w0);
 }
 // (the people's shadow map follows the camera's subject: the player, a metre up; the test camera's target)
@@ -9487,7 +9596,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
-  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());renderer.render(scene,camera);},
+  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());renderer.render(scene,camera);},
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
