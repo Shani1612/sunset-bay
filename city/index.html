@@ -321,6 +321,7 @@ function applySky(n){
   scene.environment=n>0.5?ENV_NIGHT:(ENVS.ok?ENVS.rt.texture:ENV_DAY);
   const gl=(sun.intensity*Math.max(0,SUN.y)+hemi.intensity*0.7)/(D.sun*0.77+D.hemi*0.7);
   ENVS.gk.value.setRGB(1,1,1).lerp(sun.color,0.35*(1-cov)).multiplyScalar(Math.min(1.1,gl));
+  ppMood(n,gold,cov,stm);
   if(typeof MATS!=='undefined'&&MATS.LampGlow)MATS.LampGlow.emissiveIntensity=0.15+3.6*n;
   if(NIGHT.farLamps)for(const m of NIGHT.farLamps.values())m.emissiveIntensity=2.4*n;
   if(!NIGHT.beams&&typeof scene!=='undefined')nightBeams();
@@ -418,12 +419,99 @@ function wetRefl(){
   im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
 }
 const _wv=new THREE.Vector3();
+// ---- (v41) the camera's look (after the scene is drawn, on WebGL2 at the higher qualities; not on phones): the
+// scene into a picture (multisampled), then a soft glow round what is bright (the sun, the lamps, the headlights,
+// the runway's lights, the lightning: a bright pass and a 5-level blur down and up), the sun's shafts through gaps
+// (the bright sky by the sun blurred toward it, at a low sun and a clear sky), raindrops on the lens in the rain
+// (they bend the picture under them and run down), and a grade by the hour and the weather (warm at sunset, grey
+// in a storm, blue at night), a vignette and a faint grain. ?pp=0 turns it off; the quality's pp: 2 all, 1 the
+// glow and the grade, 0 none
+const PP={ok:false,lvl:0,w:0,h:0,rt:null,dn:[],up:[],rs:null,rb:null,q:null,sc:null,cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),M:{},n:0,
+  U:{bloomK:{value:0.35},thr:{value:0.8},raysK:{value:0},raysC:{value:new THREE.Color(1,0.85,0.6)},sunUV:{value:new THREE.Vector2(0.5,0.5)},aspect:{value:1},
+    sat:{value:1.05},con:{value:1.03},tint:{value:new THREE.Color(1,1,1)},vig:{value:0.25},drops:{value:0},time:{value:0},res:{value:new THREE.Vector2(1,1)}},
+  off:LOOKQ.get('pp')==='0',sv:new THREE.Vector3(),fw:new THREE.Vector3()};
+function ppInit(){
+  if(!renderer.capabilities.isWebGL2||MOBILE||PP.off)return false;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
+  PP.q=new THREE.Mesh(g);PP.q.frustumCulled=false;PP.sc=new THREE.Scene();PP.sc.add(PP.q);
+  const VS='varying vec2 vUv;void main(){vUv=position.xy*0.5+0.5;gl_Position=vec4(position.xy,0.0,1.0);}';
+  const mk=(fs,u)=>new THREE.ShaderMaterial({vertexShader:VS,fragmentShader:'varying vec2 vUv;\n'+fs,uniforms:Object.assign({tex:{value:null},px:{value:new THREE.Vector2()}},u||{}),depthTest:false,depthWrite:false});
+  // (the bright pass, a 4-tap average down to half size)
+  PP.M.bright=mk(`uniform sampler2D tex;uniform vec2 px;uniform float thr;
+    vec3 b(vec2 o){vec3 c=texture2D(tex,vUv+o).rgb;float l=max(c.r,max(c.g,c.b));return c*max(0.0,l-thr)/max(l,1e-4);}
+    void main(){gl_FragColor=vec4(0.25*(b(-px)+b(px)+b(vec2(px.x,-px.y))+b(vec2(-px.x,px.y))),1.0);}`,{thr:PP.U.thr});
+  PP.M.down=mk(`uniform sampler2D tex;uniform vec2 px;void main(){vec3 c=texture2D(tex,vUv).rgb*4.0+texture2D(tex,vUv-px).rgb+texture2D(tex,vUv+px).rgb
+    +texture2D(tex,vUv+vec2(px.x,-px.y)).rgb+texture2D(tex,vUv+vec2(-px.x,px.y)).rgb;gl_FragColor=vec4(c/8.0,1.0);}`);
+  PP.M.up=mk(`uniform sampler2D tex;uniform sampler2D own;uniform vec2 px;void main(){vec3 c=vec3(0.0);
+    c+=texture2D(tex,vUv+vec2(-px.x*2.0,0.0)).rgb+texture2D(tex,vUv+vec2(px.x*2.0,0.0)).rgb+texture2D(tex,vUv+vec2(0.0,-px.y*2.0)).rgb+texture2D(tex,vUv+vec2(0.0,px.y*2.0)).rgb;
+    c+=2.0*(texture2D(tex,vUv+px).rgb+texture2D(tex,vUv-px).rgb+texture2D(tex,vUv+vec2(px.x,-px.y)).rgb+texture2D(tex,vUv+vec2(-px.x,px.y)).rgb);
+    gl_FragColor=vec4(c/12.0+texture2D(own,vUv).rgb,1.0);}`,{own:{value:null}});
+  // (the shafts: the bright sky close to the sun, then blurred along the lines to it)
+  PP.M.rsrc=mk(`uniform sampler2D tex;uniform vec2 sunUV;uniform float aspect;void main(){vec3 c=texture2D(tex,vUv).rgb;float l=dot(c,vec3(0.3,0.59,0.11));
+    vec2 d=(vUv-sunUV)*vec2(aspect,1.0);gl_FragColor=vec4(c*smoothstep(0.55,0.95,l)*exp(-dot(d,d)*5.0),1.0);}`,{sunUV:PP.U.sunUV,aspect:PP.U.aspect});
+  PP.M.rblur=mk(`uniform sampler2D tex;uniform vec2 sunUV;void main(){vec2 st=(sunUV-vUv)/32.0*0.92,uv=vUv;vec3 c=vec3(0.0);float w=1.0;
+    for(int i=0;i<32;i++){c+=texture2D(tex,uv).rgb*w;w*=0.955;uv+=st;}gl_FragColor=vec4(c/14.0,1.0);}`,{sunUV:PP.U.sunUV});
+  PP.M.comp=mk(`uniform sampler2D tex;uniform sampler2D bloom;uniform sampler2D rays;uniform float bloomK,raysK,sat,con,vig,drops,time,aspect;uniform vec3 raysC,tint;uniform vec2 res;
+    float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+    vec3 drop(vec2 uv,float sc,float sp){vec2 p=uv*vec2(aspect,1.0)*sc,id=floor(p),f=fract(p)-0.5;float h=hh(id),life=fract(time*sp+h);
+      vec2 c=(vec2(hh(id+1.3),hh(id+2.1))-0.5)*0.5;c.y+=0.45-life*0.9*step(0.6,h);float r=0.1+0.16*hh(id+5.0);vec2 d=f-c;
+      float m=(1.0-smoothstep(r*0.6,r,length(d)))*(1.0-life)*step(0.62,hh(id+9.0));return vec3(-d/r,m);}
+    void main(){vec2 uv=vUv;
+      if(drops>0.0){vec3 a=drop(vUv,9.0,0.07),b=drop(vUv+0.37,16.0,0.11);vec3 d=a.z>b.z?a:b;uv+=d.xy*d.z*drops*0.006;}
+      vec3 c=texture2D(tex,uv).rgb;
+      if(drops>0.0){vec3 a=drop(vUv,9.0,0.07);c*=1.0-0.05*drops*a.z*smoothstep(0.6,1.0,length(a.xy));}
+      c+=texture2D(bloom,vUv).rgb*bloomK+texture2D(rays,vUv).rgb*raysC*raysK;
+      float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,sat);c=(c-0.5)*con+0.5;c*=tint;
+      vec2 q=vUv-0.5;c*=1.0-vig*dot(q,q)*1.6;c+=(hh(vUv*res+fract(time)*61.0)-0.5)*0.01;
+      gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`,
+    {bloom:{value:null},rays:{value:null},bloomK:PP.U.bloomK,raysK:PP.U.raysK,raysC:PP.U.raysC,sat:PP.U.sat,con:PP.U.con,tint:PP.U.tint,vig:PP.U.vig,drops:PP.U.drops,time:PP.U.time,aspect:PP.U.aspect,res:PP.U.res});
+  return true;
+}
+function ppSize(){
+  const v=renderer.getDrawingBufferSize(PP.fw),w=Math.max(2,v.x|0),h=Math.max(2,v.y|0);if(w===PP.w&&h===PP.h&&PP.rt)return;
+  PP.w=w;PP.h=h;for(const t of [PP.rt,...PP.dn,...PP.up,PP.rs,PP.rb])if(t)t.dispose();
+  const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false};
+  PP.rt=new THREE.WebGLMultisampleRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false});PP.rt.samples=4;PP.rt.texture.encoding=THREE.sRGBEncoding;
+  PP.dn=[];PP.up=[];for(let i=1;i<=5;i++){const ww=Math.max(1,w>>i),hh=Math.max(1,h>>i);PP.dn.push(new THREE.WebGLRenderTarget(ww,hh,o));if(i<5)PP.up.push(new THREE.WebGLRenderTarget(ww,hh,o));}
+  PP.rs=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);PP.rb=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);
+  PP.U.aspect.value=w/h;PP.U.res.value.set(w,h);
+}
+function ppPass(m,src,dst,px){m.uniforms.tex.value=src.texture;if(px)m.uniforms.px.value.set(px[0],px[1]);PP.q.material=m;renderer.setRenderTarget(dst);renderer.render(PP.sc,PP.cam);PP.n++;}
+// (the mood: set with the sky's lights, by the low sun, the cover, the storm, the night)
+function ppMood(n,gold,cov,stm){const U=PP.U;
+  U.bloomK.value=0.28+0.3*n+0.12*WX.rain+0.08*gold;U.thr.value=0.84-0.14*n-0.04*WX.rain;
+  U.sat.value=1.05+0.1*gold*(1-cov)-0.2*cov-0.04*n;U.con.value=1.04-0.05*cov+0.03*n;U.vig.value=0.22+0.12*n+0.1*stm;
+  U.tint.value.setRGB(1,1,1).lerp(_ppT.setRGB(1.06,1.0,0.9),gold*(1-cov)*(1-n)).lerp(_ppT.setRGB(0.96,0.99,1.04),cov*(1-n)).lerp(_ppT.setRGB(0.94,0.98,1.06),n);
+  U.raysC.value.setRGB(1,0.92,0.78).lerp(_ppT.setRGB(1,0.62,0.32),gold);PP.rk=(0.25+0.75*gold)*(1-cov)*(1-n);}
+const _ppT=new THREE.Color();
+function ppRender(sc,cam){
+  PP.n=0;
+  const want=!PP.off&&QUAL&&QUAL.pp>0&&!(typeof STUDIO!=='undefined'&&STUDIO);
+  if(want&&!PP.ok&&PP.ok!==null)PP.ok=ppInit()||null;
+  if(!want||!PP.ok){renderer.render(sc,cam);return renderer.info.render.calls;}
+  ppSize();renderer.setRenderTarget(PP.rt);renderer.render(sc,cam);const calls=renderer.info.render.calls;
+  const U=PP.U,w=PP.w,h=PP.h;U.time.value=clock%100;
+  ppPass(PP.M.bright,PP.rt,PP.dn[0],[1/w,1/h]);
+  for(let i=1;i<5;i++)ppPass(PP.M.down,PP.dn[i-1],PP.dn[i],[0.5/PP.dn[i-1].width,0.5/PP.dn[i-1].height]);
+  let src=PP.dn[4];for(let i=3;i>=0;i--){PP.M.up.uniforms.own.value=PP.dn[i].texture;ppPass(PP.M.up,src,PP.up[i],[0.5/src.width,0.5/src.height]);src=PP.up[i];}
+  // the sun's place on the screen (its shafts only when it is ahead, and the pp's level is 2)
+  let rk=0;if(QUAL.pp>1&&PP.rk>0.01){cam.getWorldDirection(PP.fw);const dd=PP.fw.dot(SKY.sun);
+    if(dd>0.05){PP.sv.copy(SKY.sun).multiplyScalar(1000).add(cam.position).project(cam);U.sunUV.value.set(PP.sv.x*0.5+0.5,PP.sv.y*0.5+0.5);
+      rk=PP.rk*smoothS(0.05,0.5,dd)*(1-smoothS(0.6,1.1,Math.max(Math.abs(PP.sv.x),Math.abs(PP.sv.y))));
+      if(rk>0.01){ppPass(PP.M.rsrc,PP.rt,PP.rs);ppPass(PP.M.rblur,PP.rs,PP.rb);}}}
+  U.raysK.value=rk;
+  const inShop=typeof shopAt==='function'&&shopAt(cam.position.x,cam.position.z);
+  U.drops.value=QUAL.pp>1&&!inShop&&RAIN.U&&RAIN.U.occOn.value>0?Math.min(1,WX.rain*1.2):0;
+  const C=PP.M.comp;C.uniforms.bloom.value=PP.up[0].texture;C.uniforms.rays.value=PP.rb.texture;if(rk<=0.01)U.raysK.value=0;
+  PP.q.material=C;C.uniforms.tex.value=PP.rt.texture;renderer.setRenderTarget(null);renderer.render(PP.sc,PP.cam);PP.n++;
+  return calls+PP.n;
+}
 const _nbm=new THREE.Matrix4();
 // (the headlights' beams: a long soft patch on the road ahead of each near car, up to 16)
 function nightBeams(){const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d'),d=x.createImageData(64,128);
   // (v41: soft to its every edge: brightest near the car, widening and fading ahead)
   for(let j=0;j<128;j++){const v=j/127,wd=0.18+0.32*v;for(let i=0;i<64;i++){const u=Math.abs((i+0.5)/64-0.5)/wd,o=(j*64+i)*4;
-    const a=Math.max(0,1-u*u)*Math.pow(1-v,1.6)*Math.min(1,v*9);d.data[o]=255;d.data[o+1]=248;d.data[o+2]=230;d.data[o+3]=Math.round(230*a);}}
+    const a=Math.pow(Math.max(0,1-u*u),2)*Math.pow(1-v,1.8)*Math.min(1,v*5);d.data[o]=255;d.data[o+1]=248;d.data[o+2]=230;d.data[o+3]=Math.round(190*a);}}
   x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);
   const geo=new THREE.PlaneGeometry(4.2,14).rotateX(-Math.PI/2);       // (its near end (the texture's bottom) toward the car: -z)
   const m=new THREE.MeshBasicMaterial({map:t,color:new THREE.Color(0.55,0.52,0.46),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
@@ -9198,11 +9286,11 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
 // =====================================================================================================
 const QL=[ // pixel ratio, shadow map, shadows drawn every n frames, full-detail buildings, trees, cars, people's detailed model
   // (LOD0), people with a model of their own (the rest are the crowd's), the crowd (m)
-  {pr:1.5,sh:2048,se:1,hi:115,tree:110,car:26,npc:14,near:36,crowd:240},
-  {pr:1.25,sh:2048,se:1,hi:100,tree:95,car:24,npc:12,near:32,crowd:210},
-  {pr:1.0,sh:1536,se:1,hi:90,tree:85,car:22,npc:11,near:28,crowd:180},
-  {pr:0.9,sh:1024,se:2,hi:80,tree:75,car:20,npc:10,near:24,crowd:150},
-  {pr:0.8,sh:1024,se:2,hi:70,tree:70,car:18,npc:9,near:20,crowd:120}];
+  {pr:1.5,sh:2048,se:1,hi:115,tree:110,car:26,npc:14,near:36,crowd:240,pp:2},
+  {pr:1.25,sh:2048,se:1,hi:100,tree:95,car:24,npc:12,near:32,crowd:210,pp:2},
+  {pr:1.0,sh:1536,se:1,hi:90,tree:85,car:22,npc:11,near:28,crowd:180,pp:1},
+  {pr:0.9,sh:1024,se:2,hi:80,tree:75,car:20,npc:10,near:24,crowd:150,pp:1},
+  {pr:0.8,sh:1024,se:2,hi:70,tree:70,car:18,npc:9,near:20,crowd:120,pp:0}];
 let QI=-1,QUAL=QL[0],qAuto=true;
 function setQuality(i){
   i=clamp(i,0,QL.length-1);if(i===QI)return;QI=i;QUAL=QL[i];
@@ -9880,7 +9968,7 @@ function frame(now){
     assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);drawCrowd();
     updateChunks();
   }
-  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;nightFrame(dt);peopleShadowPass(shadowFocus());renderer.render(scene,camera);FT.calls=renderer.info.render.calls;}
+  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;nightFrame(dt);peopleShadowPass(shadowFocus());FT.calls=ppRender(scene,camera);}
   frameRate(now,dtMs,performance.now()-w0);
 }
 // (the people's shadow map follows the camera's subject: the player, a metre up; the test camera's target)
@@ -9896,11 +9984,11 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{PP,ppRender,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
-  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());renderer.render(scene,camera);},
+  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());ppRender(scene,camera);},
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
