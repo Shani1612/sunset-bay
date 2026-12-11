@@ -1105,6 +1105,22 @@ The airport got what a real one has around its runway and apron (all original de
   railway to the terminal, with stairs at both ends (bollards at their feet). The old car park east of the
   terminal is gone; its road stays as the service road.
 
+## v38: the planes' wheels turn, the gear folds up
+
+- **The gear is its own models** (`blender/make_planes.py`): every airliner, the regional and business jets and the
+  turboprop have a nose leg and two main legs as separate objects, each with its hinge at its origin. The wheels are
+  one shared `PlaneWheel` (a tyre with grooves and bolted hubs), scaled to each wheel. The airframe's extra `gear` lists
+  each leg: its hinge, its fold axis and angle, and its wheels.
+- **In the game** (`apGearStep`, `drawPlanes`):
+  - The wheels turn by the distance rolled on the ground: forward on landings, taxiing and take-off, backward when
+    pushed back. In the air they stop.
+  - The gear folds up 10 m after take-off (and on a go-around): the main legs inboard, the nose leg forward, over 8 s.
+    The last quarter draws each leg into its bay, and once up it is not drawn. On the approach it comes down from
+    200 m, some 50 s before the wheels touch.
+  - The light plane keeps its fixed gear, as real four-seat trainers do.
+- **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
+  never up on the ground, and the distance each type's wheels rolled forward and back.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
