@@ -624,6 +624,29 @@ const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:ter
 function rsHill(x,z){const d=Math.hypot(x-RSL.x,z-RSL.z);return d>=74?0:1-sstep(26,74,d);}
 const bayW=s=>13*clamp(Math.min(s-RSL.b0,RSL.b1-s)/30,0,1);
 function inBay(L,m){return !!L&&L.s>RSL.b0-m&&L.s<RSL.b1+m&&L.v<-HW_HALF+0.5&&-L.v-HW_HALF<bayW(L.s)+m;}
+// ---- the airport, east of the railway's airport station: its ground one level (the station's yard's), eased into
+// the land over 30 m. The runway north-south (thresholds at rz0 and rz1, 2000 m; 45 m wide, 7.5 m shoulders, 30 m
+// blast pads), the parallel taxiway 70 m west of it with four links, the apron before the terminal and the hangars,
+// the landside pad (tower, hangars, fuel farm), the car park south of the fence and the road in from the CZ road
+const AP=(()=>{const S=RAIL.ST[1],Y=S.y+RAIL_PFH-0.02;
+  const A={x0:1176,x1:1488,z0:-2395,z1:-112,Y,ease:30,RX:1440,RW:22.5,RSH:7.5,rz0:-2300,rz1:-300,TX:1370,TW:11.5,TSH:5,
+    links:[-2300,-1650,-1000,-320],fenceZ0:-2390,fenceZ1:-252,fenceX0:1180,fenceX1:1497,gate:[1296,1304],
+    term:{x0:1190,x1:1238,z0:-548,z1:-262},stands:[-505,-445,-385,-325]};
+  const T=A.TW+A.TSH,R=A.RW+A.RSH;
+  A.rects=[                                                       // [x0, z0, x1, z1, kind]
+    [A.RX-R,A.rz0-30,A.RX+R,A.rz1+30,'rwy'],
+    [A.TX-T,A.rz0-T,A.TX+T,A.links[3]+T,'twy'],
+    ...A.links.map(z=>[A.TX+T-0.5,z-T,A.RX-R+0.5,z+T,'twy']),
+    [1238,-820,A.TX-T+0.5,-265,'apron'],
+    [1184,-1000,1238.5,-556,'pad'],
+    [1160,-420,1190.5,-300,'walk'],
+    [1185,-246,1340,-128,'park'],
+    [1294,-128.5,1306,-40,'road']];
+  return A;})();
+function apIn(x,z,m){return x>AP.x0-m&&x<AP.x1+m&&z>AP.z0-m&&z<AP.z1+m;}
+function apPaved(x,z,m){if(!apIn(x,z,m+40)&&!(x>1290-m&&x<1310+m&&z>-130-m&&z<-38))return false;
+  for(const r of AP.rects)if(x>r[0]-m&&x<r[2]+m&&z>r[1]-m&&z<r[3]+m)return true;
+  const t=AP.term;return x>t.x0-m&&x<t.x1+m&&z>t.z0-m&&z<t.z1+m;}
 const FARM=(()=>{
   const GX=-250,GZ=CZ-3200,F={GX,GZ,roads:[],G:new Map(),steads:[]};
   const hwyNear=(x,z,m)=>{const L=hwSV(x,z);if(!L)return false;if(Math.abs(L.v)<m)return true;const Q=plazaAt(L.s,L.v);return !!(Q&&Q.w<160&&Math.abs(Q.a)<350);};
@@ -633,7 +656,7 @@ const FARM=(()=>{
     for(const I of ICS){if(cross&&Math.abs(z-I.Z)<0.5&&x>I.x0-30&&x<I.x1+30)return x>I.x0+2&&x<I.x1-2;   // (its own road: paved there)
       if(icD(I,x,z,!!cross)<(m?10:25))return true;}
     return x<PROM1+70||x>HX1+890||Math.abs(z)>HZ-75||(x<MAXX+90&&Math.abs(z)<PARK_Z+20)||
-    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||!!rsIn(x,z,m?4:16)||Math.hypot(x-RSL.x,z-RSL.z)<(m?80:95)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52))||(!(cross&&railCross(x,z))&&railNear(x,z,m?34:50));};
+    (x>RX0-70&&x<RX1+80&&Math.abs(z-CZ)<730)||!!rsIn(x,z,m?4:16)||apIn(x,z,m?4:16)||Math.hypot(x-RSL.x,z-RSL.z)<(m?80:95)||(Math.abs(x-CST.x)<62&&Math.abs(z-CST.z)<48)||riverNear(x,z,m?30:44)||hwyNear(x,z,m?42:58)||(!(cross&&h6Cross(x,z))&&h6Near(x,z,m?36:52))||(!(cross&&railCross(x,z))&&railNear(x,z,m?34:50));};
   F.hwyNear=hwyNear;
   function riverNear(x,z,m){const Q=riverQ(x,z);return !!(Q&&Q.e<Q.beach+m);}
   // (the roads: each line's runs of open land, 150 m or more; their profile every 5 m)
@@ -686,6 +709,8 @@ function terrRaw(x,z){
   // (the country's police station: its ground level, eased into the land round it; not into the road's)
   {const ax=Math.abs(x-CST.x),dz=z-CST.z;if(ax<60&&dz>-27&&dz<50){if(CST.Y===undefined)CST.Y=terrNatural(CST.x,CST.z);
     const k=(1-sstep(32,58,ax))*sstep(-26,-20,dz)*(1-sstep(24,48,dz));h=lerp(h,CST.Y,k);}}
+  // (the airport: level, eased into the land round it; the road in, down to the CZ road's level)
+  {const e=Math.hypot(Math.max(AP.x0-x,0,x-AP.x1),Math.max(AP.z0-z,0,z-AP.z1));if(e<AP.ease)h=lerp(h,AP.Y,1-sstep(0,AP.ease,e));}
   // (the railway: the hill over its tunnel; its formation (0.78 m under the rails' top, 5.4 m out either side) with
   // cuttings and embankments (1 in 2; 1 in 1 into the hill); at its level crossings, the road's height; under its
   // bridges, the cones of fill before the abutments and the ground kept 3.2 m under the deck; by its platforms, the
@@ -4133,6 +4158,7 @@ function hardAt(x,z,m){
   {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m&&!(h6Span(L6.s)&&terrH(x,z)<alRoadY(H6,L6.s,0)-3))return true;}
   {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal+m&&Math.abs(LR.v)<6.8+Math.min(m,1.5)&&!(railSpan(LR.s)&&terrH(x,z)<alAt(RAIL,LR.s).y-3))return true;}
   if(x>=RX1+100&&x<HX1+824&&Math.abs(z-CZ)<4.3+m)return true;
+  if(apPaved(x,z,m))return true;                                                        // (the airport's paving)
   if(rsIn(x,z,m)||inBay(hwSV(x,z),m))return true;                                     // (the roadside places' lots, the lay-by)
   for(const I of ICS)if(x>I.x0-m&&x<I.x1+m){const az=Math.abs(z-I.Z),ax=Math.abs(x-I.X);     // (an added interchange's road, its junctions)
     if(az<icW(I,ax)+m||(Math.abs(ax-I.RX)<11+m&&az<13+m))return true;}
@@ -4157,6 +4183,7 @@ function xClear(x,z,m,o){o=o||{};const C=CTRY,inC=x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1
   if(x>MAXX-4&&Math.abs(z-CZ)<14+m)return false;                                    // (the street east, the fill, the bridge)
   for(const I of ICS)if(x>I.x0-10&&x<I.x1+10&&Math.abs(z-I.Z)<14+m)return false;     // (the added interchanges' roads)
   if(Math.abs(x-CST.x)<34+m&&Math.abs(z-CST.z)<24+m)return false;                   // (the country's police station)
+  if(apIn(x,z,m+6)||apPaved(x,z,m+3))return false;                                 // (the airport)
   if(rsIn(x,z,m+4)||Math.hypot(x-RSL.x,z-RSL.z)<30+m||inBay(hwSV(x,z),m+4))return false;   // (the roadside places)
   const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF+m+(o.hw!==undefined?o.hw:6))return false;
   if(L&&!o.plaza){const Q=plazaAt(L.s,L.v);if(Q&&Q.w<128&&Math.abs(Q.a)<335)return false;}
@@ -4983,6 +5010,72 @@ function drawLED(){const C=RS_LED.cv;if(!C)return;const g=C.getContext('2d'),k=R
   RS_LED.tex.needsUpdate=true;}
 function updateRoadside(dt){RS_LED.t+=dt;if(RS_LED.t>2.5){RS_LED.t=0;drawLED();}
   if(RS_LED.arrow){RS_LED.blink=(RS_LED.blink+dt)%1;RS_LED.arrow.color.setScalar(RS_LED.blink<0.55?1:0.12);}}
+// ---- the airport's ground: its paving (the runway and taxiways' asphalt, the aprons' concrete, the car park, the road
+// in, the walk from the station's platform), its markings (one atlas: white and yellow, the runway's numbers, the
+// stands' numbers) and its fence (the railway's fence pieces), with a gap at the gate from the car park
+const AP_STATE={marks:0,fence:0};
+function buildAirport(){
+  const A=AP,Y=A.Y;
+  const K={rwy:newG(),twy:newG(),apron:newG(),pad:newG(),walk:newG(),park:newG(),road:newG()};
+  const dy={rwy:0.09,twy:0.085,apron:0.08,pad:0.08,walk:0.1,park:0.09,road:0.06};
+  for(const r of A.rects){const G=K[r[4]];
+    if(r[4]==='road'){const nz=Math.ceil((r[3]-r[1])/4),k0=G.p.length/3;            // (the road in: on the ground)
+      for(let j=0;j<=nz;j++){const z=r[1]+(r[3]-r[1])*j/nz;for(const x of [r[0],r[2]]){G.p.push(x,countryY(x,z)+0.06,z);G.n.push(0,1,0);G.u.push(x/6,z/6);}}
+      for(let j=0;j<nz;j++){const a=k0+j*2;G.i.push(a,a+2,a+1,a+1,a+2,a+3);}continue;}
+    quadInto(G,r[0],r[1],r[2],r[3],Y+dy[r[4]],r[4]==='walk'?3:r[4]==='apron'||r[4]==='pad'?8:10);}
+  {const t=A.term;quadInto(K.pad,t.x0,t.z0,t.x1,t.z1,Y+0.08,8);}
+  const asph=texMat('asphalt_light',0.92);asph.color.set(0x8c8c8c);
+  const park=texMat('asphalt_light',0.9);
+  const conc=texMat('curb',0.85);conc.color.set(0xb9b5ad);
+  for(const [k,m] of [['rwy',asph],['twy',asph],['apron',conc],['pad',conc],['walk',texMat('sidewalk_light',0.8)],['park',park],['road',park]])
+    if(K[k].p.length)meshOf(K[k],m,false);
+  // the markings' atlas (512 x 256): white, yellow; the runway's numbers; the stands' numbers
+  const cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
+  g.fillStyle='#f4f4f0';g.fillRect(0,0,32,32);g.fillStyle='#f2c230';g.fillRect(32,0,32,32);
+  g.textAlign='center';g.textBaseline='middle';g.font='bold 170px Arial, sans-serif';g.fillStyle='#f4f4f0';
+  g.fillText('36',128,166);g.fillText('18',384,166);
+  g.font='bold 56px Arial, sans-serif';g.fillStyle='#f2c230';for(let i=0;i<4;i++)g.fillText(String(i+1),96+i*64,34);
+  const MT=new THREE.CanvasTexture(cv);MT.encoding=THREE.sRGBEncoding;MT.anisotropy=MAX_ANISO;
+  const R=(x,y,w,h)=>[x/512,1-(y+h)/256,(x+w)/512,1-y/256];
+  const WH=R(12,12,8,8),YE=R(44,12,8,8);
+  const M=newG(),ym=Y+0.11;
+  // (a quad: its middle (cx, cz), its top toward (ux, uz), w across, h along; uv rect)
+  const mq=(cx,cz,ux,uz,w,h,uv)=>{const rx=-uz,rz=ux,k=M.p.length/3;
+    for(const [a,b,u,v] of [[-1,-1,uv[0],uv[1]],[1,-1,uv[2],uv[1]],[1,1,uv[2],uv[3]],[-1,1,uv[0],uv[3]]]){
+      M.p.push(cx+rx*a*w/2+ux*b*h/2,ym,cz+rz*a*w/2+uz*b*h/2);M.n.push(0,1,0);M.u.push(u,v);}
+    M.i.push(k,k+2,k+1,k,k+3,k+2);};
+  const box=(x0,z0,x1,z1,uv)=>mq((x0+x1)/2,(z0+z1)/2,0,-1,x1-x0,z1-z0,uv);
+  // the runway: edge lines, thresholds' bars, numbers, the touchdown zone, aiming points, the centre line
+  for(const sx of [-1,1])box(A.RX+sx*(A.RW-0.9)-0.45,A.rz0,A.RX+sx*(A.RW-0.9)+0.45,A.rz1,WH);
+  for(const [zt,d,num] of [[A.rz1,-1,R(16,40,224,212)],[A.rz0,1,R(272,40,224,212)]]){
+    const zz=a=>zt+d*a;
+    for(const sx of [-1,1])for(let i=0;i<6;i++){const x=A.RX+sx*(3+i*3.4);box(x-0.9,Math.min(zz(6),zz(36)),x+0.9,Math.max(zz(6),zz(36)),WH);}
+    mq(A.RX,zz(54),0,d,14,13,num);
+    for(const [a,n] of [[150,3],[300,3],[450,2],[600,2],[750,1],[900,1]])for(const sx of [-1,1])for(let k=0;k<n;k++){
+      const x=A.RX+sx*(4+k*3.4);box(x-0.9,Math.min(zz(a),zz(a+22.5)),x+0.9,Math.max(zz(a),zz(a+22.5)),WH);}
+    for(const sx of [-1,1]){const x0=A.RX+sx*9,x1=A.RX+sx*15;box(Math.min(x0,x1),Math.min(zz(400),zz(445)),Math.max(x0,x1),Math.max(zz(400),zz(445)),WH);}}
+  for(let z=A.rz0+70;z+30<=A.rz1-70;z+=50)box(A.RX-0.45,z,A.RX+0.45,z+30,WH);
+  // the taxiways: yellow centre lines, the holding positions on the links
+  const yl=(x0,z0,x1,z1)=>{const L=Math.hypot(x1-x0,z1-z0);mq((x0+x1)/2,(z0+z1)/2,(x1-x0)/L,(z1-z0)/L,0.3,L,YE);};
+  const T=A.TW+A.TSH,RR=A.RW+A.RSH;
+  yl(A.TX,A.rz0,A.TX,A.links[3]);
+  for(const z of A.links){yl(A.TX,z,A.RX,z);const hx=A.RX-RR-7;
+    for(const [o,dash] of [[0,0],[0.45,0],[0.9,1],[1.35,1]]){if(!dash)yl(hx+o,z-A.TW,hx+o,z+A.TW);else for(let q=z-A.TW;q<z+A.TW;q+=2)yl(hx+o,q,hx+o,Math.min(q+1,z+A.TW));}}
+  // the apron: its taxilane, the ways to the taxiway, the stands' lead-in lines, stop bars and numbers
+  yl(1325,-805,1325,-300);yl(1325,-805,A.TX,-805);yl(1325,-300,A.TX,-300);
+  A.stands.forEach((z,i)=>{yl(1325,z,1250,z);yl(1251,z-2,1251,z+2);mq(1259,z,-1,0,6,6,R(64+i*64,2,64,64));});
+  M.u.length&&(AP_STATE.marks=M.p.length/12);
+  meshOf(M,new THREE.MeshStandardMaterial({map:MT,roughness:0.7,transparent:true,alphaTest:0.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4}),false);
+  // the fence: the railway's pieces, every 10 m round the airside (west side, north, east, south with the gate)
+  const FG=RAILG&&RAILG.scene.getObjectByName('LineFence')?tpl(RAILG.scene,'LineFence',false):null;
+  if(FG){const L=[];const run=(ax,az,bx,bz,skip)=>{const n=Math.round(Math.hypot(bx-ax,bz-az)/10);
+      for(let i=0;i<n;i++){const x0=ax+(bx-ax)*i/n,z0=az+(bz-az)*i/n,x1=ax+(bx-ax)*(i+1)/n,z1=az+(bz-az)*(i+1)/n,cx=(x0+x1)/2,cz=(z0+z1)/2;
+        if(skip&&skip(cx,cz))continue;const y0=countryY(x0,z0),y1=countryY(x1,z1),Ln=Math.hypot(x1-x0,z1-z0);
+        const Mx=modM(cx,(y0+y1)/2,cz,x1-x0,z1-z0,(y1-y0)/Ln,1,Ln/10);Mx.multiply(new THREE.Matrix4().makeRotationY(Math.PI/2));L.push({m:Mx});addLine(x0,z0,x1,z1,0.08,(y0+y1)/2,-0.5,2.2);}};
+    const X0=A.fenceX0,X1=A.fenceX1,Z0=A.fenceZ0,Z1=A.fenceZ1,t=A.term;
+    run(X0,t.z0,X0,Z0);run(X0,Z0,X1,Z0);run(X1,Z0,X1,Z1);run(X1,Z1,t.x1,Z1,(x)=>x>A.gate[0]-5&&x<A.gate[1]+5);run(X0,t.z0,t.x0,t.z0);run(t.x1,Z1,t.x1,t.z1);
+    instancedM(FG,L,false,420);AP_STATE.fence=L.length;}
+}
 function buildHighway(){
   hwPaths();
   const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG,BRIDGE2G,RIVERG].find(G=>G&&G.scene.getObjectByName(n));
@@ -5143,6 +5236,7 @@ function buildHighway(){
     instancedM(T,I[n],n!=='Barrier'&&n!=='GuardRail',VIS[n]);}
   if(TRUCKSG)for(const n in TRK){if(!TRK[n].length)continue;const T=tpl(TRUCKSG.scene,n,false);if(T)instancedM(T,TRK[n],true,700);}
   try{buildRoadside();}catch(e){console.warn('roadside',e);}
+  try{buildAirport();}catch(e){console.warn('airport',e);}
   buildFarms();
   try{buildRiverside();}catch(e){console.warn('riverside',e);}
   buildExtras();
@@ -8559,7 +8653,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{RSZ,RSL,RW,RS_LED,RS_CARS,inBay,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
