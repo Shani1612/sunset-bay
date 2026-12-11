@@ -257,8 +257,9 @@ const ENVS={scene:new THREE.Scene(),rt:null,cam:null,key:null,t:-9,ok:false,gk:{
 }catch(e){console.warn('env',e);}})();
 function envUpdate(){
   if(!ENVS.ok)return;
+  if(ENVS.key&&clock-ENVS.t<(MOBILE?1.5:0.5))return;
   const u=SKYU,k=[u.sunDir.value.y*40,u.sunDir.value.x*6,u.sunDir.value.z*6,u.night.value*25,u.cover.value*25,u.storm.value*15,u.bow.value*8,ENVS.gk.value.r*20];
-  if(ENVS.key){if(clock-ENVS.t<(MOBILE?1.5:0.5))return;let d=0;for(let i=0;i<k.length;i++)d=Math.max(d,Math.abs(k[i]-ENVS.key[i]));if(d<1)return;}
+  if(ENVS.key){let d=0;for(let i=0;i<k.length;i++)d=Math.max(d,Math.abs(k[i]-ENVS.key[i]));if(d<1)return;}
   ENVS.key=k;ENVS.t=clock;const fl=u.flash.value;u.flash.value=0;
   const sm=renderer.shadowMap,nu=sm.needsUpdate;ENVS.cam.update(renderer,ENVS.scene);sm.needsUpdate=nu;u.flash.value=fl;
 }
@@ -539,14 +540,15 @@ function nightPools(list,col,k){if(!list.length)return;const geo=new THREE.Plane
 // it from the start. The states' targets eased: cover in 25 s, the rain in 12 s, the storm in 15 s (4 s held by the
 // key); wet follows the rain (soaked in 40 s, dry in 2.5 minutes); a rainbow while it clears with the sun up and
 // low enough; the lightning's flashes in a storm (each one, two or three flickers; thunder after, see wxThunder)
-const WXS={clear:{cover:0.04,rain:0,storm:0,d:[240,420]},cloudy:{cover:0.72,rain:0,storm:0,d:[90,150]},rain:{cover:0.96,rain:0.72,storm:0.12,d:[150,270]},
+const WXS={clear:{cover:0.04,rain:0,storm:0,d:[330,560]},cloudy:{cover:0.72,rain:0,storm:0,d:[90,150]},rain:{cover:0.96,rain:0.72,storm:0.12,d:[150,270]},
   storm:{cover:1,rain:1,storm:1,d:[100,170]},clearing:{cover:0.32,rain:0,storm:0,d:[100,160]}};
 const WX_MODES=['auto','clear','rain','storm'],WX_ICON={auto:'🌤️',clear:'☀️',rain:'🌧️',storm:'⛈️',cloudy:'☁️'},WX_NAME={auto:'מזג אוויר משתנה',clear:'שמיים בהירים',rain:'גשם',storm:'סערה',cloudy:'מעונן'};
 WX.r=rng((Date.now()&0xffff)+7);
 {const q=LOOKQ.get('weather');if(q&&WXS[q]){WX.mode=q==='cloudy'?'auto':q;WX.st=q;WX.T=q==='cloudy'?120:1e9;const S=WXS[q];WX.cover=S.cover;WX.rain=S.rain;WX.storm=S.storm;WX.wet=S.rain>0?1:0;}
   else{WX.T=150+WX.r()*90;}}
 WX.ft=4;WX.fq=[];WX.fast=0;
-function wxNext(){const r=WX.r(),s=WX.st;return s==='clear'?'cloudy':s==='cloudy'?(r<0.7?'rain':'clearing'):s==='rain'?(r<0.45?'storm':'clearing'):s==='storm'?'rain2':'clear';}
+function wxNext(){const r=WX.r(),s=WX.st;if(s==='rain'&&WX.hadStorm){WX.hadStorm=false;return 'clearing';}
+  return s==='clear'?'cloudy':s==='cloudy'?(r<0.65?'rain':'clearing'):s==='rain'?(r<0.4?'storm':'clearing'):s==='storm'?(WX.hadStorm=true,'rain2'):'clear';}
 function wxSet(st){if(st==='rain2'){WX.st='rain';WX.T=60+WX.r()*60;return;}WX.st=st;const d=WXS[st].d;WX.T=d[0]+WX.r()*(d[1]-d[0]);}
 function wxToggle(){const i=(WX_MODES.indexOf(WX.mode)+1)%WX_MODES.length;WX.mode=WX_MODES[i];WX.fast=8;
   if(WX.mode==='auto')wxSet('clearing');else{WX.st=WX.mode;WX.T=1e9;}
@@ -566,7 +568,7 @@ function wxStep(dt){
   if(W.storm>0.55){W.ft-=dt;if(W.ft<=0){W.ft=4+W.r()*10;const n=1+Math.floor(W.r()*3);let t=0;
       for(let i=0;i<n;i++){W.fq.push([t,0.06+W.r()*0.12,0.6+W.r()*0.6]);t+=0.08+W.r()*0.16;}
       if(typeof wxBolt==='function')wxBolt(W.r()<0.55);}}
-  for(let i=W.fq.length-1;i>=0;i--){const q=W.fq[i];q[0]-=dt;if(q[0]<=0){W.flash=Math.max(W.flash,q[2]*Math.min(1,(q[0]+q[1])/q[1]));if(q[0]+q[1]<=0)W.fq.splice(i,1);}}
+  for(let i=W.fq.length-1;i>=0;i--){const q=W.fq[i];q[0]-=dt;if(q[0]<=0){W.flash=Math.min(1,Math.max(W.flash,q[2]*Math.min(1,(q[0]+q[1])/q[1])));if(q[0]+q[1]<=0)W.fq.splice(i,1);}}
   if(Math.abs(W.cover-c0)+Math.abs(W.rain-r0)+Math.abs(W.storm-s0)+Math.abs(W.wet-w0)*0.5+Math.abs(W.bow-b0)>0.003||W.flash!==f0)SKY.dirty=true;
   WETU.uWet.value=W.wet;WETU.uRain.value=W.rain;WETU.uWT.value=clock%1000;
   if(typeof WIND!=='undefined'&&WIND.k)WIND.k.value=1+0.7*W.rain+1.5*W.storm;
@@ -575,10 +577,10 @@ function wxStep(dt){
 
 // ---- (v41) the rain: streaks (one draw call: up to 12000, in a 50 x 30 x 50 m box round the camera, wrapped in the
 // vertex shader; as many shown as the rain is heavy), slanted by the wind, none under a roof, a bridge, an awning
-// or a tree (a map of the highest surface round the camera, drawn from above when the camera has moved 6 m, every
-// 2 s while it rains); splashes on that surface (one draw call); the streaks lit as the sky is
+// or a tree (a map of the highest surface 128 m round the camera, drawn from above when the camera has moved 30 m,
+// every 6 s while it rains); splashes on that surface (one draw call); the streaks lit as the sky is
 const RAIN={mesh:null,spl:null,U:null,occ:null,oc:null,om:null,c:new THREE.Vector3(1e9,0,1e9),t:-9,
-  vt:renderer.capabilities.maxVertexTextures>0,S:64,res:256,top:120,near:0.1,far:300};
+  vt:renderer.capabilities.maxVertexTextures>0,S:128,res:256,top:120,near:0.1,far:300};
 function rainInit(){
   const N=MOBILE?4000:12000,NS=MOBILE?260:700,r=rng(77);
   RAIN.occ=new THREE.WebGLRenderTarget(RAIN.res,RAIN.res,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false});
@@ -654,7 +656,7 @@ function rainFrame(dt){
   U.fall.value.set(1.2+4.5*W.wind,-9.5-2*W.storm,0.6+1.5*W.wind);U.len.value=0.5+0.35*W.storm;
   const lv=Math.min(1,hemi.intensity*0.75+sun.intensity*0.12);U.col.value.setRGB(0.75,0.78,0.82).multiplyScalar(0.25+0.75*lv).lerp(SKY.C.flash,Math.min(1,W.flash*0.8));
   U.ground.value=player.y||0;
-  if(RAIN.vt&&(Math.hypot(cp.x-RAIN.c.x,cp.z-RAIN.c.z)>6||Math.abs(cp.y+RAIN.top-RAIN.c.y)>40||clock-RAIN.t>2))rainOcc(cp.x,cp.y,cp.z);
+  if(RAIN.vt&&(Math.hypot(cp.x-RAIN.c.x,cp.z-RAIN.c.z)>30||Math.abs(cp.y+RAIN.top-RAIN.c.y)>40||clock-RAIN.t>6))rainOcc(cp.x,cp.y,cp.z);
 }
 
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
@@ -9984,7 +9986,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{PP,ppRender,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{PP,ppRender,nightFrame,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
