@@ -5099,19 +5099,6 @@ function buildAirport(){
     SOLIDS.push({x0:1260.4,x1:1273.5,z0:zc-0.9,z1:zc+0.9});});
   add('FuelTruck',modM(1262,Y+0.08,-628,1,0));SOLIDS.push({x0:1256.8,x1:1267.2,z0:-629.3,z1:-626.7});
   add('StairsTruck',modM(1262,Y+0.08,-640,1,0));SOLIDS.push({x0:1257.6,x1:1266.6,z0:-641.2,z1:-638.8});
-  // the planes parked (planes.glb): jets at stands 1 and 3, their noses west at the stop bars (x 1251), their front left
-  // doors (13.6 m behind the origin, 1.95 m to the left: +z) at the bridges' cabs; a turboprop on the apron; the light
-  // plane outside the north hangar's door, its nose east
-  {const P=[];AP_STATE.planes=P;
-    const put=(type,x,z,hx,hz)=>{P.push({type,x,y:Y+0.08,z,hx,hz});};
-    for(const i of [0,2])put('Jet',1270,A.stands[i]-0.25,-1,0);
-    put('Turboprop',1286,-580,-1,0);put('LightPlane',1245,-690,1,0);
-    for(const q of P){const m=modM(q.x,q.y,q.z,q.hz,-q.hx);add(q.type,m);
-      // (a solid fuselage: nose to tail; its propellers, in the plane's frame (Blender's (x, -y, z) -> local (x, z, -y)))
-      const fw={Jet:[19,19.6,1.95,1.2,5.1],Turboprop:[12.5,15,1.4,0.8,3.8],LightPlane:[4.2,4.2,0.6,0.3,2.6]}[q.type];
-      addLine(q.x+q.hx*fw[0],q.z+q.hz*fw[0],q.x-q.hx*fw[1],q.z-q.hz*fw[1],fw[2],q.y,fw[3],fw[4]);
-      const props=q.type==='Turboprop'?[['TurboProp',4.3,3.1,5.85],['TurboProp',-4.3,3.1,5.85]]:q.type==='LightPlane'?[['LightProp',0,1.3,4.15]]:[];
-      for(const [n,lx,ly,lz] of props){const pm=m.clone().multiply(new THREE.Matrix4().makeTranslation(lx,ly,lz)).multiply(new THREE.Matrix4().makeRotationZ(0.4));add(n,pm);}}}
   const VIS={Terminal:3200,Tower:4200,Hangar:2600,FuelFarm:1800,GateHouse:600,EdgeLight:520,TaxiLight:380,Papi:900,Windsock:800,TaxiSign:320,
     BagTug:420,BagCart:380,FuelTruck:600,StairsTruck:600,Jet:4000,Turboprop:3000,TurboProp:900,LightPlane:1500,LightProp:500};
   for(const n in I){const t=TM(n);if(!t){console.warn('airport: no model',n);continue;}if(VIS[n]>=1800)I[n].sc=1.2;
@@ -5126,7 +5113,154 @@ function buildAirport(){
     const X0=A.fenceX0,X1=A.fenceX1,Z0=A.fenceZ0,Z1=A.fenceZ1,t=A.term;
     run(X0,t.z0,X0,Z0);run(X0,Z0,X1,Z0);run(X1,Z0,X1,Z1);run(X1,Z1,t.x1,Z1,(x)=>x>A.gate[0]-5&&x<A.gate[1]+5);run(X0,t.z0,t.x0,t.z0);run(t.x1,Z1,t.x1,t.z1);
     instancedM(FG,L,false,420);AP_STATE.fence=L.length;}
+  apInit();
 }
+// ---- the planes (planes.glb): AI airliners (three jets and a turboprop) and the light plane by the hangar, drawn each
+// frame like the trains. They land and take off northbound on runway 36 (from the south, over the farms): a straight-in
+// approach on a 3-degree glide path aimed 300 m in, a flare, touchdown 500 m in, the rollout and the exit at the north
+// link (z -1650), the taxiway south to the apron, the taxilane to a stand (jets at the bridges, the turboprop at the
+// remote stand); a turnaround, a pushback, the taxi to link -320, line-up, the take-off roll, the climb north and away.
+// Two locks: the runway (an arrival from 3 km out until it has passed the exit's holding line; a departure from its
+// holding line until it is 50 m up; a departure lines up only with the next arrival beyond 7.5 km; arrivals 7 km apart)
+// and the apron (one plane moving on it at a time). An arrival goes around if the runway is not its own at 1 km, or if
+// someone is on it.
+// Taxiing planes stop for a plane, the player or a car ahead.
+const APT={Jet:{span:35.4,nose:19,tail:19.6,R:1.95,vApp:72,Vr:72,Vlof:78,vClimb:88,acc:2.2,props:[]},
+  Turboprop:{span:27,nose:13,tail:14.5,R:1.4,vApp:55,Vr:50,Vlof:55,vClimb:68,acc:2.0,props:[['TurboProp',4.3,3.1,5.85],['TurboProp',-4.3,3.1,5.85]]},
+  LightPlane:{span:11,nose:4.2,tail:4.2,R:0.6,props:[['LightProp',0,1.3,4.15]]}};
+const APF={planes:[],rwy:null,apron:null,IM:null,spin:0,log:{viol:0,minSep:1e9,landings:0,takeoffs:0,ga:0,stuck:0,maxWait:0}};
+const AP_ZAIM=-600,AP_FL=200,AP_GS=Math.tan(3*Math.PI/180),AP_FA=AP_GS/(4*AP_FL);
+// a ground path through corners [x, z, vmax of the leg to it], each corner rounded (a quadratic curve, r m each way);
+// its points' speed caps (the legs', 7 m/s in the curves), then braked back from the end (dec m/s^2)
+function apPath(C,r,dec,vEnd){const P=[];const push=(x,z,vm)=>{const q=P[P.length-1];if(q&&Math.hypot(x-q.x,z-q.z)<0.05)return;P.push({x,z,vm});};
+  push(C[0][0],C[0][1],C[1][2]);
+  for(let i=1;i<C.length;i++){const [x,z,v]=C[i];
+    if(i===C.length-1){const [px,pz]=C[i-1],L=Math.hypot(x-px,z-pz),n=Math.ceil(L/10);const q=P[P.length-1];for(let k=1;k<=n;k++)push(q.x+(x-q.x)*k/n,q.z+(z-q.z)*k/n,v);break;}
+    const [px,pz]=C[i-1],[nx,nz,nv]=C[i+1],L0=Math.hypot(x-px,z-pz),L1=Math.hypot(nx-x,nz-z),rr=Math.min(r,L0*0.5,L1*0.5);
+    const ax=x-(x-px)/L0*rr,az=z-(z-pz)/L0*rr,bx=x+(nx-x)/L1*rr,bz=z+(nz-z)/L1*rr;
+    const q=P[P.length-1],n=Math.ceil(Math.hypot(ax-q.x,az-q.z)/10);for(let k=1;k<=n;k++)push(q.x+(ax-q.x)*k/n,q.z+(az-q.z)*k/n,v);
+    for(let k=1;k<=10;k++){const t=k/10,u=1-t;push(u*u*ax+2*u*t*x+t*t*bx,u*u*az+2*u*t*z+t*t*bz,Math.min(7,v,nv));}}
+  const s=[0];for(let i=1;i<P.length;i++)s.push(s[i-1]+Math.hypot(P[i].x-P[i-1].x,P[i].z-P[i-1].z));
+  const cap=P.map(p=>p.vm);cap[P.length-1]=vEnd||0;for(let i=P.length-2;i>=0;i--)cap[i]=Math.min(cap[i],Math.sqrt(cap[i+1]*cap[i+1]+2*dec*(s[i+1]-s[i])));
+  return {P,s,cap,len:s[s.length-1],dec,holds:[],evs:[]};}
+function apAt(Pa,s,k){const S=Pa.s;k=Math.min(k||0,S.length-2);while(k<S.length-2&&S[k+1]<s)k++;while(k>0&&S[k]>s)k--;
+  const a=Pa.P[k],b=Pa.P[k+1],L=S[k+1]-S[k]||1,t=Math.max(0,Math.min(1,(s-S[k])/L));
+  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,tx:(b.x-a.x)/L,tz:(b.z-a.z)/L,k};}
+function apStands(){const A=AP;return [...A.stands.map(z=>({x:1270,z:z-0.25,type:'Jet'})),{x:1286,z:-580,type:'Turboprop'}];}
+// the arrival's ground path from touchdown to its stand; the departure's pushback; its taxi out to the line-up
+function apArrPath(P,st){const A=AP,Pa=apPath([[A.RX,-800],[A.RX,-1650,80],[A.TX,-1650,12],[A.TX,-805,12],[1325,-805,9],[1325,st.z,9],[st.x,st.z,4]],22,2.4,0);
+  Pa.holds.push({s:Pa.s[Pa.P.findIndex(p=>p.z>-860&&p.x===A.TX)]||0,cond:Q=>!APF.apron||APF.apron===Q,on:Q=>{APF.apron=Q;}});
+  Pa.evs.push({s:Pa.s[Pa.P.findIndex((p,i)=>i>5&&p.x<A.RX-A.RW-A.RSH-7-APT[P.type].tail-1)]||0,on:Q=>{if(APF.rwy===Q)APF.rwy=null;}});
+  return Pa;}
+function apPushPath(st){return apPath([[st.x,st.z],[1325,st.z,2],[1325,st.z-30,2]],22,0.5,0);}
+function apDepPath(P,st){const A=AP,hx=A.RX-A.RW-A.RSH-7-APT[P.type].nose-1;
+  const Pa=apPath([[1325,st.z-30],[1325,-320,10],[A.RX,-320,10],[A.RX,-350,6]],22,1.2,0);
+  const hi=Pa.P.findIndex(p=>p.z===-320&&p.x>=hx-0.1);
+  Pa.holds.push({s:Pa.s[hi]-(Pa.P[hi].x-hx),cond:Q=>!APF.rwy&&apRwyClear()&&!APF.planes.some(o=>o.st==='app'&&o.z-AP_ZAIM<7500),on:Q=>{APF.rwy=Q;}});
+  Pa.evs.push({s:Pa.s[Pa.P.findIndex(p=>p.z===-320&&p.x>1375)]||0,on:Q=>{if(APF.apron===Q)APF.apron=null;}});
+  return Pa;}
+// nobody (the player, a car) on the runway's strip
+function apRwyClear(){const A=AP,R=A.RW+A.RSH+5,on=(x,z)=>Math.abs(x-A.RX)<R&&z>A.rz0-60&&z<A.rz1+60;
+  if(on(player.x,player.z))return false;for(const c of ALLCARS){if(!c.hidden&&c.x>A.RX-R&&on(c.x,c.z))return false;}return true;}
+function apInit(){
+  if(!PLANESG)return;const A=AP,Y=A.Y+0.08,S=apStands();APF.stands=S;APF.Y=Y;
+  const mk=(type,st)=>{const p={type,T:APT[type],st,x:0,y:Y,z:0,yaw:0,pitch:0,v:0,s:0,k:0,t:0,stand:null,path:null,rev:false,stT:0,cyc:0};APF.planes.push(p);return p;};
+  const park=(p,st,t)=>{p.stand=st;st.by=p;p.x=st.x;p.z=st.z;p.yaw=-Math.PI/2;p.st='turn';p.t=t;};
+  park(mk('Jet'),S[0],40);park(mk('Jet'),S[2],150);park(mk('Turboprop'),S[4],95);
+  const j=mk('Jet');j.st='gone';j.t=0;j.spawnDz=6000;
+  const lp=mk('LightPlane');lp.st='park';lp.x=1245;lp.z=-690;lp.yaw=Math.PI/2;APF.light=lp;
+  // the instanced meshes: per model, as many as the planes have of it
+  const cnt={};for(const p of APF.planes){cnt[p.type]=(cnt[p.type]||0)+1;for(const [n] of p.T.props)cnt[n]=(cnt[n]||0)+1;}
+  APF.IM={};for(const n in cnt){const t=tpl(PLANESG.scene,n,false),ims=[];
+    for(const q of t.parts){const im=new THREE.InstancedMesh(q.geo,cityMat(q.name,q.mat),cnt[n]);im.count=0;im.castShadow=true;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);ims.push(im);}
+    APF.IM[n]=ims;}
+  AP_STATE.fleet=APF;
+}
+function apSet(p,st){p.st=st;p.stT=0;}
+// one step of the planes (no drawing): the soak test runs this alone
+function apStep(dt){
+  const A=AP,Y=APF.Y,L=APF.log;
+  for(const p of APF.planes){const T=p.T;p.stT+=dt;
+    if(p.st==='park')continue;
+    if(p.st==='gone'){p.t-=dt;if(p.t>0)continue;
+      const dz0=p.spawnDz||10000,st=APF.stands.find(s=>s.type===p.type&&!s.by);
+      if(!st||APF.planes.some(o=>o!==p&&o.st==='app'&&o.z-AP_ZAIM>dz0-7000)){p.t=5;continue;}
+      p.spawnDz=0;p.stand=st;st.by=p;apSet(p,'app');p.x=A.RX;p.z=AP_ZAIM+dz0;p.v=T.vApp;p.yaw=Math.PI;continue;}
+    if(p.st==='app'){p.z-=p.v*dt;const dz=p.z-AP_ZAIM;
+      p.y=Y+(dz>AP_FL?AP_GS*dz:AP_FA*(dz+AP_FL)*(dz+AP_FL));p.pitch=dz>AP_FL?-0.045:-0.045-0.05*(1-dz/AP_FL)/2;
+      if(dz<AP_FL)p.v=Math.max(T.vApp-4,p.v-0.6*dt);
+      if(dz<3000&&!APF.rwy)APF.rwy=p;
+      if(dz<1000&&dz>-AP_FL+5&&(APF.rwy!==p||!apRwyClear())){L.gaWhy=APF.rwy&&APF.rwy!==p?APF.rwy.st+':'+Math.round(APF.rwy.y-Y)+':'+Math.round(APF.rwy.z)+':'+Math.round(APF.rwy.v):'strip';apSet(p,'ga');p.g=0;L.ga++;if(APF.rwy===p)APF.rwy=null;if(p.stand){p.stand.by=null;p.stand=null;}continue;}
+      if(dz<=-AP_FL){p.y=Y;apSet(p,'roll');p.path=apArrPath(p,p.stand);p.s=0;p.k=0;p.v-=2;L.landings++;}
+      continue;}
+    if(p.st==='ga'||p.st==='to'){
+      if(p.st==='to'&&!p.air){p.v=Math.min(T.vClimb,p.v+T.acc*dt);if(p.v>=T.Vr)p.pitch=Math.max(-0.14,p.pitch-0.05*dt);if(p.v>=T.Vlof){p.air=true;p.g=0;L.takeoffs++;}}
+      else{p.v=Math.min(T.vClimb,p.v+1.2*dt);p.g=Math.min(0.12,(p.g||0)+0.04*dt);p.y+=p.v*p.g*dt;p.pitch+=((-Math.atan(p.g)-0.06)-p.pitch)*Math.min(1,dt);
+        if(APF.rwy===p&&p.y-Y>50)APF.rwy=null;}
+      p.z-=p.v*dt;if(p.z<-12000){if(APF.rwy===p)APF.rwy=null;apSet(p,'gone');p.air=false;p.t=20+Math.random()*60;p.pitch=0;p.y=Y;}
+      continue;}
+    if(p.st==='turn'){p.t-=dt;if(p.t>0)continue;
+      if(!APF.apron&&!apMoverNear(p)){APF.apron=p;apSet(p,'push');p.path=apPushPath(p.stand);p.s=0;p.k=0;p.v=0;p.rev=true;}
+      else L.maxWait=Math.max(L.maxWait,-p.t);continue;}
+    if(p.st==='hold'){p.t-=dt;if(p.t<=0){apSet(p,'to');p.v=0;p.air=false;}continue;}
+    // on a path: roll, taxi in, push, taxi out
+    const Pa=p.path;let at=apAt(Pa,p.s,p.k),tgt=Math.sqrt(Pa.cap[Math.min(at.k+1,Pa.cap.length-1)]**2+2*Pa.dec*Math.max(0,Pa.s[Math.min(at.k+1,Pa.s.length-1)]-p.s));
+    tgt=Math.min(tgt,Pa.P[Math.min(at.k+1,Pa.P.length-1)].vm||99);
+    for(const h of Pa.holds){if(h.passed)continue;const reach=p.v*p.v/(2*Pa.dec)+6;
+      if(p.s>=h.s-reach&&h.cond(p)){h.passed=true;h.on&&h.on(p);}else tgt=Math.min(tgt,Math.sqrt(2*Pa.dec*Math.max(0,h.s-p.s-0.3)));}
+    for(const e of Pa.evs)if(!e.done&&p.s>=e.s){e.done=true;e.on(p);}
+    if(p.v<22&&apBlocked(p,at.tx,at.tz))tgt=0;
+    p.v=p.v<tgt?Math.min(tgt,p.v+1.0*dt):Math.max(tgt,p.v-Math.max(2.5,Pa.dec*1.5)*dt);
+    p.s=Math.min(Pa.len,p.s+p.v*dt);at=apAt(Pa,p.s,at.k);p.k=at.k;p.x=at.x;p.z=at.z;
+    const yw=Math.atan2(at.tx,at.tz)+(p.rev?Math.PI:0);let dy=yw-p.yaw;dy-=Math.round(dy/(2*Math.PI))*2*Math.PI;p.yaw+=dy*Math.min(1,dt*6);
+    p.pitch*=Math.max(0,1-dt*0.8);
+    if(p.v<0.05&&tgt<0.05)p.waitT=(p.waitT||0)+dt;else p.waitT=0;
+    if(p.waitT>300){L.stuck++;p.waitT=-1e9;}
+    if(p.s>=Pa.len-0.05&&p.v<0.3){p.v=0;
+      if(p.st==='roll'){apSet(p,'turn');p.t=60+Math.random()*30;p.yaw=-Math.PI/2;if(APF.apron===p)APF.apron=null;p.cyc++;}
+      else if(p.st==='push'){apSet(p,'taxi');p.rev=false;p.stand.by=null;const st=p.stand;p.stand=null;p.path=apDepPath(p,st);p.s=0;p.k=0;p.t=0;p.pitch=0;}
+      else if(p.st==='taxi'){apSet(p,'hold');p.t=4;p.yaw=Math.PI;}}
+  }
+  // the checks (the soak test reads them): two planes on the runway's strip, close to the ground; ground planes' spacing
+  const on=APF.planes.filter(p=>p.st!=='gone'&&p.st!=='park'&&Math.abs(p.x-A.RX)<A.RW+A.RSH&&p.z>A.rz0-30&&p.z<A.rz1+30&&p.y-Y<40);if(on.length>1)L.viol++;
+  const gp=APF.planes.filter(p=>p.st==='roll'||p.st==='taxi'||p.st==='push'||p.st==='turn'||p.st==='hold');
+  for(let i=0;i<gp.length;i++)for(let j=i+1;j<gp.length;j++){if(gp[i].st==='turn'&&gp[j].st==='turn')continue;L.minSep=Math.min(L.minSep,Math.hypot(gp[i].x-gp[j].x,gp[i].z-gp[j].z));}
+}
+// a plane moving on the apron near a stand about to push back (a taxi-out still on the taxilane, an arrival on it)
+function apMoverNear(p){return APF.planes.some(o=>o!==p&&(o.st==='taxi'||o.st==='push'||o.st==='roll'&&o.x<AP.TX+20&&o.z>-900)&&o.x<1390&&o.z>-900&&o.z<-280);}
+// something ahead of a taxiing plane (along dir): a plane, the player, a car
+function apBlocked(p,dx,dz){const T=p.T,stop=T.nose+12+p.v*p.v/3;
+  const ahead=(x,z,ext,half)=>{const ax=x-p.x,az=z-p.z,a=ax*dx+az*dz,l=Math.abs(ax*dz-az*dx);return a>0&&a<stop+ext&&l<T.span/2+half;};
+  for(const o of APF.planes){if(o===p||o.st==='gone'||o.st==='app'||o.st==='ga'||o.air||o.y-APF.Y>20)continue;if(ahead(o.x,o.z,o.T.tail,o.T.span/2-2))return true;}
+  if(!RIDE&&ahead(player.x,player.z,2,1.5))return true;
+  for(const c of ALLCARS){if(c.hidden||Math.abs(c.x-p.x)>80||Math.abs(c.z-p.z)>80)continue;if(ahead(c.x,c.z,3,2))return true;}
+  return false;}
+// ground planes push what stands in them (their fuselages); a moving one knocks the player down
+function apHits(){const Y=APF.Y;
+  for(const p of APF.planes){if(p.st==='gone'||p.y-Y>4)continue;const T=p.T,fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);
+    const hit=(x,z,r)=>{const ax=x-p.x,az=z-p.z;if(Math.abs(ax)>45||Math.abs(az)>45)return null;const a=ax*fx+az*fz,l=ax*fz-az*fx;
+      if(a<-T.tail||a>T.nose||Math.abs(l)>T.R+r)return null;const sd=l>=0?1:-1;return {nx:fz*sd,nz:-fx*sd,push:T.R+r-Math.abs(l)};};
+    if(!player.car&&!RIDE&&player.down<=0&&Math.abs(player.y-p.y)<6){const H=hit(player.x,player.z,0.35);
+      if(H){player.x+=H.nx*H.push;player.z+=H.nz*H.push;if(p.v>3){hurtPlayer(Math.min(60,10+p.v*2),player.x-H.nx,player.z-H.nz,'Plane');if(player.hp>0)knockPlayer(H.nx,H.nz,Math.min(6,2+p.v*0.2),2);}}}
+    for(const c of ALLCARS){if(c.hidden||Math.abs(c.x-p.x)>45||Math.abs(c.z-p.z)>45)continue;const H=hit(c.x,c.z,1.0);if(!H)continue;
+      c.x+=H.nx*H.push;c.z+=H.nz*H.push;if(p.v>2){c.vx=(c.vx||0)*0.3+H.nx*(2+p.v*0.35);c.vz=(c.vz||0)*0.3+H.nz*(2+p.v*0.35);c.v*=0.3;if(c===player.car)smack(1);}}}
+}
+const _amx=new THREE.Matrix4(),_aqx=new THREE.Quaternion(),_aex=new THREE.Euler(0,0,0,'YXZ'),_avx=new THREE.Vector3(),_asx=new THREE.Vector3(1,1,1),_apm=new THREE.Matrix4(),_apr=new THREE.Matrix4();
+function drawPlanes(dt){
+  const IM=APF.IM;for(const k in IM)for(const im of IM[k])im.count=0;
+  APF.spin+=dt*40;let near=1e9;
+  for(const p of APF.planes){if(p.st==='gone')continue;
+    const d=Math.hypot(p.x-camera.position.x,p.z-camera.position.z,p.y-camera.position.y);if(d>9000)continue;
+    if(p.st!=='park'&&p.st!=='turn')near=Math.min(near,d);
+    _aex.set(p.pitch,p.yaw,0);_aqx.setFromEuler(_aex);_avx.set(p.x,p.y,p.z);_amx.compose(_avx,_aqx,_asx);
+    for(const im of IM[p.type]){im.setMatrixAt(im.count,_amx);im.count++;}
+    const sp=p.st==='park'?0:p.st==='turn'?Math.max(0,1-p.stT/8)*APF.spin:APF.spin;
+    for(const [n,lx,ly,lz] of p.T.props){_apm.makeTranslation(lx,ly,lz);_apr.makeRotationZ(sp+(lx>0?0.7:0));_apm.multiply(_apr);_apm.premultiply(_amx);
+      for(const im of IM[n]){im.setMatrixAt(im.count,_apm);im.count++;}}}
+  for(const k in IM)for(const im of IM[k]){im.visible=im.count>0;im.instanceMatrix.needsUpdate=true;}
+  if(eng&&eng.pl){const g=near<2500?0.16*Math.pow(1-near/2500,2):0;eng.pl.g.gain.setTargetAtTime(g,AC.currentTime,0.3);}
+}
+function updatePlanes(dt){if(!APF.IM)return;apStep(dt);apHits();drawPlanes(dt);}
 function buildHighway(){
   hwPaths();
   const RT=n=>{const g=PROPS.__roads||(PROPS.__roads={});if(g[n]!==undefined)return g[n];const sc=[ROADSG,ROADBG,BRIDGEG,BRIDGE2G,RIVERG].find(G=>G&&G.scene.getObjectByName(n));
@@ -7873,6 +8007,9 @@ function initAudio(){
   const nb=AC.createBuffer(1,AC.sampleRate,AC.sampleRate),nd=nb.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
   const ns=AC.createBufferSource(),bf=AC.createBiquadFilter(),sg=AC.createGain();ns.buffer=nb;ns.loop=true;bf.type='bandpass';bf.frequency.value=1150;bf.Q.value=6;
   sg.gain.value=0;ns.connect(bf);bf.connect(sg);sg.connect(AC.destination);ns.start();eng.sq={g:sg};
+  // the planes' engines: a low roar (its loudness from the nearest moving plane)
+  const pn=AC.createBufferSource(),pf=AC.createBiquadFilter(),pg=AC.createGain();pn.buffer=nb;pn.loop=true;pf.type='lowpass';pf.frequency.value=380;pg.gain.value=0;
+  pn.connect(pf);pf.connect(pg);pg.connect(AC.destination);pn.start();eng.pl={g:pg};
 }
 function engine(rpm,on,slide){if(!eng)return;const t=AC.currentTime,hz=rpm/60*2;eng.o.frequency.setTargetAtTime(hz,t,0.05);eng.o2.frequency.setTargetAtTime(hz*0.5,t,0.05);
   eng.g.gain.setTargetAtTime(player.car?(on?0.05:0.032):0,t,0.12);eng.f.frequency.setTargetAtTime(250+rpm*0.12,t,0.08);
@@ -8649,7 +8786,7 @@ function update(dt){
     if(c.mode==='ai')updateAI(c,dt);else if(c.mode==='hw')updateHW(c,dt);else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   updateTrucks(dt);
-  if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);
+  if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);updatePlanes(dt);
   for(let i=peds.length-1;i>=0;i--)updatePed(peds[i],dt);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
@@ -8704,7 +8841,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
