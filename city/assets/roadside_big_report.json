@@ -1,0 +1,74 @@
+{
+ "Diner": {
+  "triangles": 3336,
+  "size": [
+   29.6,
+   15.7,
+   9.1
+  ]
+ },
+ "Sculpture": {
+  "triangles": 10244,
+  "size": [
+   26.92,
+   18.297,
+   23.324
+  ]
+ },
+ "LookoutDeck": {
+  "triangles": 2220,
+  "size": [
+   14.1,
+   10.175,
+   3.98
+  ]
+ },
+ "LedBillboard": {
+  "triangles": 424,
+  "size": [
+   12.03,
+   2.6,
+   14.5
+  ]
+ },
+ "Fountain": {
+  "triangles": 2048,
+  "size": [
+   13.873,
+   13.848,
+   4.0
+  ]
+ },
+ "GatewayWall": {
+  "triangles": 2392,
+  "size": [
+   31.8,
+   2.587,
+   5.1
+  ]
+ },
+ "StripMall": {
+  "triangles": 1344,
+  "size": [
+   60.42,
+   17.2,
+   6.5
+  ]
+ },
+ "DriveThru": {
+  "triangles": 980,
+  "size": [
+   28.15,
+   18.0,
+   8.45
+  ]
+ },
+ "Showroom": {
+  "triangles": 624,
+  "size": [
+   31.0,
+   19.545,
+   10.0
+  ]
+ }
+}
