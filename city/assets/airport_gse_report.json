@@ -1,0 +1,170 @@
+{
+ "PushTug": {
+  "triangles": 672,
+  "size": [
+   7.45,
+   3.35,
+   3.05
+  ]
+ },
+ "BeltLoader": {
+  "triangles": 588,
+  "size": [
+   7.5,
+   2.15,
+   3.955
+  ]
+ },
+ "CateringTruck": {
+  "triangles": 712,
+  "size": [
+   9.995,
+   2.64,
+   4.8
+  ]
+ },
+ "GPU": {
+  "triangles": 484,
+  "size": [
+   3.9,
+   1.8,
+   2.06
+  ]
+ },
+ "ULDDolly": {
+  "triangles": 300,
+  "size": [
+   4.0,
+   1.98,
+   2.23
+  ]
+ },
+ "FollowMe": {
+  "triangles": 1184,
+  "size": [
+   4.64,
+   2.005,
+   2.45
+  ]
+ },
+ "FireTruck": {
+  "triangles": 1200,
+  "size": [
+   13.249,
+   3.345,
+   4.316
+  ]
+ },
+ "FloodMast": {
+  "triangles": 400,
+  "size": [
+   4.4,
+   1.8,
+   25.889
+  ]
+ },
+ "ApproachBar": {
+  "triangles": 412,
+  "size": [
+   4.2,
+   0.5,
+   1.11
+  ]
+ },
+ "Localizer": {
+  "triangles": 1528,
+  "size": [
+   29.0,
+   8.8,
+   3.0
+  ]
+ },
+ "GlideSlope": {
+  "triangles": 284,
+  "size": [
+   5.9,
+   3.6,
+   15.3
+  ]
+ },
+ "Radar": {
+  "triangles": 604,
+  "size": [
+   9.2,
+   8.0,
+   19.3
+  ]
+ },
+ "RadarHead": {
+  "triangles": 220,
+  "size": [
+   6.5,
+   2.831,
+   2.6
+  ]
+ },
+ "HoldSign": {
+  "triangles": 1100,
+  "size": [
+   2.6,
+   0.324,
+   1.25
+  ]
+ },
+ "BlastFence": {
+  "triangles": 288,
+  "size": [
+   20.4,
+   2.6,
+   4.3
+  ]
+ },
+ "ApronBus": {
+  "triangles": 556,
+  "size": [
+   13.58,
+   3.17,
+   3.2
+  ]
+ },
+ "Cone": {
+  "triangles": 68,
+  "size": [
+   0.42,
+   0.42,
+   0.76
+  ]
+ },
+ "ThreshLight": {
+  "triangles": 128,
+  "size": [
+   0.228,
+   0.24,
+   0.51
+  ]
+ },
+ "EndLight": {
+  "triangles": 128,
+  "size": [
+   0.228,
+   0.24,
+   0.51
+  ]
+ },
+ "InsetLight": {
+  "triangles": 68,
+  "size": [
+   0.4,
+   0.4,
+   0.05
+  ]
+ },
+ "Totem": {
+  "triangles": 970,
+  "size": [
+   1.4,
+   0.4,
+   4.5
+  ]
+ }
+}

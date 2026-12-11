@@ -1032,6 +1032,56 @@ Every plane was rebuilt after the proportions of real types (looked up on the we
     another in 20 minutes was 11.4 m.
   - `cg_perf`: street 745 calls / 3.85 ms, high 486 / 4.04 ms, sea 558 / 4.31 ms.
 
+## v36: a detailed airport
+
+The airport got what a real one has around its runway and apron (all original designs; the only name is the made-up
+"Sunset Bay Airport"):
+
+- **New models** (`blender/make_airport.py`): `airport_gse.glb` holds the vehicles and the field's equipment, and
+  `airport_big.glb` gained the fire station and the cargo shed.
+  - **Ground vehicles:** a towbarless pushback tug, belt loaders, a catering hi-lift truck, a ground power unit,
+    container dollies with LD3s, a follow-me car, crash tenders, apron buses and cones.
+  - **Navigation aids and lights:** approach-light barrettes, green threshold, red runway-end and green taxiway
+    centre-line lights, the ILS localizer array and glide-slope mast, a surveillance radar whose head turns, red
+    runway holding signs, blast fences and 25 m floodlight masts.
+  - **Landside:** a direction totem.
+- **On the field:**
+  - **Approach lights:** runway 36 has a barrette every 30 m for 600 m out over the farms. The lamps stay level with
+    the runway, so the posts grow taller where the land falls, and the crossbar is 300 m out.
+  - **Runway and taxiway lights and signs:** threshold and end lights; taxiway centre-line lights; a holding sign at
+    every link; blast fences behind the line-up.
+  - **Navigation aids:** the localizer is beyond the far end, the glide slope by the touchdown zone, and the radar
+    sits north of the apron.
+  - **Fire station** (midfield, opening onto the taxiway), with two tenders and the follow-me car.
+  - **Cargo shed,** with container trains and a ground-equipment yard on a new cargo apron north of the stands.
+  - **Floodlight masts** by the stands, and apron buses by the terminal.
+- **Markings:**
+  - The remote stands' lead-ins, stop bars and numbers 5–9.
+  - A red safety line round every stand.
+  - The service road behind the jets' tails, out to the gate.
+  - Double yellow taxiway edges.
+  - Centre-line curves (22 m, the planes' own) into the links, the apron and onto the runway. The apron taxilane now
+    meets the link at z −320, where departures turn.
+- **Landside:** the car park is marked out in bays, with about 170 parked cars (70 on phones). A Hebrew and English
+  sign stands at the road in, and a totem at the car park.
+- **The turnaround:** once a plane stops at its stand, its ground vehicles drive in. Each comes from the side (clear
+  ahead of the swept wing's leading edge or behind its trailing edge) or from behind the tail, under the tailplane:
+  - **Narrow-bodies and wide-bodies:** a ground power unit, two belt loaders, a catering truck, a fuel truck ahead of
+    the wing, and a baggage train (containers for the wide-body). Cones go down at the wingtips, the engines and the
+    tail.
+  - **Freighter:** container trains on its cargo-door side, plus the belt loaders, the power unit and the fuel truck.
+  - **Regional jet:** stairs at its front door.
+  - **Turboprop:** loaded on the left.
+  - **Business jet:** power and fuel only.
+
+  They leave before the pushback. The tug waits at the stand's head, drives onto the nose gear, pushes the plane
+  back, and drives home. The player is kept out of the vehicles.
+- **Checks:**
+  - `gse_soak` (40 simulated minutes): every tug goes through its cycle, no vehicle overlaps another at its place,
+    and the planes are unchanged (no conflicts, nothing stuck).
+  - `grass_audit`: no grass on the new pavement.
+  - `cg_perf`: street 819 calls / 3.97 ms, high 496 / 4.27 ms, sea 557 / 3.95 ms.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:

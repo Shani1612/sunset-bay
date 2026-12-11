@@ -1,7 +1,7 @@
 """The airport, for the game: made here with blender/propkit.py (shapes, materials, a baked texture set), exported
 to city/assets/airport.glb (the small things) and city/assets/airport_big.glb (the buildings). All original designs.
 
-    python blender/make_airport.py [--size 2048] [--renders DIR] [--only Airport|AirportBig]
+    python blender/make_airport.py [--size 2048] [--renders DIR] [--only Airport|AirportBig|AirportGse]
 
 Each is modelled along x, its front toward -y (the game's +z), standing on z = 0 at its origin:
 
@@ -23,6 +23,14 @@ Each is modelled along x, its front toward -y (the game's +z), standing on z = 0
   Tower        the control tower, 44 m: a tapered shaft, a glazed cab, a base building
   Hangar       a hangar, 50 x 40 m: an arched roof, sliding doors toward -y (half open: a dark inside)
   FuelFarm     the fuel farm, 48 x 40 m: three tanks in a bund wall, pipes, a pump house, a loading bay
+  FireStation  the fire station, 44 x 22 m: four bays toward -y, an office wing at +x, the watch room on top
+  CargoShed    the cargo terminal, 60 x 36 m: dock doors toward -y (airside), truck docks toward +y
+  ---- airport_gse.glb (v36)
+  PushTug, BeltLoader, CateringTruck, GPU, ULDDolly, FollowMe, FireTruck, ApronBus, Cone: the apron's vehicles,
+               each along x with its cab (or drawbar) toward -x; the tug's cradle, the belt's top, the catering
+               platform toward +x
+  FloodMast, ApproachBar, Localizer, GlideSlope, Radar, RadarHead (turns about z), HoldSign, BlastFence,
+  ThreshLight, EndLight, InsetLight, Totem: the field's lights, aids and signs, facing -y
 """
 import bpy, bmesh, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
