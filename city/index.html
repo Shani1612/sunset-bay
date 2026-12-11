@@ -913,6 +913,25 @@ const gltfL=new THREE.GLTFLoader(manager);
 const draco=new THREE.DRACOLoader();draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
 gltfL.setDRACOLoader(draco);
 const texL=new THREE.TextureLoader(manager);
+// ---- phones: their memory (a few GB, shared with the GPU) can't hold the models' textures at full size (about
+// 1.5 GB): each comes in at most 1024 px (colour) or 512 px (normal, roughness and the rest), and the loader's copy
+// of a model's texture is let go once the GPU has it. The city's geometry likewise (freeOnUpload)
+const MOB_TEX={map:1024,emissiveMap:512,normalMap:512,roughnessMap:512,metalnessMap:512,aoMap:512};
+const MOB_STATS={n:0,mb:0};
+function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.height)return;const s=Math.max(im.width,im.height);if(s<=cap&&!release)return;
+  const k=Math.min(1,cap/s),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;t.needsUpdate=true;MOB_STATS.n++;MOB_STATS.mb+=c.width*c.height*5.3e-6;
+  if(release)t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};}
+function mobScene(root){const seen=new Set();root.traverse(o=>{if(!o.material)return;
+  for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,MOB_TEX[k],true);}}});}
+function mobLoader(L){if(!MOBILE)return;const P0=L.parse.bind(L);L.parse=(d,pa,ok,err)=>P0(d,pa,g=>{try{mobScene(g.scene);}catch(e){console.warn('textures',e);}ok(g);},err);}
+mobLoader(gltfL);
+if(MOBILE){const L0=texL.load.bind(texL);texL.load=(u,ok,pr,er)=>L0(u,t=>{mobShrink(t,1024,false);if(ok)ok(t);},pr,er);}   // (the textures of their own: 1024 px at most)
+const _relArr=function(){this.array=null;};
+// (and its normals in a byte each, not a float: a quarter less of the city's geometry)
+function packNormals(g){const N=g.attributes.normal;if(!N||!N.array||N.array instanceof Int8Array)return;const a=N.array,q=new Int8Array(a.length);
+  for(let i=0;i<a.length;i++)q[i]=Math.round(Math.max(-1,Math.min(1,a[i]))*127);g.setAttribute('normal',new THREE.BufferAttribute(q,3,true));}
+function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes)g.attributes[k].onUpload(_relArr);if(g.index)g.index.onUpload(_relArr);}
 let CITY=null,ACTORS=null,CARSG=null,PROPSG=null,BEACHG=null,PALMSG=null,loadFailed=false;
 function fail(e){
   if(loadFailed)return;loadFailed=true;console.error(e);
@@ -923,7 +942,7 @@ function fail(e){
 for(const n of TEXN){
   TEX[n]={};
   for(const k of ['albedo','normal']){
-    TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;},undefined,fail);
+    TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{if(MOBILE)mobShrink(t,k==='albedo'?512:256,false);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;},undefined,fail);
   }
 }
 // the clothes' fabric (blender/bake_cloth.py): one atlas, the T-shirt's half and the jeans' half, by the body's UVs
@@ -1193,7 +1212,7 @@ gltfL.load('assets/player.glb',g=>{PLAYERGLB=g;},undefined,e=>{console.warn('pla
 // the city's people (blender/export_player.py --npc): they load after the city, beside the game; until a
 // person's model is in, a simple figure walks in their place (and if none can load, the simple figures stay)
 const NPC_T=[];let NPC_IDS=[],NPC_INFO={};
-const npcL=new THREE.GLTFLoader();
+const npcL=new THREE.GLTFLoader();mobLoader(npcL);
 function loadNPCs(info){
   if(!THREE.SkeletonUtils){console.warn('people: SkeletonUtils missing');return;}
   NPC_IDS=Object.keys(info).sort();NPC_INFO=info;
@@ -1649,6 +1668,7 @@ function buildBuildings(){
       // the sun's reflection; the awnings over it are its shade)
       if(key==='ShopGlass'||key==='ShopDoorway'){const g=m.geometry;g.setAttribute('shopCell',g.getAttribute('color'));g.deleteAttribute('color');m.receiveShadow=m.castShadow=false;}
       if(key==='DoorGlass'){m.receiveShadow=m.castShadow=false;m.renderOrder=2;}
+      if(G===ch.hi)freeOnUpload(m.geometry);
       G.add(m);
     }
     ch.hiB=ch.loB=null;
@@ -8427,8 +8447,10 @@ function buildRegions(){
     const g=new THREE.Group();
     for(const [mat,list] of mats){
       const rng=chunks.map(()=>[0,0]);let i=0;for(const [k,geo] of list){rng[k]=[i,geo.index.count];i+=geo.index.count;}
-      const m=new THREE.Mesh(mergeGeos(list.map(e=>e[1])),[mat]);m.castShadow=false;m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData.rng=rng;g.add(m);}
+      const m=new THREE.Mesh(mergeGeos(list.map(e=>e[1])),[mat]);m.castShadow=false;m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData.rng=rng;freeOnUpload(m.geometry);g.add(m);}
     scene.add(g);REGIONS.push({chunks,g,key:-1});
+    // (the chunks' own light versions are in the region now, and never drawn: let them go)
+    for(const c of chunks){for(const m of c.lo.children)m.geometry.dispose();scene.remove(c.lo);c.lo=new THREE.Group();}
   }
 }
 // =====================================================================================================
@@ -8976,7 +8998,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
