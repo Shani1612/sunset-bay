@@ -954,6 +954,41 @@ After a crash, the plane goes back by its hangar and the player is put by it.
 - **After a crash** the player is put by the hangar, not at the hospital.
 - **Pitch keys.** ↑ pushes the nose down, as in a real plane.
 
+## v33: plane detail and phones
+
+### Plane detail (`blender/make_planes.py`)
+The planes now carry the detail of real airliners, in the made-up airline's own livery (no real airline, mark or
+country prefix):
+- **Paint.** The skin material `skin()` draws:
+  - faint panel joints and rows of rivets, and grime streaked along the airflow;
+  - the cheat line, its orange pinstripe and the grey belly, painted on rather than added as boxes.
+- **Doors.** Door outlines and the overwing exits lie on the curved skin; the jet has cargo doors on the right.
+- **Windows.** The windows are rounded. The flight deck has side panes and a middle post.
+- **Engines.** The jet's engines have:
+  - an open intake with a light lip;
+  - 18 fan blades and a spinner;
+  - reverser seams;
+  - a core cowl, a hot nozzle and a plug.
+- **Lights and antennas.** Red and green navigation lights, red beacons, a white tail light, a taxi light and blade
+  antennas.
+- **Lettering.** The title "SUNSET BAY" and made-up registrations: Q-SBAY, Q-SBTP and the light plane's Q-SBLP.
+  The letters are cut into small faces so they follow the curved fuselage.
+
+### Phones
+The game did not open on phones: it needed about 2.3 GB of GPU memory, about 1.5 GB of it in textures.
+
+What changed:
+- **Textures.** When `MOBILE` is set, loaded textures are shrunk:
+  - colour maps to 1024 px, and the other maps to 512;
+  - the ground textures to 512 and 256.
+- **Geometry.** On phones, chunk and region meshes pack their normals to 8 bits, and their CPU copies are freed once
+  they are on the GPU.
+- **All platforms.** The chunks' far copies are dropped after `buildRegions`. The regions draw them, so nothing showed
+  them.
+
+Under phone emulation (`tools/test/mob_test.js`), scene textures are about 150 MB and the CPU copies of geometry about
+320 MB. The game reaches play with no errors. The desktop view is unchanged.
+
 ## The city's cars (`city/assets/cars.glb`)
 
 Three original cars, with no brand or model copied, built in Blender from code by `blender/make_cars.py`:
