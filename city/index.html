@@ -7514,7 +7514,7 @@ function buildSea(){
   for(let k=0;k<3;k++)boat('JetSki',SHORE-rr(85,125),rr(9,13),0.28,0);
   for(let k=0;k<4;k++)boat('Kayak',SHORE-rr(32,52),rr(0.8,1.3),0.16,0);
   boat('Ship',SHORE-2300,5,4.6,0);
-  buildJetSkis();
+  buildJetSkis();buildFireworks();
 }
 function animSea(dt){
   const t=clock;
@@ -7594,7 +7594,7 @@ function jsStep(dt){
   for(const q of peds){if(q.mode!=='swim'||Math.abs(q.x-nx)>2||Math.abs(q.z-nz)>2)continue;const dx=nx-q.x,dz=nz-q.z,d=Math.hypot(dx,dz)||1;
     if(d<1.5){const ux=dx/d,uz=dz/d,vn=J.vx*ux+J.vz*uz;if(vn<0){hitV=Math.max(hitV,-vn);J.vx-=1.4*vn*ux;J.vz-=1.4*vn*uz;}nx=q.x+ux*1.5;nz=q.z+uz*1.5;}}
   J.x=nx;J.z=nz;
-  if(hitV>3){crash(Math.min(1,hitV/12));J.bump=0.5;for(let i=0;i<14;i++)jsSpray(J.x+fx*1.4,SEA_Y+0.2,J.z+fz*1.4,rr(-3,3),rr(2,5),rr(-3,3),rr(0.6,1.1),rr(0.4,0.8));}
+  if(hitV>3){crash(hitV);J.bump=0.5;for(let i=0;i<14;i++)jsSpray(J.x+fx*1.4,SEA_Y+0.2,J.z+fz*1.4,rr(-3,3),rr(2,5),rr(-3,3),rr(0.6,1.1),rr(0.4,0.8));}
   J.bump=Math.max(0,J.bump-dt);if(J.edge>0)J.edge-=dt;
   // the nose lifts speeding up, skips on the chop going fast; leaning into the turn
   const sp=Math.hypot(J.vx,J.vz);J.pitch+=((-0.05*J.thr*Math.min(1,sp/8)-0.012*Math.min(sp,22)/22*(1+Math.sin(clock*9+J.ph)))-J.pitch)*Math.min(1,dt*4);
@@ -7627,6 +7627,82 @@ function animJetSkis(dt){
   for(let k=0;k<S.N;k++){if(S.A[k]<=0)continue;S.age[k]+=dt;const f=S.age[k]/S.life[k];if(f>=1||S.P[k*3+1]<SEA_Y-0.3){S.A[k]=0;continue;}any=true;
     S.v[k*3+1]-=9.8*dt;S.P[k*3]+=S.v[k*3]*dt;S.P[k*3+1]+=S.v[k*3+1]*dt;S.P[k*3+2]+=S.v[k*3+2]*dt;S.A[k]=0.6*(1-f);S.S[k]*=1+dt*0.9;}
   S.any=any;const G=S.pts.geometry;G.attributes.position.needsUpdate=G.attributes.al.needsUpdate=G.attributes.sz.needsUpdate=true;
+}
+// ---- (v56) fireworks over the bay: at night, a show of about 70 s every two minutes, the rockets going up from the
+// breakwater; shells of several kinds (peony, ring, gold willow, glitter, crossette, a double heart of colours), a
+// finale; one cloud of points, drawn added together (the bloom makes them glow); each burst's boom comes after its
+// light, by the distance
+const FW={pts:null,N:0,k:0,P:null,V:null,C:null,A:null,S:null,age:null,life:null,kind:null,drag:null,col:null,any:false,
+  show:0,gap:20,next:0,fin:false,force:0,shows:0};
+const FW_COLS=[[1,0.25,0.2],[0.25,0.6,1],[0.3,1,0.4],[1,0.85,0.3],[0.85,0.35,1],[1,1,1],[1,0.5,0.15],[0.3,1,1]];
+function buildFireworks(){
+  const N=MOBILE?1600:3200,G=new THREE.BufferGeometry();
+  FW.N=N;FW.P=new Float32Array(N*3);FW.C=new Float32Array(N*3);FW.A=new Float32Array(N);FW.S=new Float32Array(N);
+  FW.V=new Float32Array(N*3);FW.age=new Float32Array(N);FW.life=new Float32Array(N);FW.kind=new Uint8Array(N);FW.drag=new Float32Array(N);FW.base=new Float32Array(N*3);
+  G.setAttribute('position',new THREE.BufferAttribute(FW.P,3));G.setAttribute('col',new THREE.BufferAttribute(FW.C,3));
+  G.setAttribute('al',new THREE.BufferAttribute(FW.A,1));G.setAttribute('sz',new THREE.BufferAttribute(FW.S,1));
+  const M=new THREE.ShaderMaterial({uniforms:{uH:{value:400}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+    vertexShader:'attribute float al;attribute float sz;attribute vec3 col;varying float vA;varying vec3 vC;uniform float uH;void main(){vA=al;vC=col;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=al>0.0?max(1.5,sz*projectionMatrix[1][1]*uH/max(1.0,-mv.z)):0.0;}',
+    fragmentShader:'varying float vA;varying vec3 vC;void main(){vec2 d=gl_PointCoord-0.5;float r=dot(d,d)*4.0;if(r>1.0)discard;float c=exp(-r*3.0);gl_FragColor=vec4((vC+vec3(0.6)*c*c)*vA*c*1.6,1.0);}'});
+  FW.pts=new THREE.Points(G,M);FW.pts.frustumCulled=false;FW.pts.renderOrder=4;scene.add(FW.pts);
+}
+// kinds: 0 a rocket (a trail behind, bursts at its top), 1 a star, 2 a trail's ember, 3 a glitter star, 4 a crossette
+// star (splits in four), 5 a willow's (long, gold, hanging)
+function fwAdd(x,y,z,vx,vy,vz,c,life,sz,kind,drag){const N=FW.N;let k=FW.k;FW.k=(k+1)%N;
+  FW.P[k*3]=x;FW.P[k*3+1]=y;FW.P[k*3+2]=z;FW.V[k*3]=vx;FW.V[k*3+1]=vy;FW.V[k*3+2]=vz;
+  FW.base[k*3]=c[0];FW.base[k*3+1]=c[1];FW.base[k*3+2]=c[2];FW.age[k]=0;FW.life[k]=life;FW.S[k]=kind===6||kind===0?sz:sz*1.7;FW.kind[k]=kind;FW.drag[k]=drag;FW.A[k]=1;FW.any=true;return k;}
+function fwLaunch(big){
+  const x=SHORE-135+rr(-1.5,1.5),z=-200+rr(-260,260),y=SEA_Y+1.6,h=big?rr(150,190):rr(95,150),vy=Math.sqrt(2*9.8*0.55*h)*1.0;
+  const k=fwAdd(x,y,z,rr(-2,2)+(-1.2),vy,rr(-2,2),[1,0.75,0.4],vy/(9.8*0.55)*0.98,1.1,0,0);FW.drag[k]=0;FW.V[k*3]=rr(-3,1);FW.big=FW.big||{};FW.big[k]=big?1:0;
+  fwSound(x,z,0.25,0);}
+function fwBurst(x,y,z,big){
+  const t=Math.floor(rr(0,7)),c=FW_COLS[Math.floor(rr(0,FW_COLS.length))],c2=FW_COLS[Math.floor(rr(0,FW_COLS.length))],n=big?150:MOBILE?70:110,sp=big?rr(30,38):rr(20,30);
+  fwAdd(x,y,z,0,0,0,[c[0]*0.5+0.5,c[1]*0.5+0.5,c[2]*0.5+0.5],0.45,big?34:24,6,0);         // (the flash, lighting the smoke)
+  const fib=(i,m)=>{const yy=1-2*(i+0.5)/m,r=Math.sqrt(1-yy*yy),th=i*2.39996;return [Math.cos(th)*r,yy,Math.sin(th)*r];};
+  if(t===0||t===6)for(let i=0;i<n;i++){const d=fib(i,n),cc=t===6&&i%2?c2:c;fwAdd(x,y,z,d[0]*sp,d[1]*sp,d[2]*sp,cc,rr(1.6,2.3),1.25,1,1.6);}         // peony (two colours)
+  else if(t===1){const ax=rr(0,6.28),tl=rr(0.3,1.2);for(let i=0;i<n*0.7;i++){const a=i/(n*0.7)*6.283,u=Math.cos(a),w=Math.sin(a);
+    fwAdd(x,y,z,(u*Math.cos(ax)-w*Math.sin(tl)*Math.sin(ax))*sp,w*Math.cos(tl)*sp,(u*Math.sin(ax)+w*Math.sin(tl)*Math.cos(ax))*sp,c,rr(1.5,2),1.3,1,1.6);}  // ring
+    for(let i=0;i<20;i++){const d=fib(i,20);fwAdd(x,y,z,d[0]*sp*0.3,d[1]*sp*0.3,d[2]*sp*0.3,c2,1.3,1.1,1,1.6);}}
+  else if(t===2)for(let i=0;i<n;i++){const d=fib(i,n);fwAdd(x,y,z,d[0]*sp*0.8,d[1]*sp*0.8,d[2]*sp*0.8,[1,0.72,0.3],rr(3.2,4.2),1.05,5,1.1);}   // gold willow
+  else if(t===3)for(let i=0;i<n;i++){const d=fib(i,n);fwAdd(x,y,z,d[0]*sp,d[1]*sp,d[2]*sp,[1,0.95,0.8],rr(1.8,2.6),1.0,3,1.5);}            // glitter
+  else if(t===4)for(let i=0;i<Math.round(n*0.35);i++){const d=fib(i,Math.round(n*0.35));fwAdd(x,y,z,d[0]*sp*0.8,d[1]*sp*0.8,d[2]*sp*0.8,c,rr(0.9,1.1),1.3,4,1.4);}  // crossette
+  else{const m=Math.round(n*0.6);for(let i=0;i<m;i++){const a=i/m*6.283,hx=16*Math.pow(Math.sin(a),3),hy=13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a);   // a heart, turned to the beach
+    fwAdd(x,y,z,0,hy*sp/17,hx*sp/17,[1,0.3,0.5],rr(1.7,2.1),1.3,1,1.6);}}
+  fwSound(x,z,big?1.4:1,1);
+}
+function fwSound(x,z,v,boom){if(!AC)return;const d=Math.hypot(x-camera.position.x,z-camera.position.z),g0=v*(boom?0.35:0.06)/(1+d/180);if(g0<0.004)return;
+  const t0=AC.currentTime+d/343,len=boom?1.2:0.8,b=AC.createBuffer(1,Math.floor(AC.sampleRate*len),AC.sampleRate),D=b.getChannelData(0);
+  for(let i=0;i<D.length;i++){const f=i/D.length;D[i]=(Math.random()*2-1)*(boom?Math.exp(-f*6)+0.15*Math.exp(-f*1.5)*(Math.random()<0.004?8:0):Math.sin(f*3.14)*0.6);}
+  const n=AC.createBufferSource();n.buffer=b;const fl=AC.createBiquadFilter();fl.type=boom?'lowpass':'bandpass';fl.frequency.value=boom?300+v*80:2400;
+  const g=AC.createGain();g.gain.value=Math.min(0.4,g0);n.connect(fl);fl.connect(g);g.connect(AC.destination);n.start(t0);}
+function updateFireworks(dt){
+  if(!FW.pts)return;dt=Math.min(dt,0.05);
+  // the show: at night (or when asked for: FW.force), launches every 0.3 to 1.4 s; the last 8 s a finale
+  const night=NIGHT.s>0.6||FW.force>0;if(FW.force>0)FW.force-=dt;
+  if(night){if(FW.show>0){FW.show-=dt;FW.next-=dt;const fin=FW.show<8;
+      if(FW.next<=0){fwLaunch(fin&&Math.random()<0.4);if(fin&&Math.random()<0.5)fwLaunch(false);FW.next=fin?rr(0.12,0.3):rr(0.3,1.4);}
+      if(FW.show<=0)FW.gap=50;}
+    else{FW.gap-=dt;if(FW.gap<=0){FW.show=70;FW.next=0;FW.shows++;
+      if(Math.hypot(player.x-SHORE,player.z+200)<1600)flash('🎆 זיקוקים מעל המפרץ!','#ffd27a');}}}
+  else{FW.show=0;FW.gap=Math.min(FW.gap,15);}
+  if(!FW.any)return;
+  FW.pts.material.uniforms.uH.value=renderer.domElement.height*0.5;
+  let any=false;const N=FW.N,P=FW.P,V=FW.V;
+  for(let k=0;k<N;k++){if(FW.A[k]<=0)continue;FW.age[k]+=dt;const f=FW.age[k]/FW.life[k],K=FW.kind[k];
+    if(f>=1){FW.A[k]=0;
+      if(K===0)fwBurst(P[k*3],P[k*3+1],P[k*3+2],FW.big&&FW.big[k]);
+      else if(K===4)for(let i=0;i<4;i++){const a=i*1.571+rr(-0.2,0.2);fwAdd(P[k*3],P[k*3+1],P[k*3+2],V[k*3]+Math.cos(a)*9,V[k*3+1]+rr(-2,4),V[k*3+2]+Math.sin(a)*9,[FW.base[k*3],FW.base[k*3+1],FW.base[k*3+2]],rr(0.8,1.1),1.05,1,1.6);}
+      continue;}
+    any=true;const dr=Math.exp(-FW.drag[k]*dt),gm=K===0?0.55:K===5?0.35:K===6?0:0.5;
+    V[k*3]*=dr;V[k*3+1]=V[k*3+1]*dr-9.8*gm*dt;V[k*3+2]*=dr;P[k*3]+=V[k*3]*dt;P[k*3+1]+=V[k*3+1]*dt;P[k*3+2]+=V[k*3+2]*dt;
+    // trails: the rocket's sparks; the willow's and the glitter's embers
+    if(K===0&&Math.random()<dt*60)fwAdd(P[k*3]+rr(-0.2,0.2),P[k*3+1]-0.5,P[k*3+2]+rr(-0.2,0.2),rr(-1,1),rr(-3,0),rr(-1,1),[1,0.6,0.25],rr(0.3,0.6),0.6,2,2);
+    else if((K===5||K===3)&&Math.random()<dt*(K===5?7:4))fwAdd(P[k*3],P[k*3+1],P[k*3+2],V[k*3]*0.1,V[k*3+1]*0.1-1,V[k*3+2]*0.1,K===5?[1,0.55,0.15]:[1,0.9,0.7],rr(0.5,1.0),0.55,2,2);
+    let a=K===6?0.35*(1-f)*(1-f):K===2?1-f:K===5?(f<0.1?1:1-Math.pow((f-0.1)/0.9,1.5)):(1-f*f);
+    if(K===3)a*=(Math.sin(FW.age[k]*47+k)>0.2?1:0.15);
+    if(K===1&&f>0.75)a*=(Math.sin(FW.age[k]*35+k*1.7)>-0.3?1:0.2);           // (the stars' last flickers)
+    FW.A[k]=Math.max(0.001,a);const w=K===5?1-f*0.5:1;FW.C[k*3]=FW.base[k*3]*w;FW.C[k*3+1]=FW.base[k*3+1]*w;FW.C[k*3+2]=FW.base[k*3+2]*w;}
+  FW.any=any;const G=FW.pts.geometry;G.attributes.position.needsUpdate=G.attributes.col.needsUpdate=G.attributes.al.needsUpdate=G.attributes.sz.needsUpdate=true;
 }
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
@@ -11342,7 +11418,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateFireworks(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -11379,7 +11455,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{JSK,JSP,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{JSK,JSP,FW,fwLaunch,fwBurst,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
