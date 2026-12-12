@@ -1121,6 +1121,64 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v46: a country town, and traffic on the farm roads
+
+### The town, "עמק השיבולים" (`blender/make_town.py` → `city/assets/town.glb`)
+
+**Where.** At the crossroads of the farm roads x = GX + 400 and z = GZ + 4800 (x 150, z 1561.5), in open fields.
+The site was picked by a script over every crossroads:
+- 300 × 280 m clear of everything `FARM.out` keeps the roads from (Highway 2, Highway 6, the railway, the river,
+  the interchanges, the airport, the roadside places);
+- as far from the farmsteads as possible (430 m).
+
+**Layout.** `TOWN` in `city/index.html`.
+- **Ground.** The land is level over 300 × 280 m, eased back over 40 m. The two farm roads' profiles are levelled
+  through it in the same way.
+- **Main street (east–west).**
+  - Asphalt 13 m wide, with a dashed yellow centre line.
+  - Walks 4 m wide with curbs, along the shops.
+  - Parked cars along both kerbs.
+  - Old-style street lamps, whose lanterns glow at night.
+  - Benches, planters, bins, and hydrants at the corners.
+- **Cross street (north–south).** Asphalt 10 m wide, with narrow walks, lamps, and houses facing it.
+- **Buildings.**
+  - **Shops:** 16 along the main street, in three original designs:
+    - a red-brick two-storey block with a green awning;
+    - a tan-brick block with a steel canopy;
+    - a one-storey board shop behind a tall false front, with a porch roof on posts.
+  - **Town hall:** white lap siding, its gable to the street, with steps, double doors and a louvred cupola.
+  - **Square:** the picnic pavilion, plane trees and benches.
+  - **Utilities:** a water tower on four braced legs behind the shops, a small filling station, and a grain
+    elevator at the east end (four concrete bins, the head house, the leg and its spout).
+  - **Houses:** 19, the farmhouses and ranch houses of `farm.glb`. Each has a mailbox at the street and trees in
+    its front yard.
+- **Signs.** A stone wall at each end of the main street carries the town's name.
+
+**Grass and the farm's things.** `fieldAt`, `xClear`, the grass data, the river's places and the power line all keep
+out of the town:
+- no crops, fences, cattle, windbreaks or poles inside it;
+- the grass is mown;
+- no blade grows on its paving or under its buildings.
+
+**Ground heights.** `countryY` gives the street's asphalt and the raised walks their height (`townY`). People walk
+on the walks and cars sit on the asphalt.
+
+**People.** 26 of them (10 on phones) walk up and down the town's walks.
+
+### Traffic on the farm roads
+
+30 cars (12 on phones) drive the gravel roads, as mode `hw` with `hwy.farm`, in `updateFarmCar`.
+- **Lane and speed.** On the right, 1.75 m out from the middle, at 60–75 km/h; 40 km/h through the town.
+- **Following.** The IDM follows the car ahead, or the player.
+- **Crossroads.** At each crossroads a car goes straight on or turns left or right, with its indicator on and slowing
+  to about 23 km/h for the turn. The turn is a curve across the corner. Only one car is in a crossroads at a time;
+  the others wait.
+- **Dead ends.** Where a road ends, or meets Highway 6, the railway or an interchange, the car turns round across
+  the shoulders and goes back. It never crosses those at grade.
+- **Keeping traffic near the player.** While the camera is out in the country, a car more than 1.5 km away comes
+  back on a road 500–1100 m from it, out of its view.
+- **Exclusions.** The highway's own code ignores farm cars: `hwPos`, and the police's choice of a car to stop.
+
 ## v45: umbrellas in the rain
 
 - In rain (`WX.rain` over 0.22), about 60% of the people outside walk under an umbrella: an 8-gore scalloped canopy

@@ -1287,6 +1287,44 @@ const FARM=(()=>{
     const nx=c.R.ax==='z'?c.sd:0,nz=c.R.ax==='z'?0:c.sd,ux=-nz,uz=nx;
     F.steads.push({x,z,R:c.R,sd:c.sd,nx,nz,ux,uz,seed:Math.floor(c.k*1e6)});}
   return F;})();
+// ---- the country town (v46): a small farm town at a crossroads of the farm roads, x = GX + 400 and z = GZ + 4800 (in
+// open fields, 430 m and more from the farmsteads). Its ground is level (ax, az: its half-sizes, eased 40 m beyond);
+// the main street (the east-west road) paved 13 m wide with walks, the cross street 10 m; shops along the main street,
+// houses along the cross street and the main street's ends, a square, a water tower, a grain elevator, a filling
+// station. lots: each model's front middle (x, z) on its walk, facing (fx, fz); foot: their footprints (no grass)
+const TOWN=(()=>{
+  const x=FARM.GX+400,z=FARM.GZ+4800,T={x,z,ax:150,az:140,Y:terrNatural(x,z),lots:[],foot:[],name:'עמק השיבולים'};
+  const L=(n,dx,dz,fx,fz,w,d,back)=>{const X=x+dx,Z=z+dz,b=back||0;T.lots.push({n,x:X-fx*b,z:Z-fz*b,fx,fz,w,d});
+    const ex=fx?d:w/2,ez=fz?d:w/2,cx=fx?X-fx*d/2:X,cz=fz?Z-fz*d/2:Z;T.foot.push({x0:cx-(fx?d/2:w/2),x1:cx+(fx?d/2:w/2),z0:cz-(fz?d/2:w/2),z1:cz+(fz?d/2:w/2)});};
+  // (the main street's north side faces south (+z), its south side north)
+  for(const [n,dx] of [['ShopBrick',14],['ShopTan',24],['ShopFalse',34],['ShopBrick',44],['ShopTan',54]])L(n,dx,-10.5,0,1,10,16);
+  L('FuelStop',82,-12,0,1,12,14,4.5);L('Elevator',122,-14,0,1,44,20,8.5);
+  L('Hall',-22,-10.5,0,1,14.6,22);
+  for(const [n,dx] of [['ShopTan',-36],['ShopBrick',-46],['ShopFalse',-56],['ShopBrick',-66]])L(n,dx,-10.5,0,1,10,16);
+  for(const [n,dx] of [['ShopFalse',14],['ShopBrick',24],['ShopTan',34],['ShopBrick',-14],['ShopFalse',-24],['ShopTan',-34],['ShopBrick',-44]])L(n,dx,10.5,0,-1,10,16);
+  // (houses: centred on their lots, 13 m deep; along the cross street facing it, and at the main street's ends)
+  const H=(n,dx,dz,fx,fz)=>L(n,dx+fx*6.5,dz+fz*6.5,fx,fz,n==='Ranch'?21:13,13,6.5);
+  for(const sz of [-1,1])for(const [k,dz] of [[0,50],[1,80],[2,110]])for(const sx of [-1,1])H((k+sx+sz)%2?'Ranch':'Farmhouse',sx*24,sz*dz,-sx,0);
+  H('Farmhouse',-100,-24,0,1);H('Ranch',-128,-24,0,1);H('Ranch',-80,24,0,-1);H('Farmhouse',-108,24,0,-1);H('Ranch',-134,24,0,-1);
+  H('Farmhouse',112,26,0,-1);H('Ranch',138,26,0,-1);
+  T.square={x0:x+42,x1:x+88,z0:z+11,z1:z+52};
+  T.tower={x:x-40,z:z-52};
+  return T;})();
+function inTown(x,z,m){return Math.abs(x-TOWN.x)<TOWN.ax+m&&Math.abs(z-TOWN.z)<TOWN.az+m;}
+// (paved in the town: the streets and their walks, the lots' footprints)
+function townPaved(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);if(dx>TOWN.ax+2||dz>TOWN.az+2)return false;
+  if(dz<11||dx<8.5)return true;for(const f of TOWN.foot)if(x>f.x0-1&&x<f.x1+1&&z>f.z0-1&&z<f.z1+1)return true;return false;}
+// (its walks: along the main street's shops (6.5..10.5 m out, 8..72 m along) and down the cross street (5..7.5 m out);
+// the street's asphalt 10 cm over the ground, the walks 7 cm over that)
+const TOWN_WALKS=[[8,72,6.5,10.5],[5,7.5,10.5,125]];
+function townWalk(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);
+  return (dx>=8&&dx<=72&&dz>=6.5&&dz<=10.5)||(dx>=5&&dx<=7.5&&dz>=10.5&&dz<=125);}
+function townY(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);if(dx>TOWN.ax||dz>TOWN.az)return null;
+  if(townWalk(x,z))return TOWN.Y+0.17;if(dz<6.5||dx<5)return TOWN.Y+0.1;return null;}
+// (the two farm roads through it: level with it there, eased back to their own profile over 40 m)
+for(const R of FARM.roads){const mine=R.ax==='z'?R.X===TOWN.x:R.X===TOWN.z;if(!mine)continue;
+  const c=R.ax==='z'?TOWN.z:TOWN.x,e=R.ax==='z'?TOWN.az:TOWN.ax;
+  for(let i=0;i<R.pr.length;i++){const d=Math.abs(R.a+i*5-c);R.pr[i]=lerp(R.pr[i],TOWN.Y,1-sstep(e,e+40,d));}}
 // the nearest farm road to (x, z): {R, d (across), t (along), r (its height there)} within 14 m, or null
 function farmRoad(x,z){const l=FARM.G.get(Math.floor(x/40)+'|'+Math.floor(z/40));if(!l)return null;let best=null;
   for(const R of l){const t=R.ax==='z'?z:x,d=Math.abs(R.ax==='z'?x-R.X:z-R.X),o=Math.max(R.a-t,t-R.b,0);if(o>12)continue;
@@ -1303,6 +1341,8 @@ function terrRaw(x,z){
   for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
     if(Math.abs(al)<75&&ac>-2&&ac<115){S.Y=S.Y===undefined?terrNatural(S.x+S.nx*50,S.z+S.nz*50):S.Y;
       const k=(1-sstep(55,75,Math.abs(al)))*(sstep(-2,12,ac))*(1-sstep(95,115,ac));h=lerp(h,S.Y,k);}}
+  // (the town: level, eased into the land round it)
+  {const ax=Math.abs(x-TOWN.x),az=Math.abs(z-TOWN.z);if(ax<TOWN.ax+40&&az<TOWN.az+40)h=lerp(h,TOWN.Y,(1-sstep(TOWN.ax,TOWN.ax+40,ax))*(1-sstep(TOWN.az,TOWN.az+40,az)));}
   // (the country's police station: its ground level, eased into the land round it; not into the road's)
   {const ax=Math.abs(x-CST.x),dz=z-CST.z;if(ax<60&&dz>-27&&dz<50){if(CST.Y===undefined)CST.Y=terrNatural(CST.x,CST.z);
     const k=(1-sstep(32,58,ax))*sstep(-26,-20,dz)*(1-sstep(24,48,dz));h=lerp(h,CST.Y,k);}}
@@ -1381,6 +1421,7 @@ function countryY(x,z,hint){
     for(const r of PZ_WALKS)if(Q.a>r[0]&&Q.a<r[1]&&Q.w>r[2]&&Q.w<r[3])return Q.P.Y0+PZ_WALK;   // (the raised walks, the terrace)
     if(plazaPaved(Q.a,Q.w))return Q.P.Y0;}}
   if(L&&inBay(L,0))return hwRoadY(L.s,-HW_HALF);                    // (the lookout's lay-by)
+  {const w=townY(x,z);if(w!==null)return w;}                          // (the town's streets and walks)
   {const F=farmRoad(x,z);if(F&&F.d<3.8&&F.o===0)return F.r+0.08;}   // (a farm road's gravel)
   {const w=walkDeck(x,z,hint);if(w!==null)return w;}                 // (the footbridge, the docks)
   return terrH(x,z);}
@@ -1761,7 +1802,7 @@ gltfL.load('assets/props.glb',g=>{PROPSG=g;},undefined,fail);
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/palms.glb',g=>{PALMSG=g;},undefined,fail);
 // the highway's things (blender/make_roads.py): barriers, rails, lights, the bridge, sign gantries, a filling station
-let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null,COUNTRYG=null,TREESG=null;
+let ROADSG=null,ROADBG=null,BRIDGEG=null,TRUCKSG=null,FARMG=null,RIVERG=null,BRIDGE2G=null,COUNTRYG=null,TREESG=null,TOWNG=null;
 gltfL.load('assets/roads.glb',g=>{ROADSG=g;},undefined,e=>{console.warn('roads',e);ROADSG=false;});
 gltfL.load('assets/roads_big.glb',g=>{ROADBG=g;},undefined,e=>{console.warn('roads big',e);ROADBG=false;});
 let ROADSIDEG=null,ROADSIDEBG=null;
@@ -1777,6 +1818,7 @@ gltfL.load('assets/bridge.glb',g=>{BRIDGEG=g;},undefined,e=>{console.warn('bridg
 gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('trucks',e);TRUCKSG=false;});
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
+gltfL.load('assets/town.glb',g=>{TOWNG=g;},undefined,e=>{console.warn('town',e);TOWNG=false;});
 gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
 // the police: the stations, the patrol cars' lightbar and push bar (blender/make_police.py)
 let RAILG=null,TRAING=null;
@@ -1815,7 +1857,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -1903,6 +1945,7 @@ function buildWorld(){
   initTraffic();
   initHighway();
   initPeds();
+  initTown();
   initPolice();
   try{initTrains();}catch(e){console.warn('trains',e);TRAIN_IM=null;}
   initPlayer();
@@ -4414,7 +4457,7 @@ function fieldCell(x,z){const i=Math.floor((x-FARM.GX)/200),j=Math.floor((z-FARM
   const k=near&&u<0.4?4:u<0.36?0:u<0.6?1:u<0.73?2:u<0.81?3:u<0.9?4:5;
   return {i,j,k,o:r()<0.5?1:0,tint:r(),x0:FARM.GX+i*200,z0:FARM.GZ+j*200};}
 function fieldAt(x,z){
-  if(FARM.out(x,z,false))return null;
+  if(FARM.out(x,z,false)||inTown(x,z,10))return null;
   for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;if(Math.abs(al)<66&&ac>-5&&ac<108)return null;}
   const c=fieldCell(x,z),dl=x-c.x0,dr=c.x0+200-x,dt=z-c.z0,db=c.z0+200-z;
   if(dl<(c.i%2===0?13:2.5)||dr<(c.i%2!==0?13:2.5)||dt<(c.j%2===0?13:2.5)||db<(c.j%2!==0?13:2.5))return null;
@@ -4635,6 +4678,7 @@ function buildGrass(FD,RB){
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
           if(Math.abs(al)<60&&ac>6&&ac<100)kind=8;}                       // (the farmsteads' lawns: mown)
         if(dens&&x>RX0-40&&x<RX1+120&&Math.abs(z-CZ)<60)dens=0;
+        if(dens&&inTown(x,z,4)){if(townPaved(x,z))dens=0;else kind=8;}                   // (the town: mown, not on its paving)
       }}
     if(dens&&RB[k]<0&&hardAt(x,z,3.6))dens=0;                         // (no blade on any pavement, gravel or ballast)
     GD[o]=dens?kind:7;GD[o+2]=dens*255;GD[o+3]=255;}
@@ -4815,7 +4859,7 @@ function buildRiverside(){
     {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+m+14)return false;}
     if(railNear(x,z,RAIL_HALF+m+14,false))return false;
     if(inC(x,z)){const F=farmRoad(x,z);if(F&&F.d<m+4)return false;}
-    if(FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<110))return false;
+    if(FARM.steads.some(S=>Math.hypot(S.x-x,S.z-z)<110)||inTown(x,z,60))return false;
     return !spots.some(q=>Math.hypot(q[0]-x,q[1]-z)<q[2]);};
   const at=(i,side,e)=>{const P=R[i],nx=P.tz*side,nz=-P.tx*side,d=P.hw+e;return {x:P.x+nx*d,z:P.z+nz*d,nx,nz,P};};
   // (1) the footbridge: where both its ends (58 m out from the middle) stand within 0.9 m of each other, the deck
@@ -4942,7 +4986,7 @@ function buildFarms(){
   // the power line: along the north-south roads, 8.5 m east of their middle, a pole every 45 m; three wires
   for(const R of FARM.roads){if(R.ax!=='z')continue;let prev=null;
     for(let t=R.a+20;t<=R.b-20;t+=45){const x=R.X+8.5,z=t;
-      if(FARM.steads.some(S=>Math.abs(S.x-R.X)<1&&Math.abs(S.z-z)<6)||riverD(x,z)<80){prev=null;continue;}
+      if(FARM.steads.some(S=>Math.abs(S.x-R.X)<1&&Math.abs(S.z-z)<6)||riverD(x,z)<80||inTown(x,z,15)){prev=null;continue;}
       {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+6)continue;}     // (none on Highway 6: the wires span it)
       if(railNear(x,z,RAIL_HALF+6,false))continue;                         // (nor on the railway)
       const y=terrH(x,z);put('PowerPole',x,y,z,0,1);addPost(x,z,0.2);
@@ -5031,11 +5075,95 @@ function xClear(x,z,m,o){o=o||{};const C=CTRY,inC=x>C.x0&&x<C.x1&&z>C.z0&&z<C.z1
   if(o.road!==false){if(inC){const F=farmRoad(x,z);if(F&&F.d<m+10)return false;}
     else{const rx=((x-FARM.GX)%400+400)%400,rz=((z-FARM.GZ)%400+400)%400;if(Math.min(rx,400-rx)<m+8||Math.min(rz,400-rz)<m+8)return false;}}
   if(FARM.steads.some(S=>Math.hypot(S.x+S.nx*50-x,S.z+S.nz*50-z)<(o.stead||118)))return false;
+  if(inTown(x,z,m+20))return false;
   {const Q=riverQ(x,z);if(Q&&Q.e<Q.beach+m+(o.river||3))return false;}
   for(const q of SKY_SPOTS)if(Math.hypot(q[0]-x,q[1]-z)<44+m)return false;
   if(o.field===false&&inC&&fieldAt(x,z))return false;
   if(o.far===false&&!inC)return false;
   return xFree(x,z,m);}
+// ---- the country town's things (town.glb; the houses from farm.glb, the furniture from props.glb, the pavilion
+// from country.glb; street trees): see TOWN. The streets' asphalt and walks with their curbs, the centre line;
+// the lamps (their lanterns lit at night), benches, bins, planters, hydrants, mailboxes; parked cars
+const TOWNL={glow:null};
+function buildTown(){
+  if(!TOWNG)return;
+  const T=TOWN,Y=T.Y,X=T.x,Z=T.z,r=rng(4646),I={},F={},C={},P={};
+  const put=(D,n,x,y,z,fx,fz)=>{(D[n]||(D[n]=[])).push({m:modM(x,y,z,fz,-fx)});};
+  for(const o of T.lots){const D=o.n==='Farmhouse'||o.n==='Ranch'?F:I;put(D,o.n,o.x,Y,o.z,o.fx,o.fz);}
+  // (solid: each footprint as a line along its longer side; the filling station only its kiosk and pumps)
+  for(let k=0;k<T.lots.length;k++){const o=T.lots[k],f=T.foot[k],hi=o.n==='Elevator'?42:12;
+    if(o.n==='FuelStop'){const bx=o.x-o.fx*7.5,bz=o.z-o.fz*7.5;addLine(bx-3.2,bz,bx+3.2,bz,2.3,Y,-1,4);for(const s of [-1,1])addPost(o.x+s*3.35,o.z,0.7),addPost(o.x+s*4,o.z,0.3);continue;}
+    const w=f.x1-f.x0,d=f.z1-f.z0;
+    if(w>=d)addLine(f.x0,(f.z0+f.z1)/2,f.x1,(f.z0+f.z1)/2,d/2,Y,-1,hi);else addLine((f.x0+f.x1)/2,f.z0,(f.x0+f.x1)/2,f.z1,w/2,Y,-1,hi);
+    if(o.n==='ShopFalse')for(const s of [-4.8,-1.8,1.8,4.8])addPost(o.x+o.fz*0+s*Math.abs(o.fz),o.z+o.fz*2.6,0.12);}   // (the porch's posts)
+  {const t=T.tower;put(I,'WaterTower',t.x,Y,t.z,0,1);addPost(t.x,t.z,0.6);for(const a of [-1,1])for(const b of [-1,1])addPost(t.x+a*3.33,t.z+b*3.33,0.4);}
+  // the paving: asphalt, walks (their curbs' faces), the centre line's dashes
+  const AG=newG(),WG=newG(),CG=newG(),LG=newG();
+  quadInto(AG,X-T.ax,Z-6.5,X+T.ax,Z+6.5,Y+0.1,4);
+  for(const s of [-1,1])quadInto(AG,X-5,s<0?Z-T.az:Z+6.5,X+5,s<0?Z-6.5:Z+T.az,Y+0.1,4);
+  const walk=(x0,z0,x1,z1)=>{quadInto(WG,x0,z0,x1,z1,Y+0.17,2);};
+  const curb=(x0,z0,x1,z1)=>{const k=CG.p.length/3,ax=Math.abs(x1-x0)>Math.abs(z1-z0);   // (an upright face 7 cm high along the line)
+    CG.p.push(x0,Y+0.1,z0,x1,Y+0.1,z1,x1,Y+0.17,z1,x0,Y+0.17,z0);const nx=ax?0:1,nz=ax?1:0;for(let q=0;q<4;q++)CG.n.push(nx,0,nz);
+    CG.u.push(0,0,Math.hypot(x1-x0,z1-z0)/2,0,Math.hypot(x1-x0,z1-z0)/2,0.04,0,0.04);CG.i.push(k,k+1,k+2,k,k+2,k+3);};
+  for(const sx of [-1,1])for(const sz of [-1,1]){
+    walk(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*6.5);curb(X+sx*72,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*8,Z+sz*10.5);
+    walk(X+sx*5,Z+sz*10.5,X+sx*7.5,Z+sz*125);curb(X+sx*5,Z+sz*10.5,X+sx*5,Z+sz*125);curb(X+sx*5,Z+sz*125,X+sx*7.5,Z+sz*125);}
+  for(let x=X-T.ax+2;x<X+T.ax-3;x+=9){if(Math.abs(x+1.5-X)<8)continue;quadInto(LG,x,Z-0.07,x+3,Z+0.07,Y+0.105,1);}
+  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-2;am.polygonOffsetUnits=-2;meshOf(AG,am);
+  const wm=texMat('sidewalk_light',0.84);wm.color.setRGB(0.8,0.79,0.76);wm.polygonOffset=true;wm.polygonOffsetFactor=-3;wm.polygonOffsetUnits=-3;meshOf(WG,wm);
+  meshOf(CG,texMat('curb',0.8));
+  const lm=new THREE.MeshStandardMaterial({color:lc('#d6a92a'),roughness:0.7});lm.polygonOffset=true;lm.polygonOffsetFactor=-4;lm.polygonOffsetUnits=-4;meshOf(LG,lm);
+  // the lamps: along the main street's walks and the cross street's; their lanterns' glow (at night: updateTown)
+  const lamps=[];
+  for(const sx of [-1,1])for(const sz of [-1,1]){for(const d of [12,30,48,66])lamps.push([X+sx*d,Z+sz*7.1]);for(const d of [22,47,72,97,121])lamps.push([X+sx*6.9,Z+sz*d]);}
+  for(const [x,z] of lamps){put(I,'TownLamp',x,Y+0.17,z,0,1);addPost(x,z,0.22);}
+  {const g=new THREE.SphereGeometry(0.2,10,8),m=new THREE.MeshBasicMaterial({color:lc('#ffd9a0'),toneMapped:false});
+    const im=new THREE.InstancedMesh(g,m,lamps.length);lamps.forEach(([x,z],k)=>im.setMatrixAt(k,new THREE.Matrix4().makeTranslation(x,Y+0.17+4.45,z)));
+    im.visible=false;im.frustumCulled=false;scene.add(im);TOWNL.glow=im;}
+  // street furniture before the shops; mailboxes at the houses; hydrants at the corners
+  const pp=(n,x,z,fx,fz,post)=>{if(!PROPS[n])return;put(P,n,x,Y+0.17,z,fx,fz);if(post)addPost(x,z,post);};
+  for(const o of T.lots){if(!/^Shop/.test(o.n))continue;const u=r();
+    if(u<0.35)pp('Bench',o.x+(r()-0.5)*4,o.z+o.fz*1.1,o.fx,o.fz,0.5);else if(u<0.55)pp('Planter',o.x+(r()-0.5)*6,o.z+o.fz*1.0,o.fx,o.fz,0.5);
+    if(r()<0.3)pp('StreetBin',o.x+4,o.z+o.fz*3.4,o.fx,o.fz,0.3);}
+  for(const sx of [-1,1])for(const sz of [-1,1])pp('Hydrant',X+sx*9.2,Z+sz*7.0,0,-sz,0.2);
+  for(const o of T.lots){if(o.n!=='Farmhouse'&&o.n!=='Ranch')continue;
+    const fx=o.fx,fz=o.fz,px=-fz,pz=fx;   // (the mailbox by the street before the house; a tree or two in its front yard)
+    if(fx)put(F,'Mailbox',X+Math.sign(o.x-X)*8.3,Y,o.z+4,fx,0);else put(F,'Mailbox',o.x+4,Y,Z+Math.sign(o.z-Z)*7.4,0,fz);
+    for(const s of [-1,1]){if(r()<0.35)continue;const x=o.x+fx*10+px*s*7,z=o.z+fz*10+pz*s*7;
+      treeAdd(r()<0.6?'Plane':'Ficus',x,Y-0.05,z,r()*6.28,0.7+r()*0.25);addPost(x,z,0.4);}}
+  // the square: the pavilion, trees round it, benches
+  {const S=T.square,cx=(S.x0+S.x1)/2,cz=(S.z0+S.z1)/2;put(C,'Pavilion',cx,Y,cz+4,0,-1);for(const a of [-1,1])for(const b of [-1,1])addPost(cx+a*3.3,cz+4+b*3.3,0.2);
+    for(const [x,z] of [[S.x0+4,S.z0+5],[S.x1-4,S.z0+5],[S.x0+4,S.z1-4],[S.x1-4,S.z1-4],[cx-14,cz-2],[cx+14,cz-2]]){treeAdd('Plane',x,Y-0.05,z,r()*6.28,0.8+r()*0.2);addPost(x,z,0.4);}
+    for(const dx of [-9,9])pp('Bench',cx+dx,S.z0+3,0,-1,0.5);}
+  // the town's name on a stone wall at each end of the main street, facing the way in
+  for(const sx of [-1,1]){const x=X+sx*146,z=Z+12,fx=sx,fz=0,M=modM(x,Y,z,fz,-fx);put(C,'WelcomeSign',x,Y,z,fx,fz);
+    {const A=new THREE.Vector3(0,0,0).applyMatrix4(M),B=new THREE.Vector3(1,0,0).applyMatrix4(M);addLine(A.x-(B.x-A.x)*5.6,A.z-(B.z-A.z)*5.6,A.x+(B.x-A.x)*5.6,A.z+(B.z-A.z)*5.6,0.5,Y,-1,2.2);}
+    if(!TOWNL.tex){const cv=document.createElement('canvas');cv.width=1024;cv.height=128;const c=cv.getContext('2d');c.textAlign='center';c.textBaseline='middle';
+      c.fillStyle='#3a2c1c';c.font='800 66px Heebo, Arial';c.fillText(T.name,512,50);c.font='600 30px Heebo, Arial';c.fillText('ברוכים הבאים  ·  נוסדה 1921',512,106);
+      TOWNL.tex=new THREE.CanvasTexture(cv);TOWNL.tex.encoding=THREE.sRGBEncoding;TOWNL.tex.anisotropy=MAX_ANISO;}
+    const a=new THREE.Vector3(),G=newG(),nr=new THREE.Vector3(0,0,1).transformDirection(M);
+    for(const [lx,ly,u,v] of [[-4.5,0.32,0,0],[4.5,0.32,1,0],[4.5,1.48,1,1],[-4.5,1.48,0,1]]){a.set(lx,ly,0.335).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
+    G.i.push(0,1,2,0,2,3);meshOf(G,new THREE.MeshStandardMaterial({map:TOWNL.tex,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}
+  // the models, instanced
+  const VIS={WaterTower:2200,Elevator:2600,Hall:1100,TownLamp:260,Mailbox:160};
+  for(const n in I){const Tm=tpl(TOWNG.scene,n,false);I[n].sc=1.1;instancedM(Tm,I[n],true,VIS[n]||900);}
+  if(FARMG)for(const n in F){const Tm=tpl(FARMG.scene,n,false);instancedM(Tm,F[n],n!=='Mailbox',VIS[n]||900);}
+  if(COUNTRYG)for(const n in C){const Tm=tpl(COUNTRYG.scene,n,false);instancedM(Tm,C[n],true,700);}
+  for(const n in P){instancedM(PROPS[n],P[n],true,180);}
+  TOWNL.lamps=lamps.length;TOWNL.lots=T.lots.length;
+}
+// (the parked cars along the main street, and the town's people: along its walks; after the city's own)
+function initTown(){
+  if(!TOWNG)return;const T=TOWN,r=rng(4747);
+  for(const sz of [-1,1])for(let d=12;d<=68;d+=6.5){if(r()<0.45)continue;for(const sx of [-1,1]){if(r()<0.4)continue;
+    const c=makeCar(pick(CAR_KINDS),pick(CARCOLS)),x=T.x+sx*(d+r()*1.5);c.x=x;c.z=T.z+sz*5.0;c.y=T.Y+0.1;c.a=c.prevA=sz>0?Math.PI/2:-Math.PI/2;c.mode='parked';}}
+  const LS=[{ax:'x',c:T.z-8.6,a:T.x-70,b:T.x+70},{ax:'x',c:T.z+8.6,a:T.x-70,b:T.x+70},{ax:'z',c:T.x-6.25,a:T.z-122,b:T.z+122},{ax:'z',c:T.x+6.25,a:T.z-122,b:T.z+122}];
+  LINES.push(...LS);
+  const n=MOBILE?10:26;for(let k=0;k<n;k++){const L=LS[k%4],t=L.a+r()*(L.b-L.a);
+    const q=spawnPed(L.ax==='x'?t:L.c+(r()-0.5)*1.2,L.ax==='x'?L.c+(r()-0.5)*1.2:t);if(!q)break;q.mode='line';q.line=L;q.path=[];q.town=true;}
+  buildGrids();
+}
+function updateTown(){if(TOWNL.glow)TOWNL.glow.visible=NIGHT.n>0.05&&Math.hypot(camera.position.x-TOWN.x,camera.position.z-TOWN.z)<1500;}
 function buildExtras(){
   if(!COUNTRYG)return;
   for(const P of [...Object.values(HW.paths),...ICS.flatMap(I=>[...I.ramps,...I.exits,...I.ents])]){for(let s=0;s<=P.len;s+=3){const q=polyAt(P,s),key=Math.floor(q.x/20)+'|'+Math.floor(q.z/20);
@@ -6812,6 +6940,7 @@ function buildHighway(){
   try{buildRoadside();}catch(e){console.warn('roadside',e);}
   try{buildAirport();}catch(e){console.warn('airport',e);}
   buildFarms();
+  try{buildTown();}catch(e){console.warn('town',e);}
   try{buildRiverside();}catch(e){console.warn('riverside',e);}
   buildExtras();
   buildTreeSets();
@@ -8390,6 +8519,7 @@ function hwSpawn(c,dir,lane,s){c.mode='hw';c.ai=null;c.lane=lane;
 function svOf(al,x,z,y){const q=al?alSV(al,x,z):hwSV(x,z);if(!q)return null;return Math.abs((y||0)-(al?alRoadY(al,q.s,0):hwRoadY(q.s,0)))>3.5?null:q;}
 // (w: the lane it is moving into, while it changes lanes: it holds both)
 function hwPos(o,al){al=al||null;
+  if(o.hwy&&o.hwy.farm)return null;
   if(o.hwy&&!o.hwy.path&&!o.hwy.park){const H=o.hwy;return (H.al||null)===al?{s:H.hs,v:H.vv,w:H.lc<1&&!H.al?laneV(H.dir,H.lane):H.vv}:null;}
   if(o.truck){const T=o.truck;return (T.al||null)===al?{s:T.hs+o.off*T.dir,v:T.vv,w:T.lc<1&&!T.al?laneV(T.dir,T.lane):T.vv}:null;}
   const q=svOf(al,o.x,o.z,o.y);if(q)q.w=q.v;return q;}
@@ -8405,12 +8535,112 @@ function hwClear(dir,s,v,ahead,behind,self,al){   // (none within behind..ahead 
     if((Math.abs(q.v-v)<2.4||Math.abs(q.w-v)<2.4)&&d>-behind-(o.len||0)/2&&d<ahead+(o.len||0)/2)ok=false;});
   if(ok&&player.car&&player.car!==self){const q=svOf(al,player.car.x,player.car.z,player.car.y);if(q&&Math.abs(q.v-v)<2.6&&(q.s-s)*dir>-behind-10&&(q.s-s)*dir<ahead+5)ok=false;}
   return ok;}
+// ---- the farm roads' traffic (v46): cars (mode 'hw', hwy.farm) on the gravel roads, on the right 1.75 m out from the
+// middle, 60..75 km/h (40 in the town), each following the one ahead (the IDM); at a crossroads straight on or a turn
+// (one car in a crossroads at a time), and round in a U-turn where its road ends or meets Highway 6, the railway
+// or an interchange (not across them). Those far from the camera, while it is in the country, come back on a road
+// 500..1100 m from it (out of its view), so the roads round the player have their traffic
+const FARM_CN=MOBILE?12:30;
+const FNET={X:new Map()};
+function farmNet(){
+  if(FNET.done)return;FNET.done=true;
+  for(const R of FARM.roads){R.cross=[];R.block=[];
+    for(const S of FARM.roads)if(S.ax!==R.ax&&S.X>=R.a+10&&S.X<=R.b-10&&R.X>=S.a-1&&R.X<=S.b+1)R.cross.push({t:S.X,S});
+    R.cross.sort((a,b)=>a.t-b.t);
+    for(const c of [...H6.cross,...RAIL.cross,...IC_X])if(c.ax===R.ax&&c.X===R.X)R.block.push(R.ax==='z'?c.z:c.x);}
+}
+// (the stretch of R a car at t may use: between its ends and the crossings it may not pass, 25 m short of them)
+function farmSpan(R,t){let lo=R.a+14,hi=R.b-14;for(const b of R.block){if(b<t)lo=Math.max(lo,b+25);else hi=Math.min(hi,b-25);}return [lo,hi];}
+function farmLane(R,d,t,o){o=o===undefined?1.75:o;const fx=R.ax==='x'?d:0,fz=R.ax==='z'?d:0;   // (right of the way it goes: (-fz, fx))
+  return R.ax==='z'?{x:R.X-fz*o,z:t,fx,fz}:{x:t,z:R.X+fx*o,fx,fz};}
+function farmRoadY(R,t){const f=clamp((t-R.a)/5,0,R.pr.length-1.001),i=Math.floor(f);return R.pr[i]+(R.pr[i+1]-R.pr[i])*(f-i)+0.08;}
+// a path (points with their lengths) along a quadratic or cubic Bezier
+function bezPath(pts,n){const P=[];let len=0,prev=null;
+  for(let k=0;k<=n;k++){const u=k/n,v=1-u;let x,z;
+    if(pts.length===3){x=v*v*pts[0].x+2*u*v*pts[1].x+u*u*pts[2].x;z=v*v*pts[0].z+2*u*v*pts[1].z+u*u*pts[2].z;}
+    else{x=v*v*v*pts[0].x+3*u*v*v*pts[1].x+3*u*u*v*pts[2].x+u*u*u*pts[3].x;z=v*v*v*pts[0].z+3*u*v*v*pts[1].z+3*u*u*v*pts[2].z+u*u*u*pts[3].z;}
+    if(prev)len+=Math.hypot(x-prev.x,z-prev.z);P.push({x,z,s:len});prev={x,z};}
+  P.len=len;return P;}
+function bezAt(P,s){let i=1;while(i<P.length-1&&P[i].s<s)i++;const a=P[i-1],b=P[i],u=clamp((s-a.s)/Math.max(1e-6,b.s-a.s),0,1);
+  return {x:a.x+(b.x-a.x)*u,z:a.z+(b.z-a.z)*u,a:Math.atan2(b.x-a.x,b.z-a.z)};}
+function farmPlace(c,R,d,t){const H=c.hwy;H.R=R;H.d=d;H.t=t;H.turn=null;H.node=null;
+  const P=farmLane(R,d,t);c.x=P.x;c.z=P.z;c.y=farmRoadY(R,t);c.a=c.prevA=Math.atan2(P.fx,P.fz);}
+// (a place on a road for a car: s in its span, clear of the cars there; near: within 500..1100 m of (cx, cz), out of view)
+function farmSpot(cx,cz,near){
+  for(let k=0;k<40;k++){const R=pick(FARM.roads);let t;
+    if(near){const q=R.ax==='z'?cz:cx,o=R.ax==='z'?Math.abs(R.X-cx):Math.abs(R.X-cz);if(o>1000)continue;const rr=rand(500,1100),dd=Math.sqrt(Math.max(0,rr*rr-o*o));t=q+(Math.random()<0.5?-dd:dd);}
+    else t=rand(R.a,R.b);
+    const [lo,hi]=farmSpan(R,t);if(hi-lo<120||t<lo+10||t>hi-10)continue;
+    const x=R.ax==='z'?R.X:t,z=R.ax==='z'?t:R.X;if(inTown(x,z,0))continue;
+    if(near){const dx=x-camera.position.x,dz=z-camera.position.z,f=camera.getWorldDirection(_ffv);if((dx*f.x+dz*f.z)/Math.hypot(dx,dz)>0.3&&Math.hypot(dx,dz)<1300)continue;}
+    let busy=false;nearCars(x,z,o=>{if(Math.hypot(o.x-x,o.z-z)<30)busy=true;});if(busy)continue;
+    return {R,t,d:Math.random()<0.5?1:-1};}
+  return null;}
+const _ffv=new THREE.Vector3();
+function initFarmTraffic(){
+  farmNet();
+  for(let k=0;k<FARM_CN;k++){const q=farmSpot(0,0,false);if(!q)continue;
+    const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));c.mode='hw';c.ai=null;c.stuck=0;c.ind=0;c.hwV=rand(16.5,21);
+    c.hwy={farm:true,R:null,d:1,t:0,turn:null,node:null,back:rand(0,2)};farmPlace(c,q.R,q.d,q.t);c.v=c.hwV*0.8;buildGrids();}
+}
+function updateFarmCar(c,dt){
+  const H=c.hwy;
+  // (now and then: far from the camera while it is out in the country, back on a road near it)
+  H.back-=dt;if(H.back<=0){H.back=2;const cam=camera.position,d=Math.hypot(c.x-cam.x,c.z-cam.z);
+    if(d>1500&&cam.x>MAXX+300&&!H.turn){const q=farmSpot(cam.x,cam.z,true);if(q){if(H.node&&H.node.car===c)H.node.car=null;farmPlace(c,q.R,q.d,q.t);c.v=c.hwV*0.8;return;}}}
+  const R=H.R,d=H.d,town=inTown(c.x,c.z,30);
+  let v0=town?11:c.hwV;
+  if(c.bump>0){c.bump-=dt;v0=0;}
+  // (the next crossroads ahead, and where the road may not go on)
+  const [lo,hi]=farmSpan(R,H.t),end=d>0?hi:lo;
+  let nx=null;if(!H.turn)for(const X of R.cross){const a=(X.t-H.t)*d;if(a>-1&&(d>0?X.t<hi:X.t>lo)){if(!nx||a<(nx.t-H.t)*d)nx=X;}}
+  // (choose at the crossroads what it does: on, left or right, where that road goes on far enough)
+  if(nx&&H.plan!==nx){H.plan=nx;const S=nx.S,opts=[];const [sl,sh]=farmSpan(S,R.X);
+    if((end-nx.t)*d>40)opts.push({S:R,d2:d,on:true});
+    for(const d2 of [1,-1]){if((d2>0?sh-R.X:R.X-sl)>60)opts.push({S,d2});}
+    H.choice=opts.length?pick(opts):null;}
+  let gap=999,lv=0;const fx=Math.sin(c.a),fz=Math.cos(c.a);
+  nearCars(c.x+fx*20,c.z+fz*20,o=>{if(o===c||o.hidden)return;const dx=o.x-c.x,dz=o.z-c.z,al=dx*fx+dz*fz;
+    if(al<=0||al>40||Math.abs(dx*fz-dz*fx)>1.8)return;const g=al-(c.len+o.len)/2;
+    if(g<gap){gap=g;lv=o.mode==='parked'?0:o.mode==='free'?Math.hypot(o.vx,o.vz):Math.abs(o.v||0);}});
+  if(!player.car&&!player.hidden){const dx=player.x-c.x,dz=player.z-c.z,al=dx*fx+dz*fz;if(al>0&&al<40&&Math.abs(dx*fz-dz*fx)<1.6){const g=al-c.len/2-0.5;if(g<gap){gap=g;lv=0;}}}
+  // (slowing for a turn or the road's end; waiting while another car is in the crossroads)
+  if(!H.turn){
+    const dE=(end-H.t)*d;v0=Math.min(v0,Math.sqrt(2*2.2*Math.max(0,dE-6))+3);
+    if(nx&&H.choice&&!H.choice.on){const dN=(nx.t-H.t)*d-9;v0=Math.min(v0,Math.sqrt(2*2.2*Math.max(0,dN))+5.5);}
+    if(nx){const dN=(nx.t-H.t)*d,key=R.ax==='z'?R.X+'|'+nx.t:nx.t+'|'+R.X;let N=FNET.X.get(key);if(!N)FNET.X.set(key,N={car:null,t:0});
+      if(N.car&&N.car!==c&&(clock-N.t>12||N.car.mode!=='hw'||Math.hypot(N.car.x-(R.ax==='z'?R.X:nx.t),N.car.z-(R.ax==='z'?nx.t:R.X))>16))N.car=null;
+      if(dN<16&&dN>-2){if(!N.car){N.car=c;N.t=clock;}if(N.car!==c){gap=Math.min(gap,dN-13);lv=0;}else H.node=N;}}
+    if(H.node&&H.node.car===c&&(!nx||(nx.t-H.t)*d>20)){H.node.car=null;H.node=null;}
+  }else v0=Math.min(v0,H.turn.u?4:6.5);
+  if(c.ghost>0){c.ghost-=dt;gap=999;}
+  const acc=hwIDM(c,v0,gap,lv,dt,2.0,3.0,1.3);c.braking=acc<-1||c.v<0.3;
+  if(c.v<0.3&&gap<20){c.stuck+=dt;if(c.stuck>8){c.ghost=2;c.stuck=0;}}else c.stuck=0;
+  // (moving: along a turn's path, or along the road)
+  if(H.turn){const Tn=H.turn;Tn.s+=c.v*dt;const q=bezAt(Tn.P,Math.min(Tn.s,Tn.P.len));c.steer=clamp(wrapA(q.a-c.a)/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.6,0.6);
+    c.x=q.x;c.z=q.z;c.a=q.a;{const F=farmRoad(c.x,c.z);c.y=F?F.r+0.08:c.y;}
+    if(Tn.s>=Tn.P.len){H.turn=null;H.R=Tn.S;H.d=Tn.d2;H.t=Tn.t2;H.plan=null;c.ind=0;if(H.node&&H.node.car===c){H.node.car=null;H.node=null;}}
+    return;}
+  H.t+=d*c.v*dt;
+  const P=farmLane(R,d,H.t);c.x=P.x;c.z=P.z;c.y=farmRoadY(R,H.t);const na=Math.atan2(P.fx,P.fz);c.steer=clamp(wrapA(na-c.a)*0.5,-0.2,0.2);c.a=na;
+  c.ind=0;
+  if(nx&&H.choice&&!H.choice.on){const dN=(nx.t-H.t)*d;if(dN<60)c.ind=farmSide(R,d,H.choice.S,H.choice.d2);
+    if(dN<=9){const C=H.choice,S=C.S,E=farmLane(R,d,nx.t-d*9),Q=farmLane(S,C.d2,R.X+C.d2*9),K=farmLane(R,d,nx.t),K2=farmLane(S,C.d2,R.X);
+      const ctl=R.ax==='z'?{x:K.x,z:K2.z}:{x:K2.x,z:K.z};
+      H.turn={P:bezPath([{x:E.x,z:E.z},ctl,{x:Q.x,z:Q.z}],10),s:Math.max(0,9-dN),S,d2:C.d2,t2:R.X+C.d2*9};}}
+  // (the road's end: round, across its shoulders)
+  if((end-H.t)*d<=7&&!H.turn){const E=farmLane(R,d,H.t),Q=farmLane(R,-d,H.t),A=farmLane(R,d,H.t+d*7,3.2),B=farmLane(R,-d,H.t+d*7,3.2);
+    H.turn={P:bezPath([{x:E.x,z:E.z},{x:A.x,z:A.z},{x:B.x,z:B.z},{x:Q.x,z:Q.z}],12),s:0,S:R,d2:-d,t2:H.t,u:true};c.ind=1;}
+}
+// (which way a turn from (R, d) onto (S, d2) goes: 1 left, -1 right; the indicators' sign)
+function farmSide(R,d,S,d2){const fx=R.ax==='x'?d:0,fz=R.ax==='z'?d:0,gx=S.ax==='x'?d2:0,gz=S.ax==='z'?d2:0;return fx*gz-fz*gx>0?-1:1;}
 function initHighway(){
   for(let k=0,tries=0;k<HW_N&&tries<HW_N*30;tries++){
     const dir=Math.random()<0.5?1:-1,lane=Math.floor(Math.random()*4),s=rand(HW_END0+40,HW_END1-40);
     if(!hwClear(dir,s,laneV(dir,lane),35,35,null))continue;
     const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));hwSpawn(c,dir,lane,s);c.v=c.hwV*0.9;k++;buildGrids();}
   initH6();
+  initFarmTraffic();
   initTrucks();
   // the plazas: cars at about half the pumps (each on its own time), a few left in the store's parking; the store
   for(const P of PLAZAS){if(!P.lanes)continue;
@@ -8460,7 +8690,7 @@ function icEnter(c,al){const cam=camera.position,L=ICS.filter(I=>I.al===(al||nul
   c.hwy={dir:P.merge.dir,lane:3,v0:0,vv:0,lc:1,path:P,s:0,hs:0,exit:Math.random()<0.3,icx:false,t:1,al:null};c.lane=3;c.hwV=rand(25,28);c.v=8;
   c.x=q.x;c.z=q.z;c.y=q.y;c.a=c.prevA=q.a;return true;}
 function updateHW(c,dt){
-  const H=c.hwy;if(H.al&&!H.path){updateH6(c,dt);return;}
+  const H=c.hwy;if(H.farm){updateFarmCar(c,dt);return;}if(H.al&&!H.path){updateH6(c,dt);return;}
   if(H.park){const K=H.park;c.v=0;c.braking=true;c.ind=0;K.t-=dt;          // (at a plaza's pump)
     if(K.t<=0&&pzCanLeave(K.S)){H.park=null;H.path=K.S.out;H.s=0;}
     return;}
@@ -9931,7 +10161,7 @@ function initPolice(){
   bldGrid();
   const ai=ALLCARS.filter(c=>c.mode==='ai'&&!c.vis&&c.kind==='sedan');
   for(let k=0;k<PATROL_N&&ai.length;k++){const c=ai.splice(Math.floor(Math.random()*ai.length),1)[0];makePolice(c);}
-  const hw=ALLCARS.filter(c=>c.mode==='hw'&&!c.vis&&c.kind==='sedan'&&c.hwy&&!c.hwy.al&&!c.hwy.path);
+  const hw=ALLCARS.filter(c=>c.mode==='hw'&&!c.vis&&c.kind==='sedan'&&c.hwy&&!c.hwy.al&&!c.hwy.path&&!c.hwy.farm);
   for(let k=0;k<HW_PATROL_N&&hw.length;k++){const c=hw.splice(Math.floor(Math.random()*hw.length),1)[0];makePolice(c);}
   // (the chasing cars: a pool, hidden till called)
   for(let k=0;k<COP_POOL;k++){const c=makeCar('police',COP_WHITE);makePolice(c);c.hidden=true;c.mode='parked';c.pool=true;}
@@ -10328,7 +10558,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -10375,7 +10605,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
-  PSH,peopleShadowPass,shadowFocus,VEG,PARK_LAWNS,UMB,
+  PSH,peopleShadowPass,shadowFocus,VEG,PARK_LAWNS,UMB,TOWN,TOWNL,FNET,townY,
   TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
