@@ -1310,7 +1310,7 @@ const FARM=(()=>{
     for(const c of czX('z',R.X))add(c.z,0,7.5);
     for(const c of H6.cross)if(c.ax==='z'&&c.X===R.X)add(c.z,c.y,H6_HALF);
     for(const I of ICS)if(R.X>I.x0+12&&R.X<I.x1-12)add(I.Z,I.Y0,7.5);}
-  F.mouthCut=(R,t)=>F.mouths.some(M=>M.R===R&&Math.abs(t-M.z)<M.e+FM_R-1.5);
+  F.mouthCut=(R,t)=>F.mouths.some(M=>M.R===R&&Math.abs(t-M.z)<M.e+FM_R+1);
   // the farmsteads: by a road, back 12..92 m from it, 50 m along either way of their drive; spread out
   const r=rng(4242),cand=[];
   for(const R of F.roads){const b0=(R.ax==='z'?GZ:GX)+200;for(let t=Math.ceil((R.a+90-b0)/400)*400+b0;t<R.b-90;t+=400)for(const sd of [-1,1]){   // (midway between the crossroads)
@@ -2023,6 +2023,7 @@ function buildWorld(){
   buildStreets();
   buildHighway();
   try{buildRailway();}catch(e){console.warn('railway',e);}
+  try{flushBlends();}catch(e){console.warn('blends',e);}
   buildProps();
   try{buildStations();}catch(e){console.warn('stations',e);}
   buildCurbPaint();
@@ -4525,10 +4526,27 @@ function meshOf(G,mat,shadow){
     const cx=ey*fz-ez*fy,cy=ez*fx-ex*fz,cz=ex*fy-ey*fx,n=I[t]*3;
     if(cx*G.n[n]+cy*G.n[n+1]+cz*G.n[n+2]<0){const q=I[t+1];I[t+1]=I[t+2];I[t+2]=q;}}
   g.setIndex(I);const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!shadow;scene.add(m);return m;}
+// (v54) where a paved road turns into a gravel one: the gravel strewn over the asphalt's last metres, in patches
+// (the field's noise), thicker and thicker until it is the gravel road. A strip from a (f: fa) to b (fb), its half
+// width hwA..hwB, its sides thinner than its middle; drawn at the end in one mesh (flushBlends)
+const BLG={p:[],n:[],u:[],i:[],f:[]};
+function blendStrip(ax,az,bx,bz,hwA,hwB,ya,yb,fa,fb){const N=12,dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz)||1,nx=-dz/L,nz=dx/L;let prev=null;
+  for(let q=0;q<=N;q++){const t=q/N,x=ax+dx*t,z=az+dz*t,y=lerp(ya,yb,t),w=lerp(hwA,hwB,t),f=lerp(fa,fb,t),k=BLG.p.length/3;
+    for(const o of [-1,0,1]){const X=x+nx*w*o,Z=z+nz*w*o;BLG.p.push(X,y,Z);BLG.n.push(0,1,0);BLG.u.push(X,Z);BLG.f.push(o?f*f*f:f);}
+    if(prev!==null)for(const c of [0,1])BLG.i.push(prev+c,prev+c+1,k+c+1,prev+c,k+c+1,k+c);prev=k;}}
+function flushBlends(){if(!BLG.i.length||!renderer.capabilities.isWebGL2)return;
+  const m=fieldTileMat(6,0.92);m.normalScale.set(0.4,0.4);m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-2;
+  const ob=m.onBeforeCompile;m.onBeforeCompile=sh=>{
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aF;varying float vF;').replace('#include <begin_vertex>','#include <begin_vertex>\nvF=aF;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vF;')
+      .replace('#include <map_fragment>','#include <map_fragment>\n{float nz=0.65*fVar(vUv*4.0)+0.35*fNoise(vUv*1.6),e=vF*1.3-0.15;float al=smoothstep(nz-0.07,nz+0.07,e);if(al<0.01)discard;diffuseColor.a=al;}');
+    ob(sh);};
+  m.transparent=true;m.depthWrite=false;m.customProgramCacheKey=()=>'gravelBlend';
+  const me=meshOf(BLG,m);me.geometry.setAttribute('aF',new THREE.Float32BufferAttribute(BLG.f,1));me.renderOrder=1;}
 // (v54) where a ramp (2.7 m each side of its line, x = cx) meets a road along x (its edge at z = cz + s*e): the ramp
 // widening into the road in two round corners of radius r (as a kerb's), not a square pad
-function junctionMouth(G,cx,cz,s,e,y,r,hw){r=r||12;hw=hw||2.7;let prev=null;
-  for(let i=0;i<=24;i++){const d=i<1?-0.4:r*Math.pow((i)/24,1.4),k=G.p.length/3,dd=Math.max(0,d),w=hw+(dd<r?r-Math.sqrt(Math.max(0,r*r-(r-dd)*(r-dd))):0),z=cz+s*(e+d);
+function junctionMouth(G,cx,cz,s,e,y,r,hw,tail){r=r||12;hw=hw||2.7;let prev=null;
+  for(let i=0;i<=(tail?25:24);i++){const d=i<1?-0.4:i>24?r+tail:r*Math.pow((i)/24,1.4),k=G.p.length/3,dd=Math.max(0,d),w=hw+(dd<r?r-Math.sqrt(Math.max(0,r*r-(r-dd)*(r-dd))):0),z=cz+s*(e+d);
     G.p.push(cx-w,y,z,cx+w,y,z);G.n.push(0,1,0,0,1,0);G.u.push((cx-w)/6,z/6,(cx+w)/6,z/6);
     if(prev!==null){if(s>0)G.i.push(prev,k,k+1,prev,k+1,prev+1);else G.i.push(prev,prev+1,k+1,prev,k+1,k);}prev=k;}}
 // its markings: the ramp's edge lines round the corners into the road's edge line, and a stop line across the ramp
@@ -4688,7 +4706,8 @@ float rN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.0-2.0*f);return mix(mix(rH(i),rH
   // the gravel roads (7.4 m: the carriageway and a little of its shoulders), the farmsteads' drives and yards
   const RG=newG(),YG=newG(),quad=(G,pts,uv)=>{const k=G.p.length/3;for(let q=0;q<4;q++){G.p.push(pts[q][0],pts[q][1],pts[q][2]);G.n.push(0,1,0);G.u.push(uv[q][0],uv[q][1]);}G.i.push(k,k+1,k+2,k,k+2,k+3);};
   for(const F of FARM.roads){let prev=null;
-    for(let i=0;i<F.pr.length;i++){const t=F.a+i*5,y=F.pr[i]+0.08,k=RG.p.length/3;
+    const rc=RAIL.cross.filter(c=>!c.road&&c.ax===F.ax&&c.X===F.X).map(c=>F.ax==='z'?c.z:c.x);   // (v54: under a level crossing's deck)
+    for(let i=0;i<F.pr.length;i++){const t=F.a+i*5,y=F.pr[i]+0.08-(rc.some(c=>Math.abs(t-c)<9)?0.06:0),k=RG.p.length/3;
       {const L6=alSV(H6,F.ax==='z'?F.X:t,F.ax==='z'?t:F.X);if((L6&&Math.abs(L6.v)<H6_HALF+0.2)||FARM.mouthCut(F,t)){prev=null;continue;}}
       if(F.ax==='z')RG.p.push(F.X-3.7,y,t,F.X+3.7,y,t);else RG.p.push(t,y,F.X-3.7,t,y,F.X+3.7);
       RG.n.push(0,1,0,0,1,0);RG.u.push(-3.7,t,3.7,t);if(prev!==null)RG.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
@@ -5219,6 +5238,8 @@ function buildTown(){
     const c=mx?X:Z,e=mx?T.ax:T.az,w0=mx?6.5:5,N=4;
     for(const sd of [-1,1]){const t0=c+sd*e;if(t0<R.a||t0>R.b)continue;const rows=[];
       for(let q=0;q<=N;q++){const t=t0+sd*12*q/N;rows.push([t,townApronW(w0,q/N),farmRoadY(R,t)+0.02]);}
+      {const ta=t0-sd*2,tb=t0+sd*14,ya=farmRoadY(R,ta)+0.04,yb=farmRoadY(R,tb)+0.04,wa=townApronW(w0,0.25);   // (v54: the gravel over its end)
+        if(mx)blendStrip(ta,Z,tb,Z,wa,3.7,ya,yb,0,1);else blendStrip(X,ta,X,tb,wa,3.7,ya,yb,0,1);}
       for(let q=0;q<N;q++){let A=rows[q],B=rows[q+1];if(A[0]>B[0])[A,B]=[B,A];const k=AG.p.length/3;
         if(mx)AG.p.push(A[0],A[2],Z-A[1],B[0],B[2],Z-B[1],B[0],B[2],Z+B[1],A[0],A[2],Z+A[1]);
         else AG.p.push(X-A[1],A[2],A[0],X+A[1],A[2],A[0],X+B[1],B[2],B[0],X-B[1],B[2],B[0]);
@@ -5854,9 +5875,12 @@ function buildRailway(){
     const N=8,M=4,k0=D.p.length/3;
     for(let j=0;j<=M;j++){const w=-hw+2*hw*j/M,ua=uFor(w,-6.2),ub=uFor(w,6.2);
       for(let i=0;i<=N;i++){const u=ua+(ub-ua)*i/N,x=c.x+dx*u+nx*w,z=c.z+dz*u+nz*w,q=alSV(A,x,z),P=q?alPt(A,q.s,q.v):{y:c.y};
-        D.p.push(x,P.y-0.012,z);D.n.push(0,1,0);D.u.push(x/3,z/3);}}
-    for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=k0+j*(N+1)+i,b=a+N+1;D.i.push(a,b,a+1,a+1,b,b+1);}}
-  const dm=wetMat(texMat('asphalt_light',0.9));dm.color.setRGB(0.62,0.62,0.63);dm.polygonOffset=true;dm.polygonOffsetFactor=-2;dm.polygonOffsetUnits=-2;meshOf(D,dm);
+        D.p.push(x,P.y-0.02,z);D.n.push(0,1,0);D.u.push(x/3,z/3);}}
+    for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=k0+j*(N+1)+i,b=a+N+1;D.i.push(a,b,a+1,a+1,b,b+1);}
+    // (v54) a gravel road's own: its gravel strewn over the deck's ends, thinning onto it
+    if(!c.road)for(const [vt,sd] of [[-6.2,0],[6.2,0]]){const u=uFor(0,vt),o=Math.sign(u)||1,q=alSV(A,c.x,c.z),y=(q?alPt(A,q.s,0).y:c.y)+0.01;
+      blendStrip(c.x+dx*(u-o*5.5),c.z+dz*(u-o*5.5),c.x+dx*(u+o*3),c.z+dz*(u+o*3),3.7,3.7,y,y,0,1);}}
+  const dm=wetMat(texMat('asphalt_light',0.9));dm.color.setRGB(0.62,0.62,0.63);meshOf(D,dm);   // (v54: no offset: the rails' heads, 1 cm over it, must show)
   if(RAILG)railModels();
 }
 // a sign board's texture: dark blue, the name in white (the stations' names)
@@ -6986,7 +7010,10 @@ function buildHighway(){
       if(prev!==null)A.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
   for(const [i,R] of HW.ramps.entries()){const west=i<2;ribbonInto(A,R,-2.7,2.7,0,undefined,0.011,6,west?(x=>Math.min(x,HX0)):(x=>Math.max(x,HX1)));}
   for(const rx of [RX0,RX1])for(const s of [-1,1])junctionMouth(A,rx,CZ,s,7.5,0.011);
-  for(const M of FARM.mouths)for(const s of [-1,1])junctionMouth(A,M.x,M.z,s,M.e-0.3,M.y+0.011,FM_R,3.7);   // (v54: the gravel roads')   // (v54: the junctions' corners, rounded)
+  for(const M of FARM.mouths)for(const s of [-1,1]){junctionMouth(A,M.x,M.z,s,M.e-0.3,M.y+0.011,FM_R,3.7,5);   // (v54: the gravel roads')
+    const E=M.e-0.3+FM_R,ya=M.y+0.03,yb=Math.max(ya,farmRoadY(M.R,M.z+s*(E+7))+0.03);blendStrip(M.x,M.z+s*(E-8),M.x,M.z+s*(E+7),3.7,3.7,ya,yb,0,1);}
+  // (and where an interchange's road ends in the gravel)
+  for(const I of ICS)for(const [x,sd] of [[I.x0,-1],[I.x1,1]])if(farmRoad(x+sd*2,I.Z))blendStrip(x-sd*20,I.Z,x+sd*1,I.Z,3.8,3.8,I.Y0+0.03,I.Y0+0.03,0,1);   // (v54: the junctions' corners, rounded)
   // (the interchanges added: their road, ramps (kept off the highway's own pavement), the junctions' corners)
   for(const I of ICS){
     {const p=I.street.pts;let prev=null;
@@ -10990,7 +11017,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{BLG,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
