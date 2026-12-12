@@ -1,11 +1,11 @@
 {
  "hatch": {
   "dimensions": {
-   "length": 4.0566,
+   "length": 4.0554,
    "width": 1.7464,
    "height": 1.455,
-   "front_overhang": 0.8024,
-   "rear_overhang": 0.6742,
+   "front_overhang": 0.8035,
+   "rear_overhang": 0.6719,
    "wheelbase": 2.58,
    "track": 1.52,
    "clearance": 0.16
@@ -34,7 +34,7 @@
     "degenerate": 0
    },
    "hatch_details": {
-    "faces": 8339,
+    "faces": 6983,
     "degenerate": 0
    },
    "hatch_cabin": {
@@ -42,92 +42,92 @@
     "degenerate": 0
    },
    "hatch_door": {
-    "faces": 2099,
+    "faces": 1685,
     "degenerate": 0
    }
   },
   "cabin_rays_missing": 0,
   "door_gap": {
-   "p2": 0.0041,
+   "p2": 0.0027,
    "median": 0.0044
   },
   "door_gap_smallest": [
    {
-    "gap": 0.0039,
+    "gap": 0.0027,
     "at": [
-     0.76,
-     0.76,
-     1.067
-    ],
-    "body": [
-     0.7615,
-     0.7572,
-     1.0695
-    ]
-   },
-   {
-    "gap": 0.0041,
-    "at": [
-     0.333,
-     0.715,
-     1.243
-    ],
-    "body": [
-     0.3346,
-     0.7132,
-     1.2455
-    ]
-   },
-   {
-    "gap": 0.0041,
-    "at": [
-     0.945,
+     0.944,
      0.869,
-     0.597
+     0.595
     ],
     "body": [
-     0.9487,
-     0.8694,
-     0.5959
+     0.944,
+     0.8692,
+     0.5924
     ]
    },
    {
-    "gap": 0.0041,
+    "gap": 0.0027,
     "at": [
-     0.945,
+     0.944,
      0.869,
-     0.597
+     0.595
     ],
     "body": [
-     0.9487,
-     0.8694,
-     0.5959
+     0.944,
+     0.8692,
+     0.5924
+    ]
+   },
+   {
+    "gap": 0.0032,
+    "at": [
+     0.944,
+     0.872,
+     0.595
+    ],
+    "body": [
+     0.9439,
+     0.8692,
+     0.5924
+    ]
+   },
+   {
+    "gap": 0.0038,
+    "at": [
+     0.859,
+     0.767,
+     1.029
+    ],
+    "body": [
+     0.8598,
+     0.764,
+     1.032
+    ]
+   },
+   {
+    "gap": 0.004,
+    "at": [
+     0.442,
+     0.727,
+     1.198
+    ],
+    "body": [
+     0.443,
+     0.7244,
+     1.2011
     ]
    },
    {
     "gap": 0.0042,
     "at": [
-     -0.212,
-     0.63,
-     1.407
+     0.917,
+     0.867,
+     0.518
     ],
     "body": [
-     -0.2119,
-     0.6265,
-     1.4086
-    ]
-   },
-   {
-    "gap": 0.0042,
-    "at": [
-     -0.293,
-     0.63,
-     1.411
-    ],
-    "body": [
-     -0.2933,
-     0.6261,
-     1.4124
+     0.9204,
+     0.8668,
+     0.5159
     ]
    }
   ],
@@ -139,23 +139,23 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.129,
-    "hands_to_rim": 0.0268
+    "hands_to_rim": 0.0232
    },
    "f_af01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.1603,
-    "hands_to_rim": 0.0273
+    "head_room": 0.1599,
+    "hands_to_rim": 0.052
    },
    "f_as01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.2076,
-    "hands_to_rim": 0.0127
+    "head_room": 0.2086,
+    "hands_to_rim": 0.0391
    },
    "f_ca01": {
     "dashboard_penetration": 0.0,
@@ -163,7 +163,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1764,
-    "hands_to_rim": 0.0076
+    "hands_to_rim": 0.0299
    },
    "f_la01": {
     "dashboard_penetration": 0.0,
@@ -171,7 +171,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1689,
-    "hands_to_rim": 0.0211
+    "hands_to_rim": 0.0345
    },
    "m_af01": {
     "dashboard_penetration": 0.0,
@@ -179,7 +179,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1558,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0049
    },
    "m_as01": {
     "dashboard_penetration": 0.0,
@@ -187,7 +187,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1531,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0051
    },
    "m_ca01": {
     "dashboard_penetration": 0.0,
@@ -195,31 +195,39 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1351,
-    "hands_to_rim": 0.0044
+    "hands_to_rim": 0.0116
+   },
+   "m_la01": {
+    "dashboard_penetration": 0.0,
+    "wheel_penetration": 0.0,
+    "roof_penetration": 0.0,
+    "door_penetration": 0.0,
+    "head_room": 0.0405,
+    "hands_to_rim": 0.0526
    }
   },
   "mirror_indicator_left": 72,
   "lamps": {
    "DRL": {
-    "faces": 136,
-    "front": 136,
+    "faces": 128,
+    "front": 128,
     "rear": 0,
-    "left": 68,
-    "right": 68
+    "left": 64,
+    "right": 64
    },
    "Tail": {
-    "faces": 520,
+    "faces": 560,
     "front": 0,
-    "rear": 520,
-    "left": 260,
-    "right": 260
+    "rear": 560,
+    "left": 280,
+    "right": 280
    },
    "Brake": {
-    "faces": 380,
+    "faces": 240,
     "front": 0,
-    "rear": 380,
-    "left": 190,
-    "right": 190
+    "rear": 240,
+    "left": 120,
+    "right": 120
    },
    "IndL": {
     "faces": 196,
@@ -244,8 +252,8 @@
    }
   },
   "volume": {
-   "near": 6.303,
-   "far": 6.294
+   "near": 6.278,
+   "far": 6.268
   },
   "cabin_outside_body": {
    "near": 0,
@@ -269,13 +277,13 @@
   },
   "wheel_fit": {
    "centre_from_hip": [
-    0.255,
+    0.25,
     0.0,
-    0.47
+    0.515
    ],
    "tilt_deg": 15.0,
    "radius": 0.205,
-   "fit_err": 0.0433
+   "fit_err": 0.0686
   },
   "seat_hip": [
    -0.155,
@@ -286,7 +294,7 @@
   "ok": true,
   "game_triangles": {
    "hatch_body": {
-    "triangles": 40659,
+    "triangles": 38267,
     "materials": [
      "Glass",
      "Lamps",
@@ -296,7 +304,7 @@
     ]
    },
    "hatch_door": {
-    "triangles": 3887,
+    "triangles": 3143,
     "materials": [
      "Glass",
      "Lamps",
@@ -311,7 +319,7 @@
     ]
    },
    "hatch_lod1": {
-    "triangles": 11590,
+    "triangles": 11088,
     "materials": [
      "Glass",
      "Lamps",
@@ -321,7 +329,7 @@
     ]
    },
    "hatch_lod2": {
-    "triangles": 3972,
+    "triangles": 3684,
     "materials": [
      "Glass",
      "Lamps",
@@ -340,11 +348,11 @@
  },
  "sedan": {
   "dimensions": {
-   "length": 4.6558,
+   "length": 4.6548,
    "width": 1.7959,
    "height": 1.4488,
-   "front_overhang": 0.9233,
-   "rear_overhang": 1.0325,
+   "front_overhang": 0.9235,
+   "rear_overhang": 1.0313,
    "wheelbase": 2.7,
    "track": 1.56,
    "clearance": 0.16
@@ -373,100 +381,100 @@
     "degenerate": 0
    },
    "sedan_details": {
-    "faces": 8213,
+    "faces": 6786,
     "degenerate": 0
    },
    "sedan_cabin": {
-    "faces": 7737,
+    "faces": 7834,
     "degenerate": 0
    },
    "sedan_door": {
-    "faces": 2091,
+    "faces": 1673,
     "degenerate": 0
    }
   },
   "cabin_rays_missing": 0,
   "door_gap": {
-   "p2": 0.0041,
+   "p2": 0.0038,
    "median": 0.0044
   },
   "door_gap_smallest": [
    {
-    "gap": 0.004,
+    "gap": 0.0037,
     "at": [
-     0.622,
-     0.76,
-     1.137
-    ],
-    "body": [
-     0.6239,
-     0.7581,
-     1.1395
-    ]
-   },
-   {
-    "gap": 0.0041,
-    "at": [
-     0.297,
-     0.728,
-     1.279
-    ],
-    "body": [
-     0.298,
-     0.7254,
-     1.2822
-    ]
-   },
-   {
-    "gap": 0.0042,
-    "at": [
-     0.061,
-     0.655,
-     1.392
-    ],
-    "body": [
-     0.0611,
-     0.6512,
-     1.3937
-    ]
-   },
-   {
-    "gap": 0.0042,
-    "at": [
-     -0.257,
+     -0.378,
      0.65,
-     1.412
+     1.415
     ],
     "body": [
-     -0.2567,
-     0.6465,
-     1.4141
+     -0.3778,
+     0.6459,
+     1.4145
+    ]
+   },
+   {
+    "gap": 0.0038,
+    "at": [
+     0.943,
+     0.787,
+     1.009
+    ],
+    "body": [
+     0.9436,
+     0.7848,
+     1.0121
     ]
    },
    {
     "gap": 0.0042,
     "at": [
-     -0.323,
-     0.65,
-     1.413
+     0.179,
+     0.659,
+     1.368
     ],
     "body": [
-     -0.3228,
-     0.6461,
-     1.4147
+     0.1799,
+     0.6554,
+     1.3701
     ]
    },
    {
     "gap": 0.0042,
     "at": [
-     -0.323,
-     0.65,
-     1.413
+     0.179,
+     0.659,
+     1.368
     ],
     "body": [
-     -0.3228,
-     0.6461,
-     1.4147
+     0.1799,
+     0.6554,
+     1.3701
+    ]
+   },
+   {
+    "gap": 0.0042,
+    "at": [
+     -0.167,
+     0.651,
+     1.411
+    ],
+    "body": [
+     -0.1668,
+     0.6472,
+     1.4124
+    ]
+   },
+   {
+    "gap": 0.0044,
+    "at": [
+     1.058,
+     0.817,
+     0.945
+    ],
+    "body": [
+     1.0581,
+     0.8133,
+     0.9473
     ]
    }
   ],
@@ -478,23 +486,23 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1219,
-    "hands_to_rim": 0.0268
+    "hands_to_rim": 0.0232
    },
    "f_af01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.1528,
-    "hands_to_rim": 0.0273
+    "head_room": 0.1515,
+    "hands_to_rim": 0.052
    },
    "f_as01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.2012,
-    "hands_to_rim": 0.0127
+    "head_room": 0.2022,
+    "hands_to_rim": 0.0391
    },
    "f_ca01": {
     "dashboard_penetration": 0.0,
@@ -502,7 +510,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1688,
-    "hands_to_rim": 0.0076
+    "hands_to_rim": 0.0299
    },
    "f_la01": {
     "dashboard_penetration": 0.0,
@@ -510,7 +518,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1626,
-    "hands_to_rim": 0.0211
+    "hands_to_rim": 0.0345
    },
    "m_af01": {
     "dashboard_penetration": 0.0,
@@ -518,7 +526,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1478,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0049
    },
    "m_as01": {
     "dashboard_penetration": 0.0,
@@ -526,7 +534,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.145,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0051
    },
    "m_ca01": {
     "dashboard_penetration": 0.0,
@@ -534,31 +542,39 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1268,
-    "hands_to_rim": 0.0044
+    "hands_to_rim": 0.0116
+   },
+   "m_la01": {
+    "dashboard_penetration": 0.0,
+    "wheel_penetration": 0.0,
+    "roof_penetration": 0.0,
+    "door_penetration": 0.0,
+    "head_room": 0.0344,
+    "hands_to_rim": 0.0526
    }
   },
-  "mirror_indicator_left": 72,
+  "mirror_indicator_left": 56,
   "lamps": {
    "DRL": {
-    "faces": 140,
-    "front": 140,
+    "faces": 132,
+    "front": 132,
     "rear": 0,
-    "left": 70,
-    "right": 70
+    "left": 66,
+    "right": 66
    },
    "Tail": {
-    "faces": 512,
+    "faces": 554,
     "front": 0,
-    "rear": 512,
-    "left": 256,
-    "right": 256
+    "rear": 554,
+    "left": 277,
+    "right": 277
    },
    "Brake": {
-    "faces": 388,
+    "faces": 246,
     "front": 0,
-    "rear": 388,
-    "left": 194,
-    "right": 194
+    "rear": 246,
+    "left": 123,
+    "right": 123
    },
    "IndL": {
     "faces": 188,
@@ -583,8 +599,8 @@
    }
   },
   "volume": {
-   "near": 7.025,
-   "far": 7.017
+   "near": 6.987,
+   "far": 6.979
   },
   "cabin_outside_body": {
    "near": 0,
@@ -608,13 +624,13 @@
   },
   "wheel_fit": {
    "centre_from_hip": [
-    0.255,
+    0.25,
     0.0,
-    0.47
+    0.515
    ],
    "tilt_deg": 15.0,
    "radius": 0.205,
-   "fit_err": 0.0433
+   "fit_err": 0.0686
   },
   "seat_hip": [
    0.025,
@@ -625,7 +641,7 @@
   "ok": true,
   "game_triangles": {
    "sedan_body": {
-    "triangles": 40856,
+    "triangles": 38516,
     "materials": [
      "Glass",
      "Lamps",
@@ -635,7 +651,7 @@
     ]
    },
    "sedan_door": {
-    "triangles": 3883,
+    "triangles": 3131,
     "materials": [
      "Glass",
      "Lamps",
@@ -650,7 +666,7 @@
     ]
    },
    "sedan_lod1": {
-    "triangles": 11793,
+    "triangles": 11300,
     "materials": [
      "Glass",
      "Lamps",
@@ -660,7 +676,7 @@
     ]
    },
    "sedan_lod2": {
-    "triangles": 3948,
+    "triangles": 3660,
     "materials": [
      "Glass",
      "Lamps",
@@ -679,68 +695,81 @@
  },
  "suv": {
   "dimensions": {
-   "length": 4.5065,
+   "length": 4.5063,
    "width": 1.8569,
    "height": 1.6666,
-   "front_overhang": 0.9234,
-   "rear_overhang": 0.9031,
+   "front_overhang": 0.9239,
+   "rear_overhang": 0.9024,
    "wheelbase": 2.68,
    "track": 1.6,
    "clearance": 0.2
   },
-  "tyre_clearance_min": 0.0156,
+  "tyre_clearance_min": 0.0161,
   "tyre_clearance_where": {
    "axle": 1.33,
    "side": 1,
    "steer": -0.58,
    "bump": 0.031,
    "point": [
-    1.205,
-    0.778,
-    0.735
+    1.208,
+    0.78,
+    0.721
    ],
    "body": [
-    1.2,
-    0.778,
-    0.749
+    1.203,
+    0.78,
+    0.736
    ]
   },
-  "tyre_outer_vs_body": -0.009,
+  "tyre_outer_vs_body": -0.0141,
   "mesh": {
    "suv_body": {
-    "faces": 6753,
+    "faces": 6741,
     "degenerate": 0
    },
    "suv_details": {
-    "faces": 11787,
+    "faces": 8869,
     "degenerate": 0
    },
    "suv_cabin": {
-    "faces": 7830,
+    "faces": 7785,
     "degenerate": 0
    },
    "suv_door": {
-    "faces": 2155,
+    "faces": 1700,
     "degenerate": 0
    }
   },
   "cabin_rays_missing": 0,
   "door_gap": {
-   "p2": 0.004,
+   "p2": 0.0038,
    "median": 0.0044
   },
   "door_gap_smallest": [
    {
-    "gap": 0.0039,
+    "gap": 0.0028,
     "at": [
-     0.76,
-     0.801,
-     1.266
+     -0.348,
+     0.698,
+     1.598
     ],
     "body": [
-     0.7616,
-     0.7989,
-     1.2684
+     -0.3478,
+     0.6958,
+     1.5997
+    ]
+   },
+   {
+    "gap": 0.0039,
+    "at": [
+     0.662,
+     0.792,
+     1.315
+    ],
+    "body": [
+     0.664,
+     0.7894,
+     1.3179
     ]
    },
    {
@@ -757,45 +786,6 @@
     ]
    },
    {
-    "gap": 0.0041,
-    "at": [
-     -0.29,
-     0.7,
-     1.597
-    ],
-    "body": [
-     -0.2895,
-     0.6959,
-     1.5991
-    ]
-   },
-   {
-    "gap": 0.0041,
-    "at": [
-     -0.29,
-     0.7,
-     1.597
-    ],
-    "body": [
-     -0.2895,
-     0.6959,
-     1.5991
-    ]
-   },
-   {
-    "gap": 0.0042,
-    "at": [
-     -0.218,
-     0.7,
-     1.596
-    ],
-    "body": [
-     -0.2183,
-     0.6961,
-     1.5977
-    ]
-   },
-   {
     "gap": 0.0042,
     "at": [
      -0.121,
@@ -807,6 +797,32 @@
      0.6965,
      1.5948
     ]
+   },
+   {
+    "gap": 0.0042,
+    "at": [
+     0.122,
+     0.703,
+     1.572
+    ],
+    "body": [
+     0.1224,
+     0.6989,
+     1.5734
+    ]
+   },
+   {
+    "gap": 0.0042,
+    "at": [
+     0.244,
+     0.705,
+     1.547
+    ],
+    "body": [
+     0.2449,
+     0.7016,
+     1.5489
+    ]
    }
   ],
   "door_sweep_hits": 0,
@@ -817,23 +833,23 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.1962,
-    "hands_to_rim": 0.0268
+    "hands_to_rim": 0.0232
    },
    "f_af01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.2274,
-    "hands_to_rim": 0.0273
+    "head_room": 0.2282,
+    "hands_to_rim": 0.052
    },
    "f_as01": {
     "dashboard_penetration": 0.0,
     "wheel_penetration": 0.0,
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
-    "head_room": 0.2741,
-    "hands_to_rim": 0.0127
+    "head_room": 0.2751,
+    "hands_to_rim": 0.0391
    },
    "f_ca01": {
     "dashboard_penetration": 0.0,
@@ -841,7 +857,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.2428,
-    "hands_to_rim": 0.0076
+    "hands_to_rim": 0.0299
    },
    "f_la01": {
     "dashboard_penetration": 0.0,
@@ -849,7 +865,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.2352,
-    "hands_to_rim": 0.0211
+    "hands_to_rim": 0.0345
    },
    "m_af01": {
     "dashboard_penetration": 0.0,
@@ -857,7 +873,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.2235,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0049
    },
    "m_as01": {
     "dashboard_penetration": 0.0,
@@ -865,7 +881,7 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.2215,
-    "hands_to_rim": 0.0
+    "hands_to_rim": 0.0051
    },
    "m_ca01": {
     "dashboard_penetration": 0.0,
@@ -873,57 +889,65 @@
     "roof_penetration": 0.0,
     "door_penetration": 0.0,
     "head_room": 0.2038,
-    "hands_to_rim": 0.0044
+    "hands_to_rim": 0.0116
+   },
+   "m_la01": {
+    "dashboard_penetration": 0.0,
+    "wheel_penetration": 0.0,
+    "roof_penetration": 0.0,
+    "door_penetration": 0.0,
+    "head_room": 0.1067,
+    "hands_to_rim": 0.0526
    }
   },
-  "mirror_indicator_left": 72,
+  "mirror_indicator_left": 68,
   "lamps": {
    "DRL": {
-    "faces": 528,
-    "front": 528,
+    "faces": 128,
+    "front": 128,
     "rear": 0,
-    "left": 264,
-    "right": 264
+    "left": 64,
+    "right": 64
    },
    "Tail": {
-    "faces": 448,
+    "faces": 560,
     "front": 0,
-    "rear": 448,
-    "left": 224,
-    "right": 224
+    "rear": 560,
+    "left": 280,
+    "right": 280
    },
    "Brake": {
-    "faces": 384,
+    "faces": 240,
     "front": 0,
-    "rear": 384,
-    "left": 192,
-    "right": 192
+    "rear": 240,
+    "left": 120,
+    "right": 120
    },
    "IndL": {
-    "faces": 232,
-    "front": 160,
-    "rear": 72,
-    "left": 232,
+    "faces": 196,
+    "front": 168,
+    "rear": 28,
+    "left": 196,
     "right": 0
    },
    "IndR": {
-    "faces": 232,
-    "front": 160,
-    "rear": 72,
+    "faces": 196,
+    "front": 168,
+    "rear": 28,
     "left": 0,
-    "right": 232
+    "right": 196
    },
    "Reverse": {
-    "faces": 176,
+    "faces": 104,
     "front": 0,
-    "rear": 176,
-    "left": 88,
-    "right": 88
+    "rear": 104,
+    "left": 52,
+    "right": 52
    }
   },
   "volume": {
-   "near": 8.449,
-   "far": 8.438
+   "near": 8.466,
+   "far": 8.454
   },
   "cabin_outside_body": {
    "near": 0,
@@ -947,13 +971,13 @@
   },
   "wheel_fit": {
    "centre_from_hip": [
-    0.255,
+    0.25,
     0.0,
-    0.47
+    0.515
    ],
    "tilt_deg": 15.0,
    "radius": 0.205,
-   "fit_err": 0.0433
+   "fit_err": 0.0686
   },
   "seat_hip": [
    -0.05,
@@ -964,7 +988,7 @@
   "ok": true,
   "game_triangles": {
    "suv_body": {
-    "triangles": 48682,
+    "triangles": 43032,
     "materials": [
      "Glass",
      "Lamps",
@@ -974,7 +998,7 @@
     ]
    },
    "suv_door": {
-    "triangles": 4000,
+    "triangles": 3180,
     "materials": [
      "Glass",
      "Lamps",
@@ -989,7 +1013,7 @@
     ]
    },
    "suv_lod1": {
-    "triangles": 13014,
+    "triangles": 12276,
     "materials": [
      "Glass",
      "Lamps",
@@ -999,7 +1023,7 @@
     ]
    },
    "suv_lod2": {
-    "triangles": 4838,
+    "triangles": 4447,
     "materials": [
      "Glass",
      "Lamps",
