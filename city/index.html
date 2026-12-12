@@ -56,6 +56,8 @@ body.flying:not(.touch) #hint{bottom:132px}
 #play{font:900 24px var(--font);padding:12px 56px;border-radius:40px;border:0;background:var(--orange);color:#2a1400;cursor:pointer;box-shadow:0 6px 20px #0005}
 #play:disabled{opacity:.45;cursor:default}
 #err{color:#ffe0d8;max-width:540px;text-shadow:0 1px 4px #000}
+#gpuw{color:#fff;background:#1d2430e6;border-radius:12px;padding:12px 16px;max-width:560px;font:500 15px/1.55 var(--font);margin-top:12px}
+#gpuw b{color:#ffd27a}
 #touch{position:fixed;inset:0;pointer-events:none}
 #touch[hidden]{display:none}
 #joy{position:absolute;left:24px;bottom:36px;width:130px;height:130px;border-radius:50%;background:#ffffff26;border:2px solid #ffffff60;pointer-events:auto}
@@ -122,6 +124,9 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
   <div id="status">טוען את העיר…</div>
   <button id="play" disabled>שחק</button>
   <div id="err" hidden></div>
+  <div id="gpuw" hidden><b>הדפדפן מצייר את המשחק בלי כרטיס המסך, ולכן הוא יהיה איטי מאוד (בערך פריים בשנייה).</b><br>
+    כדי לתקן: בכרום או באדג' פתחו את ההגדרות ← מערכת, הפעילו את "השתמש בהאצת חומרה כשזמינה" והפעילו מחדש את הדפדפן.
+    אם האפשרות כבר מופעלת, כדאי לעדכן את מנהל ההתקן של כרטיס המסך.</div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -147,6 +152,12 @@ if(!window.THREE||!THREE.GLTFLoader||!THREE.DRACOLoader){$('status').textContent
 // =====================================================================================================
 const canvas=$('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE,powerPreference:'high-performance'});
+// (v50) WebGL drawn in software, without the graphics card (hardware acceleration off, or a driver the browser won't
+// use): about a frame a second, whatever the quality. Said on the start screen, with how to turn it on
+const SOFT_GL=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info');
+  const r=e?gl.getParameter(e.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+  return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(r||''));}catch(e){return false;}})();
+if(SOFT_GL&&!/[?&]soft=0/.test(location.search))document.getElementById('gpuw').hidden=false;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.25:1.5));
 renderer.outputEncoding=THREE.sRGBEncoding;
 // (test parameters, for comparing looks: ?tone=agx|aces&exp=..&hemi=..&sun=..)
