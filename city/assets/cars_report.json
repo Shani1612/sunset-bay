@@ -712,7 +712,7 @@
     "degenerate": 0
    },
    "suv_details": {
-    "faces": 10690,
+    "faces": 12330,
     "degenerate": 0
    },
    "suv_cabin": {
@@ -886,39 +886,39 @@
     "right": 72
    },
    "Tail": {
-    "faces": 564,
+    "faces": 908,
     "front": 0,
-    "rear": 564,
-    "left": 282,
-    "right": 282
+    "rear": 908,
+    "left": 454,
+    "right": 454
    },
    "Brake": {
-    "faces": 336,
+    "faces": 304,
     "front": 0,
-    "rear": 336,
-    "left": 168,
-    "right": 168
+    "rear": 304,
+    "left": 152,
+    "right": 152
    },
    "IndL": {
-    "faces": 186,
+    "faces": 220,
     "front": 152,
-    "rear": 34,
-    "left": 186,
+    "rear": 68,
+    "left": 220,
     "right": 0
    },
    "IndR": {
-    "faces": 186,
+    "faces": 220,
     "front": 152,
-    "rear": 34,
+    "rear": 68,
     "left": 0,
-    "right": 186
+    "right": 220
    },
    "Reverse": {
-    "faces": 64,
+    "faces": 136,
     "front": 0,
-    "rear": 64,
-    "left": 32,
-    "right": 32
+    "rear": 136,
+    "left": 68,
+    "right": 68
    }
   },
   "volume": {
@@ -964,7 +964,7 @@
   "ok": true,
   "game_triangles": {
    "suv_body": {
-    "triangles": 52611,
+    "triangles": 55891,
     "materials": [
      "Glass",
      "Lamps",
@@ -989,7 +989,7 @@
     ]
    },
    "suv_lod1": {
-    "triangles": 16887,
+    "triangles": 20167,
     "materials": [
      "Glass",
      "Lamps",
@@ -999,7 +999,7 @@
     ]
    },
    "suv_lod2": {
-    "triangles": 7880,
+    "triangles": 11160,
     "materials": [
      "Glass",
      "Lamps",

@@ -627,10 +627,11 @@ def patch(bm, surf, O, U, V, D, box2, nu, nv, keep, mat, off, skirt=0.004, mirro
     return made
 
 
-def flush_lens(bm, surf, pts, centre, width, off, mat_at, n_per_m=120):
+def flush_lens(bm, surf, pts, centre, width, off, mat_at, n_per_m=150, nt=4):
     """(v53b) A lamp lying on the body: a band along a path, each point found by a ray toward a centre inside the
     car (so it follows a round corner), its width across the surface, its material by where along it lies (s 0..1)
-    and across it (t -1..1). Both sides: the right one mirrored, the left indicator turned right."""
+    and across it (t -1..1). Both sides: the right one mirrored, the left indicator turned right.
+    (v53d) width may be a function of s (a lamp tapering, its ends round) and off a function of (s, t) (a domed lens)."""
     P = [Vector(p) for p in pts]
     dense = [P[0]]
     for a_, b_ in zip(P[:-1], P[1:]):
@@ -649,14 +650,16 @@ def flush_lens(bm, surf, pts, centre, width, off, mat_at, n_per_m=120):
     for k in range(1, len(hits)):
         L_.append(L_[-1] + (hits[k][0] - hits[k - 1][0]).length)
     tot = L_[-1] or 1.0
-    nt = 4
+    wf = width if callable(width) else (lambda s_: width)
+    of = off if callable(off) else (lambda s_, t_: off)
     for side in (1, -1):
         flip = lambda q: Vector((q.x, side * q.y, q.z))
         cols = []
         for k, (loc, nrm) in enumerate(hits):
+            s_ = L_[k] / tot
             t = hits[min(k + 1, len(hits) - 1)][0] - hits[max(k - 1, 0)][0]
-            acr = nrm.cross(t).normalized() * (width / 2)
-            cols.append([bm.verts.new(flip(loc + nrm * off + acr * (2 * j / nt - 1))) for j in range(nt + 1)])
+            acr = nrm.cross(t).normalized() * (wf(s_) / 2)
+            cols.append([bm.verts.new(flip(loc + nrm * of(s_, 2 * j / nt - 1) + acr * (2 * j / nt - 1))) for j in range(nt + 1)])
         for k in range(len(cols) - 1):
             for j in range(nt):
                 q = (cols[k][j], cols[k + 1][j], cols[k + 1][j + 1], cols[k][j + 1])
@@ -664,6 +667,8 @@ def flush_lens(bm, surf, pts, centre, width, off, mat_at, n_per_m=120):
                 mi = mat_at((L_[k] + L_[k + 1]) / 2 / tot, (2 * j + 1) / nt - 1)
                 if side < 0 and mi == DM['IndL']:
                     mi = DM['IndR']
+                elif side < 0 and mi == DM['IndR']:
+                    mi = DM['IndL']
                 f.material_index = mi
 
 
@@ -1105,11 +1110,15 @@ DETAILS = {
         # lamps high on the tailgate's corners, wrapping round into the sides under the spoiler
         # (v53b: slim lamps lying flush on the rear corners, up the pillar's edge and down the tailgate's side,
         # an arm of light along the glass's foot toward the middle)
+        # (v53d: a wrap-round cluster on each rear corner, from the tailgate's face round into the side, tall at the
+        # corner and tapering inward; a slim light bar across the tailgate between them)
         tail=dict(T=(-2.035, 0.64, 1.05), D=(1, -0.55, 0), outline=[(0.0, -0.1), (0.1, -0.1), (0.1, 0.1), (0.0, 0.1)],
-                  bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095),
-                  path=[(-1.835, 0.86, 1.40), (-1.965, 0.80, 1.17), (-2.035, 0.76, 1.00), (-2.065, 0.74, 0.86)], centre=(-1.655, 0.0), width=0.062,
-                  bands=[(0.0, 0.30, 'Tail'), (0.30, 0.55, 'Brake'), (0.55, 0.78, 'IndL'), (0.78, 1.01, 'Reverse')],
-                  arms=[[(-1.965, 0.79, 1.175), (-1.985, 0.62, 1.175), (-1.995, 0.50, 1.175)]]),
+                  rev_u=0.05, ind_u=(0.05, 0.095), centre=(-1.655, 0.0),
+                  cluster=dict(path=[(-2.07, 0.45, 1.085), (-2.05, 0.62, 1.085), (-2.00, 0.75, 1.085), (-1.93, 0.84, 1.085),
+                                     (-1.84, 0.90, 1.085)], w=(0.06, 0.13), full_at=0.55,
+                               cells=[(0.10, 0.34, -0.72, 0.0, 'Reverse'), (0.48, 0.72, -0.72, 0.72, 'Brake'),
+                                      (0.76, 0.95, -0.72, 0.10, 'IndL')]),
+                  bar=dict(path=[(-2.08, 0.0, 1.150), (-2.075, 0.30, 1.150), (-2.07, 0.46, 1.150)], w=0.018)),
         plate_rear=dict(z=0.76),
         diffuser=dict(z=(0.33, 0.45), half=0.62),
         doors=[[(0.935, 1.148), (0.987, 0.85), (0.983, 0.72), (0.945, 0.58), (0.900, 0.50), (0.885, 0.40)],
@@ -1251,19 +1260,29 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         add_plate(bm, surf, +1, P['plate_front']['z'])
         # ---- tail lights (both sides)
         T_ = P['tail']
-        if T_.get('path'):                                       # (v53b: flush lamps along a path, round the corner)
-            fl = T_
-            flush_lens(bm, surf, fl['path'], fl['centre'], fl['width'] + 0.016, 0.0022, lambda s_, t_: DM['GlossBlack'])
-            def lens_mat(s_, t_, fl=fl):
-                if abs(t_) > 0.6:
-                    return DM['Tail']                              # (a lit guide along both edges)
-                for (s0, s1, m_) in fl['bands']:
-                    if s0 <= s_ < s1:
+        if T_.get('cluster'):                                    # (v53d: wrap-round clusters on the corners, a light bar between)
+            cl = T_['cluster']
+            w0, w1 = cl['w']                                     # (the inner end's height, the corner's)
+            def wcl(s_, w0=w0, w1=w1, cl=cl):
+                base = w0 + (w1 - w0) * ss(0.0, cl.get('full_at', 0.6), s_)
+                e = max(0.0, abs(2 * s_ - 1) - 0.86) / 0.14     # (the ends round over their last 7%)
+                return base * math.sqrt(max(0.02, 1 - e * e))
+            def dome(lo, hi):
+                return lambda s_, t_: lo + (hi - lo) * (1 - t_ * t_) * math.sqrt(max(0.0, 1 - (max(0.0, abs(2 * s_ - 1) - 0.9) / 0.1) ** 2))
+            flush_lens(bm, surf, cl['path'], T_['centre'], lambda s_: wcl(s_) + 0.018, dome(0.0018, 0.0034),
+                       lambda s_, t_: DM['GlossBlack'], nt=6)
+            def gmat(s_, t_, cl=cl):
+                if abs(t_) > 0.72 or s_ < 0.05 or s_ > 0.95:
+                    return DM['Tail']                              # (a lit guide round the outline)
+                for (s0, s1, t0, t1, m_) in cl['cells']:
+                    if s0 <= s_ < s1 and t0 <= t_ < t1:
                         return DM[m_]
-                return DM['Tail']
-            flush_lens(bm, surf, fl['path'], fl['centre'], fl['width'], 0.0036, lens_mat)
-            for arm in fl.get('arms', []):
-                flush_lens(bm, surf, arm, fl['centre'], 0.022, 0.0036, lambda s_, t_: DM['Brake'])
+                return DM['Reflector']
+            flush_lens(bm, surf, cl['path'], T_['centre'], wcl, dome(0.0032, 0.0072), gmat, nt=10)
+            if T_.get('bar'):
+                b_ = T_['bar']
+                flush_lens(bm, surf, b_['path'], T_['centre'], b_['w'] + 0.014, 0.0022, lambda s_, t_: DM['GlossBlack'], nt=2)
+                flush_lens(bm, surf, b_['path'], T_['centre'], b_['w'], 0.0040, lambda s_, t_: DM['Tail'], nt=2)
         D = unit(*T_['D']); U = Vector((-D.y, D.x, 0)).normalized()
         if U.y < 0:
             U = -U
@@ -1284,7 +1303,7 @@ def add_details(key, surf, S, paint_ob, split_door=True):
                 return DM['Reflector']
             return DM['Tail']
         us = [p[0] for p in pts2]
-        for side in (() if T_.get('path') else (1, -1)):
+        for side in (() if T_.get('cluster') else (1, -1)):
             Ds = Vector((D.x, D.y * side, D.z)); Us = Vector((U.x, U.y * side, U.z)); T = Vector((T_['T'][0], T_['T'][1] * side, T_['T'][2]))
             m = (lambda f, sd: (lambda u, t, v: f(u, t, v) if sd > 0 or f(u, t, v) != DM['IndL'] else DM['IndR']))(tail_mat, side)
             cpatch(bm, surf, T, Us, V, Ds, min(us), max(us), lambda u: poly_edge(pts2, u, False), lambda u: poly_edge(pts2, u, True),
