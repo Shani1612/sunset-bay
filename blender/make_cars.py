@@ -2567,7 +2567,7 @@ def studio_car(key, car, drivers, door_angle=0.0):
         m = new_principled('Driver', '#8a6a55', 0.6)
         o.data.materials.clear(); o.data.materials.append(m)
         car['driver_ob'] = o
-    for o in car['lod1']:
+    for o in car['lod1'] + car['lod2']:              # (the far models stay out of the near model's pictures)
         o.hide_render = True
     for n in os.environ.get('CARS_HIDE', '').split(','):
         if n and n in car:
