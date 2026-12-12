@@ -72,7 +72,7 @@ SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines 
     track=1.60, tyre=(235, 50, 19), clearance=0.22, arch_gap=0.075, rim='double5', vmax=42, name_he='קרוסאובר', seat=None, cladding=True,
     clad_z=0.46, black_pillars=False,
     # (v53: the ends roll round: depth, plan corner radius, the top and the bottom edges' rolls, the end face's bow)
-    end_round={'front': (0.26, 0.30, 0.035, 0.04, 0.05), 'rear': (0.24, 0.32, 0.10, 0.05, 0.05)},
+    end_round={'front': (0.26, 0.30, 0.035, 0.04, 0.05), 'rear': (0.206, 0.30, 0.02, 0.07, 0.045, 0.13, 0.62, 1.10)},
 )
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
 # for the game's physics: mass (kg), the centre of gravity's height, driven wheels, power, the gearbox
@@ -164,8 +164,11 @@ def suv_stations(S):
         (-0.84,      'bpillar', 0.930, 0.22, 0.45, 0.762, 0.890, 1.140, cab(0.842, 1.185, 0.746, 1.558, 0.700, 1.606, 1.623)),
         (-0.90,      'quarter', 0.930, 0.22, 0.45, 0.764, 0.890, 1.150, cab(0.842, 1.195, 0.746, 1.557, 0.700, 1.606, 1.623)),
         (-1.28,      'cpillar', 0.928, 0.225, 0.45, 0.776, 0.888, 1.370, cab(0.838, 1.420, 0.748, 1.540, 0.700, 1.598, 1.614)),
-        (-1.58,      'backlight', 0.915, 0.235, 0.46, 0.785, 0.872, 1.300, cab(0.822, 1.345, 0.738, 1.535, 0.690, 1.580, 1.595)),
-        (-xf + 0.29, None,     0.875, 0.27, 0.46, 0.80, 0.830, 1.215, cab(0.785, 1.250, 0.770, 1.258, 0.735, 1.266, 1.272)),
+        # (v53b: the roof runs on to its rounded rear edge, a steep back glass as wide as the tailgate, flush with the
+        # pillars beside it, the tailgate's face under it; no shoulder step round the glass)
+        (-1.56,      'cpillar', 0.918, 0.235, 0.46, 0.785, 0.876, 1.330, cab(0.862, 1.352, 0.755, 1.540, 0.705, 1.594, 1.610)),
+        (-1.70,      'backlight', 0.906, 0.245, 0.46, 0.79, 0.864, 1.300, cab(0.852, 1.322, 0.752, 1.532, 0.702, 1.588, 1.603)),
+        (-1.89,      None,     0.885, 0.26, 0.46, 0.80, 0.846, 1.180, cab(0.836, 1.198, 0.800, 1.203, 0.742, 1.210, 1.216)),
     ]
 
 
@@ -235,7 +238,9 @@ def build_cage(key):
         er = S.get('end_round', {}).get(end)
         if not er:
             continue
-        a, by, bz_top, bz_bot, bow = er
+        a, by, bz_top, bz_bot, bow = er[:5]
+        # (optionally the depth changes with height: a_hi above z_t, a below z_b; a tailgate leaning in over its bumper)
+        a_hi, z_b_, z_t_ = er[5:8] if len(er) > 5 else (a, 0.0, 1.0)
         xs0, half0, _ = secs[0] if sign > 0 else secs[-1]
         n_ = len(half0)
         nrm = []
@@ -265,7 +270,7 @@ def build_cage(key):
                     w_ = ((zmid - z) / (zmid - zlo)) ** 2
                     z2 = z + bz_bot * ins * w_
                 h_.append((y2, z2))
-            xs_ = [xs0[k] + sign * (a * math.sin(t_) + bow * (1 - (y / Wm) ** 2) * math.sin(t_) ** 2)
+            xs_ = [xs0[k] + sign * ((a + (a_hi - a) * ss(z_b_, z_t_, z)) * math.sin(t_) + bow * (1 - (y / Wm) ** 2) * math.sin(t_) ** 2)
                    for k, (y, z) in enumerate(half0)]
             new.append((xs_, h_, 'nose' if sign > 0 else 'tail'))
         if sign > 0:
@@ -620,6 +625,46 @@ def patch(bm, surf, O, U, V, D, box2, nu, nv, keep, mat, off, skirt=0.004, mirro
                 f = bm.faces.new((vert[a], vert[b], low[b], low[a]))
                 f.material_index = DM['Trim']
     return made
+
+
+def flush_lens(bm, surf, pts, centre, width, off, mat_at, n_per_m=120):
+    """(v53b) A lamp lying on the body: a band along a path, each point found by a ray toward a centre inside the
+    car (so it follows a round corner), its width across the surface, its material by where along it lies (s 0..1)
+    and across it (t -1..1). Both sides: the right one mirrored, the left indicator turned right."""
+    P = [Vector(p) for p in pts]
+    dense = [P[0]]
+    for a_, b_ in zip(P[:-1], P[1:]):
+        n = max(1, int((b_ - a_).length * n_per_m))
+        dense += [a_.lerp(b_, (k + 1) / n) for k in range(n)]
+    hits = []
+    for p in dense:
+        c = Vector((centre[0], centre[1], p.z))
+        d = Vector((p.x - c.x, p.y - c.y, 0.0)).normalized()
+        loc, nrm = surf.hit(c + d * 3.0, -d)
+        if loc is not None:
+            hits.append((loc, nrm))
+    if len(hits) < 2:
+        return
+    L_ = [0.0]
+    for k in range(1, len(hits)):
+        L_.append(L_[-1] + (hits[k][0] - hits[k - 1][0]).length)
+    tot = L_[-1] or 1.0
+    nt = 4
+    for side in (1, -1):
+        flip = lambda q: Vector((q.x, side * q.y, q.z))
+        cols = []
+        for k, (loc, nrm) in enumerate(hits):
+            t = hits[min(k + 1, len(hits) - 1)][0] - hits[max(k - 1, 0)][0]
+            acr = nrm.cross(t).normalized() * (width / 2)
+            cols.append([bm.verts.new(flip(loc + nrm * off + acr * (2 * j / nt - 1))) for j in range(nt + 1)])
+        for k in range(len(cols) - 1):
+            for j in range(nt):
+                q = (cols[k][j], cols[k + 1][j], cols[k + 1][j + 1], cols[k][j + 1])
+                f = bm.faces.new(q if side > 0 else q[::-1])
+                mi = mat_at((L_[k] + L_[k + 1]) / 2 / tot, (2 * j + 1) / nt - 1)
+                if side < 0 and mi == DM['IndL']:
+                    mi = DM['IndR']
+                f.material_index = mi
 
 
 def strip(bm, surf, pts, D, width, off, mi, mirror=False, n_per_m=80, force=False):
@@ -1058,20 +1103,24 @@ DETAILS = {
         lip=dict(z=(0.30, 0.36), half=0.70), skid_front=dict(z=(0.315, 0.35), half=0.40),
         plate_front=dict(z=0.525),
         # lamps high on the tailgate's corners, wrapping round into the sides under the spoiler
-        tail=dict(T=(-2.00, 0.64, 1.05), D=(1, -0.55, 0), outline=[(0.0, -0.15), (0.05, -0.16), (0.085, -0.14), (0.095, -0.09),
-              (0.10, 0.10), (0.09, 0.15), (0.05, 0.16), (0.0, 0.15)], bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095)),
-        plate_rear=dict(z=0.90),
-        diffuser=dict(z=(0.33, 0.45), half=0.62), skid_rear=dict(z=(0.35, 0.385), half=0.42),
+        # (v53b: slim lamps lying flush on the rear corners, up the pillar's edge and down the tailgate's side,
+        # an arm of light along the glass's foot toward the middle)
+        tail=dict(T=(-2.00, 0.64, 1.05), D=(1, -0.55, 0), outline=[(0.0, -0.1), (0.1, -0.1), (0.1, 0.1), (0.0, 0.1)],
+                  bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095),
+                  path=[(-1.80, 0.86, 1.40), (-1.93, 0.80, 1.17), (-2.00, 0.76, 1.00), (-2.03, 0.74, 0.86)], centre=(-1.62, 0.0), width=0.062,
+                  bands=[(0.0, 0.30, 'Tail'), (0.30, 0.55, 'Brake'), (0.55, 0.78, 'IndL'), (0.78, 1.01, 'Reverse')],
+                  arms=[[(-1.93, 0.79, 1.175), (-1.95, 0.62, 1.175), (-1.96, 0.50, 1.175)]]),
+        plate_rear=dict(z=0.76),
+        diffuser=dict(z=(0.33, 0.45), half=0.62),
         doors=[[(0.90, 1.148), (0.952, 0.85), (0.948, 0.72), (0.91, 0.58), (0.865, 0.50), (0.85, 0.40)],
                [(0.85, 0.40), (-0.95, 0.40)], [(-0.29, 0.40), (-0.295, 1.17)],
                [(-1.29, 1.40), (-1.30, 1.17), (-1.29, 0.90), (-1.24, 0.82)]],
         handles=[(-0.04, 1.03), (-1.00, 1.07)], belt='GlossBlack',
         mirror=dict(x=0.66, z=1.15),
         hood_lines=dict(x=(0.92, 2.00), y=0.70, front_z=0.975),
-        tailgate=dict(y=0.58, z=(0.50, 1.55), r=0.08),
+        tailgate=dict(y=0.66, z=(0.60, 1.55), r=0.07), rear_trim=dict(z=0.875, half=0.36),
         fuel=dict(x=-1.50, z=1.03, r=0.075),
-        wipers=[(0.87, -0.56, 0.24), (0.87, 0.06, 0.72)], rear_wiper=dict(z=(1.33, 1.45)),
-        spoiler=dict(x=-1.56, half=(0.14, 0.60, 0.020), dx=-0.09),
+        wipers=[(0.87, -0.56, 0.24), (0.87, 0.06, 0.72)], rear_wiper=dict(z=(1.26, 1.40)),
         fin=dict(x=-1.35),
         roof_rails=dict(y=0.60, x=(0.20, -1.52), h=0.032),
         flares=0.075, mirror_scale=1.2,
@@ -1201,6 +1250,19 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         add_plate(bm, surf, +1, P['plate_front']['z'])
         # ---- tail lights (both sides)
         T_ = P['tail']
+        if T_.get('path'):                                       # (v53b: flush lamps along a path, round the corner)
+            fl = T_
+            flush_lens(bm, surf, fl['path'], fl['centre'], fl['width'] + 0.016, 0.0022, lambda s_, t_: DM['GlossBlack'])
+            def lens_mat(s_, t_, fl=fl):
+                if abs(t_) > 0.6:
+                    return DM['Tail']                              # (a lit guide along both edges)
+                for (s0, s1, m_) in fl['bands']:
+                    if s0 <= s_ < s1:
+                        return DM[m_]
+                return DM['Tail']
+            flush_lens(bm, surf, fl['path'], fl['centre'], fl['width'], 0.0036, lens_mat)
+            for arm in fl.get('arms', []):
+                flush_lens(bm, surf, arm, fl['centre'], 0.022, 0.0036, lambda s_, t_: DM['Brake'])
         D = unit(*T_['D']); U = Vector((-D.y, D.x, 0)).normalized()
         if U.y < 0:
             U = -U
@@ -1221,7 +1283,7 @@ def add_details(key, surf, S, paint_ob, split_door=True):
                 return DM['Reflector']
             return DM['Tail']
         us = [p[0] for p in pts2]
-        for side in (1, -1):
+        for side in (() if T_.get('path') else (1, -1)):
             Ds = Vector((D.x, D.y * side, D.z)); Us = Vector((U.x, U.y * side, U.z)); T = Vector((T_['T'][0], T_['T'][1] * side, T_['T'][2]))
             m = (lambda f, sd: (lambda u, t, v: f(u, t, v) if sd > 0 or f(u, t, v) != DM['IndL'] else DM['IndR']))(tail_mat, side)
             cpatch(bm, surf, T, Us, V, Ds, min(us), max(us), lambda u: poly_edge(pts2, u, False), lambda u: poly_edge(pts2, u, True),
@@ -1258,6 +1320,9 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         else:
             strip(bm, surf, [(-2.6, t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][1])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
             strip(bm, surf, [(-2.6, -t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][0])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'])
+    if 'rear_trim' in P:                                      # (v53b: a chrome strip across the tailgate over the plate)
+        rt_ = P['rear_trim']
+        strip(bm, surf, [(-2.6, -rt_['half'], rt_['z']), (-2.6, rt_['half'], rt_['z'])], (1, 0, 0), rt_.get('w', 0.016), 0.003, DM['Chrome'])
     if 'trunk' in P:
         t_ = P['trunk']
         strip(bm, surf, [(t_['x'][0], t_['y'], 3.0), (t_['x'][1], t_['y'] - 0.02, 3.0)], (0, 0, -1), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
@@ -1878,7 +1943,7 @@ def torus(bm, c, n, r, t, segs, tsegs, mi):
 CABIN = {   # the floor's height over the underside, the rear seat behind the front one
     'hatch': dict(floor_lift=0.06, rear_dx=0.90),
     'sedan': dict(floor_lift=0.10, rear_dx=0.88),
-    'suv': dict(floor_lift=0.10, rear_dx=0.86),
+    'suv': dict(floor_lift=0.10, rear_dx=0.86, back_dx=0.15),
 }
 HEEL = 0.262          # the hip joint above the floor: the longest legs' heels rest on it (Drive pose)
 
@@ -1891,7 +1956,7 @@ def cabin_spec(key, S, st, wheel_fit):
     H = Vector((Hx, 0.36, zfloor + HEEL))
     return dict(H=H, zfloor=zfloor, rear=Vector((Hx - c['rear_dx'], 0.0, H.z + 0.03)), wheel=wheel_fit,
                 x_cowl=zone_x(st, 'sail') or zone_x(st, 'screen'), x_fw=min((zone_x(st, 'sail') or zone_x(st, 'screen')) - 0.02, Hx + 1.06),
-                x_back=-S['length'] / 2 + 0.10, x_ws_top=zone_x(st, 'window'))
+                x_back=-S['length'] / 2 + c.get('back_dx', 0.10), x_ws_top=zone_x(st, 'window'))
 
 
 def build_cabin(key, S, st, body, C, full_bvh, lo=False):
