@@ -523,20 +523,22 @@ function ppInit(){
   PP.M.ao=mk(DEPTH+`uniform mat4 proj;uniform vec2 px;
     void main(){float d=texture2D(dep,vUv).x;if(d>=0.99999){gl_FragColor=vec4(1.0);return;}
       vec3 P=vpos(vUv);float zd=-P.z;if(zd>165.0){gl_FragColor=vec4(1.0);return;}
-      vec3 pr=vpos(vUv+vec2(px.x,0.0)),pl=vpos(vUv-vec2(px.x,0.0)),pu=vpos(vUv+vec2(0.0,px.y)),pd=vpos(vUv-vec2(0.0,px.y));
+      vec3 pr=vpos(vUv+vec2(2.0*px.x,0.0)),pl=vpos(vUv-vec2(2.0*px.x,0.0)),pu=vpos(vUv+vec2(0.0,2.0*px.y)),pd=vpos(vUv-vec2(0.0,2.0*px.y));
       vec3 dx=abs(pr.z-P.z)<abs(P.z-pl.z)?pr-P:P-pl,dy=abs(pu.z-P.z)<abs(P.z-pd.z)?pu-P:P-pd;
       vec3 N=normalize(cross(dx,dy));
       float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
       vec3 rv=vec3(cos(a),sin(a),0.0);vec3 T=normalize(rv-N*dot(rv,N)),B=cross(N,T);
       // (each sample: the surface seen at a point of the half-ball, and how far above this pixel's own plane it rises
       // toward it (a flat ground never shades itself), nothing from more than 2.2 R away: no ring behind a near car)
-      float R=1.4,occ=0.0;
+      // (v43: the depth's steps along a ray, on ground seen at a glancing angle, made rows of false shade: the more
+      // glancing the surface, the higher a sample must rise above its plane to count)
+      float R=1.4,occ=0.0,gb=0.32*(1.0-smoothstep(0.08,0.4,abs(dot(N,normalize(P)))));
       for(int i=0;i<12;i++){float t=(float(i)+0.5)/12.0,ph=float(i)*2.3999632,s=sqrt(t),c=sqrt(1.0-t);
         vec3 S=P+(T*(cos(ph)*s)+B*(sin(ph)*s)+N*c)*(R*mix(0.15,1.0,t*t));
         vec4 q=proj*vec4(S,1.0);vec2 uv=q.xy/q.w*0.5+0.5;
         if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)continue;
         vec3 v=vpos(uv)-P;float dd=length(v);
-        occ+=max(0.0,dot(N,v)/max(dd,1e-3)-0.18-zd*0.002)*(1.0-smoothstep(R,2.2*R,dd));}
+        occ+=max(0.0,dot(N,v)/max(dd,1e-3)-0.18-gb-zd*0.002)*(1.0-smoothstep(R,2.2*R,dd));}
       float ao=pow(clamp(1.0-occ/12.0*2.0,0.0,1.0),1.5);
       gl_FragColor=vec4(vec3(mix(ao,1.0,smoothstep(60.0,160.0,zd))),1.0);}`,Object.assign({proj:PP.U.proj},DU));
   PP.M.aoBlur=mk(DEPTH+`uniform sampler2D tex;uniform vec2 dir;
@@ -1873,7 +1875,7 @@ function buildWorld(){
   // ---- buildings
   for(let i=0;CITY.scene.getObjectByName('B'+i);i++){
     const hi=tpl(CITY.scene,'B'+i,false),lo=tpl(CITY.scene,'B'+i+'L',false);
-    for(const T of [hi,lo])for(const p of T.parts){if(p.name==='Glass'||p.name==='GlassLit')p.pane=paneInfo(p.geo);
+    for(const T of [hi,lo])for(const p of T.parts){if(p.name==='Glass'||p.name==='GlassLit'||p.name==='SideWin')p.pane=paneInfo(p.geo,p.name==='SideWin');
       if(hi.x.shops&&(p.name==='ShopGlass'||p.name==='ShopDoorway'))p.units=splitUnits(p.geo,hi.x.shops);}
     BUILD.variants.push({i,hi,lo,W:hi.x.W,top:hi.x.top,style:hi.x.style,type:hi.x.type||'classic',depth:hi.x.depth||18,sign:hi.x.sign||null,
       shops:hi.x.shops||null,room:hi.x.room||null});
@@ -2091,11 +2093,41 @@ vec3 flatInterior(out float fres,out float cover){
   m.customProgramCacheKey=()=>'flatGlass'+(lit?'L':'');m.needsUpdate=true;
   return FLATMAT[lit]=m;
 }
+// ---- (v43) the side walls' small windows (bathrooms, kitchens, stairs): frosted glass in a white or dark frame,
+// two sashes in most, a few left tilted open (a dark slot at the top); at night a third of them lit warm through the
+// frosting. Per window (its pane's middle and size, as the flats' glass): no new draw calls
+function sideWinMat(){
+  if(MATS.SideWinF)return MATS.SideWinF;
+  const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.2,metalness:0,envMapIntensity:1.0});
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.uNight=NIGHT.U;
+    sh.vertexShader='attribute vec4 paneC;attribute float paneH;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;\n'+sh.vertexShader.replace('#include <worldpos_vertex>',
+      '#include <worldpos_vertex>\nvWinP=(modelMatrix*vec4(transformed,1.0)).xyz;vWinN=normalize(mat3(modelMatrix)*objectNormal);vPaneC=paneC;vPaneH=paneH;'+
+      'vPaneR=(floor(fract(sin(dot(floor(paneC.xyz*2.0),vec3(12.9898,78.233,37.719)))*43758.5453)*4096.0)+0.5)/4096.0;');
+    sh.fragmentShader=`uniform float uNight;varying vec3 vWinP;varying vec3 vWinN;varying vec4 vPaneC;varying float vPaneH;varying float vPaneR;
+${GLASS_GLSL}`+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  vec3 swV,swN,swT;glassFrame(vWinP,vWinN,swV,swN,swT);
+  float swW=max(vPaneC.w,0.3),swH=max(vPaneH,0.3),swU=dot(vWinP.xz-vPaneC.xz,swT.xz),swY=vWinP.y-vPaneC.y;
+  float swAU=abs(swU),swAY=abs(swY);
+  float swFr=max(step(swW*0.5-0.06,swAU),step(swH*0.5-0.06,swAY));                 // the outer frame
+  float swTwo=step(fract(vPaneR*5.31),0.65);
+  swFr=max(swFr,swTwo*step(swAU,0.03));                                              // two sashes: the middle post
+  float swOpen=step(0.82,fract(vPaneR*9.17))*step(swH*0.5-0.2,swY)*(1.0-swFr);    // tilted open: a dark slot at the top
+  float swGr=fract(sin(dot(floor(vec2(swU,swY)*90.0),vec2(12.9898,78.233)))*43758.5453);
+  vec3 swGlass=mix(vec3(0.42,0.45,0.46),vec3(0.5,0.5,0.47),fract(vPaneR*3.7))*(0.93+0.07*swGr);
+  vec3 swFrame=fract(vPaneR*7.73)<0.72?vec3(0.83,0.83,0.8):vec3(0.2,0.2,0.21);
+  diffuseColor.rgb=mix(mix(swGlass,swFrame,swFr),vec3(0.03),swOpen);`).replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+  roughnessFactor=mix(0.16,0.55,max(swFr,swOpen));`).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  totalEmissiveRadiance+=(1.0-swFr)*(1.0-swOpen)*vec3(1.0,0.8,0.55)*0.5*uNight*step(fract(vPaneR*11.31),0.34);`);
+  };
+  m.customProgramCacheKey=()=>'sideWin';m.needsUpdate=true;
+  return MATS.SideWinF=m;
+}
 function Bucket(){this.p=[];this.n=[];this.u=[];this.i=[];this.c=null;this.pa=null;this.ph=null;this.v=0;}
 const _nm=new THREE.Matrix3();
 // a window's panes: each glass box of a building's windows (its corners joined by place and by its triangles) with
 // its middle (in the variant's axes), its width along the facade (x) and its height: per vertex, x y z w h
-function paneInfo(geo){
+function paneInfo(geo,side){
   const P=geo.attributes.position,n=P.count,par=new Int32Array(n),seen=new Map(),out=new Float32Array(n*5);
   for(let i=0;i<n;i++)par[i]=i;
   const find=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i];}return i;},join=(a,b)=>{a=find(a);b=find(b);if(a!==b)par[a]=b;};
@@ -2105,7 +2137,7 @@ function paneInfo(geo){
   const box=new Map();
   for(let i=0;i<n;i++){const r=find(i);let b=box.get(r);if(!b)box.set(r,b=[1e9,1e9,1e9,-1e9,-1e9,-1e9]);
     const x=P.getX(i),y=P.getY(i),z=P.getZ(i);b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.min(b[2],z);b[3]=Math.max(b[3],x);b[4]=Math.max(b[4],y);b[5]=Math.max(b[5],z);}
-  for(let i=0;i<n;i++){const b=box.get(find(i));out.set([(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,b[3]-b[0],b[4]-b[1]],i*5);}
+  for(let i=0;i<n;i++){const b=box.get(find(i));out.set([(b[0]+b[3])/2,(b[1]+b[4])/2,(b[2]+b[5])/2,side?Math.max(b[3]-b[0],b[5]-b[2]):b[3]-b[0],b[4]-b[1]],i*5);}   // (a side wall's window: its width along z)
   return out;
 }
 function addGeo(b,geo,m,col,pane){
@@ -2163,6 +2195,10 @@ const _quad=(x0,x1,y0,y1,z,u0,u1,v0,v1)=>{const g=new THREE.BufferGeometry();
   g.setAttribute('normal',new THREE.Float32BufferAttribute([0,0,1,0,0,1,0,0,1,0,0,1],3));
   g.setAttribute('uv',new THREE.Float32BufferAttribute([u0,v0,u1,v0,u1,v1,u0,v1],2));g.setIndex([0,1,2,0,2,3]);return g;};
 const _v3s=new THREE.Vector3();
+// (v43) a building's own tag on its walls' vertices (wallWear): a hash for its tint and its age, and its top for the
+// stains run down from its parapet. Hashed from its place, so the city's random draws stay as they were
+function bldTag(ax,az,top){const f=a=>{const x=Math.sin(a)*43758.5453;return x-Math.floor(x);};
+  return {r:0.02+0.98*f(ax*12.9898+az*78.233),g:top,b:f(ax*39.346+az*11.135+1.7)};}
 function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   const nx=-uz,nz=ux;                                    // the facade faces the street: to the right of the run direction
   const th=Math.atan2(nx,nz),style=rpick(FAMILY[v.style]||[v.style]);
@@ -2186,6 +2222,7 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
       if(key==='Wall_'+v.style)key='Wall_'+style;                      // (the main walls in one of the family's; a stone base keeps its own)
       else if(key==='Trim_'+v.style)key='Trim_'+style;
       if(key==='Sign')col=sign;else if(key==='Awning')col=awn;
+      else if(key.startsWith('Wall_'))col=bldTag(ax,az,v.top);
       else if(key==='ShopGlass'||key==='ShopDoorway'){
         if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
         if(p.units&&v.shops){                            // (each unit's glass: its middle, its width and its kind's room)
@@ -2256,10 +2293,11 @@ function buildBuildings(){
   }
   for(const ch of CHUNKS){
     for(const [B,G] of [[ch.hiB,ch.hi],[ch.loB,ch.lo]])for(const [key,{b,src}] of B){
-      const m=bucketMesh(b,key==='SignText'?signMat():b.pa?flatGlassMat(key==='GlassLit'):cityMat(key,src));
+      const m=bucketMesh(b,key==='SignText'?signMat():b.pa?(key==='SideWin'?sideWinMat():flatGlassMat(key==='GlassLit')):cityMat(key,src));
       // (the glass neither casts nor takes the sun's shadow map: on a mirror-smooth pane its acne shows as stripes of
       // the sun's reflection; the awnings over it are its shade)
       if(key==='ShopGlass'||key==='ShopDoorway'){const g=m.geometry;g.setAttribute('shopCell',g.getAttribute('color'));g.deleteAttribute('color');m.receiveShadow=m.castShadow=false;}
+      if(key.startsWith('Wall_')&&m.geometry.getAttribute('color')){const g=m.geometry;g.setAttribute('bldC',g.getAttribute('color'));g.deleteAttribute('color');}
       if(key==='DoorGlass'){m.receiveShadow=m.castShadow=false;m.renderOrder=2;}
       if(G===ch.hi)freeOnUpload(m.geometry);
       G.add(m);
@@ -3831,7 +3869,7 @@ float wfbm(vec2 p){return 0.5*wn(p)+0.25*wn(p*2.03+7.1)+0.125*wn(p*4.07+3.3)+0.1
 // a line's cover where it is d from its middle and w wide each side: no thinner than half a pixel, and fainter by
 // as much as it was widened (far off it fades instead of breaking into dashes)
 float wline(float d,float w){float f=max(fwidth(d),1e-4),W=max(w,0.5*f);return (1.0-smoothstep(W-0.5*f,W+0.5*f,d))*(w/W);}
-vec3 wallWear(vec3 c,vec3 p,vec3 n){
+vec3 wallWear(vec3 c,vec3 p,vec3 n,vec3 b){
   vec2 nn=normalize(n.xz+vec2(1e-4));float al=dot(p.xz,vec2(nn.y,-nn.x));      // (along the wall)
   float splash=(1.0-smoothstep(0.15,0.9,p.y))*(0.55+0.45*wn(vec2(al*1.7,p.y*3.0)));
   // rain streaks: here and there one, its own width, length and strength, fading as it runs down (a column of the
@@ -3841,8 +3879,19 @@ vec3 wallWear(vec3 c,vec3 p,vec3 n){
   float streak=step(0.66,wh(vec2(ci,0.7)))*(1.0-smoothstep(wid*0.4,wid,cx))*smoothstep(0.45,0.8,run)*smoothstep(0.5,3.0,p.y)*(0.5+0.5*wh(vec2(ci,5.3)));
   float patchv=wfbm(vec2(al*0.08,p.y*0.08)+floor(p.xz/40.0)*3.1);
   vec3 w=c*(0.95+0.1*patchv);
+  // (v43) each building its own: a tint (warmer, cooler or greyer paint), how clean, and how old (b.x 0: not a
+  // building's wall, none of it)
+  float isB=step(0.01,b.x),age=isB*fract(b.x*7.31),tn=fract(b.x*3.17);
+  w*=mix(vec3(1.0),tn<0.33?vec3(1.035,1.0,0.94):tn<0.66?vec3(0.965,0.985,1.01):vec3(0.94,0.94,0.935),isB);
+  w*=1.0+isB*(0.05*b.z-0.025);
+  // the traffic's soot on the ground floors, the older the darker
+  w*=1.0-isB*(0.03+0.07*age)*(1.0-smoothstep(1.0,5.5,p.y))*(0.6+0.4*patchv);
+  // stains run down from the parapet: rain off the roof's edge, in uneven tongues a metre or two long
+  float dt=b.y-p.y,tg=wn(vec2(al*1.3,b.x*91.0))*0.7+wn(vec2(al*4.1,3.0))*0.3,tl=0.4+2.2*tg*(0.4+0.6*age);
+  float drip=isB*step(0.0,dt)*(1.0-smoothstep(0.0,tl,dt-1.1))*smoothstep(0.35,0.6,tg)*smoothstep(0.9,1.3,dt);
+  w=mix(w,w*vec3(0.72,0.71,0.68),drip*(0.25+0.35*age));
   w=mix(w,w*vec3(0.78,0.73,0.66),splash*0.6);
-  w=mix(w,w*vec3(0.86,0.84,0.80),streak*0.5);
+  w=mix(w,w*vec3(0.86,0.84,0.80),streak*(0.5+0.3*age));
   return w;
 }
 vec3 walkWear(vec3 c,vec3 p){
@@ -3880,7 +3929,29 @@ vec3 roadWear(vec3 c,vec3 p){
   float c0=(wh(vec2(ci,sid+0.5))-0.5)*11.0,c1=c0+2.0+5.0*wh(vec2(ci,sid+0.9));
   float crack=wline(abs((fract(cu)-0.5)*7.0-cpos),0.012)*step(0.45,wh(vec2(ci,sid+0.2)))*step(c0,t)*step(t,c1);
   w*=1.0-0.55*max(seam,crack)*onSt;
+  // (v43) by the kerb: the dust and grit the sweepers leave in the last half metre, a few dry leaves, and a storm
+  // drain's iron grate every 23 m or so (its frame, its slots across the flow)
+  float kb=${f6(ROAD)}-at,kd=(1.0-smoothstep(0.05,0.6,kb))*step(0.0,kb)*onSt;
+  w=mix(w,vec3(0.42,0.4,0.37)*(0.85+0.3*wn(vec2(s*1.7,t*3.0))),kd*0.45*smoothstep(0.3,0.7,wfbm(vec2(s*0.35,sid))));
+  vec2 lc2=vec2(s,t)*7.0;float lf=step(0.985,wh(floor(lc2)+sid))*(1.0-smoothstep(0.18,0.3,length(fract(lc2)-0.5)))*kd*clamp(0.03/(fwidth(s)+1e-5)-0.5,0.0,1.0);
+  w=mix(w,mix(vec3(0.3,0.2,0.1),vec3(0.42,0.33,0.16),wh(floor(lc2)+3.0)),lf*0.85);
+  float dsp=23.0+4.0*wh(vec2(sid,7.0)),ds=mod(s+sid*3.7,dsp)-0.5*dsp,dk=kb-0.28;
+  float gr=step(abs(ds),0.5)*step(abs(dk),0.22)*onSt;
+  if(gr>0.0){float fr=max(step(0.42,abs(ds)),step(0.15,abs(dk)));float slot=step(0.45,fract(ds*14.0))*(1.0-fr);
+    w=mix(vec3(0.14,0.13,0.12)*(0.8+0.4*wn(vec2(s,t)*9.0)),vec3(0.02),slot*clamp(0.012/(fwidth(s)+1e-5)-0.3,0.3,1.0));}
   return w;
+}
+// (v43) the markings' wear: worn away most in the tyres' tracks (the crossings' stripes, a lane line where the cars
+// cross it), patchy everywhere, more on some stretches than others. 0 fresh, 1 gone
+float paintWear(vec3 p){
+  vec2 g=vec2(${f6(Xs[0])},${f6(Zs[0])}),stp=vec2(${f6(Xs[1]-Xs[0])},${f6(Zs[1]-Zs[0])});
+  vec2 k=clamp(floor((p.xz-g)/stp+0.5),vec2(0.0),vec2(${NX}.0,${NZ}.0)),d=p.xz-(g+k*stp),a=abs(d);
+  bool alz=a.x<a.y;float t=alz?d.x:d.y,s=alz?p.z:p.x,at=abs(t),sid=alz?k.x*13.0+1.0:k.y*29.0+2.0;
+  float tyre=0.0;for(int i=0;i<4;i++){float lc=i<2?1.6:4.2;float off=(i==0||i==2)?-0.82:0.82;tyre=max(tyre,1.0-smoothstep(0.12,0.42,abs(at-lc-off)));}
+  float age=wn(vec2(s*0.02,sid*1.7));
+  float n=wfbm(p.xz*vec2(1.9,1.6)+sid),fw=fwidth(p.x)+fwidth(p.z),f=0.6*wn(p.xz*48.0)+0.4*wn(p.xz*97.0+3.1);
+  f=mix(0.5,f,clamp(0.03/max(fw,1e-5)-0.5,0.0,1.0));        // (the asphalt's grain through the paint: only where a pixel is small)
+  return clamp((0.12+0.42*age)*(0.45+0.75*n)+tyre*(0.3+0.45*age)*(0.6+0.6*n)+0.45*(f-0.5),0.0,1.0);
 }
 `;
 // ---- (v41) wet ground: with the weather's wet (0..1) the ground darkens and turns glossy, and puddles gather (in
@@ -3920,12 +3991,13 @@ function streetAOMat(m,wall,kind){
   if(!STREET_AO&&!WEAR)return m;
   kind=kind||(wall?'wall':'walk');
   m.onBeforeCompile=sh=>{wetUniforms(sh);
-    sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;');
-    let f=AO_GLSL+WEAR_GLSL+WET_GLSL+sh.fragmentShader;
+    const bl=kind==='wall';
+    sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+(bl?'attribute vec3 bldC;varying vec3 vBld;\n':'')+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;'+(bl?'vBld=bldC;':''));
+    let f=(bl?'varying vec3 vBld;\n':'')+AO_GLSL+WEAR_GLSL+WET_GLSL+sh.fragmentShader;
     f=wetFrag(f,'vAoP','vAoN',kind==='road'?0:0.05,kind==='wall');
     if(STREET_AO)f=f.replace('#include <aomap_fragment>',
       `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao;reflectedLight.indirectSpecular*=sao;}`);
-    if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':'walkWear(diffuseColor.rgb,vAoP)'};`);
+    if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN,vBld)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':'walkWear(diffuseColor.rgb,vAoP)'};`);
     sh.fragmentShader=f;
   };
   m.customProgramCacheKey=()=>'streetAO'+kind;m.needsUpdate=true;
@@ -4093,7 +4165,15 @@ function buildStreets(){
   };
   for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)seg('x',Zs[j],Xs[i]+ROAD,Xs[i+1]-ROAD);
   for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)seg('z',Xs[i],Zs[j]+ROAD,Zs[j+1]-ROAD);
-  const paint=c=>{const m=new THREE.MeshStandardMaterial({color:lc(c),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});return m;};
+  const paint=c=>{const m=new THREE.MeshStandardMaterial({color:lc(c),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+    // (v43) worn paint: thinned where it's worn (the asphalt showing through), greyed with the road's dirt
+    if(WEAR){m.transparent=true;m.depthWrite=false;
+      m.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vPwP;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvPwP=(modelMatrix*vec4(transformed,1.0)).xyz;');
+        sh.fragmentShader='varying vec3 vPwP;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+          {float pw=paintWear(vPwP);diffuseColor.rgb*=mix(1.0,0.8,pw)*(0.94+0.06*wn(vPwP.xz*3.0));diffuseColor.a*=1.0-smoothstep(0.5,0.78,pw);}`)
+          .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=0.72;');};
+      m.customProgramCacheKey=()=>'paintWear';}
+    return m;};
   for(const [L,c] of [[white,'#e6e2d6'],[yellow,'#e0ad3a']]){const m=new THREE.Mesh(quadsGeo(L,0.012),paint(c));m.receiveShadow=true;scene.add(m);}
 }
 
