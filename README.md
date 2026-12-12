@@ -1121,6 +1121,15 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v45: umbrellas in the rain
+
+- In rain (`WX.rain` over 0.22), about 60% of the people outside walk under an umbrella: an 8-gore scalloped canopy
+  on a shaft, held in the right hand over the head, tilted a little, in one of ten colours kept per person. All of
+  them are one instanced mesh (one draw call, plus its shadow), for the people within 120 m who are drawn this frame
+  and are outside: not sitting, lying, riding, fighting or busy at a task. Off at the lowest quality level.
+- (The cars' brake lights and indicators, dust and wet beads on the paint came earlier: see "The city's cars" and
+  v43.)
+
 ## v44: vegetation and ground
 
 - **Street trees** (`blender/make_trees.py`: `Ficus`, `Jacaranda`, `Plane`, each with a near and a far version): the

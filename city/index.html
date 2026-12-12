@@ -7793,7 +7793,7 @@ function assignModels(){
 function placePed(q,dt){
   const e=q.pm;if(!e||q.mode==='ride'){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
-  npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
+  q.dF=p.g.visible?UMB.f:-1;npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
   const st=pedState(q);st.far=q.dc>40;animNPC(p,dt,st);
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
@@ -7874,7 +7874,7 @@ function drawCrowd(){
     const C=CROWD[q.look.tid];if(!C)continue;
     const y=q.y!==undefined?q.y:groundY(q.x,q.z);
     if(!seen(q.x,y+0.9,q.z,1.1,q.dc<70))continue;
-    const S=C.sets[q.dc<70?0:1],i=S.n++;if(i>=C.cap){S.n--;continue;}
+    const S=C.sets[q.dc<70?0:1],i=S.n++;if(i>=C.cap){S.n--;continue;}q.dF=UMB.f;
     _q.setFromAxisAngle(_up,q.a);_m4.compose(_v3.set(q.x,y,q.z),_q,_one);S.mesh.setMatrixAt(i,_m4);
     const st=pedState(q);let n=st.act?st.act.n:st.base!=='loco'?st.base:(st.speed>3.1?'Run':st.speed>0.3?'Walk':'Idle'),r=C.rows[n];
     if(!r){n='Idle';r=C.rows.Idle;}
@@ -7886,6 +7886,39 @@ function drawCrowd(){
   }
   for(const id in CROWD)for(const S of CROWD[id].sets){S.mesh.count=S.n;S.mesh.instanceMatrix.needsUpdate=true;
     for(const k of ['aRow','aShirt','aPants','aShoes'])S.geo.attributes[k].needsUpdate=true;}
+  updateUmbrellas();
+}
+// ---- (v45) umbrellas in the rain: more than half the people on foot (each decides once) walk or stand under one
+// while it rains, held up in the right hand over the head; one instanced mesh (canopy of eight gores, ribs' tips,
+// the shaft and its hooked handle), each its own colour
+const _eu=new THREE.Euler(0,0,0,'YXZ');
+const UMB={f:0,mesh:null,cap:MOBILE?120:320,cols:['#1c1d21','#22304d','#6b1f26','#2d4a3a','#3a3a40','#8a6d2f','#55306a','#1f5f7a','#c9c4b8','#9b2f2f']};
+function umbrellaGeo(){
+  const P=[],I=[],seg=8,R=0.56,top=0.34;
+  P.push(0,top,0);                                                   // (the canopy: a centre and its rim, scalloped)
+  for(let k=0;k<=seg*2;k++){const a=k/(seg*2)*Math.PI*2,r=k%2?R*0.93:R,y=k%2?0.12:0.06;P.push(Math.cos(a)*r,y,Math.sin(a)*r);}
+  for(let k=1;k<=seg*2;k++)I.push(0,k+1,k);
+  const sh=P.length/3,w=0.012,y0=-0.95,y1=top+0.06;                   // (the shaft: a thin square post)
+  for(const [x,z] of [[-w,-w],[w,-w],[w,w],[-w,w]])P.push(x,y0,z,x,y1,z);
+  for(let k=0;k<4;k++){const a=sh+k*2,b=sh+((k+1)%4)*2;I.push(a,b,b+1,a,b+1,a+1);}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);g.computeVertexNormals();return g;
+}
+function updateUmbrellas(){
+  const on=WX.rain>0.22&&QI<QL.length-1;
+  if(!UMB.mesh){if(!on)return;const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0,side:THREE.DoubleSide});
+    UMB.mesh=new THREE.InstancedMesh(umbrellaGeo(),m,UMB.cap);UMB.mesh.castShadow=true;UMB.mesh.receiveShadow=false;UMB.mesh.frustumCulled=false;
+    for(let i=0;i<UMB.cap;i++)UMB.mesh.setColorAt(i,_cc.set(UMB.cols[i%UMB.cols.length]).convertSRGBToLinear());scene.add(UMB.mesh);}
+  let n=0;
+  if(on)for(const q of peds){
+    if(q.dc===undefined||q.dc>120||q.mode==='ride'||q.mode==='knocked'||q.mode==='fight'||q.mode==='lounge')continue;
+    if(q.umb===undefined)q.umb=Math.random()<0.6?1+Math.floor(Math.random()*UMB.cols.length):0;
+    if(!q.umb||q.dF!==UMB.f||q.act||q.sit||q.seat||q.task&&q.task.L)continue;     // (only over someone drawn this frame)
+    if(n>=UMB.cap)break;
+    const y=(q.y!==undefined?q.y:groundY(q.x,q.z))+1.95,s=Math.sin(q.a),c=Math.cos(q.a);
+    // (held in the right hand a little ahead, tipped a few degrees into the walk)
+    _q.setFromEuler(_eu.set(0.08,q.a,0.05));_m4.compose(_v3.set(q.x-c*0.18+s*0.12,y,q.z+s*0.18+c*0.12),_q,_one);
+    UMB.mesh.setMatrixAt(n,_m4);UMB.mesh.setColorAt(n,_cc.set(UMB.cols[(q.umb-1)%UMB.cols.length]).convertSRGBToLinear());n++;}
+  UMB.f++;UMB.mesh.count=n;UMB.mesh.visible=n>0;if(n){UMB.mesh.instanceMatrix.needsUpdate=true;UMB.mesh.instanceColor.needsUpdate=true;}
 }
 
 // a person's model arrived: the simple figures meant to be this person become them (same colours)
@@ -10342,7 +10375,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
-  PSH,peopleShadowPass,shadowFocus,VEG,PARK_LAWNS,
+  PSH,peopleShadowPass,shadowFocus,VEG,PARK_LAWNS,UMB,
   TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},
