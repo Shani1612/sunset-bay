@@ -1373,7 +1373,7 @@ const SLIPS=(()=>{const out=[];
     out.push(S);};
   mk(CZ-800,1,'airport',100,40,40,25,30);     // (the airport's: east, the -s carriageway; the exit clear of the city's entrance ramp)
   mk(CZ+800,1,'fields',50,14,65,35,40);        // (east: the exit just past the river bridge, the entrance clear of the city's exit)
-  mk(CZ+2000,-1,'town',120,60,45,35,40,true);    // (west, off and onto the lookout's lay-by: to the town, down the farm roads)
+  mk(CZ+2000,-1,'town',120,60,45,30,0,true);     // (west, off and onto the lookout's lay-by: to the town, down the farm roads)
   return out;})();
 // (x, z) on or near a slip's paving (m round it): {y, e (how far out of its edge)}; null off it
 function slipNear(x,z,m){let best=null;const i0=Math.floor((x-m-10)/10),i1=Math.floor((x+m+10)/10),j0=Math.floor((z-m-10)/10),j1=Math.floor((z+m+10)/10);
@@ -1381,6 +1381,60 @@ function slipNear(x,z,m){let best=null;const i0=Math.floor((x-m-10)/10),i1=Math.
     for(const q of l){const e=Math.hypot(q[0]-x,q[1]-z)-q[2];if(e<=m&&(!best||e<best.e))best={e,y:q[3]};}}
   return best;}
 function slipAt(x,z){const q=slipNear(x,z,0);return q&&q.e<=0?q:null;}
+// ---- (v55) the interchange of Highway 2 and Highway 6: four diagonal ramps, one in each corner where Highway 6
+// crosses over Highway 2 (sHW): each off one road at a taper (the SW one off the lookout's lay-by, its collector),
+// round a quarter of an ellipse, up or down, onto the other road (an acceleration lane, a taper). Each end on its
+// road: al (H6, or none for Highway 2), s where its curve meets the road, sd its side (the sign of v), dT the
+// traffic's way along s, vb the edge line's v (out from it), ta the taper's length, pa the acceleration lane's.
+// No traffic on them (the player's). Their ground samples join the slips' (SLIP_G): the ground, the grass, what
+// stands about, all keep to them
+const XR_C={x:0,z:0,r:420};
+const XR=(()=>{const out=[],W=SLIP_LANE;
+  const pt=(al,s,v)=>al?alPt(al,s,v):hwPt(s,v),ry=(al,s,v)=>al?alRoadY(al,s,v):hwRoadY(s,v),at=(al,s)=>al?alAt(al,s):hwAt(s),sv=(al,x,z)=>al?alSV(al,x,z):hwSV(x,z);
+  const half=e=>e.al?H6_HALF:HW_HALF,pe=e=>e.lay?HW_HALF+13.2:half(e);
+  const bz=(P0,P1,P2,P3,n)=>{const r=[];for(let i=0;i<=n;i++){const t=i/n,a=(1-t)**3,b=3*(1-t)**2*t,c=3*(1-t)*t*t,d=t**3;
+    r.push({x:a*P0.x+b*P1.x+c*P2.x+d*P3.x,z:a*P0.z+b*P1.z+c*P2.z+d*P3.z});}return r;};
+  const rs=(pts,st)=>{const r=[pts[0]];let acc=0;for(let i=1;i<pts.length;i++){acc+=Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z);if(acc>=st){r.push(pts[i]);acc=0;}}
+    const l=pts[pts.length-1];if(r[r.length-1]!==l)r.push(l);return r;};
+  const sC=H6.sC,s2=H6.sHW;
+  const mk=(name,k,e1,e2)=>{
+    for(const e of [e1,e2]){e.vi=e.sd*(e.vb+0.12);e.pa=e.pa||0;e.y=s=>ry(e.al,s,e.sd*half(e))+0.01;}
+    // (the tapers: e1's widening to the lane, e2's lane on beside the road, then narrowing)
+    const t1=[];for(let d=0;d<=e1.ta;d+=2){const w=W*d/e1.ta,ss=e1.s-e1.dT*(e1.ta-d),q=pt(e1.al,ss,e1.vi+e1.sd*w/2);t1.push({x:q.x,z:q.z,y:e1.y(ss),hw:w/2,tap:true,s:ss,e:0});}
+    const t2=[];for(let d=0;d<=e2.ta+e2.pa;d+=2){const w=W*(1-Math.max(0,d-e2.pa)/e2.ta),ss=e2.s+e2.dT*d,q=pt(e2.al,ss,e2.vi+e2.sd*w/2);t2.push({x:q.x,z:q.z,y:e2.y(ss),hw:w/2,tap:true,s:ss,e:1});}
+    const A=pt(e1.al,e1.s,e1.vi+e1.sd*W/2),B=pt(e2.al,e2.s,e2.vi+e2.sd*W/2),a1=at(e1.al,e1.s),a2=at(e2.al,e2.s);
+    const u1={x:a1.tx*e1.dT,z:a1.tz*e1.dT},u2={x:a2.tx*e2.dT,z:a2.tz*e2.dT},dx=B.x-A.x,dz=B.z-A.z;
+    const k1=0.55*Math.abs(dx*u1.x+dz*u1.z),k2=0.55*Math.abs(dx*u2.x+dz*u2.z);
+    const cv=rs(bz(A,{x:A.x+u1.x*k1,z:A.z+u1.z*k1},{x:B.x-u2.x*k2,z:B.z-u2.z*k2},B,160),2),n=cv.length-1,yA=e1.y(e1.s),yB=e2.y(e2.s);
+    const C=cv.map((p,i)=>({x:p.x,z:p.z,y:lerp(yA,yB,sstep(0,1,i/n)),hw:W/2,tap:false}));
+    // (beside either road, its height there: the curve's own only once well clear of them)
+    {const ry_=(e,q)=>{const L=sv(e.al,q.x,q.z);return L&&Math.abs(L.v)-Math.abs(e.vb)<5?e.y(L.s):null;};
+      let i0=0;while(i0<n&&ry_(e1,C[i0])!==null)i0++;let i1=n;while(i1>i0&&ry_(e2,C[i1])!==null)i1--;
+      const arc=[0];for(let i=1;i<=n;i++)arc.push(arc[i-1]+Math.hypot(C[i].x-C[i-1].x,C[i].z-C[i-1].z));
+      const Y0=i0>0?ry_(e1,C[i0-1]):yA,Y1=i1<n?ry_(e2,C[i1+1]):yB;
+      for(let i=0;i<=n;i++){const q=C[i];if(i<i0)q.y=ry_(e1,q);else if(i>i1)q.y=ry_(e2,q);else{const t=clamp((arc[i]-arc[Math.max(0,i0-1)])/Math.max(1,arc[Math.min(n,i1+1)]-arc[Math.max(0,i0-1)]),0,1);q.y=lerp(Y0,Y1,0.45*t+0.55*sstep(0,1,t));}}}
+    const P=[...t1,...C.slice(1,-1),...t2];
+    for(let i=0;i<P.length;i++){const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)],l=Math.hypot(b.x-a.x,b.z-a.z)||1;P[i].tx=(b.x-a.x)/l;P[i].tz=(b.z-a.z)/l;}
+    {const m=C[Math.min(4,C.length-1)],q0=sv(e1.al,m.x,m.z),q1=sv(e1.al,m.x-m.tz,m.z+m.tx);P.inSide=Math.abs(q1.v)<Math.abs(q0.v)?1:-1;}
+    // (each end's nose, where the pavings part, and a place in the gore for a board; the gore's bars' ends)
+    P.ends=[e1,e2];
+    const Ci=C.slice(1,-1);for(const [e,ord] of [[e1,Ci],[e2,[...Ci].reverse()]]){e.marks={};e.gore=[];
+      for(const q of ord){const nx=-q.tz*P.inSide,nz=q.tx*P.inSide,x=q.x+nx*q.hw,z=q.z+nz*q.hw,L=sv(e.al,x,z);if(!L)break;
+        const part=Math.abs(L.v)-SLIP_SH-pe(e);
+        if(part<0)e.gore.push({s:L.s,x,z,y:q.y,gap:Math.abs(L.v)-Math.abs(e.vb)});
+        for(const [key,g] of [['nose',1.6],['sign',5.5]])if(!e.marks[key]&&part>=g)e.marks[key]={s:L.s,v:e.sd*(pe(e)+part/2)};if(e.marks.sign)break;}
+      const ss=e===e1?[e1.s-e1.dT*e1.ta,e1.s]:[e2.s,e2.s+e2.dT*(e2.ta+e2.pa)];e.b0=Math.min(...ss);e.b1=Math.max(...ss);}
+    P.name=name;P.k=k;P.pt=pt;P.at=at;P.sv=sv;P.pe=pe;
+    for(const q of P){const kk=Math.floor(q.x/10)+'|'+Math.floor(q.z/10);if(!SLIP_G.has(kk))SLIP_G.set(kk,[]);SLIP_G.get(kk).push([q.x,q.z,Math.max(1.3,q.hw+SLIP_SH),q.y]);}
+    out.push(P);};
+  {const c=hwAt(s2);XR_C.x=c.x;XR_C.z=c.z;}
+  mk('SW',24,{al:null,s:2130,sd:-1,dT:1,vb:HW_HALF+13-0.25,ta:30,lay:true},{al:H6,s:sC+180,sd:-1,dT:1,vb:8.95,ta:50,pa:60});
+  mk('NW',26,{al:H6,s:sC+190,sd:1,dT:-1,vb:8.95,ta:40},{al:null,s:2320,sd:-1,dT:1,vb:15.5,ta:35,pa:40});
+  mk('NE',25,{al:null,s:2320,sd:1,dT:-1,vb:15.5,ta:40},{al:H6,s:sC-200,sd:1,dT:-1,vb:8.95,ta:50,pa:60});
+  mk('SE',27,{al:H6,s:sC-210,sd:-1,dT:1,vb:8.95,ta:40},{al:null,s:2130,sd:1,dT:-1,vb:15.5,ta:35,pa:40});
+  return out;})();
+// (the ends on one road and side, as [s0, s1] ranges: their tapers and lanes)
+const xrRanges=(al,sd)=>XR.flatMap(P=>P.ends.filter(e=>e.al===al&&e.sd===sd&&!e.lay).map(e=>[e.b0,e.b1]));
 // ---- the country town (v46): a small farm town at a crossroads of the farm roads, x = GX + 400 and z = GZ + 4800 (in
 // open fields, 430 m and more from the farmsteads). Its ground is level (ax, az: its half-sizes, eased 40 m beyond);
 // the main street (the east-west road) paved 13 m wide with walks, the cross street 10 m; shops along the main street,
@@ -1505,7 +1559,7 @@ function terrRaw(x,z){
   for(const Z of RSZ){const e=Math.hypot(Math.max(Z.x0-x,0,x-Z.x1),Math.max(Z.z0-z,0,z-Z.z1));if(e<Z.ease)h=lerp(h,Z.Y,1-sstep(0,Z.ease,e));}
   {const k=rsHill(x,z);if(k>0)h=lerp(h,RSL.T,k);}
   // (v54: the slips' ramps, at their height, eased into the land over 14 m; before the lay-by's, which wins on it)
-  {const q=slipNear(x,z,14);if(q)h=lerp(h,q.y-0.03,1-sstep(0,14,Math.max(0,q.e)));}
+  {const big=Math.abs(x-XR_C.x)<XR_C.r&&Math.abs(z-XR_C.z)<XR_C.r,q=slipNear(x,z,big?32:14);if(q){const ew=big?clamp(Math.abs(h-q.y)*2.2,14,32):14;h=lerp(h,q.y-0.03,1-sstep(0,ew,Math.max(0,q.e)));}}
   if(L&&L.s>RSL.b0-12&&L.s<RSL.b1+12&&L.v<-HW_HALF&&L.v>-60){const e=Math.max(0,-L.v-HW_HALF-bayW(L.s));
     h=lerp(h,hwRoadY(L.s,-HW_HALF)-0.03,1-sstep(0,14,e));}
   // (the farm roads last (v50): the road at its own profile, its ditches, blended into the land as it is by now. Set
@@ -5621,8 +5675,13 @@ const HW_SIGNS=[
   {he:'דרך השדות',en:'Fields Road',top:'יציאה 13',topEn:'EXIT 13',arrow:'exit'},
   {he:'עמק השיבולים',en:'Shibolim Valley',top:'יציאה 14  ·  תצפית',topEn:'EXIT 14  LOOKOUT'},
   {he:'עמק השיבולים',en:'Shibolim Valley',top:'יציאה 14',topEn:'EXIT 14',arrow:'exit'},
-  {chev:true}];
-const SIGN_ROWS=12;
+  {chev:true},
+  // (v55: the interchange of Highways 2 and 6)
+  {he:'כביש 6 · מערב',en:'Highway 6 West',top:'יציאה 15',topEn:'EXIT 15',arrow:'exit'},
+  {he:'כביש 6 · מזרח',en:'Highway 6 East',top:'יציאה 15',topEn:'EXIT 15',arrow:'exit'},
+  {he:'כביש 2 · צפון',en:'Highway 2 North',top:'מחלף השיבולים',topEn:'SHIBOLIM INTERCHANGE',arrow:'exit'},
+  {he:'כביש 2 · דרום',en:'Highway 2 South',top:'מחלף השיבולים',topEn:'SHIBOLIM INTERCHANGE',arrow:'exit'}];
+const SIGN_ROWS=14;
 // an added interchange's signs, by the outer shoulder of each carriageway: 'exit 500 m' (or a little nearer, where
 // it can stand: not on a bridge, by a plaza or another interchange), 'exit' where the ramp leaves
 function icSigns(I,S,Bk,k0){
@@ -5842,7 +5901,9 @@ function buildH6(I,S,Bk){
   const Wh=newG(),Ye=newG(),y=0.03;
   for(const sd of [-1,1]){
     runs(s0,s1,s=>nearX(s,9),2,(a,b)=>alRibbon(A,Ye,sd*1.4,sd*1.55,a,b,y,1,4));
-    runs(s0,s1,s=>nearX(s,9)||icBr(s),2,(a,b)=>alRibbon(A,Wh,sd*8.8,sd*8.95,a,b,y,1,4));
+    const xb=A===H6?xrRanges(H6,sd):[],xcut=s=>xb.some(([a,b])=>s>a&&s<b);
+    runs(s0,s1,s=>nearX(s,9)||icBr(s)||xcut(s),2,(a,b)=>alRibbon(A,Wh,sd*8.8,sd*8.95,a,b,y,1,4));
+    for(const [a,b] of xb)for(let t=a;t<b;t+=4)alRibbon(A,Wh,sd*8.8,sd*8.95,t,Math.min(b,t+1.5),y,1,2);
     for(const I of icA)for(const [a,b] of [[I.sI-I.L0,I.sI-I.L0+150],[I.sI+I.L1-150,I.sI+I.L1]])for(let t=a;t<b;t+=4)alRibbon(A,Wh,sd*8.8,sd*8.95,t,Math.min(b,t+1.5),y,1,2);
     for(let s=s0;s<s1-3;s+=12)if(!nearX(s,12))alRibbon(A,Wh,sd*5.125,sd*5.275,s,s+3,y,1,3);}
   // the farm roads' stop lines before it, and stop signs (on their right, facing the traffic coming up to it)
@@ -5862,7 +5923,7 @@ function buildH6(I,S,Bk){
       const b=new THREE.Mesh(og,bm);b.position.set(q.x+q.fx*0.03,gy+2.25,q.z+q.fz*0.03);b.rotation.y=a+Math.PI;scene.add(b);addPost(q.x,q.z,0.1);}}
   // ---- the median barrier (a gap at each crossing); the guard rails where the ground falls away, in the curve, on the
   // bridges' approaches; lights on the median near the bridges (not on them)
-  const edgeKind=(s,sd)=>{if(nearX(s,22)||h6Span(s)||inIC(s,20))return null;if(spans.some(([a,b])=>s>a-170&&s<b+170))return 'GuardRail';
+  const edgeKind=(s,sd)=>{if(nearX(s,22)||h6Span(s)||inIC(s,20)||(A===H6&&xrRanges(H6,sd).some(([a,b])=>s>a-4&&s<b+4)))return null;if(spans.some(([a,b])=>s>a-170&&s<b+170))return 'GuardRail';
     const P=alPt(A,s,sd*(H6_HALF+4)),drop=alRoadY(A,s,sd*H6_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(alAt(A,s).bk)>0.008)?'GuardRail':null;};
   const inC=(x,z)=>x>CTRY.x0&&x<CTRY.x1&&z>CTRY.z0&&z<CTRY.z1;
   for(let s=s0;s<s1;s+=4){if(nearX(s,8)||icA.some(C=>Math.abs(s-C.sI)<3))continue;I.Barrier.push({m:along(s,0,0)});
@@ -6145,7 +6206,7 @@ function buildRoadside(){
         for(const v of [-HW_HALF,-HW_HALF-w-0.2]){const q=hwPt(ss,v);BAY.p.push(q.x,e.y+0.01,q.z);BAY.n.push(0,1,0);BAY.u.push(v/6,ss/6);}
         if(prev!==null)BAY.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}
       // (its outer edge's white line, following the tapers)
-      const dash=ss=>SLIPS.some(S=>S.lay&&S.ramps.some(P=>ss>Math.min(P.sA,P.sT)&&ss<Math.max(P.sA,P.sT)))&&Math.floor(ss/4)%2===0;
+      const dash=ss=>(SLIPS.some(S=>S.lay&&S.ramps.some(P=>ss>Math.min(P.sA,P.sT)&&ss<Math.max(P.sA,P.sT)))||XR.some(P=>P.ends.some(e=>e.lay&&ss>e.b0&&ss<e.b1)))&&Math.floor(ss/4)%2===0;
       let pv=null;for(let i=i0;i<=i1;i++){const ss=HW_S0+ds*i,w=bayW(clamp(ss,L.b0,L.b1)),e=hwPt(ss,-HW_HALF),k=Mk.p.length/3;if(dash(ss)){pv=null;continue;}
         for(const v of [-HW_HALF-w+0.15,-HW_HALF-w+0.35]){const q=hwPt(ss,v);Mk.p.push(q.x,e.y+0.03,q.z);Mk.n.push(0,1,0);Mk.u.push(0,0);}
         if(pv!==null)Mk.i.push(pv,pv+1,k+1,pv,k+1,k);pv=k;}}
@@ -6185,6 +6246,21 @@ function buildRoadside(){
     {      const k=BAY.p.length/3;for(const [t,o] of [[0,-4.45],[0,4.45],[12,3.7],[12,-3.7]]){const x=S.E.x+S.ux*t,z=S.E.z+o;BAY.p.push(x,S.yE-0.002,z);BAY.n.push(0,1,0);BAY.u.push(x/6,z/6);}
       BAY.i.push(k,k+1,k+2,k,k+2,k+3);
       const xb=S.E.x+S.ux*19;blendStrip(S.E.x+S.ux*5,S.E.z,xb,S.E.z,3.7,3.7,S.yE+0.03,Math.max(S.yE,farmRoadY(S.R,xb))+0.03,0,1);}}
+  // (v55) the interchange's ramps: their paving (held out of either road's), edge lines, the gores' bars
+  {const y3=0.03,clampR=(x,z)=>{const L=hwSV(x,z);if(L&&Math.abs(L.v)<HW_HALF){const q=hwPt(L.s,Math.sign(L.v)*HW_HALF);return [q.x,q.z];}
+      const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF){const q=alPt(H6,L6.s,Math.sign(L6.v)*H6_HALF);return [q.x,q.z];}return [x,z];};
+    const ribbon=(G,P,o0,o1,dy,keep)=>{let prev=null;for(const q of P){if(keep&&!keep(q)){prev=null;continue;}const nx=-q.tz*P.inSide,nz=q.tx*P.inSide,k=G.p.length/3;
+        for(const o of [o0(q),o1(q)]){let x=q.x+nx*o,z=q.z+nz*o;if(G===BAY)[x,z]=clampR(x,z);G.p.push(x,q.y+dy,z);G.n.push(0,1,0);G.u.push(x/6,z/6);}
+        if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}};
+    for(const P of XR){
+      ribbon(BAY,P,q=>q.hw+SLIP_SH,q=>-q.hw-SLIP_SH,-0.002);
+      ribbon(Mk,P,q=>-q.hw-0.02,q=>-q.hw-0.2,y3,q=>q.hw>0.3);
+      ribbon(Mk,P,q=>q.hw-0.2,q=>q.hw-0.02,y3,q=>!q.tap);
+      for(const e of P.ends){const G=e.gore,back=e===P.ends[0]?1:-1;
+        for(let i=1;i<G.length;i++){if(G[i].gap<0.6)continue;const a=G[i],bb=P.pt(e.al,a.s-e.dT*back*3.2,e.vi-e.sd*0.02),k=Mk.p.length/3;
+          const dx=a.x-bb.x,dz=a.z-bb.z,l=Math.hypot(dx,dz)||1,ox=-dz/l*0.22,oz=dx/l*0.22,y=a.y+y3;
+          Mk.p.push(bb.x-ox,y,bb.z-oz,bb.x+ox,y,bb.z+oz,a.x+ox,y,a.z+oz,a.x-ox,y,a.z-oz);
+          for(let t=0;t<4;t++){Mk.n.push(0,1,0);Mk.u.push(0,0);}Mk.i.push(k,k+1,k+2,k,k+2,k+3);}}}}
   // ================= the road works: the outer lane of the -s carriageway closed (cones, barriers, an arrow board),
   // the machines in it and on the shoulder, a fresh-asphalt strip
   {const W=RW,at=(s,v,dy,u)=>{const P=hwPt(s,v),q=u||1;return modM(P.x,P.y+(dy||0),P.z,q*P.tx,q*P.tz);};
@@ -6192,20 +6268,20 @@ function buildRoadside(){
     for(let s=W.s1+60;s>=W.s1;s-=6)cone(s,lerp(12.0,16.6,(s-W.s1)/60));
     for(let s=W.s1;s>=W.s0;s-=10)cone(s,12.0);
     for(let s=W.s0;s>=W.s0-40;s-=8)cone(s,lerp(16.6,12.0,(s-W.s0+40)/40));
-    for(let s=1960;s<2160;s+=2.05){add('WorkBarrier',at(s,12.45,0.01));}
-    {const a=hwPt(1960,12.45),b=hwPt(2160,12.45);addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1,1.0);}
+    for(let s=1820;s<1990;s+=2.05){add('WorkBarrier',at(s,12.45,0.01));}
+    {const a=hwPt(1820,12.45),b=hwPt(1990,12.45);addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1,1.0);}
     {const P=hwPt(W.s1+45,14.2),M=modM(P.x,P.y,P.z,P.tz,-P.tx);add('ArrowBoard',M);addPost(P.x,P.z,1.2);
       const C=document.createElement('canvas');C.width=256;C.height=128;const x=C.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,256,128);
       x.fillStyle='#ffb21a';for(let i=0;i<3;i++){const ox=50+i*62;x.beginPath();x.moveTo(ox,64);x.lineTo(ox+34,24);x.lineTo(ox+50,24);x.lineTo(ox+16,64);x.lineTo(ox+50,104);x.lineTo(ox+34,104);x.closePath();x.fill();}
       for(let i=0;i<256;i+=8){x.fillStyle='rgba(0,0,0,0.35)';x.fillRect(i,0,2,128);x.fillRect(0,i/2,256,1);}
       const t=new THREE.CanvasTexture(C);t.encoding=THREE.sRGBEncoding;const G=newG();card(G,M,0,2.55,0.585,2.3,1.2,0,0,1,1);
       RS_LED.arrow=new THREE.MeshBasicMaterial({map:t});meshOf(G,RS_LED.arrow);}
-    {const P=hwPt(2100,15.9);add('Excavator',modM(P.x,P.y,P.z,-P.tz,P.tx));addPost(P.x,P.z,2.2);}
-    {const P=hwPt(2045,14.0);add('Roller',modM(P.x,P.y,P.z,P.tx,P.tz));addPost(P.x,P.z,1.6);}
-    {const P=hwPt(1985,15.6);add('SiteTrailer',modM(P.x,P.y,P.z,-P.tx,-P.tz));const a=hwPt(1982,15.6),b=hwPt(1988,15.6);addLine(a.x,a.z,b.x,b.z,1.2,P.y,-1,3);}
-    for(const s of [2140,2005]){const P=hwPt(s,16.9);add('WorkLight',modM(P.x,P.y,P.z,-P.tx,-P.tz));addPost(P.x,P.z,0.8);}
+    {const P=hwPt(1939,15.9);add('Excavator',modM(P.x,P.y,P.z,-P.tz,P.tx));addPost(P.x,P.z,2.2);}
+    {const P=hwPt(1892,14.0);add('Roller',modM(P.x,P.y,P.z,P.tx,P.tz));addPost(P.x,P.z,1.6);}
+    {const P=hwPt(1846,15.6);add('SiteTrailer',modM(P.x,P.y,P.z,-P.tx,-P.tz));const a=hwPt(1843,15.6),b=hwPt(1849,15.6);addLine(a.x,a.z,b.x,b.z,1.2,P.y,-1,3);}
+    for(const s of [1973,1858]){const P=hwPt(s,16.9);add('WorkLight',modM(P.x,P.y,P.z,-P.tx,-P.tz));addPost(P.x,P.z,0.8);}
     // (the milled lane: darker, fresh)
-    {const G=newG();for(let s=1965;s<2160;s+=5){const k=G.p.length/3;for(const ss of [s,s+5])for(const v of [12.9,15.6]){const q=hwPt(ss,v);G.p.push(q.x,q.y+0.022,q.z);G.n.push(0,1,0);G.u.push(v/4,ss/4);}
+    {const G=newG();for(let s=1824;s<1990;s+=5){const k=G.p.length/3;for(const ss of [s,s+5])for(const v of [12.9,15.6]){const q=hwPt(ss,v);G.p.push(q.x,q.y+0.022,q.z);G.n.push(0,1,0);G.u.push(v/4,ss/4);}
       G.i.push(k,k+1,k+3,k,k+3,k+2);}
       const m=wetMat(texMat('asphalt_light',0.95));m.color.setRGB(0.24,0.24,0.25);m.polygonOffset=true;m.polygonOffsetFactor=-2;m.polygonOffsetUnits=-2;meshOf(G,m);}}
   // ================= the LED screens: big billboards on one column (both faces), the gantries' boards; speed cameras
@@ -7138,7 +7214,8 @@ function buildHighway(){
     const ve=-dir*15.5,br=[[CZ-660,CZ-460],[CZ+460,CZ+660]];
     for(const I of ICS)if(!I.al)br.push([I.sI-I.L0,I.sI-I.L0+150],[I.sI+I.L1-150,I.sI+I.L1]);
     if(dir===1)br.push([RSL.b0,RSL.b1]);
-    for(const S of SLIPS)if(!S.lay&&S.sd===-dir)for(const P of S.ramps)br.push([Math.min(P.sA,P.sT),Math.max(P.sA,P.sT)]);                                              // (v54: the lookout's lay-by)
+    for(const S of SLIPS)if(!S.lay&&S.sd===-dir)for(const P of S.ramps)br.push([Math.min(P.sA,P.sT),Math.max(P.sA,P.sT)]);
+    br.push(...xrRanges(null,-dir));                                                              // (v55: the interchange's)                                              // (v54: the lookout's lay-by)
     for(const P of PLAZAS)if(P.dir===dir)for(const [a0,a1] of [[-282,-178],[180,302]]){const x0=P.sp+dir*a0,x1=P.sp+dir*a1;br.push([Math.min(x0,x1),Math.max(x0,x1)]);}
     br.sort((p,q)=>p[0]-q[0]);let at=HW_S0;
     for(const [a,b] of br){hwRibbon(Wh,ve-0.1,ve+0.1,at,a,y,1,4);for(let t=a;t<b;t+=4)hwRibbon(Wh,ve-0.1,ve+0.1,t,Math.min(b,t+1.5),y,1,2);at=b;}
@@ -7179,7 +7256,7 @@ function buildHighway(){
   for(let s=HW_S0+2;s<HW_S1;s+=4){if(Math.abs(s-CZ)<3||icA.some(I=>Math.abs(s-I.sI)<3)||[...gantryZ,...LED_GZ].some(g=>Math.abs(s-g)<2.6))continue;I.Barrier.push({m:along(s,0,0)});}
   // the outer edges: a noise wall on the city's side near it, elsewhere a guard rail where the ground falls away or
   // the road bends, plain verge on the straight at grade; the big bridge's own parapets
-  const edgeKind=(s,sd)=>{if(Math.abs(s-CZ)<650||onBr(s)||inIC(s,20)||(sd<0&&s>RSL.b0-4&&s<RSL.b1+4)||SLIPS.some(S=>S.sd===sd&&s>S.b0-4&&s<S.b1+4)||PLAZAS.some(P=>P.sd===sd&&Math.abs(s-P.sp)<335))return null;if(sd<0&&Math.abs(s-CZ)<1150)return 'NoiseWall';
+  const edgeKind=(s,sd)=>{if(Math.abs(s-CZ)<650||onBr(s)||inIC(s,20)||(sd<0&&s>RSL.b0-4&&s<RSL.b1+4)||SLIPS.some(S=>S.sd===sd&&s>S.b0-4&&s<S.b1+4)||xrRanges(null,sd).some(([a,b])=>s>a-4&&s<b+4)||PLAZAS.some(P=>P.sd===sd&&Math.abs(s-P.sp)<335))return null;if(sd<0&&Math.abs(s-CZ)<1150)return 'NoiseWall';
     const P=hwPt(s,sd*(HW_HALF+4)),drop=hwRoadY(s,sd*HW_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(hwAt(s).bk)>0.01)?'GuardRail':null;};
   for(let s=HW_S0+2;s<HW_S1;s+=4)for(const sd of [-1,1]){const k=edgeKind(s,sd);if(!k)continue;
     const v=sd*(k==='NoiseWall'?HW_HALF+0.6:HW_HALF+0.45);I[k].push({m:along(s,v,-0.03,sd<0)});}
@@ -7211,7 +7288,19 @@ function buildHighway(){
       const ns=S.ramps.map(P=>P.marks.nose&&P.marks.nose.s).filter(v=>v!=null);if(ns.length<2)continue;
       const s0=Math.min(...ns)+3,s1=Math.max(...ns)-3,sd=S.sd;
       for(let s=s0;s+4<=s1;s+=4){const v=sd*(edge(s+2)+0.45),a=hwPt(s,v),b=hwPt(s+4,v);a.y=hwRoadY(s,sd*HW_HALF);b.y=hwRoadY(s+4,sd*HW_HALF);
-        piece(a,b,-sd*nv*(hwPt(s,1).x-hwPt(s,0).x),-sd*nv*(hwPt(s,1).z-hwPt(s,0).z));}}}
+        piece(a,b,-sd*nv*(hwPt(s,1).x-hwPt(s,0).x),-sd*nv*(hwPt(s,1).z-hwPt(s,0).z));}}
+    // (v55) the interchange's ramps: both sides, all along their curves, clear of both roads' paving and the lay-by's
+    const edge2=s=>s>RSL.b0&&s<RSL.b1?HW_HALF+bayW(s):HW_HALF;
+    for(const P of XR){const C=P.filter(q=>!q.tap);
+      for(const side of [-1,1]){let run=[];
+        const flush=()=>{if(run.length>1){let a=run[0],i=1,need=4,cur={...a};
+          while(i<run.length){const b=run[i],d=Math.hypot(b.x-cur.x,b.z-cur.z);
+            if(d>=need){const f=need/d,n={x:cur.x+(b.x-cur.x)*f,z:cur.z+(b.z-cur.z)*f,y:cur.y+(b.y-cur.y)*f,rx:b.rx,rz:b.rz};piece(a,n,n.rx,n.rz);a=n;cur=n;need=4;}
+            else{need-=d;cur=b;i++;}}}run=[];};
+        for(const q of C){const nx=-q.tz*P.inSide*side,nz=q.tx*P.inSide*side,o=q.hw+SLIP_SH+0.45,p={x:q.x+nx*o,z:q.z+nz*o,y:q.y};
+          const L=hwSV(p.x,p.z),L6=alSV(H6,p.x,p.z),near=slipNear(p.x,p.z,0.3);
+          const ok=(!L||Math.abs(L.v)>(L.v<0?edge2(L.s):HW_HALF)+1.2)&&(!L6||Math.abs(L6.v)>H6_HALF+1.2)&&!(near&&near.e<0.3);
+          if(!ok){flush();continue;}p.rx=-nx;p.rz=-nz;run.push(p);}flush();}}}
   // ---- the big bridge: a cable-stayed main span over the river (two inverted-Y pylons, fans of stays), approach
   // spans on twin-column piers, an abutment at each end
   {const B=HWBR;
@@ -7282,7 +7371,11 @@ function buildHighway(){
       if(k[0]>=0&&ahead){const ss=X.sT-d*ahead;put(hwPt(ss,sd*(HW_HALF+3.5)),hwAt(ss),d,k[0],true);}
       const M=X.marks||{};
       if(M.nose)put(hwPt(M.nose.s,M.nose.v),hwAt(M.nose.s),d,23,false);
-      if(M.sign)put(hwPt(M.sign.s,M.sign.v),hwAt(M.sign.s),d,k[1],true);}}
+      if(M.sign)put(hwPt(M.sign.s,M.sign.v),hwAt(M.sign.s),d,k[1],true);}
+    // (v55) the interchange's: at each ramp's way off, the chevron at the nose and the board in the gore
+    for(const P of XR){const e=P.ends[0],M=e.marks;
+      if(M.nose)put(P.pt(e.al,M.nose.s,M.nose.v),P.at(e.al,M.nose.s),e.dT,23,false);
+      if(M.sign)put(P.pt(e.al,M.sign.s,M.sign.v),P.at(e.al,M.sign.s),e.dT,P.k,true);}}
   try{buildH6(I,S,Bk);}catch(e){console.warn('highway 6',e);}
   pzSignMesh();
   {const m=new THREE.MeshStandardMaterial({map:signAtlasHW(),roughness:0.5,metalness:0.05});
@@ -8977,7 +9070,7 @@ function freeCar(c,vx,vz){ // a traffic car knocked out of its lane: it rolls to
 const HW_N=MOBILE?54:130,TRUCK_N=MOBILE?16:42;
 const laneV=(dir,k)=>-dir*(3.2+3.6*k);
 // the road works: the outer lane (3) of the -s carriageway closed from s1 down to s0 (the cars move out of it before)
-const RW={dir:-1,s0:1840,s1:2340};
+const RW={dir:-1,s0:1800,s1:2000};             // (v55: south of the interchange's SE ramp)
 const HW_END0=HW_S0+90,HW_END1=HW_S1-90;                  // (round again past these, out of sight)
 function hwSpawn(c,dir,lane,s){c.mode='hw';c.ai=null;c.lane=lane;
   c.hwy={dir,lane,v0:laneV(dir,lane),vv:laneV(dir,lane),lc:1,path:null,s:0,hs:s,exit:Math.random()<0.3,icx:Math.random()<0.2,t:rand(0,1),pz:Math.random()<0.3};
@@ -11157,7 +11250,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{BLG,SLIPS,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{BLG,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
