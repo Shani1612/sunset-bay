@@ -5612,6 +5612,7 @@ function pzThings(P,I,TRK,S,Bk){
   {const at=(a,w)=>plazaPt(P,a,w),along=(a,w,dy)=>{const q=at(a,w);return modM(q.x,Y+(dy||0.012),q.z,q.fx,q.fz);},
       across=(a,w,dy)=>{const q=at(a,w);return modM(q.x,Y+(dy||0.012),q.z,-q.fz,q.fx);};
     I.CarWash.push({m:along(80,39)});
+    {const a=pzLocal(P,80,39,1,-7,0),b=pzLocal(P,80,39,1,7,0),L=Math.hypot(b.x-a.x,b.z-a.z);WASH.push({x:(a.x+b.x)/2,z:(a.z+b.z)/2,ux:(b.x-a.x)/L,uz:(b.z-a.z)/L,y:Y});}
     for(const lz of [-3.45,3.45]){const a=pzLocal(P,80,39,1,-7,lz),b=pzLocal(P,80,39,1,7,lz);addLine(a.x,a.z,b.x,b.z,0.18,Y,-1,4.6);}
     for(const a of [93,98,103]){I.VacuumPost.push({m:across(a,31.2)});const q=at(a,31.2);addPost(q.x,q.z,0.5);}
     {I.AirPost.push({m:across(66,31.2)});const q=at(66,31.2);addPost(q.x,q.z,0.6);}
@@ -8224,24 +8225,35 @@ const paintC={};
 // (v43) a near car's paint as a lived-in car's: road dust on its sills, bumpers and wheel arches (each car its own
 // share: most a little, a few filthy), dulling the lacquer there; in the rain beads of water on the lacquer, each a
 // glint (the model's own axes: its floor at 0, metres)
-function carPaintLook(m){
-  const dirt={value:0.3},roof={value:0},roofY={value:9};m.userData.dirt=dirt;m.userData.roof=roof;m.userData.roofY=roofY;
-  m.onBeforeCompile=sh=>{wetUniforms(sh);sh.uniforms.uDirt=dirt;sh.uniforms.uRoof=roof;sh.uniforms.uRoofY=roofY;
-    sh.vertexShader='varying vec3 vCarL;varying vec3 vCarN;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvCarL=position;vCarN=normal;');
-    sh.fragmentShader='uniform float uDirt;uniform float uRoof;uniform float uRoofY;varying vec3 vCarL;varying vec3 vCarN;\n'+WEAR_GLSL+WET_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+// (v54) and its dents: up to 8 hits (the car's own frame, w their strength), each pushing the panels in round it, its
+// paint scratched there to the primer and the bare metal; the door's paint the body's (the same uniforms, its offset
+// the hinge's)
+function carPaintLook(m,U,off){
+  U=U||{dirt:{value:0.3},roof:{value:0},roofY:{value:9},dmg:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))}};
+  const dirt=U.dirt,roof=U.roof,roofY=U.roofY,dmg=U.dmg,o={value:off||new THREE.Vector3()};Object.assign(m.userData,U);m.userData.U=U;
+  m.onBeforeCompile=sh=>{wetUniforms(sh);sh.uniforms.uDirt=dirt;sh.uniforms.uRoof=roof;sh.uniforms.uRoofY=roofY;sh.uniforms.uDmg=dmg;sh.uniforms.uOff=o;
+    sh.vertexShader='uniform vec4 uDmg[8];uniform vec3 uOff;varying vec3 vCarL;varying vec3 vCarN;varying float vDent;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  vCarL=position+uOff;vCarN=normal;vDent=0.0;
+  for(int i=0;i<8;i++){vec4 D=uDmg[i];if(D.w<=0.0)continue;float r=0.32+0.3*min(D.w,1.0),k=1.0-smoothstep(0.0,r,distance(vCarL,D.xyz));
+    float cr=0.7+0.3*sin(dot(vCarL,vec3(37.0,23.0,41.0)))*sin(dot(vCarL,vec3(-19.0,47.0,13.0)));
+    transformed-=objectNormal*k*k*0.1*min(D.w,1.2)*cr;vDent=max(vDent,k*min(D.w,1.0));}`);
+    sh.fragmentShader='uniform float uDirt;uniform float uRoof;uniform float uRoofY;varying vec3 vCarL;varying float vDent;varying vec3 vCarN;\n'+WEAR_GLSL+WET_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+  float cScr=smoothstep(0.12,0.4,vDent)*smoothstep(0.35,0.6,wfbm(vec2(vCarL.z*2.5+vCarL.x*2.5,vCarL.y*55.0)));   // (scratches)
+  float cMet=cScr*smoothstep(0.62,0.85,vDent);
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.42,0.43,0.42),vec3(0.62,0.63,0.65),cMet),cScr*0.95);
   float cTop=uRoof*smoothstep(-0.004,0.004,vCarL.y-uRoofY);                                    // (v54) a black roof
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.012,0.012,0.014),cTop);
   vec3 cAN=abs(vCarN);vec2 cUV=cAN.y>max(cAN.x,cAN.z)?vCarL.xz:cAN.x>cAN.z?vCarL.zy:vCarL.xy;
   float cN=wfbm(cUV*5.0+uDirt*9.0);
-  float cDust=uDirt*(1.0-smoothstep(0.32,0.85,vCarL.y+0.2*(cN-0.5)))*(0.55+0.45*cN);
+  float cHi=max(uDirt-0.45,0.0)*1.6;float cDust=uDirt*(1.0-smoothstep(0.32+cHi*0.35,0.85+cHi*0.6,vCarL.y+0.2*(cN-0.5)))*(0.55+0.45*cN);
   cDust=max(cDust,uDirt*0.22*smoothstep(0.55,0.8,cN));                                         // (a film here and there)
   cDust*=1.0-0.6*uWet;
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.5,0.46,0.4),clamp(cDust*0.75,0.0,0.8));
   float cFw=fwidth(cUV.x)+fwidth(cUV.y);vec2 cC=cUV*45.0,cI=floor(cC),cF=fract(cC)-0.5-(vec2(wh(cI),wh(cI+5.3))-0.5)*0.5;
   float cBead=step(wh(cI+11.7),0.55*uWet)*(1.0-smoothstep(0.14+0.12*wh(cI+2.1),0.3,length(cF)))*clamp(0.012/max(cFw,1e-5)-0.4,0.0,1.0)*(1.0-cDust);`)
-      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,clamp(cDust*1.2,0.0,1.0));')
+      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,clamp(cDust*1.2,0.0,1.0));roughnessFactor=mix(roughnessFactor,0.6,cScr);')
       .replace('#include <clearcoat_normal_fragment_maps>','#include <clearcoat_normal_fragment_maps>\nclearcoatNormal=normalize(clearcoatNormal+vec3(cF*2.2,0.0)*cBead);')
-      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=1.0-clamp(cDust*1.1,0.0,0.9);material.clearcoatRoughness=mix(material.clearcoatRoughness,0.5,clamp(cDust*1.2,0.0,1.0));');
+      .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=(1.0-clamp(cDust*1.1,0.0,0.9))*(1.0-cScr);material.clearcoatRoughness=mix(material.clearcoatRoughness,0.5,clamp(cDust*1.2,0.0,1.0));');
   };
   m.customProgramCacheKey=()=>'carPaint';return m;
 }
@@ -8260,9 +8272,9 @@ function lampMat(T){
   return {mat:m,tex,data,key:''};
 }
 function setLamps(c,on){   // on: {drl,tail,brake,indL,indR,reverse} in 0..1
-  const L=c.lamp,k=[on.drl,on.tail,on.brake,on.indL,on.indR,on.reverse].map(v=>v.toFixed(2)).join();
+  const L=c.lamp,k=[on.drl,on.tail,on.brake,on.indL,on.indR,on.reverse].map(v=>v.toFixed(2)).join()+(c.broken?c.broken.k:'');
   if(k===L.key)return;L.key=k;
-  for(const n in LAMP_CELL){const i=LAMP_CELL[n],v=on[n];for(let j=0;j<3;j++)L.data[i*4+j]=Math.round(LAMP_COL[i][j]*v);L.data[i*4+3]=255;}
+  for(const n in LAMP_CELL){const i=LAMP_CELL[n],v=c.broken&&c.broken[n]?0:on[n];for(let j=0;j<3;j++)L.data[i*4+j]=Math.round(LAMP_COL[i][j]*v);L.data[i*4+3]=255;}
   L.tex.needsUpdate=true;
 }
 let CAR_LOD=MOBILE?25:35;         // metres: nearer cars get a detailed model (cabin, door, turning wheels); set by the quality
@@ -8345,12 +8357,14 @@ function makeVis(kind){
   const gl0=T.body.parts.find(p=>p.name==='Glass'),glass=gl0?gl0.mat.clone():null,rim=rimMat(T,kind);
   if(glass){glass.onBeforeCompile=gl0.mat.onBeforeCompile;glass.customProgramCacheKey=gl0.mat.customProgramCacheKey;}
   if(paint.userData.roofY)paint.userData.roofY.value=carRoof(kind).glassTop;
-  const add=(parts,parent)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
-    const m=new THREE.Mesh(q.geo,q.name==='Paint'?paint:q.name==='Lamps'?lamp.mat:q.name==='Glass'?glass:q.mat);m.castShadow=!q.mat.transparent;m.receiveShadow=true;parent.add(m);}};
+  const doorPaint=paint.userData.U?carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06}),paint.userData.U,
+    new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2])):paint;
+  const add=(parts,parent,pt)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
+    const m=new THREE.Mesh(q.geo,q.name==='Paint'?(pt||paint):q.name==='Lamps'?lamp.mat:q.name==='Glass'?glass:q.mat);m.castShadow=!q.mat.transparent;m.receiveShadow=true;parent.add(m);}};
   const near=new THREE.Group(),far=new THREE.Group();bodyG.add(near,far);
   add(T.body.parts,near);add(T.lod1.parts,far);far.visible=false;
   // the driver's door turns about its hinge (vertical, at its front edge); the steering wheel about its column
-  const doorG=new THREE.Group();doorG.position.set(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]);near.add(doorG);add(T.door.parts,doorG);
+  const doorG=new THREE.Group();doorG.position.set(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]);near.add(doorG);add(T.door.parts,doorG,doorPaint);
   let steerG=null;
   if(T.steer&&X.steer_c){steerG=new THREE.Group();steerG.position.set(X.steer_c[0],X.steer_c[1],X.steer_c[2]);near.add(steerG);add(T.steer.parts,steerG);}
   const wheels=[];
@@ -8372,7 +8386,7 @@ function makeVis(kind){
   const sn=X.steer_n?new THREE.Vector3(X.steer_n[0],X.steer_n[1],X.steer_n[2]).normalize():new THREE.Vector3(0,0,-1);
   const rack=new THREE.Mesh(rackGeos()[0],new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45,metalness:0.15}));
   rack.castShadow=true;rack.visible=false;const R=carRoof(kind);rack.position.set(0,R.y,R.z);bodyG.add(rack);
-  const v={kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,glass,glassOp:glass?glass.opacity:0,rim,rack,plate:{cv,tex:pt,num:''},car:null,shadow:undefined};
+  const v={kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,doorPaint,glass,glassOp:glass?glass.opacity:0,rim,rack,plate:{cv,tex:pt,num:''},car:null,shadow:undefined};
   if(kind==='police')dressPolice(v);
   return v;
 }
@@ -8395,7 +8409,7 @@ function attachVis(c){
   let v=VPOOL[c.kind].find(v=>!v.car);
   if(!v){if(VPOOL[c.kind].length>=CAR_POOL+2)return false;v=makeVis(c.kind);VPOOL[c.kind].push(v);}
   v.car=c;c.vis=v;c.g=v.g;c.bodyG=v.bodyG;c.near=v.near;c.far=v.far;c.wheels=v.wheels;c.lamp=v.lamp;c.door.g=v.doorG;
-  v.paint.color.copy(c.col);if(v.paint.userData.dirt){if(c.dirt===undefined)c.dirt=0.15+0.85*Math.pow(Math.random(),1.3);v.paint.userData.dirt.value=c.dirt;}drawPlate(v.plate,c.plate);v.lamp.key='';
+  v.paint.color.copy(c.col);v.doorPaint.color.copy(c.col);dentsTo(c,v);if(v.paint.userData.dirt){if(c.dirt===undefined)c.dirt=0.15+0.85*Math.pow(Math.random(),1.3);v.paint.userData.dirt.value=c.dirt;}drawPlate(v.plate,c.plate);v.lamp.key='';
   if(v.paint.userData.roof)v.paint.userData.roof.value=c.two?1:0;
   if(v.glass)v.glass.opacity=Math.min(0.92,v.glassOp+(c.tint||0)*0.42);
   v.rim.on.value=c.rimC?1:0;if(c.rimC)v.rim.col.value.copy(c.rimC);
@@ -9166,6 +9180,7 @@ function physStep(c,inp,h){
   rpm=Math.max(rpm,IDLE+(thr&&Math.abs(u)<3?1900:0));                     // (the clutch slips as it pulls away)
   c.rpm=Math.min(rpm,REDLINE);
   let Tq=P.Tq*torqueCurve(c.rpm);Tq=Math.min(Tq,P.Pw/(c.rpm*0.10472));
+  if(c.health<0.45)Tq*=0.55+c.health;                                     // (v54) a wrecked engine: less power
   // (through the gearbox and the spinning parts: about 0.72 of the engine's force reaches the car's motion)
   let Fdrive=c.shiftT>0.25?0:thr*Tq*ratio*P.fd*0.72/P.R*(c.gear===-1?-1:1);
   if(u>P.vmax&&Fdrive>0)Fdrive=0;if(u<-9&&Fdrive<0)Fdrive=0;             // (a limiter; reverse to 32 km/h)
@@ -9260,15 +9275,15 @@ function collideCar(c){
   let impact=0;const A=carBox(c);
   for(const s of solidsNear(c.x,c.z)){
     if(c.x<s.x0-6||c.x>s.x1+6||c.z<s.z0-6||c.z>s.z1+6||(s.yMin!==undefined&&c.y<s.yMin)||(s.yMax!==undefined&&c.y>s.yMax))continue;
-    const hit=boxHit(A,rectBox(s));if(hit){impact=Math.max(impact,resolve(c,null,hit));A.x=c.x;A.z=c.z;}
+    const hit=boxHit(A,rectBox(s));if(hit){const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);A.x=c.x;A.z=c.z;}
   }
   linesNear(c.x,c.z,c.y,L=>{const hit=boxHit(A,{x:L.mx,z:L.mz,f:{x:L.ux,z:L.uz},l:{x:L.uz,z:-L.ux},hl:L.len/2,hw:L.hw});
-    if(hit){impact=Math.max(impact,resolve(c,null,hit));A.x=c.x;A.z=c.z;}});
+    if(hit){const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);A.x=c.x;A.z=c.z;}});
   for(const q of postsNear(c.x,c.z)){const hit=circleHit(A,q);if(!hit)continue;
     if(q.item){const it=q.item,vc=pointVel(c,hit.p),sp=-(vc.x*hit.n.x+vc.z*hit.n.z);
       if(sp>=it.v){const mc=carSpec(c).m,J=1.3*sp/(1/it.mass+1/mc),d={x:-hit.n.x,z:-hit.n.z};
         knockOff(it,d,J);c.vx-=d.x*J/mc;c.vz-=d.z*J/mc;if(c===player.car)crash(Math.min(9,2+J/500));continue;}}
-    impact=Math.max(impact,resolve(c,null,hit));A.x=c.x;A.z=c.z;}
+    {const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);}A.x=c.x;A.z=c.z;}
   const others=[];nearCars(c.x,c.z,o=>{if(o!==c&&Math.abs(o.x-c.x)<=6&&Math.abs(o.z-c.z)<=6&&Math.abs((o.y||0)-(c.y||0))<2.5)others.push(o);});
   for(const o of others){
     const hit=boxHit(A,carBox(o));if(!hit)continue;
@@ -9281,6 +9296,7 @@ function collideCar(c){
     }
     if(o.mode==='parked'){o.mode='free';o.park=true;o.yr=0;releaseSpot(o);}
     if(o.park&&!o.police&&vn<-0.6&&!(o.alarm>0))o.alarm=15;                 // (v54) a parked car hit: its alarm goes off
+    dent(c,hit.p,-vn);dent(o,hit.p,-vn);                                    // (v54) both dented where they met
     impact=Math.max(impact,resolve(c,o,hit));A.x=c.x;A.z=c.z;
   }
   return impact;
@@ -9981,6 +9997,69 @@ function alarmTick(){
     l.type='triangle';l.frequency.value=1.6;lg.gain.value=300;l.connect(lg);lg.connect(o.frequency);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2400;
     g.gain.value=0;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();l.start();alarmS={g};}
   if(alarmS)alarmS.g.gain.setTargetAtTime(best?0.045*(1-bd/50):0,AC.currentTime,0.08);
+}
+// ---- (v54) damage: a hit's point in the car's own frame and its strength (the closing speed over 2 m/s), up to 8
+// dents (near ones merged); a hard one at a corner breaks the lamps there; the car's health from them all
+function dent(c,p,v){
+  if(!(v>2)||!c||c.mode==='truck'||c.kind==='police')return;
+  const sa=Math.sin(c.a),ca=Math.cos(c.a),dx=p.x-c.x,dz=p.z-c.z,T=CARS[c.kind];
+  const lx=clamp(dx*ca-dz*sa,-c.hw,c.hw),lz=clamp(dx*sa+dz*ca,-c.len/2,c.len/2),st=clamp((v-2)/12,0.08,1);
+  const y=T.x.wheel_r+0.32+0.12*Math.random();
+  if(!c.dmg)c.dmg=[];let D=c.dmg.find(d=>Math.hypot(d.x-lx,d.z-lz)<0.6);
+  if(D)D.s=Math.min(1.5,D.s+st*0.7);else if(c.dmg.length<8)c.dmg.push(D={x:lx,y,z:lz,s:st});
+  else{D=c.dmg.reduce((a,b)=>Math.hypot(a.x-lx,a.z-lz)<Math.hypot(b.x-lx,b.z-lz)?a:b);D.s=Math.min(1.5,D.s+st*0.7);}
+  c.health=Math.max(0,1-c.dmg.reduce((t,d)=>t+d.s,0)*0.35);
+  if(st>0.22){const B=c.broken||(c.broken={k:''}),side=lx>0?'indL':'indR';
+    if(lz>c.len/2-0.5){B.drl=1;B[side]=1;}if(lz<-c.len/2+0.5){B.tail=B.brake=B.reverse=1;B[side]=1;}B.k=Object.keys(B).join();}
+  if(c.vis)dentsTo(c,c.vis);
+}
+function dentsTo(c,v){const U=v.paint.userData.U;if(!U)return;
+  for(let i=0;i<8;i++){const d=c.dmg&&c.dmg[i];U.dmg.value[i].set(d?d.x:0,d?d.y:0,d?d.z:0,d?d.s:0);}if(v.lamp)v.lamp.key='';}
+// ---- (v54) the player's car gets dirty: off the pavement (a farm road's gravel, the fields) by the metre, faster in the
+// wet; the rain washes it slowly
+function carWear(c,dt){
+  if(c.dirt===undefined)c.dirt=0.2;
+  c.offT=(c.offT||0)-dt;if(c.offT<=0){c.offT=0.25;const F=farmRoad(c.x,c.z);c.off=F?(F.d<3.7?1:hardAt(c.x,c.z,0)?0:1.6):0;}
+  if(c.off)c.dirt=Math.min(1,c.dirt+Math.abs(c.v)*dt*0.002*c.off*(1+1.5*WX.wet));
+  if(WX.rain>0.1&&!c.off)c.dirt=Math.max(0.1,c.dirt-dt*0.005*WX.rain);
+  if(c.vis&&c.vis.paint.userData.dirt)c.vis.paint.userData.dirt.value=c.dirt;
+}
+// ---- (v54) the service plazas' car washes: stand still in one for 3 s and the car is washed and mended, for ₪20 and ₪15
+// a dent (as much as there is)
+const WASH=[],WSH={t:0,done:false,at:null};
+function inWash(c){for(const W of WASH){const dx=c.x-W.x,dz=c.z-W.z,a=dx*W.ux+dz*W.uz,b=-dx*W.uz+dz*W.ux;if(Math.abs(a)<6.5&&Math.abs(b)<3.0&&Math.abs((c.y||0)-W.y)<2)return W;}return null;}
+function washBay(dt){
+  const c=player.car,W=c&&!FLY&&inWash(c);
+  if(!W){WSH.t=0;WSH.done=false;WSH.at=null;return;}
+  WSH.at=W;if(WSH.done)return;
+  if(Math.abs(c.v)>0.8){WSH.t=0;if(msgT<=0)flash('עצור בתוך השטיפה: תיקון ושטיפה');return;}
+  WSH.t+=dt;if(Math.floor((WSH.t-dt)*4)!==Math.floor(WSH.t*4)&&AC)tone(240+Math.random()*90,0.2,'sawtooth',0.008);
+  for(let k=0;k<3;k++)puff(c.x+(Math.random()-0.5)*3,(c.y||0)+1.8+Math.random()*0.8,c.z+(Math.random()-0.5)*4,1);
+  if(msgT<=0||WSH.t<dt*2)flash('שוטף ומתקן…');
+  if(WSH.t<3)return;
+  WSH.done=true;const n=c.dmg?c.dmg.length:0,cost=Math.min(money,20+15*n);
+  c.dmg=[];c.broken=null;c.health=1;c.dirt=0.05;if(c.vis){dentsTo(c,c.vis);c.vis.lamp.key='';}
+  addMoney(-cost);coin();flash('הרכב נשטף ותוקן · ₪'+cost,'#9fe3ff');
+}
+// ---- (v54) smoke from a wrecked car's bonnet, the car wash's spray: one pool of soft puffs
+const PUF={pts:null,n:260,i:0,a:null};
+function puff(x,y,z,kind){
+  if(!PUF.pts){const g=new THREE.BufferGeometry(),P=new Float32Array(PUF.n*3).fill(-9999),C=new Float32Array(PUF.n*3);
+    g.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(C,3).setUsage(THREE.DynamicDrawUsage));
+    const cv=document.createElement('canvas');cv.width=cv.height=64;const x2=cv.getContext('2d'),gr=x2.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.5,'rgba(255,255,255,0.35)');gr.addColorStop(1,'rgba(255,255,255,0)');x2.fillStyle=gr;x2.fillRect(0,0,64,64);
+    PUF.pts=new THREE.Points(g,new THREE.PointsMaterial({size:1.4,map:new THREE.CanvasTexture(cv),vertexColors:true,transparent:true,opacity:0.7,depthWrite:false,sizeAttenuation:true}));
+    PUF.pts.frustumCulled=false;scene.add(PUF.pts);PUF.a=Array.from({length:PUF.n},()=>({t:0,x:0,y:0,z:0,vy:0,k:0}));}
+  const q=PUF.a[PUF.i=(PUF.i+1)%PUF.n];q.t=kind?0.9:2.6;q.x=x;q.y=y;q.z=z;q.k=kind;q.vy=kind?-2.5:0.9;
+}
+function puffs(dt){
+  for(const c of ALLCARS)if(c.vis&&c.health<0.45&&Math.random()<dt*(7+20*(0.45-c.health))){const T=CARS[c.kind],f=c.len/2-0.7;
+    puff(c.x+Math.sin(c.a)*f,(c.y||0)+T.x.wheel_r+0.75,c.z+Math.cos(c.a)*f,0);}
+  if(!PUF.pts)return;const P=PUF.pts.geometry.attributes.position,C=PUF.pts.geometry.attributes.color;let live=0;
+  for(let i=0;i<PUF.n;i++){const q=PUF.a[i];if(q.t<=0){P.setXYZ(i,0,-9999,0);continue;}live++;q.t-=dt;
+    q.y+=q.vy*dt;if(!q.k){q.x+=0.35*dt;q.z+=0.2*dt;}const g=q.k?0.85:0.28+0.1*(2.6-q.t);P.setXYZ(i,q.x,q.y,q.z);
+    if(q.k)C.setXYZ(i,0.75,0.88,1.0);else C.setXYZ(i,g,g,g*1.02);}
+  P.needsUpdate=true;C.needsUpdate=true;PUF.pts.visible=live>0;
 }
 function coin(){tone(880,0.12,'triangle',0.05);setTimeout(()=>tone(1320,0.16,'triangle',0.05),90);}
 function thud(){tone(90,0.2,'sine',0.12);}
@@ -10791,7 +10870,7 @@ function updateTrains(dt){
   if(RIDE)updateRide();
 }
 function update(dt){
-  clock+=dt;hornT-=dt;alarmTick();if(player.car)indCancel(player.car);
+  clock+=dt;hornT-=dt;alarmTick();if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
   buildGrids();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   for(const c of ALLCARS){
@@ -10853,7 +10932,7 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},hw:{PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
