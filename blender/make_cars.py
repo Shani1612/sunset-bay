@@ -1002,13 +1002,13 @@ DETAILS = {
         head=dict(T=(2.075, 0.47, 0.905), D=(-1, -0.60, 0), outline=[(0.0, -0.040), (0.12, -0.056), (0.26, -0.062), (0.37, -0.052),
               (0.43, -0.020), (0.44, 0.030), (0.39, 0.056), (0.25, 0.060), (0.10, 0.052), (0.02, 0.040), (0.0, 0.012)],
               projector=(0.20, -0.006, 0.034), ind_u=0.39),
-        grille=dict(z=(0.62, 0.865), half_top=0.40, half_bottom=0.37, mesh=0.030),
+        grille=dict(z=(0.64, 0.855), half_top=0.42, half_bottom=0.33, mesh=0.028, corner=0.05, frame='GlossBlack', frame_w=0.016),
         fog=dict(y=0.70, z=0.505, r=0.036),
         lip=dict(z=(0.30, 0.36), half=0.70), skid_front=dict(z=(0.315, 0.35), half=0.40),
         plate_front=dict(z=0.525),
         # lamps high on the tailgate's corners, wrapping round into the sides under the spoiler
-        tail=dict(T=(-1.99, 0.66, 1.20), D=(1, -0.9, 0), outline=[(0.0, -0.19), (0.07, -0.20), (0.12, -0.18), (0.14, -0.10),
-              (0.15, 0.13), (0.13, 0.19), (0.07, 0.21), (0.0, 0.19)], bar=0.013, rev_u=0.07, ind_u=(0.07, 0.14)),
+        tail=dict(T=(-1.99, 0.61, 1.20), D=(1, -0.30, 0), outline=[(0.0, -0.17), (0.05, -0.18), (0.085, -0.16), (0.095, -0.10),
+              (0.10, 0.12), (0.09, 0.18), (0.05, 0.20), (0.0, 0.18)], bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095)),
         plate_rear=dict(z=0.90),
         diffuser=dict(z=(0.33, 0.45), half=0.62), skid_rear=dict(z=(0.35, 0.385), half=0.42),
         doors=[[(0.90, 1.148), (0.952, 0.85), (0.948, 0.72), (0.91, 0.58), (0.865, 0.50), (0.85, 0.40)],
@@ -1123,8 +1123,14 @@ def add_details(key, surf, S, paint_ob, split_door=True):
                     strip(bm, surf, [(2.5, y, zc_ + dz) for (y, dz) in run], Dx, 0.007, 0.0055, DM['GlossBlack'], n_per_m=60)
         # the grille's chrome surround
         z0, z1, h0, h1 = g['z'][0], g['z'][1], g['half_bottom'], g['half_top']
-        ring_ = [(-h0, z0), (h0, z0), (h1, z1), (-h1, z1), (-h0, z0)]
-        strip(bm, surf, [(2.5, y, z) for (y, z) in ring_], Dx, 0.012, 0.0045, DM['Chrome'])
+        rc_ = g.get('corner', 0.0)                    # (rounded corners: the surround chamfered twice at each)
+        if rc_:
+            ring_ = [(-h0 + rc_, z0), (h0 - rc_, z0), (h0 - rc_ * 0.3, z0 + rc_ * 0.3), (h0 + (h1 - h0) * rc_ / (z1 - z0), z0 + rc_),
+                     (h1, z1 - rc_), (h1 - rc_ * 0.3, z1 - rc_ * 0.3), (h1 - rc_, z1), (-h1 + rc_, z1), (-h1 + rc_ * 0.3, z1 - rc_ * 0.3),
+                     (-h1, z1 - rc_), (-h0 - (h1 - h0) * rc_ / (z1 - z0), z0 + rc_), (-h0 + rc_ * 0.3, z0 + rc_ * 0.3), (-h0 + rc_, z0)]
+        else:
+            ring_ = [(-h0, z0), (h0, z0), (h1, z1), (-h1, z1), (-h0, z0)]
+        strip(bm, surf, [(2.5, y, z) for (y, z) in ring_], Dx, g.get('frame_w', 0.012), 0.0045, DM[g.get('frame', 'Chrome')])
     f = P['fog']
     rx, rz = f['r'] * 1.55, f['r'] * 1.25
     for side in (1, -1):                                      # an oval bezel, its round lamp inside
@@ -1287,7 +1293,7 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         d_ = P['diffuser']
         for side in (1, -1):
             z_r = d_['z'][1] + 0.06
-            loc, nrm = surf.hit((-3.0, side * (d_['half'] + 0.02), z_r), (1, -side * 0.6, 0))
+            loc, nrm = surf.hit((-3.0, side * (d_['half'] + 0.02), z_r), (1, 0, 0))
             if loc is not None:
                 blob(bm, loc + nrm * 0.0035, (0.003, 0.050, 0.012), e=5, nu=16, nv=6, mi=DM['Tail'], rot=frame(nrm))
         loc, nrm = surf.hit((-3.0, -0.45, d_['z'][0] + 0.035), (1, 0, 0))
