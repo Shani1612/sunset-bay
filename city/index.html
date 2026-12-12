@@ -1219,9 +1219,9 @@ const RSZ=[
   {k:'apPark',x0:986,x1:1113,z0:-424,z1:-262,Y:0.4,ease:14},
   {k:'apParkIn',x0:1027,x1:1043,z0:-433,z1:-424,Y:0.4,ease:5}];
 function rsIn(x,z,m){for(const Z of RSZ)if(x>Z.x0-m&&x<Z.x1+m&&z>Z.z0-m&&z<Z.z1+m)return Z;return null;}
-const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:terrNatural(P.x,P.z)+11,b0:CZ+1830,b1:CZ+1930};})();
+const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:terrNatural(P.x,P.z)+11,b0:CZ+1830,b1:CZ+2010};})();
 function rsHill(x,z){const d=Math.hypot(x-RSL.x,z-RSL.z);return d>=74?0:1-sstep(26,74,d);}
-const bayW=s=>13*clamp(Math.min(s-RSL.b0,RSL.b1-s)/30,0,1);
+const bayW=s=>13*sstep(0,1,clamp(Math.min(s-RSL.b0,RSL.b1-s)/55,0,1));   // (v54: 55 m tapers in and out)
 function inBay(L,m){return !!L&&L.s>RSL.b0-m&&L.s<RSL.b1+m&&L.v<-HW_HALF+0.5&&-L.v-HW_HALF<bayW(L.s)+m;}
 // ---- the airport, east of the railway's airport station: its ground one level (the station's yard's), eased into
 // the land over 30 m. The runway north-south (thresholds at rz0 and rz1, 2000 m; 45 m wide, 7.5 m shoulders, 30 m
@@ -1480,7 +1480,9 @@ function countryY(x,z,hint){
   // (the railway's bridges: their decks, for what is already up there; its platforms)
   {const L=railSV(x,z);if(L&&Math.abs(L.v)<RAIL_PF1){const av=Math.abs(L.v);
     if(av<5.6&&railSpan(L.s)){const r=alAt(RAIL,L.s).y-0.22;if(hint!==undefined&&hint>r-1.3)return r;}
-    if(L.v>RAIL_PF0)for(const S of RAIL.ST)if(L.s>S.s0&&L.s<S.s1)return S.y+RAIL_PFH;}}
+    if(L.v>RAIL_PF0)for(const S of RAIL.ST)if(L.s>S.s0&&L.s<S.s1)return S.y+RAIL_PFH;
+    // (v54) on the track's bed: on the rails' top (a car driven onto the line rides on them, not sunk round them)
+    if(av<4.4&&L.s<RAIL.sPortal-2&&!railSpan(L.s)){const P=alAt(RAIL,L.s);return P.y-0.01;}}}
   // (Highway 6 first: its bridge over Highway 2 is for what is already up on it)
   {const L6=alSV(H6,x,z);if(L6){const sp=h6Span(L6.s),av=Math.abs(L6.v);
     if(av<(sp?H6_DECK:H6_HALF+0.3)){const r=alRoadY(H6,L6.s,clamp(L6.v,-H6_HALF,H6_HALF));if(!sp||(hint!==undefined&&hint>r-1.3))return r;}}}
@@ -4512,6 +4514,24 @@ function meshOf(G,mat,shadow){
     const cx=ey*fz-ez*fy,cy=ez*fx-ex*fz,cz=ex*fy-ey*fx,n=I[t]*3;
     if(cx*G.n[n]+cy*G.n[n+1]+cz*G.n[n+2]<0){const q=I[t+1];I[t+1]=I[t+2];I[t+2]=q;}}
   g.setIndex(I);const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!shadow;scene.add(m);return m;}
+// (v54) where a ramp (2.7 m each side of its line, x = cx) meets a road along x (its edge at z = cz + s*e): the ramp
+// widening into the road in two round corners of radius r (as a kerb's), not a square pad
+function junctionMouth(G,cx,cz,s,e,y,r){r=r||12;const hw=2.7;let prev=null;
+  for(let i=0;i<=24;i++){const d=i<1?-0.4:r*Math.pow((i)/24,1.4),k=G.p.length/3,dd=Math.max(0,d),w=hw+(dd<r?r-Math.sqrt(Math.max(0,r*r-(r-dd)*(r-dd))):0),z=cz+s*(e+d);
+    G.p.push(cx-w,y,z,cx+w,y,z);G.n.push(0,1,0,0,1,0);G.u.push((cx-w)/6,z/6,(cx+w)/6,z/6);
+    if(prev!==null){if(s>0)G.i.push(prev,k,k+1,prev,k+1,prev+1);else G.i.push(prev,prev+1,k+1,prev,k+1,k);}prev=k;}}
+// its markings: the ramp's edge lines round the corners into the road's edge line, and a stop line across the ramp
+// where its traffic comes out (out: true)
+function junctionLines(G,cx,cz,s,y){const hw=2.36,e=5.56,r=14,o=0.06;
+  // the ramp's edge lines (2.36 out) curving round into the road's edge line (5.56 out from its middle)
+  for(const sd of [-1,1]){let prev=null;for(let i=0;i<=20;i++){const a=i/20*Math.PI/2,ca=Math.cos(a),sa=Math.sin(a);
+      const x=cx+sd*(hw+r-r*ca),z=cz+s*(e+r-r*sa),nx=sd*ca,nz=s*sa,k=G.p.length/3;
+      G.p.push(x-nx*o,y,z-nz*o,x+nx*o,y,z+nz*o);G.n.push(0,1,0,0,1,0);G.u.push(0,0,0,0);
+      if(prev!==null)G.i.push(prev,prev+1,k+1,prev,k+1,k,prev,k+1,prev+1,prev,k,k+1);prev=k;}}}
+const JL_GAP=16.4;   // (the road's edge line stops this far each side of a ramp's line, where the corner lines take over)
+// a ribbon along P from t0 to t1, left out where it passes the x's in gaps (±JL_GAP)
+function ribbonGaps(G,P,v0,v1,t0,t1,y,gx){const x0=P.pts[0].x,cut=gx.map(x=>[x-x0-JL_GAP,x-x0+JL_GAP]).sort((p,q)=>p[0]-q[0]);let at=t0;
+  for(const [a,b] of cut){if(b<=at||a>=t1)continue;if(a>at)ribbonInto(G,P,v0,v1,at,a,y,1);at=Math.max(at,b);}if(at<t1)ribbonInto(G,P,v0,v1,at,t1,y,1);}
 function quadInto(G,x0,z0,x1,z1,y,T){const k=G.p.length/3;G.p.push(x0,y,z0,x1,y,z0,x1,y,z1,x0,y,z1);for(let q=0;q<4;q++)G.n.push(0,1,0);
   G.u.push(x0/T,z0/T,x1/T,z0/T,x1/T,z1/T,x0/T,z1/T);G.i.push(k,k+2,k+1,k,k+3,k+2);}
 // the highway's own strips: between offsets v0 and v1 across its line, from s0 to s1, in rows every step metres, at
@@ -5814,7 +5834,17 @@ function buildRailway(){
   meshOf(RW,new THREE.MeshStandardMaterial({color:lc('#5e4334'),roughness:0.8,metalness:0.25}),true);
   // the level crossings' decks
   const D=newG();
-  for(const c of A.cross){const half=c.road?7.5:4.2;alRibbon(A,D,-6.2,6.2,c.s-half,c.s+half,-0.012,3,1);}
+  // (v54) each a parallelogram: its sides along the road (its width and a little) and along the track's bed (v -+6.2),
+  // a grid of points each at the rails' top there (not a strip along the line, which stood out as a turned square
+  // where the line crosses the road at a slant)
+  for(const c of A.cross){const hw=(c.road?3.8:3.7)+0.5,dx=c.ax==='x'?1:0,dz=c.ax==='x'?0:1,nx=-dz,nz=dx;
+    const vAt=(u,w)=>{const q=alSV(A,c.x+dx*u+nx*w,c.z+dz*u+nz*w);return q?q.v:0;};
+    const uFor=(w,vt)=>{let u0=-4,u1=4,v0=vAt(u0,w),v1=vAt(u1,w);for(let it=0;it<6;it++){const u=u1-(v1-vt)*(u1-u0)/((v1-v0)||1e-6);u0=u1;v0=v1;u1=u;v1=vAt(u,w);}return u1;};
+    const N=8,M=4,k0=D.p.length/3;
+    for(let j=0;j<=M;j++){const w=-hw+2*hw*j/M,ua=uFor(w,-6.2),ub=uFor(w,6.2);
+      for(let i=0;i<=N;i++){const u=ua+(ub-ua)*i/N,x=c.x+dx*u+nx*w,z=c.z+dz*u+nz*w,q=alSV(A,x,z),P=q?alPt(A,q.s,q.v):{y:c.y};
+        D.p.push(x,P.y-0.012,z);D.n.push(0,1,0);D.u.push(x/3,z/3);}}
+    for(let j=0;j<M;j++)for(let i=0;i<N;i++){const a=k0+j*(N+1)+i,b=a+N+1;D.i.push(a,b,a+1,a+1,b,b+1);}}
   const dm=wetMat(texMat('asphalt_light',0.9));dm.color.setRGB(0.62,0.62,0.63);dm.polygonOffset=true;dm.polygonOffsetFactor=-2;dm.polygonOffsetUnits=-2;meshOf(D,dm);
   if(RAILG)railModels();
 }
@@ -5941,7 +5971,7 @@ function buildRoadside(){
   const T=n=>{const G=[ROADSIDEG,ROADSIDEBG,ROADSG,ROADBG,RIVERG].find(G=>G&&G.scene.getObjectByName(n));return G?tpl(G.scene,n,false):null;};
   const I={},add=(n,m)=>(I[n]||(I[n]=[])).push({m});
   const TRK={Tractor_A:[],Tractor_B:[],Tractor_C:[],Trailer_A:[],Trailer_B:[],Trailer_R:[],Tanker:[]};
-  const A=newG(),Mk=newG(),Cb=newG(),Gv=newG(),SG=newG(),LG=newG();
+  const A=newG(),Mk=newG(),Cb=newG(),Gv=newG(),SG=newG(),LG=newG(),BAY=newG();
   const r=rng(3131);
   // (ground-hugging quads: a grid st metres at the ground's height plus dy)
   const drape=(G,x0,z0,x1,z1,dy,st,uv)=>{const nx=Math.max(1,Math.round((x1-x0)/st)),nz=Math.max(1,Math.round((z1-z0)/st)),k=G.p.length/3;
@@ -6004,10 +6034,17 @@ function buildRoadside(){
       for(const lx of [-2.2,2.2]){_v.set(lx,0,0).applyMatrix4(Mb);const p=new THREE.Mesh(new THREE.BoxGeometry(0.16,2.6,0.16),sm);p.position.set(_v.x,q.y+1.3,_v.z);p.castShadow=true;scene.add(p);addPost(_v.x,_v.z,0.12);}
       card(SG,Mb,0,2.0,0.1,5,1.0,...R(1024,440,1024,200));card(SG,back(Mb),0,2.0,0.1,5,1.0,...R(1024,440,1024,200));}
     // (the lay-by's asphalt and the cars in it; the path up: gravel, on the ground)
-    for(let s=L.b0;s<L.b1;s+=4){const w0=bayW(s),w1=bayW(s+4),k=A.p.length/3;
-      for(const [ss,w] of [[s,w0],[s+4,w1]])for(const v of [-HW_HALF+0.2,-HW_HALF-w-0.2]){const q=hwPt(ss,v);A.p.push(q.x,hwRoadY(ss,-HW_HALF)+0.012,q.z);A.n.push(0,1,0);A.u.push(q.x/6,q.z/6);}
-      A.i.push(k,k+1,k+3,k,k+3,k+2);}
-    for(let s=L.b0+36;s<=L.b1-36;s+=6.5){const q=hwPt(s,-HW_HALF-8.5);RS_CARS.push({x:q.x,z:q.z,a:Math.atan2(tx,tz),y:hwRoadY(s,-HW_HALF),p:0.5});}
+    // (v54: from the pavement's edge out, on the highway's own grid along it and at its edge's height, so the two
+    // meet in one line, not a ragged one; the highway's own asphalt)
+    {const n=Math.ceil((HW_S1-HW_S0)/4),ds=(HW_S1-HW_S0)/n,i0=Math.floor((L.b0-HW_S0)/ds),i1=Math.ceil((L.b1-HW_S0)/ds);let prev=null;
+      for(let i=i0;i<=i1;i++){const ss=HW_S0+ds*i,w=bayW(clamp(ss,L.b0,L.b1)),e=hwPt(ss,-HW_HALF),k=BAY.p.length/3;
+        for(const v of [-HW_HALF,-HW_HALF-w-0.2]){const q=hwPt(ss,v);BAY.p.push(q.x,e.y+0.01,q.z);BAY.n.push(0,1,0);BAY.u.push(v/6,ss/6);}
+        if(prev!==null)BAY.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}
+      // (its outer edge's white line, following the tapers)
+      let pv=null;for(let i=i0;i<=i1;i++){const ss=HW_S0+ds*i,w=bayW(clamp(ss,L.b0,L.b1)),e=hwPt(ss,-HW_HALF),k=Mk.p.length/3;
+        for(const v of [-HW_HALF-w+0.15,-HW_HALF-w+0.35]){const q=hwPt(ss,v);Mk.p.push(q.x,e.y+0.03,q.z);Mk.n.push(0,1,0);Mk.u.push(0,0);}
+        if(pv!==null)Mk.i.push(pv,pv+1,k+1,pv,k+1,k);pv=k;}}
+    for(let s=L.b0+62;s<=L.b1-62;s+=6.5){const q=hwPt(s,-HW_HALF-8.5);RS_CARS.push({x:q.x,z:q.z,a:Math.atan2(tx,tz),y:hwRoadY(s,-HW_HALF),p:0.5});}
     {const N=48;let prev=null;for(let i=0;i<=N;i++){const v=-HW_HALF-12.5-(L.v*-1-HW_HALF-12.5-26)*i/N,q=hwPt(L.s+Math.sin(i/N*Math.PI*1.5)*9,v);
       const nx=tx,nz=tz,k=Gv.p.length/3;for(const o of [-1.2,1.2]){const x=q.x+nx*o,z=q.z+nz*o;Gv.p.push(x,countryY(x,z)+0.05,z);Gv.n.push(0,1,0);Gv.u.push(o,i);}
       if(prev!==null)Gv.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}}
@@ -6105,6 +6142,7 @@ function buildRoadside(){
     for(let x=Z.x0+4;x<=1100;x+=10)if(x<1016||x>1074)RS_TREES.push([x,Z.z0-4,r()<0.5?'Cypress':'Olive']);}
   // ---- the meshes: asphalt, the stalls' lines, the walks, the gravel path, the signs; the models, instanced
   {const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-1;am.polygonOffsetUnits=-1;meshOf(A,am);
+    meshOf(BAY,am);
     const mm=new THREE.MeshStandardMaterial({color:lc('#e8e6df'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});meshOf(Mk,mm);
     const cm=texMat('curb',0.75);cm.polygonOffset=true;cm.polygonOffsetFactor=-2;cm.polygonOffsetUnits=-2;meshOf(Cb,cm);
     meshOf(Gv,new THREE.MeshStandardMaterial({color:lc('#b8ab90'),roughness:1,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
@@ -6936,7 +6974,7 @@ function buildHighway(){
     for(const q of p){const w=wOf(q.x),y=q.y+0.012+(q.x>XA&&q.x<XD?0.01:0),k=A.p.length/3;A.p.push(q.x,y,q.z-w,q.x,y,q.z+w);A.n.push(0,1,0,0,1,0);A.u.push(q.x/6,(q.z-w)/6,q.x/6,(q.z+w)/6);
       if(prev!==null)A.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
   for(const [i,R] of HW.ramps.entries()){const west=i<2;ribbonInto(A,R,-2.7,2.7,0,undefined,0.011,6,west?(x=>Math.min(x,HX0)):(x=>Math.max(x,HX1)));}
-  for(const rx of [RX0,RX1])for(const s of [-1,1])quadInto(A,rx-11,s<0?CZ-13:CZ+7.5,rx+11,s<0?CZ-7.5:CZ+13,0.011,6);   // (the junctions' corners)
+  for(const rx of [RX0,RX1])for(const s of [-1,1])junctionMouth(A,rx,CZ,s,7.5,0.011);   // (v54: the junctions' corners, rounded)
   // (the interchanges added: their road, ramps (kept off the highway's own pavement), the junctions' corners)
   for(const I of ICS){
     {const p=I.street.pts;let prev=null;
@@ -6944,7 +6982,7 @@ function buildHighway(){
         if(prev!==null)A.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
     const cp=q=>{const L=I.sv(q.x,q.z);if(L&&Math.abs(L.v)<I.half){const Q=I.pt(L.s,(L.v<0?-1:1)*I.half);return {x:Q.x,z:Q.z};}return q;};
     for(const R of I.ramps)ribbonInto(A,R,-2.7,2.7,0,undefined,0.011,6,null,cp);
-    for(const sd of [-1,1])for(const s of [-1,1])quadInto(A,I.X+sd*I.RX-11,s<0?I.Z-13:I.Z+7.5,I.X+sd*I.RX+11,s<0?I.Z-7.5:I.Z+13,I.Y0+0.011,6);}
+    for(const sd of [-1,1])for(const s of [-1,1])junctionMouth(A,I.X+sd*I.RX,I.Z,s,7.5,I.Y0+0.011);}
   quadInto(A,722,CZ-52,770,CZ-7.5,0.011,6);                                                         // the filling station
   for(const P of PLAZAS)pzPaving(P,A);
   {const W=newG(),K=newG();for(const P of PLAZAS)pzWalks(P,W,K);const wm=texMat('sidewalk_light',0.85);wm.polygonOffset=true;wm.polygonOffsetFactor=-1;wm.polygonOffsetUnits=-1;
@@ -6958,6 +6996,7 @@ function buildHighway(){
     // the outer edge: solid, broken (short dashes) where the ramps join and leave
     const ve=-dir*15.5,br=[[CZ-660,CZ-460],[CZ+460,CZ+660]];
     for(const I of ICS)if(!I.al)br.push([I.sI-I.L0,I.sI-I.L0+150],[I.sI+I.L1-150,I.sI+I.L1]);
+    if(dir===1)br.push([RSL.b0,RSL.b1]);                                              // (v54: the lookout's lay-by)
     for(const P of PLAZAS)if(P.dir===dir)for(const [a0,a1] of [[-282,-178],[180,302]]){const x0=P.sp+dir*a0,x1=P.sp+dir*a1;br.push([Math.min(x0,x1),Math.max(x0,x1)]);}
     br.sort((p,q)=>p[0]-q[0]);let at=HW_S0;
     for(const [a,b] of br){hwRibbon(Wh,ve-0.1,ve+0.1,at,a,y,1,4);for(let t=a;t<b;t+=4)hwRibbon(Wh,ve-0.1,ve+0.1,t,Math.min(b,t+1.5),y,1,2);at=b;}
@@ -6966,21 +7005,23 @@ function buildHighway(){
   // the street: as the city's (a double yellow centre line, white dashes between its lanes, edge lines), up to the junction
   {const P=HW.street,e=RX1+70;
     for(const o of [0.08,-0.2])ribbonInto(Ye,P,o,o+0.12,0,e-P.pts[0].x,0.035,1);
-    for(const s of [1,-1]){ribbonInto(Wh,P,s*5.5,s*5.62,0,e-P.pts[0].x,0.035,1);
+    for(const s of [1,-1]){ribbonGaps(Wh,P,s*5.5,s*5.62,0,e-P.pts[0].x,0.035,[RX0,RX1]);
       for(let t=6;t<e-P.pts[0].x-3;t+=9)ribbonInto(Wh,P,s*2.95-0.06,s*2.95+0.06,t,t+3,0.035,1);}
     for(let t=e-P.pts[0].x+22;t<P.len-3;t+=12)ribbonInto(Ye,P,-0.06,0.06,t,t+4,0.035,1);            // (the country road: a broken centre line)
   }
-  HW.ramps.forEach((R,i)=>{ribbonInto(Wh,R,2.3,2.42,4,R.len-150,0.032,1);ribbonInto(Wh,R,-2.42,-2.3,4,R.len-150,0.032,1);
-    if(i===0||i===3)ribbonInto(Wh,R,-2.6,0,0.6,1.0,0.033,1);});                                    // (the exits' stop line at the junction)
+  HW.ramps.forEach((R,i)=>{ribbonInto(Wh,R,2.3,2.42,12,R.len-150,0.032,1);ribbonInto(Wh,R,-2.42,-2.3,12,R.len-150,0.032,1);
+    if(i===0||i===3)ribbonInto(Wh,R,-2.6,0,3.0,3.45,0.033,1);});                                    // (the exits' stop line at the junction)
+  for(const rx of [RX0,RX1])for(const s of [-1,1])junctionLines(Wh,rx,CZ,s,0.034);                  // (v54: the corners' lines)                                    // (the exits' stop line at the junction)
   // the interchanges added: their road's lines (as the city's street's between the junctions, a broken centre line
   // beyond), their ramps' edges and stop lines
   for(const I of ICS){const P=I.street,x0=P.pts[0].x,a=I.X-I.RX-30-x0,b=I.X+I.RX+30-x0;
     for(const o of [0.08,-0.2])ribbonInto(Ye,P,o,o+0.12,a,b,0.035,1);
-    for(const s of [1,-1]){ribbonInto(Wh,P,s*5.5,s*5.62,a,b,0.035,1);for(let t=a+6;t<b-3;t+=9)ribbonInto(Wh,P,s*2.95-0.06,s*2.95+0.06,t,t+3,0.035,1);
+    for(const s of [1,-1]){ribbonGaps(Wh,P,s*5.5,s*5.62,a,b,0.035,[I.X-I.RX,I.X+I.RX]);for(let t=a+6;t<b-3;t+=9)ribbonInto(Wh,P,s*2.95-0.06,s*2.95+0.06,t,t+3,0.035,1);
       ribbonInto(Wh,P,s*3.35,s*3.47,0,a-20,0.035,1);ribbonInto(Wh,P,s*3.35,s*3.47,b+20,P.len,0.035,1);}
     for(const [t0,t1] of [[3,a-18],[b+22,P.len-3]])for(let t=t0;t<t1-4;t+=12)ribbonInto(Ye,P,-0.06,0.06,t,t+4,0.035,1);
-    for(const R of I.ramps){ribbonInto(Wh,R,2.3,2.42,4,R.len-90,0.032,1);ribbonInto(Wh,R,-2.42,-2.3,4,R.len-90,0.032,1);
-      if(R.exit)ribbonInto(Wh,R,-2.6,0,0.6,1.0,0.033,1);}}
+    for(const R of I.ramps){ribbonInto(Wh,R,2.3,2.42,12,R.len-90,0.032,1);ribbonInto(Wh,R,-2.42,-2.3,12,R.len-90,0.032,1);
+      if(R.exit)ribbonInto(Wh,R,-2.6,0,3.0,3.45,0.033,1);}
+    for(const sd of [-1,1])for(const s of [-1,1])junctionLines(Wh,I.X+sd*I.RX,I.Z,s,I.Y0+0.034);}
   for(const P of PLAZAS)pzMarks(P,Wh);
   meshOf(Wh,(()=>{const m=new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});return m;})());
   meshOf(Ye,(()=>{const m=new THREE.MeshStandardMaterial({color:lc('#e0ad3a'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3});return m;})());
@@ -7464,6 +7505,9 @@ function buildProps(){
       sig.push([x,0.15,z,Math.atan2(-d.dx,-d.dz)]);SIGNALS.push({n,ax:d.ax});addPost(x,z,0.15);
     }
   }
+  // (v54) the road into the city lit as a street: lamps both sides, off the junctions' mouths and the bridge
+  for(let x=Xs[NX]+ROAD+12,k=0;x<RX1+260;x+=28,k++){if(Math.abs(x-RX0)<22||Math.abs(x-RX1)<22||(x>XA-3&&x<XD+3))continue;
+    for(const s of [-1,1]){const z=CZ+s*9.4;if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;lamps.push([x,0.15,z,s>0?Math.PI:0]);addPost(x,z,0.2);}}
   thingSet('Lamp',lamps);
   // (v40) the street lamps at night: each head's glow, its pool of light on the road under it and on the pavement
   {const H=[],P=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);H.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
@@ -8483,6 +8527,7 @@ function carVisuals(c,dt){
   if((occupied||c.flash>0)&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
   setLamps(c,{drl:c.flash>0?1:occupied?0.85+0.15*NIGHT.n:al,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):al*0.6,brake:occupied&&c.braking?1:0,
     indL:Math.max(c.ind>0?blink:0,hb,al),indR:Math.max(c.ind<0?blink:0,hb,al),reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
+  if(c.rack)c.vis.rack.visible=!(c===player.car&&!FLY&&camDist(c)<11);           // (v54) the player's own load: not in the way of the chase view
   if(c===player.car){const on=!!((c.ind||haz)&&blink);if(on!==!!c.tick){c.tick=on;if(AC)tone(on?1900:1500,0.025,'square',0.02);}}
 }
 
