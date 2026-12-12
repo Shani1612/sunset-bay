@@ -9560,9 +9560,13 @@ function frameRate(now,dtMs,workMs){
   if(dtMs<FT.refresh*0.8&&dtMs>3){FT.ivals.push(dtMs);if(FT.ivals.length>30){FT.refresh=FT.ivals.slice().sort((a,b)=>a-b)[15];FT.ivals=[];}}   // (a quicker screen)
   if(now-FT.t0<500)return;
   const avg=FT.sum/FT.n,wk=FT.work/FT.n;FT.fps=1000/avg;FT.n=FT.sum=FT.work=0;FT.t0=now;
-  const target=Math.max(FT.refresh,MOBILE?1000/61:1000/166);
+  // (v43: no more than 60 frames a second asked for: on a 120 or 144 Hz screen it gave up quality chasing frames
+  // nobody needs, down to the last level, which has none of the light's effects)
+  const target=Math.max(FT.refresh,1000/61);
   if(qAuto&&state==='play'&&!paused){
-    if(avg>target*1.15){FT.good=0;if(++FT.bad>=2&&now>FT.cool&&QI<QL.length-1){if(now-FT.raised<3000)FT.block=now+30000;setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
+    // (the last level, without the picture's effects, only below 30 frames a second)
+    const floor=QI+1===QL.length-1&&avg<1000/30;
+    if(avg>target*1.15){FT.good=0;if(++FT.bad>=2&&now>FT.cool&&QI<QL.length-1&&!floor){if(now-FT.raised<3000)FT.block=now+30000;setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
     else{FT.bad=0;if(avg<=target*1.06&&wk<target*0.45){if(++FT.good>=8&&now>FT.cool&&now>FT.block&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
   }
   const el=$('fps');if(!el.hidden)el.textContent=Math.round(FT.fps)+' fps · '+Math.round(1000/target)+' Hz · quality '+(QL.length-QI)+'/'+QL.length+' · '+FT.calls+' draws';
