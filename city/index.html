@@ -172,6 +172,31 @@ if(CITY_TONE==='agx'){
 }else{renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=lookN('exp',0.86);}
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=MOBILE?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
+// (v42) the far shadows: a second shadow map, of the buildings' boxes only (FARSH), over 1.3 km round the camera. The
+// sun's light takes its shade from the near map (150 m, everything) inside it, fading to the far one past its edge;
+// the far map's own light gives no light. Put into three's light chunk (every lit material), before any is made
+(()=>{const C=THREE.ShaderChunk,ln='directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;';
+  if(C.lights_fragment_begin.split(ln).length!==2||C.shadowmap_pars_fragment.lastIndexOf('#endif')<0)throw new Error('far shadows: three.js chunks changed');
+  C.lights_fragment_begin=C.lights_fragment_begin.replace(ln,`#if NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 0
+		directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? sunShadow2() : 1.0;
+		#elif NUM_DIR_LIGHT_SHADOWS > 1 && UNROLLED_LOOP_INDEX == 1
+		directLight.color = vec3( 0.0 );
+		#else
+		`+ln+`
+		#endif`);
+  const sp=C.shadowmap_pars_fragment,k=sp.lastIndexOf('#endif');
+  C.shadowmap_pars_fragment=sp.slice(0,k)+`#if NUM_DIR_LIGHT_SHADOWS > 1
+	float sunShadow2(){
+		vec4 c0=vDirectionalShadowCoord[ 0 ],c1=vDirectionalShadowCoord[ 1 ];vec3 q=c0.xyz/c0.w,q1=c1.xyz/c1.w;
+		float wN=smoothstep(0.0,0.06,min(min(q.x,1.0-q.x),min(q.y,1.0-q.y)))*step(q.z,1.0);
+		float wF=smoothstep(0.0,0.06,min(min(q1.x,1.0-q1.x),min(q1.y,1.0-q1.y)));
+		float sN=1.0,sF=1.0;
+		if(wN>0.0)sN=getShadow( directionalShadowMap[ 0 ], directionalLightShadows[ 0 ].shadowMapSize, directionalLightShadows[ 0 ].shadowBias, directionalLightShadows[ 0 ].shadowRadius, c0 );
+		if(wN<1.0&&wF>0.0)sF=mix(1.0,getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, c1 ),wF);
+		return `+(new URLSearchParams(location.search).get('farsh')==='dbg'?'getShadow( directionalShadowMap[ 1 ], directionalLightShadows[ 1 ].shadowMapSize, directionalLightShadows[ 1 ].shadowBias, directionalLightShadows[ 1 ].shadowRadius, c1 )':'mix(sF,sN,wN)')+`;
+	}
+	#endif
+`+sp.slice(k);})();
 const MAX_ANISO=renderer.capabilities.getMaxAnisotropy();
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(60,1,0.2,2600);
@@ -263,12 +288,49 @@ function envUpdate(){
   ENVS.key=k;ENVS.t=clock;const fl=u.flash.value;u.flash.value=0;
   const sm=renderer.shadowMap,nu=sm.needsUpdate;ENVS.cam.update(renderer,ENVS.scene);sm.needsUpdate=nu;u.flash.value=fl;
 }
-const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',1.0));scene.add(hemi);
-const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',2.7));
+const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));   // (v42: less sky, more sun: real shade)scene.add(hemi);
+const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',3.2));
 sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 const SC=sun.shadow.camera;SC.left=-75;SC.right=75;SC.top=75;SC.bottom=-75;SC.near=10;SC.far=500;
 sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
+// (v42) the light thrown back: the sunlit street and walls light what faces away from the sun and what looks down
+// (balconies' undersides, awnings, the shaded side of a street) in the colour of warm stone; no shadow (a direction
+// from below the horizon, opposite the sun: set with the sun's in applySky)
+const BOUNCE=new THREE.DirectionalLight(lc('#d9c4a6'),0);BOUNCE.position.set(-1,-0.35,0);scene.add(BOUNCE);
+const _bounceC=lc('#d9c4a6');
+// (v42) the far shadows (see the light chunk above): SUNFAR is in the scene for its map's place in the materials and
+// gives no light; its map is drawn now and then (the camera moved on, the sun moved a quarter degree) by FARSH.lt, a
+// light sharing its shadow, in a scene of its own holding the buildings' boxes, so the near map never sees them.
+// ?farsh=0 turns it off
+const FARSH={on:LOOKQ.get('farsh')!=='0',size:MOBILE?1024:2048,half:MOBILE?520:680,t:-1e9,cx:1e9,cz:1e9,sun:new THREE.Vector3(),boxes:[],keys:new Set(),n:-1,
+  sc:new THREE.Scene(),mesh:null,lt:new THREE.DirectionalLight(0xffffff,0),rt:null,fw:new THREE.Vector3()};
+const SUNFAR=new THREE.DirectionalLight(0xffffff,0);
+if(FARSH.on){SUNFAR.castShadow=true;SUNFAR.shadow.mapSize.set(FARSH.size,FARSH.size);
+  const C=SUNFAR.shadow.camera,hf=FARSH.half;C.left=-hf;C.right=hf;C.top=hf;C.bottom=-hf;C.near=10;C.far=3200;
+  SUNFAR.shadow.bias=-0.00025;SUNFAR.shadow.normalBias=1.6;SUNFAR.shadow.autoUpdate=false;SUNFAR.shadow.needsUpdate=false;
+  scene.add(SUNFAR,SUNFAR.target);FARSH.lt.castShadow=true;FARSH.lt.shadow=SUNFAR.shadow;FARSH.sc.add(FARSH.lt,FARSH.lt.target);
+  FARSH.rt=new THREE.WebGLRenderTarget(1,1,{depthBuffer:false});}
+function farShadow(force){
+  if(!FARSH.on)return;
+  const cp=camera.position,fw=camera.getWorldDirection(FARSH.fw);fw.y=0;if(fw.lengthSq()<1e-6)fw.set(0,0,-1);fw.normalize();
+  const tx=FARSH.half*2/FARSH.size,cx=Math.round((cp.x+fw.x*FARSH.half*0.5)/tx)*tx,cz=Math.round((cp.z+fw.z*FARSH.half*0.5)/tx)*tx;
+  if(!force){if(clock-FARSH.t<0.5)return;
+    if(Math.hypot(cx-FARSH.cx,cz-FARSH.cz)<70&&FARSH.sun.angleTo(SUN)<0.0045&&FARSH.n===FARSH.boxes.length)return;}
+  if(!force)FARSH.t=clock;FARSH.cx=cx;FARSH.cz=cz;FARSH.sun.copy(SUN);
+  if(FARSH.n!==FARSH.boxes.length){FARSH.n=FARSH.boxes.length;          // (the boxes, one mesh, rebuilt when more were placed)
+    if(FARSH.mesh){FARSH.sc.remove(FARSH.mesh);FARSH.mesh.geometry.dispose();}
+    const P=[],I=[];for(const [x0,x1,z0,z1,y0,y1] of FARSH.boxes){const o=P.length/3;
+      for(const y of [y0,y1])for(const [x,z] of [[x0,z0],[x1,z0],[x1,z1],[x0,z1]])P.push(x,y,z);
+      for(const [a,b,c,d] of [[0,1,2,3],[4,7,6,5],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])I.push(o+a,o+c,o+b,o+a,o+d,o+c);}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setIndex(I);
+    FARSH.mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));FARSH.mesh.castShadow=true;FARSH.mesh.frustumCulled=false;FARSH.sc.add(FARSH.mesh);}
+  for(const L of [SUNFAR,FARSH.lt]){L.target.position.set(cx,0,cz);L.position.set(cx+SUN.x*1500,SUN.y*1500,cz+SUN.z*1500);L.updateMatrixWorld();L.target.updateMatrixWorld();}
+  const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,rt=renderer.getRenderTarget();
+  SUNFAR.shadow.needsUpdate=true;sm.needsUpdate=true;renderer.setRenderTarget(FARSH.rt);renderer.render(FARSH.sc,camera);renderer.setRenderTarget(rt);
+  SUNFAR.shadow.needsUpdate=false;sm.autoUpdate=au;sm.needsUpdate=nu;
+}
+farShadow(true);
 
 // ---- (v40, v41) the day: the sun on its path, the night, the weather. The game's hour runs from the clock (a game
 // minute every 2 s) from 14:30; the sun's path is a summer's day at 32 degrees north: up at 06:07 in the
@@ -310,6 +372,8 @@ function applySky(n){
   // the sun by day (weaker low down and under cloud), the moon by night
   sun.intensity=D.sun*sk*Math.max(0,1-cov*(0.85+0.15*stm))+T.sun*nk*(1-0.8*cov);
   sun.color.copy(D.sc).lerp(C.amber,gold*0.85).lerp(C.ember,set*0.75).lerp(T.sc,nk);
+  BOUNCE.intensity=lookN('bounce',1)*0.42*sk*Math.max(0,1-cov*0.9)*(1-n);BOUNCE.color.copy(_bounceC).multiply(sun.color);
+  BOUNCE.position.set(-SKY.sun.x,-0.35,-SKY.sun.z);
   hemi.intensity=(D.hemi*(0.55+0.45*smoothS(-0.05,0.35,e))*(1-0.3*cov-0.3*stm))*(1-n)+T.hemi*(1-0.35*stm)*n+fl*2.6;
   hemi.color.copy(D.hc).lerp(C.peach,gold*0.45*(1-cov)).lerp(C.grey,cov*0.65).lerp(C.duskH,tw*0.5).lerp(T.hc,n).lerp(C.flash,Math.min(1,fl));
   hemi.groundColor.copy(D.hg).lerp(C.peachG,gold*0.4*(1-cov)).lerp(C.greyG,cov*0.5).lerp(T.hg,n);
@@ -345,7 +409,7 @@ function nightFrame(dt){
     elevClamp(n<0.5?SKY.sun:SKY.moon,n<0.5?0.122:0.24,SKY.L);
     if(SKY.L.angleTo(SUN)>0.0017)SUN.copy(SKY.L);
     if(SKY.dirty||Math.abs(SKY.h-SKY.last)>0.004||Math.abs(n-NIGHT.n)>0.004||(n!==NIGHT.n&&(n===0||n===1))){SKY.dirty=false;SKY.last=SKY.h;applySky(n);}
-    envUpdate();
+    envUpdate();farShadow(false);
   }
   const B=NIGHT.beams;if(B){B.count=0;if(NIGHT.n>0.02)for(const [x,y,z,a] of NIGHT.bq){if(B.count>=B.instanceMatrix.count)break;
       _nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count++,_nbm);}
@@ -429,8 +493,9 @@ const _wv=new THREE.Vector3();
 // glow and the grade, 0 none
 const PP={ok:false,lvl:0,w:0,h:0,rt:null,dn:[],up:[],rs:null,rb:null,q:null,sc:null,cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),M:{},n:0,
   U:{bloomK:{value:0.35},thr:{value:0.8},raysK:{value:0},raysC:{value:new THREE.Color(1,0.85,0.6)},sunUV:{value:new THREE.Vector2(0.5,0.5)},aspect:{value:1},
-    sat:{value:1.05},con:{value:1.03},tint:{value:new THREE.Color(1,1,1)},vig:{value:0.25},drops:{value:0},time:{value:0},res:{value:new THREE.Vector2(1,1)}},
-  off:LOOKQ.get('pp')==='0',sv:new THREE.Vector3(),fw:new THREE.Vector3()};
+    sat:{value:1.05},con:{value:1.03},tint:{value:new THREE.Color(1,1,1)},vig:{value:0.25},drops:{value:0},time:{value:0},res:{value:new THREE.Vector2(1,1)},
+    aoK:{value:0},aoT:{value:null},pInv:{value:new THREE.Matrix4()},proj:{value:new THREE.Matrix4()},cnf:{value:new THREE.Vector2(0.2,2600)}},
+  off:LOOKQ.get('pp')==='0',aoOff:LOOKQ.get('ao')==='0',ao0:null,ao1:null,aoMood:0.8,sv:new THREE.Vector3(),fw:new THREE.Vector3()};
 function ppInit(){
   if(!renderer.capabilities.isWebGL2||MOBILE||PP.off)return false;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
@@ -447,12 +512,44 @@ function ppInit(){
     c+=texture2D(tex,vUv+vec2(-px.x*2.0,0.0)).rgb+texture2D(tex,vUv+vec2(px.x*2.0,0.0)).rgb+texture2D(tex,vUv+vec2(0.0,-px.y*2.0)).rgb+texture2D(tex,vUv+vec2(0.0,px.y*2.0)).rgb;
     c+=2.0*(texture2D(tex,vUv+px).rgb+texture2D(tex,vUv-px).rgb+texture2D(tex,vUv+vec2(px.x,-px.y)).rgb+texture2D(tex,vUv+vec2(-px.x,px.y)).rgb);
     gl_FragColor=vec4(c/12.0+texture2D(own,vUv).rgb,1.0);}`,{own:{value:null}});
+  // (v42) the shade of the near things on each other (ambient occlusion): from the scene's depth, each pixel's place and
+  // facing, and 12 points in the half-ball over it (1.1 m) looked up in the depth: how many are inside something. At
+  // half size, then blurred by depth (an edge stays sharp); fades out from 60 to 160 m. In the comp it darkens the
+  // picture there, less in direct sunlight (the sky's light is what a corner loses)
+  const DEPTH=`uniform sampler2D dep;uniform vec2 cnf;uniform mat4 pInv;
+    float lz(vec2 uv){float d=texture2D(dep,uv).x;return cnf.x*cnf.y/(cnf.y-d*(cnf.y-cnf.x));}
+    vec3 vpos(vec2 uv){float d=texture2D(dep,uv).x;vec4 v=pInv*vec4(uv*2.0-1.0,d*2.0-1.0,1.0);return v.xyz/v.w;}`;
+  const DU={dep:{value:null},cnf:PP.U.cnf,pInv:PP.U.pInv};
+  PP.M.ao=mk(DEPTH+`uniform mat4 proj;uniform vec2 px;
+    void main(){float d=texture2D(dep,vUv).x;if(d>=0.99999){gl_FragColor=vec4(1.0);return;}
+      vec3 P=vpos(vUv);float zd=-P.z;if(zd>165.0){gl_FragColor=vec4(1.0);return;}
+      vec3 pr=vpos(vUv+vec2(px.x,0.0)),pl=vpos(vUv-vec2(px.x,0.0)),pu=vpos(vUv+vec2(0.0,px.y)),pd=vpos(vUv-vec2(0.0,px.y));
+      vec3 dx=abs(pr.z-P.z)<abs(P.z-pl.z)?pr-P:P-pl,dy=abs(pu.z-P.z)<abs(P.z-pd.z)?pu-P:P-pd;
+      vec3 N=normalize(cross(dx,dy));
+      float a=6.2831853*fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));
+      vec3 rv=vec3(cos(a),sin(a),0.0);vec3 T=normalize(rv-N*dot(rv,N)),B=cross(N,T);
+      // (each sample: the surface seen at a point of the half-ball, and how far above this pixel's own plane it rises
+      // toward it (a flat ground never shades itself), nothing from more than 2.2 R away: no ring behind a near car)
+      float R=1.4,occ=0.0;
+      for(int i=0;i<12;i++){float t=(float(i)+0.5)/12.0,ph=float(i)*2.3999632,s=sqrt(t),c=sqrt(1.0-t);
+        vec3 S=P+(T*(cos(ph)*s)+B*(sin(ph)*s)+N*c)*(R*mix(0.15,1.0,t*t));
+        vec4 q=proj*vec4(S,1.0);vec2 uv=q.xy/q.w*0.5+0.5;
+        if(uv.x<0.0||uv.y<0.0||uv.x>1.0||uv.y>1.0)continue;
+        vec3 v=vpos(uv)-P;float dd=length(v);
+        occ+=max(0.0,dot(N,v)/max(dd,1e-3)-0.18-zd*0.002)*(1.0-smoothstep(R,2.2*R,dd));}
+      float ao=pow(clamp(1.0-occ/12.0*2.0,0.0,1.0),1.5);
+      gl_FragColor=vec4(vec3(mix(ao,1.0,smoothstep(60.0,160.0,zd))),1.0);}`,Object.assign({proj:PP.U.proj},DU));
+  PP.M.aoBlur=mk(DEPTH+`uniform sampler2D tex;uniform vec2 dir;
+    void main(){float z0=lz(vUv),s=0.0,w=0.0;
+      for(int i=-4;i<=4;i++){vec2 uv=vUv+dir*float(i);float z=lz(uv),k=(1.0-abs(float(i))/5.0)*max(0.0,1.0-abs(z-z0)/(0.04*z0+0.08));
+        s+=texture2D(tex,uv).r*k;w+=k;}
+      gl_FragColor=vec4(vec3(s/max(w,1e-4)),1.0);}`,Object.assign({dir:{value:new THREE.Vector2()}},DU));
   // (the shafts: the bright sky close to the sun, then blurred along the lines to it)
   PP.M.rsrc=mk(`uniform sampler2D tex;uniform vec2 sunUV;uniform float aspect;void main(){vec3 c=texture2D(tex,vUv).rgb;float l=dot(c,vec3(0.3,0.59,0.11));
     vec2 d=(vUv-sunUV)*vec2(aspect,1.0);gl_FragColor=vec4(c*smoothstep(0.55,0.95,l)*exp(-dot(d,d)*5.0),1.0);}`,{sunUV:PP.U.sunUV,aspect:PP.U.aspect});
   PP.M.rblur=mk(`uniform sampler2D tex;uniform vec2 sunUV;void main(){vec2 st=(sunUV-vUv)/32.0*0.92,uv=vUv;vec3 c=vec3(0.0);float w=1.0;
     for(int i=0;i<32;i++){c+=texture2D(tex,uv).rgb*w;w*=0.955;uv+=st;}gl_FragColor=vec4(c/14.0,1.0);}`,{sunUV:PP.U.sunUV});
-  PP.M.comp=mk(`uniform sampler2D tex;uniform sampler2D bloom;uniform sampler2D rays;uniform float bloomK,raysK,sat,con,vig,drops,time,aspect;uniform vec3 raysC,tint;uniform vec2 res;
+  PP.M.comp=mk(`uniform sampler2D tex;uniform sampler2D bloom;uniform sampler2D rays;uniform sampler2D aoT;uniform float aoK;uniform float bloomK,raysK,sat,con,vig,drops,time,aspect;uniform vec3 raysC,tint;uniform vec2 res;
     float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 drop(vec2 uv,float sc,float sp){vec2 p=uv*vec2(aspect,1.0)*sc,id=floor(p),f=fract(p)-0.5;float h=hh(id),life=fract(time*sp+h);
       vec2 c=(vec2(hh(id+1.3),hh(id+2.1))-0.5)*0.5;c.y+=0.45-life*0.9*step(0.6,h);float r=0.1+0.16*hh(id+5.0);vec2 d=f-c;
@@ -460,19 +557,22 @@ function ppInit(){
     void main(){vec2 uv=vUv;
       if(drops>0.0){vec3 a=drop(vUv,9.0,0.07),b=drop(vUv+0.37,16.0,0.11);vec3 d=a.z>b.z?a:b;uv+=d.xy*d.z*drops*0.006;}
       vec3 c=texture2D(tex,uv).rgb;
+      if(aoK>0.0){float ao=texture2D(aoT,vUv).r,lu=dot(c,vec3(0.299,0.587,0.114));c*=mix(1.0,ao,aoK*(1.0-0.3*smoothstep(0.6,0.98,lu)));if(aoK>5.0)c=vec3(ao);}
       if(drops>0.0){vec3 a=drop(vUv,9.0,0.07);c*=1.0-0.05*drops*a.z*smoothstep(0.6,1.0,length(a.xy));}
       c+=texture2D(bloom,vUv).rgb*bloomK+texture2D(rays,vUv).rgb*raysC*raysK;
       float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,sat);c=(c-0.5)*con+0.5;c*=tint;
       vec2 q=vUv-0.5;c*=1.0-vig*dot(q,q)*1.6;c+=(hh(vUv*res+fract(time)*61.0)-0.5)*0.01;
       gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`,
-    {bloom:{value:null},rays:{value:null},bloomK:PP.U.bloomK,raysK:PP.U.raysK,raysC:PP.U.raysC,sat:PP.U.sat,con:PP.U.con,tint:PP.U.tint,vig:PP.U.vig,drops:PP.U.drops,time:PP.U.time,aspect:PP.U.aspect,res:PP.U.res});
+    {bloom:{value:null},rays:{value:null},aoT:PP.U.aoT,aoK:PP.U.aoK,bloomK:PP.U.bloomK,raysK:PP.U.raysK,raysC:PP.U.raysC,sat:PP.U.sat,con:PP.U.con,tint:PP.U.tint,vig:PP.U.vig,drops:PP.U.drops,time:PP.U.time,aspect:PP.U.aspect,res:PP.U.res});
   return true;
 }
 function ppSize(){
   const v=renderer.getDrawingBufferSize(PP.fw),w=Math.max(2,v.x|0),h=Math.max(2,v.y|0);if(w===PP.w&&h===PP.h&&PP.rt)return;
-  PP.w=w;PP.h=h;for(const t of [PP.rt,...PP.dn,...PP.up,PP.rs,PP.rb])if(t)t.dispose();
+  PP.w=w;PP.h=h;for(const t of [PP.rt,...PP.dn,...PP.up,PP.rs,PP.rb,PP.ao0,PP.ao1])if(t)t.dispose();if(PP.rt&&PP.rt.depthTexture)PP.rt.depthTexture.dispose();
   const o={minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false,depthBuffer:false};
   PP.rt=new THREE.WebGLMultisampleRenderTarget(w,h,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,generateMipmaps:false});PP.rt.samples=4;PP.rt.texture.encoding=THREE.sRGBEncoding;
+  PP.rt.depthTexture=new THREE.DepthTexture(w,h,THREE.UnsignedIntType);PP.rt.depthTexture.format=THREE.DepthFormat;
+  PP.ao0=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),o);PP.ao1=new THREE.WebGLRenderTarget(Math.max(1,w>>1),Math.max(1,h>>1),o);
   PP.dn=[];PP.up=[];for(let i=1;i<=5;i++){const ww=Math.max(1,w>>i),hh=Math.max(1,h>>i);PP.dn.push(new THREE.WebGLRenderTarget(ww,hh,o));if(i<5)PP.up.push(new THREE.WebGLRenderTarget(ww,hh,o));}
   PP.rs=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);PP.rb=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);
   PP.U.aspect.value=w/h;PP.U.res.value.set(w,h);
@@ -483,6 +583,7 @@ function ppMood(n,gold,cov,stm){const U=PP.U;
   U.bloomK.value=0.28+0.3*n+0.12*WX.rain+0.08*gold;U.thr.value=0.84-0.14*n-0.04*WX.rain;
   U.sat.value=1.05+0.1*gold*(1-cov)-0.2*cov-0.04*n;U.con.value=1.04-0.05*cov+0.03*n;U.vig.value=0.22+0.12*n+0.1*stm;
   U.tint.value.setRGB(1,1,1).lerp(_ppT.setRGB(1.06,1.0,0.9),gold*(1-cov)*(1-n)).lerp(_ppT.setRGB(0.96,0.99,1.04),cov*(1-n)).lerp(_ppT.setRGB(0.94,0.98,1.06),n);
+  PP.aoMood=0.95+0.05*cov-0.35*n;
   U.raysC.value.setRGB(1,0.92,0.78).lerp(_ppT.setRGB(1,0.62,0.32),gold);PP.rk=(0.25+0.75*gold)*(1-cov)*(1-n);}
 const _ppT=new THREE.Color();
 function ppRender(sc,cam){
@@ -492,6 +593,13 @@ function ppRender(sc,cam){
   if(!want||!PP.ok){renderer.render(sc,cam);return renderer.info.render.calls;}
   ppSize();renderer.setRenderTarget(PP.rt);renderer.render(sc,cam);const calls=renderer.info.render.calls;
   const U=PP.U,w=PP.w,h=PP.h;U.time.value=clock%100;
+  // (v42) the occlusion: at the pp's levels 1 and 2, not with ?ao=0
+  U.aoK.value=0;
+  if(!PP.aoOff&&PP.aoMood>0.01){U.pInv.value.copy(cam.projectionMatrixInverse);U.proj.value.copy(cam.projectionMatrix);U.cnf.value.set(cam.near,cam.far);
+    const dt_=PP.rt.depthTexture;PP.M.ao.uniforms.dep.value=dt_;PP.M.aoBlur.uniforms.dep.value=dt_;
+    ppPass(PP.M.ao,PP.rt,PP.ao0,[1/w,1/h]);
+    const B=PP.M.aoBlur;B.uniforms.dir.value.set(2/w,0);ppPass(B,PP.ao0,PP.ao1);B.uniforms.dir.value.set(0,2/h);ppPass(B,PP.ao1,PP.ao0);
+    U.aoT.value=PP.ao0.texture;U.aoK.value=LOOKQ.get('ao')==='dbg'?9:PP.aoMood;}
   ppPass(PP.M.bright,PP.rt,PP.dn[0],[1/w,1/h]);
   for(let i=1;i<5;i++)ppPass(PP.M.down,PP.dn[i-1],PP.dn[i],[0.5/PP.dn[i-1].width,0.5/PP.dn[i-1].height]);
   let src=PP.dn[4];for(let i=3;i>=0;i--){PP.M.up.uniforms.own.value=PP.dn[i].texture;ppPass(PP.M.up,src,PP.up[i],[0.5/src.width,0.5/src.height]);src=PP.up[i];}
@@ -4858,7 +4966,7 @@ function buildExtras(){
       for(let t=0;t<14&&!ok;t++){const x=CTRY.x1+520+i*430+(r()-0.5)*120,z=-1900+j*400+(r()-0.5)*120;
         if(!xClear(x,z,14,{stead:160}))continue;ok=true;const y=landY(x,z);
         tw.push({m:modM(x,y-0.05,z,0,1)});addPost(x,z,2.6);xSpot(x,z,60);
-        TURB.list.push({x:x-6.3,y:y-0.05+85.7,z,ph:r()*6.28,w:1.35+r()*0.25});bldAdd(x-6,x+6,z-6,z+6,y+90);}}
+        TURB.list.push({x:x-6.3,y:y-0.05+85.7,z,ph:r()*6.28,w:1.35+r()*0.25});bldAdd(x-6,x+6,z-6,z+6,y+90,0,true);}}
     if(tw.length){instancedM(TT,tw,true,9000);
       for(const p of TR.parts){const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),TURB.list.length);im.frustumCulled=false;im.castShadow=true;im.receiveShadow=true;scene.add(im);TURB.ims.push(im);}}}
   // (8) windbreaks: rows of trees on the headland along some farm roads (west or south of them: the power line
@@ -6259,7 +6367,10 @@ function updatePlanes(dt){if(AP_STATE.radar)AP_STATE.radar.rotation.y-=dt*1.3;if
 // rudder, B (or Space) brakes, V the cockpit; touch: the stick pitch and roll, + and - the throttle.
 let FLY=null;
 const BLDH=new Map();       // (obstacles' tops: the buildings' boxes, the airport's, the turbines; 32 m cells)
-function bldAdd(x0,x1,z0,z1,h){for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;
+function bldAdd(x0,x1,z0,z1,h,y0,noSh){
+  if(!noSh&&x1-x0>=3&&z1-z0>=3&&h<160){const k=x0.toFixed(1)+','+z0.toFixed(1)+','+x1.toFixed(1)+','+z1.toFixed(1);   // (v42: the far shadows' boxes, a little inside)
+    if(!FARSH.keys.has(k)){FARSH.keys.add(k);FARSH.boxes.push([x0+0.4,x1-0.4,z0+0.4,z1-0.4,y0===undefined?-4:y0,h-1.5]);}}
+  for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;
   let l=BLDH.get(k);if(!l)BLDH.set(k,l=[]);l.push({x0,x1,z0,z1,h});}}
 // the ground under the plane: the land, the sea, a roof it is over; wall: inside a box below its top
 function flyGround(x,z,y){let g=x<SHORE?SEA_Y:groundY(x,z,y+0.5)+(apPaved(x,z,0)?0.09:0),wall=false;const sea=x<SHORE;
@@ -9986,7 +10097,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{PP,ppRender,nightFrame,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
