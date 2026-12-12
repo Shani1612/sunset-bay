@@ -7505,7 +7505,7 @@ function buildSea(){
   instanced(mk,ml,false,900);
   // the breakwater: pieces of 24 m, three end to end, with gaps, 135 m out
   const bw=[];for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([SHORE-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
-  instanced(T('Breakwater'),bw,true,1200);
+  instanced(T('Breakwater'),bw,true,1200);for(const b of bw)BWL.push([b[0],b[2]]);for(const m of ml)BWL.push([m[0],m[2],1]);
   // the boats: each its own mesh, its course along the shore (wrapping round beyond the beach's ends)
   const boat=(n,x,speed,base,heel)=>{const t=T(n),g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
     scene.add(g);const dir=Math.random()<0.5?1:-1;SEAB.push({g,x,z:rr(BEACH_Z0-400,BEACH_Z1+400),dir,speed,base,heel,ph:rand(0,6.28),kind:n,x0:x});};
@@ -7514,6 +7514,7 @@ function buildSea(){
   for(let k=0;k<3;k++)boat('JetSki',SHORE-rr(85,125),rr(9,13),0.28,0);
   for(let k=0;k<4;k++)boat('Kayak',SHORE-rr(32,52),rr(0.8,1.3),0.16,0);
   boat('Ship',SHORE-2300,5,4.6,0);
+  buildJetSkis();
 }
 function animSea(dt){
   const t=clock;
@@ -7531,6 +7532,101 @@ function animSea(dt){
     _q.setFromEuler(_ge.set(0.12*Math.sin(t*1.3+ph),0,0.1*Math.sin(t*1.1+ph*1.7),'YXZ'));
     _m4.compose(_v3.set(x,SEA_Y+0.06+0.07*Math.sin(t*1.4+ph),z),_q,_one);BUOYS.im.setMatrixAt(k,_m4);}
     BUOYS.im.instanceMatrix.needsUpdate=true;}
+}
+// ---- (v56) the jet skis to ride: three at the water's edge by the beach in front of the start, F to get on.
+// W/S throttle and reverse, A/D steer (touch: the stick); it slides in the turns, lifts its nose speeding up, leans in,
+// throws up a wake of spray; the breakwater, the markers, the boats and the swimmers are in its way; F by the shore
+// (slow) to get off on the sand
+const BWL=[],JSK=[];let JSR=null,JSPR=null;
+function buildJetSkis(){
+  const t=beachT('JetSki');if(!t)return;
+  for(const dz of [-7,0,7]){const g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
+    const bodyG=new THREE.Group();bodyG.add(g);scene.add(bodyG);
+    JSK.push({bodyG,x:SHORE-3.6,z:-200+dz,a:-Math.PI/2+rr(-0.25,0.25),vx:0,vz:0,yr:0,thr:0,st:'park',ph:rand(0,6.28),pitch:0,roll:0,seat:{x:0,y:0.2,z:-0.05},bump:0});}
+  // the spray: one cloud of points (a drop: born at the stern or the bow's sides, thrown up and out, falling, fading)
+  const N=260,G=new THREE.BufferGeometry(),P=new Float32Array(N*3),A=new Float32Array(N),S=new Float32Array(N);
+  G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('al',new THREE.BufferAttribute(A,1));G.setAttribute('sz',new THREE.BufferAttribute(S,1));
+  const M=new THREE.ShaderMaterial({uniforms:{uH:{value:400}},transparent:true,depthWrite:false,
+    vertexShader:'attribute float al;attribute float sz;varying float vA;uniform float uH;void main(){vA=al;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=al>0.0?sz*projectionMatrix[1][1]*uH/max(0.5,-mv.z):0.0;}',
+    fragmentShader:'varying float vA;void main(){vec2 d=gl_PointCoord-0.5;float r=dot(d,d);if(r>0.25)discard;gl_FragColor=vec4(0.93,0.97,1.0,vA*(1.0-r*4.0));}'});
+  const pts=new THREE.Points(G,M);pts.frustumCulled=false;pts.renderOrder=3;scene.add(pts);
+  JSPR={pts,P,A,S,N,v:new Float32Array(N*3),life:new Float32Array(N),age:new Float32Array(N),k:0,acc:0,any:false};
+}
+function jsNear(){if(player.car||RIDE||FLY||JSR||player.down>0||player.x>SHORE+9)return null;let best=null,bd=7;
+  for(const J of JSK){if(J.st!=='park')continue;const d=Math.hypot(J.x-player.x,J.z-player.z);if(d<bd){bd=d;best=J;}}return best;}
+function enterJetSki(J){
+  JSR=J;J.st='ride';J.thr=0;player.spd=0;player.act=null;
+  const wi=WALKERS.indexOf(player);if(wi>=0)WALKERS.splice(wi,1);
+  if(player.model&&player.model.g)seatPerson(player.model,J);
+  camYaw=J.a;flash('על אופנוע הים – W לגז, A/D היגוי','#9fe3ff');}
+function canLeaveJetSki(){return !!JSR&&Math.hypot(JSR.vx,JSR.vz)<3.5&&JSR.x>SHORE-14;}
+function leaveJetSki(){const J=JSR;JSR=null;J.st='park';J.vx=J.vz=J.yr=0;J.thr=0;
+  const o={x:SHORE+2.2,z:J.z};collideCircle(o,0.35);player.x=o.x;player.z=o.z;player.y=groundY(o.x,o.z,1);player.a=Math.PI/2;player.vy=0;player.spd=0;
+  J.x=Math.min(J.x,SHORE-3.6);
+  if(player.model&&player.model.g){unseat(player.model);player.model.g.visible=true;}WALKERS.push(player);engine(0,false,0);}
+function jsSpray(x,y,z,vx,vy,vz,life,sz){const S=JSPR;if(!S)return;const k=S.k;S.k=(k+1)%S.N;
+  S.P[k*3]=x;S.P[k*3+1]=y;S.P[k*3+2]=z;S.v[k*3]=vx;S.v[k*3+1]=vy;S.v[k*3+2]=vz;S.life[k]=life;S.age[k]=0;S.S[k]=sz;S.A[k]=0.8;S.any=true;}
+function jsStep(dt){
+  const J=JSR;dt=Math.min(dt,0.05);
+  const up=keys.has('KeyW')||keys.has('ArrowUp')||touch.y<-0.3,dn=keys.has('KeyS')||keys.has('ArrowDown')||touch.y>0.3,
+    st=clamp((keys.has('KeyA')||keys.has('ArrowLeft')?1:0)-(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-touch.x,-1,1);
+  J.thr=up?Math.min(1,J.thr+dt*2.5):Math.max(0,J.thr-dt*4);
+  const fx=Math.sin(J.a),fz=Math.cos(J.a),vf=J.vx*fx+J.vz*fz,vl=J.vx*fz-J.vz*fx,v=Math.hypot(J.vx,J.vz);
+  // the jet's push along the heading (less going fast); back with S, slowly; the water's drag; the slide damped
+  let af=J.thr*15*Math.max(0.12,1-Math.max(0,vf)/26)-(dn?(vf>0.5?7:3.5):0)-vf*0.18-Math.sign(vf)*Math.min(Math.abs(vf),0.6);
+  if(dn&&vf<=0.5&&vf<-5)af=Math.max(af,0);
+  const nf=vf+af*dt,nl=vl*Math.exp(-dt*(J.thr>0.3?2.4:3.6));
+  J.vx=fx*nf+fz*nl;J.vz=fz*nf-fx*nl;
+  // steering: with the jet's push (a little at idle), sharper slow
+  const grip=0.55+J.thr*0.9,want=st*(1.9-Math.min(1,v/25)*0.8)*grip*Math.sign(nf+0.01)*Math.min(1,0.25+Math.abs(nf)/4);
+  J.yr+=(want-J.yr)*Math.min(1,dt*5);J.a+=J.yr*dt;
+  let nx=J.x+J.vx*dt,nz=J.z+J.vz*dt,hitV=0;
+  // the shore and the area's ends: pushed back (the end: turned round)
+  if(nx>SHORE-3){hitV=Math.max(hitV,J.vx);J.vx=-Math.abs(J.vx)*0.3;nx=SHORE-3;}
+  const zA=BEACH_Z0-600,zB=BEACH_Z1+600,xA=SHORE-1700;
+  if(nz<zA||nz>zB||nx<xA){J.edge=1.5;const ix=nx<xA?1:0,iz=nz<zA?1:nz>zB?-1:0;if(ix){J.vx=Math.abs(J.vx)*0.4;nx=xA;}if(iz){J.vz=iz*Math.abs(J.vz)*0.4;nz=iz>0?zA:zB;}}
+  // the breakwater's pieces (24 m along z, 4 m across), the markers, the boats, the swimmers
+  for(const b of BWL){const dx=nx-b[0],dz=nz-b[1];
+    if(b[2]){const d=Math.hypot(dx,dz);if(d<1.8){const ux=dx/d,uz=dz/d,vn=J.vx*ux+J.vz*uz;if(vn<0){hitV=Math.max(hitV,-vn);J.vx-=1.5*vn*ux;J.vz-=1.5*vn*uz;}nx=b[0]+ux*1.8;nz=b[1]+uz*1.8;}continue;}
+    if(Math.abs(dz)<12.5&&Math.abs(dx)<3){const vn=J.vx*Math.sign(dx);if(vn<0){hitV=Math.max(hitV,-vn);J.vx=-J.vx*0.35;}nx=b[0]+Math.sign(dx||1)*3;}}
+  for(const B of SEAB){if(B.kind==='Ship')continue;const p=B.g.position,R=B.kind==='Sailboat'?4.5:B.kind==='Motorboat'?3.8:B.kind==='Kayak'?2.2:1.8,dx=nx-p.x,dz=nz-p.z,d=Math.hypot(dx,dz);
+    if(d<R&&d>0.01){const ux=dx/d,uz=dz/d,bv=B.dir*B.speed,vn=J.vx*ux+(J.vz-bv)*uz;if(vn<0){hitV=Math.max(hitV,-vn);J.vx-=1.6*vn*ux;J.vz-=1.6*vn*uz;}nx=p.x+ux*R;nz=p.z+uz*R;}}
+  for(const q of peds){if(q.mode!=='swim'||Math.abs(q.x-nx)>2||Math.abs(q.z-nz)>2)continue;const dx=nx-q.x,dz=nz-q.z,d=Math.hypot(dx,dz)||1;
+    if(d<1.5){const ux=dx/d,uz=dz/d,vn=J.vx*ux+J.vz*uz;if(vn<0){hitV=Math.max(hitV,-vn);J.vx-=1.4*vn*ux;J.vz-=1.4*vn*uz;}nx=q.x+ux*1.5;nz=q.z+uz*1.5;}}
+  J.x=nx;J.z=nz;
+  if(hitV>3){crash(Math.min(1,hitV/12));J.bump=0.5;for(let i=0;i<14;i++)jsSpray(J.x+fx*1.4,SEA_Y+0.2,J.z+fz*1.4,rr(-3,3),rr(2,5),rr(-3,3),rr(0.6,1.1),rr(0.4,0.8));}
+  J.bump=Math.max(0,J.bump-dt);if(J.edge>0)J.edge-=dt;
+  // the nose lifts speeding up, skips on the chop going fast; leaning into the turn
+  const sp=Math.hypot(J.vx,J.vz);J.pitch+=((-0.05*J.thr*Math.min(1,sp/8)-0.012*Math.min(sp,22)/22*(1+Math.sin(clock*9+J.ph)))-J.pitch)*Math.min(1,dt*4);
+  J.roll+=((J.yr*Math.min(sp,18)*0.032)-J.roll)*Math.min(1,dt*5);
+  // the spray: a rooster tail from the stern, sheets from the sides of the bow
+  if(JSPR&&sp>1.5){const S=JSPR;S.acc+=dt*(20+sp*5);while(S.acc>1){S.acc-=1;
+    const bx=J.x-fx*1.6,bz=J.z-fz*1.6,up2=1.2+sp*0.2;jsSpray(bx+rr(-0.2,0.2),SEA_Y+0.15,bz+rr(-0.2,0.2),-fx*sp*0.25+rr(-0.8,0.8),up2*rr(0.6,1.1),-fz*sp*0.25+rr(-0.8,0.8),rr(0.5,1.0),rr(0.22,0.45));
+    if(Math.random()<0.6){const sd=Math.random()<0.5?1:-1;jsSpray(J.x+fx*0.6+fz*sd*0.55,SEA_Y+0.1,J.z+fz*0.6-fx*sd*0.55,fz*sd*(1.5+sp*0.12)+fx*sp*0.4,rr(0.8,1.8),-fx*sd*(1.5+sp*0.12)+fz*sp*0.4,rr(0.5,0.9),rr(0.25,0.5));}}}
+  engine(900+sp*150+J.thr*500,J.thr>0.05,0);
+  if(player.model&&player.model.hero){const m=player.model;animHero(m,dt,{seated:true,speed:0,ground:true,wheel:clamp(J.yr*0.6,-1,1)});jsStraddle(m,J);}
+  player.x=J.x;player.z=J.z;player.y=SEA_Y+0.5;player.a=J.a;
+}
+// (the car's seated pose, made a rider's: the knees bent down either side of the seat, the thighs apart)
+const _jq=new THREE.Quaternion(),_jq2=new THREE.Quaternion(),_jv=new THREE.Vector3();
+function jsBone(m,n){const B=m.jsB||(m.jsB={});return B[n]!==undefined?B[n]:(B[n]=m.g.getObjectByName(n)||null);}
+function jsTurn(b,ax,ay,az,a){if(!b||!b.parent)return;b.parent.updateWorldMatrix(true,false);b.parent.getWorldQuaternion(_jq2).invert();
+  _jv.set(ax,ay,az).applyQuaternion(_jq2);_jq.setFromAxisAngle(_jv,a);b.quaternion.premultiply(_jq);b.updateWorldMatrix(false,true);}
+function jsStraddle(m,J){const fx=Math.sin(J.a),fz=Math.cos(J.a),rx=fz,rz=-fx;
+  for(const sd of ['L','R']){const s=sd==='L'?1:-1;
+    jsTurn(jsBone(m,'thigh_'+sd),fx,0,fz,s*JSP.ab);jsTurn(jsBone(m,'thigh_'+sd),rx,0,rz,JSP.th);jsTurn(jsBone(m,'calf_'+sd),rx,0,rz,JSP.kn);}}
+const JSP={ab:0.15,th:-0.35,kn:-1.3};
+function animJetSkis(dt){
+  const t=clock;
+  for(const J of JSK){const y=SEA_Y+0.28+0.07*Math.sin(t*1.4+J.ph)+(J.st==='ride'?Math.min(0.12,Math.hypot(J.vx,J.vz)*0.008):0);
+    J.y=y;J.bodyG.position.set(J.x,y,J.z);
+    if(J.st!=='ride'){J.pitch=0.03*Math.sin(t*1.1+J.ph);J.roll=0.04*Math.sin(t*0.9+J.ph);}
+    J.bodyG.rotation.set(J.pitch,J.a,J.roll,'YXZ');}
+  const S=JSPR;if(!S||!S.any)return;S.pts.material.uniforms.uH.value=renderer.domElement.height*0.5;
+  let any=false;
+  for(let k=0;k<S.N;k++){if(S.A[k]<=0)continue;S.age[k]+=dt;const f=S.age[k]/S.life[k];if(f>=1||S.P[k*3+1]<SEA_Y-0.3){S.A[k]=0;continue;}any=true;
+    S.v[k*3+1]-=9.8*dt;S.P[k*3]+=S.v[k*3]*dt;S.P[k*3+1]+=S.v[k*3+1]*dt;S.P[k*3+2]+=S.v[k*3+2]*dt;S.A[k]=0.6*(1-f);S.S[k]*=1+dt*0.9;}
+  S.any=any;const G=S.pts.geometry;G.attributes.position.needsUpdate=G.attributes.al.needsUpdate=G.attributes.sz.needsUpdate=true;
 }
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
@@ -10097,7 +10193,7 @@ function updateFight(q,dt){
 // the player's health: a blow, a thing flying into him, a car; knocked down (at nothing, or by a car) he falls back,
 // lies a while and gets up (at nothing: the hospital's bill)
 function hurtPlayer(dmg,fx,fz,n){
-  if(player.car||FLY||player.down>0)return;
+  if(player.car||FLY||JSR||player.down>0)return;
   player.hp-=dmg;player.hitT=clock;player.guardT=clock+4;
   const dx=player.x-fx,dz=player.z-fz,d=Math.hypot(dx,dz)||1;player.push={x:dx/d*(n==='Cross'?1.3:0.9),z:dz/d*(n==='Cross'?1.3:0.9)};
   if(player.hp<=0){player.hp=0;knockPlayer(dx/d,dz/d,1.5,3);flash('נפלת!','#ff6b5e');for(const q of peds)endFight(q);return;}
@@ -10149,6 +10245,15 @@ function updateCamera(dt){
       camPos.set(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(camPitch)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
       const gy=groundY(camPos.x,camPos.z)+1.2;if(camPos.y<gy)camPos.y=gy;camera.position.copy(camPos);camera.lookAt(camTarget);}
     const sx=Math.round(p.x),sz=Math.round(p.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
+    sky.position.copy(camera.position);return;}
+  // on the jet ski: behind it, low over the water, turned its way
+  if(JSR){const J=JSR,sp=Math.hypot(J.vx,J.vz);camTarget.set(J.x,SEA_Y+1.5,J.z);
+    if(lookT<=0&&sp>1.2){const want=Math.atan2(J.vx,J.vz),fw=J.vx*Math.sin(J.a)+J.vz*Math.cos(J.a)>=0?J.a:want;camYaw=turnTo(camYaw,fw,dt*2.4);}lookT-=dt;
+    const dist=(camFar?12:7.2)+Math.min(sp,25)*0.06,pt=Math.max(camPitch,0.08),cp=Math.cos(pt);
+    camPos.set(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(pt)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
+    const gy=(camPos.x<SHORE?SEA_Y:groundY(camPos.x,camPos.z))+0.8;if(camPos.y<gy)camPos.y=gy;
+    camera.position.lerp(camPos,Math.min(1,dt*10));camera.lookAt(camTarget);
+    const sx=Math.round(J.x),sz=Math.round(J.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
   const c=player.car;
   if(c){camTarget.set(c.x,c.y+1.35,c.z);
@@ -10445,7 +10550,7 @@ function drawMap(){
   if(job&&job.mark){const dx=job.mark.x-px,dz=job.mark.z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
     k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));
     m.fillStyle='#ff9a2e';m.strokeStyle='#3a1d00';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,12,0,7);m.fill();m.stroke();}
-  const ha=(FLY?FLY.p.yaw:player.car?player.car.a:player.a);
+  const ha=(FLY?FLY.p.yaw:JSR?JSR.a:player.car?player.car.a:player.a);
   m.save();m.translate(W/2,H/2);m.rotate(camYaw-ha);m.fillStyle='#fff';m.strokeStyle='#000';m.lineWidth=3;
   m.beginPath();m.moveTo(0,-17);m.lineTo(12,13);m.lineTo(0,6);m.lineTo(-12,13);m.closePath();m.stroke();m.fill();m.restore();
 }
@@ -10453,7 +10558,7 @@ let hudT=0;
 function updateHUD(dt){
   hudT-=dt;if(hudT>0)return;hudT=0.1;
   drawMap();
-  const sp=$('speed');sp.hidden=!player.car&&!FLY;
+  const sp=$('speed');sp.hidden=!player.car&&!FLY&&!JSR;
   {const c=player.car,ie=$('ind');ie.hidden=!c||!!FLY;if(c){const b=(clock*1.5)%1<0.5,h=c.haz||c.bump>0;
     $('indL').classList.toggle('on',b&&(c.ind>0||h));$('indR').classList.toggle('on',b&&(c.ind<0||h));$('indH').classList.toggle('on',h&&b);}}
   const hb=$('hp');hb.hidden=!!player.car||player.hp>=99.5;if(!hb.hidden)hb.firstElementChild.style.width=player.hp.toFixed(1)+'%';
@@ -10463,6 +10568,8 @@ function updateHUD(dt){
   document.body.classList.toggle('flying',!!FLY);
   if(FLY){sp.querySelector('.n').textContent='גובה '+Math.max(0,Math.round(FLY.alt))+' מ׳  ·  מנוע '+Math.round(FLY.thr*100)+'%';
     sp.querySelector('.v').firstChild.nodeValue=Math.round(FLY.V.length()*3.6);sp.querySelector('.bar i').style.width=Math.round(FLY.thr*100)+'%';}
+  if(JSR){const v=Math.round(Math.hypot(JSR.vx,JSR.vz)*3.6);sp.querySelector('.n').textContent='אופנוע ים';
+    sp.querySelector('.v').firstChild.nodeValue=v;sp.querySelector('.bar i').style.width=Math.min(100,v/0.95)+'%';}
   {const t=$('touch');if(t&&!t.hidden){$('tTu').hidden=$('tTd').hidden=!FLY;}}
   const mins=Math.floor((SKY.h<0?gameHour():SKY.h)*60),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
   if($('clock').textContent!==txt)$('clock').textContent=txt;
@@ -10470,7 +10577,9 @@ function updateHUD(dt){
   if(RIDE)h=canLeaveTrain()?'<b>F</b> לרדת מהרכבת':'ברכבת…';
   else if(FLY)h=FLY.crashT>0?'':FLY.edge?'סוף האזור – המטוס פונה חזרה':FLY.stall?'⚠ הזדקרות! אף למטה (<b>↑</b>) ומנוע':canLeavePlane()?'<b>F</b> לצאת מהמטוס · <b>W</b> מנוע · <b>A</b>/<b>D</b> היגוי':
     '<b>W</b>/<b>S</b> מנוע · חצים: אף והטיה · <b>V</b> תא טייס';
+  else if(JSR)h=JSR.edge>0?'סוף האזור – חזור אל החוף':canLeaveJetSki()?'<b>F</b> לרדת לחוף · <b>W</b> גז':'<b>W</b> גז · <b>S</b> ברקס/אחורה · <b>A</b>/<b>D</b> היגוי';
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
+  else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
   else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
   else if(!player.car){const c=nearestCar();if(c)h='<b>F</b> '+(c.mode==='ai'||c.mode==='hw'?'לקחת את הרכב':'להיכנס לרכב');}
   else if(Math.abs(player.car.v)<4)h='<b>F</b> לצאת מהרכב';
@@ -10485,7 +10594,9 @@ let state='menu',paused=false;
 function useKey(){
   if(RIDE){if(canLeaveTrain())leaveTrain();return;}
   if(FLY){if(canLeavePlane())leavePlane();return;}
+  if(JSR){if(canLeaveJetSki())leaveJetSki();else flash('סע לאט אל החוף כדי לרדת','#9fe3ff');return;}
   if(player.car){exitCar();return;}
+  const JS=jsNear();if(JS){enterJetSki(JS);return;}
   const LP=planeNear();if(LP){enterPlane(LP);return;}
   const T=trainBoardable();if(T){boardTrain(T);return;}
   const c=nearestCar();if(c)enterCar(c);}
@@ -10968,7 +11079,7 @@ function clearWanted(){WANTED.heat=0;WANTED.stars=0;WANTED.lostT=0;WANTED.bustT=
 // ---- each frame
 function updatePolice(dt){
   if(!CARS.police)return;
-  COPU.t.value=clock;if(FLY&&FLY.air)return;          // (in the air: out of their reach; the chase goes on after landing)
+  COPU.t.value=clock;if(FLY&&FLY.air||JSR)return;          // (in the air: out of their reach; the chase goes on after landing)
   trailStep();
   const W=WANTED,stars=W.stars;
   // (the patrols back from a chase: into the traffic again when far and unseen)
@@ -11213,7 +11324,7 @@ function update(dt){
     if(c.mode==='ai')updateAI(c,dt);else if(c.mode==='hw')updateHW(c,dt);else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   updateTrucks(dt);
-  if(FLY)flyStep(dt);else if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);updatePlanes(dt);
+  if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);updatePlanes(dt);
   for(let i=peds.length-1;i>=0;i--)updatePed(peds[i],dt);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
@@ -11231,7 +11342,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -11268,7 +11379,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{BLG,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{JSK,JSP,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
