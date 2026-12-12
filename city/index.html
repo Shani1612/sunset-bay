@@ -1408,7 +1408,7 @@ const XR=(()=>{const out=[],W=SLIP_LANE;
     const cv=rs(bz(A,{x:A.x+u1.x*k1,z:A.z+u1.z*k1},{x:B.x-u2.x*k2,z:B.z-u2.z*k2},B,160),2),n=cv.length-1,yA=e1.y(e1.s),yB=e2.y(e2.s);
     const C=cv.map((p,i)=>({x:p.x,z:p.z,y:lerp(yA,yB,sstep(0,1,i/n)),hw:W/2,tap:false}));
     // (beside either road, its height there: the curve's own only once well clear of them)
-    {const ry_=(e,q)=>{const L=sv(e.al,q.x,q.z);return L&&Math.abs(L.v)-Math.abs(e.vb)<5?e.y(L.s):null;};
+    {const ry_=(e,q)=>{const L=sv(e.al,q.x,q.z);return L&&Math.abs(L.v)-Math.abs(e.vb)<half(e)-e.vb+W/2+SLIP_SH+1.2?e.y(L.s):null;};   // (on the road's height till its paving is clear of the road's)
       let i0=0;while(i0<n&&ry_(e1,C[i0])!==null)i0++;let i1=n;while(i1>i0&&ry_(e2,C[i1])!==null)i1--;
       const arc=[0];for(let i=1;i<=n;i++)arc.push(arc[i-1]+Math.hypot(C[i].x-C[i-1].x,C[i].z-C[i-1].z));
       const Y0=i0>0?ry_(e1,C[i0-1]):yA,Y1=i1<n?ry_(e2,C[i1+1]):yB;
@@ -1423,7 +1423,8 @@ const XR=(()=>{const out=[],W=SLIP_LANE;
         const part=Math.abs(L.v)-SLIP_SH-pe(e);
         if(part<0)e.gore.push({s:L.s,x,z,y:q.y,gap:Math.abs(L.v)-Math.abs(e.vb)});
         for(const [key,g] of [['nose',1.6],['sign',5.5]])if(!e.marks[key]&&part>=g)e.marks[key]={s:L.s,v:e.sd*(pe(e)+part/2)};if(e.marks.sign)break;}
-      const ss=e===e1?[e1.s-e1.dT*e1.ta,e1.s]:[e2.s,e2.s+e2.dT*(e2.ta+e2.pa)];e.b0=Math.min(...ss);e.b1=Math.max(...ss);}
+      const ss=e===e1?[e1.s-e1.dT*e1.ta,e1.s]:[e2.s,e2.s+e2.dT*(e2.ta+e2.pa)];e.b0=Math.min(...ss);e.b1=Math.max(...ss);
+      if(e.marks.nose){e.n0=Math.min(e.b0,e.marks.nose.s);e.n1=Math.max(e.b1,e.marks.nose.s);}else{e.n0=e.b0;e.n1=e.b1;}}
     P.name=name;P.k=k;P.pt=pt;P.at=at;P.sv=sv;P.pe=pe;
     for(const q of P){const kk=Math.floor(q.x/10)+'|'+Math.floor(q.z/10);if(!SLIP_G.has(kk))SLIP_G.set(kk,[]);SLIP_G.get(kk).push([q.x,q.z,Math.max(1.3,q.hw+SLIP_SH),q.y]);}
     out.push(P);};
@@ -1435,6 +1436,7 @@ const XR=(()=>{const out=[],W=SLIP_LANE;
   return out;})();
 // (the ends on one road and side, as [s0, s1] ranges: their tapers and lanes)
 const xrRanges=(al,sd)=>XR.flatMap(P=>P.ends.filter(e=>e.al===al&&e.sd===sd&&!e.lay).map(e=>[e.b0,e.b1]));
+const xrRangesN=(al,sd)=>XR.flatMap(P=>P.ends.filter(e=>e.al===al&&e.sd===sd&&!e.lay).map(e=>[e.n0,e.n1]));   // (to the nose)
 // ---- the country town (v46): a small farm town at a crossroads of the farm roads, x = GX + 400 and z = GZ + 4800 (in
 // open fields, 430 m and more from the farmsteads). Its ground is level (ax, az: its half-sizes, eased 40 m beyond);
 // the main street (the east-west road) paved 13 m wide with walks, the cross street 10 m; shops along the main street,
@@ -1560,8 +1562,12 @@ function terrRaw(x,z){
   {const k=rsHill(x,z);if(k>0)h=lerp(h,RSL.T,k);}
   // (v54: the slips' ramps, at their height, eased into the land over 14 m; before the lay-by's, which wins on it)
   {const big=Math.abs(x-XR_C.x)<XR_C.r&&Math.abs(z-XR_C.z)<XR_C.r,q=slipNear(x,z,big?32:14);if(q){const ew=big?clamp(Math.abs(h-q.y)*2.2,14,32):14;h=lerp(h,q.y-0.03,1-sstep(0,ew,Math.max(0,q.e)));}}
+  // (v55: never over the highways' paving by the ramps' fill: at most 1 in 2 up from their edges)
+  if(L&&Math.abs(L.v)<HW_HALF+14&&!(L.s>HWBR.s0+1&&L.s<HWBR.s1-1))h=Math.min(h,hwRoadY(L.s,clamp(L.v,-HW_HALF,HW_HALF))-0.16+Math.max(0,Math.abs(L.v)-HW_HALF-0.5)*0.5);
+  {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+14&&!h6Span(L6.s))h=Math.min(h,alRoadY(H6,L6.s,clamp(L6.v,-H6_HALF,H6_HALF))-0.16+Math.max(0,Math.abs(L6.v)-H6_HALF-0.5)*0.5);}
   if(L&&L.s>RSL.b0-12&&L.s<RSL.b1+12&&L.v<-HW_HALF&&L.v>-60){const e=Math.max(0,-L.v-HW_HALF-bayW(L.s));
     h=lerp(h,hwRoadY(L.s,-HW_HALF)-0.03,1-sstep(0,14,e));}
+  {const q=slipNear(x,z,8);if(q&&q.e<8)h=Math.min(h,q.y-0.14+Math.max(0,q.e-0.6)*0.5);}   // (0.14: the nearest sample may sit 2 m up the slope)                 // (v55: never over a ramp's paving)
   // (the farm roads last (v50): the road at its own profile, its ditches, blended into the land as it is by now. Set
   // first, the yards', the town's, the airport's and the railway's levelling pulled the ground up over the gravel)
   {const F=farmRoad(x,z);if(F){const d=F.d,dd=0.3*farmDitch(F,x,z),rd=d<3.6?F.r+0.05*(1-d/3.6):d<5.5?F.r-dd*sstep(3.6,5.5,d):F.r-dd;
@@ -5816,7 +5822,7 @@ function pzThings(P,I,TRK,S,Bk){
     for(const lx of [-1.6,1.6]){const q=new THREE.Vector3(lx,0,0).applyMatrix4(Ms),m=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,5.1,10),sm);
       m.position.set(q.x,y+2.55,q.z);m.castShadow=true;scene.add(m);addPost(q.x,q.z,0.1);}};
   for(const a of [-1000,-800,-600,-450]){const sv=plazaSV(P,a,4);
-    if(sv.s<HW_S0+120||sv.s>HW_S1-120||(sv.s>HWBR.s0-40&&sv.s<HWBR.s1+40)||Math.abs(sv.s-CZ)<720||SLIPS.some(S=>S.sd===P.sd&&sv.s>S.b0-60&&sv.s<S.b1+60))continue;sign(a,4.5,8);break;}
+    if(sv.s<HW_S0+120||sv.s>HW_S1-120||(sv.s>HWBR.s0-40&&sv.s<HWBR.s1+40)||Math.abs(sv.s-CZ)<720||SLIPS.some(S=>S.sd===P.sd&&sv.s>S.b0-60&&sv.s<S.b1+60)||XR.some(R=>R.ends.some(e=>!e.al&&e.sd===P.sd&&sv.s>Math.min(e.n0,e.b0)-60&&sv.s<e.n1+60)))continue;sign(a,4.5,8);break;}
   sign(-140,7,9);
   pzPaths(P);
 }
@@ -5923,7 +5929,7 @@ function buildH6(I,S,Bk){
       const b=new THREE.Mesh(og,bm);b.position.set(q.x+q.fx*0.03,gy+2.25,q.z+q.fz*0.03);b.rotation.y=a+Math.PI;scene.add(b);addPost(q.x,q.z,0.1);}}
   // ---- the median barrier (a gap at each crossing); the guard rails where the ground falls away, in the curve, on the
   // bridges' approaches; lights on the median near the bridges (not on them)
-  const edgeKind=(s,sd)=>{if(nearX(s,22)||h6Span(s)||inIC(s,20)||(A===H6&&xrRanges(H6,sd).some(([a,b])=>s>a-4&&s<b+4)))return null;if(spans.some(([a,b])=>s>a-170&&s<b+170))return 'GuardRail';
+  const edgeKind=(s,sd)=>{if(nearX(s,22)||h6Span(s)||inIC(s,20)||(A===H6&&xrRangesN(H6,sd).some(([a,b])=>s>a-4&&s<b+4)))return null;if(spans.some(([a,b])=>s>a-170&&s<b+170))return 'GuardRail';
     const P=alPt(A,s,sd*(H6_HALF+4)),drop=alRoadY(A,s,sd*H6_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(alAt(A,s).bk)>0.008)?'GuardRail':null;};
   const inC=(x,z)=>x>CTRY.x0&&x<CTRY.x1&&z>CTRY.z0&&z<CTRY.z1;
   for(let s=s0;s<s1;s+=4){if(nearX(s,8)||icA.some(C=>Math.abs(s-C.sI)<3))continue;I.Barrier.push({m:along(s,0,0)});
@@ -6269,7 +6275,7 @@ function buildRoadside(){
     for(let s=W.s1;s>=W.s0;s-=10)cone(s,12.0);
     for(let s=W.s0;s>=W.s0-40;s-=8)cone(s,lerp(16.6,12.0,(s-W.s0+40)/40));
     for(let s=1820;s<1990;s+=2.05){add('WorkBarrier',at(s,12.45,0.01));}
-    {const a=hwPt(1820,12.45),b=hwPt(1990,12.45);addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1,1.0);}
+    for(let t=1820;t<1990;t+=8){const a=hwPt(t,12.45),b=hwPt(Math.min(1990,t+8),12.45);addLine(a.x,a.z,b.x,b.z,0.32,a.y,-1,1.0);}   // (in pieces: along the curve)
     {const P=hwPt(W.s1+45,14.2),M=modM(P.x,P.y,P.z,P.tz,-P.tx);add('ArrowBoard',M);addPost(P.x,P.z,1.2);
       const C=document.createElement('canvas');C.width=256;C.height=128;const x=C.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,256,128);
       x.fillStyle='#ffb21a';for(let i=0;i<3;i++){const ox=50+i*62;x.beginPath();x.moveTo(ox,64);x.lineTo(ox+34,24);x.lineTo(ox+50,24);x.lineTo(ox+16,64);x.lineTo(ox+50,104);x.lineTo(ox+34,104);x.closePath();x.fill();}
@@ -7256,7 +7262,7 @@ function buildHighway(){
   for(let s=HW_S0+2;s<HW_S1;s+=4){if(Math.abs(s-CZ)<3||icA.some(I=>Math.abs(s-I.sI)<3)||[...gantryZ,...LED_GZ].some(g=>Math.abs(s-g)<2.6))continue;I.Barrier.push({m:along(s,0,0)});}
   // the outer edges: a noise wall on the city's side near it, elsewhere a guard rail where the ground falls away or
   // the road bends, plain verge on the straight at grade; the big bridge's own parapets
-  const edgeKind=(s,sd)=>{if(Math.abs(s-CZ)<650||onBr(s)||inIC(s,20)||(sd<0&&s>RSL.b0-4&&s<RSL.b1+4)||SLIPS.some(S=>S.sd===sd&&s>S.b0-4&&s<S.b1+4)||xrRanges(null,sd).some(([a,b])=>s>a-4&&s<b+4)||PLAZAS.some(P=>P.sd===sd&&Math.abs(s-P.sp)<335))return null;if(sd<0&&Math.abs(s-CZ)<1150)return 'NoiseWall';
+  const edgeKind=(s,sd)=>{if(Math.abs(s-CZ)<650||onBr(s)||inIC(s,20)||(sd<0&&s>RSL.b0-4&&s<RSL.b1+4)||SLIPS.some(S=>S.sd===sd&&s>S.b0-4&&s<S.b1+4)||xrRangesN(null,sd).some(([a,b])=>s>a-4&&s<b+4)||PLAZAS.some(P=>P.sd===sd&&Math.abs(s-P.sp)<335))return null;if(sd<0&&Math.abs(s-CZ)<1150)return 'NoiseWall';
     const P=hwPt(s,sd*(HW_HALF+4)),drop=hwRoadY(s,sd*HW_HALF)-terrH(P.x,P.z);return (drop>1.0||Math.abs(hwAt(s).bk)>0.01)?'GuardRail':null;};
   for(let s=HW_S0+2;s<HW_S1;s+=4)for(const sd of [-1,1]){const k=edgeKind(s,sd);if(!k)continue;
     const v=sd*(k==='NoiseWall'?HW_HALF+0.6:HW_HALF+0.45);I[k].push({m:along(s,v,-0.03,sd<0)});}
