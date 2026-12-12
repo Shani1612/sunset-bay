@@ -31,6 +31,8 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 body.flying:not(.touch) #hint{bottom:132px}
 #hint:empty{display:none}
 #speed{position:absolute;left:20px;bottom:18px;text-align:left}
+#ind{position:absolute;left:20px;bottom:128px;direction:ltr;font:900 30px/1 var(--font);letter-spacing:14px;color:#3ce05a;text-shadow:0 0 8px #3ce05a99}
+#ind i{font-style:normal;opacity:0.12}#ind i.on{opacity:1}
 #hp{position:absolute;left:20px;bottom:22px;width:230px;height:14px;border-radius:7px;background:#0007;border:2px solid #fffc;overflow:hidden;box-shadow:0 2px 6px #0006}
 #hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#d8322b,#ff8155);transition:width .15s}
 #hp[hidden],#fps[hidden]{display:none}
@@ -95,13 +97,14 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
   <div id="hint" class="panel"></div>
   <div id="hp" hidden><i></i></div>
   <div id="fps"></div>
+  <div id="ind" hidden><i id="indL">◀</i><i id="indH">▲</i><i id="indR">▶</i></div>
   <div id="speed" class="out" hidden><div class="n"></div><div class="v">0<small>קמ"ש</small></div><div class="bar"><i></i></div></div>
   <div id="mapwrap"><canvas id="map" width="500" height="400"></canvas></div>
   <div id="help" class="panel">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> הליכה ונהיגה · <kbd>Shift</kbd> ריצה<br>
     <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב או מרכבת<br>
     <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
-    <kbd>H</kbd> צופר · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
+    <kbd>H</kbd> צופר · <kbd>Z</kbd> <kbd>X</kbd> איתות שמאלה וימינה · <kbd>B</kbd> מהבהבים · <kbd>L</kbd> הבהוב אורות · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     במטוס: <kbd>W</kbd><kbd>S</kbd> מנוע · <kbd>↓</kbd><kbd>↑</kbd> אף · <kbd>←</kbd><kbd>→</kbd> הטיה · <kbd>A</kbd><kbd>D</kbd> הגה · <kbd>B</kbd> בלמים · <kbd>V</kbd> תא טייס<br>
     <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
   </div>
@@ -114,6 +117,9 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
   <div class="tb" id="tR" style="right:30px;bottom:220px">ריצה</div>
   <div class="tb" id="tH" style="right:110px;bottom:180px">📢</div>
   <div class="tb" id="tP" style="right:190px;bottom:240px">👊</div>
+  <div class="tb" id="tIL" style="right:350px;bottom:160px">◀</div>
+  <div class="tb" id="tHz" style="right:270px;bottom:160px">⚠</div>
+  <div class="tb" id="tIR" style="right:190px;bottom:160px">▶</div>
   <div class="tb" id="tTu" style="right:30px;bottom:140px" hidden>+</div>
   <div class="tb" id="tTd" style="right:110px;bottom:100px" hidden>−</div>
 </div>
@@ -8360,6 +8366,7 @@ const DRIVE_TURN=40;               // degrees the steering wheel turns at full l
 function carVisuals(c,dt){
   const D=c.door;D.hold-=dt;
   if(c.indHold>0)c.indHold-=dt;
+  if(c.alarm>0)c.alarm-=dt;if(c.hazT>0){c.hazT-=dt;if(c.hazT<=0)c.haz=false;}if(c.flash>0)c.flash-=dt;
   if(!c.vis){const want=D.hold>0?D.open:0;D.a=want>D.a?Math.min(want,D.a+dt*D.open/0.35):Math.max(want,D.a-dt*D.open/0.35);return;}
   suspension(c,dt);
   c.g.position.set(c.x,c.y,c.z);c.g.rotation.y=c.a;
@@ -8371,10 +8378,13 @@ function carVisuals(c,dt){
   if(D.a!==want){D.a=want>D.a?Math.min(want,D.a+dt*D.open/0.35):Math.max(want,D.a-dt*D.open/0.35);}
   D.g.rotation.y=-D.a;
   // lamps: running lights always, brake, reverse, the indicators blinking at 1.5 Hz
+  // (v54) the alarm (both indicators and the running lights flashing at 2 Hz), the hazard lights, a headlight flash
   const blink=(clock*1.5)%1<0.5?1:0,occupied=c.mode==='ai'||c.mode==='hw'||c.mode==='player';
-  if(occupied&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
-  setLamps(c,{drl:occupied?0.85+0.15*NIGHT.n:0,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):0,brake:occupied&&c.braking?1:0,indL:c.ind>0?blink:0,indR:c.ind<0?blink:0,
-    reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
+  const al=c.alarm>0?((clock*2)%1<0.5?1:0):0,haz=c.haz||c.bump>0,hb=haz?blink:0;
+  if((occupied||c.flash>0)&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
+  setLamps(c,{drl:c.flash>0?1:occupied?0.85+0.15*NIGHT.n:al,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):al*0.6,brake:occupied&&c.braking?1:0,
+    indL:Math.max(c.ind>0?blink:0,hb,al),indR:Math.max(c.ind<0?blink:0,hb,al),reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
+  if(c===player.car){const on=!!((c.ind||haz)&&blink);if(on!==!!c.tick){c.tick=on;if(AC)tone(on?1900:1500,0.025,'square',0.02);}}
 }
 
 // =====================================================================================================
@@ -9182,9 +9192,10 @@ function collideCar(c){
     if(o.mode==='truck'){if(vn<-2)o.truck.bump=1.2;}                     // (a truck: it brakes; it is not knocked about)
     else if(o.mode==='ai'||o.mode==='hw'){
       if(vn>-7){o.bump=1.6;if(vn<-2)horn(o);}                         // a nudge: the traffic car stops a moment
-      else freeCar(o,Math.sin(o.a)*o.v,Math.cos(o.a)*o.v);              // a real hit: it becomes a body of its own
+      else{freeCar(o,Math.sin(o.a)*o.v,Math.cos(o.a)*o.v);o.haz=true;o.hazT=40;}   // a real hit: a body of its own, its hazards on
     }
     if(o.mode==='parked'){o.mode='free';o.park=true;o.yr=0;releaseSpot(o);}
+    if(o.park&&!o.police&&vn<-0.6&&!(o.alarm>0))o.alarm=15;                 // (v54) a parked car hit: its alarm goes off
     impact=Math.max(impact,resolve(c,o,hit));A.x=c.x;A.z=c.z;
   }
   return impact;
@@ -9524,7 +9535,7 @@ function enterCar(c){
     releaseSpot(c);c.vx=Math.sin(c.a)*c.v;c.vz=Math.cos(c.a)*c.v;c.ai=null;
   }
   attachVis(c);releaseSpot(c);c.byPlayer=true;
-  c.mode='player';player.car=c;seatPerson(player.model,c);c.door.hold=0.45;c.ind=0;   // the door opens, and shuts behind them
+  c.mode='player';player.car=c;seatPerson(player.model,c);c.door.hold=0.45;c.ind=0;c.alarm=0;c.haz=false;c.hazT=0;c.indYaw=0;   // the door opens, and shuts behind them
   c.park=false;c.gear=1;c.yr=c.yr||0;
   const wi=WALKERS.indexOf(player);if(wi>=0)WALKERS.splice(wi,1);
   if(job)jobEvent('enter',c);
@@ -9871,6 +9882,21 @@ function tone(hz,dur,type,vol){if(!AC)return;const o=AC.createOscillator(),g=AC.
   g.gain.setTargetAtTime(0,AC.currentTime+dur*0.7,dur*0.2);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
 let hornT=0;
 function horn(c){if(!AC||hornT>0)return;const d=c?Math.hypot(c.x-player.x,c.z-player.z):0;if(d>45)return;hornT=0.6;const v=0.05*(1-d/50);tone(405,0.35,'square',v);tone(510,0.35,'square',v*0.8);}
+// (v54) the player's indicators (1 left, -1 right; again: off), cancelled after a turn; the hazard lights
+function indicate(d){const c=player.car;c.ind=c.ind===d?0:d;c.indYaw=0;c.indA=c.a;}
+function hazards(){const c=player.car;c.haz=!c.haz;c.hazT=0;}
+function indCancel(c){if(!c.ind)return;c.indYaw=Math.max(c.indYaw||0,Math.abs(wrapA(c.a-(c.indA===undefined?c.a:c.indA))));
+  if(c.indYaw>0.5&&Math.abs(c.steer)<0.06)c.ind=0;}
+// a car alarm: a siren rising and falling, from the nearest car whose alarm is going (within 45 m)
+let alarmS=null;
+function alarmTick(){
+  if(!AC)return;let best=null,bd=45;
+  for(const c of ALLCARS)if(c.alarm>0){const d=Math.hypot(c.x-player.x,c.z-player.z);if(d<bd){bd=d;best=c;}}
+  if(!alarmS&&best){const o=AC.createOscillator(),l=AC.createOscillator(),lg=AC.createGain(),g=AC.createGain();o.type='sawtooth';o.frequency.value=820;
+    l.type='triangle';l.frequency.value=1.6;lg.gain.value=300;l.connect(lg);lg.connect(o.frequency);const f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2400;
+    g.gain.value=0;o.connect(f);f.connect(g);g.connect(AC.destination);o.start();l.start();alarmS={g};}
+  if(alarmS)alarmS.g.gain.setTargetAtTime(best?0.045*(1-bd/50):0,AC.currentTime,0.08);
+}
 function coin(){tone(880,0.12,'triangle',0.05);setTimeout(()=>tone(1320,0.16,'triangle',0.05),90);}
 function thud(){tone(90,0.2,'sine',0.12);}
 function smack(v){if(!AC)return;const n=AC.createBufferSource(),b=AC.createBuffer(1,AC.sampleRate*0.09,AC.sampleRate),d=b.getChannelData(0);
@@ -9937,6 +9963,8 @@ function updateHUD(dt){
   hudT-=dt;if(hudT>0)return;hudT=0.1;
   drawMap();
   const sp=$('speed');sp.hidden=!player.car&&!FLY;
+  {const c=player.car,ie=$('ind');ie.hidden=!c||!!FLY;if(c){const b=(clock*1.5)%1<0.5,h=c.haz||c.bump>0;
+    $('indL').classList.toggle('on',b&&(c.ind>0||h));$('indR').classList.toggle('on',b&&(c.ind<0||h));$('indH').classList.toggle('on',h&&b);}}
   const hb=$('hp');hb.hidden=!!player.car||player.hp>=99.5;if(!hb.hidden)hb.firstElementChild.style.width=player.hp.toFixed(1)+'%';
   if(player.car){const v=Math.round(Math.abs(player.car.v)*3.6),gr=player.car.gear;
     sp.querySelector('.n').textContent=CAR_NAME[player.car.kind]+'  ·  '+(gr===-1?'R':gr===0?'N':'D'+gr);
@@ -9978,6 +10006,9 @@ addEventListener('keydown',e=>{
   if(e.repeat)return;
   keys.add(e.code);
   if(e.code==='KeyF'||e.code==='KeyE')useKey();
+  if(player.car&&!FLY){
+    if(e.code==='KeyZ')indicate(1);if(e.code==='KeyX')indicate(-1);if(e.code==='KeyB')hazards();
+    if(e.code==='KeyL'){player.car.flash=0.4;}}
   if(e.code==='KeyH'&&player.car){hornT=0;horn(player.car);for(const q of peds)if(Math.hypot(q.x-player.x,q.z-player.z)<12)flee(q,player.x,player.z,3);}
   if(e.code==='KeyC')camFar=!camFar;
   if(e.code==='KeyV'&&FLY)FLY.cock=!FLY.cock;
@@ -10018,6 +10049,7 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
   btn('tJ',()=>keys.add('Space'),()=>keys.delete('Space'));
   btn('tR',()=>{touch.run=!touch.run;$('tR').classList.toggle('on',touch.run);});
   btn('tH',()=>{if(player.car){hornT=0;horn(player.car);}});
+  btn('tIL',()=>{if(player.car)indicate(1);});btn('tIR',()=>{if(player.car)indicate(-1);});btn('tHz',()=>{if(player.car)hazards();});
   btn('tP',()=>startMove());
   btn('tTu',()=>{touch.thU=true;},()=>{touch.thU=false;});btn('tTd',()=>{touch.thD=true;},()=>{touch.thD=false;});
 })();
@@ -10672,7 +10704,7 @@ function updateTrains(dt){
   if(RIDE)updateRide();
 }
 function update(dt){
-  clock+=dt;hornT-=dt;
+  clock+=dt;hornT-=dt;alarmTick();if(player.car)indCancel(player.car);
   buildGrids();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   for(const c of ALLCARS){
