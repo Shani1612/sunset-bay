@@ -679,28 +679,28 @@
  },
  "suv": {
   "dimensions": {
-   "length": 4.2432,
+   "length": 4.3202,
    "width": 1.859,
    "height": 1.6583,
-   "front_overhang": 0.7231,
-   "rear_overhang": 0.7401,
+   "front_overhang": 0.7281,
+   "rear_overhang": 0.8121,
    "wheelbase": 2.78,
    "track": 1.6,
    "clearance": 0.22
   },
   "tyre_clearance_min": 0.0167,
   "tyre_clearance_where": {
-   "axle": 1.395,
+   "axle": 1.43,
    "side": 1,
    "steer": -0.58,
    "bump": 0.051,
    "point": [
-    1.27,
+    1.305,
     0.778,
     0.756
    ],
    "body": [
-    1.264,
+    1.299,
     0.778,
     0.772
    ]
@@ -708,15 +708,15 @@
   "tyre_outer_vs_body": -0.009,
   "mesh": {
    "suv_body": {
-    "faces": 7112,
+    "faces": 9402,
     "degenerate": 0
    },
    "suv_details": {
-    "faces": 10568,
+    "faces": 10690,
     "degenerate": 0
    },
    "suv_cabin": {
-    "faces": 7893,
+    "faces": 8287,
     "degenerate": 0
    },
    "suv_door": {
@@ -733,12 +733,12 @@
    {
     "gap": 0.0039,
     "at": [
-     0.751,
+     0.786,
      0.823,
      1.25
     ],
     "body": [
-     0.7526,
+     0.7876,
      0.8212,
      1.2524
     ]
@@ -746,12 +746,12 @@
    {
     "gap": 0.004,
     "at": [
-     0.572,
+     0.607,
      0.807,
      1.346
     ],
     "body": [
-     0.5741,
+     0.6091,
      0.805,
      1.3488
     ]
@@ -759,12 +759,12 @@
    {
     "gap": 0.004,
     "at": [
-     0.463,
+     0.498,
      0.795,
      1.396
     ],
     "body": [
-     0.4642,
+     0.4992,
      0.7927,
      1.3992
     ]
@@ -772,12 +772,12 @@
    {
     "gap": 0.0041,
     "at": [
-     -0.293,
+     -0.258,
      0.702,
      1.606
     ],
     "body": [
-     -0.2928,
+     -0.2578,
      0.6979,
      1.6079
     ]
@@ -785,12 +785,12 @@
    {
     "gap": 0.0041,
     "at": [
-     0.949,
+     0.984,
      0.919,
      0.829
     ],
     "body": [
-     0.9532,
+     0.9882,
      0.9191,
      0.8294
     ]
@@ -798,12 +798,12 @@
    {
     "gap": 0.0041,
     "at": [
-     -0.08,
+     -0.045,
      0.705,
      1.598
     ],
     "body": [
-     -0.0801,
+     -0.0451,
      0.7013,
      1.5997
     ]
@@ -886,44 +886,44 @@
     "right": 72
    },
    "Tail": {
-    "faces": 484,
+    "faces": 564,
     "front": 0,
-    "rear": 484,
-    "left": 242,
-    "right": 242
+    "rear": 564,
+    "left": 282,
+    "right": 282
    },
    "Brake": {
-    "faces": 372,
+    "faces": 336,
     "front": 0,
-    "rear": 372,
-    "left": 186,
-    "right": 186
+    "rear": 336,
+    "left": 168,
+    "right": 168
    },
    "IndL": {
-    "faces": 204,
+    "faces": 186,
     "front": 152,
-    "rear": 52,
-    "left": 204,
+    "rear": 34,
+    "left": 186,
     "right": 0
    },
    "IndR": {
-    "faces": 204,
+    "faces": 186,
     "front": 152,
-    "rear": 52,
+    "rear": 34,
     "left": 0,
-    "right": 204
+    "right": 186
    },
    "Reverse": {
-    "faces": 192,
+    "faces": 64,
     "front": 0,
-    "rear": 192,
-    "left": 96,
-    "right": 96
+    "rear": 64,
+    "left": 32,
+    "right": 32
    }
   },
   "volume": {
-   "near": 7.676,
-   "far": 7.667
+   "near": 7.841,
+   "far": 7.837
   },
   "cabin_outside_body": {
    "near": 0,
@@ -940,7 +940,7 @@
     "off": 0
    },
    "far": {
-    "min": 0.0014,
+    "min": 0.0015,
     "max": 0.0045,
     "off": 0
    }
@@ -956,7 +956,7 @@
    "fit_err": 0.0433
   },
   "seat_hip": [
-   0.015,
+   0.05,
    0.36,
    0.582
   ],
@@ -964,7 +964,7 @@
   "ok": true,
   "game_triangles": {
    "suv_body": {
-    "triangles": 47055,
+    "triangles": 52611,
     "materials": [
      "Glass",
      "Lamps",
@@ -989,7 +989,7 @@
     ]
    },
    "suv_lod1": {
-    "triangles": 13153,
+    "triangles": 16887,
     "materials": [
      "Glass",
      "Lamps",
@@ -999,7 +999,7 @@
     ]
    },
    "suv_lod2": {
-    "triangles": 5013,
+    "triangles": 7880,
     "materials": [
      "Glass",
      "Lamps",
