@@ -1293,7 +1293,7 @@ const FARM=(()=>{
 // houses along the cross street and the main street's ends, a square, a water tower, a grain elevator, a filling
 // station. lots: each model's front middle (x, z) on its walk, facing (fx, fz); foot: their footprints (no grass)
 const TOWN=(()=>{
-  const x=FARM.GX+400,z=FARM.GZ+4800,T={x,z,ax:150,az:140,Y:terrNatural(x,z),lots:[],foot:[],name:'עמק השיבולים'};
+  const x=FARM.GX+400,z=FARM.GZ+4800,T={x,z,ax:150,az:170,Y:terrNatural(x,z),lots:[],foot:[],pads:[],lanes:[-125,-65,65,125],laneX:144,name:'עמק השיבולים'};
   const L=(n,dx,dz,fx,fz,w,d,back)=>{const X=x+dx,Z=z+dz,b=back||0;T.lots.push({n,x:X-fx*b,z:Z-fz*b,fx,fz,w,d});
     const ex=fx?d:w/2,ez=fz?d:w/2,cx=fx?X-fx*d/2:X,cz=fz?Z-fz*d/2:Z;T.foot.push({x0:cx-(fx?d/2:w/2),x1:cx+(fx?d/2:w/2),z0:cz-(fz?d/2:w/2),z1:cz+(fz?d/2:w/2)});};
   // (the main street's north side faces south (+z), its south side north)
@@ -1309,18 +1309,47 @@ const TOWN=(()=>{
   H('Farmhouse',112,26,0,-1);H('Ranch',138,26,0,-1);
   T.square={x0:x+42,x1:x+88,z0:z+11,z1:z+52};
   T.tower={x:x-40,z:z-52};
+  // (v49) the residential lanes: two each side of the main street, 65 and 125 m out, 6 m of asphalt out to 144 m
+  // either way; houses both sides of each, facing it: their fronts 10 m from its centre, a picket fence 4.5 m out, a
+  // driveway beside each house (the Ranch's before its garage), a front walk to the door; in slots every 22 m from
+  // 44 m out (the cross street's own houses are inside that), none within 2 m of what's there (the square, the water
+  // tower). The models' bounds [x0, x1, f0, f1] (x across, f out of the front) are make_town.py's and make_farm.py's.
+  const TB={Farmhouse:[-6.5,6.5,-5.1,8.02],Ranch:[-7.55,13.55,-5.14,5.9],Cottage:[-4.95,4.95,-4.33,5.97],Bungalow:[-6.45,6.0,-5.11,8.22],Foursquare:[-5.1,5.1,-5.1,8.32],GableHouse:[-4.58,4.58,-5.95,8.82],School:[-12.45,12.45,-6.55,9.05]};T.TB=TB;
+  const clear=f=>{for(const g of T.foot)if(f.x0<g.x1+2&&f.x1>g.x0-2&&f.z0<g.z1+2&&f.z1>g.z0-2)return false;
+    const S=T.square;if(f.x0<S.x1+2&&f.x1>S.x0-2&&f.z0<S.z1+2&&f.z1>S.z0-2)return false;
+    const t=T.tower;return Math.hypot(clamp(t.x,f.x0,f.x1)-t.x,clamp(t.z,f.z0,f.z1)-t.z)>9;};
+  const home=(n,cx,c,fz,j,row)=>{const b=TB[n],ox=cx-fz*(b[0]+b[1])/2,oz=z+c-fz*(10+b[3]);
+    const xa=ox+fz*b[0],xb=ox+fz*b[1],za=oz+fz*b[2],zb=oz+fz*b[3];
+    const f={x0:Math.min(xa,xb),x1:Math.max(xa,xb),z0:Math.min(za,zb),z1:Math.max(za,zb)};if(!clear(f))return;
+    const o={n,x:ox,z:oz,fx:0,fz,w:b[1]-b[0],d:b[3]-b[2],lane:c,b,cx,j,row,door:n==='Ranch'?-0.6:0,
+      dr:n==='Ranch'?[7.6,12.4,4.6]:n==='School'?null:[b[1]+0.4,b[1]+3.4,(b[2]+b[3])/2]};
+    T.lots.push(o);T.foot.push(f);
+    const L=D=>b[3]+10-D,P=(u0,u1,f0,f1)=>{const xa=ox+fz*u0,xb=ox+fz*u1,za=oz+fz*f0,zb=oz+fz*f1;
+      T.pads.push({x0:Math.min(xa,xb),x1:Math.max(xa,xb),z0:Math.min(za,zb),z1:Math.max(za,zb)});};
+    if(o.dr)P(o.dr[0],o.dr[1],o.dr[2],L(3));
+    const hw=n==='School'?1.6:0.6;P(o.door-hw,o.door+hw,b[3]-0.05,L(3));
+    // (a lamp beyond every other driveway, on the verge, its light toward the lane)
+    const lx=cx+fz*12.5;if((j+row)%2===0&&Math.abs(lx-x)<T.laneX-3)o.lamp=[lx,z+c-fz*3.8,0,fz];};
+  const KINDS=['Cottage','Bungalow','Foursquare','GableHouse','Farmhouse'];
+  home('School',x+55,-65,-1,1,0);
+  {let row=0;for(const c of T.lanes)for(const io of [-1,1]){const s=Math.sign(c),fz=io<0?s:-s;   // (io -1: the row between the main street and the lane)
+    for(const sx of [-1,1])for(let j=0;j<5;j++)home(j===4&&(row+(sx>0?1:0))%2===0?'Ranch':KINDS[(j*2+row*3+(sx>0?1:0))%5],x+sx*(44+22*j),c,fz,j,row);
+    row++;}}
   return T;})();
 function inTown(x,z,m){return Math.abs(x-TOWN.x)<TOWN.ax+m&&Math.abs(z-TOWN.z)<TOWN.az+m;}
 // (paved in the town: the streets and their walks, the lots' footprints)
 function townPaved(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);if(dx>TOWN.ax+2||dz>TOWN.az+2)return false;
-  if(dz<11||dx<8.5)return true;for(const f of TOWN.foot)if(x>f.x0-1&&x<f.x1+1&&z>f.z0-1&&z<f.z1+1)return true;return false;}
-// (its walks: along the main street's shops (6.5..10.5 m out, 8..72 m along) and down the cross street (5..7.5 m out);
-// the street's asphalt 10 cm over the ground, the walks 7 cm over that)
-const TOWN_WALKS=[[8,72,6.5,10.5],[5,7.5,10.5,125]];
+  if(dz<11||dx<8.5||townLane(x,z,3.6))return true;for(const f of TOWN.foot)if(x>f.x0-1&&x<f.x1+1&&z>f.z0-1&&z<f.z1+1)return true;
+  for(const f of TOWN.pads)if(x>f.x0-0.3&&x<f.x1+0.3&&z>f.z0-0.3&&z<f.z1+0.3)return true;return false;}
+// (on a residential lane's asphalt, m out from its centre line)
+function townLane(x,z,m){if(Math.abs(x-TOWN.x)>TOWN.laneX)return false;const v=z-TOWN.z;for(const c of TOWN.lanes)if(Math.abs(v-c)<m)return true;return false;}
+// (its walks: along the main street's shops (6.5..10.5 m out, 8..72 m along) and down the cross street (5..7.5 m out,
+// broken by the lanes); the streets' asphalt 10 cm over the ground, the walks 7 cm over that: [dx0, dx1, dz0, dz1])
+const TOWN_WALKS=[[8,72,6.5,10.5],[5,7.5,10.5,62],[5,7.5,68,122],[5,7.5,128,150]];
 function townWalk(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);
-  return (dx>=8&&dx<=72&&dz>=6.5&&dz<=10.5)||(dx>=5&&dx<=7.5&&dz>=10.5&&dz<=125);}
+  for(const w of TOWN_WALKS)if(dx>=w[0]&&dx<=w[1]&&dz>=w[2]&&dz<=w[3])return true;return false;}
 function townY(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);if(dx>TOWN.ax||dz>TOWN.az)return null;
-  if(townWalk(x,z))return TOWN.Y+0.17;if(dz<6.5||dx<5)return TOWN.Y+0.1;return null;}
+  if(townWalk(x,z))return TOWN.Y+0.17;if(dz<6.5||dx<5||townLane(x,z,3))return TOWN.Y+0.1;return null;}
 // (the two farm roads through it: level with it there, eased back to their own profile over 40 m)
 for(const R of FARM.roads){const mine=R.ax==='z'?R.X===TOWN.x:R.X===TOWN.z;if(!mine)continue;
   const c=R.ax==='z'?TOWN.z:TOWN.x,e=R.ax==='z'?TOWN.az:TOWN.ax;
@@ -5101,13 +5130,15 @@ function buildTown(){
   const AG=newG(),WG=newG(),CG=newG(),LG=newG();
   quadInto(AG,X-T.ax,Z-6.5,X+T.ax,Z+6.5,Y+0.1,4);
   for(const s of [-1,1])quadInto(AG,X-5,s<0?Z-T.az:Z+6.5,X+5,s<0?Z-6.5:Z+T.az,Y+0.1,4);
+  for(const c of T.lanes)for(const s of [-1,1])quadInto(AG,s<0?X-T.laneX:X+5,Z+c-3,s<0?X-5:X+T.laneX,Z+c+3,Y+0.1,4);   // (the lanes, either side of the cross street)
   const walk=(x0,z0,x1,z1)=>{quadInto(WG,x0,z0,x1,z1,Y+0.17,2);};
   const curb=(x0,z0,x1,z1)=>{const k=CG.p.length/3,ax=Math.abs(x1-x0)>Math.abs(z1-z0);   // (an upright face 7 cm high along the line)
     CG.p.push(x0,Y+0.1,z0,x1,Y+0.1,z1,x1,Y+0.17,z1,x0,Y+0.17,z0);const nx=ax?0:1,nz=ax?1:0;for(let q=0;q<4;q++)CG.n.push(nx,0,nz);
     CG.u.push(0,0,Math.hypot(x1-x0,z1-z0)/2,0,Math.hypot(x1-x0,z1-z0)/2,0.04,0,0.04);CG.i.push(k,k+1,k+2,k,k+2,k+3);};
   for(const sx of [-1,1])for(const sz of [-1,1]){
     walk(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*6.5);curb(X+sx*72,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*8,Z+sz*10.5);
-    walk(X+sx*5,Z+sz*10.5,X+sx*7.5,Z+sz*125);curb(X+sx*5,Z+sz*10.5,X+sx*5,Z+sz*125);curb(X+sx*5,Z+sz*125,X+sx*7.5,Z+sz*125);}
+    for(const w of TOWN_WALKS.slice(1)){const a=w[2],b=w[3];walk(X+sx*5,Z+sz*a,X+sx*7.5,Z+sz*b);curb(X+sx*5,Z+sz*a,X+sx*5,Z+sz*b);
+      curb(X+sx*5,Z+sz*b,X+sx*7.5,Z+sz*b);if(a>11)curb(X+sx*5,Z+sz*a,X+sx*7.5,Z+sz*a);}}
   for(let x=X-T.ax+2;x<X+T.ax-3;x+=9){if(Math.abs(x+1.5-X)<8)continue;quadInto(LG,x,Z-0.07,x+3,Z+0.07,Y+0.105,1);}
   const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-2;am.polygonOffsetUnits=-2;
   const wm=texMat('sidewalk_light',0.84);wm.color.setRGB(0.8,0.79,0.76);wm.polygonOffset=true;wm.polygonOffsetFactor=-3;wm.polygonOffsetUnits=-3;
@@ -5116,9 +5147,10 @@ function buildTown(){
   // the lamps: along the main street's walks and the cross street's; their lanterns' glow (at night: updateTown)
   const lamps=[];
   for(const sx of [-1,1])for(const sz of [-1,1]){for(const d of [12,30,48,66])lamps.push([X+sx*d,Z+sz*7.1]);for(const d of [22,47,72,97,121])lamps.push([X+sx*6.9,Z+sz*d]);}
+  for(const o of T.lots)if(o.lamp)lamps.push(o.lamp);                                    // (the lanes': [x, z, toward their lane])
   for(const [x,z] of lamps){put(I,'TownLamp',x,Y+0.17,z,0,1);addPost(x,z,0.22);}
   // (at night: each lantern's glow, its pool of light on the walk and the street, its streak on wet asphalt)
-  {const Hh=[],Pp=[];for(const [x,z] of lamps){const ox=Math.sign(X-x)*(Math.abs(x-X)<8?1:0),oz=Math.sign(Z-z)*(Math.abs(x-X)<8?0:1);
+  {const Hh=[],Pp=[];for(const [x,z,qx,qz] of lamps){const ox=qx!==undefined?qx:Math.sign(X-x)*(Math.abs(x-X)<8?1:0),oz=qz!==undefined?qz:Math.sign(Z-z)*(Math.abs(x-X)<8?0:1);
       Hh.push([x,Y+4.62,z,1,0.78,0.5]);Pp.push([x,Y+0.2,z,5]);Pp.push([x+ox*2.5,Y+0.13,z+oz*2.5,7.5]);NIGHT.refl.push([x,Y+0.1,z,4.5,1,0.78,0.5]);}
     nightPoints(Hh,1.6);nightPools(Pp,new THREE.Color(1,0.72,0.42),0.55);
     // (the shops' windows lit from inside, and some of the rooms upstairs: a warm pane over each, from dusk)
@@ -5127,6 +5159,15 @@ function buildTown(){
       const at=(u,y,w,h)=>W.push(new THREE.Matrix4().compose(new THREE.Vector3(o.x+o.fz*u+o.fx*0.06,Y+y,o.z-o.fx*u+o.fz*0.06),q,new THREE.Vector3(w,h,1)));
       at(0,1.72,9.4,2.3);
       if(o.n!=='ShopFalse'){const n=o.n==='ShopBrick'?3:2;for(let i=0;i<n;i++)if(r()<0.5)at(-5+10*(i+0.5)/n,6.2,1.15,1.95);}}
+    // (and the houses': some of their front windows, [u across, the glass's centre up, w, h] on the front wall at f)
+    const HWIN={Farmhouse:[4.5,[[-3.6,2.3,1,1.6],[3.6,2.3,1,1.6],[-3.6,4.83,0.95,1.45],[0,4.83,0.95,1.45],[3.6,4.83,0.95,1.45]]],
+      Ranch:[4.5,[[-3.8,1.85,2.6,1.5],[2,1.9,1,1.2],[5.2,1.9,1,1.2]]],Cottage:[3.75,[[-2.8,2.1,1,1.4],[2.8,2.1,1,1.4]]],
+      Bungalow:[4.5,[[-3.6,2.13,0.8,1.35],[-2.7,2.13,0.8,1.35],[2.7,2.13,0.8,1.35],[3.6,2.13,0.8,1.35]]],
+      Foursquare:[4.5,[[-2.6,2.4,1,1.6],[2.6,2.4,1,1.6],[-2.6,5.2,1,1.5],[2.6,5.2,1,1.5]]],
+      GableHouse:[5.5,[[-2.4,2.25,1,1.7],[2.4,2.25,1,1.7],[-1.6,4.85,0.9,1.5],[1.6,4.85,0.9,1.5]]]};
+    const r3=rng(5151);
+    for(const o of T.lots){const S=HWIN[o.n];if(!S)continue;q.setFromAxisAngle(_up,Math.atan2(o.fx,o.fz));const off=S[0]+0.22;
+      for(const [u,yc,w,h] of S[1])if(r3()<0.5)W.push(new THREE.Matrix4().compose(new THREE.Vector3(o.x+o.fz*u+o.fx*off,Y+yc,o.z-o.fx*u+o.fz*off),q,new THREE.Vector3(w,h,1)));}
     const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:new THREE.Color(1,0.66,0.34).multiplyScalar(0.17),transparent:true,opacity:0,
       blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),W.length);
     W.forEach((m,i)=>im.setMatrixAt(i,m));im.frustumCulled=false;im.visible=false;im.renderOrder=2;scene.add(im);NIGHT.pools.push(im);}
@@ -5136,7 +5177,7 @@ function buildTown(){
     if(u<0.35)pp('Bench',o.x+(r()-0.5)*4,o.z+o.fz*1.1,o.fx,o.fz,0.5);else if(u<0.55)pp('Planter',o.x+(r()-0.5)*6,o.z+o.fz*1.0,o.fx,o.fz,0.5);
     if(r()<0.3)pp('StreetBin',o.x+4,o.z+o.fz*3.4,o.fx,o.fz,0.3);}
   for(const sx of [-1,1])for(const sz of [-1,1])pp('Hydrant',X+sx*9.2,Z+sz*7.0,0,-sz,0.2);
-  for(const o of T.lots){if(o.n!=='Farmhouse'&&o.n!=='Ranch')continue;
+  for(const o of T.lots){if((o.n!=='Farmhouse'&&o.n!=='Ranch')||o.lane!==undefined)continue;
     const fx=o.fx,fz=o.fz,px=-fz,pz=fx;   // (the mailbox by the street before the house; a tree or two in its front yard)
     if(fx)put(F,'Mailbox',X+Math.sign(o.x-X)*8.3,Y,o.z+4,fx,0);else put(F,'Mailbox',o.x+4,Y,Z+Math.sign(o.z-Z)*7.4,0,fz);
     for(const s of [-1,1]){if(r()<0.35)continue;const x=o.x+fx*10+px*s*7,z=o.z+fz*10+pz*s*7;
@@ -5144,7 +5185,30 @@ function buildTown(){
   // the square: the pavilion, trees round it, benches
   {const S=T.square,cx=(S.x0+S.x1)/2,cz=(S.z0+S.z1)/2;put(C,'Pavilion',cx,Y,cz+4,0,-1);for(const a of [-1,1])for(const b of [-1,1])addPost(cx+a*3.3,cz+4+b*3.3,0.2);
     for(const [x,z] of [[S.x0+4,S.z0+5],[S.x1-4,S.z0+5],[S.x0+4,S.z1-4],[S.x1-4,S.z1-4],[cx-14,cz-2],[cx+14,cz-2]]){treeAdd('Plane',x,Y-0.05,z,r()*6.28,0.8+r()*0.2);addPost(x,z,0.4);}
-    for(const dx of [-9,9])pp('Bench',cx+dx,S.z0+3,0,-1,0.5);}
+    for(const dx of [-9,9])pp('Bench',cx+dx,S.z0+3,0,-1,0.5);
+    put(I,'Swing',cx,Y,S.z1-6,0,-1);for(const a of [-2.2,2.2])for(const b of [-1,1])addPost(cx+a,S.z1-6+b,0.1);}   // (the playground's swings)
+  // (v49) the lanes' houses: their driveways and front walks (concrete), a picket fence along each front yard (a gate at
+  // the walk), a mailbox by the driveway, a tree before the house and one behind it, a shed in some back yards; a
+  // barrier at each end of each lane
+  {const PG=newG();for(const f of T.pads)quadInto(PG,f.x0,f.z0,f.x1,f.z1,Y+0.02,2);
+    const pm=texMat('sidewalk_light',0.84);pm.color.setRGB(0.74,0.73,0.7);pm.polygonOffset=true;pm.polygonOffsetFactor=-2;pm.polygonOffsetUnits=-2;
+    TOWNL.near.push(meshOf(PG,pm));
+    const r2=rng(4949),KT=[['Plane',0.45],['Ficus',0.25],['Cypress',0.15],['Olive',0.15]];
+    const kind=()=>{let u=r2();for(const [n,w] of KT){if(u<w)return n;u-=w;}return 'Plane';};
+    for(const o of T.lots){if(o.lane===undefined||!o.dr)continue;const b=o.b,fz=o.fz,L=D=>b[3]+10-D,at=(u,f)=>[o.x+fz*u,o.z+fz*f];
+      const lf=L(4.5);
+      // (the fence from the house's door both ways: to its own driveway, and the other way on to its neighbour's (whose
+      // driveway ends at most 9.9 m from that one's slot, 22 m away))
+      for(const [s0,s1] of [[Math.min(b[0]-1.2,(b[0]+b[1])/2-11.9),o.door-0.7],[o.door+0.7,o.dr[0]-0.2]]){const n=Math.max(1,Math.ceil((s1-s0)/2.4)),l=(s1-s0)/n;
+        for(let k=0;k<n;k++){const [px,pz]=at(s0+(k+0.5)*l,lf);(I.PicketFence||(I.PicketFence=[])).push({m:modM(px,Y,pz,fz,0,0,1,l/2.4)});}
+        const [ax,az]=at(s0,lf),[bx,bz]=at(s1,lf);addLine(ax,az,bx,bz,0.08,Y,-1,1.1);}
+      {const [mx,mz]=at(o.dr[0]-0.5,L(3.9));put(F,'Mailbox',mx,Y,mz,0,fz);addPost(mx,mz,0.15);}
+      const tree=(u,f,k)=>{const [tx,tz]=at(u,f);treeAdd(kind(),tx,Y-0.05,tz,r2()*6.28,k);addPost(tx,tz,0.4);};
+      if(r2()<0.8)tree(b[0]-1.8,L(7.6),0.65+r2()*0.25);
+      if(r2()<0.85)tree(b[1]-2.2,b[2]-3.8,0.7+r2()*0.3);
+      if(r2()<0.4){const [sx,sz]=at(b[0]+1.9,b[2]-2.8);put(I,'Shed',sx,Y,sz,0,fz);addPost(sx,sz,1.6);}}
+    for(const c of T.lanes)for(const sx of [-1,1])for(const dz of [-1.5,0,1.5]){const bx=X+sx*(T.laneX+0.5);put(P,'Barrier',bx,Y+0.1,Z+c+dz,sx,0);}
+    for(const c of T.lanes)for(const sx of [-1,1])addLine(X+sx*(T.laneX+0.5),Z+c-2.3,X+sx*(T.laneX+0.5),Z+c+2.3,0.2,Y,-1,1.0);}
   // the town's name on a stone wall at each end of the main street, facing the way in
   for(const sx of [-1,1]){const x=X+sx*146,z=Z+12,fx=sx,fz=0,M=modM(x,Y,z,fz,-fx);put(C,'WelcomeSign',x,Y,z,fx,fz);
     {const A=new THREE.Vector3(0,0,0).applyMatrix4(M),B=new THREE.Vector3(1,0,0).applyMatrix4(M);addLine(A.x-(B.x-A.x)*5.6,A.z-(B.z-A.z)*5.6,A.x+(B.x-A.x)*5.6,A.z+(B.z-A.z)*5.6,0.5,Y,-1,2.2);}
@@ -5155,7 +5219,7 @@ function buildTown(){
     for(const [lx,ly,u,v] of [[-4.5,0.32,0,0],[4.5,0.32,1,0],[4.5,1.48,1,1],[-4.5,1.48,0,1]]){a.set(lx,ly,0.335).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
     G.i.push(0,1,2,0,2,3);TOWNL.near.push(meshOf(G,new THREE.MeshStandardMaterial({map:TOWNL.tex,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));}
   // the models, instanced
-  const VIS={WaterTower:2200,Elevator:2600,Hall:1100,TownLamp:260,Mailbox:160};
+  const VIS={WaterTower:2200,Elevator:2600,Hall:1100,TownLamp:260,Mailbox:160,School:1100,PicketFence:220,Shed:300,Swing:220};
   for(const n in I){const Tm=tpl(TOWNG.scene,n,false);I[n].sc=1.1;instancedM(Tm,I[n],true,VIS[n]||900);}
   if(FARMG)for(const n in F){const Tm=tpl(FARMG.scene,n,false);instancedM(Tm,F[n],n!=='Mailbox',VIS[n]||900);}
   if(COUNTRYG)for(const n in C){const Tm=tpl(COUNTRYG.scene,n,false);instancedM(Tm,C[n],true,700);}
@@ -5168,8 +5232,12 @@ function initTown(){
   for(const sz of [-1,1])for(let d=12;d<=68;d+=6.5){if(r()<0.45)continue;for(const sx of [-1,1]){if(r()<0.4)continue;
     const c=makeCar(pick(CAR_KINDS),pick(CARCOLS)),x=T.x+sx*(d+r()*1.5);c.x=x;c.z=T.z+sz*5.0;c.y=T.Y+0.1;c.a=c.prevA=sz>0?Math.PI/2:-Math.PI/2;c.mode='parked';}}
   const LS=[{ax:'x',c:T.z-8.6,a:T.x-70,b:T.x+70},{ax:'x',c:T.z+8.6,a:T.x-70,b:T.x+70},{ax:'z',c:T.x-6.25,a:T.z-122,b:T.z+122},{ax:'z',c:T.x+6.25,a:T.z-122,b:T.z+122}];
+  // (v49) along the lanes' edges (they have no walks); a car on some of their driveways, nose in
+  for(const c of T.lanes)LS.push({ax:'x',c:T.z+c+(c>0?2.2:-2.2),a:T.x-138,b:T.x+138});
+  {const r2=rng(4848);for(const o of T.lots){if(o.lane===undefined||!o.dr||r2()<0.62)continue;const lx=(o.dr[0]+o.dr[1])/2,lf=o.b[3]+10-8.2;
+    const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));c.x=o.x+o.fz*lx;c.z=o.z+o.fz*lf;c.y=T.Y+0.02;c.a=c.prevA=o.fz>0?Math.PI:0;c.mode='parked';}}
   LINES.push(...LS);
-  const n=MOBILE?10:26;for(let k=0;k<n;k++){const L=LS[k%4],t=L.a+r()*(L.b-L.a);
+  const n=MOBILE?12:34;for(let k=0;k<n;k++){const L=LS[k%LS.length],t=L.a+r()*(L.b-L.a);
     const q=spawnPed(L.ax==='x'?t:L.c+(r()-0.5)*1.2,L.ax==='x'?L.c+(r()-0.5)*1.2:t);if(!q)break;q.mode='line';q.line=L;q.path=[];q.town=true;}
   buildGrids();
 }

@@ -466,11 +466,12 @@ def bungalow():
     for x in (-W / 2, W / 2):
         b.prism([(-D / 2 - P + 0.35, H + F), (D / 2, H + F), (cy, H + F + rise)], 0.12, 'siding_sagep', axis='x', at=(x, 0, 0))
     b.box((W + 1.0, 0.22, 0.25), 'trim_w', at=(0, D / 2 + 0.5, H + F - 0.3))
-    # (a wide shed dormer on the front slope)
-    b.box((3.6, 1.8, 1.0), 'siding_sagep', at=(0, -2.0, 4.15))
-    b.box((4.2, 2.4, 0.14), 'roof_brown', at=(0, -2.0, 5.15), rot=RX(-6))
+    # (a wide shed dormer on the front slope: its front at y = -6.0, where the roof is 4.03 m up; its back and its
+    # roof under the roof at y = -3.6 (5.0 m))
+    b.box((3.6, 2.4, 1.35), 'siding_sagep', at=(0, -4.8, 3.6))
+    b.box((4.2, 2.8, 0.14), 'roof_brown', at=(0, -4.7, 4.95))
     for x in (-0.8, 0.8):
-        window(b, (x, -2.9, 4.3), 0.7, 0.6)
+        window(b, (x, -6.0, 4.1), 0.7, 0.6)
     # the stone chimney up the left side
     b.box((1.0, 1.4, 6.6), 'stone_pier', at=(-W / 2 - 0.45, 1.0, 0))
     b.box((0.7, 1.0, 0.8), 'stone_pier', at=(-W / 2 - 0.45, 1.0, 6.6))
