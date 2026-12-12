@@ -1961,7 +1961,8 @@ const CAR_KINDS=['hatch','sedan','suv'];
 let DRAW_KINDS=CAR_KINDS;          // (the kinds drawn: the police's too, when loaded)
 const CHUNKS=[];
 function buildWorld(){
-  // ---- the cars (blender/make_cars.py): a hatchback, a sedan and a crossover; each the near model (body with its
+  // ---- the cars (blender/make_cars.py): a 4x4 off-roader ('hatch'), a large SUV ('sedan', the police's too) and a
+  // crossover ('suv'); each the near model (body with its
   // cabin, the driver's door, one left wheel) and the far one; their measures in the body's extras (game axes)
   for(const k of CAR_KINDS){
     const body=tpl(CARSG.scene,k+'_body',true),T={body,door:tpl(CARSG.scene,k+'_door',true),wheel:tpl(CARSG.scene,k+'_wheel',true),
@@ -9038,7 +9039,7 @@ function drawTrucks(){
 // load on each wheel shifting under braking, accelerating and cornering, a friction circle), the engine through an
 // automatic gearbox, brakes (65/35), the handbrake locking the rear wheels, drag; then collisions as boxes.
 const PH=1/120,GRAV=9.81,MU=1.0;
-const CDA={hatch:0.66,sedan:0.62,suv:0.82,police:0.64};
+const CDA={hatch:0.98,sedan:0.84,suv:0.78,police:0.86};
 function carSpec(c){
   const T=CARS[c.kind];if(T.ph)return T.ph;const X=T.x;
   const L=X.wheels_front-X.wheels_rear,front=X.drive==='awd'?0.55:0.60;          // weight on the front axle (engine in front)
@@ -9788,7 +9789,7 @@ function newJob(){
     setJob('משלוח','לקוח מחכה ל'+CAR_NAME[c.kind]+' המסומן. היכנס אליו.');
   }
 }
-const CAR_NAME={hatch:"האצ'בק",sedan:'סדאן',suv:'רכב פנאי',police:'ניידת'};
+const CAR_NAME={hatch:'ג׳יפ שטח',sedan:'רכב שטח גדול',suv:'קרוסאובר',police:'ניידת'};
 function setJob(title,text){
   const el=$('job');el.innerHTML='';if(!title)return;
   const t=document.createElement('div');t.className='t';t.textContent=title;

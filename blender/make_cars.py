@@ -69,7 +69,7 @@ SEDAN = dict(   # (v52: the large SUV of the user's photo: a long hood, a big gr
 )
 SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines measured off the photo, scaled by its tyres)
     key='suv', length=4.25, width=1.86, height=1.65, wheelbase=2.78, front_overhang=0.73, rear_overhang=0.74,
-    track=1.60, tyre=(235, 50, 19), clearance=0.22, arch_gap=0.075, rim='double5', vmax=42, name_he='רכב פנאי', seat=None, cladding=True,
+    track=1.60, tyre=(235, 50, 19), clearance=0.22, arch_gap=0.075, rim='double5', vmax=42, name_he='קרוסאובר', seat=None, cladding=True,
     clad_z=0.46, black_pillars=False, nose_bow=(0.12, 0.11, 0.09, 0.06, 0.02),
 )
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
@@ -975,12 +975,12 @@ DETAILS = {
     ),
     'sedan': dict(
         # a slim daytime light high on the corner, the main lamps lower in their own dark housings
-        head=dict(T=(2.245, 0.44, 0.850), D=(-1, -0.62, 0), outline=[(0.0, -0.012), (0.18, -0.016), (0.36, -0.016), (0.46, -0.010),
+        head=dict(T=(2.24, 0.52, 0.850), D=(-1, -0.62, 0), outline=[(0.0, -0.012), (0.18, -0.016), (0.36, -0.016), (0.46, -0.010),
               (0.48, 0.006), (0.44, 0.016), (0.20, 0.018), (0.0, 0.012)], drl_only=True, ind_u=0.42,
-              main=dict(T=(2.30, 0.55, 0.680), outline=[(0.0, -0.055), (0.10, -0.062), (0.20, -0.055), (0.24, -0.020), (0.24, 0.030),
-                         (0.20, 0.058), (0.10, 0.064), (0.0, 0.055)], projector=(0.10, 0.0, 0.034))),
-        grille=dict(z=(0.50, 0.860), half_top=0.40, half_bottom=0.44, mesh=0.046, corner=0.07, frame='Chrome', frame_w=0.012),
-        fog=dict(y=0.74, z=0.43, r=0.034),
+              main=dict(T=(2.27, 0.635, 0.665), outline=[(0.0, -0.060), (0.08, -0.072), (0.17, -0.068), (0.22, -0.030), (0.22, 0.040),
+                         (0.17, 0.072), (0.08, 0.078), (0.0, 0.065)], projector=(0.09, 0.0, 0.040))),
+        grille=dict(z=(0.49, 0.850), half_top=0.50, half_bottom=0.53, mesh=0.046, corner=0.07, frame='Chrome', frame_w=0.012),
+        fog=dict(y=0.70, z=0.43, r=0.030),
         lip=dict(z=(0.30, 0.35), half=0.74), skid_front=dict(z=(0.31, 0.34), half=0.42),
         plate_front=dict(z=0.40),
         tail=dict(T=(-2.355, 0.40, 1.075), D=(1, -0.55, 0), outline=[(0.0, -0.030), (0.20, -0.036), (0.38, -0.034), (0.48, -0.016),
