@@ -1121,6 +1121,28 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v43: materials and surfaces
+
+- **Side windows** (`sideWinMat`): the side walls' small windows were flat black squares. They are now frosted glass
+  in a white or dark frame, two sashes in most, some tilted open (a dark slot at the top), a third lit warm at night.
+  They use the flats' pane data (`paneInfo(geo, side)`: a side window's width runs along z). No new draw calls.
+- **Walls** (`wallWear`, with a per-building tag `bldC` from `bldTag`, hashed from the building's place so the
+  city's random draws are unchanged):
+  - each building its own tint (warmer, cooler or greyer) and age;
+  - the traffic's soot on the ground floors;
+  - stains running down from the parapet, in uneven tongues.
+- **Roads** (`roadWear`, `paintWear`):
+  - the markings worn in the tyres' tracks and patchy along the street, the asphalt's grain showing through
+    (the paint is drawn blended, with no depth write);
+  - dust and grit along the kerb, a few dry leaves, and a storm drain's iron grate every 23 m or so.
+- **Near cars' paint** (`carPaintLook`, desktop): road dust on the sills, bumpers and wheel arches, dulling the
+  lacquer (each car its own share, `c.dirt`); in the rain, beads of water on the lacquer, each a glint.
+- **Glass towers** (`towerGlass`): a grey-blue glass that takes its colour from the sky (it was a saturated blue),
+  each 1.5 × 3.6 m panel a hair off true, so the reflection breaks from panel to panel.
+- **Fix (v42's AO):** on ground seen at a glancing angle near the camera, the depth's steps made rows of false
+  shade. The normal now comes from a 2-pixel baseline and the occlusion needs a higher rise the more glancing the
+  surface.
+
 ## v42: real light and shadow
 
 - **Ambient occlusion** (`PP.M.ao`, in the v41 post chain):
