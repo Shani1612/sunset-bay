@@ -70,7 +70,9 @@ SEDAN = dict(   # (v52: the large SUV of the user's photo: a long hood, a big gr
 SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines measured off the photo, scaled by its tyres)
     key='suv', length=4.25, width=1.86, height=1.65, wheelbase=2.78, front_overhang=0.73, rear_overhang=0.74,
     track=1.60, tyre=(235, 50, 19), clearance=0.22, arch_gap=0.075, rim='double5', vmax=42, name_he='קרוסאובר', seat=None, cladding=True,
-    clad_z=0.46, black_pillars=False, nose_bow=(0.12, 0.11, 0.09, 0.06, 0.02),
+    clad_z=0.46, black_pillars=False,
+    # (v53: the ends roll round: depth, plan corner radius, the top and the bottom edges' rolls, the end face's bow)
+    end_round={'front': (0.26, 0.30, 0.035, 0.04, 0.05), 'rear': (0.24, 0.32, 0.10, 0.05, 0.05)},
 )
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
 # for the game's physics: mass (kg), the centre of gravity's height, driven wheels, power, the gearbox
@@ -151,11 +153,8 @@ def suv_stations(S):
     def deck(ze, zm):
         return ('deck', ze, zm)
     return [
-        (xf - 0.12,  'nose',   0.50, 0.31, 0.43, 0.60, 0.44, 0.800, deck(0.830, 0.860)),
-        (xf - 0.15,  'nose',   0.72, 0.29, 0.415, 0.63, 0.63, 0.870, deck(0.890, 0.925)),
-        (xf - 0.20,  'nose',   0.84, 0.27, 0.40, 0.665, 0.765, 0.915, deck(0.935, 0.977)),
-        (xf - 0.27,  'hood',   0.895, 0.255, 0.41, 0.69, 0.825, 0.950, deck(0.972, 1.027)),
-        (1.78,       'hood',   0.918, 0.245, 0.43, 0.71, 0.858, 0.985, deck(1.010, 1.062)),
+        (xf - 0.31,  'hood',   0.870, 0.29, 0.42, 0.66, 0.810, 0.940, deck(0.965, 1.002)),
+        (1.55,       'hood',   0.910, 0.255, 0.43, 0.69, 0.855, 0.960, deck(0.985, 1.040)),
         (1.30,       'hood',   0.930, 0.23, 0.44, 0.73, 0.882, 1.045, deck(1.080, 1.130)),
         (0.89,       'sail',   0.930, 0.22, 0.44, 0.74, 0.890, 1.105, cab(0.845, 1.145, 0.843, 1.152, 0.800, 1.160, 1.165)),
         (0.62,       'screen', 0.930, 0.22, 0.44, 0.745, 0.890, 1.115, cab(0.840, 1.160, 0.812, 1.345, 0.752, 1.388, 1.405)),
@@ -165,10 +164,8 @@ def suv_stations(S):
         (-0.84,      'bpillar', 0.930, 0.22, 0.45, 0.762, 0.890, 1.140, cab(0.842, 1.185, 0.746, 1.558, 0.700, 1.606, 1.623)),
         (-0.90,      'quarter', 0.930, 0.22, 0.45, 0.764, 0.890, 1.150, cab(0.842, 1.195, 0.746, 1.557, 0.700, 1.606, 1.623)),
         (-1.28,      'cpillar', 0.928, 0.225, 0.45, 0.776, 0.888, 1.370, cab(0.838, 1.420, 0.748, 1.540, 0.700, 1.598, 1.614)),
-        (-1.58,      'backlight', 0.922, 0.235, 0.46, 0.785, 0.880, 1.300, cab(0.830, 1.345, 0.742, 1.535, 0.692, 1.580, 1.595)),
-        (-1.80,      'tail',   0.905, 0.25, 0.46, 0.80, 0.865, 1.250, cab(0.805, 1.290, 0.785, 1.300, 0.745, 1.318, 1.325)),
-        (-2.02,      'tail',   0.865, 0.28, 0.46, 0.80, 0.830, 1.120, deck(1.150, 1.160)),
-        (-xf,        None,     0.680, 0.32, 0.46, 0.72, 0.640, 0.940, deck(0.960, 0.965)),
+        (-1.58,      'backlight', 0.915, 0.235, 0.46, 0.785, 0.872, 1.300, cab(0.822, 1.345, 0.738, 1.535, 0.690, 1.580, 1.595)),
+        (-xf + 0.29, None,     0.875, 0.27, 0.46, 0.80, 0.830, 1.215, cab(0.785, 1.250, 0.770, 1.258, 0.735, 1.266, 1.272)),
     ]
 
 
@@ -222,6 +219,7 @@ def build_cage(key):
     bm = bmesh.new()
     rows = []                                    # per station: the loop's verts (left 0..12, right 11..1)
     bows = S.get('nose_bow', ())
+    secs = []                                    # per ring: (xs, half, zone)
     for i_st, (x, zone, W, zb, zs, zc, Wsh, zsh, top) in enumerate(st):
         if S.get('clad_z'):                          # (the crossover's black cladding: up to its own line, all round)
             zs = max(zs, S['clad_z'])
@@ -230,6 +228,51 @@ def build_cage(key):
         b_ = bows[i_st] if i_st < len(bows) else 0.0
         Wm = max(y for y, z in half) + 1e-6
         xs = [x + b_ * (1 - (y / Wm) ** 2) for (y, z) in half]
+        secs.append((xs, half, zone))
+    # (v53: the ends wrap round: past the first and the last station the section rolls in on every side, like a
+    # rounded end of a solid, its plan corners and its top and bottom edges round, the end face itself bowed)
+    for end, sign in (('front', 1), ('rear', -1)):
+        er = S.get('end_round', {}).get(end)
+        if not er:
+            continue
+        a, by, bz_top, bz_bot, bow = er
+        xs0, half0, _ = secs[0] if sign > 0 else secs[-1]
+        n_ = len(half0)
+        nrm = []
+        for k in range(n_):                          # the section's outward normals (y, z), the middle points straight up/down
+            if k == 0:
+                nrm.append((0.0, -1.0)); continue
+            if k == n_ - 1:
+                nrm.append((0.0, 1.0)); continue
+            ty = half0[k + 1][0] - half0[k - 1][0]; tz = half0[k + 1][1] - half0[k - 1][1]
+            l_ = math.hypot(ty, tz) or 1.0
+            nrm.append((tz / l_, -ty / l_))
+        Wm = max(y for y, z in half0) + 1e-6
+        zlo = min(z for y, z in half0); zhi = max(z for y, z in half0); zmid = 0.5 * (zlo + zhi)
+        new = []
+        for th in (25, 48, 68, 83, 90):
+            t_ = math.radians(th)
+            ins = 1 - math.cos(t_)
+            h_ = []
+            for k, (y, z) in enumerate(half0):
+                # the plan rounding: every row in by the same share (the order of the widths kept, no shelves);
+                # the rolls: the top and the bottom rows down and up, the middle rows hardly
+                y2 = y * (1 - by / Wm * ins)
+                if z >= zmid:
+                    w_ = ((z - zmid) / (zhi - zmid)) ** 2
+                    z2 = z - bz_top * ins * w_
+                else:
+                    w_ = ((zmid - z) / (zmid - zlo)) ** 2
+                    z2 = z + bz_bot * ins * w_
+                h_.append((y2, z2))
+            xs_ = [xs0[k] + sign * (a * math.sin(t_) + bow * (1 - (y / Wm) ** 2) * math.sin(t_) ** 2)
+                   for k, (y, z) in enumerate(half0)]
+            new.append((xs_, h_, 'nose' if sign > 0 else 'tail'))
+        if sign > 0:
+            secs = new[::-1] + secs
+        else:
+            secs = secs[:-1] + [(secs[-1][0], secs[-1][1], 'tail')] + new
+    for xs, half, zone in secs:
         left = [bm.verts.new((xs[k], y, z)) for k, (y, z) in enumerate(half)]
         right = [left[0]] + [bm.verts.new((xs[k], -y, z)) for k, (y, z) in enumerate(half) if 0 < k < len(half) - 1] + [left[-1]]
         rows.append((left, right))
@@ -238,8 +281,10 @@ def build_cage(key):
     # each face remembers its band (row interval), zone and side through the subdivision
     # (the driver's door is cut out by them)
     L_band = bm.faces.layers.int.new('band'); L_zone = bm.faces.layers.int.new('zone'); L_side = bm.faces.layers.int.new('side')
-    for i in range(len(st) - 1):
-        zone = st[i][1]
+    n_pre = 5 if S.get('end_round', {}).get('front') else 0
+    cab_of = [st[min(max(i - n_pre, 0), len(st) - 1)][8][0] == 'cabin' for i in range(len(secs))]
+    for i in range(len(secs) - 1):
+        zone = secs[i][2]
         (la, ra), (lb, rb) = rows[i], rows[i + 1]
         for side, (A_, B_) in (('L', (la, lb)), ('R', (ra, rb))):
             for j in range(NJ - 1):
@@ -260,12 +305,14 @@ def build_cage(key):
                     band = 'P'
                 f.material_index = mats[band]
                 f[L_band] = j; f[L_zone] = ZONES.index(zone) + 1; f[L_side] = 1 if side == 'L' else 2
-            both_cabin = st[i][8][0] == 'cabin' and st[i + 1][8][0] == 'cabin'
+            both_cabin = cab_of[i] and cab_of[i + 1]
             for j, w in CREASE_ROWS.items():
                 # (over the hood and the boot lid these rows are the deck's own points, not the glass's seals:
                 # creased there, they drew three hard lines along each side of the hood)
                 if j in (J_GLASS_LO, J_GLASS_HI, J_RAIL) and not both_cabin:
                     continue
+                if S.get('end_round') and (i < n_pre or i >= n_pre + len(st) - 1):
+                    continue                         # (round the ends: no crease line runs round the corners)
                 if bows and zone == 'nose' and j in (J_CHAR, J_SHOULDER):
                     w = 0.25
                 elif bows and zone == 'hood' and j == J_SHOULDER:
@@ -1003,7 +1050,7 @@ DETAILS = {
     ),
     'suv': dict(
         # wide lamps high on the nose's corners, with the L of the daytime light
-        head=dict(T=(2.075, 0.47, 0.905), D=(-1, -0.60, 0), outline=[(0.0, -0.040), (0.12, -0.056), (0.26, -0.062), (0.37, -0.052),
+        head=dict(T=(2.075, 0.47, 0.870), D=(-1, -0.60, 0), outline=[(0.0, -0.040), (0.12, -0.056), (0.26, -0.062), (0.37, -0.052),
               (0.43, -0.020), (0.44, 0.030), (0.39, 0.056), (0.25, 0.060), (0.10, 0.052), (0.02, 0.040), (0.0, 0.012)],
               projector=(0.20, -0.006, 0.034), ind_u=0.39),
         grille=dict(z=(0.64, 0.855), half_top=0.42, half_bottom=0.33, mesh=0.028, corner=0.05, frame='GlossBlack', frame_w=0.016),
@@ -1011,8 +1058,8 @@ DETAILS = {
         lip=dict(z=(0.30, 0.36), half=0.70), skid_front=dict(z=(0.315, 0.35), half=0.40),
         plate_front=dict(z=0.525),
         # lamps high on the tailgate's corners, wrapping round into the sides under the spoiler
-        tail=dict(T=(-1.99, 0.61, 1.20), D=(1, -0.30, 0), outline=[(0.0, -0.17), (0.05, -0.18), (0.085, -0.16), (0.095, -0.10),
-              (0.10, 0.12), (0.09, 0.18), (0.05, 0.20), (0.0, 0.18)], bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095)),
+        tail=dict(T=(-2.00, 0.64, 1.05), D=(1, -0.55, 0), outline=[(0.0, -0.15), (0.05, -0.16), (0.085, -0.14), (0.095, -0.09),
+              (0.10, 0.10), (0.09, 0.15), (0.05, 0.16), (0.0, 0.15)], bar=0.010, rev_u=0.05, ind_u=(0.05, 0.095)),
         plate_rear=dict(z=0.90),
         diffuser=dict(z=(0.33, 0.45), half=0.62), skid_rear=dict(z=(0.35, 0.385), half=0.42),
         doors=[[(0.90, 1.148), (0.952, 0.85), (0.948, 0.72), (0.91, 0.58), (0.865, 0.50), (0.85, 0.40)],
@@ -1021,7 +1068,7 @@ DETAILS = {
         handles=[(-0.04, 1.03), (-1.00, 1.07)], belt='GlossBlack',
         mirror=dict(x=0.66, z=1.15),
         hood_lines=dict(x=(0.92, 2.00), y=0.70, front_z=0.975),
-        tailgate=dict(y=0.56, z=(0.50, 1.55)),
+        tailgate=dict(y=0.58, z=(0.50, 1.55), r=0.08),
         fuel=dict(x=-1.50, z=1.03, r=0.075),
         wipers=[(0.87, -0.56, 0.24), (0.87, 0.06, 0.72)], rear_wiper=dict(z=(1.33, 1.45)),
         spoiler=dict(x=-1.56, half=(0.14, 0.60, 0.020), dx=-0.09),
@@ -1201,8 +1248,16 @@ def add_details(key, surf, S, paint_ob, split_door=True):
     strip(bm, surf, [(2.6, -h['y'] - 0.06, h['front_z']), (2.6, h['y'] + 0.06, h['front_z'])], (-1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'])
     if 'tailgate' in P:
         t_ = P['tailgate']
-        strip(bm, surf, [(-2.6, t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][1])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
-        strip(bm, surf, [(-2.6, -t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][0])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'])
+        r_ = t_.get('r', 0.0)
+        if r_:                                               # (v53: the shut line's lower corners round)
+            pl_ = [(-2.6, t_['y'], t_['z'][1]), (-2.6, t_['y'], t_['z'][0] + r_)]
+            pl_ += [(-2.6, t_['y'] - r_ + r_ * math.cos(math.radians(a_)), t_['z'][0] + r_ - r_ * math.sin(math.radians(a_)))
+                    for a_ in range(10, 91, 10)]
+            pl_ += [(-2.6, 0.0, t_['z'][0])]
+            strip(bm, surf, pl_, (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
+        else:
+            strip(bm, surf, [(-2.6, t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][1])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
+            strip(bm, surf, [(-2.6, -t_['y'], t_['z'][0]), (-2.6, t_['y'], t_['z'][0])], (1, 0, 0), 0.0042, 0.0012, DM['GlossBlack'])
     if 'trunk' in P:
         t_ = P['trunk']
         strip(bm, surf, [(t_['x'][0], t_['y'], 3.0), (t_['x'][1], t_['y'] - 0.02, 3.0)], (0, 0, -1), 0.0042, 0.0012, DM['GlossBlack'], mirror=True)
