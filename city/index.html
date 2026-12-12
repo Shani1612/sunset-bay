@@ -1045,7 +1045,7 @@ const HWBR=(()=>{let a=null,b=null;
 // its lanes at v = -+3.4 (inner), -+7.0 (outer); the +s carriageway (westbound) at v < 0. The profile: the land's,
 // smoothed over 240 m, lifted to clear Highway 2 by 6.3 m under the arch's ties and held level 15.4 m over the river;
 // banked into the curve. Two farm roads cross it at grade (H6.cross): gaps in the median, stop signs on the farm road.
-const H6_HALF=12.4,H6_DECK=13.6;
+const H6_HALF=12.4,H6_DECK=13.6,FM_R=9;
 function alAt(A,s){let f=s-A.S0;f=clamp(f,0,A.N-1.0001);const i=Math.floor(f),t=f-i;
   const a=A.T[i]+(A.T[i+1]-A.T[i])*t;
   return {x:A.X[i]+(A.X[i+1]-A.X[i])*t,z:A.Z[i]+(A.Z[i+1]-A.Z[i])*t,tx:Math.sin(a),tz:Math.cos(a),y:A.YP[i]+(A.YP[i+1]-A.YP[i])*t,bk:A.BK[i]+(A.BK[i+1]-A.BK[i])*t};}
@@ -1266,6 +1266,8 @@ function apPaved(x,z,m){if(!apIn(x,z,m+40)&&!(x>1290-m&&x<1310+m&&z>-130-m&&z<-3
   const t=AP.term;return x>t.x0-m&&x<t.x1+m&&z>t.z0-m&&z<t.z1+m;}
 const FARM=(()=>{
   const GX=-250,GZ=CZ-3200,F={GX,GZ,roads:[],G:new Map(),steads:[]};
+  // (v54) a north-south road through the country road along CZ (east of the interchange): at its height
+  const czX=(ax,X)=>ax==='z'&&X>XD+30&&X<HX1+800?[{ax:'z',X,x:X,z:CZ,y:0}]:[];
   const hwyNear=(x,z,m)=>{const L=hwSV(x,z);if(!L)return false;if(Math.abs(L.v)<m)return true;const Q=plazaAt(L.s,L.v);return !!(Q&&Q.w<160&&Math.abs(Q.a)<350);};
   const h6Near=(x,z,m)=>{const L=alSV(H6,x,z);return !!(L&&Math.abs(L.v)<m);};
   // (cross: for a road's own line, which goes on through Highway 6 at its two crossings)
@@ -1282,7 +1284,7 @@ const FARM=(()=>{
         for(let i=0;i<n;i++){const t=run.a+i*5;raw[i]=ax==='z'?terrNatural(X,t):terrNatural(t,X);}
         for(let i=0;i<n;i++){let m=0,w=0;for(let k=-6;k<=6;k++){const j=clamp(i+k,0,n-1),q=1-Math.abs(k)/7;m+=raw[j]*q;w+=q;}pr[i]=m/w;}
         // (through Highway 6 at grade: eased to its pavement's height over 90 m either side)
-        for(const c of [...H6.cross,...RAIL.cross,...IC_X])if(c.ax===ax&&c.X===X&&!c.road){const ct=ax==='z'?c.z:c.x;
+        for(const c of [...H6.cross,...RAIL.cross,...IC_X,...czX(ax,X)])if(c.ax===ax&&c.X===X&&!c.road){const ct=ax==='z'?c.z:c.x;
           for(let i=0;i<n;i++){const w=1-sstep(14,90,Math.abs(run.a+i*5-ct));if(w>0)pr[i]=lerp(pr[i],c.y-0.08,w);}}
         const R={ax,X,a:run.a,b:run.b,pr};F.roads.push(R);
         const lo=Math.floor((R.a-14)/40),hi=Math.floor((R.b+14)/40),c=Math.floor(X/40);
@@ -1300,6 +1302,15 @@ const FARM=(()=>{
       J.push({R,S,tR:S.X,tS:R.X,y:(at(R,S.X)+at(S,R.X))/2});
     for(const j of J)for(const [R,t] of [[j.R,j.tR],[j.S,j.tS]])
       for(let i=0;i<R.pr.length;i++){const w=1-sstep(10,40,Math.abs(R.a+i*5-t));if(w>0)R.pr[i]=lerp(R.pr[i],j.y,w);}}
+  // (v54) where a gravel road crosses a paved one: the paving's mouths each side (as the city's ramps', in round
+  // corners, 9 m) and the gravel stopped at their ends, not run over the asphalt. e: the paved road's half-width
+  F.mouths=[];
+  for(const R of F.roads){if(R.ax!=='z')continue;
+    const add=(z,y,e)=>{if(z>R.a+5&&z<R.b-5)F.mouths.push({R,x:R.X,z,y,e});};
+    for(const c of czX('z',R.X))add(c.z,0,7.5);
+    for(const c of H6.cross)if(c.ax==='z'&&c.X===R.X)add(c.z,c.y,H6_HALF);
+    for(const I of ICS)if(R.X>I.x0+12&&R.X<I.x1-12)add(I.Z,I.Y0,7.5);}
+  F.mouthCut=(R,t)=>F.mouths.some(M=>M.R===R&&Math.abs(t-M.z)<M.e+FM_R-1.5);
   // the farmsteads: by a road, back 12..92 m from it, 50 m along either way of their drive; spread out
   const r=rng(4242),cand=[];
   for(const R of F.roads){const b0=(R.ax==='z'?GZ:GX)+200;for(let t=Math.ceil((R.a+90-b0)/400)*400+b0;t<R.b-90;t+=400)for(const sd of [-1,1]){   // (midway between the crossroads)
@@ -4516,7 +4527,7 @@ function meshOf(G,mat,shadow){
   g.setIndex(I);const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!shadow;scene.add(m);return m;}
 // (v54) where a ramp (2.7 m each side of its line, x = cx) meets a road along x (its edge at z = cz + s*e): the ramp
 // widening into the road in two round corners of radius r (as a kerb's), not a square pad
-function junctionMouth(G,cx,cz,s,e,y,r){r=r||12;const hw=2.7;let prev=null;
+function junctionMouth(G,cx,cz,s,e,y,r,hw){r=r||12;hw=hw||2.7;let prev=null;
   for(let i=0;i<=24;i++){const d=i<1?-0.4:r*Math.pow((i)/24,1.4),k=G.p.length/3,dd=Math.max(0,d),w=hw+(dd<r?r-Math.sqrt(Math.max(0,r*r-(r-dd)*(r-dd))):0),z=cz+s*(e+d);
     G.p.push(cx-w,y,z,cx+w,y,z);G.n.push(0,1,0,0,1,0);G.u.push((cx-w)/6,z/6,(cx+w)/6,z/6);
     if(prev!==null){if(s>0)G.i.push(prev,k,k+1,prev,k+1,prev+1);else G.i.push(prev,prev+1,k+1,prev,k+1,k);}prev=k;}}
@@ -4678,7 +4689,7 @@ float rN(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.0-2.0*f);return mix(mix(rH(i),rH
   const RG=newG(),YG=newG(),quad=(G,pts,uv)=>{const k=G.p.length/3;for(let q=0;q<4;q++){G.p.push(pts[q][0],pts[q][1],pts[q][2]);G.n.push(0,1,0);G.u.push(uv[q][0],uv[q][1]);}G.i.push(k,k+1,k+2,k,k+2,k+3);};
   for(const F of FARM.roads){let prev=null;
     for(let i=0;i<F.pr.length;i++){const t=F.a+i*5,y=F.pr[i]+0.08,k=RG.p.length/3;
-      {const L6=alSV(H6,F.ax==='z'?F.X:t,F.ax==='z'?t:F.X);if(L6&&Math.abs(L6.v)<H6_HALF+0.2){prev=null;continue;}}
+      {const L6=alSV(H6,F.ax==='z'?F.X:t,F.ax==='z'?t:F.X);if((L6&&Math.abs(L6.v)<H6_HALF+0.2)||FARM.mouthCut(F,t)){prev=null;continue;}}
       if(F.ax==='z')RG.p.push(F.X-3.7,y,t,F.X+3.7,y,t);else RG.p.push(t,y,F.X-3.7,t,y,F.X+3.7);
       RG.n.push(0,1,0,0,1,0);RG.u.push(-3.7,t,3.7,t);if(prev!==null)RG.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
   for(const S of FARM.steads){
@@ -6974,7 +6985,8 @@ function buildHighway(){
     for(const q of p){const w=wOf(q.x),y=q.y+0.012+(q.x>XA&&q.x<XD?0.01:0),k=A.p.length/3;A.p.push(q.x,y,q.z-w,q.x,y,q.z+w);A.n.push(0,1,0,0,1,0);A.u.push(q.x/6,(q.z-w)/6,q.x/6,(q.z+w)/6);
       if(prev!==null)A.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
   for(const [i,R] of HW.ramps.entries()){const west=i<2;ribbonInto(A,R,-2.7,2.7,0,undefined,0.011,6,west?(x=>Math.min(x,HX0)):(x=>Math.max(x,HX1)));}
-  for(const rx of [RX0,RX1])for(const s of [-1,1])junctionMouth(A,rx,CZ,s,7.5,0.011);   // (v54: the junctions' corners, rounded)
+  for(const rx of [RX0,RX1])for(const s of [-1,1])junctionMouth(A,rx,CZ,s,7.5,0.011);
+  for(const M of FARM.mouths)for(const s of [-1,1])junctionMouth(A,M.x,M.z,s,M.e-0.3,M.y+0.011,FM_R,3.7);   // (v54: the gravel roads')   // (v54: the junctions' corners, rounded)
   // (the interchanges added: their road, ramps (kept off the highway's own pavement), the junctions' corners)
   for(const I of ICS){
     {const p=I.street.pts;let prev=null;
