@@ -5109,17 +5109,27 @@ function buildTown(){
     walk(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*72,Z+sz*6.5);curb(X+sx*72,Z+sz*6.5,X+sx*72,Z+sz*10.5);curb(X+sx*8,Z+sz*6.5,X+sx*8,Z+sz*10.5);
     walk(X+sx*5,Z+sz*10.5,X+sx*7.5,Z+sz*125);curb(X+sx*5,Z+sz*10.5,X+sx*5,Z+sz*125);curb(X+sx*5,Z+sz*125,X+sx*7.5,Z+sz*125);}
   for(let x=X-T.ax+2;x<X+T.ax-3;x+=9){if(Math.abs(x+1.5-X)<8)continue;quadInto(LG,x,Z-0.07,x+3,Z+0.07,Y+0.105,1);}
-  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-2;am.polygonOffsetUnits=-2;meshOf(AG,am);
-  const wm=texMat('sidewalk_light',0.84);wm.color.setRGB(0.8,0.79,0.76);wm.polygonOffset=true;wm.polygonOffsetFactor=-3;wm.polygonOffsetUnits=-3;meshOf(WG,wm);
-  meshOf(CG,texMat('curb',0.8));
-  const lm=new THREE.MeshStandardMaterial({color:lc('#d6a92a'),roughness:0.7});lm.polygonOffset=true;lm.polygonOffsetFactor=-4;lm.polygonOffsetUnits=-4;meshOf(LG,lm);
+  const am=wetMat(texMat('asphalt_light',0.9));am.color.setRGB(0.5,0.5,0.52);am.polygonOffset=true;am.polygonOffsetFactor=-2;am.polygonOffsetUnits=-2;
+  const wm=texMat('sidewalk_light',0.84);wm.color.setRGB(0.8,0.79,0.76);wm.polygonOffset=true;wm.polygonOffsetFactor=-3;wm.polygonOffsetUnits=-3;
+  const lm=new THREE.MeshStandardMaterial({color:lc('#d6a92a'),roughness:0.7});lm.polygonOffset=true;lm.polygonOffsetFactor=-4;lm.polygonOffsetUnits=-4;
+  TOWNL.near=[meshOf(AG,am),meshOf(WG,wm),meshOf(CG,texMat('curb',0.8)),meshOf(LG,lm)];   // (drawn only near the town: updateTown)
   // the lamps: along the main street's walks and the cross street's; their lanterns' glow (at night: updateTown)
   const lamps=[];
   for(const sx of [-1,1])for(const sz of [-1,1]){for(const d of [12,30,48,66])lamps.push([X+sx*d,Z+sz*7.1]);for(const d of [22,47,72,97,121])lamps.push([X+sx*6.9,Z+sz*d]);}
   for(const [x,z] of lamps){put(I,'TownLamp',x,Y+0.17,z,0,1);addPost(x,z,0.22);}
-  {const g=new THREE.SphereGeometry(0.2,10,8),m=new THREE.MeshBasicMaterial({color:lc('#ffd9a0'),toneMapped:false});
-    const im=new THREE.InstancedMesh(g,m,lamps.length);lamps.forEach(([x,z],k)=>im.setMatrixAt(k,new THREE.Matrix4().makeTranslation(x,Y+0.17+4.45,z)));
-    im.visible=false;im.frustumCulled=false;scene.add(im);TOWNL.glow=im;}
+  // (at night: each lantern's glow, its pool of light on the walk and the street, its streak on wet asphalt)
+  {const Hh=[],Pp=[];for(const [x,z] of lamps){const ox=Math.sign(X-x)*(Math.abs(x-X)<8?1:0),oz=Math.sign(Z-z)*(Math.abs(x-X)<8?0:1);
+      Hh.push([x,Y+4.62,z,1,0.78,0.5]);Pp.push([x,Y+0.2,z,5]);Pp.push([x+ox*2.5,Y+0.13,z+oz*2.5,7.5]);NIGHT.refl.push([x,Y+0.1,z,4.5,1,0.78,0.5]);}
+    nightPoints(Hh,1.6);nightPools(Pp,new THREE.Color(1,0.72,0.42),0.55);
+    // (the shops' windows lit from inside, and some of the rooms upstairs: a warm pane over each, from dusk)
+    const W=[],q=new THREE.Quaternion(),one=new THREE.Vector3(1,1,1);
+    for(const o of T.lots){if(!/^Shop/.test(o.n))continue;const a=Math.atan2(o.fx,o.fz);q.setFromAxisAngle(_up,a);
+      const at=(u,y,w,h)=>W.push(new THREE.Matrix4().compose(new THREE.Vector3(o.x+o.fz*u+o.fx*0.06,Y+y,o.z-o.fx*u+o.fz*0.06),q,new THREE.Vector3(w,h,1)));
+      at(0,1.72,9.4,2.3);
+      if(o.n!=='ShopFalse'){const n=o.n==='ShopBrick'?3:2;for(let i=0;i<n;i++)if(r()<0.5)at(-5+10*(i+0.5)/n,6.2,1.15,1.95);}}
+    const im=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({color:new THREE.Color(1,0.66,0.34).multiplyScalar(0.17),transparent:true,opacity:0,
+      blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),W.length);
+    W.forEach((m,i)=>im.setMatrixAt(i,m));im.frustumCulled=false;im.visible=false;im.renderOrder=2;scene.add(im);NIGHT.pools.push(im);}
   // street furniture before the shops; mailboxes at the houses; hydrants at the corners
   const pp=(n,x,z,fx,fz,post)=>{if(!PROPS[n])return;put(P,n,x,Y+0.17,z,fx,fz);if(post)addPost(x,z,post);};
   for(const o of T.lots){if(!/^Shop/.test(o.n))continue;const u=r();
@@ -5143,7 +5153,7 @@ function buildTown(){
       TOWNL.tex=new THREE.CanvasTexture(cv);TOWNL.tex.encoding=THREE.sRGBEncoding;TOWNL.tex.anisotropy=MAX_ANISO;}
     const a=new THREE.Vector3(),G=newG(),nr=new THREE.Vector3(0,0,1).transformDirection(M);
     for(const [lx,ly,u,v] of [[-4.5,0.32,0,0],[4.5,0.32,1,0],[4.5,1.48,1,1],[-4.5,1.48,0,1]]){a.set(lx,ly,0.335).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
-    G.i.push(0,1,2,0,2,3);meshOf(G,new THREE.MeshStandardMaterial({map:TOWNL.tex,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}
+    G.i.push(0,1,2,0,2,3);TOWNL.near.push(meshOf(G,new THREE.MeshStandardMaterial({map:TOWNL.tex,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})));}
   // the models, instanced
   const VIS={WaterTower:2200,Elevator:2600,Hall:1100,TownLamp:260,Mailbox:160};
   for(const n in I){const Tm=tpl(TOWNG.scene,n,false);I[n].sc=1.1;instancedM(Tm,I[n],true,VIS[n]||900);}
@@ -5163,7 +5173,8 @@ function initTown(){
     const q=spawnPed(L.ax==='x'?t:L.c+(r()-0.5)*1.2,L.ax==='x'?L.c+(r()-0.5)*1.2:t);if(!q)break;q.mode='line';q.line=L;q.path=[];q.town=true;}
   buildGrids();
 }
-function updateTown(){if(TOWNL.glow)TOWNL.glow.visible=NIGHT.n>0.05&&Math.hypot(camera.position.x-TOWN.x,camera.position.z-TOWN.z)<1500;}
+function updateTown(){if(!TOWNL.near)return;const d=Math.hypot(camera.position.x-TOWN.x,camera.position.z-TOWN.z);
+  for(const m of TOWNL.near)m.visible=d<1300;}
 function buildExtras(){
   if(!COUNTRYG)return;
   for(const P of [...Object.values(HW.paths),...ICS.flatMap(I=>[...I.ramps,...I.exits,...I.ents])]){for(let s=0;s<=P.len;s+=3){const q=polyAt(P,s),key=Math.floor(q.x/20)+'|'+Math.floor(q.z/20);
@@ -6991,7 +7002,7 @@ function cullSets(){
     for(let k=0;k<S.list.length;k++){if(!S.alive[k])continue;const p=S.list[k],dx=p[0]-cx,dz=p[2]-cz;
       if(dx*dx+dz*dz>v2||!seen(p[0],p[1]+S.cy,p[2],S.r,S.shadow))continue;
       for(const im of S.ims)im.setMatrixAt(n,S.mats[k]);n++;}
-    for(const im of S.ims){im.count=n;im.instanceMatrix.needsUpdate=true;}
+    for(const im of S.ims){im.count=n;im.visible=n>0;if(n)im.instanceMatrix.needsUpdate=true;}   // (none in range: not drawn at all, nor into the shadows)
   }
   updateLOD();
 }
@@ -7231,8 +7242,8 @@ function updateLOD(){   // (every frame, from cullSets: the frustum is set)
       for(const i of C.idx){const p=S.list[i],d=Math.hypot(p[0]-cx,p[2]-cz),k=p[5]||1;
         if(d<th){if(!seen(p[0],p[1]+5*k,p[2],7*k,true))continue;for(const im of S.hi)im.setMatrixAt(nh,S.mats[i]);nh++;}
         else if(d<S.far){if(!seen(p[0],p[1]+5*k,p[2],7*k,false))continue;for(const im of S.lo)im.setMatrixAt(nl,S.mats[i]);nl++;}}}
-    for(const im of S.hi){im.count=nh;im.instanceMatrix.needsUpdate=true;}
-    for(const im of S.lo){im.count=nl;im.instanceMatrix.needsUpdate=true;}
+    for(const im of S.hi){im.count=nh;im.visible=nh>0;if(nh)im.instanceMatrix.needsUpdate=true;}
+    for(const im of S.lo){im.count=nl;im.visible=nl>0;if(nl)im.instanceMatrix.needsUpdate=true;}
   }
 }
 function buildProps(){
@@ -8570,7 +8581,7 @@ function farmSpot(cx,cz,near){
   for(let k=0;k<40;k++){const R=pick(FARM.roads);let t;
     if(near){const q=R.ax==='z'?cz:cx,o=R.ax==='z'?Math.abs(R.X-cx):Math.abs(R.X-cz);if(o>1000)continue;const rr=rand(500,1100),dd=Math.sqrt(Math.max(0,rr*rr-o*o));t=q+(Math.random()<0.5?-dd:dd);}
     else t=rand(R.a,R.b);
-    const [lo,hi]=farmSpan(R,t);if(hi-lo<120||t<lo+10||t>hi-10)continue;
+    const [lo,hi]=farmSpan(R,t);if(hi-lo<(near?300:120)||t<lo+10||t>hi-10)continue;
     const x=R.ax==='z'?R.X:t,z=R.ax==='z'?t:R.X;if(inTown(x,z,0))continue;
     if(near){const dx=x-camera.position.x,dz=z-camera.position.z,f=camera.getWorldDirection(_ffv);if((dx*f.x+dz*f.z)/Math.hypot(dx,dz)>0.3&&Math.hypot(dx,dz)<1300)continue;}
     let busy=false;nearCars(x,z,o=>{if(Math.hypot(o.x-x,o.z-z)<30)busy=true;});if(busy)continue;
@@ -8585,6 +8596,8 @@ function initFarmTraffic(){
 }
 function updateFarmCar(c,dt){
   const H=c.hwy;
+  // (far from the camera, a step every ~0.1 s)
+  if(!H.turn&&Math.abs(c.x-camera.position.x)+Math.abs(c.z-camera.position.z)>900){H.acc=(H.acc||0)+dt;if(H.acc<0.1)return;dt=H.acc;H.acc=0;}else H.acc=0;
   // (now and then: far from the camera while it is out in the country, back on a road near it)
   H.back-=dt;if(H.back<=0){H.back=2;const cam=camera.position,d=Math.hypot(c.x-cam.x,c.z-cam.z);
     if(d>1500&&cam.x>MAXX+300&&!H.turn){const q=farmSpot(cam.x,cam.z,true);if(q){if(H.node&&H.node.car===c)H.node.car=null;farmPlace(c,q.R,q.d,q.t);c.v=c.hwV*0.8;return;}}}
@@ -8596,9 +8609,10 @@ function updateFarmCar(c,dt){
   let nx=null;if(!H.turn)for(const X of R.cross){const a=(X.t-H.t)*d;if(a>-1&&(d>0?X.t<hi:X.t>lo)){if(!nx||a<(nx.t-H.t)*d)nx=X;}}
   // (choose at the crossroads what it does: on, left or right, where that road goes on far enough)
   if(nx&&H.plan!==nx){H.plan=nx;const S=nx.S,opts=[];const [sl,sh]=farmSpan(S,R.X);
-    if((end-nx.t)*d>40)opts.push({S:R,d2:d,on:true});
-    for(const d2 of [1,-1]){if((d2>0?sh-R.X:R.X-sl)>60)opts.push({S,d2});}
-    H.choice=opts.length?pick(opts):null;}
+    if((end-nx.t)*d>40)opts.push({S:R,d2:d,on:true,w:(end-nx.t)*d+150});
+    for(const d2 of [1,-1]){const room=d2>0?sh-R.X:R.X-sl;if(room>60)opts.push({S,d2,w:room});}
+    // (rather the ways that go on far: weighted by the road ahead, so few end in a turn round soon after)
+    let W=0;for(const o of opts)W+=o.w;let u=Math.random()*W;H.choice=null;for(const o of opts){u-=o.w;if(u<=0){H.choice=o;break;}}if(!H.choice&&opts.length)H.choice=opts[opts.length-1];}
   let gap=999,lv=0;const fx=Math.sin(c.a),fz=Math.cos(c.a);
   nearCars(c.x+fx*20,c.z+fz*20,o=>{if(o===c||o.hidden)return;const dx=o.x-c.x,dz=o.z-c.z,al=dx*fx+dz*fz;
     if(al<=0||al>40||Math.abs(dx*fz-dz*fx)>1.8)return;const g=al-(c.len+o.len)/2;
@@ -8629,6 +8643,7 @@ function updateFarmCar(c,dt){
       const ctl=R.ax==='z'?{x:K.x,z:K2.z}:{x:K2.x,z:K.z};
       H.turn={P:bezPath([{x:E.x,z:E.z},ctl,{x:Q.x,z:Q.z}],10),s:Math.max(0,9-dN),S,d2:C.d2,t2:R.X+C.d2*9};}}
   // (the road's end: round, across its shoulders)
+  if((end-H.t)*d<=7&&!H.turn&&Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>400){farmPlace(c,R,-d,H.t);c.v=Math.min(c.v,4);return;}   // (out of sight: round at once)
   if((end-H.t)*d<=7&&!H.turn){const E=farmLane(R,d,H.t),Q=farmLane(R,-d,H.t),A=farmLane(R,d,H.t+d*7,3.2),B=farmLane(R,-d,H.t+d*7,3.2);
     H.turn={P:bezPath([{x:E.x,z:E.z},{x:A.x,z:A.z},{x:B.x,z:B.z},{x:Q.x,z:Q.z}],12),s:0,S:R,d2:-d,t2:H.t,u:true};c.ind=1;}
 }

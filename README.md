@@ -1165,6 +1165,16 @@ on the walks and cars sit on the asphalt.
 
 **People.** 26 of them (10 on phones) walk up and down the town's walks.
 
+**At night.**
+- The lanterns glow and throw pools of light on the walks and the street, with streaks on the wet asphalt.
+- The shop windows are lit from inside, and about half the rooms upstairs too.
+
+**Draw calls.** Its streets' meshes are drawn only within 1.3 km.
+
+**A fix for the whole game.** `cullSets` and `updateLOD` used to leave every instanced set in the scene even with
+no instance in range: still a draw call, and drawn into the shadow maps too. Such a set is now hidden until
+something of it is in range.
+
 ### Traffic on the farm roads
 
 30 cars (12 on phones) drive the gravel roads, as mode `hw` with `hwy.farm`, in `updateFarmCar`.
