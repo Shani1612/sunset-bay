@@ -1121,6 +1121,54 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v41: a real sky, weather and a cinematic camera
+
+- **Sun path** (`sunAt`, `SKY`):
+  - The sun rises ENE, peaks at about 62° in the south at 12:45, and sets WNW over the sea at about 19:45.
+  - The game starts at 14:30. One game hour lasts 2 real minutes, so the sunset comes after about 9 minutes.
+    `?hour=19` starts at that hour.
+  - **N** or the button by the clock cycles sunset (19:00), night (21:30) and day (14:30), and the clock runs
+    fast to the new time.
+  - The shadow light stays at least 7° up; the sun disc follows the true sun.
+  - `applySky` blends the colours of the sun, hemi light, fog, sea and exposure for each elevation (golden hour,
+    sunset, night) and for the weather.
+- **Sky shader:**
+  - the sunset palette and the Belt of Venus;
+  - a big reddened disc and clouds lit pink and gold from below;
+  - overcast and storm decks, a rainbow at 42° as the weather clears, the lightning flash;
+  - the v40 night sky, now with the moon on its own arc.
+- **Real reflections** (`ENVS`): a cube camera renders only the sky (256 px, 128 on phones) when it changes, at
+  most every 0.5 s, so windows, cars and the sea reflect the sunset or the storm.
+- **Weather** (`WX`):
+  - The states run clear, cloudy, rain, storm and clearing, each lasting a few minutes; rain is about a fifth of
+    the time.
+  - **T** or the ☁️ button cycles auto, clear, rain and storm. `?weather=rain|storm|clear` sets it.
+  - Fog closes in, the sun dims and the sea darkens and roughens. The trees sway harder (`uWindK`) and cars turn
+    their lights on.
+- **Rain** (`RAIN`):
+  - 12000 streaks (4000 on phones) wrapped around the camera, plus 700 splashes;
+  - `rainOcc`, a depth map from above (128 m, redrawn when the camera moves 30 m or every 6 s), stops rain
+    under roofs, awnings and bridges.
+- **Wet ground** (`WETU`, `wetMat`):
+  - streets, pavements and the asphalt of the highway, bridges and lay-bys darken and turn glossy;
+  - puddles become mirrors with ripple rings; the ground dries slowly after the rain.
+  - No new draw calls.
+- **Light streaks** (`WREF`): street lamps, masts and car lights leave long reflections on the wet road (1 draw
+  call).
+- **Lightning and sound:**
+  - storm flashes with double flickers, and branching bolts that mostly fall in view, 0.6–1.6 km away;
+  - thunder delayed by distance, and a rain hiss (WebAudio).
+- **Cinematic camera** (`PP`, WebGL2 desktop only; `?pp=0` turns it off; QL levels 0–1 full, 2–3 bloom, 4 off):
+  - an MSAA scene target, then bloom (dual-filter blur), sun shafts (the top level only), drops on the lens in
+    rain, a colour grade for each mood (warm at sunset, cool in a storm, blue at night), a vignette and grain.
+  - It adds about 14 full-screen draws.
+- **Cost** (`cg_perf` street, high, sea):
+  - default: 799, 524, 585 calls;
+  - sunset 780, 530, 606; storm 816, 540, 605.
+  - The JS time sits at 4.5–4.9 ms under the software GPU; each PP pass costs about 0.005 ms of JS.
+- **Checks:** a soak of 20000 `nightFrame` steps (every state appears, no NaN, the flash stays ≤ 1);
+  `grass_audit`, `train_test` and `gse_soak` are unchanged.
+
 ## v40: night
 
 - **Game clock:** `gameHour()` = 10:00 + one game hour per 2 real minutes, so dusk comes after about 16 minutes of play.
