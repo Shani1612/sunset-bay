@@ -1219,7 +1219,7 @@ const RSZ=[
   {k:'apPark',x0:986,x1:1113,z0:-424,z1:-262,Y:0.4,ease:14},
   {k:'apParkIn',x0:1027,x1:1043,z0:-433,z1:-424,Y:0.4,ease:5}];
 function rsIn(x,z,m){for(const Z of RSZ)if(x>Z.x0-m&&x<Z.x1+m&&z>Z.z0-m&&z<Z.z1+m)return Z;return null;}
-const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:terrNatural(P.x,P.z)+11,b0:CZ+1830,b1:CZ+2180};})();
+const RSL=(()=>{const s=CZ+1870,v=-170,P=hwPt(s,v);return {s,v,x:P.x,z:P.z,T:terrNatural(P.x,P.z)+11,b0:CZ+1830,b1:CZ+2240};})();
 function rsHill(x,z){const d=Math.hypot(x-RSL.x,z-RSL.z);return d>=74?0:1-sstep(26,74,d);}
 const bayW=s=>13*sstep(0,1,clamp(Math.min(s-RSL.b0,RSL.b1-s)/55,0,1));   // (v54: 55 m tapers in and out)
 function inBay(L,m){return !!L&&L.s>RSL.b0-m&&L.s<RSL.b1+m&&L.v<-HW_HALF+0.5&&-L.v-HW_HALF<bayW(L.s)+m;}
@@ -1331,7 +1331,7 @@ const FARM=(()=>{
 // The two ramps meet at the farm road's end (E) in a fork, paved; the farm road's end eased to the highway's height
 // over 90 m. The town's leave from and join the lookout's lay-by (lay: its outer line their base). Each ramp a list
 // of points along its way of travel {x, z, y, hw (its lane's half width), tap (on the taper), s}
-const SLIP_LANE=3.8,SLIP_SH=0.7,SLIP_G=new Map();
+const SLIP_LANE=4.4,SLIP_SH=0.7,SLIP_G=new Map();
 const SLIPS=(()=>{const out=[];
   const bez=(P0,P1,P2,P3,n)=>{const r=[];for(let i=0;i<=n;i++){const t=i/n,a=(1-t)**3,b=3*(1-t)**2*t,c=3*(1-t)*t*t,d=t**3;
     r.push({x:a*P0.x+b*P1.x+c*P2.x+d*P3.x,z:a*P0.z+b*P1.z+c*P2.z+d*P3.z});}return r;};
@@ -1372,7 +1372,7 @@ const SLIPS=(()=>{const out=[];
     out.push(S);};
   mk(CZ-800,1,'airport',100,40,55,35);       // (the airport's: east, the -s carriageway; the exit clear of the city's entrance ramp)
   mk(CZ+800,1,'fields',50,14,110,30);         // (east: the exit just past the river bridge, the entrance clear of the city's exit)
-  mk(CZ+2000,-1,'town',60,40,30,30,true);     // (west, off and onto the lookout's lay-by: to the town, down the farm roads)
+  mk(CZ+2000,-1,'town',120,60,60,45,true);     // (west, off and onto the lookout's lay-by: to the town, down the farm roads)
   return out;})();
 // (x, z) on or near a slip's paving (m round it): {y, e (how far out of its edge)}; null off it
 function slipNear(x,z,m){let best=null;const i0=Math.floor((x-m-10)/10),i1=Math.floor((x+m+10)/10),j0=Math.floor((z-m-10)/10),j1=Math.floor((z+m+10)/10);
@@ -1503,10 +1503,10 @@ function terrRaw(x,z){
   // (the roadside places: level, eased into the land; the lookout's hill; its lay-by at the road's height)
   for(const Z of RSZ){const e=Math.hypot(Math.max(Z.x0-x,0,x-Z.x1),Math.max(Z.z0-z,0,z-Z.z1));if(e<Z.ease)h=lerp(h,Z.Y,1-sstep(0,Z.ease,e));}
   {const k=rsHill(x,z);if(k>0)h=lerp(h,RSL.T,k);}
+  // (v54: the slips' ramps, at their height, eased into the land over 14 m; before the lay-by's, which wins on it)
+  {const q=slipNear(x,z,14);if(q)h=lerp(h,q.y-0.03,1-sstep(0,14,Math.max(0,q.e)));}
   if(L&&L.s>RSL.b0-12&&L.s<RSL.b1+12&&L.v<-HW_HALF&&L.v>-60){const e=Math.max(0,-L.v-HW_HALF-bayW(L.s));
     h=lerp(h,hwRoadY(L.s,-HW_HALF)-0.03,1-sstep(0,14,e));}
-  // (v54: the slips' bays and roads, at their height, eased into the land over 14 m)
-  {const q=slipNear(x,z,14);if(q)h=lerp(h,q.y-0.03,1-sstep(0,14,Math.max(0,q.e)));}
   // (the farm roads last (v50): the road at its own profile, its ditches, blended into the land as it is by now. Set
   // first, the yards', the town's, the airport's and the railway's levelling pulled the ground up over the gravel)
   {const F=farmRoad(x,z);if(F){const d=F.d,dd=0.3*farmDitch(F,x,z),rd=d<3.6?F.r+0.05*(1-d/3.6):d<5.5?F.r-dd*sstep(3.6,5.5,d):F.r-dd;
