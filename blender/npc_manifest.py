@@ -14,6 +14,9 @@ d = sys.argv[1] if len(sys.argv) > 1 else 'city/assets/npc'
 # accepted, as for the player: at the wheel the thighs press the shirt's hem into the jeans' waist, under
 # the car's door (city/index.html seats drivers inside the car body)
 ACCEPTED = {('Drive', 'TShirt>Jeans')}
+# accepted up to a limit (mm), on LOD0 only (LOD1's check, at 1 cm, must still pass): while getting up from a fall,
+# kneeling, the jeans' hem dips into the shoe's collar for a moment (the shoe is drawn over it, and it lasts ~1 s)
+ACCEPTED_MM = {('GetUp', 'Jeans>Shoe_L'): 10.0, ('GetUp', 'Jeans>Shoe_R'): 10.0}
 out = {}
 SHOES = json.load(open(os.path.join(d, 'shoes.json'))) if os.path.exists(os.path.join(d, 'shoes.json')) else {}
 for rp in sorted(glob.glob(os.path.join(d, '*_report.json'))):
@@ -27,6 +30,9 @@ for rp in sorted(glob.glob(os.path.join(d, '*_report.json'))):
     for table in ('checks', 'checks_lod1 (1 cm)'):
         for anim, found in R.get(table, {}).items():
             for k, v in found.items():
+                lim = ACCEPTED_MM.get((anim, k)) if table == 'checks' else None
+                if lim is not None and isinstance(v, dict) and v.get('worst_mm', 1e9) <= lim:
+                    continue
                 if (anim, k) not in ACCEPTED:
                     bad.append('%s %s %s %s' % (table, anim, k, v))
     if bad:
