@@ -1589,8 +1589,9 @@ function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.hei
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();t.image=c;t.needsUpdate=true;MOB_STATS.n++;MOB_STATS.mb+=c.width*c.height*5.3e-6;
   if(release)t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};}
 function mobScene(root){const seen=new Set();root.traverse(o=>{if(!o.material)return;
-  for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,MOB_TEX[k],true);}}});}
-function mobLoader(L){if(!MOBILE)return;const P0=L.parse.bind(L);L.parse=(d,pa,ok,err)=>P0(d,pa,g=>{try{mobScene(g.scene);}catch(e){console.warn('textures',e);}ok(g);},err);}
+  // (v50: the colour maps at 512 px but the people's, at 1024: the phone's page died of its memory)
+  for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,k==='map'&&!o.isSkinnedMesh?512:MOB_TEX[k],true);}}});}
+function mobLoader(L){if(!MOBILE)return;const P0=L.parse.bind(L);L.parse=(d,pa,ok,err)=>P0(d,pa,g=>{try{mobScene(g.scene);}catch(e){console.warn('textures',e);}ok(g);g.parser=null;},err);}   // (v50: and the file's parser, which keeps the whole file)
 mobLoader(gltfL);
 if(MOBILE){const L0=texL.load.bind(texL);texL.load=(u,ok,pr,er)=>L0(u,t=>{mobShrink(t,1024,false);if(ok)ok(t);},pr,er);}   // (the textures of their own: 1024 px at most)
 const _relArr=function(){this.array=null;};
@@ -2354,7 +2355,7 @@ function buildBuildings(){
     const ch=newChunk();
     if(b.towers){                                        // two glass towers on a plaza, facing south
       for(const ox of [4,52])placeBuilding(ch,towers[(tk++)%towers.length],b.x0+ox,b.z0+46,1,0,1);
-      continue;
+      finishChunk(ch);continue;
     }
     // each run goes along the block with the street on its right-hand side (split by the alley, where there is one)
     const cN=COM_Z.has(b.j),cS=COM_Z.has(b.j+1),cE=COM_X.has(b.i+1),cW=COM_X.has(b.i);
@@ -2364,6 +2365,7 @@ function buildBuildings(){
     else{run(ch,b.x1,b.z0,-1,0,b.x1-b.x0,false,cN);run(ch,b.x0,b.z1,1,0,b.x1-b.x0,false,cS);}
     run(ch,b.x1,b.z1-18,0,-1,b.z1-b.z0-36,true,cE);      // east side
     run(ch,b.x0,b.z0+18,0,1,b.z1-b.z0-36,true,cW);       // west side
+    finishChunk(ch);
   }
   // the skyline beyond the city: towers (in their light version) to the north, east and south
   const sky=newChunk(true),spots=[];
@@ -2373,16 +2375,24 @@ function buildBuildings(){
     if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<70))continue;spots.push([x,z]);
     const a=rr(0,Math.PI*2);placeBuilding(sky,rpick(towers),x,z,Math.cos(a),Math.sin(a),1,true);SKY_SPOTS.push([x,z,a]);
   }
+  finishChunk(sky);
   // the rows closing the city (north, south, east), facing in; split into chunks of about one block
   const ringRuns=[[MINX,MINZ,1,0,MAXX-MINX],[MAXX,MAXZ,-1,0,MAXX-MINX],[MAXX,MINZ,0,1,CZ-12.5-MINZ],[MAXX,CZ+12.5,0,1,MAXZ-CZ-12.5]];   // (the east row open for the street to the highway)
   for(const [ax,az,ux,uz,L] of ringRuns){
     const list=fillRun(L);let o=0,ch=newChunk(),used=0;
     for(const {v,sx} of list){
-      if(used>110){ch=newChunk();used=0;}
+      if(used>110){finishChunk(ch);ch=newChunk();used=0;}
       placeBuilding(ch,v,ax+ux*o,az+uz*o,ux,uz,sx);o+=v.W*sx;used+=v.W*sx;
     }
+    finishChunk(ch);
   }
-  for(const ch of CHUNKS){
+  for(const ch of CHUNKS)if(ch.hiB)finishChunk(ch);
+  buildRegions();
+}
+// (v50) a chunk's buckets made into its meshes as soon as its buildings are placed: the buckets (plain arrays, 8
+// bytes a number) of all the chunks at once came to over 2 GB while the city was built, and a phone's page died
+function finishChunk(ch){
+  if(!ch.hiB)return;{
     for(const [B,G] of [[ch.hiB,ch.hi],[ch.loB,ch.lo]])for(const [key,{b,src}] of B){
       const m=bucketMesh(b,key==='SignText'?signMat():b.pa?(key==='SideWin'?sideWinMat():flatGlassMat(key==='GlassLit')):cityMat(key,src));
       // (the glass neither casts nor takes the sun's shadow map: on a mirror-smooth pane its acne shows as stripes of
@@ -2397,7 +2407,6 @@ function buildBuildings(){
     ch.center=ch.box.getCenter(new THREE.Vector3());ch.radius=ch.box.getSize(new THREE.Vector3()).length()/2;
     scene.add(ch.hi,ch.lo);ch.lo.visible=false;
   }
-  buildRegions();
 }
 function signMat(){return MATS.SignText||(MATS.SignText=new THREE.MeshStandardMaterial({map:signAtlas(),alphaTest:0.5,roughness:0.6}));}
 // near chunks in full detail, far ones in the light version
