@@ -18,6 +18,22 @@ designs, after the main streets of small farm towns:
               a low steel shed by the track
   FuelStop    a small filling station: a canopy on two posts over two pumps, a little kiosk behind
   TownLamp    an old-style street lamp: a fluted cast-iron post, a lantern (its glass lit at night by the game)
+
+The residential lanes' houses (each centred on x, its front (porch steps) toward -y; the game reads their bounds from
+town_report.json's 'bounds'):
+  Cottage     a storey and a half, 9 x 7.5 m: pale blue lap siding, a steep slate roof with two dormers, a gabled hood
+              on posts over the red door, shuttered windows with flower boxes, a brick chimney
+  Bungalow    one storey, 11 x 9 m: sage siding, a low roof running down over a deep porch on tapered columns on
+              stone piers, paired windows, a stone chimney up its side
+  Foursquare  two storeys, 9 x 9 m: ochre siding on a brick base, a hip roof with a dormer, a porch across the front
+              with a rail, a band between the floors
+  GableHouse  two storeys with its gable to the street, 8 x 11 m: grey siding, a red roof, a round attic window, a
+              porch across the front with a pediment over the steps
+  School      a one-storey brick schoolhouse, 24 x 12 m: tall windows, a gabled entrance with double doors and a sign
+              board, a bell cupola on the ridge
+  PicketFence a 2.4 m panel of white pickets (the game lines the front yards with them)
+  Shed        a small red garden shed with a white door
+  Swing       a playground swing: an A-frame of steel tubes, two seats on chains
 """
 import bpy, sys, os, math
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -40,6 +56,18 @@ K.SPEC.update({
     'canopy_white': ('#f1f1ee', 0.45, 0.0, 'paint'), 'pump_red': ('#a52a24', 0.4, 0.0, 'plastic'),
     'sign_board': ('#efe6cf', 0.6, 0.0, 'paint'), 'door_wood': ('#6b4428', 0.6, 0.0, 'wood'),
     'lamp_glass': ('#fff4dc', 0.2, 0.0, 'plain'),
+    # (the lanes' houses)
+    'siding_blue': ('#93adc2', 0.6, 0.0, 'paint'), 'siding_sagep': ('#8fa083', 0.6, 0.0, 'paint'),
+    'siding_ochre': ('#cfa968', 0.6, 0.0, 'paint'), 'siding_grey': ('#a3a6a6', 0.6, 0.0, 'paint'),
+    'trim_w': ('#f2f0ea', 0.5, 0.0, 'paint'), 'shutter_navy': ('#24324a', 0.5, 0.0, 'paint'),
+    'shutter_green': ('#2b4632', 0.5, 0.0, 'paint'), 'door_red': ('#8c2a22', 0.5, 0.0, 'paint'),
+    'door_green': ('#2c4a33', 0.5, 0.0, 'paint'), 'roof_slate': ('#46505a', 0.9, 0.0, 'concrete'),
+    'roof_brown': ('#5b4636', 0.9, 0.0, 'concrete'), 'roof_red': ('#7a3a2c', 0.88, 0.0, 'concrete'),
+    'stone_pier': ('#8d8578', 0.9, 0.0, 'concrete'), 'shed_red': ('#93362a', 0.7, 0.0, 'paint'),
+    'chimney_brick': ('#8a4b3a', 0.9, 0.0, 'concrete'), 'flower_pink': ('#c4486a', 0.8, 0.0, 'paint'),
+    'flower_yellow': ('#e0b83a', 0.8, 0.0, 'paint'), 'leaf_box': ('#3e6a34', 0.8, 0.0, 'paint'),
+    'deck_grey': ('#8a8682', 0.8, 0.0, 'wood'), 'found_grey': ('#77736d', 0.9, 0.0, 'concrete'),
+    'swing_blue': ('#2f5f8f', 0.45, 0.3, 'paint'), 'seat_black': ('#202020', 0.7, 0.0, 'rubber'),
 })
 
 
@@ -301,9 +329,332 @@ def town_lamp():
     return b.done()
 
 
+# ---------------------------------------------------------------- the lanes' houses
+def lap_wall(b, L, H, key, at, axis, t=0.12, out=1):
+    """A wall of lap siding, L long, H tall: its profile a saw of 20 cm boards (as make_farm.py's)"""
+    prof, n = [], max(1, int(H / 0.2))
+    for i in range(n):
+        z0 = i * H / n
+        prof += [(out * (t / 2 + 0.025), z0), (out * t / 2, z0 + H / n - 0.01)]
+    prof += [(out * t / 2, H), (-out * t / 2, H), (-out * t / 2, 0)]
+    if out < 0:
+        prof = prof[::-1]
+    b.prism(prof, L, key, axis=axis, at=at)
+
+
+def walls(b, W, D, H, key, z0):
+    """Four lap-sided walls round W x D (centred), from z0, and white corner boards"""
+    lap_wall(b, W, H, key, (0, -D / 2, z0), 'x', out=-1)
+    lap_wall(b, W, H, key, (0, D / 2, z0), 'x')
+    lap_wall(b, D, H, key, (-W / 2, 0, z0), 'y', out=-1)
+    lap_wall(b, D, H, key, (W / 2, 0, z0), 'y')
+    for x in (-W / 2, W / 2):
+        for y in (-D / 2, D / 2):
+            b.box((0.2, 0.2, H), 'trim_w', at=(x, y, z0))
+
+
+def roof_slabs(b, W, D, h0, rise, key, over=0.45, along='y', cx=0.0, cy=0.0, t=0.16):
+    """A gable roof as two slabs from the eaves to the ridge (as make_farm.py's): W across the ridge, D along it"""
+    for s in (-1, 1):
+        e = (s * (W / 2 + over), h0 - over * rise / (W / 2))
+        r = (0.0, h0 + rise)
+        mx, mz = (e[0] + r[0]) / 2, (e[1] + r[1]) / 2
+        L = math.hypot(e[0] - r[0], e[1] - r[1]) + 0.05
+        ang = math.degrees(math.atan((r[1] - e[1]) / (r[0] - e[0])))
+        if along == 'y':
+            b.box((L, D + 2 * over, t), key, at=(cx + mx, cy, mz - t / 2), rot=RY(-ang))
+        else:
+            b.box((D + 2 * over, L, t), key, at=(cx, cy + mx, mz - t / 2), rot=RX(ang))
+
+
+def window(b, at, w, h, face='-y', shutters=None, frame='trim_w', box=None):
+    """A double-hung window on a wall's face (at: its sill's centre on the face): glass, frame, sash bar; shutters
+    (their paint key) either side; a flower box under it (box: the flowers' key)"""
+    x, y, z = at
+    sg = 1 if face[0] == '+' else -1
+    if face[1] == 'y':
+        P = lambda u, o: (x + u, y + sg * (o + 0.03), z)
+        S = lambda a, d, c: (a, d, c)
+    else:
+        P = lambda u, o: (x + sg * (o + 0.03), y + u, z)
+        S = lambda a, d, c: (d, a, c)
+    def put(size, key, u, o, dz):
+        p = P(u, o)
+        b.box(S(*size), key, at=(p[0], p[1], p[2] + dz))
+    put((w + 0.16, 0.06, h + 0.16), frame, 0, 0.03, -0.08)
+    put((w, 0.03, h), 'glass_dark', 0, 0.065, 0)
+    put((w, 0.05, 0.05), frame, 0, 0.08, h / 2 - 0.025)
+    put((0.04, 0.04, h), frame, 0, 0.085, 0)
+    put((w + 0.3, 0.12, 0.06), frame, 0, 0.06, -0.12)                                   # (the sill)
+    if shutters:
+        for s_ in (-1, 1):
+            put((w * 0.45, 0.05, h + 0.1), shutters, s_ * (w / 2 + w * 0.26), 0.04, -0.05)
+    if box:
+        put((w + 0.1, 0.28, 0.22), 'wood', 0, 0.2, -0.42)
+        for k in range(5):
+            p = P(-w / 2 + (k + 0.5) * w / 5, 0.22)
+            b.ball(0.13, box if k % 2 == 0 else 'leaf_box', at=(p[0], p[1], p[2] - 0.17), sub=1)
+
+
+def porch_rail(b, x0, x1, y, z0):
+    """A porch rail from x0 to x1 at y: a top and a bottom rail, balusters"""
+    b.box((x1 - x0, 0.08, 0.08), 'trim_w', at=((x0 + x1) / 2, y, z0 + 0.87))
+    b.box((x1 - x0, 0.06, 0.06), 'trim_w', at=((x0 + x1) / 2, y, z0 + 0.1))
+    n = max(1, int((x1 - x0) / 0.16))
+    for k in range(n):
+        b.box((0.04, 0.04, 0.8), 'trim_w', at=(x0 + (k + 0.5) * (x1 - x0) / n, y, z0 + 0.08))
+
+
+def steps(b, w, y, n, key='found_grey', rise=0.17):
+    """n steps down from y toward -y"""
+    for k in range(n):
+        b.box((w, 0.32, rise * (n - k)), key, at=(0, y - 0.16 - k * 0.3, 0))
+
+
+def cottage():
+    b = Build('Cottage')
+    W, D, H, F = 9.0, 7.5, 3.0, 0.5
+    b.box((W + 0.3, D + 0.3, F), 'found_grey', at=(0, 0, 0))
+    walls(b, W, D, H, 'siding_blue', F)
+    rise = 4.0
+    for x in (-W / 2, W / 2):
+        b.prism([(-D / 2, H + F), (D / 2, H + F), (0, H + F + rise)], 0.12, 'siding_blue', axis='x', at=(x, 0, 0))
+    roof_slabs(b, D, W, H + F, rise, 'roof_slate', along='x')
+    for y in (-D / 2, D / 2):
+        b.box((W + 0.9, 0.24, 0.22), 'trim_w', at=(0, y + (0.4 if y > 0 else -0.4), H + F - 0.25))
+    # (two dormers on the front slope: their fronts at y = -2.0, where the roof is 5.37 m up)
+    for x in (-2.2, 2.2):
+        b.box((1.5, 1.6, 1.5), 'siding_blue', at=(x, -1.2, 4.6))
+        b.prism([(-0.95, 6.1), (0.95, 6.1), (0, 6.8)], 1.8, 'roof_slate', axis='y', at=(x, -1.1, 0))
+        window(b, (x, -2.0, 4.85), 0.75, 0.9)
+    b.box((0.8, 0.7, 4.2), 'chimney_brick', at=(W / 2 - 1.1, 1.0, 4.0))
+    b.box((0.95, 0.85, 0.12), 'found_grey', at=(W / 2 - 1.1, 1.0, 8.2))
+    # the hood over the door on two posts, the stoop and its steps
+    b.box((2.6, 1.6, F), 'found_grey', at=(0, -D / 2 - 0.8, 0))
+    for x in (-1.1, 1.1):
+        b.box((0.14, 0.14, 2.4), 'trim_w', at=(x, -D / 2 - 1.45, F))
+    b.prism([(-1.5, H + F - 0.15), (1.5, H + F - 0.15), (0, H + F + 0.65)], 1.8, 'roof_slate', axis='y', at=(0, -D / 2 - 0.85, 0))
+    b.prism([(-1.3, H + F - 0.15), (1.3, H + F - 0.15), (0, H + F + 0.5)], 0.08, 'trim_w', axis='y', at=(0, -D / 2 - 1.7, 0))
+    steps(b, 1.6, -D / 2 - 1.6, 2)
+    b.box((1.2, 0.06, 2.25), 'trim_w', at=(0, -D / 2 - 0.02, F - 0.02))
+    b.box((1.0, 0.08, 2.1), 'door_red', at=(0, -D / 2 - 0.05, F))
+    for x in (-2.8, 2.8):
+        window(b, (x, -D / 2 - 0.06, 1.4), 1.0, 1.4, shutters='shutter_navy', box='flower_pink')
+    for sx in (-1, 1):
+        for y in (-1.6, 1.6):
+            window(b, (sx * (W / 2 + 0.06), y, 1.4), 0.9, 1.3, face=('+x' if sx > 0 else '-x'))
+        window(b, (sx * (W / 2 + 0.06), 0, 4.3), 0.8, 1.0, face=('+x' if sx > 0 else '-x'))
+    return b.done()
+
+
+def bungalow():
+    b = Build('Bungalow')
+    W, D, H, F, P = 11.0, 9.0, 2.9, 0.6, 2.8
+    b.box((W + 0.3, D + 0.3, F), 'found_grey', at=(0, 0, 0))
+    walls(b, W, D, H, 'siding_sagep', F)
+    # the porch across the front, under the main roof (which runs down over it)
+    b.box((W + 0.4, P, F), 'stone_pier', at=(0, -D / 2 - P / 2, 0))
+    b.box((W + 0.4, P, 0.06), 'deck_grey', at=(0, -D / 2 - P / 2, F))
+    for x in (-W / 2 + 0.2, -1.6, 1.6, W / 2 - 0.2):
+        b.box((0.7, 0.7, 1.0), 'stone_pier', at=(x, -D / 2 - P + 0.35, F))
+        b.cyl(0.3, 0.19, 1.45, 'trim_w', at=(x, -D / 2 - P + 0.35, F + 1.0), segs=4, rot=RZ(45))
+    b.box((W + 0.6, 0.3, 0.3), 'trim_w', at=(0, -D / 2 - P + 0.35, F + 2.45))
+    for x0, x1 in ((-W / 2 + 0.55, -1.95), (1.95, W / 2 - 0.55)):
+        porch_rail(b, x0, x1, -D / 2 - P + 0.35, F)
+    span, cy, rise = D + P, -P / 2, 2.4
+    roof_slabs(b, span, W, H + F, rise, 'roof_brown', along='x', cy=cy, over=0.5)
+    for x in (-W / 2, W / 2):
+        b.prism([(-D / 2 - P + 0.35, H + F), (D / 2, H + F), (cy, H + F + rise)], 0.12, 'siding_sagep', axis='x', at=(x, 0, 0))
+    b.box((W + 1.0, 0.22, 0.25), 'trim_w', at=(0, D / 2 + 0.5, H + F - 0.3))
+    # (a wide shed dormer on the front slope)
+    b.box((3.6, 1.8, 1.0), 'siding_sagep', at=(0, -2.0, 4.15))
+    b.box((4.2, 2.4, 0.14), 'roof_brown', at=(0, -2.0, 5.15), rot=RX(-6))
+    for x in (-0.8, 0.8):
+        window(b, (x, -2.9, 4.3), 0.7, 0.6)
+    # the stone chimney up the left side
+    b.box((1.0, 1.4, 6.6), 'stone_pier', at=(-W / 2 - 0.45, 1.0, 0))
+    b.box((0.7, 1.0, 0.8), 'stone_pier', at=(-W / 2 - 0.45, 1.0, 6.6))
+    steps(b, 2.4, -D / 2 - P, 3)
+    b.box((1.25, 0.06, 2.3), 'trim_w', at=(0, -D / 2 - 0.02, F - 0.02))
+    b.box((1.05, 0.08, 2.15), 'door_green', at=(0, -D / 2 - 0.05, F))
+    b.box((0.6, 0.04, 0.5), 'glass_dark', at=(0, -D / 2 - 0.1, F + 1.35))
+    for x in (-3.6, -2.7, 2.7, 3.6):
+        window(b, (x, -D / 2 - 0.06, 1.45), 0.8, 1.35)
+    for sx in (-1, 1):
+        for y in (-2.2, 1.0 if sx > 0 else 2.8):
+            window(b, (sx * (W / 2 + 0.06), y, 1.45), 0.9, 1.3, face=('+x' if sx > 0 else '-x'))
+    for x in (-4.5, 4.5):                                                                      # (porch chairs)
+        b.box((0.6, 0.6, 0.45), 'wood', at=(x * 0.8, -D / 2 - 1.0, F))
+        b.box((0.6, 0.08, 0.6), 'wood', at=(x * 0.8, -D / 2 - 0.72, F + 0.45))
+    return b.done()
+
+
+def foursquare():
+    b = Build('Foursquare')
+    S, H, F = 9.0, 6.2, 0.7
+    b.box((S + 0.3, S + 0.3, F), 'chimney_brick', at=(0, 0, 0))
+    walls(b, S, S, H, 'siding_ochre', F)
+    b.box((S + 0.3, S + 0.3, 0.2), 'trim_w', at=(0, 0, F + 3.05))                            # (the band between floors)
+    b.box((S + 0.5, S + 0.5, 0.3), 'trim_w', at=(0, 0, F + H - 0.3))                           # (the frieze)
+    R0 = (S / 2 + 0.6) * math.sqrt(2)
+    b.lathe([(0.0, 0.0), (R0, 0.0), (0.0, 3.0)], 'roof_slate', segs=4, rot=RZ(45), smooth=False, at=(0, 0, F + H))
+    # (a hipped dormer on the front slope: its front at y = -3.3, where the roof is 7.96 m up)
+    b.box((2.2, 2.0, 1.3), 'siding_ochre', at=(0, -2.3, 7.3))
+    b.prism([(-1.35, 8.6), (1.35, 8.6), (0, 9.2)], 2.2, 'roof_slate', axis='y', at=(0, -2.2, 0))
+    window(b, (0, -3.3, 7.6), 1.2, 0.7)
+    b.box((0.9, 0.9, 4.0), 'chimney_brick', at=(2.5, 2.5, 7.0))
+    # the porch across the front: columns, a rail either side of the steps, its low roof
+    b.box((S + 0.4, 2.6, F), 'chimney_brick', at=(0, -S / 2 - 1.3, 0))
+    b.box((S + 0.4, 2.6, 0.06), 'deck_grey', at=(0, -S / 2 - 1.3, F))
+    for x in (-S / 2, -1.5, 1.5, S / 2):
+        b.box((0.3, 0.3, 2.8), 'trim_w', at=(x, -S / 2 - 2.45, F))
+    b.box((S + 0.5, 0.3, 0.3), 'trim_w', at=(0, -S / 2 - 2.45, F + 2.8))
+    b.box((S + 0.9, 3.0, 0.14), 'roof_slate', at=(0, -S / 2 - 1.5, F + 3.1), rot=RX(-8))
+    for x0, x1 in ((-S / 2 + 0.15, -1.65), (1.65, S / 2 - 0.15)):
+        porch_rail(b, x0, x1, -S / 2 - 2.45, F)
+    steps(b, 2.6, -S / 2 - 2.6, 4)
+    b.box((1.2, 0.06, 2.3), 'trim_w', at=(0, -S / 2 - 0.02, F - 0.02))
+    b.box((1.0, 0.08, 2.15), 'door_red', at=(0, -S / 2 - 0.05, F))
+    for x in (-2.6, 2.6):
+        window(b, (x, -S / 2 - 0.06, F + 0.9), 1.0, 1.6, shutters='shutter_green')
+        window(b, (x, -S / 2 - 0.06, F + 3.75), 1.0, 1.5, shutters='shutter_green')
+    window(b, (0, -S / 2 - 0.06, F + 4.0), 0.6, 0.9)
+    for sx in (-1, 1):
+        for y in (-2.0, 2.0):
+            for z in (F + 0.9, F + 3.75):
+                window(b, (sx * (S / 2 + 0.06), y, z), 0.95, 1.5, face=('+x' if sx > 0 else '-x'))
+    return b.done()
+
+
+def gable_house():
+    b = Build('GableHouse')
+    W, D, H, F = 8.0, 11.0, 5.6, 0.6
+    b.box((W + 0.3, D + 0.3, F), 'found_grey', at=(0, 0, 0))
+    walls(b, W, D, H, 'siding_grey', F)
+    rise = 3.6
+    for y in (-D / 2, D / 2):
+        b.prism([(-W / 2, H + F), (W / 2, H + F), (0, H + F + rise)], 0.12, 'siding_grey', axis='y', at=(0, y, 0))
+    roof_slabs(b, W, D, H + F, rise, 'roof_red', along='y')
+    b.box((W + 0.3, 0.2, 0.25), 'trim_w', at=(0, -D / 2 - 0.12, H + F - 0.05))                # (the gable's base trim)
+    b.cyl(0.55, 0.55, 0.12, 'trim_w', at=(0, -D / 2 - 0.02, 7.7), rot=RX(90), segs=16)      # (the round attic window)
+    b.cyl(0.42, 0.42, 0.1, 'glass_dark', at=(0, -D / 2 - 0.08, 7.7), rot=RX(90), segs=16)
+    b.box((0.9, 0.7, 2.8), 'chimney_brick', at=(-1.6, 2.5, 7.0))
+    # the porch across the front, a pediment over the steps
+    b.box((W + 0.4, 2.4, F), 'found_grey', at=(0, -D / 2 - 1.2, 0))
+    b.box((W + 0.4, 2.4, 0.06), 'deck_grey', at=(0, -D / 2 - 1.2, F))
+    for x in (-W / 2, -1.2, 1.2, W / 2):
+        b.cyl(0.1, 0.1, 2.6, 'trim_w', at=(x, -D / 2 - 2.25, F), segs=8)
+    b.box((W + 0.5, 0.25, 0.25), 'trim_w', at=(0, -D / 2 - 2.25, F + 2.6))
+    b.box((W + 0.9, 2.8, 0.14), 'roof_red', at=(0, -D / 2 - 1.3, F + 2.85), rot=RX(-8))
+    b.prism([(-1.5, F + 2.85), (1.5, F + 2.85), (0, F + 3.75)], 0.6, 'trim_w', axis='y', at=(0, -D / 2 - 2.2, 0))
+    for x0, x1 in ((-W / 2 + 0.1, -1.3), (1.3, W / 2 - 0.1)):
+        porch_rail(b, x0, x1, -D / 2 - 2.25, F)
+    steps(b, 2.2, -D / 2 - 2.4, 3)
+    b.box((1.2, 0.06, 2.3), 'trim_w', at=(0, -D / 2 - 0.02, F - 0.02))
+    b.box((1.0, 0.08, 2.15), 'door_green', at=(0, -D / 2 - 0.05, F))
+    for x in (-2.4, 2.4):
+        window(b, (x, -D / 2 - 0.06, F + 0.8), 1.0, 1.7, shutters='shutter_navy')
+    for x in (-1.6, 1.6):
+        window(b, (x, -D / 2 - 0.06, F + 3.5), 0.9, 1.5, shutters='shutter_navy')
+    for sx in (-1, 1):
+        for y in (-3.0, 0.0, 3.0):
+            for z in (F + 0.8, F + 3.5):
+                window(b, (sx * (W / 2 + 0.06), y, z), 0.9, 1.5, face=('+x' if sx > 0 else '-x'))
+    return b.done()
+
+
+def school():
+    b = Build('School')
+    W, D, H, F = 24.0, 12.0, 4.2, 0.6
+    b.box((W + 0.4, D + 0.4, F), 'stone_trim', at=(0, 0, 0))
+    b.box((W, D, H), 'brick_red', at=(0, 0, F))
+    rise = 3.2
+    roof_slabs(b, D, W, H + F, rise, 'shingle', along='x')
+    for x in (-W / 2, W / 2):
+        b.prism([(-D / 2, H + F), (D / 2, H + F), (0, H + F + rise)], 0.2, 'brick_red', axis='x', at=(x, 0, 0))
+    b.box((W + 0.4, D + 0.4, 0.3), 'stone_trim', at=(0, 0, H + F - 0.3))
+    # the entrance: a gabled bay, double doors, a transom, a sign board, steps
+    b.box((6.0, 2.0, H), 'brick_red', at=(0, -D / 2 - 1.0, F))
+    b.box((6.0, 2.0, F), 'stone_trim', at=(0, -D / 2 - 1.0, 0))
+    b.prism([(-3.4, H + F), (3.4, H + F), (0, H + F + 2.2)], 2.6, 'shingle', axis='y', at=(0, -D / 2 - 0.85, 0))
+    b.prism([(-3.0, H + F), (3.0, H + F), (0, H + F + 1.95)], 0.15, 'trim_cream', axis='y', at=(0, -D / 2 - 2.05, 0))
+    b.box((2.0, 0.1, 2.6), 'door_wood', at=(0, -D / 2 - 2.05, F))
+    b.box((0.06, 0.12, 2.6), 'trim_cream', at=(0, -D / 2 - 2.08, F))
+    b.box((2.0, 0.06, 0.5), 'glass_dark', at=(0, -D / 2 - 2.04, F + 2.75))
+    b.box((2.5, 0.16, 0.2), 'trim_cream', at=(0, -D / 2 - 2.08, F + 3.3))
+    b.box((4.2, 0.15, 0.6), 'sign_board', at=(0, -D / 2 - 2.1, F + 3.55))
+    for k in range(3):
+        b.box((3.6 - k * 0.3, 0.35 + (2 - k) * 0.35, 0.2), 'stone_trim', at=(0, -D / 2 - 2.0 - (2 - k) * 0.175 - 0.17, k * 0.2))
+    for x in (-10.0, -7.6, -5.2, 5.2, 7.6, 10.0):                                             # (tall windows)
+        b.box((1.3, 0.1, 2.6), 'glass_dark', at=(x, -D / 2 - 0.02, F + 0.8))
+        b.box((1.6, 0.18, 0.14), 'stone_trim', at=(x, -D / 2 - 0.08, F + 0.68))
+        b.box((1.6, 0.18, 0.3), 'stone_trim', at=(x, -D / 2 - 0.08, F + 3.4))
+        b.box((0.07, 0.12, 2.6), 'trim_cream', at=(x, -D / 2 - 0.06, F + 0.8))
+        b.box((1.3, 0.12, 0.07), 'trim_cream', at=(x, -D / 2 - 0.06, F + 2.1))
+    for sx in (-1, 1):
+        for y in (-2.5, 2.5):
+            b.box((0.1, 1.3, 2.6), 'glass_dark', at=(sx * (W / 2 + 0.02), y, F + 0.8))
+            b.box((0.18, 1.6, 0.3), 'stone_trim', at=(sx * (W / 2 + 0.06), y, F + 3.4))
+    # the bell cupola on the ridge
+    rz = H + F + rise
+    b.box((2.0, 2.0, 1.1), 'siding_white', at=(0, 0, rz - 0.6))
+    for x in (-0.8, 0.8):
+        for y in (-0.8, 0.8):
+            b.box((0.16, 0.16, 1.2), 'trim_cream', at=(x, y, rz + 0.5))
+    b.lathe([(0.0, 0.0), (0.4, 0.05), (0.42, 0.55), (0.12, 0.7), (0.0, 0.72)], 'tin', segs=12, at=(0, 0, rz + 0.75))
+    b.lathe([(0.0, 0.0), (1.62, 0.0), (0.0, 1.3)], 'shingle', segs=4, rot=RZ(45), smooth=False, at=(0, 0, rz + 1.7))
+    b.cyl(0.04, 0.02, 0.8, 'iron', at=(0, 0, rz + 2.95), segs=6)
+    b.box((0.9, 0.8, 2.0), 'chimney_brick', at=(-7.0, 2.6, H + F + 1.0))
+    return b.done()
+
+
+def picket_fence():
+    b = Build('PicketFence')
+    L = 2.4
+    for x in (-L / 2, L / 2):
+        b.box((0.1, 0.1, 1.1), 'trim_w', at=(x, 0.0, 0))
+    for z in (0.25, 0.72):
+        b.box((L, 0.04, 0.08), 'trim_w', at=(0, 0.04, z))
+    n = 16
+    for k in range(n):
+        b.box((0.075, 0.025, 0.95), 'trim_w', at=(-L / 2 + (k + 0.5) * L / n, -0.0, 0.05))
+    return b.done()
+
+
+def shed():
+    b = Build('Shed')
+    W, D, H = 3.0, 2.4, 2.1
+    b.box((W + 0.2, D + 0.2, 0.15), 'found_grey', at=(0, 0, 0))
+    b.box((W, D, H), 'shed_red', at=(0, 0, 0.15))
+    for x in (-W / 2, W / 2):
+        b.prism([(-D / 2, H + 0.15), (D / 2, H + 0.15), (0, H + 1.05)], 0.06, 'shed_red', axis='x', at=(x, 0, 0))
+    roof_slabs(b, D, W, H + 0.15, 0.9, 'shingle', along='x', over=0.2, t=0.1)
+    b.box((1.1, 0.06, 1.85), 'trim_w', at=(0, -D / 2 - 0.02, 0.15))
+    b.box((0.06, 0.07, 1.6), 'shed_red', at=(0, -D / 2 - 0.05, 0.25))
+    for x in (-W / 2, W / 2):
+        b.box((0.1, 0.1, H), 'trim_w', at=(x, -D / 2, 0.15))
+    window(b, (W / 2 + 0.03, 0, 1.0), 0.6, 0.5, face='+x')
+    return b.done()
+
+
+def swing():
+    b = Build('Swing')
+    W, H = 4.4, 2.6
+    for x in (-W / 2, W / 2):
+        for s in (-1, 1):
+            b.tube([(x, s * 1.0, 0.0), (x, 0.0, H)], 0.05, 'swing_blue', segs=8)
+    b.tube([(-W / 2 - 0.1, 0.0, H), (W / 2 + 0.1, 0.0, H)], 0.06, 'swing_blue', segs=8)
+    for x in (-1.0, 1.0):
+        for dx in (-0.22, 0.22):
+            b.box((0.02, 0.02, H - 0.55), 'iron', at=(x + dx, 0.0, 0.55))
+        b.box((0.55, 0.2, 0.04), 'seat_black', at=(x, 0.0, 0.52))
+    return b.done()
+
+
 ALL = [lambda: shop_brick('ShopBrick', 'brick_red', 'trim_green', 'canvas_green', 3),
        lambda: shop_brick('ShopTan', 'brick_tan', 'trim_maroon', None, 2),
-       shop_false, hall, water_tower, elevator, fuel_stop, town_lamp]
+       shop_false, hall, water_tower, elevator, fuel_stop, town_lamp,
+       cottage, bungalow, foursquare, gable_house, school, picket_fence, shed, swing]
 
 
 def main():
@@ -314,7 +665,14 @@ def main():
         assert min(co) > -0.35, (ob.name, 'below the ground', min(co))
         K.log(ob.name, 'dims', tuple(round(d, 2) for d in ob.dimensions), 'verts', len(ob.data.vertices), 'faces', len(ob.data.polygons))
     out = os.path.abspath(os.path.join(OUT, 'town.glb'))
+    bounds = {}
+    for ob in obs:                                          # (in the game's terms: x across, f out of the front (-y))
+        xs = [v.co.x for v in ob.data.vertices]; ys = [v.co.y for v in ob.data.vertices]
+        bounds[ob.name] = [round(min(xs), 2), round(max(xs), 2), round(-max(ys), 2), round(-min(ys), 2)]
     report = K.bake_and_export(obs, out, size=SIZE, name='Town', samples=32)
+    report['bounds'] = bounds
+    import json
+    json.dump(report, open(out.replace('.glb', '_report.json'), 'w'), indent=1)
     for n, r in report.items():
         K.log(n, r)
     if RENDERS:
@@ -327,7 +685,7 @@ def main():
         sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.5
         sun.rotation_euler = (math.radians(50), 0, math.radians(30)); sc.collection.objects.link(sun)
         cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
-        groups = [(0, 4), (4, 8)]
+        groups = [(0, 4), (4, 8), (8, 12), (12, 16)]
         for gi, (lo, hi) in enumerate(groups):
             x = 0.0
             for k in range(lo, hi):
