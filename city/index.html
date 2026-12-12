@@ -7704,6 +7704,74 @@ function updateFireworks(dt){
     FW.A[k]=Math.max(0.001,a);const w=K===5?1-f*0.5:1;FW.C[k*3]=FW.base[k*3]*w;FW.C[k*3+1]=FW.base[k*3+1]*w;FW.C[k*3+2]=FW.base[k*3+2]*w;}
   FW.any=any;const G=FW.pts.geometry;G.attributes.position.needsUpdate=G.attributes.col.needsUpdate=G.attributes.al.needsUpdate=G.attributes.sz.needsUpdate=true;
 }
+// ---- (v56) time trials: arches to drive through, one after another, the clock running from the first. Two: on the
+// jet ski round the bay (out through the breakwater's gaps and back), and by car up Highway 2, off onto the lookout's
+// way and up the new interchange's ramp onto Highway 6. The next arch is lit (a beam over it from far); the best
+// times are kept in the browser; a prize for finishing, more for a record
+const RACE={list:null,cur:null,ring:null,beam:null,ring2:null,told:{}};
+function raceDefs(){
+  const L=[],gap=z=>BEACH_Z0+138+150*Math.round((z-(BEACH_Z0+138))/150),J=(dx,z)=>({x:SHORE+dx,z,y:SEA_Y});
+  const jg=[J(-45,-150),J(-95,-40),J(-135,gap(60)),J(-250,180),J(-330,-100),J(-230,-330),J(-135,gap(-420)),J(-80,-320),J(-45,-220)];
+  for(let i=0;i<jg.length;i++){const a=jg[Math.max(0,i-1)],b=jg[Math.min(jg.length-1,i+1)];jg[i].a=Math.atan2(b.x-a.x,b.z-a.z);}
+  L.push({id:'bay',name:'מרוץ המפרץ',veh:'jet',R:7,gates:jg});
+  // the car's: Highway 2 north, the town way's two ramps, the interchange's south-west ramp, Highway 6 west
+  const cg=[],at=(p,tx,tz)=>({x:p.x,z:p.z,y:p.y,a:Math.atan2(tx,tz)});
+  for(const s0 of [1550,1680])cg.push(at(hwPt(s0,-8),hwAt(s0).tx,hwAt(s0).tz));
+  const T=SLIPS.find(S=>S.name==='town'),X=XR&&XR[0];
+  if(T&&X&&T.ramps.length>1){const pts=R=>R.pts||R,pick=(P,f)=>{const n=P.length,i=Math.min(n-2,Math.floor(f*(n-1)));const p=P[i],q=P[i+1];return {x:p.x,z:p.z,y:p.y,a:Math.atan2(q.x-p.x,q.z-p.z)};};
+    const r0=pts(T.ramps[0]),r1=pts(T.ramps[1]);cg.push(pick(r0,0.35),pick(r0,0.8),pick(r1,0.5));
+    for(const f of [0.2,0.42,0.62,0.85])cg.push(pick(X,f));
+    const e=X[X.length-1],q=alSV(H6,e.x,e.z);
+    if(q)for(const d of [160,420,700]){const P=alPt(H6,q.s+d,-4.6),A=alAt(H6,q.s+d);cg.push({x:P.x,z:P.z,y:P.y,a:Math.atan2(A.tx,A.tz)});}
+    L.push({id:'xr',name:'מרוץ המחלף',veh:'car',R:9.5,gates:cg});}
+  return L;
+}
+function buildRace(){
+  RACE.list=raceDefs();
+  const m=new THREE.MeshBasicMaterial({color:0xff8a1e,transparent:true,opacity:0.92,depthWrite:false,fog:true});
+  RACE.ring=new THREE.Mesh(new THREE.TorusGeometry(1,0.07,8,40,Math.PI),m);RACE.ring.renderOrder=2;
+  const m2=new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:0.5,depthWrite:false});
+  RACE.ring2=new THREE.Mesh(new THREE.TorusGeometry(1,0.05,6,32,Math.PI),m2);
+  const bm=new THREE.MeshBasicMaterial({color:0xffa040,transparent:true,opacity:0.22,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide});
+  RACE.beam=new THREE.Mesh(new THREE.CylinderGeometry(0.7,0.7,140,10,1,true),bm);
+  for(const o of [RACE.ring,RACE.ring2,RACE.beam]){o.visible=false;o.frustumCulled=false;scene.add(o);}
+  RACE.hud=document.createElement('div');RACE.hud.id='race';
+  RACE.hud.style.cssText='position:fixed;top:44px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:12px;background:rgba(10,20,30,.62);color:#fff;font:600 17px system-ui,sans-serif;text-align:center;direction:rtl;pointer-events:none;z-index:5;white-space:nowrap';
+  RACE.hud.hidden=true;document.body.appendChild(RACE.hud);
+}
+function raceBest(id){try{const v=+localStorage.getItem('sb_best_'+id);return v>0?v:0;}catch(e){return 0;}}
+function raceSetBest(id,t){try{localStorage.setItem('sb_best_'+id,String(t));}catch(e){}}
+const fmtT=t=>{const m=Math.floor(t/60),s=t-m*60;return m+':'+(s<10?'0':'')+s.toFixed(2);};
+function raceShow(o,G,R,on){o.visible=on;if(!on)return;o.position.set(G.x,G.y+0.05,G.z);o.rotation.set(0,G.a,0);o.scale.setScalar(R);}
+function updateRace(dt){
+  if(!RACE.list){if(typeof XR==='undefined'||!SLIPS.length)return;buildRace();}
+  const veh=JSR?'jet':player.car&&!FLY?'car':null,px=JSR?JSR.x:player.x,pz=JSR?JSR.z:player.z,py=JSR?SEA_Y:player.car?player.car.y:player.y;
+  let C=RACE.cur,show=null,show2=null;
+  if(C){C.t+=dt;
+    if(veh!==C.D.veh||C.t>420){flash('המרוץ בוטל','#ff6b5e');RACE.cur=C=null;}
+    else{const G=C.D.gates[C.i];
+      if(Math.hypot(px-G.x,pz-G.z)<C.D.R&&Math.abs(py-G.y)<7){C.i++;smackRace();
+        if(C.i>=C.D.gates.length){const t=C.t,b=raceBest(C.D.id),rec=!b||t<b;if(rec)raceSetBest(C.D.id,t);addMoney(rec?400:150);
+          flash((rec?'🏆 שיא חדש! ':'🏁 סיימת! ')+fmtT(t)+(b&&!rec?'  (שיא: '+fmtT(b)+')':'')+'  +₪'+(rec?400:150),'#ffd27a');RACE.cur=C=null;}
+        else if(C.i<C.D.gates.length)flash('שער '+C.i+'/'+(C.D.gates.length-1)+'  ·  '+fmtT(C.t),'#ffd27a');}
+      else if(Math.hypot(px-G.x,pz-G.z)>900){flash('התרחקת מהמסלול – המרוץ בוטל','#ff6b5e');RACE.cur=C=null;}}
+    if(C){show=C.D.gates[C.i];show2=C.D.gates[C.i+1]||null;}}
+  if(!C&&veh){
+    // not racing: the start arches near the player (of the races for what they are riding)
+    for(const D of RACE.list){if(D.veh!==veh)continue;const G=D.gates[0],d=Math.hypot(px-G.x,pz-G.z);if(d>(veh==='jet'?700:900))continue;
+      show=G;show2=null;C=null;
+      if(!RACE.told[D.id]&&d<(veh==='jet'?250:450)){RACE.told[D.id]=1;flash('🏁 '+D.name+': עבור בקשת הכתומה כדי להתחיל','#ffd27a');}
+      if(d<D.R&&Math.abs(py-G.y)<7){RACE.cur={D,i:1,t:0};show=D.gates[1];show2=D.gates[2];flash('🏁 '+D.name+' – צא לדרך!','#ffd27a');}
+      RACE.startD=D;break;}}
+  const R=(RACE.cur||{D:RACE.startD||{R:8}}).D.R;
+  raceShow(RACE.ring,show||{},R,!!show);raceShow(RACE.ring2,show2||{},R,!!show2);
+  if(show){RACE.beam.visible=Math.hypot(px-show.x,pz-show.z)>45;RACE.beam.position.set(show.x,show.y+70,show.z);}else RACE.beam.visible=false;
+  const H=RACE.hud;if(RACE.cur){const C2=RACE.cur,b=raceBest(C2.D.id);H.hidden=false;
+    const txt=C2.D.name+' · שער '+C2.i+'/'+(C2.D.gates.length-1)+' · ⏱ '+fmtT(C2.t)+(b?' · שיא '+fmtT(b):'');if(H.textContent!==txt)H.textContent=txt;}
+  else H.hidden=true;
+}
+function smackRace(){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type='triangle';o.frequency.value=880;o.frequency.setTargetAtTime(1320,AC.currentTime+0.06,0.02);
+  g.gain.value=0.08;g.gain.setTargetAtTime(0,AC.currentTime+0.12,0.05);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+0.4);}
 // ---- the wind, the gulls, the flags, the waves: the palms and the trees sway (more at the top; the leaves flutter),
 // the flags on the promenade wave, gulls circle over the beach and the sea, and the waves run up the sand in foam
 const WIND={time:{value:0},k:{value:1}};
@@ -10623,6 +10691,9 @@ function drawMap(){
     m.moveTo(0,11);m.lineTo(2,3);m.lineTo(11,-1);m.lineTo(11,-4);m.lineTo(2,-3);m.lineTo(1.5,-8);m.lineTo(4,-11);m.lineTo(-4,-11);m.lineTo(-1.5,-8);m.lineTo(-2,-3);m.lineTo(-11,-4);m.lineTo(-11,-1);m.lineTo(-2,3);m.closePath();m.stroke();m.fill();m.restore();}
   m.restore();
   // the job's marker (kept inside the frame), and the player's arrow
+  if(RACE.cur){const G=RACE.cur.D.gates[RACE.cur.i];if(G){const dx=G.x-px,dz=G.z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
+    k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));
+    m.fillStyle='#ffd23e';m.strokeStyle='#3a2a00';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,11,0,7);m.fill();m.stroke();}}
   if(job&&job.mark){const dx=job.mark.x-px,dz=job.mark.z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
     k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));
     m.fillStyle='#ff9a2e';m.strokeStyle='#3a1d00';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,12,0,7);m.fill();m.stroke();}
@@ -11418,7 +11489,7 @@ function update(dt){
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateFireworks(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateFireworks(dt);updateRace(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -11455,7 +11526,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{JSK,JSP,FW,fwLaunch,fwBurst,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{JSK,JSP,FW,RACE,updateRace,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
