@@ -1121,6 +1121,39 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v42: real light and shadow
+
+- **Ambient occlusion** (`PP.M.ao`, in the v41 post chain):
+  - The scene's MSAA target now carries a depth texture (in r128 the depth is resolved with the colour).
+  - At half resolution, for each pixel: its position and normal from depth, then 12 points in a 1.4 m half-ball.
+    Each occluder counts by how far it rises above the pixel's own plane (SAO style), so a flat road never shades
+    itself, and anything more than 2.2 R away doesn't count (no ring behind a near car).
+  - Two depth-aware blurs. It fades out from 60 to 160 m.
+  - In the comp it is weaker in direct sun.
+  - `?ao=0` turns it off; `?ao=dbg` shows it alone.
+- **Far shadows** (`FARSH`, `SUNFAR`, `farShadow`):
+  - A second 2048 map (1024 on phones) over 1.36 km ahead of the camera, of the buildings' boxes only (collected in
+    `bldAdd`; not the turbines or the masts).
+  - It is drawn from a scene of its own by a light that shares `SUNFAR`'s shadow object, so the near map never sees
+    the boxes.
+  - It refreshes when the camera moves 70 m or the sun moves a quarter of a degree, at most twice a second.
+  - The light chunk (`lights_fragment_begin`) takes the near shadow inside its map and fades to the far one past its
+    edge (`sunShadow2`); the far light gives no light of its own.
+  - `?farsh=0` turns it off; `?farsh=dbg` shows the far map alone.
+- **Bounced light** (`BOUNCE`): a light without shadows, from below and opposite the sun, in the colour of warm
+  stone times the sun's. Balcony undersides, awnings and the shaded side of a street take light from the sunlit
+  street.
+- **Real contrast:** sun 3.2 (from 2.7) and sky light 0.8 (from 1.0). The shade is now clearly darker than the sun
+  (it used to be about the same).
+- **Eye adaptation** (`PP.M.lum`): the picture's average brightness, eased over about a second into a 1×1 half-float
+  target. The picture is scaled by 0.86–1.28 by day and less at night. `?adapt=0` turns it off.
+- **Haze toward a low sun:** in the comp, the distant air toward the sun brightens in its colour (Mie), strongest at
+  sunset.
+- **Cost:**
+  - 4 more full-screen passes. By `ppRender` the heavy views stay at 781–850 calls.
+  - The JS time is unchanged (`cg_perf` 4.67, 4.87 and 4.06 ms).
+  - The far map costs one draw on refresh only.
+
 ## v41: a real sky, weather and a cinematic camera
 
 - **Sun path** (`sunAt`, `SKY`):
