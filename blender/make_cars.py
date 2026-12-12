@@ -90,9 +90,9 @@ def hatch_stations(S):
 
     def deck(ze, zm):
         return ('deck', ze, zm)
-    st.append((xf,         'nose',   0.44, 0.30, 0.36, 0.50, 0.40, 0.58, deck(0.60, 0.61)))
-    st.append((xf - 0.06,  'nose',   0.70, 0.24, 0.32, 0.55, 0.66, 0.70, deck(0.72, 0.735)))
-    st.append((xf - 0.19,  'hood',   0.82, 0.22, 0.31, 0.60, 0.78, 0.765, deck(0.785, 0.80)))
+    st.append((xf,         'nose',   0.56, 0.30, 0.36, 0.50, 0.52, 0.58, deck(0.60, 0.61)))
+    st.append((xf - 0.05,  'nose',   0.765, 0.24, 0.32, 0.55, 0.725, 0.70, deck(0.72, 0.735)))
+    st.append((xf - 0.17,  'hood',   0.84, 0.22, 0.31, 0.60, 0.80, 0.765, deck(0.785, 0.80)))
     st.append((1.62,       'hood',   0.870, 0.20, 0.30, 0.65, 0.835, 0.83, deck(0.86, 0.875)))
     st.append((1.225,      'hood',   0.875, 0.19, 0.30, 0.68, 0.840, 0.90, deck(0.915, 0.93)))
     st.append((0.98,       'screen', 0.872, 0.18, 0.30, 0.69, 0.832, 0.95, cab(0.790, 0.975, 0.788, 0.982, 0.735, 0.99, 0.975)))
@@ -104,8 +104,8 @@ def hatch_stations(S):
     st.append((-1.28,      'cpillar', 0.875, 0.18, 0.30, 0.77, 0.850, 1.025, cab(0.790, 1.075, 0.692, 1.29, 0.634, 1.375, 1.425)))
     st.append((-1.66,      'backlight', 0.868, 0.20, 0.31, 0.78, 0.842, 1.03, cab(0.778, 1.06, 0.676, 1.27, 0.616, 1.345, 1.385)))
     st.append((-1.94,      'tail',   0.82, 0.25, 0.33, 0.77, 0.79, 1.02, cab(0.725, 1.035, 0.700, 1.04, 0.660, 1.045, 1.05)))
-    st.append((-xf + 0.05, 'tail',   0.76, 0.28, 0.35, 0.72, 0.72, 0.98, deck(0.985, 0.99)))
-    st.append((-xf,        None,     0.54, 0.31, 0.37, 0.62, 0.50, 0.88, deck(0.89, 0.895)))
+    st.append((-xf + 0.05, 'tail',   0.79, 0.28, 0.35, 0.72, 0.75, 0.98, deck(0.985, 0.99)))
+    st.append((-xf,        None,     0.60, 0.31, 0.37, 0.62, 0.56, 0.88, deck(0.89, 0.895)))
     return st
 
 
@@ -116,9 +116,9 @@ def sedan_stations(S):
     def deck(ze, zm):
         return ('deck', ze, zm)
     return [
-        (xf,         'nose',   0.46, 0.30, 0.36, 0.50, 0.42, 0.58, deck(0.60, 0.61)),
-        (xf - 0.06,  'nose',   0.72, 0.24, 0.32, 0.55, 0.68, 0.70, deck(0.72, 0.735)),
-        (xf - 0.195, 'hood',   0.845, 0.22, 0.31, 0.60, 0.805, 0.755, deck(0.775, 0.79)),
+        (xf,         'nose',   0.58, 0.30, 0.36, 0.50, 0.54, 0.58, deck(0.60, 0.61)),
+        (xf - 0.05,  'nose',   0.79, 0.24, 0.32, 0.55, 0.75, 0.70, deck(0.72, 0.735)),
+        (xf - 0.17,  'hood',   0.865, 0.22, 0.31, 0.60, 0.825, 0.755, deck(0.775, 0.79)),
         (1.80,       'hood',   0.892, 0.20, 0.30, 0.64, 0.857, 0.82, deck(0.84, 0.855)),
         (1.405,      'hood',   0.900, 0.19, 0.30, 0.67, 0.865, 0.88, deck(0.895, 0.91)),
         (1.06,       'screen', 0.897, 0.18, 0.30, 0.68, 0.858, 0.93, cab(0.810, 0.955, 0.808, 0.962, 0.755, 0.97, 0.955)),
@@ -130,8 +130,8 @@ def sedan_stations(S):
         (-1.18,      'backlight', 0.900, 0.18, 0.30, 0.75, 0.868, 1.005, cab(0.810, 1.050, 0.700, 1.29, 0.640, 1.36, 1.395)),
         (-1.70,      'deck',   0.892, 0.21, 0.31, 0.76, 0.857, 1.015, cab(0.790, 1.035, 0.775, 1.040, 0.745, 1.045, 1.05)),
         (-2.08,      'deck',   0.860, 0.24, 0.32, 0.75, 0.820, 1.000, deck(1.010, 1.020)),
-        (-xf + 0.065, 'tail',  0.760, 0.28, 0.35, 0.72, 0.720, 0.960, deck(0.970, 0.975)),
-        (-xf,        None,     0.540, 0.31, 0.37, 0.62, 0.500, 0.860, deck(0.870, 0.875)),
+        (-xf + 0.06, 'tail',   0.800, 0.28, 0.35, 0.72, 0.760, 0.960, deck(0.970, 0.975)),
+        (-xf,        None,     0.620, 0.31, 0.37, 0.62, 0.580, 0.860, deck(0.870, 0.875)),
     ]
 
 
@@ -142,9 +142,9 @@ def suv_stations(S):
     def deck(ze, zm):
         return ('deck', ze, zm)
     return [
-        (xf,         'nose',   0.52, 0.36, 0.42, 0.66, 0.48, 0.86, deck(0.88, 0.89)),
-        (xf - 0.05,  'nose',   0.78, 0.31, 0.39, 0.70, 0.74, 0.95, deck(0.975, 0.99)),
-        (xf - 0.19,  'hood',   0.885, 0.28, 0.37, 0.73, 0.845, 0.995, deck(1.02, 1.035)),
+        (xf,         'nose',   0.64, 0.36, 0.42, 0.66, 0.60, 0.86, deck(0.88, 0.89)),
+        (xf - 0.05,  'nose',   0.835, 0.31, 0.39, 0.70, 0.795, 0.95, deck(0.975, 0.99)),
+        (xf - 0.17,  'hood',   0.900, 0.28, 0.37, 0.73, 0.860, 0.995, deck(1.02, 1.035)),
         (1.70,       'hood',   0.925, 0.25, 0.36, 0.75, 0.885, 1.04, deck(1.06, 1.075)),
         (1.33,       'hood',   0.930, 0.24, 0.36, 0.76, 0.890, 1.075, deck(1.09, 1.105)),
         (1.06,       'screen', 0.928, 0.215, 0.36, 0.77, 0.885, 1.095, cab(0.835, 1.120, 0.833, 1.127, 0.785, 1.135, 1.12)),
@@ -157,8 +157,8 @@ def suv_stations(S):
         (-1.56,      'cpillar', 0.928, 0.215, 0.37, 0.83, 0.887, 1.17, cab(0.830, 1.200, 0.745, 1.50, 0.692, 1.575, 1.605)),
         (-1.88,      'backlight', 0.920, 0.25, 0.38, 0.835, 0.878, 1.175, cab(0.820, 1.200, 0.720, 1.47, 0.670, 1.545, 1.585)),
         (-2.13,      'tail',   0.870, 0.30, 0.40, 0.83, 0.830, 1.15, cab(0.770, 1.160, 0.750, 1.165, 0.710, 1.17, 1.175)),
-        (-xf + 0.05, 'tail',   0.780, 0.33, 0.42, 0.80, 0.740, 1.10, deck(1.105, 1.11)),
-        (-xf,        None,     0.560, 0.35, 0.44, 0.70, 0.520, 1.00, deck(1.005, 1.01)),
+        (-xf + 0.05, 'tail',   0.820, 0.33, 0.42, 0.80, 0.780, 1.10, deck(1.105, 1.11)),
+        (-xf,        None,     0.640, 0.35, 0.44, 0.70, 0.600, 1.00, deck(1.005, 1.01)),
     ]
 
 
@@ -235,7 +235,12 @@ def build_cage(key):
                     band = 'K'
                 f.material_index = mats[band]
                 f[L_band] = j; f[L_zone] = ZONES.index(zone) + 1; f[L_side] = 1 if side == 'L' else 2
+            both_cabin = st[i][8][0] == 'cabin' and st[i + 1][8][0] == 'cabin'
             for j, w in CREASE_ROWS.items():
+                # (over the hood and the boot lid these rows are the deck's own points, not the glass's seals:
+                # creased there, they drew three hard lines along each side of the hood)
+                if j in (J_GLASS_LO, J_GLASS_HI, J_RAIL) and not both_cabin:
+                    continue
                 crease_pairs.add((A_[j], B_[j], w))
     # the ends: a ladder of quads across from left to right
     for (left, right), sign in ((rows[0], 1), (rows[-1], -1)):
@@ -636,7 +641,7 @@ RENDER_LOOK = {   # name: (colour, roughness, metallic, emission colour, emissio
     'Reverse': ('#e3e6ea', 0.05, 0.2, None, 0), 'Plate': ('#f2c200', 0.4, 0.0, None, 0), 'Rubber': ('#141415', 0.88, 0.0, None, 0),
     'Interior': ('#2a2b2e', 0.7, 0.0, None, 0), 'Seat': ('#3a3b40', 0.85, 0.0, None, 0), 'Dash': ('#1c1d20', 0.6, 0.0, None, 0),
     'Screen': ('#050608', 0.08, 0.0, None, 0), 'Carpet': ('#1a1a1c', 0.95, 0.0, None, 0), 'Headliner': ('#8c8a86', 0.9, 0.0, None, 0),
-    'Well': ('#101012', 0.85, 0.0, None, 0), 'Rim': ('#b9bdc3', 0.32, 0.9, None, 0), 'DarkMetal': ('#34363a', 0.4, 0.8, None, 0),
+    'Well': ('#101012', 0.85, 0.0, None, 0), 'Rim': ('#b9bdc3', 0.32, 0.9, None, 0), 'DarkMetal': ('#55575b', 0.35, 0.85, None, 0),
     'Caliper': ('#2a2b2e', 0.5, 0.3, None, 0), 'Rim2': ('#2b2d31', 0.3, 0.6, None, 0), 'MirrorGlass': ('#a9b3bd', 0.02, 1.0, None, 0),
     'Grille': ('#0b0c0d', 0.3, 0.0, None, 0),
 }
@@ -704,8 +709,8 @@ def wheel(S, segs=72, lo=False):
     revolve(bm, prof, segs, 0)
     # rim: barrel (inside), the outer lip, a dished face of spokes
     lip_y = hw * 0.80
-    barrel = [(rr - 0.012, -hw * 0.82), (rr - 0.006, -hw * 0.80), (rr - 0.006, lip_y - 0.012), (rr + 0.010, lip_y - 0.004),
-              (rr + 0.010, lip_y + 0.004), (rr - 0.010, lip_y + 0.006), (rr - 0.030, lip_y - 0.004)]
+    barrel = [(rr - 0.012, -hw * 0.82), (rr - 0.006, -hw * 0.80), (rr - 0.006, lip_y - 0.012), (rr + 0.007, lip_y - 0.004),
+              (rr + 0.007, lip_y + 0.003), (rr - 0.006, lip_y + 0.005), (rr - 0.022, lip_y - 0.004)]
     if lo:
         barrel = [barrel[0], barrel[3], barrel[5], barrel[6]]
     revolve(bm, barrel, segs, 1)
@@ -716,7 +721,7 @@ def wheel(S, segs=72, lo=False):
         a = 2 * math.pi * k / spokes
         if design == 'double5':                  # five pairs
             a = 2 * math.pi * (k // 2) / 5 + (0.14 if k % 2 else -0.14)
-        width_hub, width_rim = {'double5': (0.026, 0.040), 'ten': (0.020, 0.034), 'wide5': (0.046, 0.088)}[design]
+        width_hub, width_rim = {'double5': (0.030, 0.046), 'ten': (0.026, 0.042), 'wide5': (0.052, 0.098)}[design]
         spoke(bm, a, 0.066, rr - 0.024, width_hub, width_rim, face_y, dish=0.028, thick=0.030, mi=1)
     # hub (flat), five nuts in it, a plain centre cap
     if lo:
@@ -750,8 +755,10 @@ def spoke(bm, a, r0, r1, w0, w1, y_face, dish, thick, mi):
                 vs.append(bm.verts.new((x, y_face + dy + t, z)))
     # vs: hub(-,front),(-,back),(+,front),(+,back), rim(...)
     q = lambda *i: bm.faces.new([vs[k] for k in i])
+    fl = bm.faces.layers.int.get('flat') or bm.faces.layers.int.new('flat')
     for f in (q(0, 2, 6, 4), q(1, 5, 7, 3), q(0, 4, 5, 1), q(2, 3, 7, 6), q(0, 1, 3, 2), q(4, 6, 7, 5)):
         f.material_index = mi
+        f[fl] = 1                                     # (machined faces: flat shaded, crisp edges)
 
 
 def disc(bm, r, y0, y1, segs, mi, cx=0.0, cz=0.0):
@@ -775,9 +782,11 @@ def box(bm, lo, hi, mi, rot=0.0):
 
 def wheel_object(S, name):
     bm = wheel(S, segs=48)
+    fl = bm.faces.layers.int.get('flat')
+    flat = [bool(fl and f[fl]) for f in bm.faces]
     me = bpy.data.meshes.new(name); bm.to_mesh(me); bm.free()
-    for p in me.polygons:
-        p.use_smooth = True
+    for p, fl_ in zip(me.polygons, flat):
+        p.use_smooth = not fl_
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     for nm in ('Rubber', 'Rim', 'DarkMetal', 'Caliper', 'Rim2'):
         ob.data.materials.append(render_material(nm))
@@ -847,12 +856,26 @@ def studio():
         pass
     out = nt.nodes.new('ShaderNodeOutputWorld')
     nt.links.new(sky.outputs['Color'], bg.inputs['Color']); nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
+    # (Blender's own city light probe, when it ships with it: the paint and the glass then reflect streets and sky
+    # as in a photograph; the camera still sees the plain sky)
+    hdri = os.path.join(bpy.utils.system_resource('DATAFILES'), 'studiolights', 'world', 'city.exr')
+    if os.path.exists(hdri):
+        env = nt.nodes.new('ShaderNodeTexEnvironment'); env.image = bpy.data.images.load(hdri)
+        mapn = nt.nodes.new('ShaderNodeMapping'); tc = nt.nodes.new('ShaderNodeTexCoord')
+        mapn.inputs['Rotation'].default_value = (0, 0, math.radians(200))
+        nt.links.new(tc.outputs['Generated'], mapn.inputs['Vector']); nt.links.new(mapn.outputs['Vector'], env.inputs['Vector'])
+        bg2 = nt.nodes.new('ShaderNodeBackground'); bg2.inputs['Strength'].default_value = 0.9
+        nt.links.new(env.outputs['Color'], bg2.inputs['Color'])
+        lp = nt.nodes.new('ShaderNodeLightPath'); mix = nt.nodes.new('ShaderNodeMixShader')
+        nt.links.new(lp.outputs['Is Camera Ray'], mix.inputs['Fac'])
+        nt.links.new(bg2.outputs['Background'], mix.inputs[1]); nt.links.new(bg.outputs['Background'], mix.inputs[2])
+        nt.links.new(mix.outputs['Shader'], out.inputs['Surface'])
     sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.5; sun.data.angle = math.radians(1.5)
     sun.rotation_euler = (math.radians(50), 0, math.radians(140)); sc.collection.objects.link(sun)
     bm = bmesh.new(); bmesh.ops.create_grid(bm, x_segments=1, y_segments=1, size=40)
     me = bpy.data.meshes.new('ground'); bm.to_mesh(me); bm.free()
     g = bpy.data.objects.new('ground', me); sc.collection.objects.link(g)
-    g.data.materials.append(new_principled('Ground', '#6d6e70', 0.85))
+    g.data.materials.append(new_principled('Ground', '#5d5e60', 0.8))
     cam = bpy.data.objects.new('Cam', bpy.data.cameras.new('Cam')); sc.collection.objects.link(cam); sc.camera = cam
     return cam
 
@@ -918,7 +941,7 @@ DETAILS = {
                [(0.86, 0.335), (-0.975, 0.335)],
                [(-0.385, 0.335), (-0.39, 1.0)],
                [(-1.06, 1.025), (-1.06, 0.74), (-1.02, 0.63), (-0.99, 0.52), (-0.975, 0.42), (-0.975, 0.335)]],
-        handles=[(0.02, 0.935), (-0.84, 0.95)],
+        handles=[(0.02, 0.935), (-0.84, 0.95)], belt='GlossBlack',
         mirror=dict(x=0.80, z=1.05),
         hood_lines=dict(x=(0.985, 1.86), y=0.66, front_z=0.737),
         tailgate=dict(y=0.66, z=(0.52, 1.37)),
@@ -943,10 +966,10 @@ DETAILS = {
         doors=[[(1.06, 0.955), (1.055, 0.70), (1.035, 0.50), (1.02, 0.335)], [(1.02, 0.335), (-0.925, 0.335)],
                [(-0.375, 0.335), (-0.38, 0.99)],
                [(-1.02, 1.03), (-1.02, 0.72), (-0.98, 0.62), (-0.95, 0.52), (-0.93, 0.42), (-0.925, 0.335)]],
-        handles=[(0.10, 0.93), (-0.80, 0.945)],
+        handles=[(0.10, 0.93), (-0.80, 0.945)], belt='Chrome',
         mirror=dict(x=0.90, z=1.035),
         hood_lines=dict(x=(1.07, 2.16), y=0.68, front_z=0.737),
-        trunk=dict(x=(-1.72, -2.31), y=0.70, rear_z=0.80),
+        trunk=dict(x=(-1.72, -2.31), y=0.70, rear_z=0.80), boot_chrome=0.895,
         fuel=dict(x=-1.55, z=0.92, r=0.07),
         wipers=[(1.02, -0.54, 0.24), (1.02, 0.06, 0.70)],
         fin=dict(x=-1.10),
@@ -967,7 +990,7 @@ DETAILS = {
         doors=[[(1.06, 1.12), (1.06, 0.80), (1.02, 0.70), (0.945, 0.60), (0.885, 0.50), (0.865, 0.39)],
                [(0.865, 0.39), (-0.955, 0.39)], [(-0.345, 0.39), (-0.35, 1.14)],
                [(-1.07, 1.15), (-1.07, 0.80), (-1.02, 0.70), (-0.98, 0.60), (-0.96, 0.50), (-0.955, 0.39)]],
-        handles=[(0.12, 1.075), (-0.80, 1.095)],
+        handles=[(0.12, 1.075), (-0.80, 1.095)], belt='Chrome',
         mirror=dict(x=0.92, z=1.185),
         hood_lines=dict(x=(1.07, 2.02), y=0.72, front_z=0.955),
         tailgate=dict(y=0.70, z=(0.62, 1.57)),
@@ -1000,7 +1023,13 @@ def add_details(key, surf, S, paint_ob, split_door=True):
     def head_mat(u, t, v):                                    # (bands that follow the lamp's outline)
         if u > H['ind_u']:
             return DM['IndL']
-        return DM['DRL'] if t > 0.80 else DM['Lens']
+        if t > 0.80 or (u > H['ind_u'] - 0.020 and t > 0.30):    # (the daytime light: an L, along the top and down the end)
+            return DM['DRL']
+        if t < 0.12 or u < 0.015:                                 # (the housing's dark bezel)
+            return DM['GlossBlack']
+        if t < 0.34:                                              # (a chrome reflector band under the modules)
+            return DM['Reflector']
+        return DM['Lens']
     us = [p[0] for p in pts]
     for side in (1, -1):
         Ds = Vector((D.x, D.y * side, D.z)); Us = Vector((U.x, U.y * side, U.z)); T = Vector((H['T'][0], H['T'][1] * side, H['T'][2]))
@@ -1012,6 +1041,12 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         if loc is not None:
             blob(bm, loc + nrm * 0.0055, (0.0025, pr, pr), e=2.2, nu=20, nv=6, mi=DM['Chrome'], rot=frame(nrm))
             blob(bm, loc + nrm * 0.0068, (0.0018, pr * 0.62, pr * 0.62), e=2.2, nu=16, nv=6, mi=DM['GlossBlack'], rot=frame(nrm))
+        # a second module (the high beam) beside it, and a chrome reflector bowl round each
+        for du, rr_ in ((pu + 2.3 * pr, pr * 0.78),):
+            loc2, nrm2 = surf.hit(T + Us * du + V * pv - Ds * 2.0, Ds)
+            if loc2 is not None:
+                blob(bm, loc2 + nrm2 * 0.0050, (0.0020, rr_ * 1.25, rr_ * 1.25), e=2.2, nu=20, nv=6, mi=DM['Reflector'], rot=frame(nrm2))
+                blob(bm, loc2 + nrm2 * 0.0062, (0.0018, rr_ * 0.55, rr_ * 0.55), e=2.2, nu=16, nv=6, mi=DM['Chrome'], rot=frame(nrm2))
     # ---- grilles, fog lamps, lip, front plate (projected straight from the front)
     Dx = Vector((-1, 0, 0)); Uy = Vector((0, 1, 0))
     g = P['grille_top']                                       # (a trapezoid: half[1] wide at its foot, half[0] at its top)
@@ -1022,10 +1057,25 @@ def add_details(key, surf, S, paint_ob, split_door=True):
     z0, z1, h0, h1 = g['z'][0], g['z'][1], g['half_bottom'], g['half_top']
     cpatch(bm, surf, (2.5, 0, 0), Uy, V, Dx, -max(h0, h1), max(h0, h1), lambda u: trap(u, z0, z1, h0, h1)[0],
            lambda u: trap(u, z0, z1, h0, h1)[1], 44, 8, lambda u, t, v: DM['Grille'], 0.0025)
-    for k in range(0 if LOW['strips_off'] else 5):            # horizontal bars across the grille
-        z = g['z'][0] + (g['z'][1] - g['z'][0]) * (k + 0.5) / 5
-        hw_ = g['half_bottom'] + (g['half_top'] - g['half_bottom']) * (k + 0.5) / 5 - 0.03
-        strip(bm, surf, [(2.5, -hw_, z), (2.5, hw_, z)], Dx, 0.010, 0.006, DM['GlossBlack'])
+    if not LOW['strips_off']:                                 # a diamond mesh across the grille, clear of the plate
+        zp = P['plate_front']['z']
+        def in_grille(y, z, g=g, zp=zp):
+            if not (g['z'][0] + 0.018 < z < g['z'][1] - 0.018):
+                return False
+            f_ = (z - g['z'][0]) / (g['z'][1] - g['z'][0])
+            if abs(y) > g['half_bottom'] + (g['half_top'] - g['half_bottom']) * f_ - 0.035:
+                return False
+            return not (abs(y) < 0.30 and abs(z - zp) < 0.078)
+        pitch = g.get('mesh', 0.05)
+        for sgn in (1, -1):
+            for c in np.arange(-1.2, 1.2, pitch):
+                for run in clip_runs((c - 0.4 * sgn, -0.4), (c + 0.4 * sgn, 0.4), lambda y, dz: in_grille(y, (g['z'][0] + g['z'][1]) / 2 + dz)):
+                    zc_ = (g['z'][0] + g['z'][1]) / 2
+                    strip(bm, surf, [(2.5, y, zc_ + dz) for (y, dz) in run], Dx, 0.007, 0.0055, DM['GlossBlack'], n_per_m=60)
+        # the grille's chrome surround
+        z0, z1, h0, h1 = g['z'][0], g['z'][1], g['half_bottom'], g['half_top']
+        ring_ = [(-h0, z0), (h0, z0), (h1, z1), (-h1, z1), (-h0, z0)]
+        strip(bm, surf, [(2.5, y, z) for (y, z) in ring_], Dx, 0.012, 0.0045, DM['Chrome'])
     f = P['fog']
     rx, rz = f['r'] * 1.55, f['r'] * 1.25
     for side in (1, -1):                                      # an oval bezel, its round lamp inside
@@ -1044,15 +1094,21 @@ def add_details(key, surf, S, paint_ob, split_door=True):
     D = unit(*T_['D']); U = Vector((-D.y, D.x, 0)).normalized()
     if U.y < 0:
         U = -U
-    pts2 = T_['outline']
+    pts2 = [(u_, v_ * 1.3) for (u_, v_) in T_['outline']]          # (the lamps 30% taller than first drawn)
+
+    umax_t = max(p[0] for p in T_['outline'])
 
     def tail_mat(u, t, v):                                    # (bands that follow the lamp's outline)
-        if 0.45 <= t < 0.70 and u > 0.03:
+        if t > 0.86 or u > umax_t - 0.012:                        # (the light guide: a lit line round the top and the end)
+            return DM['Brake'] if u > 0.03 else DM['Tail']
+        if 0.45 <= t < 0.66 and u > 0.03:
             return DM['Brake']
         if u < T_['rev_u'] and t < 0.40:
             return DM['Reverse']
         if T_['ind_u'][0] <= u < T_['ind_u'][1] and t < 0.40:
             return DM['IndL']
+        if t < 0.16:                                              # (a chrome reflector along the lamp's foot)
+            return DM['Reflector']
         return DM['Tail']
     us = [p[0] for p in pts2]
     for side in (1, -1):
@@ -1112,6 +1168,20 @@ def add_details(key, surf, S, paint_ob, split_door=True):
             arc = [(xc + (R + S['arch_gap'] + 0.022) * math.cos(a), 1.5, R + (R + S['arch_gap'] + 0.022) * math.sin(a))
                    for a in np.linspace(math.radians(8), math.radians(172), 40)]
             strip(bm, surf, arc, (0, -1, 0), P['flares'], 0.004, DM['Trim'], mirror=True, force=True)
+    # ---- the window line's trim: a bright (or black) strip along the side glass's foot, over its seal
+    if P.get('belt') and not LOW['strips_off']:
+        st_ = STATIONS[key](S)
+        xa_, xc_ = zone_x(st_, 'screen') - 0.03, zone_x(st_, 'cpillar') + 0.01
+        xd = P['doors'][2][-1][0]                                  # (the front door's rear edge, at the top)
+        zb_ = lambda x: st_at(st_, x, 'zgb') + 0.009
+        def run(x0, x1, side, bm_):
+            xs_ = np.linspace(x0, x1, max(2, int((x0 - x1) / 0.03)))
+            strip(bm_, surf, [(x, side * 1.5, zb_(x)) for x in xs_], (0, -side, 0), 0.013, 0.0042, DM[P['belt']])
+        for side in (1, -1):
+            if side > 0 and split_door:                              # (the driver's door carries its own piece)
+                run(xa_, xd + 0.004, 1, bmd); run(xd - 0.004, xc_, 1, bm)
+            else:
+                run(xa_, xc_, side, bm)
     fu = P['fuel']                                            # the fuel door, on the right
     circ = [(fu['x'] + fu['r'] * math.cos(a), -1.5, fu['z'] + fu['r'] * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 33)]
     strip(bm, surf, circ, (0, 1, 0), 0.004, 0.0012, DM['GlossBlack'])
@@ -1136,12 +1206,18 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         if loc is None:
             continue
         bm_ = bmd if side > 0 else bm
-        base = loc + Vector((0, side * 0.03, 0))
-        blob(bm_, base, (0.05, 0.035, 0.03), e=3, nu=14, nv=8, mi=DM['Trim'])
-        c = loc + Vector((-0.01, side * 0.15, 0.035))
-        blob(bm_, c, (0.055, 0.095, 0.058), e=2.6, nu=20, nv=12, mi=DM['Paint'])
-        blob(bm_, c + Vector((-0.050, side * 0.004, 0)), (0.008, 0.085, 0.050), e=4, nu=16, nv=8, mi=DM['MirrorGlass'])
-        blob(bm_, c + Vector((0.035, side * 0.02, -0.040)), (0.022, 0.06, 0.006), e=4, nu=12, nv=6, mi=DM['IndL'] if side > 0 else DM['IndR'])
+        # a black foot on the door, a slim arm, and the housing: a rounded wedge (round in front, flat behind,
+        # where the glass sits in a black frame), the repeater along its foot
+        base = loc + Vector((0, side * 0.030, -0.004))
+        blob(bm_, base, (0.050, 0.030, 0.032), e=3.4, nu=16, nv=8, mi=DM['Trim'])
+        blob(bm_, loc + Vector((-0.012, side * 0.075, 0.012)), (0.026, 0.050, 0.014), e=3.0, nu=12, nv=6, mi=DM['Trim'])
+        c = loc + Vector((-0.016, side * 0.160, 0.040))
+        tilt = Matrix.Rotation(side * math.radians(-6), 3, 'Z')
+        blob(bm_, c, (0.046, 0.104, 0.060), e=2.9, nu=24, nv=12, mi=DM['Paint'], rot=tilt)
+        blob(bm_, c + tilt @ Vector((-0.040, 0, 0)), (0.010, 0.100, 0.057), e=5.5, nu=20, nv=8, mi=DM['Trim'], rot=tilt)
+        blob(bm_, c + tilt @ Vector((-0.047, 0, 0)), (0.006, 0.092, 0.050), e=6, nu=20, nv=8, mi=DM['MirrorGlass'], rot=tilt)
+        blob(bm_, c + tilt @ Vector((0.016, side * 0.040, -0.050)), (0.024, 0.055, 0.006), e=4, nu=12, nv=6,
+             mi=DM['IndL'] if side > 0 else DM['IndR'], rot=tilt)
     # ---- wipers, rear wiper, spoiler, antenna
     for (x, y0, y1) in P['wipers']:
         strip(bm, surf, [(x - 0.02, y0, 3.0), (x, y1, 3.0)], (0, 0, -1), 0.014, 0.012, DM['Trim'])
@@ -1155,13 +1231,69 @@ def add_details(key, surf, S, paint_ob, split_door=True):
              rot=Matrix.Rotation(math.radians(-6), 3, 'Y'))
     loc, nrm = surf.hit((P['fin']['x'], 0, 3.0), (0, 0, -1))
     if loc is not None and not LOW['strips_off']:
-        blob(bm, loc + Vector((0, 0, 0.028)), (0.075, 0.022, 0.034), e=2.4, nu=16, nv=8, mi=DM['GlossBlack'])
+        shark_fin(bm, loc, DM['GlossBlack'])
+    # ---- the rear bumper: red reflectors at its corners, the exhaust's tailpipe (on the right, as most)
+    if not LOW['strips_off']:
+        d_ = P['diffuser']
+        for side in (1, -1):
+            z_r = d_['z'][1] + 0.06
+            loc, nrm = surf.hit((-3.0, side * (d_['half'] + 0.02), z_r), (1, -side * 0.6, 0))
+            if loc is not None:
+                blob(bm, loc + nrm * 0.0035, (0.003, 0.050, 0.012), e=5, nu=16, nv=6, mi=DM['Tail'], rot=frame(nrm))
+        loc, nrm = surf.hit((-3.0, -0.45, d_['z'][0] + 0.035), (1, 0, 0))
+        if loc is not None:                                    # (its end 6 mm inside the bumper's back: the length holds)
+            c_ = loc + Vector((0.046, 0, -0.034))
+            blob(bm, c_, (0.040, 0.050, 0.030), e=3.0, nu=20, nv=8, mi=DM['Chrome'])
+            blob(bm, c_ + Vector((-0.037, 0, 0)), (0.004, 0.041, 0.022), e=3.0, nu=16, nv=6, mi=DM['GlossBlack'])
+    if P.get('boot_chrome') and not LOW['strips_off']:              # a bright strip across the boot lid, lamp to lamp
+        z_ = P['boot_chrome']
+        yb_ = P['tail']['T'][1] - 0.012
+        strip(bm, surf, [(-3.0, -yb_, z_), (-3.0, yb_, z_)], (1, 0, 0), 0.010, 0.0042, DM['Chrome'])
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
     if not split_door:
         return obj_from_bm(bm, key + '_details'), None
     bmesh.ops.recalc_face_normals(bmd, faces=bmd.faces)
     return obj_from_bm(bm, key + '_details'), obj_from_bm(bmd, key + '_door_items')
+
+
+def shark_fin(bm, loc, mi, length=0.17, height=0.062, width=0.052):
+    """A roof antenna's fin: a swept, tapered blade, rounded on top, its foot on the roof at loc."""
+    n, m = 14, 10
+    rows = []
+    for i in range(n + 1):
+        f = i / n                                                  # 0 at the back, 1 at the nose
+        h = height * math.sin(math.pi * 0.5 * min(1.0, (1 - f) * 1.6)) ** 0.7 * (1 - 0.15 * f)
+        w = width / 2 * (0.25 + 0.75 * math.sin(math.pi * min(1.0, 0.15 + 0.85 * f)) ** 0.6) * (1 - 0.6 * (1 - f) ** 3)
+        xs = -length / 2 + length * f
+        ring = []
+        for k in range(m):
+            a = math.pi * k / (m - 1)                              # half a section, from one foot over the top to the other
+            ring.append(bm.verts.new(loc + Vector((xs - 0.25 * h * (1 - math.sin(a)) * 0, w * math.cos(a), max(h, 0.003) * math.sin(a)))))
+        rows.append(ring)
+    for a_, b_ in zip(rows[:-1], rows[1:]):
+        for k in range(m - 1):
+            bm.faces.new((a_[k], b_[k], b_[k + 1], a_[k + 1])).material_index = mi
+    for r_ in (rows[0], rows[-1][::-1]):
+        bm.faces.new(r_).material_index = mi
+
+
+def clip_runs(p0, p1, inside, step=0.01):
+    """The runs of the segment p0-p1 (2D) where inside(a, b) holds, as lists of points."""
+    p0, p1 = np.array(p0, float), np.array(p1, float)
+    n = max(2, int(np.linalg.norm(p1 - p0) / step))
+    runs, cur = [], []
+    for k in range(n + 1):
+        q = p0 + (p1 - p0) * k / n
+        if inside(q[0], q[1]):
+            cur.append((float(q[0]), float(q[1])))
+        elif cur:
+            if len(cur) > 1:
+                runs.append(cur)
+            cur = []
+    if len(cur) > 1:
+        runs.append(cur)
+    return [[r[0], r[-1]] for r in runs]
 
 
 def add_plate(bm, surf, sign, z):
