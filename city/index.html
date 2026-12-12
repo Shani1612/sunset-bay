@@ -9564,10 +9564,14 @@ function frameRate(now,dtMs,workMs){
   // nobody needs, down to the last level, which has none of the light's effects)
   const target=Math.max(FT.refresh,1000/61);
   if(qAuto&&state==='play'&&!paused){
-    // (the last level, without the picture's effects, only below 30 frames a second)
-    const floor=QI+1===QL.length-1&&avg<1000/30;
-    if(avg>target*1.15){FT.good=0;if(++FT.bad>=2&&now>FT.cool&&QI<QL.length-1&&!floor){if(now-FT.raised<3000)FT.block=now+30000;setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
-    else{FT.bad=0;if(avg<=target*1.06&&wk<target*0.45){if(++FT.good>=8&&now>FT.cool&&now>FT.block&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
+    // (a computer: the picture's quality before the frame rate. Down a level only below 40 frames a second (held for
+    // 1.5 s), to the last level (none of the light's effects) only below 28; up again above 55, or from the last
+    // level above 36. A phone keeps to its screen's rate)
+    const last=QI+1===QL.length-1;
+    const slow=MOBILE?avg>target*1.15:avg>(last?1000/28:1000/40);
+    const fast=MOBILE?avg<=target*1.06&&wk<target*0.45:avg<(QI===QL.length-1?1000/36:1000/55);
+    if(slow){FT.good=0;if(++FT.bad>=(MOBILE?2:3)&&now>FT.cool&&QI<QL.length-1){if(now-FT.raised<3000)FT.block=now+30000;setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
+    else{FT.bad=0;if(fast){if(++FT.good>=8&&now>FT.cool&&now>FT.block&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
   }
   const el=$('fps');if(!el.hidden)el.textContent=Math.round(FT.fps)+' fps · '+Math.round(1000/target)+' Hz · quality '+(QL.length-QI)+'/'+QL.length+' · '+FT.calls+' draws';
 }
