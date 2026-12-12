@@ -1158,7 +1158,7 @@ With the farm's `Farmhouse` and `Ranch` that makes six kinds of house.
 
 **Life.** At night half the front windows of the houses are lit, the old ones' too (a warm pane per window, from the
 same instanced set as the shops'). A car stands nose-in on about a third of the driveways. People walk along the
-lanes' edges, which have no walks: 34 walkers in the town now, 12 on a phone.
+lanes' edges, which have no walks: 34 walkers in the town now (12 on mobile).
 
 **The ground.** `townLane()` (the lanes) and `TOWN.pads` (the driveways and walks) feed `townY` (the lanes' height)
 and `townPaved` (no grass).

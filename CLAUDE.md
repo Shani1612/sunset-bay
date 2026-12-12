@@ -50,6 +50,8 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 1. Build the page: `python3 city/build_page.py city/index.html PUB/index.html`.
 2. Turn each changed model into text. Use `npx @gltf-transform/cli copy` to take Draco compression off, then
    `base64 -w0 X.glb > PUB/assets/X.glb.txt`.
+   The people (`assets/npc/*.glb`) have no Draco: base64 them as they are. The copy step drops their all-zero morph
+   targets' sparse block, and three.js r128 then reads those targets as null and the person fails to load.
 3. Check it: serve PUB on port 8766 and run `node tools/test/cg_built.js $D`. Expect `errors []`.
 4. Publish with `root=PUB`. Send only the changed `assets/*.glb.txt` files in `files`, with `contentType: text/plain`;
    the files already published stay. List the published files first, and never use `overwrite_unread`.
