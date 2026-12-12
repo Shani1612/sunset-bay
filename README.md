@@ -1121,6 +1121,70 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v49: the town grows
+
+The town (v46) gets four residential lanes and 74 houses round them. The town is now 300 × 340 m (`TOWN.az` 170).
+
+**The new models** (`blender/make_town.py`, in `town.glb`; their bounds go to `town_report.json` → `bounds`, and from
+there into `TOWN`'s table `TB`). Each house is centred on x, with its front (the porch steps) toward −y:
+
+| Model | What it is |
+|---|---|
+| `Cottage` | a storey and a half, pale blue siding, a steep slate roof with two dormers, a hood over the red door, flower boxes |
+| `Bungalow` | one storey, sage siding, the roof running down over a deep porch on tapered columns, a shed dormer, a stone chimney |
+| `Foursquare` | two storeys, ochre siding on a brick base, a hip roof with a dormer, a porch with a rail |
+| `GableHouse` | two storeys with its gable to the street, grey siding, a red roof, a round attic window, a pediment over the steps |
+| `School` | a brick schoolhouse with tall windows, a gabled entrance and a bell cupola |
+| `PicketFence`, `Shed`, `Swing` | a 2.4 m panel of white pickets, a red garden shed, a playground swing |
+
+With the farm's `Farmhouse` and `Ranch` that makes six kinds of house.
+
+**The layout** (the `TOWN` IIFE, `home()`):
+- **The lanes** run parallel to the main street, 65 and 125 m out on both sides: 6 m of asphalt (at the main street's
+  height), to 144 m either way, cut where they cross the cross street. Its walks break at them. A barrier stands at
+  each end.
+- **The houses** stand on both sides of each lane, facing it, in slots every 22 m from 44 m out. The cross street's
+  own houses are inside that. Each front is 10 m from the lane's centre. A lot is dropped if it comes within 2 m of
+  anything already there: the square (three lots), the water tower (one lot) and the school (two lots). The kinds
+  follow a pattern that never puts two of a kind side by side; a Ranch stands at some lanes' ends.
+- **Each house has:**
+  - a concrete driveway on one side (the Ranch's runs to its garage) and a front walk to the door;
+  - a picket fence 4.5 m from the lane, with a gate at the walk, running on to the neighbour's driveway;
+  - a mailbox by the driveway;
+  - a tree in the front yard and one behind, and a shed in four back yards of ten.
+- **Lamps.** A town lamp stands past every other driveway, staggered from side to side: 32 of them. At night each
+  has its glow, a pool of light on the lane and its streak on wet asphalt.
+- **The square** gets swings.
+
+**Life.** At night half the front windows of the houses are lit, the old ones' too (a warm pane per window, from the
+same instanced set as the shops'). A car stands nose-in on about a third of the driveways. People walk along the
+lanes' edges, which have no walks: 34 walkers in the town now, 12 on a phone.
+
+**The ground.** `townLane()` (the lanes) and `TOWN.pads` (the driveways and walks) feed `townY` (the lanes' height)
+and `townPaved` (no grass).
+
+**Checks:**
+
+| Check | Result |
+|---|---|
+| Footprint overlaps among the 113 lots | none |
+| `grass_audit` | `hits {}` |
+| Draw calls, the whole town from above at 630 m | 630 (590 before) |
+| Draw calls, street level | 230–330 |
+| `cg_perf` | 824 / 532 / 596 |
+
+## v47: all eight people
+
+The four people the published game lacked (`f_ca01`, `f_af01`, `f_as01`, `m_la01`) were built through the whole
+pipeline (see "The city's people"):
+- bodies, dressing, hair;
+- export (about 45 minutes each on four cores; run them one or two at a time);
+- shoe fits merged into `shoes.json`.
+
+`npc_manifest.py` now accepts one known small fault, up to 10 mm, at LOD0 only (LOD1's 1 cm check must still pass).
+While getting up from a fall, kneeling, the jeans' hem dips into the shoe's collar for about a second; the shoe is
+drawn over it. The three women measure 1.5, 3.0 and 9.9 mm.
+
 ## v46: a country town, and traffic on the farm roads
 
 ### The town, "עמק השיבולים" (`blender/make_town.py` → `city/assets/town.glb`)
