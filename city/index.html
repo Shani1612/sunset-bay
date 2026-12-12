@@ -9552,7 +9552,7 @@ function setQuality(i){
   CAR_LOD=MOBILE?Math.min(25,QUAL.car):QUAL.car;NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):QUAL.near;
 }
 setQuality(MOBILE?2:0);
-const FT={ivals:[],refresh:0,n:0,sum:0,work:0,t0:0,bad:0,good:0,cool:0,block:0,raised:-1e9,fps:0,calls:0,frame:0};
+const FT={ban:[],banN:[],ivals:[],refresh:0,n:0,sum:0,work:0,t0:0,bad:0,good:0,cool:0,block:0,raised:-1e9,fps:0,calls:0,frame:0};
 function frameRate(now,dtMs,workMs){
   if(!CHUNKS.length){if(dtMs>3&&dtMs<40)FT.ivals.push(dtMs);return;}          // (loading: the screen's own pace)
   if(!FT.refresh){const s=FT.ivals.slice().sort((a,b)=>a-b);FT.refresh=s.length>20?s[s.length>>1]:1000/60;FT.ivals=[];}
@@ -9570,8 +9570,8 @@ function frameRate(now,dtMs,workMs){
     const last=QI+1===QL.length-1;
     const slow=MOBILE?avg>target*1.15:avg>(last?1000/28:1000/40);
     const fast=MOBILE?avg<=target*1.06&&wk<target*0.45:avg<(QI===QL.length-1?1000/36:1000/55);
-    if(slow){FT.good=0;if(++FT.bad>=(MOBILE?2:3)&&now>FT.cool&&QI<QL.length-1){if(now-FT.raised<3000)FT.block=now+30000;setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
-    else{FT.bad=0;if(fast){if(++FT.good>=8&&now>FT.cool&&now>FT.block&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
+    if(slow){FT.good=0;if(++FT.bad>=(MOBILE?2:3)&&now>FT.cool&&QI<QL.length-1){if(now-FT.raised<12000){const n=FT.banN[QI]=(FT.banN[QI]||0)+1;FT.ban[QI]=now+180000*n;}setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
+    else{FT.bad=0;if(fast){if(++FT.good>=8&&now>FT.cool&&now>(FT.ban[QI-1]||0)&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
   }
   const el=$('fps');if(!el.hidden)el.textContent=Math.round(FT.fps)+' fps · '+Math.round(1000/target)+' Hz · quality '+(QL.length-QI)+'/'+QL.length+' · '+FT.calls+' draws';
 }
