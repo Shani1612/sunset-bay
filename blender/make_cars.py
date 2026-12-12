@@ -62,9 +62,10 @@ HATCH = dict(   # (v52: the 4x4 off-roader of the user's photos: a square tub, t
     seat=None, offroad=True, width_from_det=True,
 )
 
-SEDAN = dict(
-    key='sedan', length=4.65, width=1.80, height=1.45, wheelbase=2.70, front_overhang=0.92, rear_overhang=1.03,
-    track=1.56, tyre=(205, 55, 16), clearance=0.16, arch_gap=0.050, rim='ten', vmax=44, name_he='סדאן', seat=None,
+SEDAN = dict(   # (v52: the large SUV of the user's photo: a long hood, a big grille, split lamps, the police's car too)
+    key='sedan', length=4.77, width=1.89, height=1.67, wheelbase=2.765, front_overhang=0.93, rear_overhang=1.075,
+    track=1.63, tyre=(235, 55, 19), clearance=0.23, arch_gap=0.065, rim='ten', vmax=42, name_he='רכב שטח גדול', seat=None,
+    cladding=True, clad_z=0.44, nose_bow=(0.13, 0.11, 0.08, 0.05, 0.015),
 )
 SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines measured off the photo, scaled by its tyres)
     key='suv', length=4.25, width=1.86, height=1.65, wheelbase=2.78, front_overhang=0.73, rear_overhang=0.74,
@@ -74,7 +75,7 @@ SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines 
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
 # for the game's physics: mass (kg), the centre of gravity's height, driven wheels, power, the gearbox
 HATCH.update(mass=1950, cog_h=0.68, drive='awd', power_kw=200, torque_nm=400, gears=[4.71, 3.14, 2.10, 1.67, 1.29, 1.00], final_drive=3.73)
-SEDAN.update(mass=1400, cog_h=0.50, drive='fwd', power_kw=120, torque_nm=250, gears=[3.45, 2.00, 1.33, 1.00, 0.80, 0.66], final_drive=3.90)
+SEDAN.update(mass=1850, cog_h=0.64, drive='awd', power_kw=170, torque_nm=350, gears=[4.65, 2.83, 1.84, 1.39, 1.00, 0.78], final_drive=3.20)
 SUV.update(mass=1650, cog_h=0.62, drive='awd', power_kw=135, torque_nm=280, gears=[3.70, 2.10, 1.40, 1.04, 0.84, 0.69], final_drive=4.10)
 for _S in SPECS.values():
     _S['bump'] = round(_S['arch_gap'] - 0.024, 3)      # suspension travel: up (into the arch, checked) and down
@@ -99,7 +100,7 @@ def hatch_stations(S):
         (1.40,        'hood',   0.730, 0.52, 0.56, 0.78, 0.730, 1.180, deck(1.203, 1.226)),
         (1.08,        'hood',   0.740, 0.50, 0.55, 0.80, 0.740, 1.188, deck(1.212, 1.234)),
         (1.04,        'screen', 0.860, 0.42, 0.50, 0.80, 0.860, 1.225, cab(0.850, 1.245, 0.848, 1.250, 0.805, 1.256, 1.262)),
-        (0.62,        'window', 0.860, 0.42, 0.50, 0.80, 0.860, 1.228, cab(0.850, 1.250, 0.828, 1.735, 0.800, 1.815, 1.850)),
+        (0.70,        'window', 0.860, 0.42, 0.50, 0.80, 0.860, 1.228, cab(0.850, 1.250, 0.828, 1.735, 0.800, 1.815, 1.850)),
         (-0.24,       'bpillar', 0.860, 0.42, 0.50, 0.80, 0.860, 1.230, cab(0.850, 1.252, 0.828, 1.738, 0.800, 1.816, 1.850)),
         (-0.31,       'window', 0.860, 0.42, 0.50, 0.80, 0.860, 1.230, cab(0.850, 1.252, 0.828, 1.738, 0.800, 1.816, 1.850)),
         (-0.93,       'cpillar', 0.860, 0.42, 0.50, 0.80, 0.860, 1.232, cab(0.850, 1.254, 0.828, 1.738, 0.800, 1.816, 1.850)),
@@ -111,28 +112,31 @@ def hatch_stations(S):
 
 
 def sedan_stations(S):
+    """The large SUV: a long, high hood round in plan, a raked screen, a long roof and an upright tailgate."""
     xf = S['length'] / 2
     def cab(*a):
         return ('cabin',) + a
     def deck(ze, zm):
         return ('deck', ze, zm)
     return [
-        (xf,         'nose',   0.58, 0.30, 0.36, 0.50, 0.54, 0.58, deck(0.60, 0.61)),
-        (xf - 0.05,  'nose',   0.79, 0.24, 0.32, 0.55, 0.75, 0.70, deck(0.72, 0.735)),
-        (xf - 0.17,  'hood',   0.865, 0.22, 0.31, 0.60, 0.825, 0.755, deck(0.775, 0.79)),
-        (1.80,       'hood',   0.892, 0.20, 0.30, 0.64, 0.857, 0.82, deck(0.84, 0.855)),
-        (1.405,      'hood',   0.900, 0.19, 0.30, 0.67, 0.865, 0.88, deck(0.895, 0.91)),
-        (1.06,       'screen', 0.897, 0.18, 0.30, 0.68, 0.858, 0.93, cab(0.810, 0.955, 0.808, 0.962, 0.755, 0.97, 0.955)),
-        (0.62,       'screen', 0.894, 0.16, 0.30, 0.69, 0.854, 0.945, cab(0.800, 0.970, 0.760, 1.13, 0.690, 1.17, 1.185)),
-        (0.20,       'window', 0.892, 0.16, 0.30, 0.70, 0.852, 0.955, cab(0.797, 0.980, 0.712, 1.35, 0.652, 1.408, 1.44)),
-        (-0.33,      'bpillar', 0.892, 0.16, 0.30, 0.715, 0.852, 0.97, cab(0.797, 0.995, 0.708, 1.37, 0.648, 1.415, 1.45)),
-        (-0.42,      'window', 0.892, 0.16, 0.30, 0.72, 0.853, 0.975, cab(0.798, 1.000, 0.708, 1.37, 0.648, 1.415, 1.45)),
-        (-0.98,      'cpillar', 0.896, 0.16, 0.30, 0.74, 0.862, 0.995, cab(0.806, 1.030, 0.705, 1.325, 0.646, 1.39, 1.43)),
-        (-1.18,      'backlight', 0.900, 0.18, 0.30, 0.75, 0.868, 1.005, cab(0.810, 1.050, 0.700, 1.29, 0.640, 1.36, 1.395)),
-        (-1.70,      'deck',   0.892, 0.21, 0.31, 0.76, 0.857, 1.015, cab(0.790, 1.035, 0.775, 1.040, 0.745, 1.045, 1.05)),
-        (-2.08,      'deck',   0.860, 0.24, 0.32, 0.75, 0.820, 1.000, deck(1.010, 1.020)),
-        (-xf + 0.06, 'tail',   0.800, 0.28, 0.35, 0.72, 0.760, 0.960, deck(0.970, 0.975)),
-        (-xf,        None,     0.620, 0.31, 0.37, 0.62, 0.580, 0.860, deck(0.870, 0.875)),
+        (xf - 0.13,  'nose',   0.50, 0.30, 0.44, 0.62, 0.44, 0.880, deck(0.900, 0.930)),
+        (xf - 0.16,  'nose',   0.73, 0.29, 0.43, 0.65, 0.66, 0.905, deck(0.930, 0.960)),
+        (xf - 0.22,  'nose',   0.85, 0.27, 0.42, 0.68, 0.80, 0.930, deck(0.955, 0.985)),
+        (xf - 0.32,  'hood',   0.915, 0.26, 0.43, 0.70, 0.870, 0.955, deck(0.978, 1.012)),
+        (1.70,       'hood',   0.935, 0.25, 0.44, 0.72, 0.890, 0.985, deck(1.010, 1.050)),
+        (1.20,       'hood',   0.945, 0.24, 0.45, 0.73, 0.900, 1.025, deck(1.050, 1.090)),
+        (0.86,       'sail',   0.945, 0.23, 0.45, 0.74, 0.900, 1.060, cab(0.860, 1.100, 0.858, 1.106, 0.820, 1.112, 1.118)),
+        (0.58,       'screen', 0.945, 0.23, 0.45, 0.745, 0.900, 1.070, cab(0.855, 1.110, 0.830, 1.300, 0.770, 1.345, 1.365)),
+        (0.00,       'window', 0.945, 0.23, 0.45, 0.75, 0.900, 1.080, cab(0.855, 1.120, 0.765, 1.555, 0.715, 1.610, 1.650)),
+        (-0.30,      'bpillar', 0.945, 0.23, 0.45, 0.755, 0.900, 1.085, cab(0.855, 1.125, 0.762, 1.560, 0.712, 1.614, 1.655)),
+        (-0.37,      'window', 0.945, 0.23, 0.45, 0.755, 0.900, 1.086, cab(0.855, 1.126, 0.762, 1.560, 0.712, 1.614, 1.655)),
+        (-1.02,      'bpillar', 0.945, 0.23, 0.45, 0.765, 0.900, 1.100, cab(0.855, 1.145, 0.762, 1.556, 0.712, 1.612, 1.652)),
+        (-1.08,      'quarter', 0.945, 0.23, 0.45, 0.768, 0.900, 1.108, cab(0.855, 1.152, 0.762, 1.555, 0.712, 1.611, 1.651)),
+        (-1.56,      'cpillar', 0.940, 0.235, 0.45, 0.776, 0.895, 1.200, cab(0.848, 1.250, 0.760, 1.530, 0.712, 1.598, 1.638)),
+        (-1.86,      'backlight', 0.925, 0.24, 0.45, 0.785, 0.880, 1.130, cab(0.830, 1.170, 0.745, 1.505, 0.695, 1.565, 1.600)),
+        (-2.20,      'tail',   0.895, 0.26, 0.45, 0.80, 0.850, 1.100, cab(0.800, 1.140, 0.780, 1.145, 0.745, 1.152, 1.158)),
+        (-2.33,      'tail',   0.850, 0.28, 0.45, 0.78, 0.800, 1.020, deck(1.050, 1.060)),
+        (-xf,        None,     0.700, 0.31, 0.45, 0.70, 0.640, 0.900, deck(0.920, 0.930)),
     ]
 
 
@@ -954,11 +958,11 @@ DETAILS = {
         offroad=True, no_fin=True,
         # the solid parts (offroad_parts): round lamps in the grille panel's corners, eight tall slots between them
         lamps=dict(y=0.535, z=0.975, r=0.118), slots=dict(n=8, pitch=0.088, half_w=0.026, z=(0.79, 1.11)),
-        wing=dict(x=(2.31, 0.99), top=(1.035, 1.085), y=(0.705, 0.945), r_in=0.55, foot=0.63),
+        wing=dict(x=(2.31, 0.99), top=(1.090, 1.120), y=(0.705, 0.945), r_in=0.55, foot=0.63),
         flare=dict(r=(0.55, 0.655), y=(0.845, 0.945), a=(10, 170)),
         bumper_f=dict(x=(2.35, 2.42), z=(0.40, 0.62), half=0.90), bumper_r=dict(x=(-2.255, -2.18), z=(0.36, 0.60), half=0.88),
         spare=dict(x=-2.295, y=0.04, z=1.00), step=dict(x=(0.86, -0.70), y=0.885, z=0.37),
-        tail_sq=dict(y=0.775, z=1.03, half=(0.052, 0.088)),
+        tail_sq=dict(y=0.765, z=1.06, half=(0.062, 0.100)),
         doors=[[(0.905, 1.248), (0.93, 1.10), (0.93, 0.56)], [(0.93, 0.56), (-0.70, 0.56)], [(-0.275, 0.56), (-0.275, 1.25)],
                [(-0.95, 1.252), (-0.95, 0.98), (-0.88, 0.88), (-0.76, 0.74), (-0.70, 0.62), (-0.70, 0.56)]],
         handles=[(-0.14, 1.115), (-0.82, 1.12)], belt='GlossBlack',
@@ -970,28 +974,32 @@ DETAILS = {
         fin=dict(x=-1.5),
     ),
     'sedan': dict(
-        head=dict(T=(2.30, 0.34, 0.703), D=(-1, -0.5, 0), outline=[(0.0, -0.020), (0.14, -0.036), (0.34, -0.046), (0.50, -0.042),
-              (0.61, -0.016), (0.65, 0.020), (0.60, 0.046), (0.42, 0.050), (0.20, 0.042), (0.04, 0.028), (0.0, 0.014)],
-              projector=(0.22, -0.006, 0.027), ind_u=0.55),
-        grille_top=dict(z=(0.64, 0.69), half=(0.30, 0.25)),
-        grille=dict(z=(0.33, 0.53), half_top=0.44, half_bottom=0.52),
-        fog=dict(y=0.66, z=0.37, r=0.040),
-        lip=dict(z=(0.235, 0.29), half=0.68),
-        plate_front=dict(z=0.435),
-        tail=dict(T=(-2.30, 0.40, 0.90), D=(1, -0.55, 0), outline=[(0.0, -0.040), (0.22, -0.048), (0.40, -0.040), (0.50, -0.012),
-              (0.52, 0.030), (0.42, 0.048), (0.20, 0.052), (0.0, 0.038)], bar=0.010, rev_u=0.09, ind_u=(0.09, 0.19)),
-        plate_rear=dict(z=0.74),
-        diffuser=dict(z=(0.29, 0.38), half=0.64),
-        doors=[[(1.06, 0.955), (1.055, 0.70), (1.035, 0.50), (1.02, 0.335)], [(1.02, 0.335), (-0.925, 0.335)],
-               [(-0.375, 0.335), (-0.38, 0.99)],
-               [(-1.02, 1.03), (-1.02, 0.72), (-0.98, 0.62), (-0.95, 0.52), (-0.93, 0.42), (-0.925, 0.335)]],
-        handles=[(0.10, 0.93), (-0.80, 0.945)], belt='Chrome',
-        mirror=dict(x=0.90, z=1.035),
-        hood_lines=dict(x=(1.07, 2.16), y=0.68, front_z=0.737),
-        trunk=dict(x=(-1.72, -2.31), y=0.70, rear_z=0.80), boot_chrome=0.895,
-        fuel=dict(x=-1.55, z=0.92, r=0.07),
-        wipers=[(1.02, -0.54, 0.24), (1.02, 0.06, 0.70)],
-        fin=dict(x=-1.10),
+        # a slim daytime light high on the corner, the main lamps lower in their own dark housings
+        head=dict(T=(2.245, 0.44, 0.850), D=(-1, -0.62, 0), outline=[(0.0, -0.012), (0.18, -0.016), (0.36, -0.016), (0.46, -0.010),
+              (0.48, 0.006), (0.44, 0.016), (0.20, 0.018), (0.0, 0.012)], drl_only=True, ind_u=0.42,
+              main=dict(T=(2.30, 0.55, 0.680), outline=[(0.0, -0.055), (0.10, -0.062), (0.20, -0.055), (0.24, -0.020), (0.24, 0.030),
+                         (0.20, 0.058), (0.10, 0.064), (0.0, 0.055)], projector=(0.10, 0.0, 0.034))),
+        grille=dict(z=(0.50, 0.860), half_top=0.40, half_bottom=0.44, mesh=0.046, corner=0.07, frame='Chrome', frame_w=0.012),
+        fog=dict(y=0.74, z=0.43, r=0.034),
+        lip=dict(z=(0.30, 0.35), half=0.74), skid_front=dict(z=(0.31, 0.34), half=0.42),
+        plate_front=dict(z=0.40),
+        tail=dict(T=(-2.355, 0.40, 1.075), D=(1, -0.55, 0), outline=[(0.0, -0.030), (0.20, -0.036), (0.38, -0.034), (0.48, -0.016),
+              (0.50, 0.020), (0.42, 0.036), (0.20, 0.040), (0.0, 0.032)], bar=0.010, rev_u=0.09, ind_u=(0.09, 0.19)),
+        plate_rear=dict(z=0.80),
+        diffuser=dict(z=(0.31, 0.43), half=0.66), skid_rear=dict(z=(0.33, 0.36), half=0.45),
+        doors=[[(0.84, 1.108), (0.865, 0.80), (0.855, 0.62), (0.81, 0.50), (0.77, 0.43)],
+               [(0.77, 0.43), (-0.80, 0.43)], [(-0.335, 0.43), (-0.335, 1.13)],
+               [(-1.05, 1.15), (-1.05, 0.88), (-0.96, 0.76), (-0.875, 0.645), (-0.82, 0.52), (-0.80, 0.43)]],
+        handles=[(-0.14, 1.02), (-0.96, 1.05)], belt='Chrome',
+        mirror=dict(x=0.62, z=1.10), mirror_scale=1.15,
+        hood_lines=dict(x=(0.86, 2.18), y=0.70, front_z=0.885),
+        tailgate=dict(y=0.60, z=(0.62, 1.52)),
+        fuel=dict(x=-1.70, z=1.00, r=0.075),
+        wipers=[(0.84, -0.58, 0.24), (0.84, 0.06, 0.74)], rear_wiper=dict(z=(1.25, 1.38)),
+        spoiler=dict(x=-1.82, half=(0.10, 0.62, 0.018), dx=-0.03),
+        fin=dict(x=-1.40),
+        roof_rails=dict(y=0.62, x=(0.10, -1.72), h=0.035),
+        flares=0.05,
     ),
     'suv': dict(
         # wide lamps high on the nose's corners, with the L of the daytime light
@@ -1367,7 +1375,7 @@ def offroad_parts(bm, bmd, surf, S, P, split_door):
         # (a black liner's lip round the arch, and the wing's lamps: a white bar and the indicator at its outer end)
         lip = [Vector((x, side * (w['y'][1] - 0.022), z)) for (x, z) in arc_pts(xa, R, ri + 0.012, 180 - a_foot, a_foot, na)]
         tube(bm, lip, 0.022, 0.016, DM['Trim'], segs=8 if lo else 12, e=6)
-        c_ = Vector((w['x'][0] + 0.004, side * 0.80, 0.955))
+        c_ = Vector((w['x'][0] + 0.004, side * 0.80, w['top'][0] - 0.085))
         blob(bm, c_, (0.012, 0.075, 0.020), e=6, nu=16, nv=6, mi=DM['DRL'])
         blob(bm, c_ + Vector((0, side * 0.105, 0)), (0.012, 0.030, 0.020), e=6, nu=12, nv=6, mi=DM['IndL'] if side > 0 else DM['IndR'])
         blob(bm, c_ + Vector((-0.004, 0, 0)), (0.010, 0.135, 0.034), e=6, nu=16, nv=6, mi=DM['GlossBlack'])
@@ -1814,7 +1822,7 @@ def torus(bm, c, n, r, t, segs, tsegs, mi):
 # ---------------------------------------------------------------- the cabin
 CABIN = {   # the floor's height over the underside, the rear seat behind the front one
     'hatch': dict(floor_lift=0.06, rear_dx=0.90),
-    'sedan': dict(floor_lift=0.025, rear_dx=0.86),
+    'sedan': dict(floor_lift=0.10, rear_dx=0.88),
     'suv': dict(floor_lift=0.10, rear_dx=0.86),
 }
 HEEL = 0.262          # the hip joint above the floor: the longest legs' heels rest on it (Drive pose)
@@ -2005,10 +2013,10 @@ def build_cabin(key, S, st, body, C, full_bvh, lo=False):
         blob(bm, (bk_top.x - 0.02, y, bk_top.z + 0.09), (0.045, 0.12, 0.08), e=3, nu=14, nv=8, mi=DM['Seat'])
     # ---- parcel shelf (and the sedan's wall in front of the boot)
     x0 = bk_top.x - 0.06
-    x_end = (zone_x(st, 'deck') or xb) if key == 'sedan' else xb + 0.02
+    x_end = (zone_x(st, 'deck') or xb) if S.get('boot') else xb + 0.02
     xs = list(np.arange(x0, x_end - 1e-6, -step)) + [x_end]
     strip_xy(xs, lambda x: st_at(st, x, 'zgb') - 0.035, DM['Interior'])
-    if key == 'sedan':
+    if S.get('boot'):
         wall_yz(x0, zf, st_at(st, x0, 'zgb') - 0.035, DM['Interior'], 1)
     # ---- the rear-view mirror
     xm = C['x_ws_top'] - 0.10
