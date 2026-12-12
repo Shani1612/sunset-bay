@@ -1121,6 +1121,40 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v56: phones, a jet ski, fireworks and races
+
+- **Phones** (`MOBILE` only; the desktop is unchanged). Measured with `tools/test/cg_prof.js` (a CPU profile per frame)
+  and `tools/test/cg_draws.js` (draw calls by object), both with `MOB=1`. In the street view, draws per frame went
+  from 1,347 to about 1,050, and the main pass from 849 to about 700.
+  - The sun's shadow box is 52 m (`SH_EXT`, 75 m on a desktop). Each quality level has 72% of the buildings' detail
+    distance and 80% of the trees'.
+  - The far regions are 840 m wide (420 m on a desktop), and a region of over 30 chunks is split. The small metal
+    details (`DET`: doors, frames, shutter boxes, roof units) share one material.
+  - In `instancedM`, small instanced things (under 2.4 m across) cast no shadow, and everything instanced is drawn
+    to 70% of its distance.
+- **Jet skis** (`buildJetSkis`, `jsStep`): three at the water's edge in front of the start. F gets on and off; you
+  can only get off slowly, near the shore.
+  - Controls: W throttle, S brake and reverse, A/D steer (touch: the stick).
+  - It slides in the turns, lifts its nose, leans in, and throws up spray (one `Points` cloud).
+  - The breakwater, the markers, the boats and the swimmers are in its way.
+  - The rider sits in the car pose, with the knees bent down (`jsStraddle`).
+  - The chase camera stays low over the water. The police can't follow you onto the sea.
+  - Test: `tools/test/jetski_test.js`.
+- **Fireworks** (`updateFireworks`): at night, a show of 70 s every two minutes (the first starts within 20 s of
+  dark), the rockets going up from the breakwater.
+  - Seven kinds of shell: peony, two-colour peony, ring, gold willow, glitter, crossette, and a heart turned to the
+    beach. The last 8 s are a finale.
+  - It is one additive `Points` cloud (3,200 points, 1,600 on phones), so the bloom makes it glow.
+  - Each boom is heard after its light, by the distance.
+- **Time trials** (`RACE`, `updateRace`): orange arches to pass through. The clock starts at the first arch; the next
+  arch is lit, with a beam over it and a mark on the map, and a dimmer one shows the arch after.
+  - **מרוץ המפרץ:** on the jet ski, 8 arches round the bay, out and back through the breakwater's gaps.
+  - **מרוץ המחלף:** by car, 11 arches. The route goes up Highway 2 northbound from s 1550, onto the town way's two
+    ramps, up the interchange's south-west ramp, then west along Highway 6.
+  - Best times are kept in `localStorage` (`sb_best_<id>`). Finishing pays ₪150, and ₪400 for a record.
+  - The race is called off if you leave the vehicle, go 900 m off course, or take over 7 minutes.
+  - Test: `tools/test/race_test.js`.
+
 ## v50: fixes after v49
 
 - **The airport's lights** were seen from everywhere. The tower beacon, the approach strobes and the vehicle beacons
