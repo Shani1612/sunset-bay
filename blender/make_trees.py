@@ -270,6 +270,48 @@ def olive(name, d):
     return T, 6.0
 
 
+# ---- (v44) the city's street trees
+def ficus(name, d):
+    """a street ficus: a short smooth grey trunk, five limbs spreading from it, a dense round dark crown"""
+    rng = random.Random(41); T = TK.Tree(name, 10 if d else 5)
+    top = Vector((0.08, 0.04, 2.3))
+    T.path([(0, 0, -0.25), (0.05, 0.0, 1.2), top], 0.34, 0.25)
+    for k in range(5):
+        a = k * 2 * math.pi / 5 + rng.uniform(-0.3, 0.3)
+        e = top + Vector((math.cos(a) * 1.9, math.sin(a) * 1.9, 2.0 + rng.uniform(-0.3, 0.4)))
+        T.path([top, top.lerp(e, 0.5) + Vector((0, 0, 0.35)), e], 0.15, 0.06)
+    crown(T, rng, (0.05, 0, 5.0), (3.2, 3.2, 2.2), 150 if d else 34, 1.3 if d else 2.4, lo=0.4)
+    return T, 7.6
+
+
+def jacaranda(name, d):
+    """a jacaranda: a leaning trunk forking low into three limbs, an open umbrella of clumps of fine leaves and
+    lilac flowers"""
+    rng = random.Random(43); T = TK.Tree(name, 9 if d else 5)
+    fork = Vector((0.35, 0.1, 2.6))
+    T.path([(0, 0, -0.25), (0.15, 0.05, 1.3), fork], 0.3, 0.22)
+    clumps = [(2.5, 0.6, 6.4, 2.0), (-2.2, 1.3, 6.7, 2.1), (0.4, -2.5, 6.8, 1.9), (0.2, 0.5, 7.4, 2.0), (-1.3, -1.6, 6.2, 1.6)]
+    for i, (x, y, z, r) in enumerate(clumps):
+        mid = fork.lerp(Vector((x, y, z - r * 0.5)), 0.5) + Vector((0, 0, 0.6))
+        T.path([fork, mid, Vector((x, y, z - r * 0.5))], 0.15 if i < 3 else 0.11, 0.05)
+        crown(T, rng, (x, y, z), (r, r, r * 0.62), 40 if d else 9, (1.2 if d else 2.2) * r / 2.0, lo=0.35)
+    return T, 8.6
+
+
+def plane(name, d):
+    """a plane tree: a tall straight trunk, its bark flaking in patches, limbs rising steeply, a big oval crown of
+    large broad leaves"""
+    rng = random.Random(47); T = TK.Tree(name, 10 if d else 5)
+    top = Vector((0.1, 0, 4.2))
+    T.path([(0, 0, -0.25), (0.05, 0.0, 2.0), top], 0.36, 0.26)
+    for k in range(4):
+        a = k * 2 * math.pi / 4 + 0.4
+        e = top + Vector((math.cos(a) * 1.8, math.sin(a) * 1.8, 3.0))
+        T.path([top, top.lerp(e, 0.5) + Vector((0, 0, 0.4)), e], 0.17, 0.07)
+    crown(T, rng, (0.1, 0, 7.6), (3.4, 3.4, 3.0), 170 if d else 38, 1.6 if d else 2.7, lo=0.4)
+    return T, 11.0
+
+
 def bush(name, d, seed, c, r, n, size, H, stems):
     rng = random.Random(seed); T = TK.Tree(name, 6 if d else 4)
     for k in range(stems):
@@ -289,7 +331,9 @@ def oleander(name, d):
 
 SPECIES = [('Eucalyptus', eucalyptus, 'EucBark', 'EucLeaves'), ('Pine', pine, 'PineBark', 'PineNeedles'),
            ('Cypress', cypress, 'PineBark', 'CypressLeaves'), ('Olive', olive, 'OliveBark', 'OliveLeaves'),
-           ('Shrub', shrub, 'PineBark', 'ShrubLeaves'), ('Oleander', oleander, 'PineBark', 'OleanderLeaves')]
+           ('Shrub', shrub, 'PineBark', 'ShrubLeaves'), ('Oleander', oleander, 'PineBark', 'OleanderLeaves'),
+           ('Ficus', ficus, 'FicusBark', 'FicusLeaves'), ('Jacaranda', jacaranda, 'JacBark', 'JacarandaLeaves'),
+           ('Plane', plane, 'EucBark', 'PlaneLeaves')]
 
 
 def main():
@@ -299,6 +343,10 @@ def main():
         'ShrubLeaves': broad_leaves(31, ['#2f4c26', '#46682f', '#5f823c', '#7a9a50'], 560, (11, 16), (5.5, 8), 0.3),
         'OleanderLeaves': broad_leaves(37, ['#2a4523', '#3b5a2e', '#4e6e3a', '#62804a'], 380, (24, 34), (4, 6), 0.65,
                                        flowers=(9, ['#e27aa9', '#ef9cc0', '#d65f95', '#f6f0ec'])),
+        'FicusLeaves': broad_leaves(41, ['#1d3817', '#2b4d21', '#3c672b', '#56813a'], 700, (10, 15), (5, 7.5), 0.5),
+        'JacarandaLeaves': broad_leaves(43, ['#3a5a28', '#4f7334', '#6a8c45', '#86a35a'], 1200, (7, 11), (2.8, 4.4), 0.6,
+                                        flowers=(30, ['#8a6fd1', '#9d84de', '#7a5fc4', '#b49ce6'])),
+        'PlaneLeaves': broad_leaves(47, ['#3d5e26', '#55782f', '#6f9140', '#8aa955'], 230, (30, 42), (18, 25), 0.35),
     }
     mats = {}
     for k, tex in leaves.items():
@@ -310,7 +358,8 @@ def main():
         assert 0.3 <= cov <= 0.8, (k, 'coverage', cov)
         assert L > 0.045, (k, 'too dark', L)
         mats[k] = TK.material(k, tex, alpha=True, rough=0.88)
-    for k, fn in (('EucBark', euc_bark), ('PineBark', pine_bark), ('OliveBark', lambda: pine_bark('#6b675e', '#8a857a', '#34312b'))):
+    for k, fn in (('EucBark', euc_bark), ('PineBark', pine_bark), ('OliveBark', lambda: pine_bark('#6b675e', '#8a857a', '#34312b')),
+                  ('FicusBark', lambda: pine_bark('#7d776d', '#9a948a', '#4d4842')), ('JacBark', lambda: pine_bark('#5a4d43', '#776759', '#2d2520'))):
         col, nrm = fn()
         mats[k] = TK.material(k, col, rough=0.85, nrm=nrm)
     obs = []

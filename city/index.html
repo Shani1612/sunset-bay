@@ -1911,7 +1911,7 @@ function buildWorld(){
 
 // ---- materials
 const MATS={};
-const TREE_LEAVES=['EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves'];   // (trees.glb's leaf cards)
+const TREE_LEAVES=['EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves','FicusLeaves','JacarandaLeaves','PlaneLeaves'];   // (trees.glb's leaf cards)
 const SIGN_COLS=['#c0392b','#1f5f99','#2a7d4f','#7d2a6e','#b8860b','#1c1c1c'],AWN_COLS=['#8e1f1f','#1f4e79','#225c3a','#5b2a66','#7a5a1f','#2a2a2a'];
 // leaves: rough, almost no sheen (no white rims on the crowns where they face the sky at a slant), and a little light
 // through them from the sun's side (the crowns' undersides and backlit edges not black)
@@ -4098,6 +4098,90 @@ function curbSpans(){                                     // every street side's
 }
 let CURB_SPANS=[];
 const PARK_LAWNS=[];
+// =====================================================================================================
+// (v44) the city's small green life: weeds in the joints (where the pavement meets the kerb, and at the foot of the
+// walls), dry leaves fallen under the trees and in the gutters, and the park's lawns in blades of grass round the
+// camera. All placed once (no work a frame but the lawns' camera point): two static meshes and one field of tufts
+// wrapped round the camera, each fading out with distance in its vertex shader
+// =====================================================================================================
+const VEG={u:{uCam:{value:new THREE.Vector2()},uLawn:{value:[]},uLawnN:{value:0}},meshes:[],lawn:null};
+function STUDIO_CHECK(){return typeof STUDIO!=='undefined'&&STUDIO;}
+function vegTex(kind){
+  const cv=document.createElement('canvas');cv.width=cv.height=256;const x=cv.getContext('2d'),r=rng(kind==='weed'?71:kind==='leaf'?73:79);
+  const hsl=(h,s,l)=>'hsl('+h+','+s+'%,'+l+'%)';
+  if(kind==='leaf'){                                   // dry leaves lying flat: ovals with a midrib, brown to yellow
+    for(let k=0;k<26;k++){const cx=20+r()*216,cy=20+r()*216,a=r()*6.28,L=9+r()*9,W=L*(0.4+r()*0.25);
+      x.save();x.translate(cx,cy);x.rotate(a);x.fillStyle=hsl(Math.floor(22+r()*28),Math.floor(35+r()*35),Math.floor(22+r()*26));
+      x.beginPath();x.ellipse(0,0,L,W,0,0,7);x.fill();x.strokeStyle='rgba(40,25,10,0.5)';x.lineWidth=1;x.beginPath();x.moveTo(-L,0);x.lineTo(L,0);x.stroke();x.restore();}
+  }else{                                                // a tuft: blades rising from the bottom middle; weeds with a few broad leaves
+    const n=kind==='weed'?34:110;
+    for(let k=0;k<n;k++){const bx=128+(r()-0.5)*(kind==='weed'?120:220),h=(kind==='weed'?90:150)+r()*90,lean=(r()-0.5)*70,w=2+r()*3;
+      x.fillStyle=r()<(kind==='weed'?0.25:0.1)?hsl(Math.floor(45+r()*12),38,Math.floor(48+r()*14)):kind==='weed'?hsl(Math.floor(78+r()*30),Math.floor(35+r()*25),Math.floor(26+r()*20)):hsl(Math.floor(80+r()*22),Math.floor(42+r()*18),Math.floor(34+r()*18));
+      x.beginPath();x.moveTo(bx-w,256);x.quadraticCurveTo(bx+lean*0.3,256-h*0.6,bx+lean,256-h);x.quadraticCurveTo(bx+lean*0.3+w*0.5,256-h*0.6,bx+w,256);x.fill();}
+    if(kind==='weed')for(let k=0;k<7;k++){const cx=128+(r()-0.5)*110,cy=200+r()*40,a=-1.57+(r()-0.5)*2.2,L=22+r()*18;
+      x.save();x.translate(cx,cy);x.rotate(a);x.fillStyle=hsl(Math.floor(85+r()*25),Math.floor(30+r()*20),Math.floor(24+r()*14));
+      x.beginPath();x.ellipse(L*0.5,0,L*0.6,L*0.22,0,0,7);x.fill();x.restore();}
+  }
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=MAX_ANISO;return t;
+}
+// a material whose cards fade (shrink) away by their centre's distance (attribute cen), lit as the ground under them
+function vegMat(tex,near,far,col){
+  const m=new THREE.MeshStandardMaterial({map:tex,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.92,metalness:0});if(col)m.color.setRGB(col[0],col[1],col[2]);
+  m.onBeforeCompile=sh=>{sh.vertexShader='attribute vec3 cen;\n'+sh.vertexShader.replace('#include <begin_vertex>',
+    `#include <begin_vertex>
+    {float vd=distance(cen.xz,cameraPosition.xz);transformed=cen+(transformed-cen)*(1.0-smoothstep(${f6(near)},${f6(far)},vd));}`);};
+  m.customProgramCacheKey=()=>'veg'+near+'_'+far;return m;
+}
+// cards into a geometry: each [x, y, z, yaw, w, h, flat], its centre carried by every corner
+function vegGeo(cards){
+  const P=[],N=[],U=[],C=[],I=[];let v=0;
+  for(const [x,y,z,a,w,h,flat] of cards){const c=Math.cos(a),s=Math.sin(a);
+    const quads=flat?[[[c,0,-s],[s,0,c]]]:[[[c,0,-s],[0,1,0]],[[s,0,c],[0,1,0]]];
+    for(const [A,B] of quads){
+      for(const [u,t] of [[-0.5,0],[0.5,0],[0.5,1],[-0.5,1]]){const ty=flat?t-0.5:t;
+        P.push(x+A[0]*u*w+B[0]*ty*h,y+A[1]*u*w+B[1]*ty*h+(flat?0.004:0),z+A[2]*u*w+B[2]*ty*h);N.push(0,1,0);U.push(u+0.5,t);C.push(x,y,z);}
+      I.push(v,v+1,v+2,v,v+2,v+3);v+=4;}}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.setAttribute('cen',new THREE.Float32BufferAttribute(C,3));
+  g.setIndex(v>65535?new THREE.Uint32BufferAttribute(I,1):new THREE.Uint16BufferAttribute(I,1));g.computeBoundingSphere();return g;
+}
+function buildCityVeg(trees,palms){
+  const r=rng(907),weeds=[],leaves=[];
+  // the streets' kerbs (pavement side) and the facades' feet, along every street between its crossings
+  const line=(ax,c,a,b)=>{for(const off of [CURB+0.07,FAC-0.12])for(const sd of [1,-1]){
+    for(let t=a+1;t<b-1;t+=1.2){if(r()>(off===CURB+0.07?0.3:0.16))continue;const n=1+Math.floor(r()*3);
+      for(let k=0;k<n;k++){const tt=t+(r()-0.5)*0.9,cc=c+sd*(off+(r()-0.5)*0.06),sz=0.2+r()*0.22;
+        weeds.push(ax==='x'?[tt,0.15,cc,r()*6.28,sz*1.3,sz,0]:[cc,0.15,tt,r()*6.28,sz*1.3,sz,0]);}}}};
+  for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)line('x',Zs[j],Xs[i]+ROAD+5,Xs[i+1]-ROAD-5);
+  for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)line('z',Xs[i],Zs[j]+ROAD+5,Zs[j+1]-ROAD-5);
+  // the dry leaves: round each tree (fewer far from its trunk), and a few round each palm's foot
+  for(const p of trees){const n=10+Math.floor(r()*8);for(let k=0;k<n;k++){const a=r()*6.28,d=0.6+Math.pow(r(),0.7)*3.2,sz=0.45+r()*0.4;
+    leaves.push([p[0]+Math.cos(a)*d,p[1]+0.01,p[2]+Math.sin(a)*d,r()*6.28,sz,sz,1]);}
+    if(r()<0.6)weeds.push([p[0]+0.5,p[1],p[2]+0.3,r()*6.28,0.5,0.32,0]);}               // (and a weed in its pit)
+  for(const p of palms)for(let k=0;k<3;k++){const a=r()*6.28,d=0.8+r()*1.6;leaves.push([p[0]+Math.cos(a)*d,p[1]+0.01,p[2]+Math.sin(a)*d,r()*6.28,0.5,0.5,1]);}
+  const add=(cards,tex,near,far,col)=>{const m=new THREE.Mesh(vegGeo(cards),vegMat(tex,near,far,col));m.receiveShadow=true;m.castShadow=false;m.matrixAutoUpdate=false;m.frustumCulled=false;scene.add(m);VEG.meshes.push(m);};
+  add(weeds,vegTex('weed'),40,58);add(leaves,vegTex('leaf'),34,50,[0.95,0.92,0.88]);
+  // the lawns: a field of 96 x 96 tufts, 0.5 m apart, each where the copy of its cell nearest the camera falls
+  // (wrapped round it), shown only on a lawn (its rectangles a uniform) and within 22 m
+  if(!PARK_LAWNS.length)return;
+  VEG.u.uLawn.value=PARK_LAWNS.slice(0,16).map(L=>new THREE.Vector4(L.x0+0.3,L.z0+0.3,L.x1-0.3,L.z1-0.3));while(VEG.u.uLawn.value.length<16)VEG.u.uLawn.value.push(new THREE.Vector4(0,0,-1,-1));
+  VEG.u.uLawnN.value=Math.min(16,PARK_LAWNS.length);
+  const G=96,S=0.5,cards=[];for(let i=0;i<G;i++)for(let j=0;j<G;j++){const ox=(i+r())*S,oz=(j+r())*S,a=r()*6.28,sz=0.1+r()*0.07;cards.push([ox,0,oz,a,0.62,sz,0]);}
+  const g=vegGeo(cards),m=new THREE.MeshStandardMaterial({map:vegTex('grass'),alphaTest:0.5,side:THREE.DoubleSide,roughness:0.95});m.color.setRGB(1.0,1.02,0.92);
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,VEG.u);
+    sh.vertexShader='attribute vec3 cen;uniform vec2 uCam;uniform vec4 uLawn[16];uniform int uLawnN;\n'+sh.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    {vec2 W=vec2(${f6(G*S)});vec2 c=cen.xz+floor((uCam-cen.xz)/W+0.5)*W;
+     float on=0.0;for(int i=0;i<16;i++){if(i>=uLawnN)break;vec4 L=uLawn[i];if(c.x>L.x&&c.x<L.z&&c.y>L.y&&c.y<L.w)on=1.0;}
+     float k=on*(1.0-smoothstep(16.0,22.0,distance(c,uCam)));
+     transformed=vec3(c.x,0.2,c.y)+(transformed-cen)*k;}`);};
+  m.customProgramCacheKey=()=>'lawnTufts';
+  const mesh=new THREE.Mesh(g,m);mesh.frustumCulled=false;mesh.receiveShadow=true;mesh.matrixAutoUpdate=false;mesh.visible=false;
+  mesh.onBeforeRender=(r_,s_,cam)=>VEG.u.uCam.value.set(cam.position.x,cam.position.z);scene.add(mesh);VEG.lawn=mesh;
+}
+// (each frame: the lawns' field shown only with the camera near a lawn, and low)
+function updateVeg(){const on=QI<QL.length-1;for(const m of VEG.meshes)m.visible=on;   // (the last quality level: none of it)
+  const L=VEG.lawn;if(!L)return;const p=camera.position;let v=on&&p.y<40;
+  if(v){v=false;for(const q of PARK_LAWNS)if(p.x>q.x0-24&&p.x<q.x1+24&&p.z>q.z0-24&&p.z<q.z1+24){v=true;break;}}L.visible=v;}
 function buildLawns(){
   if(!PARK_LAWNS.length)return;
   const m=texMat('grass',0.95);m.color.setRGB(0.92,0.95,0.9);m.normalScale.set(0.8,0.8);
@@ -4713,7 +4797,7 @@ function buildGrass(FD,RB){
       transformed+=vec3(bp.x,hAt(bp)-0.03,bp.y);
       vTint=vec3(0.9+0.2*gVar(bp))*(0.92+0.16*gH(ce+2.2));vGold=0.0;`,'wheat');}
 }
-function updateGrass(){if(!GRASS.meshes.length)return;const p=camera.position,B=GRASS.far||CTRY,v=p.x>B.x0&&p.x<B.x1&&p.z>B.z0&&p.z<B.z1&&p.y<terrH(p.x,p.z)+120;
+function updateGrass(){updateVeg();if(!GRASS.meshes.length)return;const p=camera.position,B=GRASS.far||CTRY,v=p.x>B.x0&&p.x<B.x1&&p.z>B.z0&&p.z<B.z1&&p.y<terrH(p.x,p.z)+120;
   for(const m of GRASS.meshes)m.visible=v;}
 // ---- by the river (river.glb, and the willows and cottonwoods of palms.glb): trees along both banks in groves
 // (willows near the water, cottonwoods further up), stones and driftwood on the beaches and bars, a suspension
@@ -4883,7 +4967,7 @@ let FARLAND=null;
 const TURB={ims:[],list:[],ang:0};
 // the country's trees and bushes (trees.glb, blender/make_trees.py): gathered by kind as [x, y, z, turn, 0, scale],
 // drawn by buildTreeSets as LOD sets (near and far versions, in the wind), each out to its own reach
-const TSPEC={Eucalyptus:2200,Pine:2000,Cypress:1800,Olive:1400,Shrub:500,Oleander:600},TL={};
+const TSPEC={Eucalyptus:2200,Pine:2000,Cypress:1800,Olive:1400,Shrub:500,Oleander:600,Ficus:1100,Jacaranda:1100,Plane:1300},TL={};
 function treeAdd(n,x,y,z,an,k){(TL[n]||(TL[n]=[])).push([x,y,z,an,0,k||1]);}
 function buildTreeSets(){
   if(!TREESG)return;
@@ -7118,7 +7202,14 @@ function buildProps(){
   streetSigns();buildSeats();
   instanced(PROPS.Bollard,bol,true,100);instanced(PROPS.Manhole,man,false,70);
   for(let k=0;k<3;k++)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms.filter(p=>p[4]===k));
-  for(let k=0;k<2;k++)lodInstanced(PROPS['Tree'+k],PROPS['Tree'+k+'L'],trees.filter(p=>p[4]===k));
+  // (v44) the street trees: ficus, jacaranda and plane trees of trees.glb (leaf cards in many small clusters, in the
+  // wind), picked by the tree's place (the city's random draws stay as they were); the old ones if it's missing
+  if(TREESG&&TREESG.scene.getObjectByName('Ficus')){const S={Ficus:[],Jacaranda:[],Plane:[]};
+    for(const p of trees){const h=Math.abs(Math.sin(p[0]*12.9898+p[2]*78.233)*43758.5453)%1;
+      const n=h<0.5?'Ficus':h<0.78?'Jacaranda':'Plane';S[n].push([p[0],p[1],p[2],p[3],0,(n==='Plane'?0.78:0.92)+0.16*((h*7.3)%1)]);}
+    for(const n in S)if(S[n].length)lodInstanced(tpl(TREESG.scene,n,false),tpl(TREESG.scene,n+'L',false),S[n],TSPEC[n]);}
+  else for(let k=0;k<2;k++)lodInstanced(PROPS['Tree'+k],PROPS['Tree'+k+'L'],trees.filter(p=>p[4]===k));
+  if(!STUDIO_CHECK())buildCityVeg(trees,palms);
   updateLOD();
   buildBeach();
   buildLife3D();
@@ -10251,7 +10342,7 @@ window.__city={get state(){return state;},start:startGame,player,cars:ALLCARS,pe
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
   fetchCar,wantPark,startLeave,knockPlayer,get aiN(){return aiN;},pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,PROM1,GULLS,
   tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},
-  PSH,peopleShadowPass,shadowFocus,
+  PSH,peopleShadowPass,shadowFocus,VEG,PARK_LAWNS,
   TRAINS,RAILWAY,trainBoardable,boardTrain,leaveTrain,canLeaveTrain,get ride(){return RIDE;},updateTrains,trainCarAt,
   WANTED,crime,STATIONS,busted,clearWanted,spawnCop,updatePolice,CARS,CST,STATION_B,enterCar,exitCar,hitPed,get money(){return money;},
   SHOP_UNITS,SHOP_ACTIVE,SHOP_BUILT,SHOP_KIND,KIT,FRONTS,get frontMs(){return FRONT_MS;},updateShops,buildShop,dropShop,shopST,shopAt,get labels(){return LABELS;},

@@ -1121,6 +1121,25 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v44: vegetation and ground
+
+- **Street trees** (`blender/make_trees.py`: `Ficus`, `Jacaranda`, `Plane`, each with a near and a far version): the
+  city's street, plaza, courtyard and park trees are now these, picked by each tree's place (half ficus, the rest
+  jacaranda and plane trees), instead of the old round-crowned `Tree0`/`Tree1` (still in palms.glb for the farms).
+  Their crowns are many small leaf-card clusters (the treekit pipeline the country's trees use), in the wind. The
+  jacaranda's clusters carry lilac flowers.
+- **Small green life** (`buildCityVeg`, `VEG`):
+  - weeds in the joints: where the pavement meets the kerb and at the foot of the facades, in clumps of one to three;
+  - dry leaves fallen round each tree (fewer away from its trunk) and round the palms' feet; a weed in most tree pits;
+  - the park's lawns in blades: a field of 96 × 96 tufts 0.5 m apart, wrapped round the camera in the vertex
+    shader and shown only on a lawn (its rectangles a uniform) within 22 m.
+  - The weeds and leaves are two static meshes whose cards shrink away by distance in the vertex shader (no work
+    a frame); none at the last quality level. No weed stands on the asphalt (checked over all 14,000).
+- **Auto quality** (from the user's report: the game fell to the last level, without the light's effects, at 45 fps):
+  on a computer the picture comes before the frame rate. Down a level only below 40 fps, to the last level only
+  below 28; up above 55 (from the last level above 36). A level that fails within 12 s of a raise is not tried again
+  for 3 minutes (6, 9...), so the effects don't flick on and off.
+
 ## v43: materials and surfaces
 
 - **Side windows** (`sideWinMat`): the side walls' small windows were flat black squares. They are now frosted glass
