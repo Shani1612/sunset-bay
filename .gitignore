@@ -1,3 +1,4 @@
 # local Claude Code settings (permissions specific to this machine)
 .claude/settings.local.json
 __pycache__/
+PUB/
