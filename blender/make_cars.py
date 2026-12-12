@@ -68,7 +68,8 @@ SEDAN = dict(
 )
 SUV = dict(
     key='suv', length=4.50, width=1.86, height=1.66, wheelbase=2.68, front_overhang=0.92, rear_overhang=0.90,
-    track=1.60, tyre=(225, 60, 17), clearance=0.20, arch_gap=0.055, rim='wide5', vmax=42, name_he='רכב פנאי', seat=None, cladding=True,
+    track=1.60, tyre=(235, 55, 18), clearance=0.20, arch_gap=0.055, rim='wide5', vmax=42, name_he='רכב פנאי', seat=None, cladding=True,
+    clad_z=0.46, black_pillars=True,
 )
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
 # for the game's physics: mass (kg), the centre of gravity's height, driven wheels, power, the gearbox
@@ -210,6 +211,8 @@ def build_cage(key):
     bm = bmesh.new()
     rows = []                                    # per station: the loop's verts (left 0..12, right 11..1)
     for (x, zone, W, zb, zs, zc, Wsh, zsh, top) in st:
+        if S.get('clad_z'):                          # (the crossover's black cladding: up to its own line, all round)
+            zs = max(zs, S['clad_z'])
         half = ring(W, zb, zs, zc, Wsh, zsh, top)
         left = [bm.verts.new((x, y, z)) for (y, z) in half]
         right = [left[0]] + [bm.verts.new((x, -y, z)) for (y, z) in half[1:-1]] + [left[-1]]
@@ -232,6 +235,8 @@ def build_cage(key):
                 f = bm.faces.new(quad)
                 band = BANDS[zone][j]
                 if S.get('cladding') and 1 <= j <= 2:       # black lower cladding along the sills
+                    band = 'K'
+                if S.get('black_pillars') and zone == 'cpillar' and 6 <= j <= 8:   # (gloss black pillars: a floating roof)
                     band = 'K'
                 f.material_index = mats[band]
                 f[L_band] = j; f[L_zone] = ZONES.index(zone) + 1; f[L_side] = 1 if side == 'L' else 2
@@ -975,16 +980,19 @@ DETAILS = {
         fin=dict(x=-1.10),
     ),
     'suv': dict(
-        head=dict(T=(2.22, 0.36, 0.93), D=(-1, -0.5, 0), outline=[(0.0, -0.026), (0.14, -0.046), (0.32, -0.058), (0.47, -0.054),
-              (0.57, -0.022), (0.61, 0.026), (0.56, 0.055), (0.38, 0.060), (0.18, 0.050), (0.04, 0.034), (0.0, 0.018)],
-              projector=(0.21, -0.008, 0.032), ind_u=0.51),
-        grille_top=dict(z=(0.845, 0.90), half=(0.32, 0.27)),
-        grille=dict(z=(0.52, 0.79), half_top=0.48, half_bottom=0.52),
-        fog=dict(y=0.70, z=0.49, r=0.045),
+        # split lamps: a slim daytime light high under the hood's edge, the main lamp lower, beside the grille
+        head=dict(T=(2.21, 0.40, 0.925), D=(-1, -0.5, 0), outline=[(0.0, -0.011), (0.20, -0.015), (0.42, -0.016), (0.55, -0.012),
+              (0.585, 0.0), (0.56, 0.013), (0.42, 0.017), (0.20, 0.016), (0.0, 0.012)],
+              projector=None, ind_u=0.50, drl_only=True,
+              main=dict(T=(2.30, 0.49, 0.785), outline=[(0.0, -0.050), (0.12, -0.062), (0.27, -0.060), (0.33, -0.036), (0.34, 0.024),
+                        (0.29, 0.056), (0.14, 0.064), (0.02, 0.056), (0.0, 0.024)], projector=(0.17, 0.0, 0.034))),
+        grille=dict(z=(0.55, 0.885), half_top=0.43, half_bottom=0.53, mesh=0.046),
+        fog=dict(y=0.70, z=0.50, r=0.040),
         lip=dict(z=(0.33, 0.40), half=0.66), skid_front=dict(z=(0.335, 0.395), half=0.34),
         plate_front=dict(z=0.47),
-        tail=dict(T=(-2.23, 0.40, 1.06), D=(1, -0.55, 0), outline=[(0.0, -0.055), (0.20, -0.060), (0.38, -0.050), (0.48, -0.018),
-              (0.50, 0.040), (0.40, 0.062), (0.20, 0.066), (0.0, 0.050)], bar=0.013, rev_u=0.09, ind_u=(0.09, 0.19)),
+        # tall tail lamps up the D-pillars' corners
+        tail=dict(T=(-2.19, 0.60, 1.12), D=(1, -0.9, 0), outline=[(0.0, -0.19), (0.10, -0.20), (0.17, -0.18), (0.20, -0.10),
+              (0.20, 0.12), (0.17, 0.19), (0.09, 0.20), (0.0, 0.18)], bar=0.013, rev_u=0.09, ind_u=(0.09, 0.19)),
         plate_rear=dict(z=0.76),
         diffuser=dict(z=(0.36, 0.48), half=0.66), skid_rear=dict(z=(0.37, 0.44), half=0.38),
         doors=[[(1.06, 1.12), (1.06, 0.80), (1.02, 0.70), (0.945, 0.60), (0.885, 0.50), (0.865, 0.39)],
@@ -993,7 +1001,7 @@ DETAILS = {
         handles=[(0.12, 1.075), (-0.80, 1.095)], belt='Chrome',
         mirror=dict(x=0.92, z=1.185),
         hood_lines=dict(x=(1.07, 2.02), y=0.72, front_z=0.955),
-        tailgate=dict(y=0.70, z=(0.62, 1.57)),
+        tailgate=dict(y=0.56, z=(0.62, 1.57)),
         fuel=dict(x=-1.55, z=1.06, r=0.075),
         wipers=[(1.03, -0.56, 0.24), (1.03, 0.06, 0.72)], rear_wiper=dict(z=(1.22, 1.36)),
         spoiler=dict(x=-1.86, half=(0.10, 0.62, 0.018)),
@@ -1013,16 +1021,13 @@ def add_details(key, surf, S, paint_ob, split_door=True):
     bmd = bmesh.new() if split_door else bm
     # ---- headlights (both sides)
     H = P['head']
-    D = unit(*H['D']); U = unit(-D.y, D.x, 0) * -1          # horizontal, toward the car's left/outside
-    if U.y < 0:
-        U = -U
     V = Vector((0, 0, 1))
-    pts = H['outline']
-    pu, pv, pr = H['projector']
 
     def head_mat(u, t, v):                                    # (bands that follow the lamp's outline)
         if u > H['ind_u']:
             return DM['IndL']
+        if H.get('drl_only'):                                    # (a slim light bar: all of it the daytime light)
+            return DM['DRL']
         if t > 0.80 or (u > H['ind_u'] - 0.020 and t > 0.30):    # (the daytime light: an L, along the top and down the end)
             return DM['DRL']
         if t < 0.12 or u < 0.015:                                 # (the housing's dark bezel)
@@ -1030,28 +1035,45 @@ def add_details(key, surf, S, paint_ob, split_door=True):
         if t < 0.34:                                              # (a chrome reflector band under the modules)
             return DM['Reflector']
         return DM['Lens']
-    us = [p[0] for p in pts]
-    for side in (1, -1):
-        Ds = Vector((D.x, D.y * side, D.z)); Us = Vector((U.x, U.y * side, U.z)); T = Vector((H['T'][0], H['T'][1] * side, H['T'][2]))
-        m = (lambda f, sd: (lambda u, t, v: f(u, t, v) if sd > 0 or f(u, t, v) != DM['IndL'] else DM['IndR']))(head_mat, side)
-        cpatch(bm, surf, T, Us, V, Ds, min(us), max(us), lambda u: poly_edge(pts, u, False), lambda u: poly_edge(pts, u, True),
-               44, 8, m, 0.004)
-        # the projector: a chrome ring and its dark lens, round, on the lamp
-        loc, nrm = surf.hit(T + Us * pu + V * pv - Ds * 2.0, Ds)
-        if loc is not None:
-            blob(bm, loc + nrm * 0.0055, (0.0025, pr, pr), e=2.2, nu=20, nv=6, mi=DM['Chrome'], rot=frame(nrm))
-            blob(bm, loc + nrm * 0.0068, (0.0018, pr * 0.62, pr * 0.62), e=2.2, nu=16, nv=6, mi=DM['GlossBlack'], rot=frame(nrm))
-        # a second module (the high beam) beside it, and a chrome reflector bowl round each
-        for du, rr_ in ((pu + 2.3 * pr, pr * 0.78),):
+
+    def main_mat(u, t, v):                                    # (a lower main lamp: bezel, reflector, dark lens)
+        if t < 0.12 or t > 0.90:
+            return DM['GlossBlack']
+        return DM['Reflector'] if t < 0.38 else DM['Lens']
+
+    def lamp(L, matf, D_):
+        D = unit(*D_); U = unit(-D.y, D.x, 0) * -1           # horizontal, toward the car's left/outside
+        if U.y < 0:
+            U = -U
+        pts = L['outline']
+        us = [p[0] for p in pts]
+        for side in (1, -1):
+            Ds = Vector((D.x, D.y * side, D.z)); Us = Vector((U.x, U.y * side, U.z)); T = Vector((L['T'][0], L['T'][1] * side, L['T'][2]))
+            m = (lambda f, sd: (lambda u, t, v: f(u, t, v) if sd > 0 or f(u, t, v) != DM['IndL'] else DM['IndR']))(matf, side)
+            cpatch(bm, surf, T, Us, V, Ds, min(us), max(us), lambda u: poly_edge(pts, u, False), lambda u: poly_edge(pts, u, True),
+                   44, 8, m, 0.004)
+            if not L.get('projector'):
+                continue
+            pu, pv, pr = L['projector']
+            # the projector: a chrome ring and its dark lens, round, on the lamp
+            loc, nrm = surf.hit(T + Us * pu + V * pv - Ds * 2.0, Ds)
+            if loc is not None:
+                blob(bm, loc + nrm * 0.0055, (0.0025, pr, pr), e=2.2, nu=20, nv=6, mi=DM['Chrome'], rot=frame(nrm))
+                blob(bm, loc + nrm * 0.0068, (0.0018, pr * 0.62, pr * 0.62), e=2.2, nu=16, nv=6, mi=DM['GlossBlack'], rot=frame(nrm))
+            # a second module (the high beam) beside it, and a chrome reflector bowl round it
+            du, rr_ = (pu - 2.3 * pr, pr * 0.78) if L is not H else (pu + 2.3 * pr, pr * 0.78)
             loc2, nrm2 = surf.hit(T + Us * du + V * pv - Ds * 2.0, Ds)
-            if loc2 is not None:
+            if loc2 is not None and (L is H or du > 0.03):
                 blob(bm, loc2 + nrm2 * 0.0050, (0.0020, rr_ * 1.25, rr_ * 1.25), e=2.2, nu=20, nv=6, mi=DM['Reflector'], rot=frame(nrm2))
                 blob(bm, loc2 + nrm2 * 0.0062, (0.0018, rr_ * 0.55, rr_ * 0.55), e=2.2, nu=16, nv=6, mi=DM['Chrome'], rot=frame(nrm2))
+    lamp(H, head_mat, H['D'])
+    if H.get('main'):
+        lamp(H['main'], main_mat, H['D'])
     # ---- grilles, fog lamps, lip, front plate (projected straight from the front)
     Dx = Vector((-1, 0, 0)); Uy = Vector((0, 1, 0))
-    g = P['grille_top']                                       # (a trapezoid: half[1] wide at its foot, half[0] at its top)
-    z0, z1, h0, h1 = g['z'][0], g['z'][1], g['half'][1], g['half'][0]
-    cpatch(bm, surf, (2.5, 0, 0), Uy, V, Dx, -max(h0, h1), max(h0, h1), lambda u: trap(u, z0, z1, h0, h1)[0],
+    g = P.get('grille_top')                                   # (a trapezoid: half[1] wide at its foot, half[0] at its top)
+    z0, z1, h0, h1 = (g['z'][0], g['z'][1], g['half'][1], g['half'][0]) if g else (0, 0, 0, 0)
+    if g: cpatch(bm, surf, (2.5, 0, 0), Uy, V, Dx, -max(h0, h1), max(h0, h1), lambda u: trap(u, z0, z1, h0, h1)[0],
            lambda u: trap(u, z0, z1, h0, h1)[1], 36, 3, lambda u, t, v: DM['GlossBlack'], 0.003)
     g = P['grille']
     z0, z1, h0, h1 = g['z'][0], g['z'][1], g['half_bottom'], g['half_top']
