@@ -308,7 +308,8 @@ function envUpdate(){
 const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));scene.add(hemi);   // (v42: less sky, more sun: real shade)
 const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',3.2));
 sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
-const SC=sun.shadow.camera;SC.left=-75;SC.right=75;SC.top=75;SC.bottom=-75;SC.near=10;SC.far=500;
+const SH_EXT=MOBILE?52:75;   // (v56: a phone's near shadows over 104 m, not 150: half the casters, its 1024 map as sharp)
+const SC=sun.shadow.camera;SC.left=-SH_EXT;SC.right=SH_EXT;SC.top=SH_EXT;SC.bottom=-SH_EXT;SC.near=10;SC.far=500;
 sun.shadow.bias=-0.0005;sun.shadow.normalBias=0.03;
 scene.add(sun,sun.target);
 // (v42) the light thrown back: the sunlit street and walls light what faces away from the sun and what looks down
@@ -5645,9 +5646,12 @@ const WATER_T={value:0};
 // instances with whole matrices (turned, scaled, sheared), culled like instanced()'s
 function instancedM(T,items,shadow,vis){
   const out=[];
+  if(!T.radius){const bb=new THREE.Box3();for(const p of T.parts){p.geo.computeBoundingBox();bb.union(p.geo.boundingBox);}T.radius=bb.getSize(new THREE.Vector3()).length()/2;T.cy=(bb.min.y+bb.max.y)/2;}
+  // (v56: on a phone the small things (under 2.4 m across: posts, cones, bins, chairs) cast no shadow, and are drawn
+  // to 70% of the distance)
+  if(MOBILE&&T.radius*(items.sc||1)<1.2)shadow=false;if(MOBILE)vis=vis*0.7;
   for(const p of T.parts){const im=new THREE.InstancedMesh(p.geo,cityMat(p.name,p.mat),Math.max(1,items.length));
     items.forEach((it,k)=>im.setMatrixAt(k,it.m));im.castShadow=!!shadow;im.receiveShadow=true;im.frustumCulled=false;scene.add(im);out.push(im);}
-  if(!T.radius){const bb=new THREE.Box3();for(const p of T.parts){p.geo.computeBoundingBox();bb.union(p.geo.boundingBox);}T.radius=bb.getSize(new THREE.Vector3()).length()/2;T.cy=(bb.min.y+bb.max.y)/2;}
   out.cull={ims:out,list:items.map(it=>{const e=new THREE.Vector3().setFromMatrixPosition(it.m);return [e.x,e.y,e.z,0];}),vis,r:T.radius*(items.sc||1),cy:T.cy,shadow:!!shadow,
     alive:items.map(()=>true),mats:items.map(it=>it.m)};
   CULL.push(out.cull);return out;
@@ -10556,6 +10560,8 @@ const QL=[ // pixel ratio, shadow map, shadows drawn every n frames, full-detail
 let QI=-1,QUAL=QL[0],qAuto=true;
 function setQuality(i){
   i=clamp(i,0,QL.length-1);if(i===QI)return;QI=i;QUAL=QL[i];
+  // (v56: a phone: its shadows drawn every other frame at least, the buildings' full detail and the trees nearer)
+  if(MOBILE)QUAL={...QL[i],se:Math.max(2,QL[i].se),hi:Math.round(QL[i].hi*0.72),tree:Math.round(QL[i].tree*0.8)};
   const pr=Math.min(window.devicePixelRatio||1,QUAL.pr,MOBILE?1.25:2);
   if(Math.abs(renderer.getPixelRatio()-pr)>0.01){renderer.setPixelRatio(pr);resize();}
   const sh=MOBILE?Math.min(1024,QUAL.sh):QUAL.sh;
@@ -10697,14 +10703,20 @@ function mergeGeos(list){         // (every attribute the first has: the glass's
 }
 function buildRegions(){
   const by=new Map();
-  for(const c of CHUNKS){if(c.far)continue;const k=Math.floor(c.center.x/420)+'|'+Math.floor(c.center.z/300);if(!by.has(k))by.set(k,[]);by.get(k).push(c);}
+  // (v56: a phone's regions twice as wide, half as many: each draws every material of its far buildings once)
+  const RX=MOBILE?840:420;
+  for(const c of CHUNKS){if(c.far)continue;const k=Math.floor(c.center.x/RX)+'|'+Math.floor(c.center.z/300);if(!by.has(k))by.set(k,[]);by.get(k).push(c);}
+  for(const [k,l] of [...by])if(l.length>30){by.delete(k);l.sort((a,b)=>a.center.x-b.center.x);for(let i=0;i<l.length;i+=30)by.set(k+'#'+i,l.slice(i,i+30));}
+  // (v56: and the small metal details' materials (doors, frames, sills, shutter boxes, roof units) one, far off)
+  const DET=/^(DoorAluS?|Threshold|FrameD|ShutterBox|SteelGrey|Metal|ShopAlu|RoofAC)$/;let detM=null;
+  const mOf=m=>{if(!MOBILE||!DET.test(m.name||''))return m;return detM||(detM=m);};
   for(const chunks of by.values()){
     if(chunks.length>30)console.error('region of',chunks.length,'chunks');
     const mats=new Map();
-    chunks.forEach((c,k)=>{for(const m of c.lo.children){if(!mats.has(m.material))mats.set(m.material,[]);mats.get(m.material).push([k,m.geometry]);}});
+    chunks.forEach((c,k)=>{for(const m of c.lo.children){const mm=mOf(m.material);if(!mats.has(mm))mats.set(mm,[]);mats.get(mm).push([k,m.geometry]);}});
     const g=new THREE.Group();
     for(const [mat,list] of mats){
-      const rng=chunks.map(()=>[0,0]);let i=0;for(const [k,geo] of list){rng[k]=[i,geo.index.count];i+=geo.index.count;}
+      const rng=chunks.map(()=>[0,0]);let i=0;for(const [k,geo] of list){if(rng[k][1])rng[k][1]+=geo.index.count;else rng[k]=[i,geo.index.count];i+=geo.index.count;}   // (a chunk's pieces in a row)
       const m=new THREE.Mesh(mergeGeos(list.map(e=>e[1])),[mat]);m.castShadow=false;m.receiveShadow=true;m.matrixAutoUpdate=false;m.userData.rng=rng;freeOnUpload(m.geometry);g.add(m);}
     scene.add(g);REGIONS.push({chunks,g,key:-1});
     // (the chunks' own light versions are in the region now, and never drawn: let them go)
