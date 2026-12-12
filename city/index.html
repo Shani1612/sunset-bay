@@ -288,7 +288,7 @@ function envUpdate(){
   ENVS.key=k;ENVS.t=clock;const fl=u.flash.value;u.flash.value=0;
   const sm=renderer.shadowMap,nu=sm.needsUpdate;ENVS.cam.update(renderer,ENVS.scene);sm.needsUpdate=nu;u.flash.value=fl;
 }
-const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));   // (v42: less sky, more sun: real shade)scene.add(hemi);
+const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));scene.add(hemi);   // (v42: less sky, more sun: real shade)
 const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',3.2));
 sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 const SC=sun.shadow.camera;SC.left=-75;SC.right=75;SC.top=75;SC.bottom=-75;SC.near=10;SC.far=500;
@@ -494,8 +494,8 @@ const _wv=new THREE.Vector3();
 const PP={ok:false,lvl:0,w:0,h:0,rt:null,dn:[],up:[],rs:null,rb:null,q:null,sc:null,cam:new THREE.OrthographicCamera(-1,1,1,-1,0,1),M:{},n:0,
   U:{bloomK:{value:0.35},thr:{value:0.8},raysK:{value:0},raysC:{value:new THREE.Color(1,0.85,0.6)},sunUV:{value:new THREE.Vector2(0.5,0.5)},aspect:{value:1},
     sat:{value:1.05},con:{value:1.03},tint:{value:new THREE.Color(1,1,1)},vig:{value:0.25},drops:{value:0},time:{value:0},res:{value:new THREE.Vector2(1,1)},
-    aoK:{value:0},aoT:{value:null},pInv:{value:new THREE.Matrix4()},proj:{value:new THREE.Matrix4()},cnf:{value:new THREE.Vector2(0.2,2600)}},
-  off:LOOKQ.get('pp')==='0',aoOff:LOOKQ.get('ao')==='0',ao0:null,ao1:null,aoMood:0.8,sv:new THREE.Vector3(),fw:new THREE.Vector3()};
+    aoK:{value:0},aoT:{value:null},adT:{value:null},adR:{value:new THREE.Vector2(1,1)},adK:{value:1},mieK:{value:0},sunV:{value:new THREE.Vector3(0,0,-1)},depT:{value:null},pInv:{value:new THREE.Matrix4()},proj:{value:new THREE.Matrix4()},cnf:{value:new THREE.Vector2(0.2,2600)}},
+  off:LOOKQ.get('pp')==='0',aoOff:LOOKQ.get('ao')==='0',ao0:null,ao1:null,aoMood:0.8,ad:null,adI:0,adT0:-1,adOff:LOOKQ.get('adapt')==='0',sv:new THREE.Vector3(),fw:new THREE.Vector3()};
 function ppInit(){
   if(!renderer.capabilities.isWebGL2||MOBILE||PP.off)return false;
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0,3,-1,0,-1,3,0]),3));
@@ -544,12 +544,19 @@ function ppInit(){
       for(int i=-4;i<=4;i++){vec2 uv=vUv+dir*float(i);float z=lz(uv),k=(1.0-abs(float(i))/5.0)*max(0.0,1.0-abs(z-z0)/(0.04*z0+0.08));
         s+=texture2D(tex,uv).r*k;w+=k;}
       gl_FragColor=vec4(vec3(s/max(w,1e-4)),1.0);}`,Object.assign({dir:{value:new THREE.Vector2()}},DU));
+  // (v42) the eye's adaptation: the picture's mean brightness (8 x 8 points, the middle counting more, as a log)
+  // eased toward over a second or so in a 1-pixel target (two, in turn); the comp scales the picture by it within
+  // limits (in a tunnel or a shop it opens up, on the bright sand it closes a little)
+  PP.M.lum=mk(`uniform sampler2D tex;uniform sampler2D prev;uniform float adK;
+    void main(){float s=0.0,w=0.0;for(int i=0;i<8;i++)for(int j=0;j<8;j++){vec2 uv=(vec2(float(i),float(j))+0.5)/8.0;
+      float k=1.0-0.6*length(uv-0.5);vec3 c=texture2D(tex,uv).rgb;s+=log(dot(c,vec3(0.299,0.587,0.114))+0.02)*k;w+=k;}
+      float L=s/w,P=texture2D(prev,vec2(0.5)).r;gl_FragColor=vec4(mix(P,L,adK),0.0,0.0,1.0);}`,{prev:{value:null},adK:PP.U.adK});
   // (the shafts: the bright sky close to the sun, then blurred along the lines to it)
   PP.M.rsrc=mk(`uniform sampler2D tex;uniform vec2 sunUV;uniform float aspect;void main(){vec3 c=texture2D(tex,vUv).rgb;float l=dot(c,vec3(0.3,0.59,0.11));
     vec2 d=(vUv-sunUV)*vec2(aspect,1.0);gl_FragColor=vec4(c*smoothstep(0.55,0.95,l)*exp(-dot(d,d)*5.0),1.0);}`,{sunUV:PP.U.sunUV,aspect:PP.U.aspect});
   PP.M.rblur=mk(`uniform sampler2D tex;uniform vec2 sunUV;void main(){vec2 st=(sunUV-vUv)/32.0*0.92,uv=vUv;vec3 c=vec3(0.0);float w=1.0;
     for(int i=0;i<32;i++){c+=texture2D(tex,uv).rgb*w;w*=0.955;uv+=st;}gl_FragColor=vec4(c/14.0,1.0);}`,{sunUV:PP.U.sunUV});
-  PP.M.comp=mk(`uniform sampler2D tex;uniform sampler2D bloom;uniform sampler2D rays;uniform sampler2D aoT;uniform float aoK;uniform float bloomK,raysK,sat,con,vig,drops,time,aspect;uniform vec3 raysC,tint;uniform vec2 res;
+  PP.M.comp=mk(DEPTH+`uniform sampler2D adT;uniform vec2 adR;uniform float mieK;uniform vec3 sunV;uniform sampler2D tex;uniform sampler2D bloom;uniform sampler2D rays;uniform sampler2D aoT;uniform float aoK;uniform float bloomK,raysK,sat,con,vig,drops,time,aspect;uniform vec3 raysC,tint;uniform vec2 res;
     float hh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     vec3 drop(vec2 uv,float sc,float sp){vec2 p=uv*vec2(aspect,1.0)*sc,id=floor(p),f=fract(p)-0.5;float h=hh(id),life=fract(time*sp+h);
       vec2 c=(vec2(hh(id+1.3),hh(id+2.1))-0.5)*0.5;c.y+=0.45-life*0.9*step(0.6,h);float r=0.1+0.16*hh(id+5.0);vec2 d=f-c;
@@ -559,11 +566,14 @@ function ppInit(){
       vec3 c=texture2D(tex,uv).rgb;
       if(aoK>0.0){float ao=texture2D(aoT,vUv).r,lu=dot(c,vec3(0.299,0.587,0.114));c*=mix(1.0,ao,aoK*(1.0-0.3*smoothstep(0.6,0.98,lu)));if(aoK>5.0)c=vec3(ao);}
       if(drops>0.0){vec3 a=drop(vUv,9.0,0.07);c*=1.0-0.05*drops*a.z*smoothstep(0.6,1.0,length(a.xy));}
+      if(adR.y>adR.x){float L=exp(texture2D(adT,vec2(0.5)).r)-0.02;c*=clamp(pow(0.42/max(L,0.01),0.5),adR.x,adR.y);}
+      if(mieK>0.0&&texture2D(dep,vUv).x<0.99999){vec3 P=vpos(vUv);float d=length(P);     // (the haze toward a low sun: the far city's air lit)
+        c+=raysC*mieK*pow(max(0.0,dot(P/d,sunV)),5.0)*(1.0-exp(-d/650.0));}
       c+=texture2D(bloom,vUv).rgb*bloomK+texture2D(rays,vUv).rgb*raysC*raysK;
       float l=dot(c,vec3(0.299,0.587,0.114));c=mix(vec3(l),c,sat);c=(c-0.5)*con+0.5;c*=tint;
       vec2 q=vUv-0.5;c*=1.0-vig*dot(q,q)*1.6;c+=(hh(vUv*res+fract(time)*61.0)-0.5)*0.01;
       gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);}`,
-    {bloom:{value:null},rays:{value:null},aoT:PP.U.aoT,aoK:PP.U.aoK,bloomK:PP.U.bloomK,raysK:PP.U.raysK,raysC:PP.U.raysC,sat:PP.U.sat,con:PP.U.con,tint:PP.U.tint,vig:PP.U.vig,drops:PP.U.drops,time:PP.U.time,aspect:PP.U.aspect,res:PP.U.res});
+    {dep:PP.U.depT,cnf:PP.U.cnf,pInv:PP.U.pInv,adT:PP.U.adT,adR:PP.U.adR,mieK:PP.U.mieK,sunV:PP.U.sunV,bloom:{value:null},rays:{value:null},aoT:PP.U.aoT,aoK:PP.U.aoK,bloomK:PP.U.bloomK,raysK:PP.U.raysK,raysC:PP.U.raysC,sat:PP.U.sat,con:PP.U.con,tint:PP.U.tint,vig:PP.U.vig,drops:PP.U.drops,time:PP.U.time,aspect:PP.U.aspect,res:PP.U.res});
   return true;
 }
 function ppSize(){
@@ -576,6 +586,8 @@ function ppSize(){
   PP.dn=[];PP.up=[];for(let i=1;i<=5;i++){const ww=Math.max(1,w>>i),hh=Math.max(1,h>>i);PP.dn.push(new THREE.WebGLRenderTarget(ww,hh,o));if(i<5)PP.up.push(new THREE.WebGLRenderTarget(ww,hh,o));}
   PP.rs=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);PP.rb=new THREE.WebGLRenderTarget(Math.max(1,w>>2),Math.max(1,h>>2),o);
   PP.U.aspect.value=w/h;PP.U.res.value.set(w,h);
+  if(!PP.ad){const ft=renderer.extensions.get('EXT_color_buffer_float')?THREE.HalfFloatType:null;
+    PP.ad=ft?[0,1].map(()=>new THREE.WebGLRenderTarget(1,1,{type:ft,format:THREE.RGBAFormat,minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false,depthBuffer:false})):[];}
 }
 function ppPass(m,src,dst,px){m.uniforms.tex.value=src.texture;if(px)m.uniforms.px.value.set(px[0],px[1]);PP.q.material=m;renderer.setRenderTarget(dst);renderer.render(PP.sc,PP.cam);PP.n++;}
 // (the mood: set with the sky's lights, by the low sun, the cover, the storm, the night)
@@ -583,7 +595,7 @@ function ppMood(n,gold,cov,stm){const U=PP.U;
   U.bloomK.value=0.28+0.3*n+0.12*WX.rain+0.08*gold;U.thr.value=0.84-0.14*n-0.04*WX.rain;
   U.sat.value=1.05+0.1*gold*(1-cov)-0.2*cov-0.04*n;U.con.value=1.04-0.05*cov+0.03*n;U.vig.value=0.22+0.12*n+0.1*stm;
   U.tint.value.setRGB(1,1,1).lerp(_ppT.setRGB(1.06,1.0,0.9),gold*(1-cov)*(1-n)).lerp(_ppT.setRGB(0.96,0.99,1.04),cov*(1-n)).lerp(_ppT.setRGB(0.94,0.98,1.06),n);
-  PP.aoMood=0.95+0.05*cov-0.35*n;
+  PP.aoMood=0.95+0.05*cov-0.35*n;U.mieK.value=(0.06+0.3*gold)*(1-cov)*(1-n)*smoothS(-0.02,0.05,SKY.sun.y);
   U.raysC.value.setRGB(1,0.92,0.78).lerp(_ppT.setRGB(1,0.62,0.32),gold);PP.rk=(0.25+0.75*gold)*(1-cov)*(1-n);}
 const _ppT=new THREE.Color();
 function ppRender(sc,cam){
@@ -594,8 +606,14 @@ function ppRender(sc,cam){
   ppSize();renderer.setRenderTarget(PP.rt);renderer.render(sc,cam);const calls=renderer.info.render.calls;
   const U=PP.U,w=PP.w,h=PP.h;U.time.value=clock%100;
   // (v42) the occlusion: at the pp's levels 1 and 2, not with ?ao=0
-  U.aoK.value=0;
-  if(!PP.aoOff&&PP.aoMood>0.01){U.pInv.value.copy(cam.projectionMatrixInverse);U.proj.value.copy(cam.projectionMatrix);U.cnf.value.set(cam.near,cam.far);
+  U.aoK.value=0;U.pInv.value.copy(cam.projectionMatrixInverse);U.proj.value.copy(cam.projectionMatrix);U.cnf.value.set(cam.near,cam.far);U.depT.value=PP.rt.depthTexture;
+  // (the adaptation: off with ?adapt=0, or without float targets)
+  if(!PP.adOff&&PP.ad.length){const a=PP.ad[PP.adI],b=PP.ad[1-PP.adI],dt_=PP.adT0<0||clock<PP.adT0?1:Math.min(1,1-Math.exp(-(clock-PP.adT0)/1.1));PP.adT0=clock;
+    U.adK.value=dt_;PP.M.lum.uniforms.prev.value=a.texture;ppPass(PP.M.lum,PP.rt,b);PP.adI=1-PP.adI;U.adT.value=b.texture;
+    const n=NIGHT.n;U.adR.value.set(0.86+0.08*n,1.28-0.16*n);}else U.adR.value.set(1,1);
+  // (the low sun's haze: its direction in the camera's frame)
+  if(U.mieK.value>0)U.sunV.value.copy(SKY.sun).transformDirection(cam.matrixWorldInverse);
+  if(!PP.aoOff&&PP.aoMood>0.01){
     const dt_=PP.rt.depthTexture;PP.M.ao.uniforms.dep.value=dt_;PP.M.aoBlur.uniforms.dep.value=dt_;
     ppPass(PP.M.ao,PP.rt,PP.ao0,[1/w,1/h]);
     const B=PP.M.aoBlur;B.uniforms.dir.value.set(2/w,0);ppPass(B,PP.ao0,PP.ao1);B.uniforms.dir.value.set(0,2/h);ppPass(B,PP.ao1,PP.ao0);
