@@ -69,7 +69,7 @@ SEDAN = dict(
 SUV = dict(   # (v51: the compact crossover of the user's side photo, its lines measured off the photo, scaled by its tyres)
     key='suv', length=4.25, width=1.86, height=1.65, wheelbase=2.78, front_overhang=0.73, rear_overhang=0.74,
     track=1.60, tyre=(235, 50, 19), clearance=0.22, arch_gap=0.075, rim='double5', vmax=42, name_he='רכב פנאי', seat=None, cladding=True,
-    clad_z=0.46, black_pillars=False,
+    clad_z=0.46, black_pillars=False, nose_bow=(0.12, 0.11, 0.09, 0.06, 0.02),
 )
 SPECS = {'hatch': HATCH, 'sedan': SEDAN, 'suv': SUV}
 # for the game's physics: mass (kg), the centre of gravity's height, driven wheels, power, the gearbox
@@ -147,11 +147,12 @@ def suv_stations(S):
     def deck(ze, zm):
         return ('deck', ze, zm)
     return [
-        (xf,         'nose',   0.66, 0.30, 0.42, 0.62, 0.62, 0.89, deck(0.925, 0.935)),
-        (xf - 0.05,  'nose',   0.845, 0.27, 0.40, 0.66, 0.805, 0.950, deck(0.980, 0.990)),
-        (xf - 0.165, 'hood',   0.905, 0.25, 0.42, 0.70, 0.865, 0.995, deck(1.020, 1.035)),
-        (1.74,       'hood',   0.925, 0.24, 0.44, 0.72, 0.885, 1.040, deck(1.075, 1.090)),
-        (1.30,       'hood',   0.930, 0.23, 0.44, 0.73, 0.890, 1.080, deck(1.115, 1.130)),
+        (xf - 0.12,  'nose',   0.50, 0.31, 0.43, 0.60, 0.44, 0.800, deck(0.830, 0.860)),
+        (xf - 0.15,  'nose',   0.72, 0.29, 0.415, 0.63, 0.63, 0.870, deck(0.890, 0.925)),
+        (xf - 0.20,  'nose',   0.84, 0.27, 0.40, 0.665, 0.765, 0.915, deck(0.935, 0.977)),
+        (xf - 0.27,  'hood',   0.895, 0.255, 0.41, 0.69, 0.825, 0.950, deck(0.972, 1.027)),
+        (1.78,       'hood',   0.918, 0.245, 0.43, 0.71, 0.858, 0.985, deck(1.010, 1.062)),
+        (1.30,       'hood',   0.930, 0.23, 0.44, 0.73, 0.882, 1.045, deck(1.080, 1.130)),
         (0.89,       'sail',   0.930, 0.22, 0.44, 0.74, 0.890, 1.105, cab(0.845, 1.145, 0.843, 1.152, 0.800, 1.160, 1.165)),
         (0.62,       'screen', 0.930, 0.22, 0.44, 0.745, 0.890, 1.115, cab(0.840, 1.160, 0.812, 1.345, 0.752, 1.388, 1.405)),
         (0.07,       'window', 0.930, 0.22, 0.44, 0.75, 0.890, 1.120, cab(0.840, 1.165, 0.750, 1.555, 0.705, 1.600, 1.615)),
@@ -216,12 +217,17 @@ def build_cage(key):
     st = STATIONS[key](S)
     bm = bmesh.new()
     rows = []                                    # per station: the loop's verts (left 0..12, right 11..1)
-    for (x, zone, W, zb, zs, zc, Wsh, zsh, top) in st:
+    bows = S.get('nose_bow', ())
+    for i_st, (x, zone, W, zb, zs, zc, Wsh, zsh, top) in enumerate(st):
         if S.get('clad_z'):                          # (the crossover's black cladding: up to its own line, all round)
             zs = max(zs, S['clad_z'])
         half = ring(W, zb, zs, zc, Wsh, zsh, top)
-        left = [bm.verts.new((x, y, z)) for (y, z) in half]
-        right = [left[0]] + [bm.verts.new((x, -y, z)) for (y, z) in half[1:-1]] + [left[-1]]
+        # (a nose round in plan: the ring's middle stands forward of its sides by the bow)
+        b_ = bows[i_st] if i_st < len(bows) else 0.0
+        Wm = max(y for y, z in half) + 1e-6
+        xs = [x + b_ * (1 - (y / Wm) ** 2) for (y, z) in half]
+        left = [bm.verts.new((xs[k], y, z)) for k, (y, z) in enumerate(half)]
+        right = [left[0]] + [bm.verts.new((xs[k], -y, z)) for k, (y, z) in enumerate(half) if 0 < k < len(half) - 1] + [left[-1]]
         rows.append((left, right))
     mats = {'P': 0, 'G': 1, 'K': 2}
     crease_pairs = set()
@@ -252,6 +258,10 @@ def build_cage(key):
                 # creased there, they drew three hard lines along each side of the hood)
                 if j in (J_GLASS_LO, J_GLASS_HI, J_RAIL) and not both_cabin:
                     continue
+                if bows and zone == 'nose' and j in (J_CHAR, J_SHOULDER):
+                    w = 0.25
+                elif bows and zone == 'hood' and j == J_SHOULDER:
+                    w = 0.55                         # (the hood's crown rolls softly into the wings)                         # (a nose round in plan rolls over into the hood: no hard edge)
                 crease_pairs.add((A_[j], B_[j], w))
     # the ends: a ladder of quads across from left to right
     for (left, right), sign in ((rows[0], 1), (rows[-1], -1)):
