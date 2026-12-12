@@ -10,10 +10,10 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 - Never commit `.claude/settings.local.json`. Don't put model names or the user's details in repo files.
 - Commit and push after each working step.
 
-## Next stage
-S4 (v32): the airport and a flyable light plane. The plan is in `PLAN.md`. First re-pick the airport's site: the north interchange (z ≈ −2438) and the diner (x 968–1062,
-z −2424..−2360) now sit inside the originally planned area (x 900–1500, z −3150..−700).
-After S4: E4 (a country town, moving life), then E5 (materials, bug sweep).
+## Where things stand
+Done up to v48: the airport and flyable plane (S4, v32–v40), weather and post-processing (v41), realism passes
+(v42–v45), the country town "עמק השיבולים" with farm-road traffic (v46), all 8 NPC types (v47), and a bug sweep (v48).
+Each one has a section in `README.md`. No stage is planned next; ask the user.
 
 ## Test tools (`tools/test/`)
 Run these once:
