@@ -1121,6 +1121,28 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
+## v50: fixes after v49
+
+- **The airport's lights** were seen from everywhere. The tower beacon, the approach strobes and the vehicle beacons
+  grew with distance, keeping a constant size on screen. The beacon showed up to 6 km away, day or night.
+  - They now fade out by 2 km, with a capped size, and are weaker by day.
+  - The runway and floodlight-mast lamps fade out too, from `nightPoints`' new `fade` setting.
+- **Phones:** the page died while loading on an iPhone.
+  - `buildBuildings` kept every chunk's buckets (plain arrays of numbers) until the end, over 2 GB at the peak. Each
+    chunk is now made into its meshes as soon as its buildings are placed (`finishChunk`). The city comes out
+    identical.
+  - On phones only: the glTF parser (which keeps the whole file) is let go, and the models' colour maps are 512 px.
+    The people's stay at 1024.
+  - Under phone emulation the page now loads with V8 capped at 600 MB. Before, it crashed at 1000.
+- **Where the gravel roads meet:**
+  - `terrRaw` now sets the farm roads last, after the yards', the town's, the airport's and the railway's levelling.
+    Before, those pulled the ground up through the gravel, by up to 5 m by an embankment.
+  - The ditches fade out (`farmDitch`) through the town, at the drives, by the crossings and at the roadside places.
+  - Where two roads cross, both profiles meet at one flat height, eased over 40 m.
+  - Each town street's end narrows over 12 m into the gravel's width, instead of a square end.
+  - Checked along every road (69,760 points): before, 1,132 points of ground stood over 10 cm above the gravel; now
+    none do.
+
 ## v49: the town grows
 
 The town (v46) gets four residential lanes and 74 houses round them. The town is now 300 × 340 m (`TOWN.az` 170).

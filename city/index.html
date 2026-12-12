@@ -1276,6 +1276,13 @@ const FARM=(()=>{
     end();};
   for(let X=GX;X<=HX1+880;X+=400)line('z',X,-HZ+80,HZ-80);           // (north-south: x = X)
   for(let Z=GZ;Z<=CZ+3200;Z+=400)if(Z!==CZ)line('x',Z,PROM1+75,HX1+885);   // (east-west: z = Z; the street east of the interchange is CZ's)
+  // (v50: where two roads cross or meet, one height for both, eased into each one's profile over 40 m: each had its
+  // own, the one's gravel through the other's by up to 0.3 m)
+  {const at=(R,t)=>{const f=clamp((t-R.a)/5,0,R.pr.length-1.001),i=Math.floor(f);return R.pr[i]+(R.pr[i+1]-R.pr[i])*(f-i);},J=[];
+    for(const R of F.roads)for(const S of F.roads)if(R.ax==='z'&&S.ax==='x'&&S.X>=R.a-12&&S.X<=R.b+12&&R.X>=S.a-12&&R.X<=S.b+12)
+      J.push({R,S,tR:S.X,tS:R.X,y:(at(R,S.X)+at(S,R.X))/2});
+    for(const j of J)for(const [R,t] of [[j.R,j.tR],[j.S,j.tS]])
+      for(let i=0;i<R.pr.length;i++){const w=1-sstep(10,40,Math.abs(R.a+i*5-t));if(w>0)R.pr[i]=lerp(R.pr[i],j.y,w);}}
   // the farmsteads: by a road, back 12..92 m from it, 50 m along either way of their drive; spread out
   const r=rng(4242),cand=[];
   for(const R of F.roads){const b0=(R.ax==='z'?GZ:GX)+200;for(let t=Math.ceil((R.a+90-b0)/400)*400+b0;t<R.b-90;t+=400)for(const sd of [-1,1]){   // (midway between the crossroads)
@@ -1344,6 +1351,11 @@ function inTown(x,z,m){return Math.abs(x-TOWN.x)<TOWN.ax+m&&Math.abs(z-TOWN.z)<T
 function townPaved(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);if(dx>TOWN.ax+2||dz>TOWN.az+2)return false;
   if(dz<11||dx<8.5||townLane(x,z,3.6))return true;for(const f of TOWN.foot)if(x>f.x0-1&&x<f.x1+1&&z>f.z0-1&&z<f.z1+1)return true;
   for(const f of TOWN.pads)if(x>f.x0-0.3&&x<f.x1+0.3&&z>f.z0-0.3&&z<f.z1+0.3)return true;return false;}
+// (v50) a street's apron beyond the town's end: its half-width f of the way along its 12 m (from w0 to the gravel's)
+function townApronW(w0,f){return lerp(w0,3.8,sstep(0,1,f));}
+function townApronHW(x,z){const dx=Math.abs(x-TOWN.x),dz=Math.abs(z-TOWN.z);
+  if(dx>TOWN.ax&&dx<TOWN.ax+12&&dz<6.6)return townApronW(6.5,(dx-TOWN.ax)/12);
+  if(dz>TOWN.az&&dz<TOWN.az+12&&dx<5.1)return townApronW(5,(dz-TOWN.az)/12);return 0;}
 // (on a residential lane's asphalt, m out from its centre line)
 function townLane(x,z,m){if(Math.abs(x-TOWN.x)>TOWN.laneX)return false;const v=z-TOWN.z;for(const c of TOWN.lanes)if(Math.abs(v-c)<m)return true;return false;}
 // (its walks: along the main street's shops (6.5..10.5 m out, 8..72 m along) and down the cross street (5..7.5 m out,
@@ -1367,8 +1379,6 @@ function farmRoad(x,z){const l=FARM.G.get(Math.floor(x/40)+'|'+Math.floor(z/40))
 function steadPt(F,al,ac){return {x:F.x+F.ux*al+F.nx*ac,z:F.z+F.uz*al+F.nz*ac};}
 function terrRaw(x,z){
   let h=terrNatural(x,z);
-  {const F=farmRoad(x,z);if(F){const d=F.d,rd=d<3.6?F.r+0.05*(1-d/3.6):d<5.5?F.r-0.3*sstep(3.6,5.5,d):F.r-0.3;    // (the road, its ditches)
-    h=d<6.5?rd:lerp(F.r-0.3,h,sstep(6.5,14,d));}}
   // (the farmsteads' yards: level)
   for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
     if(Math.abs(al)<75&&ac>-2&&ac<115){S.Y=S.Y===undefined?terrNatural(S.x+S.nx*50,S.z+S.nz*50):S.Y;
@@ -1412,7 +1422,19 @@ function terrRaw(x,z){
   {const k=rsHill(x,z);if(k>0)h=lerp(h,RSL.T,k);}
   if(L&&L.s>RSL.b0-12&&L.s<RSL.b1+12&&L.v<-HW_HALF&&L.v>-60){const e=Math.max(0,-L.v-HW_HALF-bayW(L.s));
     h=lerp(h,hwRoadY(L.s,-HW_HALF)-0.03,1-sstep(0,14,e));}
+  // (the farm roads last (v50): the road at its own profile, its ditches, blended into the land as it is by now. Set
+  // first, the yards', the town's, the airport's and the railway's levelling pulled the ground up over the gravel)
+  {const F=farmRoad(x,z);if(F){const d=F.d,dd=0.3*farmDitch(F,x,z),rd=d<3.6?F.r+0.05*(1-d/3.6):d<5.5?F.r-dd*sstep(3.6,5.5,d):F.r-dd;
+    h=d<6.5?rd:lerp(F.r-dd,h,sstep(6.5,14,d));}}
   return h;}
+// (how deep a farm road's ditch, 0..1: none through the town and its ease, at a farmstead's drive, by a crossing (the
+// railway, Highway 6, an interchange's road) or a roadside place)
+function farmDitch(F,x,z){const R=F.R;
+  let k=1-(1-sstep(TOWN.ax,TOWN.ax+40,Math.abs(x-TOWN.x)))*(1-sstep(TOWN.az,TOWN.az+40,Math.abs(z-TOWN.z)));
+  for(const S of FARM.steads)if(S.R===R){const al=R.ax==='z'?z-S.z:x-S.x;k*=sstep(3,6,Math.abs(al));}
+  for(const c of [...H6.cross,...RAIL.cross,...IC_X])if(c.ax===R.ax&&c.X===R.X&&!c.road)k*=sstep(8,20,Math.abs(F.t-(R.ax==='z'?c.z:c.x)));
+  if(rsIn(x,z,6))k=0;
+  return k;}
 const TERR=(()=>{const C=CTRY,nx=Math.round((C.x1-C.x0)/C.st)+1,nz=Math.round((C.z1-C.z0)/C.st)+1,H=new Float32Array(nx*nz);
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++)H[j*nx+i]=terrRaw(C.x0+i*C.st,C.z0+j*C.st);
   return {nx,nz,H};})();
@@ -1454,7 +1476,7 @@ function countryY(x,z,hint){
     if(plazaPaved(Q.a,Q.w))return Q.P.Y0;}}
   if(L&&inBay(L,0))return hwRoadY(L.s,-HW_HALF);                    // (the lookout's lay-by)
   {const w=townY(x,z);if(w!==null)return w;}                          // (the town's streets and walks)
-  {const F=farmRoad(x,z);if(F&&F.d<3.8&&F.o===0)return F.r+0.08;}   // (a farm road's gravel)
+  {const F=farmRoad(x,z);if(F&&F.o===0&&F.d<Math.max(3.8,townApronHW(x,z)))return F.r+0.08;}   // (a farm road's gravel; the town's aprons)
   {const w=walkDeck(x,z,hint);if(w!==null)return w;}                 // (the footbridge, the docks)
   return terrH(x,z);}
 // speed bumps (GY entries with bump set): 5.5 cm of rubber, 0.9 m across, over a street from curb to curb
@@ -5143,6 +5165,17 @@ function buildTown(){
   quadInto(AG,X-T.ax,Z-6.5,X+T.ax,Z+6.5,Y+0.1,4);
   for(const s of [-1,1])quadInto(AG,X-5,s<0?Z-T.az:Z+6.5,X+5,s<0?Z-6.5:Z+T.az,Y+0.1,4);
   for(const c of T.lanes)for(const s of [-1,1])quadInto(AG,s<0?X-T.laneX:X+5,Z+c-3,s<0?X-5:X+T.laneX,Z+c+3,Y+0.1,4);   // (the lanes, either side of the cross street)
+  // (v50) where each street ends: its asphalt narrowed over 12 m to the gravel road's width, at the road's height
+  // (no square end against the narrower gravel)
+  for(const R of FARM.roads){const mx=R.ax==='x'&&R.X===Z,mz=R.ax==='z'&&R.X===X;if(!mx&&!mz)continue;
+    const c=mx?X:Z,e=mx?T.ax:T.az,w0=mx?6.5:5,N=4;
+    for(const sd of [-1,1]){const t0=c+sd*e;if(t0<R.a||t0>R.b)continue;const rows=[];
+      for(let q=0;q<=N;q++){const t=t0+sd*12*q/N;rows.push([t,townApronW(w0,q/N),farmRoadY(R,t)+0.02]);}
+      for(let q=0;q<N;q++){let A=rows[q],B=rows[q+1];if(A[0]>B[0])[A,B]=[B,A];const k=AG.p.length/3;
+        if(mx)AG.p.push(A[0],A[2],Z-A[1],B[0],B[2],Z-B[1],B[0],B[2],Z+B[1],A[0],A[2],Z+A[1]);
+        else AG.p.push(X-A[1],A[2],A[0],X+A[1],A[2],A[0],X+B[1],B[2],B[0],X-B[1],B[2],B[0]);
+        for(let v=0;v<4;v++){AG.n.push(0,1,0);AG.u.push(AG.p[(k+v)*3]/4,AG.p[(k+v)*3+2]/4);}
+        AG.i.push(k,k+2,k+1,k,k+3,k+2);}}}
   const walk=(x0,z0,x1,z1)=>{quadInto(WG,x0,z0,x1,z1,Y+0.17,2);};
   const curb=(x0,z0,x1,z1)=>{const k=CG.p.length/3,ax=Math.abs(x1-x0)>Math.abs(z1-z0);   // (an upright face 7 cm high along the line)
     CG.p.push(x0,Y+0.1,z0,x1,Y+0.1,z1,x1,Y+0.17,z1,x0,Y+0.17,z0);const nx=ax?0:1,nz=ax?1:0;for(let q=0;q<4;q++)CG.n.push(nx,0,nz);
