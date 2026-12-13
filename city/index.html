@@ -11101,23 +11101,55 @@ function robArm(m,sd,dx,dy,dz,w,bend){const u=jsBone(m,'upperarm_'+sd),l=jsBone(
 // brought over onto the index finger; then the thing put with its held end between the thumb's tip and the index
 // finger's middle, flat between them, its length out of the hand
 const _rw=new THREE.Vector3(),_rg={a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3(),M:new THREE.Matrix4()},_rx=new THREE.Vector3(1,0,0);
-const GRIP=[['index',0.42],['middle',0.5],['ring',0.58],['pinky',0.66]];
-function robGrip(m,sd,w){if(w<=0.001)return false;const h=jsBone(m,'hand_'+sd);if(!h)return false;
-  for(const [f,k] of GRIP)for(const j of ['01','02','03'])gripBend(jsBone(m,f+j+'_'+sd),-k*w*(j==='01'?0.8:1));
-  gripBend(jsBone(m,'thumb01_'+sd),-0.6*w);gripBend(jsBone(m,'thumb02_'+sd),-0.25*w);
+const GRIP=[['index',0.12,0.16],['middle',0.16,0.2],['ring',0.22,0.26],['pinky',0.28,0.32]];
+// the fingers' bones as bound (straight, from the skin's bind pose), each in its parent's frame: a hand posed from
+// them looks the same whatever the clip had the fingers doing
+const _gfa=new THREE.Matrix4(),_gfb=new THREE.Matrix4();
+function fingerRest(m){if(m.frest)return m.frest;const R=m.frest={};let sk=null;m.g.traverse(o=>{if(!sk&&o.isSkinnedMesh)sk=o.skeleton;});
+  if(sk)sk.bones.forEach((b,i)=>{if(!/^(thumb|index|middle|ring|pinky)0/.test(b.name))return;const j=sk.bones.indexOf(b.parent);if(j<0)return;
+    _gfa.copy(sk.boneInverses[j]);_gfb.copy(sk.boneInverses[i]).invert();_gfa.multiply(_gfb);const q=new THREE.Quaternion();_gfa.decompose(_rw,q,_ra);R[b.name]=q;});
+  return R;}
+function gripSet(m,R,n,a){const b=jsBone(m,n),q=R[n];if(!b)return;if(q)b.quaternion.copy(q);b.rotateOnAxis(_rx,a);}
+function robGrip(m,sd,w){if(w<=0.001)return false;const h=jsBone(m,'hand_'+sd);if(!h)return false;const R=fingerRest(m);
+  for(const [f,k0,k] of GRIP)for(const j of ['01','02','03'])gripSet(m,R,f+j+'_'+sd,-(j==='01'?k0:k)*w);
+  gripSet(m,R,'thumb01_'+sd,-THB[0]*w);gripSet(m,R,'thumb02_'+sd,-THB[1]*w);gripSet(m,R,'thumb03_'+sd,-THB[2]*w);
   h.updateWorldMatrix(true,true);return true;}
+const THB=[0.5,0.3,0.2];
 // (a bone the clip didn't set again since it was bent last (still as left): back to as it was before, then bent: a
 // clip without the fingers' tracks never adds the bends up)
 function gripBend(b,a){if(!b)return;const u=b.userData;if(u.gq&&b.quaternion.equals(u.gq))b.quaternion.copy(u.g0);
   (u.g0||(u.g0=new THREE.Quaternion())).copy(b.quaternion);b.rotateOnAxis(_rx,a);(u.gq||(u.gq=new THREE.Quaternion())).copy(b.quaternion);}
-function robHold(o,m,sd){const h=jsBone(m,'hand_'+sd),T=jsBone(m,'thumb03_'+sd),I=jsBone(m,'index02_'+sd),C=jsBone(m,'middle01_'+sd);if(!h||!T||!I||!C)return false;
-  const G=_rg;G.a.setFromMatrixPosition(T.matrixWorld);G.b.setFromMatrixPosition(I.matrixWorld);
-  const pin=_rw.copy(G.a).add(G.b).multiplyScalar(0.5);
-  G.c.copy(G.b).sub(G.a).normalize();                                  // (y: thumb to finger, through the bills)
-  G.d.setFromMatrixPosition(h.matrixWorld);_ra.setFromMatrixPosition(C.matrixWorld);G.d.add(_ra).multiplyScalar(0.5);   // (the palm's middle)
-  G.d.subVectors(pin,G.d);G.d.addScaledVector(G.c,-G.d.dot(G.c));if(G.d.lengthSq()<1e-8)return false;G.d.normalize();   // (x: out of the hand)
-  _rb.crossVectors(G.d,G.c);G.M.makeBasis(G.d,G.c,_rb);o.position.copy(pin);o.quaternion.setFromRotationMatrix(G.M);return true;}
-function robWadAt(m,sd){sd=sd||'R';return robGrip(m,sd,1)&&robHold(ROB.wad,m,sd);}
+// the money laid flat on the curled fingers' inner side, its length along them (its held end over the palm, the far end
+// out past the fingertips) and the thumb over it: its plane the palm's, moved off it (towards the thumb) till it
+// clears every finger joint by a finger's half thickness and the money's (ht)
+const HOLDF=['index01_','index02_','middle01_','middle02_','ring02_'];
+function robHold(o,m,sd,ht){const h=jsBone(m,'hand_'+sd),I1=jsBone(m,'index01_'+sd),P1=jsBone(m,'pinky01_'+sd),M1=jsBone(m,'middle01_'+sd),
+    I2=jsBone(m,'index02_'+sd),M2=jsBone(m,'middle02_'+sd),T=jsBone(m,'thumb03_'+sd);if(!h||!I1||!P1||!M1||!I2||!M2||!T)return false;
+  const G=_rg;G.a.setFromMatrixPosition(h.matrixWorld);G.b.setFromMatrixPosition(M1.matrixWorld);
+  G.c.subVectors(G.b,G.a).normalize();                                                    // (x: along the fingers)
+  _ra.setFromMatrixPosition(I1.matrixWorld);_rb.setFromMatrixPosition(P1.matrixWorld);G.d.subVectors(_ra,_rb);   // (across, pinky to index)
+  G.d.addScaledVector(G.c,-G.d.dot(G.c)).normalize();_rb.crossVectors(G.c,G.d);              // (y: the palm's normal, one way or the other)
+  _rw.setFromMatrixPosition(T.matrixWorld).sub(G.b);if(_rw.dot(_rb)<0)_rb.negate();          // (… towards the thumb: the palm's side)
+  let top=-1;for(const f of HOLDF){const b=jsBone(m,f+sd);if(b){_rw.setFromMatrixPosition(b.matrixWorld).sub(G.b);top=Math.max(top,_rw.dot(_rb));}}
+  G.b.addScaledVector(_rb,top+0.01+(ht||0.006));                                           // (clear of every finger's joint: lying on them)
+  G.b.addScaledVector(G.c,-0.012);G.d.crossVectors(G.c,_rb);G.M.makeBasis(G.c,_rb,G.d);
+  o.position.copy(G.b);o.quaternion.setFromRotationMatrix(G.M);return true;}
+// typing: the index finger out and the others curled in, and the arm reached so the index finger's tip (not the
+// wrist) is on the key: the wrist aimed at the key less the wrist-to-tip reach, measured after the reach and put
+// right twice (kept for the next frame while the arm blends in or out)
+const _rt={t:new THREE.Vector3(),a:new THREE.Vector3(),b:new THREE.Vector3()};
+function robType(m,H,kx,ky,kz,w,px,py,pz,fx,fz){const h=jsBone(m,'hand_R'),i2=jsBone(m,'index02_R'),i3=jsBone(m,'index03_R');
+  if(!h||!i2||!i3){ikArm(m,'R',kx,ky,kz,w,px,py,pz);return;}
+  for(const f of ['middle','ring','pinky'])for(const j of ['01','02','03'])gripBend(jsBone(m,f+j+'_R'),-(j==='01'?0.9:1.1)*w);
+  gripBend(jsBone(m,'index01_R'),-0.12*w);gripBend(i2,-0.25*w);gripBend(i3,-0.2*w);gripBend(jsBone(m,'thumb01_R'),-0.45*w);gripBend(jsBone(m,'thumb02_R'),-0.3*w);
+  const o=H.toff||(H.toff=new THREE.Vector3(fx*0.08,-0.035,fz*0.08));   // (till measured: the fingers ahead and down)
+  const tip=()=>{h.updateWorldMatrix(true,true);const R=_rt;R.a.setFromMatrixPosition(i2.matrixWorld);R.t.setFromMatrixPosition(i3.matrixWorld);
+    R.t.addScaledVector(R.b.subVectors(R.t,R.a),0.75);R.a.setFromMatrixPosition(h.matrixWorld);return R;};   // (t: the tip, a: the wrist)
+  ky+=(1-w)*0.18;ikArm(m,'R',kx-o.x,ky-o.y,kz-o.z,w,px,py,pz);   // (coming in from above the keys)
+  if(w<0.9)return;
+  for(let n=0;n<2;n++){const R=tip();ikArm(m,'R',R.a.x+kx-R.t.x,R.a.y+ky-R.t.y,R.a.z+kz-R.t.z,1,px,py,pz);}
+  const R=tip();o.subVectors(R.t,R.a);}
+function robWadAt(m,sd){sd=sd||'R';return robGrip(m,sd,1)&&robHold(ROB.wad,m,sd,0.006*ROB.wad.scale.y);}
 // two-bone reach: the upper arm aimed so the elbow sits where a hand at (tx,ty,tz) needs it (bent towards the pole),
 // then the forearm aimed at the point; by w (0..1)
 const _ik={S:new THREE.Vector3(),E:new THREE.Vector3(),Hd:new THREE.Vector3(),D:new THREE.Vector3(),P:new THREE.Vector3()};
@@ -11148,7 +11180,7 @@ function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,f
   const typing=sstep(RHP.till,RHP.key,t)*(1-sstep(RHP.open-0.1,RHP.open+0.15,t));
   const scoop=sstep(RHP.open-0.05,RHP.scoop+0.05,t)*(1-sstep(RHP.tidy-0.05,RHP.tidy+0.3,t));
   if(typing>0.001){const k=T.key,tp=t>RHP.key&&t<RHP.open-0.1?0.035*Math.max(0,Math.sin((t-RHP.key)*Math.PI*2*3.5)):0;   // (three presses)
-    ikArm(p,'R',k.x,k.y+0.02+tp,k.z,typing,rx*0.6,-1,rz*0.6);
+    robType(p,H,k.x,k.y+0.008+tp,k.z,typing,rx*0.6,-1,rz*0.6,fx,fz);
     const c=T.comp(0);ikArm(p,'L',c.x-rx*0.12+fx*0.05,c.y+0.02,c.z-rz*0.12+fz*0.05,typing*0.8,-rx*0.6,-1,-rz*0.6);}
   if(scoop>0.001){const c=(t-RHP.scoop)*1.6,jn=Math.min(3,Math.max(0,Math.floor(c+0.5))),k=0.5-0.5*Math.cos(Math.max(0,c)*Math.PI*2);  // (k: the right hand's trip from a compartment to the pile)
     const a=T.comp(jn),P=T.pile,j=0.012*Math.sin(t*23);
@@ -11163,9 +11195,9 @@ function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,f
     ikArm(p,'R',hx+tr*Math.sin(t*41),hy+tr*Math.sin(t*37+1),hz+tr*Math.sin(t*43+2),give,rx*0.7,-1,rz*0.7);}
   if(H.wad==='k'){       // (the pile in the left hand grows a trip at a time: the right hand brings a few bills from each compartment)
     const c=(t-RHP.scoop)*1.6,trips=t>=RHP.tidy?3:Math.max(0,Math.min(3,Math.floor(c+0.5))),fr=c-Math.floor(c),sd=t<RHP.tidy+0.1?'L':'R';
-    if(trips>0){ROB.wad.visible=robWadAt(p,sd);ROB.wadT=clock;ROB.wad.scale.set(1,0.25+0.75*trips/3,1);}
+    if(trips>0){ROB.wad.scale.set(1,0.25+0.75*trips/3,1);ROB.wad.visible=robWadAt(p,sd);ROB.wadT=clock;}
     const carry=t>RHP.scoop&&t<RHP.tidy&&fr>0.12&&fr<0.5;
-    if(carry&&robGrip(p,'R',1)&&robHold(ROB.carry,p,'R')){ROB.carry.visible=true;ROB.carryT=clock;}}
+    if(carry&&robGrip(p,'R',1)&&robHold(ROB.carry,p,'R',0.002)){ROB.carry.visible=true;ROB.carryT=clock;}}
   else if(H.wad==='fly'&&!H.fly.set&&robWadAt(p)){const F=H.fly;F.set=true;F.x=ROB.wad.position.x;F.y=ROB.wad.position.y;F.z=ROB.wad.position.z;}
 }
 // the player: the right hand out to the wad, takes it, and puts it in the pocket by the hip

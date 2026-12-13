@@ -15,7 +15,7 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3], SECS = +(process.a
   await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 300000 });
   await page.evaluate(() => { const g = window.__city; g.start(); g.setQuality(0, false); document.getElementById('help').hidden = true; document.getElementById('fps').hidden = true; });
   await page.waitForFunction(() => window.__city.NPC_T.length >= window.__city.npcIds.length, null, { timeout: 300000, polling: 1000 }).catch(() => {});
-  const setup = await page.evaluate(() => {
+  const setup = await page.evaluate(([HD, HU, HS]) => {
     const g = window.__city, h = g.hw, pl = g.player;
     let U0 = null, bd = 1e9;for (const u of g.SHOP_UNITS) { const d = Math.hypot(u.cx - pl.x, u.cz - pl.z);if (d < bd) { bd = d;U0 = u; } }
     pl.x = U0.cx;pl.z = U0.cz;g.updateShops(0, true);g.tick(10, 1 / 30);g.updateShops(0, true);g.tick(30, 1 / 30);
@@ -40,9 +40,9 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3], SECS = +(process.a
     const heads = [{ x: q.x, y: y + 1.55, z: q.z }, { x: pl.x, y: y + 1.55, z: pl.z }, { x: q.x, y: y + 1.0, z: q.z }, { x: pl.x, y: y + 1.0, z: pl.z }];
     const wide = pick(mx, 0, mz, [2.2, 2.6, 1.9, 3.0], [1.9, 2.2, 1.7], heads, true);
     const close = pick(R0.x, 0, R0.z, [0.95, 1.15, 0.8], [1.75, 1.95], [{ x: R0.x, y: R0.y, z: R0.z }, { x: q.x, y: y + 1.45, z: q.z }], false);
-    window.__vid = { wide, close, tw: [mx, y + 1.15, mz], tc: [R0.x * 0.7 + q.x * 0.3, R0.y + 0.08, R0.z * 0.7 + q.z * 0.3] };
+    window.__vid = { hd: HD, hu: HU, hs: HS, wide, close, tw: [mx, y + 1.15, mz], tc: [R0.x * 0.7 + q.x * 0.3, R0.y + 0.08, R0.z * 0.7 + q.z * 0.3] };
     return { shop: U.name, kit: (U.lay.items.find(i => i.counter) || {}).n, wide, close };
-  });
+  }, [process.env.HD || 0.55, +(process.env.HU || 0), process.env.HS || '']);
   console.log('setup', JSON.stringify(setup));
   if (!setup.wide) { console.log('no wide camera'); await browser.close(); return; }
   const N = Math.round(SECS * 30);
@@ -55,7 +55,9 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3], SECS = +(process.a
         await page.evaluate(cam => { const g = window.__city, V = window.__vid, R = g.hw.ROB;let c = V[cam] || V.wide, tg = cam === 'close' && V.close ? V.tc : V.tw, fov = cam === 'close' ? 40 : 52;
           if (cam === 'hand') {     // (env HANDS: a close look at the money in a hand, from the close camera's side)
             const o = R.carry && R.carry.visible ? R.carry : R.wad;const p = o.position;tg = [p.x, p.y, p.z];
-            const k = V.close || V.wide;const d = [k[0] - p.x, k[1] - p.y, k[2] - p.z], L = Math.hypot(...d);c = [p.x + d[0] / L * 0.55, p.y + d[1] / L * 0.55, p.z + d[2] / L * 0.55];fov = 45; }
+            const k = V.close || V.wide;const d = [k[0] - p.x, k[1] - p.y, k[2] - p.z], L = Math.hypot(...d);if (V.hs) { for (const u of g.SHOP_ACTIVE) if (u.g) u.g.visible = false;const ax = new THREE.Vector3(...{ x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], X: [-1, 0, 0], Y: [0, -1, 0], Z: [0, 0, -1] }[V.hs]).applyQuaternion(o.quaternion);
+              const ctr = new THREE.Vector3(0.05, 0, 0).applyQuaternion(o.quaternion).add(p);tg = [ctr.x, ctr.y, ctr.z];g.freeCam([ctr.x + ax.x * (+V.hd), ctr.y + ax.y * (+V.hd) + 0.03, ctr.z + ax.z * (+V.hd)], tg, 45, true);g.step(1, 1 / 600);return; }
+            const r = +(V.hd || 0.55);c = [p.x + d[0] / L * r, p.y + d[1] / L * r + (V.hu || 0), p.z + d[2] / L * r];fov = 45; }
           g.freeCam(c, tg, fov, true);g.step(1, 1 / 600); }, cam);
         await page.screenshot({ path: OUT + '/s' + want[k] + '_' + cam + '.png', timeout: 240000 });
       }
