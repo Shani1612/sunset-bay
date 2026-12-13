@@ -12199,24 +12199,23 @@ function mpMockRoom(){
     peers(){return snap.length?snap:[me()];},onPeers(fn){hs.push(fn);setTimeout(rebuild,0);return ()=>{};},connected(){return !dead;},onConnection(fn){setTimeout(()=>fn(true),0);return ()=>{};}};
 }
 async function mpTrysteroRoom(roomId){
-  const {joinRoom}=await import('https://esm.run/trystero/torrent');
-  const room=joinRoom({appId:'sunset-bay-city-mp',trackerUrls:['wss://tracker.openwebtorrent.com','wss://tracker.btorrent.xyz','wss://tracker.webtorrent.dev'],
-    rtcConfig:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}},roomId),action=room.makeAction('pr'),self=await room.getSelf();
-  MP.me=self.peerId||'';MP.meH=MP.me?mpHash(MP.me):0;
-  let mine={},connected=true;const peers=new Map(),peerHandlers=[],connectionHandlers=[],errorHandlers=[];
+  const {joinRoom,selfId}=await import('https://esm.run/trystero@0.17.0/torrent');
+  const room=joinRoom({appId:'sunset-bay-city-mp',
+    trackerUrls:['wss://tracker.webtorrent.dev','wss://tracker.files.fm:7073/announce','wss://fediverse.tv/tracker/socket','wss://tracker.btorrent.xyz'],
+    rtcConfig:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}},roomId);
+  const [sendPresence,onPresence]=room.makeAction('pr');
+  MP.me=selfId||'';MP.meH=MP.me?mpHash(MP.me):0;
+  let mine={},connected=false;const peers=new Map(),peerHandlers=[],connectionHandlers=[],errorHandlers=[];
   const notifyPeers=()=>{const event={peers:[...peers.values()],joined:[],left:[],updated:[]};for(const fn of peerHandlers)fn(event);};
   const notifyConnection=connected=>{for(const fn of connectionHandlers)fn(connected);};
   const setPeer=(peerId,userId,presence)=>{if(!peerId)return;peers.set(peerId,{peer:peerId,by:userId,isMe:false,sameTab:false,kind:'viewer',guest:false,presence,updatedAt:Date.now()});notifyPeers();};
-  const sendPr=target=>action.send(JSON.parse(JSON.stringify(mine)),target?{target}:undefined);
-  action.onMessage((presence,meta={})=>{if(!presence||typeof presence!=='object')return;
-    const peerId=typeof meta==='string'?meta:meta.peerId,userId=typeof meta==='object'?meta.userId:undefined;
-    if(peerId===MP.me)return;setPeer(peerId,userId,presence);});
-  room.onPeerJoin(peer=>{const {peerId,userId}=typeof peer==='string'?{peerId:peer}:peer||{};
-    if(!peerId||peerId===MP.me)return;connected=true;notifyConnection(true);setPeer(peerId,userId,peers.get(peerId)?.presence||{});
-    sendPr(peerId).catch(e=>console.error('[multiplayer] Trystero presence send failed',e));},{replay:true});
-  room.onPeerLeave(peer=>{const peerId=typeof peer==='string'?peer:peer&&peer.peerId;if(!peerId)return;
-    peers.delete(peerId);notifyPeers();});
-  room.onError(error=>{connected=false;notifyConnection(false);console.error('[multiplayer] Trystero/WebRTC error',error);for(const fn of errorHandlers)fn(error);});
+  const sendPr=target=>sendPresence(JSON.parse(JSON.stringify(mine)),target||undefined);
+  onPresence((presence,peerId)=>{if(!presence||typeof presence!=='object'||!peerId||peerId===MP.me)return;
+    setPeer(peerId,undefined,presence);});
+  room.onPeerJoin(peerId=>{if(!peerId||peerId===MP.me)return;connected=true;notifyConnection(true);
+    setPeer(peerId,undefined,peers.get(peerId)?.presence||{});
+    sendPr(peerId).catch(e=>{console.error('[multiplayer] Trystero presence send failed',e);for(const fn of errorHandlers)fn(e);});});
+  room.onPeerLeave(peerId=>{if(!peerId)return;peers.delete(peerId);connected=peers.size>0;notifyConnection(connected);notifyPeers();});
   return {
     async presence(patch){const next=Object.assign({},mine,patch);for(const k in patch){if(patch[k]===null)delete next[k];}
       if(JSON.stringify(next).length>4096)throw {code:'invalid_argument',message:'presence over 4 KiB'};
@@ -12243,6 +12242,7 @@ async function mpStart(){
   if(!room){MP.starting=false;MP.status='';return;}
   MP.room=room;MP.me=room.selfId||MP.me;MP.meH=MP.me?mpHash(MP.me):MP.meH;MP.connection='searching';MP.on=true;MP.t0=mpNow();
   room.onPeers(()=>{MP.dirty=true;},e=>{MP.connection='error';console.error('[multiplayer] room error',e);});
+  MP.j=Date.now();mpSend(true);
   // (my seniority: later than everyone already here, whatever the clocks say; set once the room has answered)
   setTimeout(()=>{let mx=0;for(const p of room.peers()){const j=p.presence&&+p.presence.j;if(!p.isMe&&p.peer!==MP.me&&Number.isFinite(j))mx=Math.max(mx,j);}
     MP.j=Math.max(Date.now(),mx+1);MP.ready=true;mpSend(true);},1600);
@@ -12273,10 +12273,12 @@ function mpPeer(p,now){
   const pr=p.presence||{},k=p.peer;let A=MP.av.get(k);
   if(!A){A={peer:k,h:mpHash(k),by:p.by,smp:[],m:null,label:null,name:'',col:0,mode:-1,car:null,last:{},off:null,chat:null,lastHit:-1,plane:null,js:null};MP.av.set(k,A);}
   A.by=p.by;
-  if(pr.p!==A.last.p){A.last.p=pr.p;mpReadPlayer(A,pr.p,now);}
+  const u=pr.u===undefined?pr.p:pr.u;
+  if(u!==A.last.u){A.last.u=u;mpReadPlayer(A,u,now);}
   if(pr.o!==A.last.o){A.last.o=pr.o;mpReadOwned(A,pr.o,now);}
   if(pr.h!==A.last.h){A.last.h=pr.h;mpReadHits(A,pr.h);}
-  const nm=typeof pr.n==='string'?pr.n.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g,'').slice(0,20):'';
+  const rawName=pr.nm===undefined?pr.n:pr.nm;
+  const nm=typeof rawName==='string'?rawName.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g,'').slice(0,20):'';
   if(nm!==A.nm){A.nm=nm;A.labelKey=null;}
   const col=clamp(+pr.c||0,0,MP_COLS.length-1)|0;if(col!==A.col){A.col=col;A.labelKey=null;}
   const ch=pr.ch;if(ch&&typeof ch==='object'&&typeof ch.s==='string'&&ch.i!==A.chatI){A.chatI=ch.i;const s=ch.s.replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g,'').slice(0,80);
@@ -12347,7 +12349,7 @@ function mpApplyHit(A,kind,tg,a,b,mv){MP.stats.applied++;
     else if(c.mode==='free'){c.vx+=a;c.vz+=b;}}
 }
 function mpSend(force){
-  const P={j:MP.j,p:mpPlayerWrite(),o:mpOwnedWrite(),h:mpHitsWrite(),n:MP.name||null,c:MP.col};
+  const P={j:MP.j,u:mpPlayerWrite(),o:mpOwnedWrite(),h:mpHitsWrite(),nm:MP.name||null,c:MP.col};
   if(MP.chat.s&&clock-MP.chat.t<8)P.ch={i:MP.chat.i,s:MP.chat.s};else P.ch=null;
   if(MP.isHost&&!MP.guest&&MP.ready&&mpAnyGuest())P.w=mpWorldWrite();else P.w=null;
   for(const k in P)if(P[k]==='')P[k]=null;
