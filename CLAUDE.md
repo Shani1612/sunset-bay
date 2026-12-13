@@ -14,7 +14,7 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 Done up to v48: the airport and flyable plane (S4, v32–v40), weather and post-processing (v41), realism passes
 (v42–v45), the country town "עמק השיבולים" with farm-road traffic (v46), all 8 NPC types (v47), a bug sweep (v48), the bigger town (v49) and fixes for the airport's lights, phone memory and the
 gravel roads' junctions (v50), the highway exits and the H2/H6 interchange (v51–v55), and v56: phone
-performance, rideable jet skis, night fireworks and two time trials.
+performance, rideable jet skis and night fireworks.
 Each one has a section in `README.md`. No stage is planned next; ask the user.
 
 ## Test tools (`tools/test/`)
@@ -44,7 +44,6 @@ The test expressions (run them through `cg_eval.js` as `JSON.stringify(<file con
 | `ic_traffic.js` | Traffic through the interchanges |
 | `rw_soak.js` | Traffic at the road works |
 | `jetski_test.js` | Riding a jet ski (run it as it is, not stringified) |
-| `race_test.js` | Both time trials, start to finish (run it as it is) |
 
 **Blender:** `tools/test/bvenv/bin/python blender/make_X.py [--renders DIR]`.
 

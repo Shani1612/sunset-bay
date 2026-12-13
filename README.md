@@ -1121,7 +1121,7 @@ The airport got what a real one has around its runway and apron (all original de
 - **Check:** `gear_soak.js` (40 simulated minutes): no landing with the gear not down, no departure with it not up,
   never up on the ground, and the distance each type's wheels rolled forward and back.
 
-## v56: phones, a jet ski, fireworks and races
+## v56: phones, a jet ski and fireworks
 
 - **Phones** (`MOBILE` only; the desktop is unchanged). Measured with `tools/test/cg_prof.js` (a CPU profile per frame)
   and `tools/test/cg_draws.js` (draw calls by object), both with `MOB=1`. In the street view, draws per frame went
@@ -1146,14 +1146,6 @@ The airport got what a real one has around its runway and apron (all original de
     beach. The last 8 s are a finale.
   - It is one additive `Points` cloud (3,200 points, 1,600 on phones), so the bloom makes it glow.
   - Each boom is heard after its light, by the distance.
-- **Time trials** (`RACE`, `updateRace`): orange arches to pass through. The clock starts at the first arch; the next
-  arch is lit, with a beam over it and a mark on the map, and a dimmer one shows the arch after.
-  - **מרוץ המפרץ:** on the jet ski, 8 arches round the bay, out and back through the breakwater's gaps.
-  - **מרוץ המחלף:** by car, 11 arches. The route goes up Highway 2 northbound from s 1550, onto the town way's two
-    ramps, up the interchange's south-west ramp, then west along Highway 6.
-  - Best times are kept in `localStorage` (`sb_best_<id>`). Finishing pays ₪150, and ₪400 for a record.
-  - The race is called off if you leave the vehicle, go 900 m off course, or take over 7 minutes.
-  - Test: `tools/test/race_test.js`.
 
 ## v50: fixes after v49
 
