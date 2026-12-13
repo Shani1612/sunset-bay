@@ -11060,10 +11060,13 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
 (function(){
   const joy=$('joy'),knob=$('knob');let jid=null,jx=0,jy=0,lid=null,tlx=0,tly=0;
   joy.addEventListener('touchstart',e=>{const t=e.changedTouches[0];jid=t.identifier;const r=joy.getBoundingClientRect();jx=r.left+r.width/2;jy=r.top+r.height/2;e.preventDefault();},{passive:false});
+  const resetTouch=()=>{jid=null;lid=null;touch.x=touch.y=0;touch.run=false;touch.thU=touch.thD=false;knob.style.transform='';const rb=$('tR');if(rb)rb.classList.remove('on');for(const id of ['tJ','tF','tH','tIL','tIR','tHz','tP','tTu','tTd','tRob']){const b=$(id);if(b)b.classList.remove('on');}};
   addEventListener('touchmove',e=>{for(const t of e.changedTouches){
     if(t.identifier===jid){let dx=(t.clientX-jx)/55,dy=(t.clientY-jy)/55;const L=Math.hypot(dx,dy);if(L>1){dx/=L;dy/=L;}touch.x=dx;touch.y=dy;knob.style.transform='translate('+dx*40+'px,'+dy*40+'px)';}
     else if(t.identifier===lid){look((t.clientX-tlx)*1.4,(t.clientY-tly)*1.4);tlx=t.clientX;tly=t.clientY;}}},{passive:true});
   addEventListener('touchend',e=>{for(const t of e.changedTouches){if(t.identifier===jid){jid=null;touch.x=touch.y=0;knob.style.transform='';}if(t.identifier===lid)lid=null;}});
+  addEventListener('touchcancel',resetTouch);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)resetTouch();else if(MP.on&&MP.ready)mpSend(true);});
   canvas.addEventListener('touchstart',e=>{const t=e.changedTouches[0];if(t.clientX>innerWidth*0.35){lid=t.identifier;tlx=t.clientX;tly=t.clientY;}},{passive:true});
   const btn=(id,down,up)=>{const b=$(id);b.addEventListener('touchstart',e=>{e.preventDefault();b.classList.add('on');down();},{passive:false});b.addEventListener('touchend',e=>{e.preventDefault();b.classList.remove('on');if(up)up();},{passive:false});};
   btn('tF',useKey);
