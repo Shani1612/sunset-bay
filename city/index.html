@@ -8579,7 +8579,7 @@ function placePed(q,dt){
   const e=q.pm;if(!e||q.mode==='ride'){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
   q.dF=p.g.visible?UMB.f:-1;npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
-  const st=pedState(q);st.far=q.dc>40;animNPC(p,dt,st);
+  const st=pedState(q);st.far=q.dc>40;animNPC(p,dt,st);if(ROB.hold&&ROB.hold.q===q)robKeeperPose(q,p);
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
 // ---- the crowd: everyone without a model, each body type one instanced mesh (its LOD2: about 2,000 triangles), skinned
@@ -9937,7 +9937,7 @@ function updatePed(q,dt){
   }else if(q.mode==='keeper'){const K=q.keep;
     if(!K){q.mode='loop';joinNearestLoop(q);}
     else if(Math.hypot(K.x-q.x,K.z-q.z)>0.25){speed=1.1;q.base=null;stepTo(q,K.x,K.z,speed,dt);q.y=K.U.fl;}
-    else if(K.held||(K.scared||0)>clock){q.y=K.U.fl;q.a=turnTo(q.a,Math.atan2(player.x-q.x,player.z-q.z),dt*5);q.base='Guard';}   // (v57) held up
+    else if(K.held||(K.scared||0)>clock){robKeeper(q,K,dt);}   // (v57) held up
     else{const near=!player.car&&Math.hypot(player.x-q.x,player.z-q.z)<3.2;q.y=K.U.fl;
       q.a=turnTo(q.a,near?Math.atan2(player.x-q.x,player.z-q.z):K.face,dt*4);
       if(near)q.base='Talk';else{if(q.base==='Talk')q.base=null;if((K.t-=dt)<=0){K.t=rand(8,24);q.base=Math.random()<0.4?'Phone':null;}}}
@@ -10214,7 +10214,7 @@ function updatePlayer(dt){
   if(player.y<gy)player.y=gy;
   m.g.position.set(player.x,player.y,player.z);m.g.rotation.set(0,player.a,0);
   const guard=!player.act&&player.spd<0.3&&clock<player.guardT;
-  if(m.hero)animHero(m,dt,{speed:player.spd,ground:player.onGround,act:player.act,base:guard?'Guard':null});else animPerson(m,player.onGround?player.spd:0,dt);
+  if(m.hero){animHero(m,dt,{speed:player.spd,ground:player.onGround,act:player.act,base:guard?'Guard':null});if(ROB.hold)robHeroPose(m,dt);}else animPerson(m,player.onGround?player.spd:0,dt);
 }
 
 // =====================================================================================================
@@ -10680,7 +10680,7 @@ function updateHUD(dt){
   else if(FLY)h=FLY.crashT>0?'':FLY.edge?'סוף האזור – המטוס פונה חזרה':FLY.stall?'⚠ הזדקרות! אף למטה (<b>↑</b>) ומנוע':canLeavePlane()?'<b>F</b> לצאת מהמטוס · <b>W</b> מנוע · <b>A</b>/<b>D</b> היגוי':
     '<b>W</b>/<b>S</b> מנוע · חצים: אף והטיה · <b>V</b> תא טייס';
   else if(JSR)h=JSR.edge>0?'סוף האזור – חזור אל החוף':canLeaveJetSki()?'<b>F</b> לרדת לחוף · <b>W</b> גז':'<b>W</b> גז · <b>S</b> ברקס/אחורה · <b>A</b>/<b>D</b> היגוי';
-  else if(ROB.hold)h='שוד! עוד '+Math.max(1,Math.ceil(ROB.hold.dur-ROB.hold.t))+' שנ׳ – אל תתרחק מהקופה';
+  else if(ROB.hold){const H=ROB.hold;h=H.t<RHP.till?'שוד! ידיים למעלה':H.t<RHP.back?'המוכר מרוקן את הקופה…':!H.tx?(H.pr>0?'לוקח את הכסף…':'המוכר מושיט לך את הכסף – התקרב לדלפק'):'הכסף אצלך!';}
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
   else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
   else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
@@ -10980,6 +10980,12 @@ function robInit(){
   const bt=new THREE.CanvasTexture(cv);
   ROB.bagIm=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:bt,roughness:0.9,emissive:0x2a1c06,emissiveIntensity:0.5}),8);
   ROB.bagIm.count=0;ROB.bagIm.frustumCulled=false;ROB.bagIm.castShadow=true;scene.add(ROB.bagIm);
+  // the wad the keeper hands over: a bundle of green notes with a paper band
+  {const cv=document.createElement('canvas');cv.width=128;cv.height=64;const x=cv.getContext('2d');x.fillStyle='#4f8f4a';x.fillRect(0,0,128,64);
+    for(let i=0;i<64;i+=4){x.fillStyle=i%8?'#3f7a3b':'#6aa860';x.fillRect(0,i,128,2);}x.fillStyle='#efe6c8';x.fillRect(54,0,20,64);
+    x.fillStyle='#2b5a2a';x.font='900 30px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₪',26,33);x.fillText('₪',102,33);
+    ROB.wad=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.08),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv),roughness:0.8}));
+    ROB.wad.visible=false;ROB.wad.castShadow=true;scene.add(ROB.wad);}
   ROB.beacon=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.16,0.34),new THREE.MeshBasicMaterial({color:0xffa41c}));ROB.beacon.visible=false;scene.add(ROB.beacon);
   // the notes flying from the till or a burst van (one cloud of green points)
   const N=120,G=new THREE.BufferGeometry(),P=new Float32Array(N*3),A=new Float32Array(N);
@@ -11013,7 +11019,7 @@ function robKey(){
   const T=robTarget();if(!T)return;
   if(T.shop){const U=T.shop,q=T.q;
     if((ROB.robbed.get(U)||0)>clock){flash('הקופה ריקה – חזור מאוחר יותר','#ffb86b');return;}
-    ROB.hold={U,q,t:0,dur:6,alarm:Math.random()<0.35};q.keep.held=true;
+    ROB.hold={U,q,t:0,dur:6.4,alarm:Math.random()<0.35,pr:0,tx:0,wt:0,wad:null,fly:null};q.keep.held=true;
     player.a=Math.atan2(q.x-player.x,q.z-player.z);
     for(const o of walkersNear(player.x,player.z,15))if(o.ped&&o!==q)flee(o,player.x,player.z,6);
     flash(ROB.hold.alarm?'שוד! המוכר לחץ על האזעקה!':'שוד! ידיים למעלה – אל תתרחק','#ff9a3e');
@@ -11024,6 +11030,53 @@ function robKey(){
     for(const o of walkersNear(q.x,q.z,12))if(o.ped)flee(o,player.x,player.z,5);crime(1,'כייסות',q.x,q.z);}
   robLootAdd(v,'כייסות');
 }
+// the hold-up's beats (seconds): hands up; turn to the till; bend and empty it (the wad in hand); turn back; hold it out
+const RHP={up:1.2,till:1.6,scoop:1.9,wad:3.1,back:4.3,give:4.9};
+function robHoldEnd(){ROB.hold=null;if(ROB.wad)ROB.wad.visible=false;}
+// the keeper, held up: where they look and which pose is under the arms (robKeeperPose bends them after)
+function robKeeper(q,K,dt){const H=ROB.hold;q.y=K.U.fl;
+  const toP=Math.atan2(player.x-q.x,player.z-q.z);
+  if(!H||H.q!==q||H.t<RHP.up||(H.tx&&H.t>H.tx+0.35)){q.a=turnTo(q.a,toP,dt*5);q.base='Guard';return;}
+  q.base=null;q.a=turnTo(q.a,H.t<RHP.back?K.face:toP,dt*6);}
+const _ra=new THREE.Vector3(),_rb=new THREE.Vector3(),_rc=new THREE.Vector3(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq0=new THREE.Quaternion();
+// turn a bone (in its parent's frame) so the line to its child points along (dx,dy,dz), by w
+function aimBone(b,c,dx,dy,dz,w){if(!b||!c||!b.parent||w<=0.001)return;
+  b.updateWorldMatrix(true,false);b.getWorldPosition(_ra);c.updateWorldMatrix(false,false);_rb.setFromMatrixPosition(c.matrixWorld);
+  _rb.sub(_ra);if(_rb.lengthSq()<1e-8)return;_rb.normalize();_rc.set(dx,dy,dz).normalize();
+  _rq.setFromUnitVectors(_rb,_rc);_rq0.identity().slerp(_rq,Math.min(1,w));
+  b.parent.getWorldQuaternion(_rq2);const inv=_rq2.clone().invert();       // (the turn, in the parent's frame)
+  _rq.copy(inv).multiply(_rq0).multiply(_rq2);b.quaternion.premultiply(_rq);b.updateWorldMatrix(false,true);}
+function robArm(m,sd,dx,dy,dz,w,bend){const u=jsBone(m,'upperarm_'+sd),l=jsBone(m,'lowerarm_'+sd),h=jsBone(m,'hand_'+sd);
+  aimBone(u,l,dx,dy-(bend||0),dz,w);aimBone(l,h,dx,dy,dz,w);}
+const _rw=new THREE.Vector3();
+function robWadAt(m){const h=jsBone(m,'hand_R'),l=jsBone(m,'lowerarm_R');if(!h)return false;
+  h.updateWorldMatrix(true,false);_rw.setFromMatrixPosition(h.matrixWorld);
+  if(l){_ra.setFromMatrixPosition(l.matrixWorld);_rb.copy(_rw).sub(_ra).normalize();_rw.addScaledVector(_rb,0.07);}
+  ROB.wad.position.copy(_rw);h.getWorldQuaternion(ROB.wad.quaternion);return true;}
+// after the keeper's clip: bend over the till (the spine forward, both hands down to it, scooping), then the right arm
+// out to the player with the wad
+function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,fx=Math.sin(q.a),fz=Math.cos(q.a);
+  const lean=sstep(RHP.till,RHP.scoop+0.3,t)*(1-sstep(RHP.back-0.2,RHP.back+0.3,t));
+  if(lean>0.001){const bob=0.06*Math.sin(t*3.5);jsTurn(jsBone(p,'spine01'),fz,0,-fx,(0.18+bob)*lean);jsTurn(jsBone(p,'spine02'),fz,0,-fx,0.3*lean);jsTurn(jsBone(p,'spine03'),fz,0,-fx,0.12*lean);jsTurn(jsBone(p,'head'),fz,0,-fx,0.25*lean);
+    const sc=Math.sin(t*7);
+    robArm(p,'L',fx*0.5-fz*0.12,-0.85+0.3*sc,fz*0.55+fx*0.12,lean*0.95,0.1);
+    robArm(p,'R',fx*0.5+fz*0.12,-0.85-0.3*sc,fz*0.55-fx*0.12,lean*0.95,0.1);}
+  const give=sstep(RHP.back,RHP.give,t)*(H.tx?1-sstep(H.tx+0.05,H.tx+0.5,t):1);
+  if(give>0.001){const ax=player.x-q.x,az=player.z-q.z,al=Math.hypot(ax,az)||1;    // (leaning over the counter to them)
+    jsTurn(jsBone(p,'spine02'),az/al,0,-ax/al,0.22*give);
+    const u=jsBone(p,'upperarm_R');if(u){u.getWorldPosition(_rc);
+    const tx=player.x-_rc.x,ty=(player.y||0)+1.15-_rc.y,tz=player.z-_rc.z;robArm(p,'R',tx,ty,tz,give,0.25);}}
+  if(H.wad==='k'){ROB.wad.visible=robWadAt(p);ROB.wadT=clock;}
+  else if(H.wad==='fly'&&!H.fly.set&&robWadAt(p)){const F=H.fly;F.set=true;F.x=ROB.wad.position.x;F.y=ROB.wad.position.y;F.z=ROB.wad.position.z;}
+}
+// the player: the right arm out to take the wad, then it goes to the pocket
+function robHeroPose(m,dt){const H=ROB.hold;if(!H||!ROB.wad)return;
+  if(H.wad==='fly'&&H.fly.set){const F=H.fly,s=F.s,ex=player.x,ey=(player.y||0)+1.05,ez=player.z;
+    ROB.wad.position.set(F.x+(ex-F.x)*s,F.y+(ey-F.y)*s+Math.sin(s*Math.PI)*0.6,F.z+(ez-F.z)*s);ROB.wad.rotation.set(s*9,s*5,0);ROB.wad.visible=true;ROB.wadT=clock;}
+  const q=H.q;
+  if(H.pr>0.001){const u=jsBone(m,'upperarm_R');if(u){u.getWorldPosition(_rc);
+    const tx=q.x-_rc.x,ty=(q.y||0)+1.1-_rc.y,tz=q.z-_rc.z;robArm(m,'R',tx,ty,tz,H.pr*0.95,0.2);}}
+  if(H.wad==='p'){ROB.wad.visible=robWadAt(m)&&H.t<H.tx+0.75;ROB.wadT=clock;}}
 function robBell(){if(!AC)return;for(let i=0;i<14;i++)setTimeout(()=>tone(i%2?1180:960,0.09,'square',0.035),i*110);}
 function robStep(dt){
   if(!ROB.init){if(!CHUNKS.length)return;robInit();}
@@ -11031,11 +11084,23 @@ function robStep(dt){
   const H=ROB.hold;
   if(H){const q=H.q,U=H.U;
     if(q.mode!=='keeper'||!q.keep||!U.g||player.car||player.down>0||Math.hypot(player.x-q.x,player.z-q.z)>3.6){
-      if(q.keep)q.keep.held=false;ROB.hold=null;flash('השוד בוטל','#ff6b5e');}
-    else{H.t+=dt;if(H.t>H.dur*0.45&&Math.random()<dt*14)robNotes(q.x,U.fl+1.1,q.z,1);
-      if(H.t>=H.dur){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
-        q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);ROB.hold=null;robNotes(q.x,U.fl+1.2,q.z,24);
-        robLootAdd(v,'שוד '+U.name);crime(3,'שוד חנות',q.x,q.z);}}}
+      if(q.keep)q.keep.held=false;robHoldEnd();flash('השוד בוטל','#ff6b5e');}
+    else{H.t+=dt;
+      if(H.t>RHP.scoop&&H.t<RHP.back&&Math.random()<dt*6)robNotes(q.x+Math.sin(q.a)*0.5,U.fl+1.05,q.z+Math.cos(q.a)*0.5,1);   // (notes at the till)
+      if(H.t>=RHP.wad&&!H.wad)H.wad='k';
+      if(H.t>=RHP.give&&!H.tx){                         // holding the wad out: the player comes and takes it (or, after a while, it's thrown)
+        const d=Math.hypot(player.x-q.x,player.z-q.z);H.t=RHP.give;
+        if(d<1.75){H.pr=Math.min(1,H.pr+dt*2.4);if(H.pr>=1){H.tx=H.t;H.wad='p';tone(1500,0.05,'triangle',0.04);}}
+        else{H.pr=Math.max(0,H.pr-dt*3);H.wt+=dt;if(H.wt>2.2){H.tx=H.t;H.wad='fly';H.fly={x:0,y:0,z:0,s:0,set:false};}}}
+      if(H.wad==='fly'){const F=H.fly;if(!F.set){F.set=true;F.x=q.x+Math.sin(q.a)*0.4;F.y=(q.y||0)+1.2;F.z=q.z+Math.cos(q.a)*0.4;}
+        F.s=Math.min(1,F.s+dt*1.8);H.pr=Math.min(1,H.pr+dt*3);
+        if(F.s>=1){H.wad='p';H.tx=H.t;tone(1500,0.05,'triangle',0.04);}}
+      if(clock-(ROB.wadT||0)>0.25)ROB.wad.visible=false;     // (the wad shows only while a model holds it, or it flies)
+      if(H.tx){if(H.wad!=='fly')H.pr=Math.max(0,H.pr-dt*(H.t-H.tx>0.25?1.8:0));
+        if(H.wad!=='fly'&&H.t>=H.tx+0.85){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
+          q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);robHoldEnd();
+          robLootAdd(v,'שוד '+U.name);crime(3,'שוד חנות',q.x,q.z);}
+        else if(H.wad==='fly')H.tx+=dt;}}}                // (the toss: the clock to the pocket starts when it lands)
   robVan(dt);
   // the bags
   const B=ROB.bags;
@@ -11306,7 +11371,7 @@ function busted(){
   if(player.car){const c=player.car;c.v=c.vx=c.vz=0;exitCar();c.mode='parked';}
   if(S){player.x=S.door.x;player.z=S.door.z;player.y=groundY(player.x,player.z);player.a=S.door.a;camYaw=S.door.a;}
   player.hp=100;player.down=0;player.act=null;player.push=null;
-  clearWanted();WANTED.trail.length=0;WANTED.fade=1.6;robLose(1,'השלל הוחרם');if(ROB.hold){if(ROB.hold.q.keep)ROB.hold.q.keep.held=false;ROB.hold=null;}
+  clearWanted();WANTED.trail.length=0;WANTED.fade=1.6;robLose(1,'השלל הוחרם');if(ROB.hold){if(ROB.hold.q.keep)ROB.hold.q.keep.held=false;robHoldEnd();}
   flash(fine>0?'נעצרת! קנס ₪'+fine.toLocaleString('en-US'):'נעצרת!','#ff6b5e');
 }
 // the player takes a police car: out of the chase, and the pool's no longer (a car of the player's now)

@@ -1164,6 +1164,13 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
   - The keeper holds the `Guard` pose for 6 s while the player stays within 3.6 m; walking away, getting into a car,
     or being knocked down calls it off.
   - People within 15 m flee. There's a 35% chance of the alarm bell (`crime(2)` at once).
+  - **The hand-over** (v57b), in beats (`RHP`): hands up (`Guard`) → the keeper turns to the counter, bends over it
+    and scoops the till with both hands → the wad of notes appears in the right hand → they turn back, lean over the
+    counter and hold it out. The player must come within 1.75 m; their right arm reaches out, takes it, and it goes
+    to the pocket. If the player stays back for 2.2 s, the keeper tosses it to them.
+  - The bending is done on the bones after the clip (`robKeeperPose`, `robHeroPose`): `aimBone` turns a bone so the
+    line to its child points a given way, and `robArm` aims the upper and lower arm. Only people with a full model
+    show it (the crowd's baked instances don't), so the timeline runs in `robStep` whatever is drawn.
   - The take is by shop kind (`ROB_PAY`), then `crime(3,'שוד חנות')`. The till stays empty for 5 minutes
     (`ROB.robbed`), and the hint says so.
 - **Cash van:** every 3 to 5 minutes an AI car 120–450 m away (an SUV when one is there) is painted near-black,
