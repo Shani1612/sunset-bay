@@ -343,7 +343,7 @@ def empty(name, loc=(0, 0, 0), rot_z=0.0):
 # metal threshold one step up from the sidewalk), its window over a stall riser, a transom at the door's head,
 # and a roller-shutter box with its guide rails. Behind each unit an empty room SHOP_DEPTH deep (the game
 # furnishes it and the player can walk in), between party walls, under the floors above.
-SHOP_DEPTH = 10.0
+SHOP_DEPTH = 13.0
 SHOP_FLOOR = 0.17       # the shop's floor: one small step up from the sidewalk (0.15)
 DOOR_TOP = 2.5          # the door opening's head (the transom bar over it)
 

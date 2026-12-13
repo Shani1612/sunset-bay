@@ -266,7 +266,7 @@ def price_strip(K, x0, x1, y, z, h, rnd, n=None):
 
 
 # ---------------------------------------------------------------- fixtures
-def shelf_wall(name, w=1.0, d=0.45, h=2.1, levels=(0.14, 0.52, 0.9, 1.28, 1.66), body='white', seed=1, goods='dry'):
+def shelf_wall(name, w=1.0, d=0.45, h=2.35, levels=(0.14, 0.51, 0.88, 1.25, 1.62, 1.99), body='white', seed=1, goods='dry'):
     """A wall shelving bay: back panel, uprights (half a post at each side: bays side by side share their posts),
     a plinth with its kick plate, shelves with price channels, a top cap."""
     rnd = random.Random(seed)
@@ -287,7 +287,7 @@ def shelf_wall(name, w=1.0, d=0.45, h=2.1, levels=(0.14, 0.52, 0.9, 1.28, 1.66),
     return K
 
 
-def gondola(name, w=1.0, d=0.9, h=1.45, levels=(0.14, 0.5, 0.86, 1.22), seed=2, goods=('dry', 'snack')):
+def gondola(name, w=1.0, d=0.9, h=2.0, levels=(0.14, 0.52, 0.9, 1.28, 1.66), seed=2, goods=('dry', 'snack')):
     """A double-sided aisle shelving section (the middle of the shop): a centre panel, shelves both sides."""
     rnd = random.Random(seed)
     K = Kit(name, 'free', w, d, h, goods=list(goods), row=True)
@@ -299,7 +299,7 @@ def gondola(name, w=1.0, d=0.9, h=1.45, levels=(0.14, 0.5, 0.86, 1.22), seed=2, 
         y0, y1 = (-hd + 0.01, -0.025) if side < 0 else (0.025, hd - 0.01)
         K.box((-hw, y0, 0), (hw, y1, levels[0] - 0.02), S['dark'], res=0.1, skip=('-z', '-x', '+x'))
         for i, z in enumerate(levels):
-            top = levels[i + 1] if i + 1 < len(levels) else h + 0.25
+            top = levels[i + 1] if i + 1 < len(levels) else h + 0.08
             a, b = (-hd + 0.03, -0.025) if side < 0 else (0.025, hd - 0.03)
             K.box((-hw + 0.0125, a, z - 0.022), (hw - 0.0125, b, z), S['white'], res=0.1)
             if side < 0:
@@ -316,7 +316,7 @@ def gondola(name, w=1.0, d=0.9, h=1.45, levels=(0.14, 0.5, 0.86, 1.22), seed=2, 
     return K
 
 
-def gondola_end(name, w=0.9, d=0.45, h=1.45, levels=(0.14, 0.5, 0.86), seed=3, goods='snack'):
+def gondola_end(name, w=0.9, d=0.45, h=1.9, levels=(0.14, 0.52, 0.9, 1.28), seed=3, goods='snack'):
     """An aisle's end cap: shelves facing out of the aisle's end (a wall bay, smaller, standing free)."""
     K = shelf_wall(name, w, d, h, levels, seed=seed, goods=goods)
     K.anchor = K.extras['anchor'] = 'end'
@@ -324,7 +324,7 @@ def gondola_end(name, w=0.9, d=0.45, h=1.45, levels=(0.14, 0.5, 0.86), seed=3, g
     return K
 
 
-def fridge(name, w=0.75, d=0.72, h=2.05, body='black', seed=4, goods='drinks'):
+def fridge(name, w=0.75, d=0.72, h=2.15, body='black', seed=4, goods='drinks'):
     """A glass-door drinks fridge: its cabinet, the lit inside (white liner, wire shelves, LED strips at the door's
     sides), the glass door in its frame with a handle, a lit header with a brand on it."""
     rnd = random.Random(seed)
@@ -1554,7 +1554,7 @@ def glass_case(name, w=1.2, d=0.55, h=0.95, anchor='wall', body='white', goods='
     return K
 
 
-def display_wall(name, w=1.2, d=0.3, h=2.2, board='white', goods='glasses'):
+def display_wall(name, w=1.2, d=0.3, h=2.3, board='white', goods='glasses'):
     """A wall display over a cupboard: a backboard, four glass shelves on chrome brackets, each lit from under the
     one above (LED strips), a lit header (glasses, phones, cameras, jewellery on the shelves: the game's)."""
     K = Kit(name, 'wall', w, d, h, goods=goods, row=True)
@@ -1581,7 +1581,7 @@ def display_wall(name, w=1.2, d=0.3, h=2.2, board='white', goods='glasses'):
     return K
 
 
-def peg_wall(name, w=1.2, h=2.1, goods='cardtech'):
+def peg_wall(name, w=1.2, h=2.3, goods='cardtech'):
     """A pegboard wall on a low cabinet: five rows of hooks (the cards hanging on them: the game's)."""
     K = Kit(name, 'wall', w, 0.32, h, goods=goods, row=True)
     hw = w / 2
@@ -1754,7 +1754,7 @@ def fixtures():
     F = []
     for i, (g, body) in enumerate((('dry', 'white'), ('snack', 'white'), ('drinks', 'white'), ('clean', 'white'), ('deli', 'white'))):
         F.append(shelf_wall('ShelfWall_' + g, goods=g, body=body, seed=10 + i))
-    F.append(shelf_wall('ShelfShallow', w=1.0, d=0.3, h=2.0, levels=(0.14, 0.5, 0.86, 1.22, 1.58), goods='small', seed=20))
+    F.append(shelf_wall('ShelfShallow', w=1.0, d=0.3, h=2.2, levels=(0.14, 0.55, 0.96, 1.37, 1.78), goods='small', seed=20))
     F.append(gondola('Gondola', goods=('dry', 'snack')))
     F.append(gondola_end('GondolaEnd'))
     F.append(fridge('Fridge', body='black', goods='drinks', seed=4))
@@ -1779,9 +1779,9 @@ def fixtures():
     F.append(trash_bin('TrashBin'))
     # the other shops' shelves
     F.append(shelf_wall('ShelfWall_pharm', goods='pharm', seed=21))
-    F.append(shelf_wall('ShelfWall_toys', levels=(0.14, 0.62, 1.1, 1.58), goods='toys', seed=22))
+    F.append(shelf_wall('ShelfWall_toys', levels=(0.14, 0.6, 1.06, 1.52, 1.94), goods='toys', seed=22))
     F.append(shelf_wall('ShelfWall_tools', body='midgrey', goods='tools', seed=23))
-    F.append(shelf_wall('ShelfWood_books', body='woodlight', levels=(0.12, 0.45, 0.78, 1.11, 1.44, 1.77), goods='books', seed=24))
+    F.append(shelf_wall('ShelfWood_books', body='woodlight', levels=(0.12, 0.47, 0.82, 1.17, 1.52, 1.87), goods='books', seed=24))
     F.append(shelf_wall('ShelfWood_wine', body='wooddark', goods='wine', seed=25))
     # food
     F.append(serve_counter('ServeCounter'))
