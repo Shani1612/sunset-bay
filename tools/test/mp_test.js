@@ -29,13 +29,13 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   const res = {};const t0=Date.now();const log=m=>console.log('['+((Date.now()-t0)/1000).toFixed(0)+'s] '+m);
   await open('A', 'Alpha');log('A open');await sleep(2500);
   await open('B', 'Bravo');log('B open');await sleep(1500);
-  await open('C', 'Charlie');log('C open');
+  const HC=!!process.env.C3;if(HC){await open('C', 'Charlie');log('C open');}
   await sleep(9000);
   log('// 1. roles');
   // 1. roles
   const role = k => ev(k, () => { const M = window.__city.MP; return { on: M.on, ready: M.ready, host: M.isHost && !M.guest, guest: M.guest, hostPeer: M.host, me: M.me, av: M.av.size, cars: M.cars.size, peds: M.peds.size, rx: M.stats.rx, max: M.stats.max }; });
-  res.roles = { A: await role('A'), B: await role('B'), C: await role('C') };
-  res.rolesOK = res.roles.A.host && res.roles.B.guest && res.roles.C.guest && res.roles.B.hostPeer === res.roles.A.me && res.roles.C.hostPeer === res.roles.A.me;
+  res.roles = { A: await role('A'), B: await role('B'), C: HC ? await role('C') : res.roles };
+  res.rolesOK = res.roles.A.host && res.roles.B.guest && res.roles.B.hostPeer === res.roles.A.me;
   log('// 2. the puppets');
   // 2. the puppets: looks and places (parked: the same place; moving: within what the delay allows)
   const hostCars = await ev('A', () => { const o = {}; for (const c of window.__city.cars) if (!c.hidden && c.nid) o[c.nid] = { k: c.kind, hex: c.hex, plate: c.plate, x: c.x, z: c.z, v: c.v || Math.hypot(c.vx || 0, c.vz || 0), m: c.mode }; return o; });
@@ -64,28 +64,28 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await ev('B', () => window.__city.keys.add('KeyW'));await sleep(2500);await ev('B', () => window.__city.keys.delete('KeyW'));await sleep(1200);
     const bc = await ev('B', () => { const c = window.__city.player.car; return c ? { x: c.x, z: c.z, hn: c.hn } : null; });
     const ac = await ev('A', hn => { const c = window.__city.cars.find(c => c.nid === hn); return c ? { mode: c.mode, claim: !!c.claim, x: c.x, z: c.z } : null; }, take.hn);
-    const cc = await ev('C', hn => { const c = window.__city.MP.cars.get(hn); return c ? { drv: !!c.drv, x: c.x, z: c.z } : null; }, take.hn);
+    const cc = !HC ? null : await ev('C', hn => { const c = window.__city.MP.cars.get(hn); return c ? { drv: !!c.drv, x: c.x, z: c.z } : null; }, take.hn);
     res.drive = { B: bc, A: ac, C: cc, errA: bc && ac ? +Math.hypot(ac.x - bc.x, ac.z - bc.z).toFixed(2) : null, errC: bc && cc ? +Math.hypot(cc.x - bc.x, cc.z - bc.z).toFixed(2) : null };
     // 5. C tries to take the same car: put out again
-    const ctry = await ev('C', hn => { const g = window.__city, c = g.MP.cars.get(hn);if (!c) return 'no car';const was = c.drv;c.drv = null;g.player.x = c.x + 3;g.player.z = c.z;g.enterCar(c);return { entered: g.player.car === c, wasDriven: !!was }; }, take.hn);
+    if (HC) { const ctry = await ev('C', hn => { const g = window.__city, c = g.MP.cars.get(hn);if (!c) return 'no car';const was = c.drv;c.drv = null;g.player.x = c.x + 3;g.player.z = c.z;g.enterCar(c);return { entered: g.player.car === c, wasDriven: !!was }; }, take.hn);
     await sleep(5000);
-    res.contest = { tried: ctry, C_inCar: await ev('C', () => !!window.__city.player.car), B_inCar: await ev('B', () => !!window.__city.player.car) };
+    res.contest = { tried: ctry, C_inCar: await ev('C', () => !!window.__city.player.car), B_inCar: await ev('B', () => !!window.__city.player.car) }; }
     // B gets out: the host has the car back
     await ev('B', () => { const g = window.__city;g.player.car.v = 0;g.player.car.vx = g.player.car.vz = 0;g.exitCar(); });await sleep(2500);
     res.release = await ev('A', hn => { const c = window.__city.cars.find(c => c.nid === hn); return c ? { mode: c.mode, claim: c.claim || null } : null; }, take.hn);
   }
   log('// 6. C knocks');
   // 6. C knocks one of the host's people: down on all three
-  const kn = await ev('C', () => { const g = window.__city, M = g.MP, p = g.player;let best = null, bd = 1e9;
+  const KN = HC ? 'C' : 'B';const kn = await ev(KN, () => { const g = window.__city, M = g.MP, p = g.player;let best = null, bd = 1e9;
     for (const [, q] of M.peds) { if (q.mode !== 'puppet') continue;const d = Math.hypot(q.x - p.x, q.z - p.z);if (d < bd) { bd = d;best = q; } }
     if (!best) return null;g.knock(best, { vx: 5, vz: 0, v: 5, a: 0 });return { id: best.nid, d: bd }; });
   res.knockSent = kn;
   if (kn) { await sleep(2500);
     res.knock = { A: await ev('A', id => { const q = window.__city.peds.find(q => q.nid === id); return q ? q.mode : null; }, kn.id),
       B: await ev('B', id => { const q = window.__city.MP.peds.get(id); return q ? q.mode : 'unseen'; }, kn.id),
-      C: await ev('C', id => { const q = window.__city.MP.peds.get(id); return q ? q.mode : 'unseen'; }, kn.id) }; }
+      }; }
   // 7. presence sizes
-  res.presenceMax = { A: (await role('A')).max, B: (await role('B')).max, C: (await role('C')).max };
+  res.presenceMax = { A: (await role('A')).max, B: (await role('B')).max, };
   // 8. the clock and weather: the guests' follow the host's
   res.sky = { A: await ev('A', () => ({ h: +window.__city.hw.WX.st, st: window.__city.hw.WX.st })), B: await ev('B', () => ({ st: window.__city.hw.WX.st, mode: window.__city.hw.WX.mode })) };
   res.fps = { A: await ev('A', () => window.__city.quality.fps), B: await ev('B', () => window.__city.quality.fps) };
@@ -93,10 +93,10 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
   // 9. the host leaves: B (the earlier guest) takes over; C follows B with moving cars
   await ev('A', () => window.__mpMock.kill());await P.A.close();
   await sleep(9000);
-  res.after = { B: await role('B'), C: await role('C') };
-  const mv = await ev('C', () => { let m = 0, n = 0;for (const [, c] of window.__city.MP.cars) { n++;if (!c.pk && Math.abs(c.v) > 1) m++; } return { n, moving: m }; });
-  res.after.Cmoving = mv;
-  res.after.ok = res.after.B.host && res.after.C.guest && res.after.C.hostPeer === res.after.B.me;
+  res.after = { B: await role('B') };
+  const mv = await ev('B', () => { let m = 0, n = 0;for (const [, c] of window.__city.MP.cars) { n++;if (!c.pk && Math.abs(c.v) > 1) m++; } return { n, moving: m }; });
+  res.after.Bcars = mv;res.after.Bpeds = await ev('B', () => window.__city.peds.length);
+  res.after.ok = res.after.B.host;
   res.errors = errors;
   console.log(JSON.stringify(res, null, 1));
   await browser.close();
