@@ -1146,6 +1146,14 @@ The airport got what a real one has around its runway and apron (all original de
     beach. The last 8 s are a finale.
   - It is one additive `Points` cloud (3,200 points, 1,600 on phones), so the bloom makes it glow.
   - Each boom is heard after its light, by the distance.
+- **The phone's screen** (after a player's screenshot):
+  - **Buttons by mode** (`touchButtons`): on foot, jump, run and punch; in a car, the horn and the indicators, in a
+    row along the bottom below the car; flying, the throttle.
+  - **The big button's label** says what it does now: צא, רכב, אופנוע, מטוס or רכבת.
+  - **Speedometer:** it now sits above the joystick.
+  - **Quality** climbs back once a phone holds its frame rate. Before, it stuck at the lowest level. The work limit
+    for a raise is now 75% of the frame, up from 45%.
+  - **Sharpness:** the pixel ratio never goes below 1, and the shadow map is up to 1536.
 
 ## v50: fixes after v49
 

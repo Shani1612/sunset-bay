@@ -67,6 +67,10 @@ body.flying:not(.touch) #hint{bottom:132px}
 .tb[hidden]{display:none}
 .tb{position:absolute;width:64px;height:64px;border-radius:50%;background:#00000033;border:2px solid #ffffff80;color:#fff;font:900 15px var(--font);pointer-events:auto;display:flex;align-items:center;justify-content:center}
 .tb.on{background:#ffffff66}
+.tb.big{width:72px;height:72px;font-size:17px}
+.tb.row{width:56px;height:56px}
+.tb.dim{opacity:.45}
+@media (max-height:430px){.tb{width:56px;height:56px;font-size:14px;transform:translateY(16%)}.tb.big{width:64px;height:64px}.tb.row{transform:none;width:50px;height:50px}}
 body.touch #help{display:none}
 body.touch #mapwrap{top:auto;bottom:12px;right:12px;width:150px;height:120px}
 body.touch #money{font-size:32px}
@@ -78,8 +82,11 @@ body.touch #wxBtn{top:46px;left:110px;width:30px;height:30px;font-size:15px}
 body.touch #job{max-width:60vw}
 body.touch #job .t{font-size:22px}
 body.touch #job .d{font-size:14px}
-body.touch #speed{left:auto;right:12px;bottom:140px;text-align:right}
-body.touch #speed .bar{width:140px}
+body.touch #speed{left:24px;right:auto;bottom:178px;text-align:left}
+body.touch #speed .n{font-size:15px}
+body.touch #speed .v{font-size:40px}
+body.touch #speed .bar{width:130px}
+body.touch #ind{left:170px;bottom:186px;font-size:24px;letter-spacing:10px}
 body.touch #hp{left:50%;transform:translateX(-50%);bottom:auto;top:34px;width:170px}
 body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px}
 </style>
@@ -112,16 +119,16 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
 <div id="fade" hidden></div>
 <div id="touch" hidden>
   <div id="joy"><div id="knob"></div></div>
-  <div class="tb" id="tF" style="right:30px;bottom:300px">רכב</div>
-  <div class="tb" id="tJ" style="right:110px;bottom:260px">⤒</div>
-  <div class="tb" id="tR" style="right:30px;bottom:220px">ריצה</div>
-  <div class="tb" id="tH" style="right:110px;bottom:180px">📢</div>
-  <div class="tb" id="tP" style="right:190px;bottom:240px">👊</div>
-  <div class="tb" id="tIL" style="right:350px;bottom:160px">◀</div>
-  <div class="tb" id="tHz" style="right:270px;bottom:160px">⚠</div>
-  <div class="tb" id="tIR" style="right:190px;bottom:160px">▶</div>
-  <div class="tb" id="tTu" style="right:30px;bottom:140px" hidden>+</div>
-  <div class="tb" id="tTd" style="right:110px;bottom:100px" hidden>−</div>
+  <div class="tb big" id="tF" style="right:20px;bottom:150px">F</div>
+  <div class="tb" id="tR" style="right:100px;bottom:150px">ריצה</div>
+  <div class="tb" id="tH" style="right:100px;bottom:150px" hidden>📢</div>
+  <div class="tb" id="tJ" style="right:20px;bottom:232px">⤒</div>
+  <div class="tb" id="tP" style="right:100px;bottom:232px">👊</div>
+  <div class="tb row" id="tIL" style="right:320px;bottom:14px" hidden>◀</div>
+  <div class="tb row" id="tHz" style="right:252px;bottom:14px" hidden>⚠</div>
+  <div class="tb row" id="tIR" style="right:184px;bottom:14px" hidden>▶</div>
+  <div class="tb" id="tTu" style="right:20px;bottom:232px" hidden>+</div>
+  <div class="tb" id="tTd" style="right:100px;bottom:232px" hidden>−</div>
 </div>
 <div id="start">
   <h1>סאנסט ביי<span>עיר לבנה על חוף הים</span></h1>
@@ -10630,6 +10637,14 @@ function drawMap(){
   m.save();m.translate(W/2,H/2);m.rotate(camYaw-ha);m.fillStyle='#fff';m.strokeStyle='#000';m.lineWidth=3;
   m.beginPath();m.moveTo(0,-17);m.lineTo(12,13);m.lineTo(0,6);m.lineTo(-12,13);m.closePath();m.stroke();m.fill();m.restore();
 }
+// (v56) the touch buttons for what the player is doing: on foot jump, run, punch; in a car the horn and the
+// indicators (in a row at the bottom, below the player); flying the throttle. The big one says what it does now
+function touchButtons(){
+  const car=!!player.car&&!FLY,foot=!player.car&&!FLY&&!JSR&&!RIDE,set=(id,on)=>{const b=$(id);if(b.hidden===on)b.hidden=!on;};
+  set('tJ',foot);set('tR',foot);set('tP',foot);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);set('tTu',!!FLY);set('tTd',!!FLY);
+  let l='F';if(FLY||JSR||RIDE||player.car)l='צא';else if(planeNear())l='מטוס';else if(jsNear())l='אופנוע';else if(trainBoardable())l='רכבת';else if(nearestCar())l='רכב';
+  const f=$('tF');if(f.textContent!==l){f.textContent=l;f.classList.toggle('dim',l==='F');}
+}
 let hudT=0;
 function updateHUD(dt){
   hudT-=dt;if(hudT>0)return;hudT=0.1;
@@ -10646,7 +10661,7 @@ function updateHUD(dt){
     sp.querySelector('.v').firstChild.nodeValue=Math.round(FLY.V.length()*3.6);sp.querySelector('.bar i').style.width=Math.round(FLY.thr*100)+'%';}
   if(JSR){const v=Math.round(Math.hypot(JSR.vx,JSR.vz)*3.6);sp.querySelector('.n').textContent='אופנוע ים';
     sp.querySelector('.v').firstChild.nodeValue=v;sp.querySelector('.bar i').style.width=Math.min(100,v/0.95)+'%';}
-  {const t=$('touch');if(t&&!t.hidden){$('tTu').hidden=$('tTd').hidden=!FLY;}}
+  {const t=$('touch');if(t&&!t.hidden)touchButtons();}
   const mins=Math.floor((SKY.h<0?gameHour():SKY.h)*60),txt=String(Math.floor(mins/60)%24).padStart(2,'0')+':'+String(mins%60).padStart(2,'0');   // a game minute every 2 s
   if($('clock').textContent!==txt)$('clock').textContent=txt;
   let h='';
@@ -10749,9 +10764,9 @@ function setQuality(i){
   i=clamp(i,0,QL.length-1);if(i===QI)return;QI=i;QUAL=QL[i];
   // (v56: a phone: its shadows drawn every other frame at least, the buildings' full detail and the trees nearer)
   if(MOBILE)QUAL={...QL[i],se:Math.max(2,QL[i].se),hi:Math.round(QL[i].hi*0.72),tree:Math.round(QL[i].tree*0.8)};
-  const pr=Math.min(window.devicePixelRatio||1,QUAL.pr,MOBILE?1.25:2);
+  const pr=MOBILE?Math.min(window.devicePixelRatio||1,Math.max(1,QUAL.pr),1.25):Math.min(window.devicePixelRatio||1,QUAL.pr,2);   // (v56: a phone never below 1: blurred)
   if(Math.abs(renderer.getPixelRatio()-pr)>0.01){renderer.setPixelRatio(pr);resize();}
-  const sh=MOBILE?Math.min(1024,QUAL.sh):QUAL.sh;
+  const sh=MOBILE?Math.min(1536,QUAL.sh):QUAL.sh;
   if(sun.shadow.mapSize.x!==sh){sun.shadow.mapSize.set(sh,sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
   PSH.on=!MOBILE&&i<=2;
@@ -10775,7 +10790,7 @@ function frameRate(now,dtMs,workMs){
     // level above 36. A phone keeps to its screen's rate)
     const last=QI+1===QL.length-1;
     const slow=MOBILE?avg>target*1.15:avg>(last?1000/28:1000/40);
-    const fast=MOBILE?avg<=target*1.06&&wk<target*0.45:avg<(QI===QL.length-1?1000/36:1000/55);
+    const fast=MOBILE?avg<=target*1.06&&wk<target*0.75:avg<(QI===QL.length-1?1000/36:1000/55);
     if(slow){FT.good=0;if(++FT.bad>=(MOBILE?2:3)&&now>FT.cool&&QI<QL.length-1){if(now-FT.raised<12000){const n=FT.banN[QI]=(FT.banN[QI]||0)+1;FT.ban[QI]=now+180000*n;}setQuality(QI+1);FT.cool=now+1500;FT.bad=0;}}
     else{FT.bad=0;if(fast){if(++FT.good>=8&&now>FT.cool&&now>(FT.ban[QI-1]||0)&&QI>0){setQuality(QI-1);FT.cool=now+2500;FT.raised=now;FT.good=0;}}else FT.good=0;}
   }
