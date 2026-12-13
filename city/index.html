@@ -8162,19 +8162,19 @@ function buildProps(){
   for(const [ax,c,s,a,b,outer] of runs){
     for(let t=a+(outer?14:22);t<b-14;t+=25){
       if(outer&&nearCrossing(ax,t))continue;
-      const [x,z]=at(ax,c,s,t,8.35);lamps.push([x,0.15,z,yawTo(ax,s)]);addPost(x,z,0.2);
+      const [x,z]=at(ax,c,s,t,CURB+0.6);lamps.push([x,0.15,z,yawTo(ax,s)]);addPost(x,z,0.2);
     }
-    const ht=lerp(a,b,rr(0.3,0.7)),[hx,hz]=at(ax,c,s,ht+3,8.3);hyd.push([hx,0.15,hz,yawTo(ax,s)]);HYDS.push([ax,c,s,ht+3]);addPost(hx,hz,0.2);
-    for(let k=0;k<4;k++){const t=lerp(a,b,rr(0.12,0.88))+5.5,[x,z]=at(ax,c,s,t,8.45);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;bins.push([x,0.15,z,yawTo(ax,s)+Math.PI]);addPost(x,z,0.33);}
-    if(!outer)for(const e of [a+14.2,a+15.6,b-14.2,b-15.6]){const [x,z]=at(ax,c,s,e,7.95);bol.push([x,0.15,z,0]);addPost(x,z,0.1);}
+    const ht=lerp(a,b,rr(0.3,0.7)),[hx,hz]=at(ax,c,s,ht+3,CURB+0.55);hyd.push([hx,0.15,hz,yawTo(ax,s)]);HYDS.push([ax,c,s,ht+3]);addPost(hx,hz,0.2);
+    for(let k=0;k<4;k++){const t=clamp(lerp(a,b,rr(0.12,0.88))+5.5,a+CURB+1.5,b-CURB-1.5),[x,z]=at(ax,c,s,t,CURB+0.7);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;bins.push([x,0.15,z,yawTo(ax,s)+Math.PI]);addPost(x,z,0.33);}
+    if(!outer)for(const e of [a+ROAD+6.7,a+ROAD+8.1,b-ROAD-6.7,b-ROAD-8.1]){const [x,z]=at(ax,c,s,e,CURB+0.2);bol.push([x,0.15,z,0]);addPost(x,z,0.1);}
     // a guard rail along the curb past the bollards, keeping people to the crossing (on about half the corners)
-    if(!outer)for(const e of [a+17.6,b-17.6])if(R()<0.55){const [x,z]=at(ax,c,s,e,8.05);
+    if(!outer)for(const e of [a+ROAD+10.1,b-ROAD-10.1])if(R()<0.55){const [x,z]=at(ax,c,s,e,CURB+0.3);
       if(!postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<1.6)){SPOTS.Railing.push([x,0.15,z,yawTo(ax,s)]);
-        for(const d of [-0.9,0,0.9]){const [px,pz]=at(ax,c,s,e+d,8.05);addPost(px,pz,0.12);}}}
+        for(const d of [-0.9,0,0.9]){const [px,pz]=at(ax,c,s,e+d,CURB+0.3);addPost(px,pz,0.12);}}}
     // street trees between the lamps: mostly date palms, some broad trees
     for(let t=a+(outer?26.5:34.5);t<b-16;t+=25){
       if(outer&&nearCrossing(ax,t))continue;
-      const [x,z]=at(ax,c,s,t,8.8);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<1.8))continue;
+      const [x,z]=at(ax,c,s,t,CURB+1.05);if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<1.8))continue;
       (R()<0.62?palms:trees).push([x,0.15,z,rr(0,6.28),Math.floor(R()*(R()<0.62?3:2))]);addPost(x,z,0.3);
     }
   }
@@ -8226,13 +8226,13 @@ function buildProps(){
     if(!n.signal)continue;
     for(const k of n.dirs){ // traffic arrives from the neighbour in direction k, travelling the opposite way
       const d=DIRS[opposite(k)],rx=-d.dz,rz=d.dx;
-      const x=n.x-d.dx*13.6+rx*8.3,z=n.z-d.dz*13.6+rz*8.3;
+      const x=n.x-d.dx*(ROAD+6.1)+rx*(CURB+0.55),z=n.z-d.dz*(ROAD+6.1)+rz*(CURB+0.55);
       sig.push([x,0.15,z,Math.atan2(-d.dx,-d.dz)]);SIGNALS.push({n,ax:d.ax});addPost(x,z,0.15);
     }
   }
   // (v54) the road into the city lit as a street: lamps both sides, off the junctions' mouths and the bridge
   for(let x=Xs[NX]+ROAD+12,k=0;x<RX1+260;x+=28,k++){if(Math.abs(x-RX0)<22||Math.abs(x-RX1)<22||(x>XA-3&&x<XD+3))continue;
-    for(const s of [-1,1]){const z=CZ+s*9.4;if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;lamps.push([x,0.15,z,s>0?Math.PI:0]);addPost(x,z,0.2);}}
+    for(const s of [-1,1]){const z=CZ+s*(1.9+(x<MAXX+ETAPER[1]?lerp(ROAD,7.5,sstep(MAXX+ETAPER[0],MAXX+ETAPER[1],x)):7.5));if(postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<2))continue;lamps.push([x,0.15,z,s>0?Math.PI:0]);addPost(x,z,0.2);}}
   thingSet('Lamp',lamps);
   // (v40) the street lamps at night: each head's glow, its pool of light on the road under it and on the pavement
   {const H=[],P=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);H.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
@@ -8290,27 +8290,27 @@ function streetThings(runs,at,yawTo){
     const yaw=yawTo(ax,s),bk=blockOf(ax,c,s,a),plaza=!!(bk&&bk.towers),al=ax==='x'?{x:1,z:0}:{x:0,z:1};
     // a café: two or three tables in a row by the shop fronts (beyond the people's path), a chair either side
     if(!plaza&&R()<0.34){const t0=lerp(a,b,rr(0.25,0.6)),n=2+Math.floor(R()*2);
-      for(let k=0;k<n;k++){const t=t0+k*2.4,[x,z]=at(ax,c,s,t,11.75);if(!free(x,z,1.3))continue;
+      for(let k=0;k<n;k++){const t=t0+k*2.4,[x,z]=at(ax,c,s,t,FAC-0.75);if(!free(x,z,1.3))continue;
         put('CafeTable',x,z,rr(0,6.28),0.33);
-        for(const d of [-0.7,0.7]){const [cx,cz]=at(ax,c,s,t+d,11.75);put('CafeChair',cx,cz,Math.atan2(-Math.sign(d)*al.x,-Math.sign(d)*al.z)+rr(-0.3,0.3),0.24);}}}
+        for(const d of [-0.7,0.7]){const [cx,cz]=at(ax,c,s,t+d,FAC-0.75);put('CafeChair',cx,cz,Math.atan2(-Math.sign(d)*al.x,-Math.sign(d)*al.z)+rr(-0.3,0.3),0.24);}}}
     // a mailbox and a bottle recycling cage on the line of the lamps, their faces to the sidewalk
-    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),8.5);if(free(x,z,1.5))put('MailBox',x,z,yaw+Math.PI,0.25);}
-    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),8.55);if(free(x,z,1.7))put('Recycle',x,z,yaw+Math.PI,0.5);}
+    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),CURB+0.75);if(free(x,z,1.5))put('MailBox',x,z,yaw+Math.PI,0.25);}
+    if(R()<0.35){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.2,0.8)),CURB+0.8);if(free(x,z,1.7))put('Recycle',x,z,yaw+Math.PI,0.5);}
     // planters, two along the curb
-    if(R()<0.28){const t=lerp(a,b,rr(0.25,0.7));for(const d of [0,3.2]){const [x,z]=at(ax,c,s,t+d,8.95);if(free(x,z,1.7))put('Planter',x,z,yaw,0.55);}}
+    if(R()<0.28){const t=lerp(a,b,rr(0.25,0.7));for(const d of [0,3.2]){const [x,z]=at(ax,c,s,t+d,CURB+1.2);if(free(x,z,1.7))put('Planter',x,z,yaw,0.55);}}
     // a dumpster in the parking lane (the side streets)
-    if(ax==='z'&&R()<0.3){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.3,0.7)),6.6);if(free(x,z,2.2)){put('Dumpster',x,z,yaw,0.95,0);ZONES.push({x,z,r:4});}}
+    if(ax==='z'&&R()<0.3){const [x,z]=at(ax,c,s,lerp(a,b,rr(0.3,0.7)),PARK+0.05);if(free(x,z,2.2)){put('Dumpster',x,z,yaw,0.95,0);ZONES.push({x,z,r:4});}}
   }
   // road works on a few streets: barriers in the parking lane, cones along the outer lane
   for(const [ax,c,s,a,b] of inner.filter(()=>R()<0.1).slice(0,8)){
     const yaw=yawTo(ax,s),t0=lerp(a,b,rr(0.3,0.55));
     // (end to end along the curb, each clear of everything placed before it)
-    for(let k=0;k<3;k++){const [x,z]=at(ax,c,s,t0+k*1.45,6.7);if(free(x,z,0.75))put('Barrier',x,z,yaw,0.6,0);}
-    for(let k=0;k<7;k++){const [x,z]=at(ax,c,s,t0-3.4+k*1.55,5.85);if(free(x,z,0.5))put('Cone',x,z,rr(0,6.28),0.19,0);}
-    const [zx,zz]=at(ax,c,s,t0+1.45,6.4);ZONES.push({x:zx,z:zz,r:7.5});
+    for(let k=0;k<3;k++){const [x,z]=at(ax,c,s,t0+k*1.45,PARK+0.15);if(free(x,z,0.75))put('Barrier',x,z,yaw,0.6,0);}
+    for(let k=0;k<7;k++){const [x,z]=at(ax,c,s,t0-3.4+k*1.55,LANES[1]+1.6);if(free(x,z,0.5))put('Cone',x,z,rr(0,6.28),0.19,0);}
+    const [zx,zz]=at(ax,c,s,t0+1.45,PARK-0.15);ZONES.push({x:zx,z:zz,r:7.5});
   }
   // a street name sign at one corner of each crossing
-  for(const n of NODES){const x=n.x+(R()<0.5?9.3:-9.3),z=n.z+(R()<0.5?9.3:-9.3);
+  for(const n of NODES){const x=n.x+(R()<0.5?CURB+1.55:-CURB-1.55),z=n.z+(R()<0.5?CURB+1.55:-CURB-1.55);
     if(WALKS.some(w=>onRect(w,x,z))&&free(x,z,1.4))put('SignPost',x,z,0,0.15);}
 }
 // ---- street names on the signs at the crossings: each blade names the street it points along (both faces), from
