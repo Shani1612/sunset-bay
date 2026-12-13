@@ -102,6 +102,8 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
 #mpChat{position:absolute;right:12px;bottom:160px;width:min(360px,70vw);font:600 15px var(--font);padding:8px 10px;border-radius:10px;border:2px solid #ffffffa0;background:#000a;color:#fff;direction:rtl;pointer-events:auto}
 #mpName{font:700 16px var(--font);padding:8px 14px;border-radius:20px;border:2px solid #ffffff90;background:#0004;color:#fff;text-align:center;width:min(260px,70vw)}
 #mpName::placeholder{color:#ffffffb0}
+#mpRoom{font:700 16px var(--font);padding:8px 14px;border-radius:20px;border:2px solid #ffffff90;background:#0004;color:#fff;text-align:center;width:min(260px,70vw);margin-top:8px}
+#mpRoom::placeholder{color:#ffffffb0}
 body.touch #mpBar{top:auto;bottom:8px;right:auto;left:50%;transform:translateX(-50%)}
 body.touch #mpLog{bottom:300px}
 </style>
@@ -155,6 +157,7 @@ body.touch #mpLog{bottom:300px}
   <div id="bar"><i></i></div>
   <div id="status">טוען את העיר…</div>
   <input id="mpName" maxlength="20" autocomplete="off" placeholder="השם שלך מעל הראש (לא חובה)">
+  <input id="mpRoom" maxlength="24" autocomplete="off" placeholder="קוד חדר (למשל: 1234)">
   <button id="play" disabled>שחק</button>
   <div id="err" hidden></div>
   <div id="gpuw" hidden><b>הדפדפן מצייר את המשחק בלי כרטיס המסך, ולכן הוא יהיה איטי מאוד (בערך פריים בשנייה).</b><br>
@@ -12182,14 +12185,38 @@ function mpMockRoom(){
       mine=next;if(!pend){pend=true;setTimeout(send,33);}return Promise.resolve();},
     peers(){return snap.length?snap:[me()];},onPeers(fn){hs.push(fn);setTimeout(rebuild,0);return ()=>{};},connected(){return !dead;},onConnection(fn){setTimeout(()=>fn(true),0);return ()=>{};}};
 }
+async function mpTrysteroRoom(roomId){
+  const {joinRoom}=await import('https://esm.run/trystero/torrent');
+  const room=joinRoom({appId:'sunset-bay-city-mp'},roomId),action=room.makeAction('pr'),self=await room.getSelf();
+  let mine={},connected=true;const peers=new Map(),peerHandlers=[],connectionHandlers=[],errorHandlers=[];
+  const notifyPeers=()=>{const event={peers:[...peers.values()],joined:[],left:[],updated:[]};for(const fn of peerHandlers)fn(event);};
+  const notifyConnection=connected=>{for(const fn of connectionHandlers)fn(connected);};
+  const setPeer=(peerId,userId,presence)=>{if(!peerId)return;peers.set(peerId,{peer:peerId,by:userId,isMe:false,sameTab:userId===self.userId,kind:'viewer',guest:false,presence,updatedAt:Date.now()});notifyPeers();};
+  action.onMessage((presence,{peerId,userId})=>{if(!presence||typeof presence!=='object')return;setPeer(peerId,userId,presence);});
+  room.onPeerJoin(({peerId,userId})=>{setPeer(peerId,userId,peers.get(peerId)?.presence||{});action.send(mine).catch(e=>console.warn('room',e&&e.code||e));},{replay:true});
+  room.onPeerLeave(({peerId})=>{peers.delete(peerId);notifyPeers();});
+  room.onError(error=>{connected=false;notifyConnection(false);for(const fn of errorHandlers)fn(error);});
+  return {
+    async presence(patch){const next=Object.assign({},mine);for(const k in patch){if(patch[k]===null)delete next[k];else next[k]=patch[k];}
+      if(JSON.stringify(next).length>4096)throw {code:'invalid_argument',message:'presence over 4 KiB'};
+      mine=next;await action.send(mine);},
+    peers(){return [...peers.values()];},
+    onPeers(fn,onError){peerHandlers.push(fn);if(onError)errorHandlers.push(onError);setTimeout(()=>fn({peers:[...peers.values()],joined:[],left:[],updated:[]}),0);
+      return ()=>{let i=peerHandlers.indexOf(fn);if(i>=0)peerHandlers.splice(i,1);if(onError){i=errorHandlers.indexOf(onError);if(i>=0)errorHandlers.splice(i,1);}};},
+    connected(){return connected;},
+    onConnection(fn){connectionHandlers.push(fn);setTimeout(()=>fn(connected),0);return ()=>{const i=connectionHandlers.indexOf(fn);if(i>=0)connectionHandlers.splice(i,1);};}
+  };
+}
 async function mpStart(){
   if(MP.on||MP.starting)return;MP.starting=true;
   try{MP.name=(localStorage.getItem('sb-name')||'').slice(0,20);}catch(e){}
+  let roomId='public';try{roomId=localStorage.getItem('sb-room')||'public';}catch(e){}
   let room=null;
   if(LOOKQ.get('mp')==='mock'&&typeof BroadcastChannel!=='undefined')room=mpMockRoom();
   else if(window.claude&&typeof window.claude.use==='function'){
     try{room=await window.claude.use('room');}catch(e){room=null;}
     try{MP.user=await window.claude.use('user');}catch(e){MP.user=null;}}
+  if(!room&&LOOKQ.get('mp')!=='mock')try{room=await mpTrysteroRoom(roomId);}catch(e){console.warn('Trystero room',e);MP.starting=false;MP.status='';return;}
   if(!room){MP.starting=false;MP.status='';return;}
   MP.room=room;MP.on=true;MP.t0=mpNow();
   room.onPeers(()=>{MP.dirty=true;},e=>{console.warn('room',e&&e.code);mpStop();});
@@ -12491,6 +12518,9 @@ function mpAvatars(dt,now){
 {const n=$('mpName');try{n.value=localStorage.getItem('sb-name')||'';}catch(e){}
   n.addEventListener('input',()=>{const v=n.value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,20);MP.name=v.trim();try{localStorage.setItem('sb-name',MP.name);}catch(e){}});
   n.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'&&!$('play').disabled)startGame();});
+  const r=$('mpRoom');try{r.value=localStorage.getItem('sb-room')||'public';}catch(e){}
+  r.addEventListener('input',()=>{try{localStorage.setItem('sb-room',r.value.slice(0,24));}catch(e){}});
+  r.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'&&!$('play').disabled)startGame();});
   const f=$('mpChat');
   f.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'){mpSay(f.value);f.value='';f.hidden=true;f.blur();}else if(e.code==='Escape'){f.value='';f.hidden=true;f.blur();}});
   f.addEventListener('keyup',e=>e.stopPropagation());f.addEventListener('blur',()=>{f.hidden=true;});
