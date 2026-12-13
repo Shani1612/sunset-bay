@@ -901,6 +901,180 @@ def water_stack(name, w=0.8, d=0.6, seed=9):
     return K
 
 
+def bar(K, a, b, r, surf):
+    """A thin square bar from a to b (axis-aligned or not): four sides, no ends."""
+    a, b = Vector(a), Vector(b)
+    ax = (b - a)
+    L = ax.length
+    if L < 1e-6:
+        return
+    ax /= L
+    u = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized() * r
+    v = ax.cross(u).normalized() * r
+    for (p, q) in ((u, v), (v, -u), (-u, -v), (-v, u)):
+        K.quad(a + p - q, a + p + q, b + p - q, surf)
+
+
+def cart(K, y0, z0=0.0, last=False):
+    """A shopping cart (its basket of chrome wire, the handle's red grip, the lower tray, four casters), its back at
+    y0 and its nose towards -y; the ones nested into the next show only what sticks out (last: the whole of it)."""
+    ch, pl = S['chrome'], S['red']
+    L, W0, W1 = 0.82, 0.5, 0.42          # (the basket: long, wide at the back, narrower at the nose)
+    zb, zt = 0.42, 0.88
+    yb, yn = y0, y0 - L
+    def at(y, side, z):
+        w = (W1 + (W0 - W1) * (y - yn) / L) / 2
+        return (side * w, y, z)
+    # the basket's frame: the rims (top, bottom), its corners, the wires along the sides and across the nose and back
+    for z in (zb, zt, (zb + zt) / 2):
+        for sd in (-1, 1):
+            bar(K, at(yb, sd, z), at(yn, sd, z - (0.04 if z == zb else 0)), 0.004, ch)
+        bar(K, at(yn, -1, z - (0.04 if z == zb else 0)), at(yn, 1, z - (0.04 if z == zb else 0)), 0.004, ch)
+        bar(K, at(yb, -1, z), at(yb, 1, z), 0.004, ch)
+    n = 9
+    for i in range(n + 1):
+        y = yb - L * i / n
+        for sd in (-1, 1):
+            bar(K, at(y, sd, zb - 0.04 * i / n), at(y, sd, zt), 0.0025, ch)
+    for i in range(1, 6):
+        x = -W1 / 2 + W1 * i / 6
+        bar(K, (x, yn, zb - 0.04), (x, yn, zt), 0.0025, ch)
+        xb = -W0 / 2 + W0 * i / 6
+        bar(K, (xb, yb, zb), (xb, yb, zt), 0.0025, ch)
+        bar(K, (xb * 0.9, yb, zb), (x * 0.9, yn, zb - 0.04), 0.0025, ch)        # (the floor's wires)
+    # the handle (the red grip across, its brackets) and the child seat's flap at the back
+    bar(K, (-W0 / 2, yb, zt), (-W0 / 2 + 0.02, yb + 0.12, zt + 0.12), 0.007, ch)
+    bar(K, (W0 / 2, yb, zt), (W0 / 2 - 0.02, yb + 0.12, zt + 0.12), 0.007, ch)
+    K.cyl((0, yb + 0.12, zt + 0.12), 0.016, -W0 / 2 + 0.01, W0 / 2 - 0.01, pl, segs=10, axis='x')
+    if not last:
+        return
+    # the chassis: two rails from the casters up to the basket, the lower tray, the casters
+    for sd in (-1, 1):
+        bar(K, (sd * 0.2, yb + 0.02, 0.1), (sd * 0.17, yn + 0.06, 0.1), 0.008, ch)
+        bar(K, (sd * 0.2, yb + 0.02, 0.1), (sd * W0 / 2, yb, zb), 0.008, ch)
+    for i in range(7):
+        y = yb - 0.05 - 0.1 * i
+        bar(K, (-0.17, y, 0.13), (0.17, y, 0.13), 0.003, ch)
+    for x, y in ((-0.2, yb + 0.02), (0.2, yb + 0.02), (-0.17, yn + 0.06), (0.17, yn + 0.06)):
+        K.box((x - 0.012, y - 0.012, 0.075), (x + 0.012, y + 0.012, 0.1), S['dark'])
+        K.cyl((x, y, 0.04), 0.04, -0.012, 0.012, S['black'], cap=S['midgrey'], segs=10, axis='x')
+
+
+def cart_row(name, n=4):
+    """Shopping carts nested in a row by the way in."""
+    L = 0.82 + 0.2 * (n - 1) + 0.15
+    K = Kit(name, 'free', 0.6, L, 1.05)
+    # (the first in the row is the whole cart, at the front (-y); the others nested behind it, each 0.2 m back)
+    for i in range(n):
+        cart(K, -L / 2 + 0.82 + 0.2 * i, last=(i == 0))
+    return K
+
+
+def basket_stand(name, n=7):
+    """A stack of red plastic baskets (their sides slotted, the handles folded down) on a chrome stand."""
+    K = Kit(name, 'free', 0.46, 0.36, 0.25 + n * 0.055 + 0.2)
+    ch = S['chrome']
+    for x in (-0.2, 0.2):
+        bar(K, (x, -0.16, 0.06), (x, 0.16, 0.06), 0.006, ch)
+        for y in (-0.16, 0.16):
+            bar(K, (x, y, 0.0), (x, y, 0.06), 0.006, ch)
+    bar(K, (-0.2, 0.16, 0.06), (-0.2, 0.17, 0.25 + n * 0.055 + 0.18), 0.006, ch)
+    bar(K, (0.2, 0.16, 0.06), (0.2, 0.17, 0.25 + n * 0.055 + 0.18), 0.006, ch)
+    bar(K, (-0.2, 0.17, 0.25 + n * 0.055 + 0.18), (0.2, 0.17, 0.25 + n * 0.055 + 0.18), 0.006, ch)
+    for i in range(n):
+        z0 = 0.07 + i * 0.055
+        top = i == n - 1
+        z1 = z0 + (0.22 if top else 0.055)
+        hw, hd = 0.21, 0.155
+        for (a, b) in (((-hw, -hd, z0), (hw, -hd + 0.006, z1)), ((-hw, hd - 0.006, z0), (hw, hd, z1)),
+                       ((-hw, -hd, z0), (-hw + 0.006, hd, z1)), ((hw - 0.006, -hd, z0), (hw, hd, z1))):
+            K.box(a, b, S['red'], skip=('-z',) if not top else ())
+        K.box((-hw - 0.004, -hd - 0.004, z1 - 0.018), (hw + 0.004, hd + 0.004, z1), S['red'], skip=('-z',))     # (the rim)
+        if top:
+            K.box((-hw, -hd, z0), (hw, hd, z0 + 0.006), S['red'])
+            for x in (-0.14, -0.07, 0.0, 0.07, 0.14):                                                  # (the slots)
+                K.box((x - 0.012, -hd - 0.002, z0 + 0.05), (x + 0.012, -hd + 0.004, z0 + 0.17), S['black'], skip=('+y',))
+                K.box((x - 0.012, hd - 0.004, z0 + 0.05), (x + 0.012, hd + 0.002, z0 + 0.17), S['black'], skip=('-y',))
+            for y in (-0.08, 0.08):                                                                    # (the handles, down)
+                K.box((-0.13, y - 0.008, z1 - 0.004), (0.13, y + 0.008, z1 + 0.012), S['black'])
+    return K
+
+
+def aisle_sign(name, key):
+    """An aisle's sign hung from the ceiling on two wires: a board printed both sides (its number and its goods)."""
+    K = Kit(name, 'hang', 1.0, 0.03, 0.75)
+    w, h, t = 1.0, 0.26, 0.012
+    K.box((-w / 2 - 0.01, -t - 0.002, -0.01), (w / 2 + 0.01, t + 0.002, h + 0.01), S['white'], skip=('-y', '+y'))
+    lab = LB('shop:aisle_' + key)
+    tquad(K, (-w / 2, -t, 0), (w / 2, -t, 0), (w / 2, -t, h), (-w / 2, -t, h), lab, glow=-1.2)
+    tquad(K, (w / 2, t, 0), (-w / 2, t, 0), (-w / 2, t, h), (w / 2, t, h), lab, glow=-1.2)
+    for x in (-0.38, 0.38):
+        bar(K, (x, 0, h + 0.01), (x, 0, 0.75), 0.0015, S['steel'])
+        K.box((x - 0.02, -0.02, 0.74), (x + 0.02, 0.02, 0.75), S['white'])
+    return K
+
+
+def exit_sign(name):
+    """The way out: a lit sign high on the wall by the door (its arrow and the word)."""
+    K = Kit(name, 'wallhigh', 0.42, 0.06, 0.16)
+    K.box((-0.21, -0.06, 0.0), (0.21, 0.0, 0.16), S['white'], skip=('+y', '-y'))
+    tquad(K, (-0.2, -0.06, 0.005), (0.2, -0.06, 0.005), (0.2, -0.06, 0.155), (-0.2, -0.06, 0.155), LB('shop:exit'), glow=2.0)
+    return K
+
+
+def door_mat(name):
+    """The door mat inside the way in: ribbed rubber with a welcome."""
+    K = Kit(name, 'mat', 1.2, 0.8, 0.012)
+    K.box((-0.6, -0.4, 0.0), (0.6, 0.4, 0.012), S['dark'], skip=('-z', '+z'))
+    tquad(K, (-0.6, -0.4, 0.012), (0.6, -0.4, 0.012), (0.6, 0.4, 0.012), (-0.6, 0.4, 0.012), LB('shop:mat'))
+    return K
+
+
+def wall_clock(name):
+    """A round clock high on the wall: its rim, the face behind a glass."""
+    K = Kit(name, 'wallhigh', 0.34, 0.05, 0.34)
+    c = (0.0, 0.0, 0.17)
+    K.cyl((0, -0.045, 0.17), 0.165, -0.045, 0.0, S['black'], cap=S['black'], segs=32, axis='y')
+    lab = LB('shop:clock')
+    n = 32
+    f = K.bm.faces.new([K.bm.verts.new((0.15 * math.cos(2 * math.pi * i / n), -0.0465, 0.17 + 0.15 * math.sin(2 * math.pi * i / n))) for i in range(n)])
+    for l, i in zip(f.loops, range(n)):
+        a = 2 * math.pi * i / n
+        l[K.uvl].uv = lab.uv(0.5 + 0.5 * math.cos(a) * 0.97, 0.5 + 0.5 * math.sin(a) * 0.97, 1, 1, 0.5, 0.5)
+    f.material_index = 0
+    f.smooth = False
+    if f.normal.y > 0:
+        f.normal_flip()
+    return K
+
+
+def pallet(name, w=1.2, d=0.8):
+    """A pallet of goods: its slats and blocks, the packs stacked on it under a shrink-wrap, a sale board on a pole."""
+    K = Kit(name, 'free', w, d, 1.35)
+    wd = T['crate']
+    for y in (-d / 2 + 0.05, 0.0, d / 2 - 0.05):
+        for x in (-w / 2 + 0.05, 0.0, w / 2 - 0.05):
+            K.box((x - 0.05, y - 0.05, 0.02), (x + 0.05, y + 0.05, 0.1), wd, skip=('-z',))
+    for y in (-d / 2 + 0.05, 0.0, d / 2 - 0.05):
+        K.box((-w / 2, y - 0.05, 0.0), (w / 2, y + 0.05, 0.02), wd, skip=('-z',))
+    for i in range(7):
+        x = -w / 2 + 0.06 + (w - 0.12) * i / 6
+        K.box((x - 0.05, -d / 2, 0.1), (x + 0.05, d / 2, 0.12), wd)
+    K.slot('stack', (-w / 2 + 0.02, -d / 2 + 0.02, 0.12), (w / 2 - 0.02, d / 2 - 0.02, 1.0), front='-y')
+    bar(K, (w / 2 - 0.06, -d / 2 + 0.06, 0.12), (w / 2 - 0.06, -d / 2 + 0.06, 1.3), 0.008, S['chrome'])
+    K.box((w / 2 - 0.3, -d / 2 + 0.05, 1.12), (w / 2 + 0.06, -d / 2 + 0.07, 1.34), S['red'], faces={'-y': LB('shop:aisle_drinks', 0.08, 0.72, 0.1, 0.9)})
+    return K
+
+
+def trash_bin(name):
+    """A steel bin with a swing lid."""
+    K = Kit(name, 'free', 0.38, 0.38, 0.78)
+    K.lathe([(0, 0.0), (0.17, 0.0), (0.18, 0.02), (0.18, 0.66), (0.175, 0.68), (0, 0.68)], T['brushed'], segs=20)
+    K.lathe([(0, 0.68), (0.18, 0.68), (0.17, 0.72), (0.12, 0.77), (0, 0.78)], S['black'], segs=20)
+    K.box((-0.11, -0.13, 0.69), (0.11, -0.115, 0.76), S['dark'])
+    return K
+
+
 def light_panel(name, w=0.6, d=0.6):
     """A ceiling light panel (its face down, glowing) in its frame. Its origin at the ceiling."""
     K = Kit(name, 'ceiling', w, d, 0.04)
@@ -1495,6 +1669,15 @@ def fixtures():
     F.append(ac_unit('ACUnit'))
     F.append(cctv('CCTV'))
     F.append(extinguisher('Extinguisher'))
+    F.append(cart_row('CartRow'))
+    F.append(basket_stand('BasketStand'))
+    for g in ('dry', 'snack', 'clean', 'dairy', 'drinks', 'house'):
+        F.append(aisle_sign('AisleSign_' + g, g))
+    F.append(exit_sign('ExitSign'))
+    F.append(door_mat('DoorMat'))
+    F.append(wall_clock('WallClock'))
+    F.append(pallet('Pallet'))
+    F.append(trash_bin('TrashBin'))
     # the other shops' shelves
     F.append(shelf_wall('ShelfWall_pharm', goods='pharm', seed=21))
     F.append(shelf_wall('ShelfWall_toys', levels=(0.14, 0.62, 1.1, 1.58), goods='toys', seed=22))

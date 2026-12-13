@@ -1202,6 +1202,31 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
     between them and its length out of the hand. While emptying the till the right hand carries three fanned bills
     (`ROB.carry`) from each compartment to the pile in the left hand, which grows a trip at a time.
     `rob_video.js` with env `HANDS=1` adds a close still of the money in a hand.
+  - **Hands, again** (v57g). The fingers were always rigged and skinned (`thumb01-03`, `index00-03` … `pinky00-03` a
+    side); what was wrong was the pose. Now `robGrip` sets each finger bone from its bind pose (`fingerRest`: from the
+    skin's `boneInverses`, so the clip's own finger pose doesn't matter) and bends it a little, the thumb over the top.
+    `robHold` lays the money flat on the fingers' inner side, its plane the palm's, lifted till it clears every finger
+    joint, its length along the fingers (its held end over the palm, the far end past the fingertips). Typing
+    (`robType`): the index finger pointed and the others curled, and the arm reached so the index fingertip, not the
+    wrist, is on the key (the wrist aimed at the key less the measured wrist-to-tip reach, put right twice a frame;
+    coming in from above while the arm blends in). `tools/test/hand_shot.js SP OUTDIR t1,t2` takes close stills of the
+    hand with the money, from the money's own axes.
+- **Bigger shops** (v57g): the rooms behind the shopfronts are 10 m deep, not 6 (`SHOP_DEPTH` in
+  `blender/sunset_bay_city.py`; the buildings are 16–18 m deep). The city's export no longer comes out Draco-compressed
+  (this bpy has no Draco), so `city.glb` is compressed after it with `npx @gltf-transform/cli draco IN OUT
+  --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12`; the export also re-bakes the surface textures,
+  which aren't wanted (put them back with `git checkout`). New kit modules (`make_shopkit.py`, baked with `--only` and
+  spliced in): `CartRow` (four nested shopping carts of chrome wire, red grips, casters), `BasketStand` (red baskets on
+  a stand), `AisleSign_*` (an aisle's number and goods, printed both sides, hung on wires over each gondola run),
+  `ExitSign` (lit, over the way in), `DoorMat`, `WallClock`, `Pallet` (packs on a pallet, a sale board) and `TrashBin`.
+  Their pictures are `shop:*` items in the till strip of the atlas (`till_labels.py`). `layoutShop`: a long gondola
+  run is cut by a cross aisle halfway, each run with its end cap and its sign; baskets by the door, carts in a big
+  grocery, a pallet in a deep one; a food place keeps its kitchen about 3 m deep behind the counter and fills the room
+  in front with rows of tables (a café a bar ledge too) and a bin; bare walls get pictures, a clothes shop more racks
+  and tables, a barber more of the waiting side; every shop a mat inside its door, the exit sign and a clock. Anchors
+  `hang` and `mat` don't take floor room. A big room's shell light map uses bigger texels (the same count), so a shop
+  still builds in about the time it did. `tools/test/shop_shot.js SP OUTDIR grocery,cafe,…` shoots shops from inside
+  (env `OUTV=1`: from the sidewalk).
   - Beats: the keeper types three keys (beeps) → the drawer springs out with a ka-ching (`robDing`) and the keeper
     flinches → the right hand takes the notes compartment by compartment to a pile in the left hand, with two nervous
     glances at the player → the pile squared off → held out, trembling. The drawer stays open for the 5 robbed

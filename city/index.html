@@ -3183,6 +3183,8 @@ const FOOD={'פלאפל':['salads',['Fryer','Pots'],'menu:falafel'],'שוואר�
   'גלידה':['ice',['Espresso'],'menu:ice'],'קונדיטוריה':['cakes',['Espresso'],'menu:cake'],'מאפייה':['pastry',[],'menu:bakery'],'מעדנייה':['deli',[],null],
   'קפה':['pastry',['Espresso'],'menu:coffee'],'בית קפה':['cakes',['Espresso'],'menu:coffee'],'מסעדה':['salads',['Fryer','Pots'],'menu:rest']};
 const CASES={'אופטיקה':'glasses','סלולר':'phones','צילום':'cameras','תכשיטים':'jewels'};
+// the aisle signs over the gondola runs, by the goods on them
+const AISLE_SIGN={dry:'dry',snack:'snack',clean:'clean',deli:'dairy',dairy:'dairy',drinks:'drinks',wine:'drinks',house:'house',pharm:'clean'};
 function layoutShop(U,rnd){
   const W=U.W,D=U.back-U.T,H=U.ce-U.fl,dc=(U.d0+U.d1)/2-U.x0,doorL=dc<W/2,items=[];
   const A=doorL?0:W,B=doorL?W:0,sA=doorL?1:-1,sB=-sA;    // the door's side wall (A) and the other (B); which way is in from each
@@ -3233,10 +3235,17 @@ function layoutShop(U,rnd){
       const nr=free>=2*0.9+3*0.95?2:1,gap=(free-nr*0.9)/(nr+1),g2=a==='grocery'||a==='kiosk'||a==='greengrocer'?null:[goods[0],goods[0]];
       for(let r=0;r<nr;r++){const gx=ax0+gap*(r+1)+0.9*r+0.45,z=2.35,n=Math.max(1,Math.floor((D-1.0-z)/1.0));
         if(a==='greengrocer'){for(let i=0;i<n;i+=1.3)add('Produce',gx,z+0.65+i,'out');continue;}
-        for(let i=0;i<n;i++)add('Gondola',gx,z+0.5+i,'+x',{g2:g2||[goods[(i+r)%goods.length],goods[(i+r+1)%goods.length]]});
-        add('GondolaEnd',gx,z,'out',{g:g2?goods[0]:'snack'});}
+        // (a long run is cut by a cross aisle halfway down it: two runs, each with its end cap to the front)
+        const cut=n>=6?Math.floor((n-2)/2):n,runs=n>=6?[[z,cut],[z+cut+2,n-2-cut]]:[[z,n]];let gi0=0;
+        for(const [z0,m] of runs){if(m<1)continue;
+          for(let i=0;i<m;i++,gi0++)add('Gondola',gx,z0+0.5+i,'+x',{g2:g2||[goods[(gi0+r)%goods.length],goods[(gi0+r+1)%goods.length]]});
+          add('GondolaEnd',gx,z0,'out',{g:g2?goods[0]:'snack'});
+          const sg=AISLE_SIGN[(g2||[goods[(r+gi0)%goods.length]])[0]];if(sg&&m>=2)add('AisleSign_'+sg,gx,z0+m/2,'out',{y:H-0.78});}}
     }
     // the front, by the window (not in the door's way): produce, the ice cream chest, water
+    if(a==='grocery'||a==='drinks'||a==='greengrocer'){place('BasketStand','out',{},doorL?dc+1.0:dc-1.0,0.45,0.25);
+      if(a==='grocery'&&W*D>=40)place('CartRow',['+x','-x'],{},doorL?W-0.45:0.45,1.2,0.3);
+      if(D>=8)place('Pallet',['out','+x'],{},W/2,D-2.0,0.75);}
     const fr=a==='greengrocer'?['Produce','Produce','Produce']:a==='drinks'?['WaterStack','WaterStack']:a==='kiosk'?['Freezer']:a==='grocery'?['Produce','Freezer','WaterStack']:a==='toys'||a==='pharmacy'?['Plant']:[];
     for(const n of fr)place(n,'in',{},doorL?W*0.75:W*0.25,0.6,0.5);
   }
@@ -3250,18 +3259,21 @@ function layoutShop(U,rnd){
     else{let i=0;const eq=equip.filter(e=>e!=='PizzaOven');for(;x+1.0<=xEnd+1e-3;x+=1.0,i++){const m=eq[i];add(m==='Spit'?'BackCounterN':'BackCounterS',x+0.5,D,'out',{g:'deli'});if(m)add(m,x+0.5,D,'out',{y:0.9});}}
     if(menu)add('MenuBoard',W/2,D,'out',{y:Math.min(H-0.85,2.05),g:menu});
     // the counter across the room, its front to the customers; the staff's way round at side B
-    const rc=cafe?Math.min(D-1.75,3.4):Math.min(D-2.0,2.75),front=bakery||cafe||tray==='cakes'?'ServeCounterW':'ServeCounter';
+    const rc=Math.max(cafe?Math.min(D-1.75,3.4):Math.min(D-2.0,2.75),D-(cafe?3.3:3.1)),front=bakery||cafe||tray==='cakes'?'ServeCounterW':'ServeCounter';
     let run=0.7;const runAt=w=>B===0?run+w/2:W-run-w/2;
     for(const [cn,cw,o] of [[front,1.8,{g:tray}],['CounterR',1.2,{counter:true}]]){if(run+cw>W-0.4)break;add(cn,runAt(cw),rc,'out',o);run+=cw+0.02;}
     for(let k=0;k<3&&run+0.75<=W-0.02;k++){add(k===1&&name!=='מיצים'?'FridgeW':'Fridge',runAt(0.75),rc+0.45,'out',{g:k===1?'dairy':'drinks'});run+=0.76;}
     if(bakery)sideRow(B,rc+0.5,D-0.47,['BreadRack'],{},true);
     // the customers' side: a drinks fridge, an eating ledge by the wall, tables by the window
     if(name==='גלידה')place('Freezer','in',{},doorL?W*0.7:W*0.3,0.6,0.5);
-    if(cafe){for(let k=0;k<5;k++)place('TableSet',['out','+x'],{},k%2?W*0.3:W*0.7,k<2?0.9:2.0,0.35);place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.2);
+    place('TrashBin','out',{},doorL?W-0.35:0.35,rc-0.9,0.15);
+    const rows=[];for(let z=0.9;z<=rc-1.3;z+=1.15)rows.push(z);       // (the tables' rows, as many as the room in front of the counter holds)
+    if(cafe&&rows.length>2)sideRow(A,startA(0.45)+0.6,rc-1.0,['Ledge'],{});      // (a bar along the wall, stools at it)
+    if(cafe){for(let k=0;k<rows.length*2+1;k++)place('TableSet',['out','+x'],{},k%2?W*0.3:W*0.7,rows[Math.min(rows.length-1,k>>1)],0.35);place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.2);
       add('Poster',B,1.2,dirIn(B),{g:'poster'});}
     else if(bakery||tray==='cakes'||tray==='deli'){if(tray==='deli')sideRow(A,startA(0.45),rc-0.6,['ShelfWall_deli'],{g:'deli'});
-      else{place('TableSet',['out','+x'],{},doorL?W*0.7:W*0.3,0.9,0.4);place('TableSet',['out','+x'],{},doorL?W*0.7:W*0.3,2.0,0.4);}}
-    else{sideRow(B,0.25,rc-0.55,['Ledge'],{});place('TableSetP',['out','+x'],{},doorL?W*0.72:W*0.28,0.85,0.4);place('TableSetP',['out','+x'],{},doorL?W*0.72:W*0.28,2.0,0.4);add('Poster',A,startA(0.05)+0.4,dirIn(A),{g:'poster'});}
+      else for(const z of rows)place('TableSet',['out','+x'],{},doorL?W*0.7:W*0.3,z,0.4);}
+    else{sideRow(B,0.25,rc-0.55,['Ledge'],{});for(const z of rows)place('TableSetP',['out','+x'],{},doorL?W*0.72:W*0.28,z,0.4);add('Poster',A,startA(0.05)+0.4,dirIn(A),{g:'poster'});}
   }
   else if(a==='clothes'){
     const fe=D-0.02;add('FittingRoom',B,fe-0.55,dirIn(B));add('Mirror',B,fe-1.45,dirIn(B));
@@ -3271,6 +3283,7 @@ function layoutShop(U,rnd){
     backRow(doorL?1.65:1.15,doorL?W-1.15:W-1.65,['RailWall'],{});
     place('FoldTable','out',{g:'fold'},W/2,D*0.5,0.75);place('RoundRack','out',{},W/2,D*0.3,0.6);place('FoldTable','out',{g:'fold'},W/2,D*0.68,0.75);
     place('Mannequin','out',{},doorL?W*0.72:W*0.28,0.35,0.15);place('Mannequin2','out',{},doorL?W*0.9:W*0.1,0.35,0.15);
+    for(let z=2.2,k=0;z<D-2.4;z+=1.7,k++)place(k%2?'FoldTable':'RoundRack','out',k%2?{g:'fold'}:{},k%2?W*0.32:W*0.68,z,0.7);   // (a deep shop: more racks and tables down it)
   }
   else if(a==='shoes'){
     add('Mirror',B,0.6,dirIn(B));sideRow(B,0.95,D-0.02,['ShoeWall'],{},true);
@@ -3302,6 +3315,7 @@ function layoutShop(U,rnd){
     for(let rd=1.0;rd+1.1<=D-0.4;rd+=1.25){add('BarberStation',B,rd+0.55,dirIn(B));add('BarberChair',B+sB*1.0,rd+0.55,ch);}
     add('ShelfWall_pharm',A,D-0.5,dirIn(A),{g:'barber'});add('CounterR',A+sA*(0.62+0.35),D-1.8,'out',{counter:true});
     place('Bench',dirIn(A),{},A+sA*0.5,D*0.4,0.3);place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.15);
+    if(D>=8){place('Bench',dirIn(A),{},A+sA*0.5,D*0.62,0.3);place('Plant','out',{},A+sA*0.4,D*0.52,0.15);}   // (a deep shop: more of the waiting side)
     add('Poster',A,startA(0.05)+0.5,dirIn(A),{g:'poster'});
   }
   else if(a==='laundry'){
@@ -3309,10 +3323,15 @@ function layoutShop(U,rnd){
     place('FoldTable','out',{g:'fold'},W/2,D*0.5,0.75);place('Bench',dirIn(A),{},A+sA*0.5,D*0.45,0.3);
     add('Poster',A,startA(0.05)+0.5,dirIn(A),{g:'poster'});
   }
+  // pictures on the walls where they are bare (not in a shop of shelves), a plant in the far corner
+  if(!(a==='grocery'||a==='kiosk'||a==='greengrocer'||a==='drinks'||a==='pharmacy'||a==='housewares'||a==='toys'||a==='hardware'||a==='books')){
+    for(const wx of [A,B])for(let rd=1.4;rd<D-1.0;rd+=1.9)add('Poster',wx,rd,dirIn(wx),{g:'poster'},0.05);
+    place('Plant','out',{},doorL?0.4:W-0.4,D-0.45,0.1);}
   // the fire extinguisher on its bracket near the way in (wall A behind the door's way, else wall B)
   for(const [wx,r0] of [[A,0.3],[B,0.3]]){let ok=false;for(let rd=r0;rd<Math.min(D-0.4,r0+4);rd+=0.15)if(add('Extinguisher',wx,rd,dirIn(wx),{y:0.45},0.05)){ok=true;break;}if(ok)break;}
   // up high: an air conditioner on wall B, a camera in a corner (the ceiling, its lights and what is in it: the shell)
   add('ACUnit',B,D*0.55,dirIn(B),{y:H-0.55});add('CCTV',A,D-0.15,dirIn(A),{y:H-0.3});
+  add('DoorMat',dc,0.55,'in');add('ExitSign',A,0.45,dirIn(A),{y:H-0.42});add('WallClock',B,D*0.3,dirIn(B),{y:H-0.75});
   return {items,W,D,H,doorL,dc};
 }
 // a fixture's matrix (kit glTF axes → the unit's frame), and its footprint in the room (rx0, rx1, rd0, rd1)
@@ -3568,7 +3587,7 @@ function shellDirect(pl,x,y,z,nx,ny,nz){
 // gets it (red), where it comes from (green, blue: along the plane's axes), the shade of the corners and the fixtures
 // (alpha; the direct light is shaded by it too)
 function shellLightMap(pl,lay){
-  const {W,D,H}=pl,parts=[{a:W,b:D,s:0.05},{a:W,b:D,s:0.1},{a:D,b:H,s:0.08},{a:D,b:H,s:0.08},{a:W,b:H,s:0.08}];
+  const {W,D,H}=pl,f=Math.max(1,Math.sqrt(W*D/40)),parts=[{a:W,b:D,s:0.05*f},{a:W,b:D,s:0.1*f},{a:D,b:H,s:0.08*f},{a:D,b:H,s:0.08*f},{a:W,b:H,s:0.08*f}];   // (a big room: its texels a little bigger, the same count)
   let TW=0,TH=0;for(const p of parts){p.nx=Math.ceil(p.a/p.s)+1;p.ny=Math.ceil(p.b/p.s)+1;p.y0=TH;TH+=p.ny+1;TW=Math.max(TW,p.nx);}
   // (the scale: the walls' direct light at eye height, on average, is SHELL_E.direct)
   let e0=0,ne=0;for(const f of [0.25,0.5,0.75]){e0+=shellDirect(pl,W*f,1.45,D,0,0,-1)[0];ne++;}

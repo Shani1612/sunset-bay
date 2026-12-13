@@ -20,7 +20,7 @@ J = json.load(open(os.path.join(TEX, 'labels.json')))
 atlas = Image.open(os.path.join(TEX, 'labels.jpg')).convert('RGB')
 AW, AH = atlas.size
 assert J['used'][1] < Y0, 'the atlas has grown into the till strip'
-for k in [k for k in J['items'] if k.startswith('till:')]:
+for k in [k for k in J['items'] if k.startswith('till:') or k.startswith('shop:')]:
     del J['items'][k]
 atlas.paste((40, 40, 40), (0, Y0 - PAD, AW, AH))
 
@@ -196,7 +196,55 @@ put('till:key_total', keycap('green', 'TOTAL', w=96, size=20))
 put('till:key_cash', keycap('blue', 'CASH', h=96, size=14))
 
 
+# ---- the bigger shops' signs (shop:*): the aisles' hanging boards, the way out, the door mat, a wall clock
+def board(text, col, w=280, h=72, num=None):
+    im = Image.new('RGB', (w, h), col)
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, w - 1, h - 1), outline=(255, 255, 255), width=3)
+    x1 = w - 8
+    if num is not None:                              # (the aisle's number in a white disc, at the right: read first)
+        d.ellipse((w - 62, 10, w - 10, 62), fill=(255, 255, 255))
+        d.text((w - 36, 36), str(num), font=font(FB, 30), fill=col, anchor='mm')
+        x1 = w - 68
+    f = font(FB, 30)
+    t = heb(text)
+    while d.textlength(t, font=f) > x1 - 12 and f.size > 14:
+        f = font(FB, f.size - 2)
+    d.text(((x1 + 8) / 2, h / 2), t, font=f, fill=(255, 255, 255), anchor='mm')
+    return im
+
+
+for i, (k, t, c) in enumerate((('dry', 'מזון יבש', (31, 95, 153)), ('snack', 'חטיפים ומתוקים', (196, 96, 24)),
+                               ('clean', 'ניקיון ופארם', (22, 128, 120)), ('dairy', 'מוצרי חלב', (52, 132, 196)),
+                               ('drinks', 'משקאות', (176, 40, 44)), ('house', 'כלי בית', (110, 70, 140)))):
+    put('shop:aisle_' + k, board(t, c, num=i + 1))
+im = board('יציאה', (24, 140, 70), w=200, h=72)
+d = ImageDraw.Draw(im)
+d.polygon(((14, 36), (34, 18), (34, 28), (52, 28), (52, 44), (34, 44), (34, 54)), fill=(255, 255, 255))   # (an arrow out)
+put('shop:exit', im)
+im = Image.new('RGB', (256, 128), (52, 54, 58))       # the door mat: a ribbed rubber mat, its border, a welcome
+d = ImageDraw.Draw(im)
+for y in range(8, 120, 4):
+    d.line((8, y, 247, y), fill=(40, 42, 46), width=2)
+d.rectangle((0, 0, 255, 127), outline=(30, 31, 34), width=8)
+d.text((128, 64), heb('ברוכים הבאים'), font=font(FB, 30), fill=(150, 152, 156), anchor='mm')
+put('shop:mat', im)
+im = Image.new('RGB', (128, 128), (235, 235, 230))    # the clock's face: the hour marks, the hands at ten past ten
+d = ImageDraw.Draw(im)
+d.ellipse((2, 2, 125, 125), outline=(30, 30, 30), width=6)
+import math as _m
+for h in range(12):
+    a = h / 12 * 2 * _m.pi
+    r0 = 46 if h % 3 else 40
+    d.line((64 + r0 * _m.sin(a), 64 - r0 * _m.cos(a), 64 + 54 * _m.sin(a), 64 - 54 * _m.cos(a)), fill=(20, 20, 20), width=4 if h % 3 == 0 else 2)
+for a, L, wd in ((10 / 12 * 2 * _m.pi + 10 / 60 / 12 * 2 * _m.pi, 30, 6), (10 / 60 * 2 * _m.pi, 44, 4)):
+    d.line((64, 64, 64 + L * _m.sin(a), 64 - L * _m.cos(a)), fill=(20, 20, 20), width=wd)
+d.line((64, 64, 64 + 48 * _m.sin(4.4), 64 - 48 * _m.cos(4.4)), fill=(200, 30, 30), width=2)
+d.ellipse((59, 59, 69, 69), fill=(20, 20, 20))
+put('shop:clock', im)
+
+
 J['used_till'] = [AW, cur[1] + cur[2] + PAD]
 atlas.save(os.path.join(TEX, 'labels.jpg'), quality=92)
 json.dump(J, open(os.path.join(TEX, 'labels.json'), 'w'), separators=(',', ':'))
-print('till strip: %d items, to y %d of %d' % (sum(1 for k in J['items'] if k.startswith('till:')), J['used_till'][1], AH))
+print('till strip: %d items, to y %d of %d' % (sum(1 for k in J['items'] if k.startswith('till:') or k.startswith('shop:')), J['used_till'][1], AH))
