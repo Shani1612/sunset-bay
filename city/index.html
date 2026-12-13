@@ -55,6 +55,14 @@ body.flying:not(.touch) #hint{bottom:132px}
 #bar{width:min(360px,80vw);height:8px;border-radius:4px;background:#ffffff40;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--orange);transition:width .2s}
 #status{font:700 16px var(--font);text-shadow:0 1px 4px #0008}
+#mpModes{display:flex;gap:10px}
+#mpModes button,#mpCreated button{font:800 16px var(--font);padding:9px 18px;border:2px solid #ffffffa0;border-radius:24px;background:#ffffffd9;color:#18324e;cursor:pointer}
+#mpModes button.active{background:var(--orange);border-color:#fff}
+#mpCreated{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding:8px 14px;border:1px solid #ffffff90;border-radius:18px;background:#0004;color:#fff;max-width:min(100%,520px)}
+#mpCreated[hidden],#mpRoom[hidden]{display:none}
+#mpCreated span{font:600 14px var(--font)}
+#mpCreated strong{font:900 28px/1 var(--font);letter-spacing:3px;color:#ffe08a}
+#mpCopyStatus{font-size:12px!important}
 #play{font:900 24px var(--font);padding:12px 56px;border-radius:40px;border:0;background:var(--orange);color:#2a1400;cursor:pointer;box-shadow:0 6px 20px #0005}
 #play:disabled{opacity:.45;cursor:default}
 #err{color:#ffe0d8;max-width:540px;text-shadow:0 1px 4px #000}
@@ -157,7 +165,12 @@ body.touch #mpLog{bottom:300px}
   <div id="bar"><i></i></div>
   <div id="status">טוען את העיר…</div>
   <input id="mpName" maxlength="20" autocomplete="off" placeholder="השם שלך מעל הראש (לא חובה)">
-  <input id="mpRoom" maxlength="24" autocomplete="off" placeholder="קוד חדר (למשל: 1234)">
+  <div id="mpModes" role="group" aria-label="בחירת חדר">
+    <button id="mpCreate" type="button" aria-pressed="false">צור חדר</button>
+    <button id="mpJoin" type="button" aria-pressed="false">הצטרף לחדר</button>
+  </div>
+  <div id="mpCreated" hidden><span>קוד החדר שלך</span><strong id="mpCode"></strong><button id="mpCopy" type="button">העתק קישור הזמנה</button><span id="mpCopyStatus" aria-live="polite"></span></div>
+  <input id="mpRoom" hidden maxlength="4" inputmode="numeric" autocomplete="off" placeholder="קוד חדר (למשל: 4821)">
   <button id="play" disabled>שחק</button>
   <div id="err" hidden></div>
   <div id="gpuw" hidden><b>הדפדפן מצייר את המשחק בלי כרטיס המסך, ולכן הוא יהיה איטי מאוד (בערך פריים בשנייה).</b><br>
@@ -2101,7 +2114,7 @@ manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PA
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
     try{buildWorld();}catch(e){fail(e);return;}
-    $('status').textContent='מוכן.';$('play').disabled=false;$('start').classList.add('ready');
+    $('status').textContent='מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');
     startNPCs();});};
 
 // a node's meshes as templates: geometry (optionally turned into game axes) and material per part
@@ -12072,7 +12085,7 @@ function updateTrains(dt){
 // knocks and pushes go to the host, which applies them. Without a room (signed out, a public link, the tests): one
 // player, as before. ?mp=mock: a BroadcastChannel standing in for the room (the tests' several tabs)
 // =====================================================================================================
-const MP={on:false,room:null,user:null,me:'',meH:0,j:0,ready:false,host:'',isHost:true,guest:false,epoch:0,
+const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,host:'',isHost:true,guest:false,epoch:0,
   peers:new Map(),av:new Map(),cars:new Map(),owned:new Map(),peds:new Map(),susp:null,
   sendT:0,chunkI:0,seq:0,rr:{car:0,ped:0,far:0},hits:[],hitSeq:0,seen:new Map(),
   chat:{i:0,s:'',t:-99},log:[],name:'',hostOff:null,hostW:null,wxMode:'auto',
@@ -12211,6 +12224,7 @@ async function mpStart(){
   if(MP.on||MP.starting)return;MP.starting=true;
   try{MP.name=(localStorage.getItem('sb-name')||'').slice(0,20);}catch(e){}
   let roomId='public';try{roomId=localStorage.getItem('sb-room')||'public';}catch(e){}
+  MP.roomCode=roomId;mpStatus(0);
   let room=null;
   if(LOOKQ.get('mp')==='mock'&&typeof BroadcastChannel!=='undefined')room=mpMockRoom();
   else if(window.claude&&typeof window.claude.use==='function'){
@@ -12514,13 +12528,46 @@ function mpAvatars(dt,now){
     if(m.g.visible&&d>160&&mode===0)m.g.visible=false;}
   MP.planes.length=0;for(const [,A] of MP.av)if(A.plane&&A.cur&&A.cur.mode===2)MP.planes.push(A.plane);
 }
-// the name (kept on this device only), the chat line
+let gameReady=false,mpMode='';
+function mpUpdatePlay(){
+  const validRoom=/^\d{4}$/.test($('mpRoom').value.trim());
+  $('play').disabled=!gameReady||!mpMode||(mpMode==='join'&&!validRoom);
+}
+function mpSetMode(mode){
+  mpMode=mode;
+  const create=mode==='create';
+  $('mpCreate').classList.toggle('active',create);$('mpCreate').setAttribute('aria-pressed',String(create));
+  $('mpJoin').classList.toggle('active',!create);$('mpJoin').setAttribute('aria-pressed',String(!create));
+  $('mpRoom').hidden=create;$('mpCreated').hidden=!create;
+  mpUpdatePlay();
+}
+// the name (kept on this device only), the room choice and the chat line
 {const n=$('mpName');try{n.value=localStorage.getItem('sb-name')||'';}catch(e){}
   n.addEventListener('input',()=>{const v=n.value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,20);MP.name=v.trim();try{localStorage.setItem('sb-name',MP.name);}catch(e){}});
   n.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'&&!$('play').disabled)startGame();});
-  const r=$('mpRoom');try{r.value=localStorage.getItem('sb-room')||'public';}catch(e){}
-  r.addEventListener('input',()=>{try{localStorage.setItem('sb-room',r.value.slice(0,24));}catch(e){}});
+  const r=$('mpRoom');
+  const invite=LOOKQ.get('room');
+  try{r.value=invite!==null?invite.replace(/\D/g,'').slice(0,4):(localStorage.getItem('sb-room')||'').slice(0,4);}catch(e){}
+  if(invite!==null){mpSetMode('join');try{localStorage.setItem('sb-room',r.value);}catch(e){}}
+  $('mpCreate').addEventListener('click',()=>{
+    const code=String(1000+Math.floor(Math.random()*9000));
+    r.value=code;$('mpCode').textContent=code;$('mpCopyStatus').textContent='';
+    try{localStorage.setItem('sb-room',code);}catch(e){}
+    mpSetMode('create');
+  });
+  $('mpJoin').addEventListener('click',()=>mpSetMode('join'));
+  $('mpCopy').addEventListener('click',async()=>{
+    const link=new URL(location.href);link.searchParams.set('room',$('mpCode').textContent);
+    try{await navigator.clipboard.writeText(link.href);$('mpCopyStatus').textContent='הקישור הועתק';}
+    catch(e){console.warn('Copy invite link failed',e);$('mpCopyStatus').textContent='לא ניתן להעתיק את הקישור';}
+  });
+  r.addEventListener('input',()=>{
+    r.value=r.value.replace(/\D/g,'').slice(0,4);
+    try{localStorage.setItem('sb-room',r.value);}catch(e){}
+    mpUpdatePlay();
+  });
   r.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'&&!$('play').disabled)startGame();});
+  if(invite!==null)mpUpdatePlay();
   const f=$('mpChat');
   f.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'){mpSay(f.value);f.value='';f.hidden=true;f.blur();}else if(e.code==='Escape'){f.value='';f.hidden=true;f.blur();}});
   f.addEventListener('keyup',e=>e.stopPropagation());f.addEventListener('blur',()=>{f.hidden=true;});
@@ -12547,7 +12594,8 @@ function mpLog(who,s){MP.log.push({who,s,t:clock});if(MP.log.length>6)MP.log.shi
   el.hidden=false;clearTimeout(MP.logT);MP.logT=setTimeout(()=>{if(document.activeElement!==$('mpChat'))el.hidden=true;},9000);}
 function mpSay(s){s=String(s||'').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g,'').trim().slice(0,80);if(!s)return;
   MP.chat={i:(MP.chat.i+1)&0xffff,s,t:clock};mpLog(MP.name||'אני',s);if(MP.on&&MP.ready)mpSend(false);}
-function mpStatus(n){const el=$('mpStat');if(!el)return;const t=!MP.ready?'🌐 מתחבר…':n?('🌐 '+(n+1)+' שחקנים · '+(MP.guest?'בעיר של '+mpName(MP.av.get(MP.host)):'את/ה המארח/ת')):'🌐 מחובר/ת · אין עוד שחקנים';
+function mpStatus(n){const el=$('mpStat');if(!el)return;const stateText=!MP.ready?'מתחבר…':n?((n+1)+' שחקנים · '+(MP.guest?'בעיר של '+mpName(MP.av.get(MP.host)):'את/ה המארח/ת')):'מחובר/ת · אין עוד שחקנים';
+  const t='🌐 חדר: '+(MP.roomCode||'public')+' · '+stateText;
   if(t!==MP.status){MP.status=t;el.textContent=t;el.hidden=false;}const b=$('mpTalk');if(b.hidden!==!n)b.hidden=!n;}
 
 function update(dt){
