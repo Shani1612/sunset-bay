@@ -12100,6 +12100,7 @@ const MP_RIMC=[null,'#141518','#3c3f44','#d9d9d6','#7a5a2e'];
 const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));
 const MP_KN=['','fall','lie','up'];
 const MP_COLS=['#ff5e5e','#4fb3ff','#5ee07a','#ffc94f','#c77dff','#ff8a3d','#3de0d0','#ff6fb5','#b6e34f','#9aa7ff','#ffffff','#e0a96d'];
+const MP_PROTO=2;
 let CAR_NID=0,PED_NID=0;
 const mpHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)&0xffff||1;};
 // Wall-clock time is shared across devices. performance.now() starts at a
@@ -12110,7 +12111,7 @@ const mpNow=()=>Date.now()/1000;
 // ---- bytes: a writer and a reader over a buffer, base64 to and from the presence's text
 function mpW(n){const b=new ArrayBuffer(n),v=new DataView(b);let o=0;
   const W={u8(x){v.setUint8(o,clamp(Math.round(x)||0,0,255));o+=1;},i8(x){v.setInt8(o,clamp(Math.round(x),-128,127));o+=1;},u16(x){v.setUint16(o,x&0xffff);o+=2;},
-    i16(x){v.setInt16(o,clamp(Math.round(x),-32768,32767));o+=2;},u32(x){v.setUint32(o,x>>>0);o+=4;},f32(x){v.setFloat32(o,x);o+=4;},
+    i16(x){v.setInt16(o,clamp(Math.round(x),-32768,32767));o+=2;},u32(x){v.setUint32(o,x>>>0);o+=4;},f32(x){v.setFloat32(o,x);o+=4;},f64(x){v.setFloat64(o,x);o+=8;},
     i24(x){x=clamp(Math.round(x),-8388608,8388607);if(x<0)x+=16777216;v.setUint8(o,x>>16&255);v.setUint16(o+1,x&0xffff);o+=3;},
     get o(){return o;},set o(k){o=k;},room(k){return o+k<=n;},
     b64(){let s='';const u=new Uint8Array(b,0,o);for(let i=0;i<u.length;i++)s+=String.fromCharCode(u[i]);return btoa(s);}};
@@ -12120,7 +12121,7 @@ function mpR(s){let bin;try{bin=atob(s);}catch(e){return null;}const u=new Uint8
   const R={ok:true,need(k){if(o+k>n){R.ok=false;return false;}return true;},
     u8(){if(!R.need(1))return 0;const x=v.getUint8(o);o+=1;return x;},i8(){if(!R.need(1))return 0;const x=v.getInt8(o);o+=1;return x;},
     u16(){if(!R.need(2))return 0;const x=v.getUint16(o);o+=2;return x;},i16(){if(!R.need(2))return 0;const x=v.getInt16(o);o+=2;return x;},
-    u32(){if(!R.need(4))return 0;const x=v.getUint32(o);o+=4;return x;},f32(){if(!R.need(4))return 0;const x=v.getFloat32(o);o+=4;return Number.isFinite(x)?x:0;},
+    u32(){if(!R.need(4))return 0;const x=v.getUint32(o);o+=4;return x;},f32(){if(!R.need(4))return 0;const x=v.getFloat32(o);o+=4;return Number.isFinite(x)?x:0;},f64(){if(!R.need(8))return 0;const x=v.getFloat64(o);o+=8;return Number.isFinite(x)?x:0;},
     i24(){if(!R.need(3))return 0;let x=v.getUint8(o)<<16|v.getUint16(o+1);o+=3;if(x>=8388608)x-=16777216;return x;},get left(){return n-o;}};
   return R;}
 
@@ -12296,8 +12297,8 @@ function mpOff(A,t,now){const o=now-t;if(A.off===null||o<A.off)A.off=o;else A.of
 
 // ---- my presence: the player's state (p), my cars of my own (o), my hits (h), the world (w, the host)
 const MP_PM=['foot','car','plane','jetski','ride'];
-function mpPlayerWrite(){const W=mpW(160);W.u8(1);
-  const mode=FLY?2:JSR?3:RIDE?4:player.car?1:0;W.u8(mode);W.f32(mpNow());
+function mpPlayerWrite(){const W=mpW(160);W.u8(MP_PROTO);
+  const mode=FLY?2:JSR?3:RIDE?4:player.car?1:0;W.u8(mode);W.f64(mpNow());
   const px=FLY?FLY.p.x:JSR?JSR.x:player.car?player.car.x:player.x,pz=FLY?FLY.p.z:JSR?JSR.z:player.car?player.car.z:player.z,
     py=FLY?FLY.p.y:JSR?JSR.y:player.car?(player.car.y||0):(player.y||0),pa=FLY?FLY.p.yaw:JSR?JSR.a:player.car?player.car.a:player.a;
   W.f32(px);W.f32(py);W.f32(pz);W.f32(pa);
@@ -12309,8 +12310,8 @@ function mpPlayerWrite(){const W=mpW(160);W.u8(1);
   else if(mode===2){const p=FLY.p;W.f32(p.pitch||0);W.f32(p.roll||0);W.u8((p.gear||0)*255);W.u8(clamp(FLY.thr||0,0,1)*255);}
   else if(mode===3){W.u8(JSK.indexOf(JSR));W.f32(JSR.pitch||0);W.f32(JSR.roll||0);}
   return W.b64();}
-function mpReadPlayer(A,s,now){if(typeof s!=='string'||s.length>400)return;const R=mpR(s);if(!R||R.u8()!==1)return;
-  const mode=R.u8(),t=R.f32(),x=R.f32(),y=R.f32(),z=R.f32(),a=R.f32(),v=R.f32(),fl=R.u8(),an=R.u8(),at=R.u8()/50,bs=R.u8(),hp=R.u8(),st=R.u8();
+function mpReadPlayer(A,s,now){if(typeof s!=='string'||s.length>400)return;const R=mpR(s);if(!R||R.u8()!==MP_PROTO)return;
+  const mode=R.u8(),t=R.f64(),x=R.f32(),y=R.f32(),z=R.f32(),a=R.f32(),v=R.f32(),fl=R.u8(),an=R.u8(),at=R.u8()/50,bs=R.u8(),hp=R.u8(),st=R.u8();
   if(!R.ok||Math.abs(x)>60000||Math.abs(z)>60000||Math.abs(y)>5000)return;
   const S={x,y,z,a,v,mode,fl,act:MP_NAMES[an]||'',at,base:MP_NAMES[bs]||'',hp,stars:st};
   if(mode===1){S.src=R.u8();S.cid=R.u16();S.d=mpDescRead(R);S.steer=R.i8()/100;S.cf=R.u8();S.ep=R.u8();}
@@ -12318,12 +12319,12 @@ function mpReadPlayer(A,s,now){if(typeof s!=='string'||s.length>400)return;const
   else if(mode===3){S.js=R.u8();S.pitch=R.f32();S.roll=R.f32();}
   if(!R.ok||mode>4)return;
   mpSample(A,t,S);mpOff(A,t,now);A.cur=S;}
-function mpOwnedWrite(){const W=mpW(6*22+2),L=[];
+function mpOwnedWrite(){const W=mpW(6*22+9),L=[];
   if(MP.guest)for(const c of ALLCARS){if(c===player.car||c.hidden||c.puppet||c.mpHid||c.mode==='remote')continue;if(Math.hypot(c.x-player.x,c.z-player.z)<220)L.push(c);}
   L.sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
-  const n=Math.min(6,L.length);if(!n)return '';W.f32(mpNow());W.u8(n);for(let i=0;i<n;i++)mpCarWrite(W,L[i].nid,L[i]);return W.b64();}
+  const n=Math.min(6,L.length);if(!n)return '';W.u8(MP_PROTO);W.f64(mpNow());W.u8(n);for(let i=0;i<n;i++)mpCarWrite(W,L[i].nid,L[i]);return W.b64();}
 function mpReadOwned(A,s,now){if(typeof s!=='string'){s='';}const keep=new Set();
-  if(s&&s.length<1000){const R=mpR(s);if(R){const t=R.f32(),n=Math.min(6,R.u8());mpOff(A,t,now);
+  if(s&&s.length<1000){const R=mpR(s);if(R&&R.u8()===MP_PROTO){const t=R.f64(),n=Math.min(6,R.u8());mpOff(A,t,now);
     for(let i=0;i<n&&R.ok;i++){const e=mpCarRead(R);if(!R.ok)break;const k=A.h*65536+e.id;keep.add(k);let O=MP.owned.get(k);
       if(!O){O={peer:A.peer,A,c:mpCarMake(e.d)};O.c.own=true;MP.owned.set(k,O);}
       mpSample(O.c,t,{x:e.x,z:e.z,y:e.y,a:e.a,v:e.v,f:e.f});O.seen=now;}}}
@@ -12372,7 +12373,7 @@ function mpDist(P,x,z){let d=1e9;for(const p of P){const e=Math.hypot(p.x-x,p.z-
 function mpWorldWrite(){
   const kind=[0,1,0,1,2][MP.chunkI++%5],W=mpW(2300),P=mpPlayersPos();
   MP.carById=MP.carById||new Map();MP.pedById=MP.pedById||new Map();
-  W.u8(1);W.u8(kind);W.u16(MP.seq=(MP.seq+1)&0xffff);W.u16(MP.meH);W.f32(mpNow());W.f32(clock);W.f32(DAYOFF);
+  W.u8(MP_PROTO);W.u8(kind);W.u16(MP.seq=(MP.seq+1)&0xffff);W.u16(MP.meH);W.f64(mpNow());W.f32(clock);W.f32(DAYOFF);
   W.u8(Math.max(0,Object.keys(WXS).indexOf(WX.st)));W.u8(WX.cover*255);W.u8(WX.rain*255);W.u8(WX.storm*255);W.u8(WX.wet*255);
   W.u8(TRAINS.length);for(const T of TRAINS){W.f32(T.A);W.u8(clamp(T.spd*4,0,255));W.u8((T.dir>0?1:0)|(T.state==='wait'?2:0)|((T.stopI&15)<<2));W.u16(clamp(T.wait*10,0,65535));}
   const claims=[];if(player.car&&player.car.nid&&!player.car.puppet)claims.push([player.car.nid,MP.meH]);
@@ -12401,8 +12402,8 @@ function mpWorldWrite(){
 }
 const TK_NAMES=Object.keys(TK);
 // a guest reads the host's chunk: the clock, the weather, the trains, then the cars or the people
-function mpReadWorld(s,now){if(s.length>MP_MAXB64+200)return;const R=mpR(s);if(!R||R.u8()!==1)return;
-  const kind=R.u8();R.u16();const ep=R.u16(),t=R.f32(),hc=R.f32(),doff=R.f32(),wst=R.u8(),cov=R.u8()/255,rn=R.u8()/255,sto=R.u8()/255,wet=R.u8()/255;
+function mpReadWorld(s,now){if(s.length>MP_MAXB64+200)return;const R=mpR(s);if(!R||R.u8()!==MP_PROTO)return;
+  const kind=R.u8();R.u16();const ep=R.u16(),t=R.f64(),hc=R.f32(),doff=R.f32(),wst=R.u8(),cov=R.u8()/255,rn=R.u8()/255,sto=R.u8()/255,wet=R.u8()/255;
   if(!R.ok)return;MP.stats.rx++;
   if(ep!==MP.epoch){mpEpoch(ep);}
   const A=MP.av.get(MP.host);const off=A?mpOff(A,t,now):0;MP.hostOff=off;
