@@ -74,6 +74,9 @@ body.flying:not(.touch) #hint{bottom:132px}
 body.touch #help{display:none}
 body.touch #mapwrap{top:auto;bottom:12px;right:12px;width:150px;height:120px}
 body.touch #money{font-size:32px}
+#loot{position:absolute;top:142px;left:18px;font:900 22px/1 var(--font);color:#ffd23e;-webkit-text-stroke:1.5px #3a2a00;paint-order:stroke fill;text-shadow:0 2px 5px #0008}
+#loot[hidden]{display:none}
+body.touch #loot{top:138px;font-size:18px}
 body.touch #clock{top:52px;font-size:16px}
 #nightBtn{position:absolute;top:64px;left:100px;width:34px;height:34px;border-radius:50%;border:2px solid #ffffff80;background:#00000040;font-size:17px;line-height:1;padding:0;pointer-events:auto;cursor:pointer}
 body.touch #nightBtn{top:46px;left:76px;width:30px;height:30px;font-size:15px}
@@ -111,6 +114,7 @@ body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> הליכה ונהיגה · <kbd>Shift</kbd> ריצה<br>
     <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב או מרכבת<br>
     <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
+    <kbd>R</kbd> שוד: קופה בחנות, כייסות מאחור · רכב כספים: לנגוח 3 פעמים · השלל נשמר רק במחבוא, אחרי שמתחמקים מהמשטרה<br>
     <kbd>H</kbd> צופר · <kbd>Z</kbd> <kbd>X</kbd> איתות שמאלה וימינה · <kbd>B</kbd> מהבהבים · <kbd>L</kbd> הבהוב אורות · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     במטוס: <kbd>W</kbd><kbd>S</kbd> מנוע · <kbd>↓</kbd><kbd>↑</kbd> אף · <kbd>←</kbd><kbd>→</kbd> הטיה · <kbd>A</kbd><kbd>D</kbd> הגה · <kbd>B</kbd> בלמים · <kbd>V</kbd> תא טייס<br>
     <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
@@ -9795,6 +9799,7 @@ function collideCar(c){
     const hit=boxHit(A,carBox(o));if(!hit)continue;
     const vA=pointVel(c,hit.p),vB=pointVel(o,hit.p),vn=(vA.x-vB.x)*hit.n.x+(vA.z-vB.z)*hit.n.z;
     if(c===player.car&&o.police&&vn<-3&&clock-WANTED.ramT>2){WANTED.ramT=clock;crime(2,'פגיעה בניידת',o.x,o.z);}
+    if(c===player.car&&o.cash&&vn<-6)robRam(o,-vn);                       // (v57) the cash van rammed
     if(o.mode==='truck'){if(vn<-2)o.truck.bump=1.2;}                     // (a truck: it brakes; it is not knocked about)
     else if(o.mode==='ai'||o.mode==='hw'){
       if(vn>-7){o.bump=1.6;if(vn<-2)horn(o);}                         // a nudge: the traffic car stops a moment
@@ -9932,6 +9937,7 @@ function updatePed(q,dt){
   }else if(q.mode==='keeper'){const K=q.keep;
     if(!K){q.mode='loop';joinNearestLoop(q);}
     else if(Math.hypot(K.x-q.x,K.z-q.z)>0.25){speed=1.1;q.base=null;stepTo(q,K.x,K.z,speed,dt);q.y=K.U.fl;}
+    else if(K.held||(K.scared||0)>clock){q.y=K.U.fl;q.a=turnTo(q.a,Math.atan2(player.x-q.x,player.z-q.z),dt*5);q.base='Guard';}   // (v57) held up
     else{const near=!player.car&&Math.hypot(player.x-q.x,player.z-q.z)<3.2;q.y=K.U.fl;
       q.a=turnTo(q.a,near?Math.atan2(player.x-q.x,player.z-q.z):K.face,dt*4);
       if(near)q.base='Talk';else{if(q.base==='Talk')q.base=null;if((K.t-=dt)<=0){K.t=rand(8,24);q.base=Math.random()<0.4?'Phone':null;}}}
@@ -10279,7 +10285,7 @@ function hurtPlayer(dmg,fx,fz,n){
   if(player.car||FLY||JSR||player.down>0)return;
   player.hp-=dmg;player.hitT=clock;player.guardT=clock+4;
   const dx=player.x-fx,dz=player.z-fz,d=Math.hypot(dx,dz)||1;player.push={x:dx/d*(n==='Cross'?1.3:0.9),z:dz/d*(n==='Cross'?1.3:0.9)};
-  if(player.hp<=0){player.hp=0;knockPlayer(dx/d,dz/d,1.5,3);flash('נפלת!','#ff6b5e');for(const q of peds)endFight(q);return;}
+  if(player.hp<=0){player.hp=0;knockPlayer(dx/d,dz/d,1.5,3);flash('נפלת!','#ff6b5e');robLose(0.5,'חצי מהשלל אבד');for(const q of peds)endFight(q);return;}
   const r=n==='Cross'||Math.random()<0.55?'HitHead':'HitBody';
   player.act={n:r,t:0,dur:clipDur(player.model,r),done:true};smack(0.8);
 }
@@ -10630,6 +10636,11 @@ function drawMap(){
     m.moveTo(0,11);m.lineTo(2,3);m.lineTo(11,-1);m.lineTo(11,-4);m.lineTo(2,-3);m.lineTo(1.5,-8);m.lineTo(4,-11);m.lineTo(-4,-11);m.lineTo(-1.5,-8);m.lineTo(-2,-3);m.lineTo(-11,-4);m.lineTo(-11,-1);m.lineTo(-2,3);m.closePath();m.stroke();m.fill();m.restore();}
   m.restore();
   // the job's marker (kept inside the frame), and the player's arrow
+  {const mk=(x,z,col,r)=>{const dx=x-px,dz=z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
+      k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));m.fillStyle=col;m.strokeStyle='#000';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,r,0,7);m.fill();m.stroke();};
+    if(ROB.loot>0)for(const h of ROB.hide)mk(h.x,h.z,'#4dff8a',12);                      // (v57) the hideouts, the cash van, the bags
+    if(ROB.van&&ROB.van.cash&&!ROB.van.cash.open)mk(ROB.van.x,ROB.van.z,'#ffd23e',10);
+    for(const b of ROB.bags)mk(b.x,b.z,'#ffd23e',6);}
   if(job&&job.mark){const dx=job.mark.x-px,dz=job.mark.z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
     k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));
     m.fillStyle='#ff9a2e';m.strokeStyle='#3a1d00';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,12,0,7);m.fill();m.stroke();}
@@ -10641,7 +10652,7 @@ function drawMap(){
 // indicators (in a row at the bottom, below the player); flying the throttle. The big one says what it does now
 function touchButtons(){
   const car=!!player.car&&!FLY,foot=!player.car&&!FLY&&!JSR&&!RIDE,set=(id,on)=>{const b=$(id);if(b.hidden===on)b.hidden=!on;};
-  set('tJ',foot);set('tR',foot);set('tP',foot);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);set('tTu',!!FLY);set('tTd',!!FLY);
+  set('tJ',foot);set('tR',foot);set('tP',foot);if(ROB.btn)set('tRob',foot&&!!robTarget());set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);set('tTu',!!FLY);set('tTd',!!FLY);
   let l='F';if(FLY||JSR||RIDE||player.car)l='צא';else if(planeNear())l='מטוס';else if(jsNear())l='אופנוע';else if(trainBoardable())l='רכבת';else if(nearestCar())l='רכב';
   const f=$('tF');if(f.textContent!==l){f.textContent=l;f.classList.toggle('dim',l==='F');}
 }
@@ -10669,9 +10680,11 @@ function updateHUD(dt){
   else if(FLY)h=FLY.crashT>0?'':FLY.edge?'סוף האזור – המטוס פונה חזרה':FLY.stall?'⚠ הזדקרות! אף למטה (<b>↑</b>) ומנוע':canLeavePlane()?'<b>F</b> לצאת מהמטוס · <b>W</b> מנוע · <b>A</b>/<b>D</b> היגוי':
     '<b>W</b>/<b>S</b> מנוע · חצים: אף והטיה · <b>V</b> תא טייס';
   else if(JSR)h=JSR.edge>0?'סוף האזור – חזור אל החוף':canLeaveJetSki()?'<b>F</b> לרדת לחוף · <b>W</b> גז':'<b>W</b> גז · <b>S</b> ברקס/אחורה · <b>A</b>/<b>D</b> היגוי';
+  else if(ROB.hold)h='שוד! עוד '+Math.max(1,Math.ceil(ROB.hold.dur-ROB.hold.t))+' שנ׳ – אל תתרחק מהקופה';
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
   else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
   else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
+  else if(!player.car&&(ROB.rt=robTarget()))h=ROB.rt.shop?((ROB.robbed.get(ROB.rt.shop)||0)>clock?'הקופה ריקה – נשדדה לפני רגע':'<b>R</b> לשדוד את הקופה'):'<b>R</b> לכייס';
   else if(!player.car){const c=nearestCar();if(c)h='<b>F</b> '+(c.mode==='ai'||c.mode==='hw'?'לקחת את הרכב':'להיכנס לרכב');}
   else if(Math.abs(player.car.v)<4)h='<b>F</b> לצאת מהרכב';
   if($('hint').innerHTML!==h)$('hint').innerHTML=h;
@@ -10706,6 +10719,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyC')camFar=!camFar;
   if(e.code==='KeyV'&&FLY)FLY.cock=!FLY.cock;
   if(e.code==='KeyQ')startMove();
+  if(e.code==='KeyR')robKey();
   if(e.code==='KeyG')$('fps').hidden=!$('fps').hidden;
   if(e.code==='KeyN')nightToggle();
   if(e.code==='KeyT')wxToggle();
@@ -10940,6 +10954,137 @@ const COP_WHITE='#f3f4f2',STATIONS=[];
 const POLICE_EX={W:44,D:20,H:11.6,SIGN:{y:-10.13,x0:-8.6,x1:8.6,z0:9.75,z1:11.05}};
 const starsOf=h=>h>=15?5:h>=10?4:h>=6?3:h>=3?2:h>=0.5?1:0;
 const pdist=(o)=>Math.hypot(o.x-player.x,o.z-player.z);
+// =====================================================================================================
+// (v57) robberies: a shop's till (the keeper's hands up for 6 s, maybe the alarm), the cash van (rammed three times
+// its back doors burst and the money bags spill on the road), pickpockets (from behind a passer-by). What's taken is
+// loot, not money: it is the player's only once hidden at a hideout (the city's, by the start, or the country
+// town's) with the police shaken off. Caught, the loot is taken; knocked out, half of it is lost
+// =====================================================================================================
+const ROB={loot:0,hold:null,van:null,vanT:100,bags:[],hide:[],init:false,el:null,btn:null,ramT:-9,hideT:-9,robbed:new Map()};
+const ROB_PAY={'תכשיטים':[500,900],'סלולר':[350,700],'אופטיקה':[300,600],'בית מרקחת':[300,600],'יין ומשקאות':[250,500],'בגדים':[200,450],'נעליים':[200,450],
+  'קיוסק':[90,200],'גלידה':[80,180],'פרחים':[90,200],'מיצים':[80,180]};
+function robInit(){
+  ROB.init=true;
+  const b=blockAt(1,1),H=(x,z,name)=>{const y=groundY(x,z,2),g=new THREE.Group();
+    const ring=new THREE.Mesh(new THREE.RingGeometry(2.4,3.2,48).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0x21c25a,transparent:true,opacity:0.6,depthWrite:false}));
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(0.35,0.35,30,10,1,true),new THREE.MeshBasicMaterial({color:0x4dff8a,transparent:true,opacity:0.16,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));
+    ring.position.y=0.07;beam.position.y=15;g.add(ring,beam);g.position.set(x,y,z);g.visible=false;scene.add(g);ROB.hide.push({x,z,y,name,g,ring});};
+  if(b)H((b.x0+b.x1)/2-12,b.z1+3.9,'המחבוא בעיר');
+  H(TOWN.x-40+11,TOWN.z-52+10,'המחבוא בעמק השיבולים');
+  // the bags: one instanced mesh (a sack, its neck tied), bobbing and turning on the road
+  const bg=new THREE.LatheGeometry([[0,0],[0.17,0.01],[0.23,0.08],[0.25,0.2],[0.22,0.32],[0.12,0.42],[0.06,0.46],[0.07,0.5],[0.1,0.55],[0.06,0.58],[0,0.58]].map(p=>new THREE.Vector2(p[0],p[1])),12);
+  const cv=document.createElement('canvas');cv.width=256;cv.height=128;{const x=cv.getContext('2d');x.fillStyle='#7d5f34';x.fillRect(0,0,256,128);
+    for(let i=0;i<900;i++){x.fillStyle='rgba('+(Math.random()<0.5?'60,40,20':'190,160,110')+',0.18)';x.fillRect(Math.random()*256,Math.random()*128,2,1);}
+    x.fillStyle='#2e6b34';x.fillRect(0,0,256,14);x.font='900 52px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#1f4f26';
+    x.fillText('₪',64,72);x.fillText('₪',192,72);}
+  const bt=new THREE.CanvasTexture(cv);
+  ROB.bagIm=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:bt,roughness:0.9,emissive:0x2a1c06,emissiveIntensity:0.5}),8);
+  ROB.bagIm.count=0;ROB.bagIm.frustumCulled=false;ROB.bagIm.castShadow=true;scene.add(ROB.bagIm);
+  ROB.beacon=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.16,0.34),new THREE.MeshBasicMaterial({color:0xffa41c}));ROB.beacon.visible=false;scene.add(ROB.beacon);
+  // the notes flying from the till or a burst van (one cloud of green points)
+  const N=120,G=new THREE.BufferGeometry(),P=new Float32Array(N*3),A=new Float32Array(N);
+  G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('al',new THREE.BufferAttribute(A,1));
+  const M=new THREE.ShaderMaterial({uniforms:{uH:{value:400}},transparent:true,depthWrite:false,
+    vertexShader:'attribute float al;varying float vA;uniform float uH;void main(){vA=al;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=al>0.0?min(9.0,0.1*projectionMatrix[1][1]*uH/max(0.5,-mv.z)):0.0;}',
+    fragmentShader:'varying float vA;void main(){vec2 d=abs(gl_PointCoord-0.5);if(d.y>0.22)discard;float e=step(0.38,d.x)+step(0.16,d.y);gl_FragColor=vec4(mix(vec3(0.62,0.85,0.55),vec3(0.35,0.62,0.33),min(1.0,e)),vA*0.95);}'});
+  ROB.notes={pts:new THREE.Points(G,M),P,A,V:new Float32Array(N*3),L:new Float32Array(N),N,k:0,any:false};ROB.notes.pts.frustumCulled=false;scene.add(ROB.notes.pts);
+  // the HUD: the loot under the money; on touch, a button
+  const e=document.createElement('div');e.id='loot';e.hidden=true;document.getElementById('money').after(e);ROB.el=e;
+  const t=document.createElement('div');t.className='tb';t.id='tRob';t.textContent='שוד';t.hidden=true;t.style.cssText='right:180px;bottom:150px;background:#a0262666';
+  const tc=document.getElementById('touch');if(tc){tc.appendChild(t);t.addEventListener('touchstart',ev=>{ev.preventDefault();robKey();},{passive:false});}ROB.btn=t;
+}
+function robNotes(x,y,z,n){const S=ROB.notes;if(!S)return;for(let i=0;i<n;i++){const k=S.k;S.k=(k+1)%S.N;
+  S.P[k*3]=x;S.P[k*3+1]=y;S.P[k*3+2]=z;S.V[k*3]=rr(-2,2);S.V[k*3+1]=rr(1.5,4);S.V[k*3+2]=rr(-2,2);S.L[k]=rr(1.2,2.2);S.A[k]=1;S.any=true;}}
+function robLootAdd(v,why){ROB.loot+=v;coin();flash('+₪'+v.toLocaleString('en-US')+' לשלל ('+why+') · להסתיר במחבוא','#ffd23e');robHUD();}
+function robLose(f,why){if(ROB.loot<=0)return;const l=Math.round(ROB.loot*f);ROB.loot-=l;if(l>0)setTimeout(()=>flash(why+' (−₪'+l.toLocaleString('en-US')+')','#ff6b5e'),2700);robHUD();}
+function robHUD(){const e=ROB.el;if(!e)return;e.hidden=ROB.loot<=0;const t='💰 שלל ₪'+ROB.loot.toLocaleString('en-US');if(e.textContent!==t)e.textContent=t;}
+// what R would rob now: the till of the shop the player stands in (by its keeper), or the passer-by in front of him
+function robTarget(){
+  if(player.car||FLY||JSR||RIDE||player.down>0||ROB.hold)return null;
+  const U=shopAt(player.x,player.z,0.3);
+  if(U&&U.keeper&&U.keeper.mode==='keeper'&&U.keeper.keep&&Math.hypot(U.keeper.x-player.x,U.keeper.z-player.z)<3.2)return {shop:U,q:U.keeper};
+  let best=null,bd=1.5;
+  for(const q of walkersNear(player.x,player.z,1.6)){if(!q.ped||q.robbed||!(q.mode==='loop'||q.mode==='path'||q.mode==='line'||q.mode==='wait'||q.mode==='still'))continue;
+    const dx=player.x-q.x,dz=player.z-q.z,d=Math.hypot(dx,dz);if(d>=bd||d<0.2)continue;
+    if((dx*Math.sin(q.a)+dz*Math.cos(q.a))/d>-0.5)continue;best=q;bd=d;}      // (behind them: within 60 degrees of their back)
+  return best?{pick:best}:null;
+}
+function robKey(){
+  const T=robTarget();if(!T)return;
+  if(T.shop){const U=T.shop,q=T.q;
+    if((ROB.robbed.get(U)||0)>clock){flash('הקופה ריקה – חזור מאוחר יותר','#ffb86b');return;}
+    ROB.hold={U,q,t:0,dur:6,alarm:Math.random()<0.35};q.keep.held=true;
+    player.a=Math.atan2(q.x-player.x,q.z-player.z);
+    for(const o of walkersNear(player.x,player.z,15))if(o.ped&&o!==q)flee(o,player.x,player.z,6);
+    flash(ROB.hold.alarm?'שוד! המוכר לחץ על האזעקה!':'שוד! ידיים למעלה – אל תתרחק','#ff9a3e');
+    if(ROB.hold.alarm){crime(2,'אזעקה בחנות',q.x,q.z);robBell();}
+    return;}
+  const q=T.pick;q.robbed=true;const v=Math.round(rr(20,120));
+  if(Math.random()<0.3){q.a=Math.atan2(player.x-q.x,player.z-q.z);flash('גנב! תפסו אותו!','#ff6b5e');
+    for(const o of walkersNear(q.x,q.z,12))if(o.ped)flee(o,player.x,player.z,5);crime(1,'כייסות',q.x,q.z);}
+  robLootAdd(v,'כייסות');
+}
+function robBell(){if(!AC)return;for(let i=0;i<14;i++)setTimeout(()=>tone(i%2?1180:960,0.09,'square',0.035),i*110);}
+function robStep(dt){
+  if(!ROB.init){if(!CHUNKS.length)return;robInit();}
+  // the hold-up
+  const H=ROB.hold;
+  if(H){const q=H.q,U=H.U;
+    if(q.mode!=='keeper'||!q.keep||!U.g||player.car||player.down>0||Math.hypot(player.x-q.x,player.z-q.z)>3.6){
+      if(q.keep)q.keep.held=false;ROB.hold=null;flash('השוד בוטל','#ff6b5e');}
+    else{H.t+=dt;if(H.t>H.dur*0.45&&Math.random()<dt*14)robNotes(q.x,U.fl+1.1,q.z,1);
+      if(H.t>=H.dur){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
+        q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);ROB.hold=null;robNotes(q.x,U.fl+1.2,q.z,24);
+        robLootAdd(v,'שוד '+U.name);crime(3,'שוד חנות',q.x,q.z);}}}
+  robVan(dt);
+  // the bags
+  const B=ROB.bags;
+  if(B.length){const who=player.car&&!FLY?player.car:(!JSR&&!RIDE&&!FLY?player:null),R=player.car?2.8:1.6;
+    for(let i=B.length-1;i>=0;i--){const b=B[i];b.t-=dt;
+      if(who&&Math.hypot(who.x-b.x,who.z-b.z)<R&&Math.abs((who.y||0)-b.y)<2.5){B.splice(i,1);robNotes(b.x,b.y+0.6,b.z,10);robLootAdd(b.v,'שק כסף');continue;}
+      if(b.t<=0)B.splice(i,1);}
+    for(let i=0;i<B.length;i++){const b=B[i];_q.setFromEuler(_ge.set(0,clock*1.6+b.ph,0));_m4.compose(_v3.set(b.x,b.y+0.08*Math.sin(clock*3+b.ph),b.z),_q,_one);ROB.bagIm.setMatrixAt(i,_m4);}
+    ROB.bagIm.instanceMatrix.needsUpdate=true;}
+  ROB.bagIm.count=B.length;
+  // the hideouts: shown while there's loot; hidden there (the police shaken off) it's money
+  for(const h of ROB.hide){h.g.visible=ROB.loot>0;if(!h.g.visible)continue;h.ring.material.opacity=0.5+0.2*Math.sin(clock*3);
+    const o=player.car||player;if(Math.hypot(o.x-h.x,o.z-h.z)<3.4&&!FLY){
+      if(WANTED.stars>0){if(clock-ROB.hideT>4){ROB.hideT=clock;flash('קודם תתחמק מהמשטרה – ואז תחזור למחבוא','#ffb86b');}}
+      else{const v=ROB.loot;ROB.loot=0;addMoney(v);coin();setTimeout(coin,180);flash('השלל הוסתר! +₪'+v.toLocaleString('en-US'),'#7ee08a');robHUD();}}}
+  // the notes
+  const S=ROB.notes;if(S&&S.any){S.pts.material.uniforms.uH.value=renderer.domElement.height*0.5;let any=false;
+    for(let k=0;k<S.N;k++){if(S.A[k]<=0)continue;S.L[k]-=dt;if(S.L[k]<=0){S.A[k]=0;continue;}any=true;
+      S.V[k*3]*=0.97;S.V[k*3+2]*=0.97;S.V[k*3+1]=Math.max(-1.2,S.V[k*3+1]-6*dt);
+      S.P[k*3]+=S.V[k*3]*dt+Math.sin(clock*7+k)*0.01;S.P[k*3+1]+=S.V[k*3+1]*dt;S.P[k*3+2]+=S.V[k*3+2]*dt;S.A[k]=Math.min(1,S.L[k]*1.5);}
+    S.any=any;const G=S.pts.geometry;G.attributes.position.needsUpdate=G.attributes.al.needsUpdate=true;}
+}
+// the cash van: a traffic SUV, dark grey, an amber beacon on its roof; rammed (over 6 m/s) three times, or once hard
+function robVan(dt){
+  let c=ROB.van;
+  if(!c){ROB.vanT-=dt;if(ROB.vanT>0)return;ROB.vanT=25;
+    let best=null,bs=-1;for(const o of ALLCARS){if(o.mode!=='ai'||o.police||o.hidden||o.cash)continue;const d=Math.hypot(o.x-player.x,o.z-player.z);if(d<120||d>450)continue;
+      const sc=(o.kind==='suv'?2:1)+Math.random();if(sc>bs){bs=sc;best=o;}}
+    if(!best)return;c=best;c.cash={col:c.col.clone(),hits:0,open:false};c.col.setRGB(0.016,0.02,0.03);if(c.vis){c.vis.paint.color.copy(c.col);c.vis.doorPaint.color.copy(c.col);}
+    ROB.van=c;flash('💰 רכב כספים יצא לדרך – מסומן במפה','#ffd23e');return;}
+  const d=Math.hypot(c.x-player.x,c.z-player.z);
+  if(c===player.car||(!c.cash.open&&d>700)||(c.cash.open&&!ROB.bags.length&&d>60)){robVanRelease();return;}
+  ROB.beacon.visible=!c.cash.open||Math.sin(clock*9)>0;ROB.beacon.position.set(c.x,(c.y||0)+1.78,c.z);ROB.beacon.rotation.y=clock*6;
+  ROB.beacon.material.color.setHex(Math.sin(clock*12)>0?0xffa41c:0x6a3a00);
+}
+function robVanRelease(){const c=ROB.van;if(!c)return;if(c.cash){c.col.copy(c.cash.col);if(c.vis){c.vis.paint.color.copy(c.col);c.vis.doorPaint.color.copy(c.col);}c.cash=null;}
+  ROB.van=null;ROB.vanT=rr(180,300);if(ROB.beacon)ROB.beacon.visible=false;}
+function robRam(o,sp){
+  if(!o.cash||o.cash.open||clock-ROB.ramT<0.7)return;ROB.ramT=clock;o.cash.hits++;
+  if(o.cash.hits<3&&sp<14){flash('רכב הכספים נפגע ('+o.cash.hits+'/3)','#ffd23e');if(o.cash.hits===1)crime(1,'תקיפת רכב כספים',o.x,o.z);return;}
+  o.cash.open=true;
+  if(o.mode==='ai'||o.mode==='hw')freeCar(o,Math.sin(o.a)*o.v*0.3,Math.cos(o.a)*o.v*0.3);else{o.vx*=0.4;o.vz*=0.4;}
+  o.haz=true;o.hazT=90;
+  const fx=Math.sin(o.a),fz=Math.cos(o.a);
+  for(let i=0;i<5;i++){const x=o.x-fx*(3+i*0.9)+fz*rr(-2.2,2.2),z=o.z-fz*(3+i*0.9)-fx*rr(-2.2,2.2);
+    ROB.bags.push({x,z,y:groundY(x,z,(o.y||0)+1),v:Math.round(rr(300,450)/10)*10,t:45,ph:rand(0,6.28)});}
+  robNotes(o.x-fx*2.6,(o.y||0)+1.2,o.z-fz*2.6,40);crash(10);
+  flash('הדלתות האחוריות נפרצו! אסוף את שקי הכסף','#ffd23e');crime(6,'שוד רכב כספים',o.x,o.z);
+}
 // ---- crimes: each adds its weight to the heat (more when police see it); the stars only go up here
 function crime(w,why,x,z){
   if(state!=='play')return;
@@ -11161,7 +11306,7 @@ function busted(){
   if(player.car){const c=player.car;c.v=c.vx=c.vz=0;exitCar();c.mode='parked';}
   if(S){player.x=S.door.x;player.z=S.door.z;player.y=groundY(player.x,player.z);player.a=S.door.a;camYaw=S.door.a;}
   player.hp=100;player.down=0;player.act=null;player.push=null;
-  clearWanted();WANTED.trail.length=0;WANTED.fade=1.6;
+  clearWanted();WANTED.trail.length=0;WANTED.fade=1.6;robLose(1,'השלל הוחרם');if(ROB.hold){if(ROB.hold.q.keep)ROB.hold.q.keep.held=false;ROB.hold=null;}
   flash(fine>0?'נעצרת! קנס ₪'+fine.toLocaleString('en-US'):'נעצרת!','#ff6b5e');
 }
 // the player takes a police car: out of the chase, and the pool's no longer (a car of the player's now)
@@ -11415,7 +11560,7 @@ function update(dt){
     if(c.mode==='ai')updateAI(c,dt);else if(c.mode==='hw')updateHW(c,dt);else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   updateTrucks(dt);
-  if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);updateTrains(dt);updatePlanes(dt);
+  if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);updateParking(dt);updatePolice(dt);robStep(dt);updateTrains(dt);updatePlanes(dt);
   for(let i=peds.length-1;i>=0;i--)updatePed(peds[i],dt);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
@@ -11470,7 +11615,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{ROB,robKey,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
