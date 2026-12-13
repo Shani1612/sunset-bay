@@ -10684,7 +10684,7 @@ function updateHUD(dt){
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
   else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
   else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
-  else if(!player.car&&(ROB.rt=robTarget()))h=ROB.rt.shop?((ROB.robbed.get(ROB.rt.shop)||0)>clock?'הקופה ריקה – נשדדה לפני רגע':'<b>R</b> לשדוד את הקופה'):'<b>R</b> לכייס';
+  else if(!player.car&&(ROB.rt=robTarget()))h=ROB.rt.shop?((ROB.robbed.get(ROB.rt.shop)||0)>clock?'הקופה ריקה – נשדדה לפני רגע':(MOBILE?'<b>שוד</b> – לשדוד את הקופה':'<b>R</b> לשדוד את הקופה')):(MOBILE?'<b>שוד</b> – לכייס':'<b>R</b> לכייס');
   else if(!player.car){const c=nearestCar();if(c)h='<b>F</b> '+(c.mode==='ai'||c.mode==='hw'?'לקחת את הרכב':'להיכנס לרכב');}
   else if(Math.abs(player.car.v)<4)h='<b>F</b> לצאת מהרכב';
   if($('hint').innerHTML!==h)$('hint').innerHTML=h;

@@ -1155,6 +1155,31 @@ The airport got what a real one has around its runway and apron (all original de
     for a raise is now 75% of the frame, up from 45%.
   - **Sharpness:** the pixel ratio never goes below 1, and the shadow map is up to 1536.
 
+## v57: robberies
+
+All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot isn't money yet: it is carried
+(the gold "💰 שלל" line under the money) until it is taken to a hideout with no stars.
+
+- **Shop hold-up:** R (the red "שוד" button on a phone) within 3.2 m of a keeper at their counter.
+  - The keeper holds the `Guard` pose for 6 s while the player stays within 3.6 m; walking away, getting into a car,
+    or being knocked down calls it off.
+  - People within 15 m flee. There's a 35% chance of the alarm bell (`crime(2)` at once).
+  - The take is by shop kind (`ROB_PAY`), then `crime(3,'שוד חנות')`. The till stays empty for 5 minutes
+    (`ROB.robbed`), and the hint says so.
+- **Cash van:** every 3 to 5 minutes an AI car 120–450 m away (an SUV when one is there) is painted near-black,
+  with an amber beacon and a gold dot on the minimap.
+  - Rams over 6 m/s from the player's car count (the hook is in `collideCar`). Three, or one over 14 m/s, stop it
+    with hazards on, spill 5 sacks of ₪300–450 and call `crime(6)`.
+  - Sacks are one `InstancedMesh` (a lathe sack with a ₪ burlap texture) and last 45 s.
+  - The van goes back to its own colour when it is out of range or emptied (`robVanRelease`).
+- **Pickpocketing:** behind a walker (within 1.5 m, within 60° of their back), ₪20–120, once per person; 30% of the
+  time they notice (`crime(1)`).
+- **Hideouts:** a green ring and beam in the city (mid-block of `blockAt(1,1)`) and in the country town. With stars
+  they say "קודם תתחמק מהמשטרה"; without, the loot goes to the money.
+- **Losing it:** `busted()` takes all the loot, and being knocked down takes half.
+- The notes are one `Points` cloud with a small green-note shader (at most 9 px).
+- Test: `tools/test/rob_test.js` (run it as it is, not stringified).
+
 ## v50: fixes after v49
 
 - **The airport's lights** were seen from everywhere. The tower beacon, the approach strobes and the vehicle beacons
