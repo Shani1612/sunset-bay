@@ -12085,7 +12085,7 @@ function updateTrains(dt){
 // knocks and pushes go to the host, which applies them. Without a room (signed out, a public link, the tests): one
 // player, as before. ?mp=mock: a BroadcastChannel standing in for the room (the tests' several tabs)
 // =====================================================================================================
-const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,host:'',isHost:true,guest:false,epoch:0,
+const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,host:'',isHost:true,guest:false,epoch:0,connection:'connecting',
   peers:new Map(),av:new Map(),cars:new Map(),owned:new Map(),peds:new Map(),susp:null,
   sendT:0,chunkI:0,seq:0,rr:{car:0,ped:0,far:0},hits:[],hitSeq:0,seen:new Map(),
   chat:{i:0,s:'',t:-99},log:[],name:'',hostOff:null,hostW:null,wxMode:'auto',
@@ -12200,19 +12200,28 @@ function mpMockRoom(){
 }
 async function mpTrysteroRoom(roomId){
   const {joinRoom}=await import('https://esm.run/trystero/torrent');
-  const room=joinRoom({appId:'sunset-bay-city-mp'},roomId),action=room.makeAction('pr'),self=await room.getSelf();
+  const room=joinRoom({appId:'sunset-bay-city-mp',trackerUrls:['wss://tracker.openwebtorrent.com','wss://tracker.btorrent.xyz','wss://tracker.webtorrent.dev'],
+    rtcConfig:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}},roomId),action=room.makeAction('pr'),self=await room.getSelf();
+  MP.me=self.peerId||'';MP.meH=MP.me?mpHash(MP.me):0;
   let mine={},connected=true;const peers=new Map(),peerHandlers=[],connectionHandlers=[],errorHandlers=[];
   const notifyPeers=()=>{const event={peers:[...peers.values()],joined:[],left:[],updated:[]};for(const fn of peerHandlers)fn(event);};
   const notifyConnection=connected=>{for(const fn of connectionHandlers)fn(connected);};
-  const setPeer=(peerId,userId,presence)=>{if(!peerId)return;peers.set(peerId,{peer:peerId,by:userId,isMe:false,sameTab:userId===self.userId,kind:'viewer',guest:false,presence,updatedAt:Date.now()});notifyPeers();};
-  action.onMessage((presence,{peerId,userId})=>{if(!presence||typeof presence!=='object')return;setPeer(peerId,userId,presence);});
-  room.onPeerJoin(({peerId,userId})=>{setPeer(peerId,userId,peers.get(peerId)?.presence||{});action.send(mine).catch(e=>console.warn('room',e&&e.code||e));},{replay:true});
-  room.onPeerLeave(({peerId})=>{peers.delete(peerId);notifyPeers();});
-  room.onError(error=>{connected=false;notifyConnection(false);for(const fn of errorHandlers)fn(error);});
+  const setPeer=(peerId,userId,presence)=>{if(!peerId)return;peers.set(peerId,{peer:peerId,by:userId,isMe:false,sameTab:false,kind:'viewer',guest:false,presence,updatedAt:Date.now()});notifyPeers();};
+  const sendPr=target=>action.send(JSON.parse(JSON.stringify(mine)),target?{target}:undefined);
+  action.onMessage((presence,meta={})=>{if(!presence||typeof presence!=='object')return;
+    const peerId=typeof meta==='string'?meta:meta.peerId,userId=typeof meta==='object'?meta.userId:undefined;
+    if(peerId===MP.me)return;setPeer(peerId,userId,presence);});
+  room.onPeerJoin(peer=>{const {peerId,userId}=typeof peer==='string'?{peerId:peer}:peer||{};
+    if(!peerId||peerId===MP.me)return;connected=true;notifyConnection(true);setPeer(peerId,userId,peers.get(peerId)?.presence||{});
+    sendPr(peerId).catch(e=>console.error('[multiplayer] Trystero presence send failed',e));},{replay:true});
+  room.onPeerLeave(peer=>{const peerId=typeof peer==='string'?peer:peer&&peer.peerId;if(!peerId)return;
+    peers.delete(peerId);notifyPeers();});
+  room.onError(error=>{connected=false;notifyConnection(false);console.error('[multiplayer] Trystero/WebRTC error',error);for(const fn of errorHandlers)fn(error);});
   return {
-    async presence(patch){const next=Object.assign({},mine);for(const k in patch){if(patch[k]===null)delete next[k];else next[k]=patch[k];}
+    async presence(patch){const next=Object.assign({},mine,patch);for(const k in patch){if(patch[k]===null)delete next[k];}
       if(JSON.stringify(next).length>4096)throw {code:'invalid_argument',message:'presence over 4 KiB'};
-      mine=next;await action.send(mine);},
+      mine=next;await sendPr();},
+    selfId:MP.me,
     peers(){return [...peers.values()];},
     onPeers(fn,onError){peerHandlers.push(fn);if(onError)errorHandlers.push(onError);setTimeout(()=>fn({peers:[...peers.values()],joined:[],left:[],updated:[]}),0);
       return ()=>{let i=peerHandlers.indexOf(fn);if(i>=0)peerHandlers.splice(i,1);if(onError){i=errorHandlers.indexOf(onError);if(i>=0)errorHandlers.splice(i,1);}};},
@@ -12232,10 +12241,10 @@ async function mpStart(){
     try{MP.user=await window.claude.use('user');}catch(e){MP.user=null;}}
   if(!room&&LOOKQ.get('mp')!=='mock')try{room=await mpTrysteroRoom(roomId);}catch(e){console.warn('Trystero room',e);MP.starting=false;MP.status='';return;}
   if(!room){MP.starting=false;MP.status='';return;}
-  MP.room=room;MP.on=true;MP.t0=mpNow();
-  room.onPeers(()=>{MP.dirty=true;},e=>{console.warn('room',e&&e.code);mpStop();});
+  MP.room=room;MP.me=room.selfId||MP.me;MP.meH=MP.me?mpHash(MP.me):MP.meH;MP.connection='searching';MP.on=true;MP.t0=mpNow();
+  room.onPeers(()=>{MP.dirty=true;},e=>{MP.connection='error';console.error('[multiplayer] room error',e);});
   // (my seniority: later than everyone already here, whatever the clocks say; set once the room has answered)
-  setTimeout(()=>{let mx=0;for(const p of room.peers()){const j=p.presence&&+p.presence.j;if(!p.sameTab&&Number.isFinite(j))mx=Math.max(mx,j);}
+  setTimeout(()=>{let mx=0;for(const p of room.peers()){const j=p.presence&&+p.presence.j;if(!p.isMe&&p.peer!==MP.me&&Number.isFinite(j))mx=Math.max(mx,j);}
     MP.j=Math.max(Date.now(),mx+1);MP.ready=true;mpSend(true);},1600);
 }
 function mpStop(){if(!MP.on)return;if(MP.guest)mpBecomeHost();MP.on=false;MP.ready=false;for(const [k] of MP.av)mpAvatarDrop(k);MP.status='';}
@@ -12245,11 +12254,12 @@ function mpFrame(dt){
   if(!MP.on)return;
   const now=mpNow(),list=MP.room.peers();const live=new Set();
   let host=MP.ready?{peer:'me',j:MP.j}:null;
-  for(const p of list){if(p.sameTab){MP.me=p.peer;MP.meH=mpHash(p.peer);continue;}
-    const pr=p.presence||{};if(p.kind!=='viewer')continue;live.add(p.peer);
+  for(const p of list){if(p.isMe||p.peer===MP.me||(!MP.me&&p.sameTab)){if(!MP.me){MP.me=p.peer;MP.meH=mpHash(p.peer);}continue;}
+    const pr=p.presence||{};live.add(p.peer);
     const j=+pr.j;if(Number.isFinite(j)&&j>0&&(!host||j<host.j||j===host.j&&p.peer<(host.peer==='me'?MP.me:host.peer)))host={peer:p.peer,j};
     mpPeer(p,now);}
   for(const [k] of MP.av)if(!live.has(k))mpAvatarDrop(k);
+  if(live.size)MP.connection='connected';else if(MP.connection!=='error')MP.connection='searching';
   for(const [k,o] of MP.owned)if(!live.has(o.peer)){mpCarDrop(o.c);MP.owned.delete(k);}
   if(MP.ready&&host){const h=host.peer==='me'?'':host.peer;
     if(h!==MP.host||(h===''&&MP.guest)){MP.host=h;if(h==='')mpBecomeHost();else mpBecomeGuest();}}
@@ -12343,7 +12353,7 @@ function mpSend(force){
   for(const k in P)if(P[k]==='')P[k]=null;
   const len=JSON.stringify(P).length;MP.stats.max=Math.max(MP.stats.max,len);
   if(len>4000&&P.w){P.w=null;}
-  MP.room.presence(P).catch(e=>{MP.stats.err=(MP.stats.err||0)+1;});MP.stats.chunks++;
+  MP.room.presence(P).catch(e=>{MP.stats.err=(MP.stats.err||0)+1;console.error('[multiplayer] presence send failed',e);});MP.stats.chunks++;
 }
 function mpAnyGuest(){for(const [,A] of MP.av)if(A.cur)return true;return false;}
 
@@ -12594,8 +12604,8 @@ function mpLog(who,s){MP.log.push({who,s,t:clock});if(MP.log.length>6)MP.log.shi
   el.hidden=false;clearTimeout(MP.logT);MP.logT=setTimeout(()=>{if(document.activeElement!==$('mpChat'))el.hidden=true;},9000);}
 function mpSay(s){s=String(s||'').replace(/[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩]/g,'').trim().slice(0,80);if(!s)return;
   MP.chat={i:(MP.chat.i+1)&0xffff,s,t:clock};mpLog(MP.name||'אני',s);if(MP.on&&MP.ready)mpSend(false);}
-function mpStatus(n){const el=$('mpStat');if(!el)return;const stateText=!MP.ready?'מתחבר…':n?((n+1)+' שחקנים · '+(MP.guest?'בעיר של '+mpName(MP.av.get(MP.host)):'את/ה המארח/ת')):'מחובר/ת · אין עוד שחקנים';
-  const t='🌐 חדר: '+(MP.roomCode||'public')+' · '+stateText;
+function mpStatus(n){const el=$('mpStat');if(!el)return;const stateText=!MP.ready?'מתחבר…':n?(n+1)+' שחקנים מחוברים':MP.connection==='error'?'שגיאת חיבור · מחפש שחקנים...':'מחפש שחקנים...';
+  const t='🌐 חדר '+(MP.roomCode||'public')+' · '+stateText;
   if(t!==MP.status){MP.status=t;el.textContent=t;el.hidden=false;}const b=$('mpTalk');if(b.hidden!==!n)b.hidden=!n;}
 
 function update(dt){
