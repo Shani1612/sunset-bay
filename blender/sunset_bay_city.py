@@ -10,7 +10,7 @@ Run with Blender 4.2+ / 5.x:
 or with the bpy module:
     python sunset_bay_city.py -- OUT_DIR ...
 """
-import bpy, bmesh, math, random, sys, os
+import bpy, bmesh, math, random, sys, os, zlib
 from mathutils import Vector
 
 # ---------------------------------------------------------------- arguments
@@ -354,17 +354,22 @@ def mat_index(mats, m):
     return mats.index(m)
 
 
-def shop_units(W, end, rnd):
+def shop_units(W, end, rnd, name=''):
     """The units of a shop window from x = end to W - end: their spans, door bays (x), hinge sides, risers."""
     gx0, gx1 = end, W - end
     span = gx1 - gx0
     n = 1 if span < 7.0 else (2 if span < 16.0 else 3)
     pier = 0.36
     uw = (span - (n - 1) * pier) / n
+    spans = [(gx0 + i * (uw + pier), gx0 + i * (uw + pier) + uw) for i in range(n)]
+    # a supermarket: the first two units of a long enough window made one (10 m wide or more; flagged in the extras,
+    # hinge + 2, for the game to furnish as a supermarket). Chosen by the building's name (a third of those that can), not rnd, so the other draws stay as they were.
+    sup = n >= 2 and spans[1][1] - spans[0][0] >= 10.0 and zlib.crc32(name.encode()) % 3 == 0
+    if sup:
+        spans = [(spans[0][0], spans[1][1])] + spans[2:]
     out = []
-    for i in range(n):
-        a = gx0 + i * (uw + pier)
-        b = a + uw
+    for i, (a, b) in enumerate(spans):
+        uw = b - a
         mode = rnd.choice(('left', 'right', 'mid')) if uw > 4.4 else rnd.choice(('left', 'right'))
         dw = 1.16                                         # two 6 cm jambs and the 1.04 m leaf
         if mode == 'left':
@@ -374,7 +379,7 @@ def shop_units(W, end, rnd):
         else:
             d0, hinge = (a + b) / 2 - dw / 2 + rnd.choice((-1, 1)) * 0.7, rnd.randint(0, 1)
         out.append({'x0': a, 'x1': b, 'd0': d0, 'd1': d0 + dw, 'hinge': hinge, 'zr': rnd.uniform(0.38, 0.62),
-                    'rtype': rnd.choice(('tile', 'tile', 'paint', 'stone')), 'shutter': rnd.random() < 0.7})
+                    'rtype': rnd.choice(('tile', 'tile', 'paint', 'stone')), 'shutter': rnd.random() < 0.7, 'super': sup and i == 0})
     return out, pier
 
 
@@ -469,8 +474,10 @@ def shopfront(bm, mats, W, T, depth, top, zb, zg, units, pier, end, detailed, ho
 
 
 def shop_extras(root, units, T, zg):
-    """(flat: six numbers a unit: x0, x1, the door bay's d0, d1, the hinge's side (0: at d0), the riser's top)"""
-    root['shops'] = [float(round(v, 3)) for u in units for v in (u['x0'], u['x1'], u['d0'], u['d1'], u['hinge'], u['zr'])]
+    """(flat: six numbers a unit: x0, x1, the door bay's d0, d1, the hinge's side (0: at d0; +2: a supermarket, two
+    units made one), the riser's top)"""
+    root['shops'] = [float(round(v, 3)) for u in units for v in (u['x0'], u['x1'], u['d0'], u['d1'],
+                                                                 u['hinge'] + (2 if u.get('super') else 0), u['zr'])]
     root['room'] = [T, T + SHOP_DEPTH, SHOP_FLOOR, zg]
 
 
@@ -548,7 +555,7 @@ def building(name, x0, side, W, floors, style, detailed=True, depth=18.0, letter
             bm_box(bm, -0.02, -0.08, zf - 0.12, W + 0.02, T, zf + 0.06, 1)  # string course between floors
     # ---- ground floor: shopfront
     rnd = random.Random(int(W * 100) + floors * 7 + sum(map(ord, name)))
-    units, pier = shop_units(W, 0.45, rnd)
+    units, pier = shop_units(W, 0.45, rnd, name)
     light = rnd.random() < 0.5
     # (the mass behind the facade is the shopfront's: hollow rooms behind the shops in the full version)
     shopfront(bm, mats, W, T, depth, top, 0.45, 3.35, units, pier, 0.45, detailed, detailed,
@@ -760,7 +767,7 @@ def solar_heater(bm, x, y, z, mi_panel, mi_tank, mi_frame):
 def ground_shops(bm, mats, root, name, W, T, depth, top, GH, rnd, detailed):
     """A ground floor of shops under a sign band: their fronts (shopfront), a sign board over each, and an awning
     over each or one concrete canopy along the front; the wall over the shops up to GH."""
-    units, pier = shop_units(W, 0.4, rnd)
+    units, pier = shop_units(W, 0.4, rnd, name)
     light = rnd.random() < 0.5                                         # silver or dark aluminium
     shopfront(bm, mats, W, T, depth, top, 0.3, 3.3, units, pier, 0.4, detailed, detailed,
               M['shop_alu'] if light else M['frame_d'], M['door_alu_s'] if light else M['door_alu'], 1)

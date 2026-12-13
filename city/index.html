@@ -2640,9 +2640,10 @@ function unitKind(k0,i,ax,az){if(!i)return k0;const h=Math.abs(Math.floor(ax*7.3
 function addShopUnits(v,ax,az,ux,uz,sx,k0){
   const nx=-uz,nz=ux,[mT,mB,fl,ce]=v.room,out=[];
   v.shops.forEach((u,i)=>{
-    const k=unitKind(k0,i,ax,az),U={ax,az,ux,uz,nx,nz,sx,x0:u[0]*sx,x1:u[1]*sx,d0:u[2]*sx,d1:u[3]*sx,hinge:u[4],zr:u[5],T:-mT,back:-mB,fl,ce,
+    const k=unitKind(k0,i,ax,az),U={ax,az,ux,uz,nx,nz,sx,x0:u[0]*sx,x1:u[1]*sx,d0:u[2]*sx,d1:u[3]*sx,hinge:u[4]%2,zr:u[5],T:-mT,back:-mB,fl,ce,
       k,name:SHOPS[k],kind:SHOP_KIND[SHOPS[k]]||SHOP_KIND['מכולת'],m4:_m4.clone(),seed:(Math.floor(ax*13+az*7)*31+i*977)>>>0,g:null};
     const sm=(U.x0+U.x1)/2;U.cx=ax+ux*sm;U.cz=az+uz*sm;U.W=U.x1-U.x0;
+    if(u[4]>=2){U.super=true;U.k=Math.max(0,SHOPS.indexOf('מכולת'));U.name='סופרמרקט';U.kind=SHOP_KIND['מכולת'];}   // (two units made one: a supermarket)
     U.frame=new THREE.Matrix4().makeBasis(new THREE.Vector3(ux,0,uz),_up,new THREE.Vector3(nx,0,nz)).setPosition(ax,0,az);
     const key=sgKey(U.cx,U.cz);if(!SHOP_GRID.has(key))SHOP_GRID.set(key,[]);SHOP_GRID.get(key).push(U);
     SHOP_UNITS.push(U);out.push(U);
@@ -3218,14 +3219,17 @@ function layoutShop(U,rnd){
     const unit={drinks:'ShelfWood_wine',pharmacy:'ShelfWall_pharm',toys:'ShelfWall_toys',hardware:'ShelfWall_tools',books:'ShelfWood_books',housewares:'ShelfWall_clean'}[a];
     const wallN=g=>unit||shelfOf(g),gi=i=>({g:goods[i%goods.length]});
     // side B: fridges from the back corner (food shops), then shelves to the front
-    const nFr={grocery:3,kiosk:4,greengrocer:3,drinks:3}[a]||0;let rd=D;
+    const nFr=U.super?7:{grocery:3,kiosk:4,greengrocer:3,drinks:3}[a]||0;let rd=D;
     for(let i=0;i<nFr&&rd-0.75>1.2;i++){add(i%3===2?'FridgeW':'Fridge',B,rd-0.375,dirIn(B),{g:i%3===2?'dairy':'drinks'});rd-=0.75;}
     const depB=nFr?0.72:0.45;
     sideRow(B,0.25,rd,a==='hardware'?['ShelfWall_tools','PegWall']:[wallN('dry')],a==='hardware'?(i=>({g:i%2?'cardtool':'tools'})):gi,true);
     // side A: the counter by the door (the shopkeeper behind it, a shallow shelf behind him), then shelves
     const cStart=Math.max(1.55,startA(0.3)),cOff=1.05;
     if(a==='grocery'||a==='kiosk'){add('ShelfShallow',A,cStart+0.5,dirIn(A),{g:'small'});add('ShelfShallow',A,cStart+1.5,dirIn(A),{g:'small'});
-      add('Counter',A+sA*(cOff+0.31),cStart+0.8,dirIn(A),{counter:true});sideRow(A,cStart+2.05,D-0.47,[wallN('dry')],i=>gi(i+1));}
+      add('Counter',A+sA*(cOff+0.31),cStart+0.8,dirIn(A),{counter:true});
+      if(U.super){add('ShelfShallow',A,cStart+2.5,dirIn(A),{g:'small'});add('ShelfShallow',A,cStart+3.5,dirIn(A),{g:'small'});
+        add('Counter',A+sA*(cOff+0.31),cStart+2.8,dirIn(A),{counter2:true});}
+      sideRow(A,cStart+(U.super?4.05:2.05),D-0.47,[wallN('dry')],i=>gi(i+1));}
     else{add('CounterR',A+sA*(0.3+0.62),cStart+0.6,dirIn(A),{counter:true});sideRow(A,cStart+1.4,D-0.47,a==='hardware'?['PegWall','ShelfWall_tools']:[wallN('dry')],a==='hardware'?(i=>({g:i%2?'tools':'cardtool'})):i=>gi(i+1));}
     // the back wall, between the side rows
     const bx0=doorL?0.47:depB,bx1=doorL?W-depB:W-0.47;backRow(bx0,bx1,[wallN('dry')],gi);
@@ -3233,7 +3237,7 @@ function layoutShop(U,rnd){
     const ax0=doorL?Math.max(0.47,cOff+0.62+0.05):depB,ax1=doorL?W-depB:Math.min(W-0.47,W-cOff-0.62-0.05),free=ax1-ax0;
     if(a==='books'){place('FoldTable','out',{g:'books'},W/2,D*0.45,0.8);place('FoldTable','out',{g:'books'},W/2,D*0.7,0.8);}
     else if(free>=0.9+2*0.95){
-      const nr=free>=2*0.9+3*0.95?2:1,gap=(free-nr*0.9)/(nr+1),g2=a==='grocery'||a==='kiosk'||a==='greengrocer'?null:[goods[0],goods[0]];
+      const nr=U.super?Math.max(1,Math.min(6,Math.floor((free-0.95)/1.85))):free>=2*0.9+3*0.95?2:1,gap=(free-nr*0.9)/(nr+1),g2=a==='grocery'||a==='kiosk'||a==='greengrocer'?null:[goods[0],goods[0]];
       for(let r=0;r<nr;r++){const gx=ax0+gap*(r+1)+0.9*r+0.45,z=2.35,n=Math.max(1,Math.floor((D-1.0-z)/1.0));
         if(a==='greengrocer'){for(let i=0;i<n;i+=1.3)add('Produce',gx,z+0.65+i,'out');continue;}
         // (a long run is cut by a cross aisle halfway down it: two runs, each with its end cap to the front)
@@ -3841,7 +3845,7 @@ function buildShop(U){
     const K=KIT[it.n];if(!K)continue;
     const M=fixM(U,it),e=M.elements;
     addPart(B,K.op,e);if(K.gl)addPart(G,K.gl,e);
-    if(it.counter&&K.x.till&&KIT.TillDrawer){const i0=B.n;addPart(B,(KIT.TillFront||KIT.TillDrawer).op,e);U.tillV=[i0,B.n];}   // (the till's drawer, shut: robTill hides it and slides out its own)
+    if((it.counter||it.counter2)&&K.x.till&&KIT.TillDrawer){const i0=B.n;addPart(B,(KIT.TillFront||KIT.TillDrawer).op,e);if(it.counter)U.tillV=[i0,B.n];}   // (the till's drawer, shut: robTill hides it and slides out its own)
     const fp=footprint(K,M,U);it.fp=fp;
     if(K.x.anchor==='wall'||K.x.anchor==='free'||K.x.anchor==='end')lay.rects.push(fp);
     const gl=it.g2?[it.g2[0],it.g2[1]]:null;
@@ -3890,18 +3894,18 @@ function counterFront(U,it,o){const f=FACE_RD[it.dir],K=KIT[it.n],d=(K?K.x.d:0.6
 // the shopkeeper: behind the till, now idle, now on the phone; turned to the player and talking when they come to
 // the counter (one of the people: knocked over, they get up and go back to it)
 const FACE_RD={out:[0,-1],in:[0,1],'+x':[1,0],'-x':[-1,0]};
-function shopKeeper(U){
-  const it=U.lay.items.find(i=>i.counter);if(!it||!peds.length)return;
+function shopKeeper(U,second){
+  const it=U.lay.items.find(i=>second?i.counter2:i.counter);if(!it||!peds.length)return;
   const f=FACE_RD[it.dir],rx=clamp(it.rx-f[0]*0.62,0.32,U.W-0.32),rd=clamp(it.rd-f[1]*0.62,0.32,U.lay.D-0.32);
   const s=U.x0+rx,t=U.T+rd,x=U.ax+U.ux*s-U.nx*t,z=U.az+U.uz*s-U.nz*t;
   const q=spawnPed(x,z);if(!q)return;
   const wx=f[0]*U.ux-f[1]*U.nx,wz=f[0]*U.uz-f[1]*U.nz;
   q.mode='keeper';q.path=[];q.after=null;q.block=null;q.line=null;q.y=U.fl;
-  q.keep={x,z,face:Math.atan2(wx,wz),t:rand(4,20),U};q.a=q.keep.face;U.keeper=q;
+  q.keep={x,z,face:Math.atan2(wx,wz),t:rand(4,20),U};q.a=q.keep.face;if(second)U.keeper2=q;else{U.keeper=q;shopKeeper(U,true);}   // (a supermarket's second cashier)
 }
 function dropShop(U){
   robTillDrop(U);
-  if(U.keeper){const q=U.keeper;U.keeper=null;if(q.mode==='keeper')removePed(q);else{q.keep=null;if(q.prevMode==='keeper')q.prevMode='loop';}}
+  for(const kk of ['keeper','keeper2'])if(U[kk]){const q=U[kk];U[kk]=null;if(q.mode==='keeper')removePed(q);else{q.keep=null;if(q.prevMode==='keeper')q.prevMode='loop';}}
   scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();
     if(o.isMesh&&o.material.userData.shell){o.material.uniforms.tLm.value.dispose();o.material.dispose();}});U.g=null;U.shell=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
 // ---- which shops are furnished: the nearest few (one built a turn, none while driving fast)
@@ -5933,7 +5937,7 @@ function pzAhead(H){for(const P of PLAZAS){if(P.dir!==H.dir)continue;const a=(H.
 function pzShop(P){
   if(!P.store)return;const C=P.store.C,ux=P.store.ux,uz=P.store.uz,nx=-uz,nz=ux,ax=C.x+nx*7.5,az=C.z+nz*7.5,k=Math.max(0,SHOPS.indexOf('מכולת'));
   const U={ax,az,ux,uz,nx,nz,sx:1,x0:-10.7,x1:10.7,d0:-0.99,d1:0.99,hinge:0,zr:0.45,T:0.35,back:14.6,fl:P.Y0+0.15,ce:P.Y0+3.3,
-    k,name:'מכולת',kind:SHOP_KIND['מכולת'],m4:new THREE.Matrix4(),seed:(Math.floor(ax*13+az*7)*31)>>>0,g:null,plaza:P};
+    k,name:'סופרמרקט',kind:SHOP_KIND['מכולת'],super:true,m4:new THREE.Matrix4(),seed:(Math.floor(ax*13+az*7)*31)>>>0,g:null,plaza:P};
   U.cx=ax;U.cz=az;U.W=U.x1-U.x0;
   U.frame=new THREE.Matrix4().makeBasis(new THREE.Vector3(ux,0,uz),_up,new THREE.Vector3(nx,0,nz)).setPosition(ax,0,az);
   const key=sgKey(U.cx,U.cz);if(!SHOP_GRID.has(key))SHOP_GRID.set(key,[]);SHOP_GRID.get(key).push(U);SHOP_UNITS.push(U);P.shop=U;
@@ -11014,7 +11018,7 @@ const pdist=(o)=>Math.hypot(o.x-player.x,o.z-player.z);
 // town's) with the police shaken off. Caught, the loot is taken; knocked out, half of it is lost
 // =====================================================================================================
 const ROB={tills:new Map(),loot:0,hold:null,van:null,vanT:100,bags:[],hide:[],init:false,el:null,btn:null,ramT:-9,hideT:-9,robbed:new Map()};
-const ROB_PAY={'תכשיטים':[500,900],'סלולר':[350,700],'אופטיקה':[300,600],'בית מרקחת':[300,600],'יין ומשקאות':[250,500],'בגדים':[200,450],'נעליים':[200,450],
+const ROB_PAY={'סופרמרקט':[400,800],'תכשיטים':[500,900],'סלולר':[350,700],'אופטיקה':[300,600],'בית מרקחת':[300,600],'יין ומשקאות':[250,500],'בגדים':[200,450],'נעליים':[200,450],
   'קיוסק':[90,200],'גלידה':[80,180],'פרחים':[90,200],'מיצים':[80,180]};
 function robInit(){
   ROB.init=true;
