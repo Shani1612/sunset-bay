@@ -522,6 +522,19 @@ def flat(K, O, U, V, surf, glow=0.0, M=None):
     _emit(K, [M @ p for p in q] if M else q, surf, glow)
 
 
+def tquad(K, BL, BR, TR, TL, surf, glow=0.0, M=None):
+    """A picture on a quad: its bottom left, bottom right, top right and top left corners (seen from the front)."""
+    P = [Vector(p) for p in (BL, BR, TR, TL)]
+    if M:
+        P = [M @ p for p in P]
+    f = K.bm.faces.new([K.bm.verts.new(p) for p in P])
+    for l, (u, v) in zip(f.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+        l[K.uvl].uv = surf.uv(u, v, 1, 1, u, v)
+    f.material_index = 0
+    f[K.glow] = glow
+    f.smooth = False
+
+
 def rect_y(K, x0, x1, y, z0, z1, surf, s=1, glow=0.0, M=None):
     """A rectangle across x and z at y, facing +y (s = 1) or -y (s = -1)."""
     if s > 0:
@@ -534,6 +547,14 @@ def about(pivot, axis, ang, to=None):
     """The matrix turning by ang about an axis through pivot (then moved to `to`)."""
     p = Vector(pivot)
     return Matrix.Translation(Vector(to) if to else p) @ Matrix.Rotation(ang, 4, axis) @ Matrix.Translation(-p)
+
+
+def PL():
+    return LB('till:plastic')
+
+
+def PLD():
+    return LB('till:plasticd')
 
 
 # the register's measures (the counter's axes: x across, +y to the keeper, z up; on the counter's top, h)
@@ -551,16 +572,16 @@ def comp_x(j):
 def till_front(K, h):
     """The drawer's front (closed: its back face on the housing's front), the pull under it, the lock, a blank plate."""
     R, y = TILL['R'], TILL['y1']
-    solid(K, (R - 0.180, y, h + 0.014), (R + 0.180, y + 0.012, h + 0.102), S['black'], r=0.003, segs=2)
-    solid(K, (R - 0.065, y + 0.004, h + 0.010), (R + 0.065, y + 0.020, h + 0.019), S['dark'], r=0.003, segs=2)   # the pull
+    solid(K, (R - 0.180, y, h + 0.014), (R + 0.180, y + 0.012, h + 0.102), PL(), r=0.003, segs=2)
+    solid(K, (R - 0.065, y + 0.004, h + 0.010), (R + 0.065, y + 0.020, h + 0.019), PLD(), r=0.003, segs=2)   # the pull
     solid(K, (R - 0.058, y + 0.0185, h + 0.0105), (R + 0.058, y + 0.0205, h + 0.0135), S['steel'], r=0.0)
     for gz in (0.034, 0.082):                    # two pressed grooves across
-        rect_y(K, R - 0.168, R + 0.168, y + 0.0121, h + gz, h + gz + 0.0016, S['dark'])
+        rect_y(K, R - 0.168, R + 0.168, y + 0.0121, h + gz, h + gz + 0.0016, PLD())
     lx, lz = R + 0.148, h + 0.062                  # the lock: a rim, a barrel, its keyway
     disk(K, (lx, y + 0.012, lz), (0, 1, 0), 0.0105, 0.0015, S['steel'], n=20)
     disk(K, (lx, y + 0.0135, lz), (0, 1, 0), 0.0078, 0.004, S['chrome'], n=20)
-    rect_y(K, lx - 0.0008, lx + 0.0008, y + 0.0177, lz - 0.0045, lz + 0.0045, S['black'])
-    rect_y(K, lx - 0.0035, lx + 0.0035, y + 0.0177, lz + 0.0028, lz + 0.004, S['black'])
+    rect_y(K, lx - 0.0008, lx + 0.0008, y + 0.0177, lz - 0.0045, lz + 0.0045, PL())
+    rect_y(K, lx - 0.0035, lx + 0.0035, y + 0.0177, lz + 0.0028, lz + 0.004, PL())
     solid(K, (R - 0.168, y + 0.012, h + 0.060), (R - 0.112, y + 0.0135, h + 0.072), S['silver'], r=0.0008, segs=1)
 
 
@@ -574,141 +595,107 @@ def register(K, h):
     for fx in (-1, 1):                             # rubber feet
         for fy in (y0 + 0.03, y1 - 0.03):
             disk(K, (R + fx * (hx - 0.03), fy, h), (0, 0, 1), 0.012, TILL['foot'], S['rubber'], n=12)
-    solid(K, (R - hx, y0, zb), (R + hx, y1, zt), S['black'], r=0.007, segs=2,
-          hole=(R - TILL['ox'], R + TILL['ox'], h + TILL['oz0'], h + TILL['oz1'], 0.33, S['dark']))
+    solid(K, (R - hx, y0, zb), (R + hx, y1, zt), PL(), r=0.007, segs=2,
+          hole=(R - TILL['ox'], R + TILL['ox'], h + TILL['oz0'], h + TILL['oz1'], 0.33, PLD()))
     for k in range(7):                             # vents along the sides
-        flat(K, (R + hx + 0.0004, y0 + 0.08 + k * 0.022, zb + 0.03), (0, 0.012, 0), (0, 0, 0.045), S['dark'])
-        flat(K, (R - hx - 0.0004, y0 + 0.092 + k * 0.022, zb + 0.03), (0, -0.012, 0), (0, 0, 0.045), S['dark'])
-    flat(K, (R - 0.12, y1 - 0.045, zt + 0.0005), (0.24, 0, 0), (0, 0.006, 0), S['dark'])      # the cheque slot on top
+        flat(K, (R + hx + 0.0004, y0 + 0.08 + k * 0.022, zb + 0.03), (0, 0.012, 0), (0, 0, 0.045), PLD())
+        flat(K, (R - hx - 0.0004, y0 + 0.092 + k * 0.022, zb + 0.03), (0, -0.012, 0), (0, 0, 0.045), PLD())
+    flat(K, (R - 0.12, y1 - 0.045, zt + 0.0005), (0.24, 0, 0), (0, 0.006, 0), PLD())      # the cheque slot on top
     # ---- the keyboard: a console sloped to the keeper
     th = math.radians(9)
     Mk = about((R, 0.25, 0.0), 'X', -th, to=(R, y1 - 0.012, zt))
-    solid(K, (R - 0.178, 0.0, -0.045), (R + 0.178, 0.25, 0.03), S['dark'], r=0.006, segs=2, M=Mk)
-    flat(K, (R - 0.168, 0.012, 0.0301), (0.336, 0, 0), (0, 0.226, 0), S['black'], M=Mk)       # the key bed
+    solid(K, (R - 0.178, 0.0, -0.045), (R + 0.178, 0.25, 0.03), PLD(), r=0.006, segs=2, M=Mk)
+    flat(K, (R - 0.168, 0.012, 0.0301), (0.336, 0, 0), (0, 0.226, 0), PL(), M=Mk)       # the key bed
     pitch, ks = 0.027, 0.0115
     colx = lambda c: R + 0.1215 - c * pitch
     rowy = lambda r: 0.045 + r * pitch
     pastel = ['sky', 'sky', 'mint', 'mint', 'lemon', 'coral']
     rnd = random.Random(77)
 
-    def key(cx, cy, wx, wy, surf, legend=1):
+    def key(cx, cy, wx, wy, surf, label):
+        """A key: its cap, and on its top the printed legend (read by the keeper: its top away from them, -y)."""
         solid(K, (cx - wx, cy - wy, 0.0301), (cx + wx, cy + wy, 0.0385), surf, r=0.0018, segs=1, M=Mk)
-        for i in range(legend):                    # the printed legend: a dash or two
-            lw = wx * rnd.uniform(0.6, 1.0)
-            flat(K, (cx - lw / 2, cy + 0.004 - i * 0.006, 0.0387), (lw, 0, 0), (0, 0.0018, 0), S['dark'], M=Mk)
+        a, b, z = wx - 0.0016, wy - 0.0016, 0.0387
+        tquad(K, (cx + a, cy + b, z), (cx - a, cy + b, z), (cx - a, cy - b, z), (cx + a, cy - b, z), LB('till:' + label), M=Mk)
     for c in range(6):
         for r in range(7):
-            key(colx(c), rowy(r), ks, ks, S[pastel[c]], 2)
+            key(colx(c), rowy(r), ks, ks, S[pastel[c]], 'key_d%d' % (c * 7 + r))
+    nums = ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '00', 'dot']
+    fns = ['QTY', 'X', 'PLU', 'SUB', 'pct', 'RTN']
     for c in range(6, 9):
         for r in range(2):
-            key(colx(c), rowy(r), ks, ks, S['midgrey'])
+            key(colx(c), rowy(r), ks, ks, S['midgrey'], 'key_f' + fns[r * 3 + c - 6])
         for r in range(2, 6):
-            key(colx(c), rowy(r), ks, ks, S['offwhite'])
-    key((colx(6) + colx(8)) / 2, rowy(6), ks + pitch, ks, S['green'], 1)      # TOTAL
-    key(colx(9), rowy(0), ks, ks, S['red'])
-    key(colx(9), rowy(1), ks, ks, S['orange'])
-    key(colx(9), rowy(2), ks, ks, S['midgrey'])
-    key(colx(9), rowy(3), ks, ks, S['midgrey'])
-    key(colx(9), (rowy(4) + rowy(6)) / 2, ks, ks + pitch, S['blue'], 1)      # CASH
+            key(colx(c), rowy(r), ks, ks, S['offwhite'], 'key_n' + nums[(r - 2) * 3 + c - 6])
+    key((colx(6) + colx(8)) / 2, rowy(6), ks + pitch, ks, S['green'], 'key_total')
+    key(colx(9), rowy(0), ks, ks, S['red'], 'key_void')
+    key(colx(9), rowy(1), ks, ks, S['orange'], 'key_clr')
+    key(colx(9), rowy(2), ks, ks, S['midgrey'], 'key_fNS')
+    key(colx(9), rowy(3), ks, ks, S['midgrey'], 'key_fCARD')
+    key(colx(9), (rowy(4) + rowy(6)) / 2, ks, ks + pitch, S['blue'], 'key_cash')
     # the mode lock and two lights behind the keys
     disk(K, (R + 0.12, 0.022, 0.0301), (0, 0, 1), 0.011, 0.002, S['steel'], n=18, M=Mk)
     disk(K, (R + 0.12, 0.022, 0.0321), (0, 0, 1), 0.0075, 0.003, S['chrome'], n=18, M=Mk)
     solid(K, (R + 0.1190, 0.0145, 0.0351), (R + 0.1210, 0.0295, 0.0441), S['silver'], M=Mk)           # the key's blade
-    solid(K, (R + 0.1130, 0.0195, 0.0441), (R + 0.1270, 0.0245, 0.0581), S['black'], r=0.002, segs=1, M=Mk)  # its head
+    solid(K, (R + 0.1130, 0.0195, 0.0441), (R + 0.1270, 0.0245, 0.0581), PL(), r=0.002, segs=1, M=Mk)  # its head
     disk(K, (R - 0.10, 0.022, 0.0301), (0, 0, 1), 0.0028, 0.0015, S['green'], n=10, M=Mk, glow=1.8)
     disk(K, (R - 0.115, 0.022, 0.0301), (0, 0, 1), 0.0028, 0.0015, S['orange'], n=10, M=Mk, glow=0.6)
     # ---- the receipt printer (behind the keys, on the keeper's left)
     px0, px1, py0, py1, pz1 = R + 0.035, R + 0.185, y0 + 0.005, 0.035, zt + 0.105
     solid(K, (px0, py0, zt), (px1, py1, zt + 0.055), S['midgrey'], r=0.010, segs=2)
-    solid(K, (px0 + 0.002, py0 + 0.002, zt + 0.05), (px1 - 0.002, py1 - 0.022, pz1), S['dark'], r=0.016, segs=3)   # the lid
+    solid(K, (px0 + 0.002, py0 + 0.002, zt + 0.05), (px1 - 0.002, py1 - 0.022, pz1), PLD(), r=0.016, segs=3)   # the lid
     solid(K, (px0 + 0.002, py1 - 0.020, zt + 0.05), (px1 - 0.002, py1 - 0.002, zt + 0.088), S['midgrey'], r=0.006, segs=2)
     pc = (px0 + px1) / 2
-    solid(K, (pc - 0.045, py1 - 0.0225, zt + 0.087), (pc + 0.045, py1 - 0.0195, zt + 0.096), S['chrome'], r=0.0)  # tear bar
+    solid(K, (pc - 0.045, py1 - 0.0225, zt + 0.087), (pc + 0.045, py1 - 0.0195, zt + 0.096), T['brushed'], r=0.0)  # tear bar
     for k in range(18):                            # its teeth
         x = pc - 0.045 + k * 0.005
         _emit(K, [(x, py1 - 0.0195, zt + 0.096), (x + 0.005, py1 - 0.0195, zt + 0.096), (x + 0.0025, py1 - 0.0195, zt + 0.1)], S['chrome'])
-    # the receipt: out of the slot, up and curled over to the keeper, lines printed on it
+    # the receipt: out of the slot, up and curled over to the keeper; printed on its front (the shop's name at its end)
     pw = 0.029
     path = [(py1 - 0.0215 + 0.06 * (1 - math.cos(a)) * 0.6, zt + 0.096 + 0.07 * math.sin(a)) for a in [i * math.pi / 2 / 9 for i in range(10)]]
     path += [(path[-1][0] + 0.012 * i, path[-1][1] - 0.004 * i * i) for i in range(1, 5)]
+    Lp = [0.0]
     for (ya, za), (yb, zb_) in zip(path, path[1:]):
+        Lp.append(Lp[-1] + math.hypot(yb - ya, zb_ - za))
+    for i, ((ya, za), (yb, zb_)) in enumerate(zip(path, path[1:])):
+        v0, v1 = Lp[i] / Lp[-1], Lp[i + 1] / Lp[-1]
+        tquad(K, (pc + pw, ya, za), (pc - pw, ya, za), (pc - pw, yb, zb_), (pc + pw, yb, zb_), LB('till:receipt', 0, 1, v0, v1))
         _emit(K, [(pc - pw, ya, za), (pc + pw, ya, za), (pc + pw, yb, zb_), (pc - pw, yb, zb_)], S['white'])
-        _emit(K, [(pc - pw, ya, za), (pc - pw, yb, zb_), (pc + pw, yb, zb_), (pc + pw, ya, za)], S['white'])
-    for i in range(2, 12):                         # printed lines (on its front: toward +y)
-        (ya, za), (yb, zb_) = path[i], path[i + 1]
-        n = Vector((0, yb - ya, zb_ - za)).cross(Vector((1, 0, 0))).normalized() * 0.0006
-        for k, frac in enumerate((0.3, 0.7)):
-            ym, zm = ya + (yb - ya) * frac, za + (zb_ - za) * frac
-            lw = pw * rnd.uniform(0.6, 1.6)
-            x0 = pc - pw + 0.004 if k == 0 else pc + pw - 0.004 - lw * 0.4
-            d = Vector((0, yb - ya, zb_ - za)).normalized() * 0.0012
-            p0 = Vector((x0, ym, zm)) + n
-            ex = Vector((lw * (1 if k == 0 else 0.4), 0, 0))
-            _emit(K, [p0, p0 + d, p0 + ex + d, p0 + ex], S['midgrey'])
     solid(K, (px1 - 0.03, py1 - 0.0005, zt + 0.018), (px1 - 0.016, py1 + 0.003, zt + 0.03), S['grey'], r=0.0015, segs=1)   # feed
     disk(K, (px1 - 0.042, py1 - 0.0005, zt + 0.024), (0, 1, 0), 0.0022, 0.0015, S['green'], n=10, glow=1.6)
     disk(K, (px1 - 0.052, py1 - 0.0005, zt + 0.024), (0, 1, 0), 0.0022, 0.0015, S['red'], n=10, glow=0.5)
     # ---- the cashier's screen: a base, a neck, a hinge, the screen tilted back, what is on it
     sx = R - 0.075
-    solid(K, (sx - 0.07, y0 + 0.01, zt), (sx + 0.07, y0 + 0.10, zt + 0.012), S['black'], r=0.005, segs=2)
-    solid(K, (sx - 0.025, y0 + 0.042, zt + 0.011), (sx + 0.025, y0 + 0.066, zt + 0.22), S['dark'], r=0.006, segs=2)
-    K.cyl((sx, y0 + 0.07, zt + 0.22), 0.014, -0.034, 0.034, S['black'], segs=16, axis='x')
+    solid(K, (sx - 0.07, y0 + 0.01, zt), (sx + 0.07, y0 + 0.10, zt + 0.012), PL(), r=0.005, segs=2)
+    solid(K, (sx - 0.025, y0 + 0.042, zt + 0.011), (sx + 0.025, y0 + 0.066, zt + 0.22), PLD(), r=0.006, segs=2)
+    K.cyl((sx, y0 + 0.07, zt + 0.22), 0.014, -0.034, 0.034, PL(), segs=16, axis='x')
     Ms = about((0, 0, 0), 'X', math.radians(14), to=(sx, y0 + 0.098, zt + 0.22))
     sw, sh, st = 0.14, 0.098, 0.0125
-    solid(K, (-sw, -st, -sh), (sw, st, sh), S['black'], r=0.006, segs=2, M=Ms, faces={'-y': S['dark']})
-    solid(K, (-0.06, -st - 0.012, -0.05), (0.06, -st + 0.001, 0.05), S['dark'], r=0.004, segs=1, M=Ms)    # the back's box
+    solid(K, (-sw, -st, -sh), (sw, st, sh), PL(), r=0.006, segs=2, M=Ms, faces={'-y': PLD()})
+    solid(K, (-0.06, -st - 0.012, -0.05), (0.06, -st + 0.001, 0.05), PLD(), r=0.004, segs=1, M=Ms)    # the back's box
     for k in range(6):                             # vents on it
-        rect_y(K, -0.045, 0.045, -st - 0.0122, -0.035 + k * 0.012, -0.031 + k * 0.012, S['black'], s=-1, M=Ms)
-    fz = st + 0.0004
-    rect_y(K, -sw + 0.012, sw - 0.012, fz, -sh + 0.016, sh - 0.012, S['screen'], glow=1.4, M=Ms)
-    fz2 = fz + 0.0004
-    rect_y(K, -sw + 0.014, sw - 0.014, fz2, sh - 0.032, sh - 0.016, S['navy'], glow=1.1, M=Ms)    # the header
-    for i in range(7):                             # the receipt's lines on the screen
-        lw = rnd.uniform(0.07, 0.13)
-        zl = sh - 0.045 - i * 0.017
-        rect_y(K, -sw + 0.02, -sw + 0.02 + lw, fz2, zl, zl + 0.005, S['white'], glow=1.7, M=Ms)
-        rect_y(K, -0.005, 0.02, fz2, zl, zl + 0.005, S['white'], glow=1.7, M=Ms)
-    rect_y(K, 0.03, sw - 0.014, fz2, -sh + 0.02, sh - 0.04, S['midgrey'], glow=0.9, M=Ms)           # the keys' panel
-    for i in range(3):
-        for j in range(3):
-            zk = -sh + 0.10 - j * 0.026 + 0.03
-            rect_y(K, 0.036 + i * 0.03, 0.061 + i * 0.03, fz2 + 0.0003, zk, zk + 0.02, S['sky' if j else 'mint'], glow=1.3, M=Ms)
-    rect_y(K, 0.036, 0.121, fz2 + 0.0003, -sh + 0.026, -sh + 0.05, S['green'], glow=1.4, M=Ms)       # the total
-    rect_y(K, -sw + 0.014, 0.02, fz2, -sh + 0.02, -sh + 0.034, S['navy'], glow=1.0, M=Ms)             # the foot bar
+        rect_y(K, -0.045, 0.045, -st - 0.0122, -0.035 + k * 0.012, -0.031 + k * 0.012, PL(), s=-1, M=Ms)
+    fz = st + 0.0004                               # the till's screen, seen from +y (its right: -x)
+    ax, az = sw - 0.012, sh - 0.012
+    tquad(K, (ax, fz, -az + 0.004), (-ax, fz, -az + 0.004), (-ax, fz, az), (ax, fz, az), LB('till:screen'), glow=1.4, M=Ms)
     disk(K, (sw - 0.012, st, -sh + 0.007), (0, 1, 0), 0.0018, 0.0008, S['mint'], n=8, M=Ms, glow=1.8)           # power light
     # ---- the customer's pole display (on the counter behind the till)
     qx, qy = R + 0.115, y0 - 0.06
-    K.cyl((qx, qy, h), 0.05, 0.0, 0.012, S['black'], segs=24)
+    K.cyl((qx, qy, h), 0.05, 0.0, 0.012, PL(), segs=24)
     K.cyl((qx, qy, h), 0.012, 0.012, 0.44, S['silver'], segs=14)
-    K.cyl((qx, qy, h + 0.44), 0.017, -0.018, 0.018, S['black'], segs=14, axis='x')
+    K.cyl((qx, qy, h + 0.44), 0.017, -0.018, 0.018, PL(), segs=14, axis='x')
     Mp = about((0, 0, 0), 'X', math.radians(-8), to=(qx, qy - 0.004, h + 0.475))
-    solid(K, (-0.105, -0.022, -0.034), (0.105, 0.016, 0.034), S['black'], r=0.008, segs=2, M=Mp)
-    rect_y(K, -0.092, 0.092, -0.0224, -0.024, 0.024, S['glassdark'], s=-1, M=Mp)                    # the window
-    # its characters (read by the customer, facing +y: +x is their right): a dot-matrix line of words, the price in
-    # seven segments under it
-    for i in range(14):
-        for k in range(rnd.randint(1, 3)):
-            xc = -0.086 + i * 0.0124
-            rect_y(K, xc, xc + 0.008, -0.0228, 0.006 + k * 0.004, 0.0086 + k * 0.004, S['mint'], s=-1, glow=1.6, M=Mp)
-
-    def seg7(x, z, d, s=0.006):
-        on = {'0': 'abcdef', '1': 'bc', '2': 'abdeg', '3': 'abcdg', '4': 'bcfg', '5': 'acdfg', '6': 'acdefg', '7': 'abc', '8': 'abcdefg', '9': 'abcdfg'}[d]
-        segs = {'a': (0, 2 * s, s, 0.0012), 'g': (0, s, s, 0.0012), 'd': (0, 0, s, 0.0012), 'f': (0, s, 0.0012, s), 'e': (0, 0, 0.0012, s),
-                'b': (s - 0.0012, s, 0.0012, s), 'c': (s - 0.0012, 0, 0.0012, s)}
-        for c in on:
-            ox, oz, wx, wz = segs[c]
-            rect_y(K, x + ox, x + ox + wx, -0.0228, z + oz, z + oz + wz, S['mint'], s=-1, glow=2.0, M=Mp)
-    for i, dgt in enumerate('4590'):
-        seg7(0.02 + i * 0.012 + (0.004 if i >= 2 else 0), -0.019, dgt)
-    rect_y(K, 0.0445, 0.0461, -0.0228, -0.0195, -0.0179, S['mint'], s=-1, glow=2.0, M=Mp)            # the point
+    solid(K, (-0.105, -0.022, -0.034), (0.105, 0.016, 0.034), PL(), r=0.008, segs=2, M=Mp)
+    tquad(K, (-0.092, -0.0224, -0.024), (0.092, -0.0224, -0.024), (0.092, -0.0224, 0.024), (-0.092, -0.0224, 0.024),
+          LB('till:vfd'), glow=1.5, M=Mp)                          # the window, read by the customer (from -y)
     # ---- the barcode scanner in its cradle (on the keeper's side, left of the till from the customer)
     bx, by = R - 0.34, 0.16
-    solid(K, (bx - 0.035, by - 0.05, h), (bx + 0.035, by + 0.05, h + 0.018), S['black'], r=0.006, segs=2)
-    solid(K, (bx - 0.022, by - 0.01, h + 0.017), (bx + 0.022, by + 0.04, h + 0.05), S['black'], r=0.005, segs=2)
+    solid(K, (bx - 0.035, by - 0.05, h), (bx + 0.035, by + 0.05, h + 0.018), PL(), r=0.006, segs=2)
+    solid(K, (bx - 0.022, by - 0.01, h + 0.017), (bx + 0.022, by + 0.04, h + 0.05), PL(), r=0.005, segs=2)
     Mb = about((0, 0, 0), 'X', math.radians(-35), to=(bx, by + 0.005, h + 0.075))
-    solid(K, (-0.018, -0.02, -0.055), (0.018, 0.02, 0.012), S['dark'], r=0.008, segs=2, M=Mb)                  # the grip
+    solid(K, (-0.018, -0.02, -0.055), (0.018, 0.02, 0.012), PLD(), r=0.008, segs=2, M=Mb)                  # the grip
     Mh = about((0, 0, 0), 'X', math.radians(-35 + 70), to=(bx, by - 0.012, h + 0.093))
-    solid(K, (-0.03, -0.045, -0.022), (0.03, 0.015, 0.022), S['dark'], r=0.01, segs=2, M=Mh)                   # the head
+    solid(K, (-0.03, -0.045, -0.022), (0.03, 0.015, 0.022), PLD(), r=0.01, segs=2, M=Mh)                   # the head
     rect_y(K, -0.024, 0.024, -0.0452, -0.016, 0.016, S['red'], s=-1, glow=0.7, M=Mh)                 # its window
     solid(K, (-0.006, 0.012, -0.03), (0.006, 0.026, -0.008), S['midgrey'], r=0.003, segs=1, M=Mb)              # the trigger
     # its coiled cord to the till's side
@@ -719,17 +706,17 @@ def register(K, h):
     vv = tt.cross(uu)
     coil = [a0 + ax_ * (i / 160) + (uu * math.cos(i * 0.7) + vv * math.sin(i * 0.7)) * 0.007 - Vector((0, 0, 0.012 * math.sin(math.pi * i / 160)))
             for i in range(161)]
-    rod(K, coil, 0.0018, S['black'], n=5)
+    rod(K, coil, 0.0018, PL(), n=5)
     # ---- the cables, down to a grommet in the counter's top behind the till
     gx, gy = R - 0.06, y0 - 0.05
-    K.ring((gx, gy, h + 0.0006), 0.016, 0.026, S['black'], n=20, plane='z')
-    K.disc((gx, gy, h + 0.0005), 0.0165, S['dark'], n=20, plane='z')
+    K.ring((gx, gy, h + 0.0006), 0.016, 0.026, PL(), n=20, plane='z')
+    K.disc((gx, gy, h + 0.0005), 0.0165, PLD(), n=20, plane='z')
 
     def cable(p0, p1, mid, r=0.003):
         p0, p1, m = Vector(p0), Vector(p1), Vector(mid)
-        rod(K, [(1 - t) ** 2 * p0 + 2 * (1 - t) * t * m + t * t * p1 for t in [i / 10 for i in range(11)]], r, S['black'], n=6)
+        rod(K, [(1 - t) ** 2 * p0 + 2 * (1 - t) * t * m + t * t * p1 for t in [i / 10 for i in range(11)]], r, PL(), n=6)
     cable((px0 + 0.03, py0 - 0.001, zt + 0.025), (gx + 0.006, gy, h - 0.01), (px0 + 0.02, y0 - 0.03, h + 0.02))
-    rod(K, [(sx + 0.012, y0 + 0.0395, zt + 0.17), (sx + 0.012, y0 + 0.0395, zt + 0.016)], 0.003, S['black'], n=6, caps=False)   # (down the neck)
+    rod(K, [(sx + 0.012, y0 + 0.0395, zt + 0.17), (sx + 0.012, y0 + 0.0395, zt + 0.016)], 0.003, PL(), n=6, caps=False)   # (down the neck)
     cable((sx + 0.012, y0 + 0.0395, zt + 0.016), (gx - 0.006, gy, h - 0.01), (sx + 0.015, y0 - 0.035, zt + 0.004))
     cable((qx - 0.02, qy, h + 0.004), (gx + 0.002, gy + 0.006, h - 0.01), (gx + 0.06, gy - 0.01, h + 0.003), r=0.0025)
     cable((R - 0.1, y0 - 0.001, zb + 0.04), (gx - 0.002, gy + 0.006, h - 0.01), (R - 0.1, y0 - 0.03, h + 0.004))
@@ -750,18 +737,18 @@ def till_drawer(name, h=1.0):
     R, ox = TILL['R'], TILL['ox'] - 0.003
     yb, yf, z0, zw = -0.02, TILL['y1'], h + 0.018, h + 0.092
     rnd = random.Random(31)
-    K.box((R - ox, yb, z0), (R + ox, yf, z0 + 0.003), S['steel'], skip=('+y',))                    # the tray's floor
+    K.box((R - ox, yb, z0), (R + ox, yf, z0 + 0.003), T['brushed'], skip=('+y',))                    # the tray's floor
     for sx in (-1, 1):                                                                            # its sides, runners
-        K.box((R + sx * (ox - 0.003), yb, z0), (R + sx * ox, yf, zw), S['steel'])
+        K.box((R + sx * (ox - 0.003), yb, z0), (R + sx * ox, yf, zw), T['brushed'])
         K.box((R + sx * ox, yb + 0.01, h + 0.042), (R + sx * (ox + 0.0025), yf - 0.012, h + 0.056), S['chrome'])
-    K.box((R - ox + 0.003, yb, z0 + 0.003), (R + ox - 0.003, yb + 0.003, zw), S['steel'])        # the back
+    K.box((R - ox + 0.003, yb, z0 + 0.003), (R + ox - 0.003, yb + 0.003, zw), T['brushed'])        # the back
     zi = z0 + 0.006                                                                               # the insert's floor
-    K.box((R - ox + 0.003, yb + 0.003, z0 + 0.003), (R + ox - 0.003, TILL['cy0'] - 0.004, zi), S['black'], skip=('-z', '+y'))
+    K.box((R - ox + 0.003, yb + 0.003, z0 + 0.003), (R + ox - 0.003, TILL['cy0'] - 0.004, zi), PL(), skip=('-z', '+y'))
     x0, cw = R - ox + 0.003, (2 * ox - 0.006) / TILL['comp']
     for j in range(1, TILL['comp']):               # the dividers between the notes, with rounded tops
         xx = x0 + j * cw
-        solid(K, (xx - 0.0016, TILL['by0'] - 0.04, zi), (xx + 0.0016, TILL['by1'] + 0.012, h + 0.076), S['black'], r=0.0012, segs=1)
-    solid(K, (R - ox + 0.003, TILL['cy0'] - 0.004, zi), (R + ox - 0.003, TILL['cy0'], h + 0.062), S['black'], r=0.0012, segs=1)
+        solid(K, (xx - 0.0016, TILL['by0'] - 0.04, zi), (xx + 0.0016, TILL['by1'] + 0.012, h + 0.076), PL(), r=0.0012, segs=1)
+    solid(K, (R - ox + 0.003, TILL['cy0'] - 0.004, zi), (R + ox - 0.003, TILL['cy0'], h + 0.062), PL(), r=0.0012, segs=1)
     # the coin row: five cups, each a floor curving up into its front and back, walls between, coins in
     ccw = (2 * ox - 0.006) / 5
     metals = [('gold', 0.0125, None), ('silver', 0.0118, 'gold'), ('gold', 0.0105, None), ('silver', 0.0098, None), ('copper', 0.0092, None)]
@@ -772,9 +759,9 @@ def till_drawer(name, h=1.0):
         prof = [(TILL['cy0'], h + 0.06)] + [(TILL['cy0'] + rc - rc * math.cos(a), zi + rc - rc * math.sin(a)) for a in qa]
         prof += [(TILL['cy1'] - rc + rc * math.sin(a), zi + rc - rc * math.cos(a)) for a in qa] + [(TILL['cy1'], h + 0.06)]
         for (ya, za), (yb_, zb_) in zip(prof, prof[1:]):
-            _emit(K, [(cx0, ya, za), (cx1, ya, za), (cx1, yb_, zb_), (cx0, yb_, zb_)], S['dark'])
+            _emit(K, [(cx0, ya, za), (cx1, ya, za), (cx1, yb_, zb_), (cx0, yb_, zb_)], PLD())
         if i:
-            solid(K, (cx0 - 0.0032, TILL['cy0'], zi), (cx0, TILL['cy1'], h + 0.058), S['black'], r=0.001, segs=1)
+            solid(K, (cx0 - 0.0032, TILL['cy0'], zi), (cx0, TILL['cy1'], h + 0.058), PL(), r=0.001, segs=1)
         m, r, ring = metals[i]
         for k in range(rnd.randint(9, 13)):          # coins, heaped: some flat, some leaning on the others
             c = Vector((rnd.uniform(cx0 + r + 0.001, cx1 - r - 0.001), rnd.uniform(TILL['cy0'] + 0.016, TILL['cy1'] - 0.016), zi + 0.0005 + k * 0.0011))
@@ -794,8 +781,8 @@ def till_drawer(name, h=1.0):
             rod(K, [(xx, py, pz), (xx, tip[0], tip[1])], 0.0013, S['chrome'], n=5)
         rod(K, [(a + 0.006, tip[0], tip[1]), (b - 0.006, tip[0], tip[1])], 0.0013, S['chrome'], n=5)
         Mc = about((0, 0, 0), 'X', ang - math.pi / 2, to=((a + b) / 2, tip[0], tip[1]))
-        solid(K, (-(b - a) / 2 + 0.01, -0.0015, -0.012), ((b - a) / 2 - 0.01, 0.0015, 0.0), S['black'], r=0.001, segs=1, M=Mc)
-    flat(K, (R - ox + 0.01, TILL['by1'] + 0.014, zi + 0.0004), (2 * ox - 0.02, 0, 0), (0, 0.004, 0), S['dark'])   # slot under
+        solid(K, (-(b - a) / 2 + 0.01, -0.0015, -0.012), ((b - a) / 2 - 0.01, 0.0015, 0.0), PL(), r=0.001, segs=1, M=Mc)
+    flat(K, (R - ox + 0.01, TILL['by1'] + 0.014, zi + 0.0004), (2 * ox - 0.02, 0, 0), (0, 0.004, 0), PLD())   # slot under
     till_front(K, h)
     return K
 
@@ -807,36 +794,21 @@ def till_front_only(name, h=1.0):
     return K
 
 
-# a compartment's notes (made-up money, its own colour each): a ragged stack, the top ones printed
-NOTE_COL = [('mint', 'leaf'), ('sky', 'navy'), ('coral', 'maroon'), ('lilac', 'purple')]
-
-
+# a compartment's notes: one-dollar bills (the picture in the atlas, till:dollar), a ragged stack, the paper's edge
+# round it
 def till_cash(name, j, h=1.0):
-    K = Kit(name, 'free', TILL['cw'], 0.15, 0.02)
-    R, ox = TILL['R'], TILL['ox'] - 0.003
-    x0, cw = R - ox + 0.003, (2 * ox - 0.006) / TILL['comp']
-    cx, cy = x0 + (j + 0.5) * cw, (TILL['by0'] + TILL['by1']) / 2 + 0.004
-    body, ink = NOTE_COL[j]
+    K = Kit(name, 'free', TILL['cw'], 0.16, 0.02)
+    cx, cy = comp_x(j), (TILL['by0'] + TILL['by1']) / 2 + 0.004
     rnd = random.Random(90 + j)
     zi = h + 0.018 + 0.006
-    nw, nl, t = 0.034, 0.072, 0.0011
+    nw, nl, t = 0.033, 0.078, 0.0011                # (a dollar: 156 x 66 mm)
+    note, edge = LB('till:dollar'), LB('till:noteedge')
     for k in range(9):
         z = zi + k * t
         M = about((0, 0, 0), 'Z', math.radians(rnd.uniform(-2.2, 2.2)), to=(cx + rnd.uniform(-0.002, 0.002), cy + rnd.uniform(-0.003, 0.003), z))
-        solid(K, (-nw, -nl, 0.0), (nw, nl, t * 0.9), S[body], M=M, skip=('-z',) if k else ())
-        if k >= 6:                                 # the print on the top notes
-            zz = t * 0.9 + 0.0003
-            flat(K, (-nw + 0.003, -nl + 0.003, zz), (2 * nw - 0.006, 0, 0), (0, 0.002, 0), S[ink], M=M)
-            flat(K, (-nw + 0.003, nl - 0.005, zz), (2 * nw - 0.006, 0, 0), (0, 0.002, 0), S[ink], M=M)
-            flat(K, (-nw + 0.003, -nl + 0.005, zz), (0.002, 0, 0), (0, 2 * nl - 0.01, 0), S[ink], M=M)
-            flat(K, (nw - 0.005, -nl + 0.005, zz), (0.002, 0, 0), (0, 2 * nl - 0.01, 0), S[ink], M=M)
-            disk(K, (0.0, 0.026, zz - 0.0001), (0, 0, 1), 0.016, 0.00008, S['cream'], n=20, M=M)          # the watermark's oval
-            flat(K, (-0.012, -nl + 0.006, zz), (0.0016, 0, 0), (0, 2 * nl - 0.012, 0), S['silver'], M=M)   # the strip
-            for q in range(3):                     # the value, in the corners, as blocks
-                flat(K, (-nw + 0.006 + q * 0.004, -nl + 0.008, zz), (0.003, 0, 0), (0, 0.006, 0), S[ink], M=M)
-                flat(K, (nw - 0.018 + q * 0.004, nl - 0.016, zz), (0.003, 0, 0), (0, 0.006, 0), S[ink], M=M)
-            for q in range(4):                     # lines of small print
-                flat(K, (-nw + 0.006, -0.03 + q * 0.006, zz), (0.022, 0, 0), (0, 0.0012, 0), S[ink], M=M)
+        solid(K, (-nw, -nl, 0.0), (nw, nl, t * 0.9), edge, M=M, skip=('-z', '+z') if k else ('+z',))
+        zz = t * 0.9                               # (its face: the picture along it, the long side along y)
+        tquad(K, (nw, -nl, zz), (nw, nl, zz), (-nw, nl, zz), (-nw, -nl, zz), note, M=M)
     return K
 
 
@@ -858,8 +830,8 @@ def counter(name, w=1.6, d=0.62, h=1.0, seed=6, front='woodlight', racks=True):
     Mt = about((0, 0, 0), "X", math.radians(28), to=(-0.05, -0.05, h + 0.058))
     solid(K, (-0.038, -0.085, -0.012), (0.038, 0.075, 0.012), S['dark'], r=0.008, segs=2, M=Mt)
     flat(K, (-0.03, 0.012, 0.0122), (0.06, 0, 0), (0, 0.052, 0), S['black'], M=Mt)                       # the screen's frame
-    flat(K, (-0.026, 0.016, 0.0125), (0.052, 0, 0), (0, 0.044, 0), S['screen'], glow=0.9, M=Mt)
-    flat(K, (-0.022, 0.048, 0.0128), (0.044, 0, 0), (0, 0.006, 0), S['white'], glow=1.2, M=Mt)
+    tquad(K, (-0.026, 0.016, 0.0125), (0.026, 0.016, 0.0125), (0.026, 0.06, 0.0125), (-0.026, 0.06, 0.0125), LB('till:card'),
+          glow=1.0, M=Mt)                                  # its screen (read by the customer)
     for r in range(4):
         for c in range(3):
             solid(K, (-0.026 + c * 0.018, -0.002 - r * 0.014, 0.0118), (-0.014 + c * 0.018, 0.008 - r * 0.014, 0.0158),

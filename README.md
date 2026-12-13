@@ -1189,6 +1189,19 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
     merged into the shop's mesh (`U.tillV`: its vertices). A hold-up (`robTill`) folds those vertices away and adds its
     own mesh (the drawer and the notes still there, `robTillGeo`), slid out 0.24 m; `robTillDrop` puts them back. The
     keeper steps back 0.13 m and 0.05 m aside, away from the drawer.
+  - **Textures and money** (v57f): `blender/till_labels.py` adds the till's pictures to the shops' atlas, in the
+    strip below what `shop_labels.js` uses (items `till:*`; run it again after `shop_labels.js`): the keys' tops with
+    their legends (department keys in Hebrew with their numbers, digits, QTY, VOID, TOTAL, CASH…), the cashier's
+    screen (the sale's lines, a keypad, the total), the receipt, the pole display's dot-matrix line, the card
+    terminal's screen, a grain for the black and dark plastic, and brushed steel on the drawer. The money is a
+    one-dollar bill, at the user's request (`city/assets/tex/dollar.jpg`): the notes in the drawer (`till:dollar` in the
+    atlas), the wad, the bills carried and the notes that fly (`ROB.dollar`).
+  - **The hands:** `robGrip` curls the fingers (their bones about their own x: −x bends them in) and brings the thumb
+    over onto the index finger; `gripBend` undoes its last bend first if the clip didn't set the bone again, so bends
+    never add up. `robHold` puts the money with its held end between the thumb's tip and the index finger, flat
+    between them and its length out of the hand. While emptying the till the right hand carries three fanned bills
+    (`ROB.carry`) from each compartment to the pile in the left hand, which grows a trip at a time.
+    `rob_video.js` with env `HANDS=1` adds a close still of the money in a hand.
   - Beats: the keeper types three keys (beeps) → the drawer springs out with a ka-ching (`robDing`) and the keeper
     flinches → the right hand takes the notes compartment by compartment to a pile in the left hand, with two nervous
     glances at the player → the pile squared off → held out, trembling. The drawer stays open for the 5 robbed

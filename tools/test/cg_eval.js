@@ -1,4 +1,4 @@
-// evaluate an expression in the started game: node cg_eval.js SP 'expr' [steps]
+// evaluate an expression in the started game: node cg_eval.js SP 'expr' [steps]   (env NPC=1: after the people's models)
 const { chromium } = require('playwright');
 const { open } = require('./cg1.js');
 const SP = process.argv[2];
@@ -7,6 +7,8 @@ const SP = process.argv[2];
   const { page, errors } = await open(browser, 640, 360);
   await page.goto('http://127.0.0.1:8765/city/' + (process.env.PAGE||''), { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 300000 });
+  if (process.env.NPC) { await page.evaluate(() => window.__city.start());      // (env NPC: wait for the people's models)
+    await page.waitForFunction(() => window.__city.NPC_T.length >= window.__city.npcIds.length, null, { timeout: 300000, polling: 1000 }).catch(() => {}); }
   const r = await page.evaluate(([src, n]) => { const g = window.__city; g.start(); if (n) g.step(n, 1 / 30); const H = g.hw; return JSON.stringify(eval(src)); }, [process.argv[3], +(process.argv[4] || 0)]);
   console.log(r);
   console.log('errors', JSON.stringify(errors.filter(e => !/GPU stall/.test(e)).slice(0, 12)));

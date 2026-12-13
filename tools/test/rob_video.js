@@ -51,9 +51,12 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3], SECS = +(process.a
     for (let i = 0; i < N && k < want.length; i++) {
       const t = await page.evaluate(i => { const g = window.__city, h = g.hw, R = h.ROB;if (i === 15) h.robKey();g.tick(1, 1 / 30);return R.hold ? R.hold.t : (i < 15 ? -1 : 99); }, i);
       if (want[k] < 0 ? i !== 10 : t < want[k]) continue;      // (a negative time: before the hold-up)
-      for (const cam of ['close', 'wide']) {
-        await page.evaluate(cam => { const g = window.__city, V = window.__vid, c = V[cam] || V.wide;
-          g.freeCam(c, cam === 'close' && V.close ? V.tc : V.tw, cam === 'close' ? 40 : 52, true);g.step(1, 1 / 600); }, cam);
+      for (const cam of ['close', 'wide'].concat(process.env.HANDS ? ['hand'] : [])) {
+        await page.evaluate(cam => { const g = window.__city, V = window.__vid, R = g.hw.ROB;let c = V[cam] || V.wide, tg = cam === 'close' && V.close ? V.tc : V.tw, fov = cam === 'close' ? 40 : 52;
+          if (cam === 'hand') {     // (env HANDS: a close look at the money in a hand, from the close camera's side)
+            const o = R.carry && R.carry.visible ? R.carry : R.wad;const p = o.position;tg = [p.x, p.y, p.z];
+            const k = V.close || V.wide;const d = [k[0] - p.x, k[1] - p.y, k[2] - p.z], L = Math.hypot(...d);c = [p.x + d[0] / L * 0.55, p.y + d[1] / L * 0.55, p.z + d[2] / L * 0.55];fov = 45; }
+          g.freeCam(c, tg, fov, true);g.step(1, 1 / 600); }, cam);
         await page.screenshot({ path: OUT + '/s' + want[k] + '_' + cam + '.png', timeout: 240000 });
       }
       console.log('still', want[k], 't', t.toFixed(2));k++;

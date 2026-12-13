@@ -5,7 +5,7 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 
 ## Working rules
 - Reply to the user in Hebrew. Keep reports short: a few lines and a few screenshots.
-- Original designs only: no brands, real logos or real emblems.
+- Original designs only: no brands, real logos or real emblems. (One exception the user asked for: the robberies' money is a real one-dollar bill, `city/assets/tex/dollar.jpg`.)
 - Budget: under 900 draw calls and about 4 ms of JS per frame (`cg_perf.js`).
 - Never commit `.claude/settings.local.json`. Don't put model names or the user's details in repo files.
 - Commit and push after each working step.

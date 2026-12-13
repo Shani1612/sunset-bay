@@ -10983,19 +10983,25 @@ function robInit(){
   const bt=new THREE.CanvasTexture(cv);bt.encoding=THREE.sRGBEncoding;
   ROB.bagIm=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:bt,roughness:0.9,emissive:0x2a1c06,emissiveIntensity:0.5}),8);
   ROB.bagIm.count=0;ROB.bagIm.frustumCulled=false;ROB.bagIm.castShadow=true;scene.add(ROB.bagIm);
-  // the wad the keeper hands over: a bundle of green notes with a paper band
-  {const cv=document.createElement('canvas');cv.width=128;cv.height=64;const x=cv.getContext('2d');x.fillStyle='#4f8f4a';x.fillRect(0,0,128,64);
-    for(let i=0;i<64;i+=4){x.fillStyle=i%8?'#3f7a3b':'#6aa860';x.fillRect(0,i,128,2);}x.fillStyle='#efe6c8';x.fillRect(54,0,20,64);
-    x.fillStyle='#2b5a2a';x.font='900 30px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₪',26,33);x.fillText('₪',102,33);
-    {const wt=new THREE.CanvasTexture(cv);wt.encoding=THREE.sRGBEncoding;ROB.wad=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.08),new THREE.MeshStandardMaterial({map:wt,roughness:0.8}));}
-    ROB.wad.visible=false;ROB.wad.castShadow=true;scene.add(ROB.wad);}
+  // the money is one-dollar bills (assets/tex/dollar.jpg): the wad the keeper hands over (a stack, its edge the
+  // paper's), and the few bills the keeper carries from the till to it. Both are made with their held end at the
+  // origin (robHold puts it between the thumb and the fingers) and their length along +x.
+  {const dt=new THREE.TextureLoader().load('assets/tex/dollar.jpg');dt.encoding=THREE.sRGBEncoding;dt.anisotropy=MAX_ANISO;ROB.dollar=dt;
+    const cv=document.createElement('canvas');cv.width=8;cv.height=64;const x=cv.getContext('2d');
+    for(let i=0;i<64;i++){const c=150+Math.floor(Math.random()*45);x.fillStyle='rgb('+(c-6)+','+c+','+(c-22)+')';x.fillRect(0,i,8,1);}
+    const et=new THREE.CanvasTexture(cv);et.encoding=THREE.sRGBEncoding;
+    const face=new THREE.MeshStandardMaterial({map:dt,roughness:0.85}),edge=new THREE.MeshStandardMaterial({map:et,roughness:0.9});
+    const bill=(t)=>{const G=new THREE.BoxGeometry(0.156,t,0.066);G.translate(0.156/2-0.028,0,0);return G;};
+    ROB.wad=new THREE.Mesh(bill(0.012),[edge,edge,face,face,edge,edge]);ROB.wad.visible=false;ROB.wad.castShadow=true;scene.add(ROB.wad);
+    const C=new THREE.Group();for(let i=0;i<3;i++){const m=new THREE.Mesh(bill(0.0012),[edge,edge,face,face,edge,edge]);m.rotation.y=(i-1)*0.16;m.position.y=(i-1)*0.0013;m.castShadow=true;C.add(m);}
+    ROB.carry=C;C.visible=false;scene.add(C);}
   ROB.beacon=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.16,0.34),new THREE.MeshBasicMaterial({color:0xffa41c}));ROB.beacon.visible=false;scene.add(ROB.beacon);
   // the notes flying from the till or a burst van (one cloud of green points)
   const N=120,G=new THREE.BufferGeometry(),P=new Float32Array(N*3),A=new Float32Array(N);
   G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('al',new THREE.BufferAttribute(A,1));
-  const M=new THREE.ShaderMaterial({uniforms:{uH:{value:400}},transparent:true,depthWrite:false,
+  const M=new THREE.ShaderMaterial({uniforms:{uH:{value:400},tD:{value:ROB.dollar}},transparent:true,depthWrite:false,
     vertexShader:'attribute float al;varying float vA;uniform float uH;void main(){vA=al;vec4 mv=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=al>0.0?min(9.0,0.1*projectionMatrix[1][1]*uH/max(0.5,-mv.z)):0.0;}',
-    fragmentShader:'varying float vA;void main(){vec2 d=abs(gl_PointCoord-0.5);if(d.y>0.22)discard;float e=step(0.38,d.x)+step(0.16,d.y);gl_FragColor=vec4(mix(vec3(0.62,0.85,0.55),vec3(0.35,0.62,0.33),min(1.0,e)),vA*0.95);}'});
+    fragmentShader:'varying float vA;uniform sampler2D tD;void main(){vec2 c=gl_PointCoord;if(abs(c.y-0.5)>0.213)discard;vec4 t=texture2D(tD,vec2(c.x,0.5-(c.y-0.5)/0.426));gl_FragColor=vec4(t.rgb,vA*0.95);}'});
   ROB.notes={pts:new THREE.Points(G,M),P,A,V:new Float32Array(N*3),L:new Float32Array(N),N,k:0,any:false};ROB.notes.pts.frustumCulled=false;scene.add(ROB.notes.pts);
   // the HUD: the loot under the money; on touch, a button
   const e=document.createElement('div');e.id='loot';e.hidden=true;document.getElementById('money').after(e);ROB.el=e;
@@ -11073,7 +11079,7 @@ function robTills(dt){for(const [U,T] of ROB.tills){
     if(U.tillP&&U.tillP.m!==U.kitM)robTillHide(U,true);              // (the shop's mesh made again: its drawer hidden again)
     const s0=T.s;T.s=T.open?Math.min(1,T.s+dt/0.32):Math.max(0,T.s-dt/0.4);if(T.s!==s0)robTillSet(T);}}
 function robDing(){if(!AC)return;tone(150,0.05,'square',0.05);setTimeout(()=>tone(1320,0.07,'triangle',0.05),40);setTimeout(()=>tone(1760,0.3,'triangle',0.045),110);}
-function robHoldEnd(){ROB.hold=null;if(ROB.wad){ROB.wad.visible=false;ROB.wad.scale.set(1,1,1);}}
+function robHoldEnd(){ROB.hold=null;if(ROB.wad){ROB.wad.visible=false;ROB.wad.scale.set(1,1,1);}if(ROB.carry)ROB.carry.visible=false;}
 // the keeper, held up: where they look and which pose is under the arms (robKeeperPose bends them after)
 function robKeeper(q,K,dt){const H=ROB.hold;q.y=K.U.fl;
   const toP=Math.atan2(player.x-q.x,player.z-q.z);
@@ -11091,11 +11097,27 @@ function aimBone(b,c,dx,dy,dz,w){if(!b||!c||!b.parent||w<=0.001)return;
   _rq.copy(inv).multiply(_rq0).multiply(_rq2);b.quaternion.premultiply(_rq);b.updateWorldMatrix(false,true);}
 function robArm(m,sd,dx,dy,dz,w,bend){const u=jsBone(m,'upperarm_'+sd),l=jsBone(m,'lowerarm_'+sd),h=jsBone(m,'hand_'+sd);
   aimBone(u,l,dx,dy-(bend||0),dz,w);aimBone(l,h,dx,dy,dz,w);}
-const _rw=new THREE.Vector3();
-function robWadAt(m,sd){sd=sd||'R';const h=jsBone(m,'hand_'+sd),l=jsBone(m,'lowerarm_'+sd);if(!h)return false;
-  h.updateWorldMatrix(true,false);_rw.setFromMatrixPosition(h.matrixWorld);
-  if(l){_ra.setFromMatrixPosition(l.matrixWorld);_rb.copy(_rw).sub(_ra).normalize();_rw.addScaledVector(_rb,0.07);}
-  ROB.wad.position.copy(_rw);h.getWorldQuaternion(ROB.wad.quaternion);return true;}
+// a hand closed on money: the fingers curled (their bones turned about their own x: -x bends them in), the thumb
+// brought over onto the index finger; then the thing put with its held end between the thumb's tip and the index
+// finger's middle, flat between them, its length out of the hand
+const _rw=new THREE.Vector3(),_rg={a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3(),M:new THREE.Matrix4()},_rx=new THREE.Vector3(1,0,0);
+const GRIP=[['index',0.42],['middle',0.5],['ring',0.58],['pinky',0.66]];
+function robGrip(m,sd,w){if(w<=0.001)return false;const h=jsBone(m,'hand_'+sd);if(!h)return false;
+  for(const [f,k] of GRIP)for(const j of ['01','02','03'])gripBend(jsBone(m,f+j+'_'+sd),-k*w*(j==='01'?0.8:1));
+  gripBend(jsBone(m,'thumb01_'+sd),-0.6*w);gripBend(jsBone(m,'thumb02_'+sd),-0.25*w);
+  h.updateWorldMatrix(true,true);return true;}
+// (a bone the clip didn't set again since it was bent last (still as left): back to as it was before, then bent: a
+// clip without the fingers' tracks never adds the bends up)
+function gripBend(b,a){if(!b)return;const u=b.userData;if(u.gq&&b.quaternion.equals(u.gq))b.quaternion.copy(u.g0);
+  (u.g0||(u.g0=new THREE.Quaternion())).copy(b.quaternion);b.rotateOnAxis(_rx,a);(u.gq||(u.gq=new THREE.Quaternion())).copy(b.quaternion);}
+function robHold(o,m,sd){const h=jsBone(m,'hand_'+sd),T=jsBone(m,'thumb03_'+sd),I=jsBone(m,'index02_'+sd),C=jsBone(m,'middle01_'+sd);if(!h||!T||!I||!C)return false;
+  const G=_rg;G.a.setFromMatrixPosition(T.matrixWorld);G.b.setFromMatrixPosition(I.matrixWorld);
+  const pin=_rw.copy(G.a).add(G.b).multiplyScalar(0.5);
+  G.c.copy(G.b).sub(G.a).normalize();                                  // (y: thumb to finger, through the bills)
+  G.d.setFromMatrixPosition(h.matrixWorld);_ra.setFromMatrixPosition(C.matrixWorld);G.d.add(_ra).multiplyScalar(0.5);   // (the palm's middle)
+  G.d.subVectors(pin,G.d);G.d.addScaledVector(G.c,-G.d.dot(G.c));if(G.d.lengthSq()<1e-8)return false;G.d.normalize();   // (x: out of the hand)
+  _rb.crossVectors(G.d,G.c);G.M.makeBasis(G.d,G.c,_rb);o.position.copy(pin);o.quaternion.setFromRotationMatrix(G.M);return true;}
+function robWadAt(m,sd){sd=sd||'R';return robGrip(m,sd,1)&&robHold(ROB.wad,m,sd);}
 // two-bone reach: the upper arm aimed so the elbow sits where a hand at (tx,ty,tz) needs it (bent towards the pole),
 // then the forearm aimed at the point; by w (0..1)
 const _ik={S:new THREE.Vector3(),E:new THREE.Vector3(),Hd:new THREE.Vector3(),D:new THREE.Vector3(),P:new THREE.Vector3()};
@@ -11139,7 +11161,11 @@ function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,f
     jsTurn(jsBone(p,'spine02'),uz,0,-ux,0.26*give);jsTurn(jsBone(p,'spine03'),uz,0,-ux,0.12*give);    // (leaning over the counter to them)
     const r=Math.min(0.7,al*0.5),hx=q.x+ux*r+rx*0.08,hz=q.z+uz*r+rz*0.08,hy=y+1.12;H.hp=H.hp||{};H.hp.x=hx;H.hp.y=hy;H.hp.z=hz;
     ikArm(p,'R',hx+tr*Math.sin(t*41),hy+tr*Math.sin(t*37+1),hz+tr*Math.sin(t*43+2),give,rx*0.7,-1,rz*0.7);}
-  if(H.wad==='k'){ROB.wad.visible=robWadAt(p,t<RHP.tidy+0.1?'L':'R');ROB.wadT=clock;ROB.wad.scale.set(1,0.3+0.7*sstep(RHP.wad,RHP.tidy,t),1);}
+  if(H.wad==='k'){       // (the pile in the left hand grows a trip at a time: the right hand brings a few bills from each compartment)
+    const c=(t-RHP.scoop)*1.6,trips=t>=RHP.tidy?3:Math.max(0,Math.min(3,Math.floor(c+0.5))),fr=c-Math.floor(c),sd=t<RHP.tidy+0.1?'L':'R';
+    if(trips>0){ROB.wad.visible=robWadAt(p,sd);ROB.wadT=clock;ROB.wad.scale.set(1,0.25+0.75*trips/3,1);}
+    const carry=t>RHP.scoop&&t<RHP.tidy&&fr>0.12&&fr<0.5;
+    if(carry&&robGrip(p,'R',1)&&robHold(ROB.carry,p,'R')){ROB.carry.visible=true;ROB.carryT=clock;}}
   else if(H.wad==='fly'&&!H.fly.set&&robWadAt(p)){const F=H.fly;F.set=true;F.x=ROB.wad.position.x;F.y=ROB.wad.position.y;F.z=ROB.wad.position.z;}
 }
 // the player: the right hand out to the wad, takes it, and puts it in the pocket by the hip
@@ -11176,6 +11202,7 @@ function robStep(dt){
         F.s=Math.min(1,F.s+dt*1.8);H.pr=Math.min(1,H.pr+dt*3);
         if(F.s>=1){H.wad='p';H.tx=H.t;tone(1500,0.05,'triangle',0.04);}}
       if(clock-(ROB.wadT||0)>0.25)ROB.wad.visible=false;     // (the wad shows only while a model holds it, or it flies)
+      if(ROB.carry&&clock-(ROB.carryT||0)>0.08)ROB.carry.visible=false;
       if(H.tx){
         if(H.wad!=='fly'&&H.t>=H.tx+1.15){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
           q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);if(H.T.g)H.T.until=clock+300;robHoldEnd();
