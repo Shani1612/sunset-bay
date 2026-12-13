@@ -1,4 +1,5 @@
-// a video of a shop hold-up: node rob_video.js SP OUTDIR [seconds]  → OUTDIR/f0000.png … (then ffmpeg them)
+// a video of a shop hold-up: node rob_video.js SP OUTDIR [seconds]  → OUTDIR/f0000.png … (then ffmpeg them);
+// env STILLS='2.0,3.2' instead: stills at those hold-up times, OUTDIR/s2_close.png, s2_wide.png …
 // The nearest shop with a keeper, the player in front of the counter; a wide camera and a close one on the register,
 // each picked from candidates around it so that nothing of the shop stands between it and the people (rays against
 // the shop's own meshes). Frames are stepped at 1/30 s, so the video plays at real speed whatever the render takes.
@@ -45,6 +46,21 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3], SECS = +(process.a
   console.log('setup', JSON.stringify(setup));
   if (!setup.wide) { console.log('no wide camera'); await browser.close(); return; }
   const N = Math.round(SECS * 30);
+  if (process.env.STILLS) {       // (stills only: at these hold-up times (s), from the close camera and the wide one)
+    const want = process.env.STILLS.split(',').map(Number);let k = 0;
+    for (let i = 0; i < N && k < want.length; i++) {
+      const t = await page.evaluate(i => { const g = window.__city, h = g.hw, R = h.ROB;if (i === 15) h.robKey();g.tick(1, 1 / 30);return R.hold ? R.hold.t : (i < 15 ? -1 : 99); }, i);
+      if (want[k] < 0 ? i !== 10 : t < want[k]) continue;      // (a negative time: before the hold-up)
+      for (const cam of ['close', 'wide']) {
+        await page.evaluate(cam => { const g = window.__city, V = window.__vid, c = V[cam] || V.wide;
+          g.freeCam(c, cam === 'close' && V.close ? V.tc : V.tw, cam === 'close' ? 40 : 52, true);g.step(1, 1 / 600); }, cam);
+        await page.screenshot({ path: OUT + '/s' + want[k] + '_' + cam + '.png', timeout: 240000 });
+      }
+      console.log('still', want[k], 't', t.toFixed(2));k++;
+    }
+    console.log('errors', JSON.stringify(errors.filter(e => !/GPU stall/.test(e)).slice(0, 8)));
+    await browser.close();return;
+  }
   for (let i = 0; i < N; i++) {
     const st = await page.evaluate(i => { const g = window.__city, h = g.hw, R = h.ROB, V = window.__vid;
       if (i === 15) h.robKey();

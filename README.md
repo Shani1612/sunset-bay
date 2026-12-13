@@ -1170,16 +1170,36 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
     short step in (to 1.2 m), leans, reaches, takes it and brings it down to the pocket by the hip. If the player
     stays back for 2.2 s, the keeper tosses it to them. No notes fly in the shop and there's no centre flash: the
     take shows in the hint line ("+₪X לשלל").
-  - **The till** (v57d): the register is baked into the counter model, so a drawer of our own (`robTill`) is fitted
-    to it through the fixture's matrix (`U.frame × fixM`, kit point (0.25, 1.035, −0.19), out towards the keeper, −z).
-    It's a tray, a canvas of four note compartments and a coin one (`robTillDraw` redraws it as each is emptied), and
-    a front plate. Beats: the keeper types three keys (beeps) → the drawer springs out with a ka-ching (`robDing`) and
-    the keeper flinches back a step → the right hand takes the notes compartment by compartment to a pile in the left
-    hand, with two nervous glances at the player → the pile squared off → held out, trembling. The drawer stays open
-    for the 5 robbed minutes (`T.until`) and goes with `dropShop`. Other counters keep the points in front of the keeper.
+  - **The till** (v57d, v57e): a cash register modelled in Blender, on both counters (`blender/make_shopkit.py`
+    `register()`, kit x 0.28, on the counter's top):
+    - the cash drawer's housing: rubber feet, side vents, a cheque slot, and a real pocket the drawer slides in;
+    - a keyboard on a console sloped to the keeper: 66 keys (department keys in four colours, numbers, a wide
+      total key and a tall cash key, each with its printed legend), a mode lock with its key, two lights;
+    - the cashier's screen on a neck and a hinge, tilted back, with a till screen on it (the receipt's lines, a
+      keypad, the total);
+    - a receipt printer: a lid, the tear bar's teeth, a receipt curling out with printed lines, a feed button and lights;
+    - the customer's pole display: a dot-matrix line and the price in seven segments, the right way round for them;
+    - a barcode scanner in its cradle with a coiled cord, the card terminal on a swivel (screen, keys, chip slot),
+      and the cables down to a grommet in the top.
+    The counter's extras `till` hold the points the game uses (a key, each compartment's notes, the pile, the travel).
+  - **The drawer:** `TillDrawer` is a separate kit module: a steel tray on runners, a black insert with four note
+    compartments, their spring clips flipped up, five coin cups with heaped coins (gold, silver, two-metal, copper),
+    and the front (a pull, a lock with its keyway, grooves, a blank plate). `TillCash_0..3` are the notes of each
+    compartment (made-up money: a ragged stack, the top notes printed). The shut drawer in each shop is `TillFront`,
+    merged into the shop's mesh (`U.tillV`: its vertices). A hold-up (`robTill`) folds those vertices away and adds its
+    own mesh (the drawer and the notes still there, `robTillGeo`), slid out 0.24 m; `robTillDrop` puts them back. The
+    keeper steps back 0.13 m and 0.05 m aside, away from the drawer.
+  - Beats: the keeper types three keys (beeps) → the drawer springs out with a ka-ching (`robDing`) and the keeper
+    flinches → the right hand takes the notes compartment by compartment to a pile in the left hand, with two nervous
+    glances at the player → the pile squared off → held out, trembling. The drawer stays open for the 5 robbed
+    minutes (`T.until`) and goes with `dropShop`. Counters without the till keep the points in front of the keeper.
+  - Renders as the game shows them (atlas × baked light): `tools/test/bvenv/bin/python blender/render_till.py KIT.glb
+    OUTDIR` (env `VIEWS`, `OPEN`, `W`, `H`). A part baked on its own splices in with `--unit=kit` (the kit's light
+    unit, not the new bake's noise); `splice_kit.py` adds modules the kit doesn't have yet.
   - Video: `tools/test/rob_video.js $D OUTDIR [seconds]` writes frames stepped at 1/30 s (a wide camera and a close one
     on the register, each picked where rays to the people don't hit the shop); then
     `ffmpeg -framerate 30 -i OUTDIR/f%04d.png -c:v libx264 -pix_fmt yuv420p rob.mp4`.
+    With env `STILLS='-1,2.9,5'` it takes stills at those hold-up times instead (−1: before it).
   - The bending is done on the bones after the clip (`robKeeperPose`, `robHeroPose`): `ikArm` is a two-bone reach
     (the elbow bent towards a pole), on top of `aimBone`. Only people with a full model show it (the crowd's baked
     instances don't), so the timeline runs in `robStep` whatever is drawn.

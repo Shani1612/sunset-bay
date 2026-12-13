@@ -2,7 +2,7 @@
 
     python3 splice_kit.py part.glb [Name,Name]       (default: every module in part.glb but the first, the light's unit)
 
-Both files must have the same light unit (KitInfo light_unit) and materials; the kit's binary is rebuilt, one buffer
+A module not in the kit yet is added to it. Both files must have the same light unit (KitInfo light_unit) and materials; the kit's binary is rebuilt, one buffer
 view per accessor, so nothing of the old modules is left behind. Plain Python: no Blender."""
 import json
 import os
@@ -48,7 +48,12 @@ def main():
     data = [acc_bytes(K, KB, i) for i in range(len(K['accessors']))]
     for name in names:
         src = next(n for n in pn if n['name'] == name)
-        dst = next(n for n in K['nodes'] if n.get('name') == name)
+        dst = next((n for n in K['nodes'] if n.get('name') == name), None)
+        if dst is None:                     # (a new module: a node and a mesh of its own, in the scene)
+            K['meshes'].append({'name': name, 'primitives': []})
+            dst = {'name': name, 'mesh': len(K['meshes']) - 1}
+            K['nodes'].append(dst)
+            K['scenes'][K.get('scene', 0)]['nodes'].append(len(K['nodes']) - 1)
         prims = []
         for p in P['meshes'][src['mesh']]['primitives']:
             q = dict(p)

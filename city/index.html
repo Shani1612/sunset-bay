@@ -3818,13 +3818,14 @@ function buildShop(U){
     const K=KIT[it.n];if(!K)continue;
     const M=fixM(U,it),e=M.elements;
     addPart(B,K.op,e);if(K.gl)addPart(G,K.gl,e);
+    if(it.counter&&K.x.till&&KIT.TillDrawer){const i0=B.n;addPart(B,(KIT.TillFront||KIT.TillDrawer).op,e);U.tillV=[i0,B.n];}   // (the till's drawer, shut: robTill hides it and slides out its own)
     const fp=footprint(K,M,U);it.fp=fp;
     if(K.x.anchor==='wall'||K.x.anchor==='free'||K.x.anchor==='end')lay.rects.push(fp);
     const gl=it.g2?[it.g2[0],it.g2[1]]:null;
     const ln=LINER(it.n);K.slots.forEach(s=>fillSlot(B,s,M,gl?(s.f==='+y'?gl[1]:gl[0]):it.g,rnd,ln));
   }
   const g=new THREE.Group(),inner=new THREE.Group();inner.matrixAutoUpdate=false;inner.matrix.copy(U.frame);
-  const m=B.mesh(KITMAT);m.castShadow=false;m.receiveShadow=false;inner.add(m);
+  const m=B.mesh(KITMAT);m.castShadow=false;m.receiveShadow=false;inner.add(m);U.kitM=m;
   const sh=buildShell(U,lay,rnd);inner.add(sh);U.shell=sh;
   if(G.n){const gm=G.mesh(kitGlassMat());gm.geometry.computeVertexNormals();gm.renderOrder=2;inner.add(gm);}
   g.add(inner);
@@ -11034,44 +11035,42 @@ function robKey(){
 }
 // the hold-up's beats (seconds): hands up; turn to the till; bend and empty it (the wad in hand); turn back; hold it out
 const RHP={up:1.0,till:1.0,key:1.4,open:2.4,scoop:2.55,wad:2.6,tidy:4.3,back:4.9,give:5.5};
-// ---- the cash drawer: the register is baked into the counter (blender/make_shopkit.py counter(): kit x 0.25, its box
-// y 0..0.38 towards the keeper, from the top h=1.0; glTF (x, z, -y)), so a drawer of its own slides out of it: a tray,
-// five compartments (four of notes, one of coins: emptied as the notes are taken) and a front plate
-function robTillTex(){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;return {cv,tex};}
-function robTillDraw(T,empty){const x=T.cv.getContext('2d');x.fillStyle='#1b1c1e';x.fillRect(0,0,256,128);
-  for(let j=0;j<4;j++){const x0=6+j*50;x.fillStyle='#2b2d30';x.fillRect(x0,6,46,82);
-    if(j>=empty){for(let k=0;k<7;k++){x.fillStyle=k%2?'#4f8f4a':'#5f9f58';x.fillRect(x0+3,10+k*11,40,9);}x.fillStyle='#efe6c8';x.fillRect(x0+19,10,8,76);}}
-  x.fillStyle='#2b2d30';x.fillRect(206,6,44,82);
-  for(let k=0;k<26;k++){x.fillStyle=k%3?'#b9a35a':'#c9c9c4';x.beginPath();x.arc(212+(k*13%34),14+(k*29%70),4.5,0,7);x.fill();}
-  x.fillStyle='#2b2d30';x.fillRect(6,94,244,28);
-  T.tex.needsUpdate=true;}
-const _rtm=new THREE.Matrix4(),_rtv=new THREE.Vector3();
+// ---- the cash drawer: the counter's till (blender/make_shopkit.py register(): its points in the counter kit's
+// extras 'till', Blender axes: glTF (x, z, -y)) has its drawer shut in the shop's mesh (U.tillV: its vertices); a hold-up
+// hides that one and slides out a drawer of its own (the kit's TillDrawer and a stack of notes in each compartment:
+// TillCash_j, gone one by one as the keeper empties them). A counter without a till: no drawer, points in front of the keeper.
+const _rtm=new THREE.Matrix4(),_rtv=new THREE.Vector3(),_rtI=new THREE.Matrix4().elements;
+function robTillHide(U,hide){const m=U.kitM,V=U.tillV;if(!m||!V)return;const pa=m.geometry.attributes.position,a=pa.array;
+  if(hide){if(U.tillP&&U.tillP.m===m)return;U.tillP={m,p:a.slice(V[0]*3,V[1]*3)};for(let i=V[0];i<V[1];i++){a[i*3]=a[V[0]*3];a[i*3+1]=a[V[0]*3+1];a[i*3+2]=a[V[0]*3+2];}}
+  else{const P=U.tillP;U.tillP=null;if(!P||P.m!==m)return;a.set(P.p,V[0]*3);}
+  pa.needsUpdate=true;}
+function robTillGeo(T){const B=new GB();addPart(B,KIT.TillDrawer.op,_rtI);
+  for(let j=T.empty;j<4;j++){const c=KIT['TillCash_'+j];if(c)addPart(B,c.op,_rtI);}
+  const m=B.mesh(KITMAT);if(T.g){T.g.geometry.dispose();T.g.geometry=m.geometry;}else{T.g=m;m.castShadow=m.receiveShadow=false;}}
+function robTillDraw(T,empty){T.empty=empty;if(T.g)robTillGeo(T);}
 function robTill(U,q){
   const old=ROB.tills.get(U);if(old)robTillDrop(U);
-  const it=U.lay&&U.lay.items.find(i=>i.counter);
+  const it=U.lay&&U.lay.items.find(i=>i.counter),K=it&&KIT[it.n];
+  if(K&&K.x.till&&!K.tl)K.tl=JSON.parse(K.x.till);
   const fx=Math.sin(q.keep.face),fz=Math.cos(q.keep.face),y=U.fl;
-  if(!it||!/^Counter/.test(it.n||'')){            // (another counter: no drawer of ours, the points in front of the keeper)
+  if(!K||!K.tl||!KIT.TillDrawer||!U.tillV||!U.kitM){            // (no till of ours: the points in front of the keeper)
     const P=(f,h)=>({x:q.keep.x+fx*f,y:y+h,z:q.keep.z+fz*f});
-    return {key:P(0.42,1.0),comp:j=>P(0.5,0.92),pile:P(0.36,1.05),g:null};}
-  const M=new THREE.Matrix4().multiplyMatrices(U.frame,fixM(U,it));
-  const W=(lx,ly,lz)=>{_rtv.set(lx,ly,lz).applyMatrix4(M);return {x:_rtv.x,y:_rtv.y,z:_rtv.z};};
-  const T={M,s:0,open:0,empty:0,until:0,U};
-  const g=new THREE.Group();g.matrixAutoUpdate=false;
-  const tx=robTillTex();T.cv=tx.cv;T.tex=tx.tex;robTillDraw(T,0);
-  const dark=new THREE.MeshStandardMaterial({color:0x141517,roughness:0.5,metalness:0.3});
-  const tray=new THREE.Mesh(new THREE.BoxGeometry(0.37,0.06,0.3),dark);
-  const top=new THREE.Mesh(new THREE.PlaneGeometry(0.35,0.28),new THREE.MeshStandardMaterial({map:T.tex,roughness:0.8}));top.rotation.x=-Math.PI/2;top.position.y=0.031;
-  const front=new THREE.Mesh(new THREE.BoxGeometry(0.39,0.075,0.014),dark);front.position.z=-0.157;
-  const lip=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.012,0.012),new THREE.MeshStandardMaterial({color:0x6d7074,roughness:0.4,metalness:0.6}));lip.position.set(0,-0.012,-0.168);
-  g.add(tray,top,front,lip);T.g=g;scene.add(g);
-  // the open drawer's points (fully out): the keys, each compartment, the pile over its front
-  const OZ=-0.19-0.13;T.key=W(0.25,1.14,-0.24);T.comp=j=>W(0.25-0.15+j*0.1,1.075,OZ+0.03);T.pile=W(0.25,1.17,OZ-0.24);
+    return {key:P(0.42,1.0),comp:j=>P(0.5,0.92),pile:P(0.36,1.05),g:null,ax:0,az:0};}
+  const tl=K.tl,M=new THREE.Matrix4().multiplyMatrices(U.frame,fixM(U,it));
+  const W=(bx,by,bz)=>{_rtv.set(bx,bz,-by).applyMatrix4(M);return {x:_rtv.x,y:_rtv.y,z:_rtv.z};};
+  const T={M,s:0,open:0,empty:0,until:0,U,tl,g:null};robTillGeo(T);T.g.matrixAutoUpdate=false;scene.add(T.g);
+  robTillHide(U,true);
+  T.key=W(...tl.key);T.comp=j=>{const c=tl.comps[Math.min(j,tl.comps.length-1)];return W(c[0],c[1]+tl.open,c[2]);};T.pile=W(...tl.pile);
+  // (the keeper steps back from the drawer and a little aside, away from it)
+  const D=W(tl.front[0],tl.front[1]+tl.open,tl.front[2]);let ax=q.keep.x-D.x,az=q.keep.z-D.z;const al=ax*fz-az*fx;
+  T.ax=fz*Math.sign(al||1);T.az=-fx*Math.sign(al||1);
   robTillSet(T);ROB.tills.set(U,T);return T;}
 function robTillSet(T){const e=T.s<1?1-Math.pow(1-T.s,3)*(1-1.6*T.s*(1-T.s)):1;      // (out with a little overshoot)
-  _rtm.makeTranslation(0.25,1.035,-0.19-0.13*e);T.g.matrix.multiplyMatrices(T.M,_rtm);T.g.matrixWorldNeedsUpdate=true;}
-function robTillDrop(U){const T=ROB.tills.get(U);if(!T)return;ROB.tills.delete(U);if(T.g){scene.remove(T.g);T.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});T.tex.dispose();}}
+  _rtm.makeTranslation(0,0,-T.tl.open*e);T.g.matrix.multiplyMatrices(T.M,_rtm);T.g.matrixWorldNeedsUpdate=true;}
+function robTillDrop(U){const T=ROB.tills.get(U);if(!T)return;ROB.tills.delete(U);if(T.g){scene.remove(T.g);T.g.geometry.dispose();}robTillHide(U,false);}
 function robTills(dt){for(const [U,T] of ROB.tills){
     if(!U.g||(T.until&&clock>T.until)||(!T.until&&(!ROB.hold||ROB.hold.U!==U))){robTillDrop(U);continue;}
+    if(U.tillP&&U.tillP.m!==U.kitM)robTillHide(U,true);              // (the shop's mesh made again: its drawer hidden again)
     const s0=T.s;T.s=T.open?Math.min(1,T.s+dt/0.32):Math.max(0,T.s-dt/0.4);if(T.s!==s0)robTillSet(T);}}
 function robDing(){if(!AC)return;tone(150,0.05,'square',0.05);setTimeout(()=>tone(1320,0.07,'triangle',0.05),40);setTimeout(()=>tone(1760,0.3,'triangle',0.045),110);}
 function robHoldEnd(){ROB.hold=null;if(ROB.wad){ROB.wad.visible=false;ROB.wad.scale.set(1,1,1);}}
@@ -11080,8 +11079,8 @@ function robKeeper(q,K,dt){const H=ROB.hold;q.y=K.U.fl;
   const toP=Math.atan2(player.x-q.x,player.z-q.z);
   if(!H||H.q!==q||H.t<RHP.up||(H.tx&&H.t>H.tx+0.35)){q.a=turnTo(q.a,toP,dt*5);q.base='Guard';return;}
   q.base=null;q.a=turnTo(q.a,H.t<RHP.back?K.face:toP,dt*6);
-  const off=0.08*sstep(RHP.open-0.05,RHP.open+0.2,H.t)*(1-sstep(RHP.back,RHP.back+0.4,H.t));   // (out of the drawer's way)
-  q.x=K.x-Math.sin(K.face)*off;q.z=K.z-Math.cos(K.face)*off;}
+  const off=sstep(RHP.open-0.05,RHP.open+0.2,H.t)*(1-sstep(RHP.back,RHP.back+0.4,H.t)),T=H.T||{};   // (out of the drawer's way)
+  q.x=K.x-Math.sin(K.face)*off*0.13+(T.ax||0)*off*0.05;q.z=K.z-Math.cos(K.face)*off*0.13+(T.az||0)*off*0.05;}
 const _ra=new THREE.Vector3(),_rb=new THREE.Vector3(),_rc=new THREE.Vector3(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq0=new THREE.Quaternion();
 // turn a bone (in its parent's frame) so the line to its child points along (dx,dy,dz), by w
 function aimBone(b,c,dx,dy,dz,w){if(!b||!c||!b.parent||w<=0.001)return;

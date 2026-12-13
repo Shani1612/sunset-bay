@@ -7,11 +7,14 @@ out.active=g.SHOP_ACTIVE.length;
 out.shop=!!U;
 if(U){const q=U.keeper;pl.x=q.x+Math.sin(q.keep.face)*1.3;pl.z=q.z+Math.cos(q.keep.face)*1.3;g.tick(10,1/30);
   out.target=!!H.robTarget()&&!!H.robTarget().shop;H.robKey();out.holding=!!R.hold;g.tick(30,1/30);out.base=q.base;
-  g.tick(30*9,1/30);out.holdDone=!R.hold;out.till=!!R.tills.get(U)&&R.tills.get(U).s>0.95&&R.tills.get(U).empty===3;out.loot1=R.loot;out.stars=H.WANTED.stars;out.empty=(R.robbed.get(U)||0)>0;}
+  g.tick(30*9,1/30);out.holdDone=!R.hold;out.till=!!R.tills.get(U)&&R.tills.get(U).s>0.95&&R.tills.get(U).empty===3;
+  {const T=R.tills.get(U);out.kitTill=!!(T&&T.tl&&T.g&&U.tillP&&U.kitM);   // (the kit's drawer out, the shop's own one hidden)
+   if(out.kitTill){const a=U.kitM.geometry.attributes.position.array,v=U.tillV[0]*3;out.shutHidden=a[v]===a[v+3]&&a[v+1]===a[v+4]&&a[v+2]===a[v+5];}}out.loot1=R.loot;out.stars=H.WANTED.stars;out.empty=(R.robbed.get(U)||0)>0;}
 // 2) the hideout with stars: kept; then without
 const h=R.hide[0];pl.x=h.x;pl.z=h.z;g.tick(10,1/30);out.keptWithStars=R.loot;
 H.clearWanted();const m0=g.money;g.tick(10,1/30);out.banked=g.money-m0;out.lootAfter=R.loot;
-{const T=[...R.tills.values()][0];out.tillKept=!!T&&T.until>0;if(T)T.until=1;g.tick(2,1/30);out.tillGone=R.tills.size===0;}
+{const T=[...R.tills.values()][0];out.tillKept=!!T&&T.until>0;if(T)T.until=1;g.tick(2,1/30);out.tillGone=R.tills.size===0;
+  if(U&&U.kitM&&U.tillV){const a=U.kitM.geometry.attributes.position.array,v=U.tillV[0]*3;out.shutBack=!U.tillP&&!(a[v]===a[v+3]&&a[v+1]===a[v+4]&&a[v+2]===a[v+5]);}}
 // 3) the cash van: forced, rammed
 R.vanT=0;pl.x=h.x+5;pl.z=h.z;g.tick(5,1/30);out.van=!!R.van;
 if(R.van){const c=R.van;H.robRam(c,8);g.tick(30,1/30);H.robRam(c,8);g.tick(30,1/30);H.robRam(c,8);out.open=c.cash&&c.cash.open;out.bags=R.bags.length;
