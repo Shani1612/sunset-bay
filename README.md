@@ -1259,6 +1259,72 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
 - The notes are one `Points` cloud with a small green-note shader (at most 9 px).
 - Test: `tools/test/rob_test.js` (run it as it is, not stringified).
 
+## v58: shops that live, wider streets
+
+### The hold-up
+- **The hero takes the money fast** (`robHeroPose`). The hero turns to the keeper, and the hand reaches out only when
+  facing them, so the arm never swings behind the body. The money is pocketed within about 0.4 s.
+- **The keeper keeps the notes in the right hand** (v58c, `robKeeperPose`). The hand dips into each compartment and
+  the wad grows a compartment at a time. The left hand rests flat on the drawer's front. The wad is squared on the
+  counter, and nothing passes between the hands.
+
+### Shop interiors
+- **No signs over the shopfronts** (`SHOP_SIGNS=false`) and no trolleys.
+- **New café and table sets** in `make_shopkit.py`:
+  - a bistro chair, and a shell chair on chrome legs;
+  - a marble table on a cast base;
+  - a laminate table on steel legs.
+- **Fewer tables, and a clear way:**
+  - at most 3 rows of tables;
+  - a kept-clear corridor from the door to the till (`KEEP` in `layoutShop`).
+- **Pathfinding in a shop:** `shopPath` does a breadth-first search on a 0.15 m grid, for a person of radius 0.28 m. The
+  door bay is never closed by a narrow, scaled door: the open leaf is passed close by.
+- **Shelves taller than people** (v58b):
+  - gondolas 2.0 m, with 5 levels;
+  - wall bays 2.35 m, with 6 levels;
+  - fridges 2.15 m.
+- **Aisles** (v58b): at least 1.5 m wide, and 1.7 m in a supermarket. A 1.5 m way is kept at the back.
+- **Rooms** (v58b): 13 m deep (`SHOP_DEPTH`).
+
+### Supermarkets
+- **Where they are:** in a third of the buildings whose first two shop units together are at least 10 m wide, those
+  two units are made one. The choice is by `crc32` of the building's name.
+- **How they are marked:** the building's extras store `hinge` + 2.
+- **What is inside:** 7 fridges, two checkouts (`counter2`) with a cashier each (`U.keeper2`), and up to 6 runs of
+  gondolas.
+
+### Shoppers (`SHOPPER`, `updateShoppers`)
+- **Going in:** walkers who pass a furnished shop go in through its door. A few are already inside when the shop is
+  made.
+- **Shopping:** they take a basket (not in the food places). Then they walk to 1–3 shelves, reach into each one, and
+  put what they take in the basket.
+- **At the till:** they unload onto the counter, and the keeper scans (`keeperServePose`). They pay by card, then leave
+  with a bag (paper from the food places).
+- **What they carry:** the basket, the bag, the item in the hand and the card are one canvas atlas and one mesh each.
+- **Ending early:** a hold-up, a hit or the shop being dropped sends them out.
+
+### Wider streets (v58c)
+- **The new cross-section:** the roadway is 21 m between the curbs (it was 15 m).
+
+  | Constant | Value |
+  |---|---|
+  | `ROAD` | 10.5 |
+  | `CURB` | 10.75 |
+  | `FAC` | 15.5 |
+  | `LANES` (two 3.6 m lanes) | `[2.0,5.6]` |
+  | `PARK` | 8.9 |
+  | `BX` × `BZ` | 90 × 46 |
+
+  The block pitch is the same, so every street's middle, and everything outside the city, stays in place.
+- **Markings, stop lines, crosswalks and the pedestrians' crossings** come from the constants.
+- **The street out to the highway** narrows back to its 15 m from `MAXX+22` to the west junction (`ETAPER`, lanes `EL`).
+  The highway's entrance and exit paths taper with it.
+- **New tests:**
+  - `street_soak.js`: cars on their lanes, and people off the road;
+  - `east_flow.js`;
+  - `shopper_test.js`, `shopper_shot.js`;
+  - `shop_size_test.js`.
+
 ## v50: fixes after v49
 
 - **The airport's lights** were seen from everywhere. The tower beacon, the approach strobes and the vehicle beacons

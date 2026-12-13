@@ -832,8 +832,11 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;
 // lanes each way), curbs, and 4.75 m sidewalks. The four north-eastern blocks are the business district: glass
 // towers on paved plazas. x runs east, z south.
 // =====================================================================================================
-const ROAD=7.5,CURB=7.75,FAC=12.5,PARK=6.55,BX=96,BZ=52,NX=6,NZ=9,J0=2,JC=(NZ-1)/2;   // (JC: the row of the street out to the highway)
-const LANES=[1.65,4.25];                  // two lanes each way (the inner one turns left, the outer one right), then parking
+const ROAD=10.5,CURB=10.75,FAC=15.5,PARK=8.9,BX=90,BZ=46,NX=6,NZ=9,J0=2,JC=(NZ-1)/2;   // (JC: the row of the street out to the highway)
+const LANES=[2.0,5.6];                    // two 3.6 m lanes each way (the inner one turns left, the outer one right), then parking
+// (v58c: the streets 21 m between the curbs; the street out to the highway keeps its 15 m beyond the city, narrowing
+// from MAXX+22 to the west junction: its lanes there EL)
+const EL=[1.65,4.25],ETAPER=[22,40.5];
 const Xs=[],Zs=[];
 for(let i=0;i<=NX;i++)Xs.push(i*(BX+2*FAC)-NX*(BX+2*FAC)/2);
 for(let j=0;j<=NZ;j++)Zs.push(j*(BZ+2*FAC)-NZ*(BZ+2*FAC)/2);
@@ -855,7 +858,7 @@ const PROM1=Xs[0]-30,SHORE=Xs[0]-78,SEA_Y=-1.3,BEACH_Z0=MINZ-150,BEACH_Z1=MAXZ+1
 const WALKS=BLOCKS.map(b=>({x0:b.x0-(FAC-CURB),x1:b.x1+(FAC-CURB),z0:b.z0-(FAC-CURB),z1:b.z1+(FAC-CURB)}));
 WALKS.push({x0:Xs[0]-CURB,x1:MAXX,z0:MINZ,z1:Zs[0]-CURB},{x0:Xs[0]-CURB,x1:MAXX,z0:Zs[NZ]+CURB,z1:MAXZ},
            {x0:Xs[NX]+CURB,x1:MAXX,z0:MINZ,z1:Zs[JC]-CURB},{x0:Xs[NX]+CURB,x1:MAXX,z0:Zs[JC]+CURB,z1:MAXZ},
-           {x0:MAXX,x1:MAXX+22,z0:Zs[JC]-12.5,z1:Zs[JC]-CURB},{x0:MAXX,x1:MAXX+22,z0:Zs[JC]+CURB,z1:Zs[JC]+12.5},   // (along the street out to the highway)
+           {x0:MAXX,x1:MAXX+22,z0:Zs[JC]-FAC,z1:Zs[JC]-CURB},{x0:MAXX,x1:MAXX+22,z0:Zs[JC]+CURB,z1:Zs[JC]+FAC},   // (along the street out to the highway)
            {x0:PROM1,x1:Xs[0]-CURB,z0:MINZ,z1:MAXZ},{x0:PROM1,x1:MINX,z0:BEACH_Z0,z1:MINZ},{x0:PROM1,x1:MINX,z0:MAXZ,z1:BEACH_Z1});
 const CURBS=WALKS.map(w=>({x0:w.x0-0.25,x1:w.x1+0.25,z0:w.z0-0.25,z1:w.z1+0.25}));
 function onRect(r,x,z,m){m=m||0;return x>r.x0-m&&x<r.x1+m&&z>r.z0-m&&z<r.z1+m;}
@@ -2562,7 +2565,7 @@ function buildBuildings(){
   }
   finishChunk(sky);
   // the rows closing the city (north, south, east), facing in; split into chunks of about one block
-  const ringRuns=[[MINX,MINZ,1,0,MAXX-MINX],[MAXX,MAXZ,-1,0,MAXX-MINX],[MAXX,MINZ,0,1,CZ-12.5-MINZ],[MAXX,CZ+12.5,0,1,MAXZ-CZ-12.5]];   // (the east row open for the street to the highway)
+  const ringRuns=[[MINX,MINZ,1,0,MAXX-MINX],[MAXX,MAXZ,-1,0,MAXX-MINX],[MAXX,MINZ,0,1,CZ-FAC-MINZ],[MAXX,CZ+FAC,0,1,MAXZ-CZ-FAC]];   // (the east row open for the street to the highway)
   for(const [ax,az,ux,uz,L] of ringRuns){
     const list=fillRun(L);let o=0,ch=newChunk(),used=0;
     for(const {v,sx} of list){
@@ -3871,9 +3874,10 @@ function buildShop(U){
 const SG=0.15;
 function shopGridOf(U){if(U.grid)return U.grid;const W=U.W,D=U.lay.D,nx=Math.ceil(W/SG),nz=Math.ceil((D+1.2)/SG),o=new Uint8Array(nx*nz),r=0.28;
   for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=(i+0.5)*SG,z=(j+0.5)*SG-1.2;let b=0;
-    if(z<0.25){b=x<U.d0-U.x0+0.1+r||x>U.d1-U.x0-0.1-r?1:0;if(z<-0.9)b=1;}     // (in front of the glass: only the door's bay)
+    if(z<0.25){const m=Math.min(0.1+r,(U.d1-U.d0)/2-0.08);b=x<U.d0-U.x0+m||x>U.d1-U.x0-m?1:0;if(z<-0.9)b=1;}     // (in front of the glass: only the door's bay, never closed by a narrow door)
     else if(x<r||x>W-r||z>D-r)b=1;
-    if(!b)for(const f of U.rects)if(x>f[0]-r&&x<f[1]+r&&z>f[2]-r&&z<f[3]+r){b=1;break;}
+    if(!b)for(let k=0;k<U.rects.length;k++){const f=U.rects[k],rr=k===U.rects.length-1?0.1:r;   // (the open door's leaf, last: passed close by)
+      if(x>f[0]-rr&&x<f[1]+rr&&z>f[2]-rr&&z<f[3]+rr){b=1;break;}}
     o[j*nx+i]=b;}
   return U.grid={nx,nz,o};}
 function shopFree(G,x,z){const i=Math.floor(x/SG),j=Math.floor((z+1.2)/SG);return i>=0&&j>=0&&i<G.nx&&j<G.nz&&!G.o[j*G.nx+i];}
@@ -4777,13 +4781,15 @@ function buildStreets(){
     const m0=a+5.4,m1=b-5.4;
     for(const s of [1,-1]){
       yellow.push(R_(m0,m1,s>0?0.08:-0.2,s>0?0.2:-0.08));
-      white.push(R_(m0,m1,s>0?5.5:-5.62,s>0?5.62:-5.5));                       // the parking lane's edge
-      for(let x=m0+1.5;x+3<m1;x+=9)white.push(R_(x,x+3,s*2.95-0.06,s*2.95+0.06));   // between the two lanes
+      const pe=LANES[1]+1.8,ld=(LANES[0]+LANES[1])/2;
+      white.push(R_(m0,m1,s>0?pe:-pe-0.12,s>0?pe+0.12:-pe));                   // the parking lane's edge
+      for(let x=m0+1.5;x+3<m1;x+=9)white.push(R_(x,x+3,s*ld-0.06,s*ld+0.06));   // between the two lanes
     }
-    for(const [z0,z1] of [[a+0.6,a+4.4],[b-4.4,b-0.6]])for(let k=0;k<10;k++){const t=-6.6+k*1.4;white.push(R_(z0,z1,t,t+0.7));}
+    for(const [z0,z1] of [[a+0.6,a+4.4],[b-4.4,b-0.6]]){const n=Math.floor((2*ROAD-1.6)/1.4);for(let k=0;k<n;k++){const t=-(n*1.4-0.7)/2+k*1.4;white.push(R_(z0,z1,t,t+0.7));}}
     // stop lines: across the lanes that arrive at each crossing (right-hand traffic)
-    if(ax==='x'){white.push(R_(b-5.2,b-4.8,0,5.62));white.push(R_(a+4.8,a+5.2,-5.62,0));}
-    else{white.push(R_(b-5.2,b-4.8,-5.62,0));white.push(R_(a+4.8,a+5.2,0,5.62));}
+    const se=LANES[1]+1.92;
+    if(ax==='x'){white.push(R_(b-5.2,b-4.8,0,se));white.push(R_(a+4.8,a+5.2,-se,0));}
+    else{white.push(R_(b-5.2,b-4.8,-se,0));white.push(R_(a+4.8,a+5.2,0,se));}
   };
   for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)seg('x',Zs[j],Xs[i]+ROAD,Xs[i+1]-ROAD);
   for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)seg('z',Xs[i],Zs[j]+ROAD,Zs[j+1]-ROAD);
@@ -4831,19 +4837,19 @@ function hwPaths(){
   // southbound exit: off the outer lane, down the ramp to the west junction, right into the street's outer lane west
   HW.paths.SBX=polyFrom([{x:L3s,z:CZ-660},{x:HX0-1.6,z:CZ-540},{x:HX0-1.6,z:CZ-470},
     ...bezPts({x:HX0-1.6,z:CZ-470},{x:HX0-1.6,z:CZ-300},{x:RX0,z:CZ-200},{x:RX0,z:CZ-16},24).slice(1),
-    ...arcPts(RX0-11.75,CZ-16,11.75,0,Math.PI/2,8).slice(1)]);
-  HW.paths.SBX.toCity={l:1,x:RX0-11.75};
+    ...arcPts(RX0-11.75,CZ-16,11.75,0,Math.PI/2,8).slice(1),{x:MAXX+ETAPER[0],z:CZ-LANES[1]}]);
+  HW.paths.SBX.toCity={l:1,x:MAXX+ETAPER[0]};
   // southbound entrance: from the street's outer lane east, right at the west junction, up to the outer lane
-  HW.paths.SBE=polyFrom([{x:Xs[NX]+ROAD,z:CZ+4.25},...arcPts(RX0-11.75,CZ+16,11.75,-Math.PI/2,0,8),
+  HW.paths.SBE=polyFrom([{x:Xs[NX]+ROAD,z:CZ+LANES[1]},{x:MAXX+ETAPER[0],z:CZ+LANES[1]},...arcPts(RX0-11.75,CZ+16,11.75,-Math.PI/2,0,8),
     ...bezPts({x:RX0,z:CZ+16},{x:RX0,z:CZ+200},{x:HX0-1.6,z:CZ+300},{x:HX0-1.6,z:CZ+470},24).slice(1),{x:HX0-1.6,z:CZ+540},{x:L3s,z:CZ+660}]);
   HW.paths.SBE.merge={dir:1};
   // northbound exit: off the outer lane, down to the east junction, left into the street's inner lane west, over the bridge
   HW.paths.NBX=polyFrom([{x:L3n,z:CZ+660},{x:HX1+1.6,z:CZ+540},{x:HX1+1.6,z:CZ+470},
     ...bezPts({x:HX1+1.6,z:CZ+470},{x:HX1+1.6,z:CZ+300},{x:RX1,z:CZ+200},{x:RX1,z:CZ+16},24).slice(1),
-    ...arcPts(RX1-17.65,CZ+16,17.65,0,-Math.PI/2,10).slice(1)]);
-  HW.paths.NBX.toCity={l:0,x:RX1-17.65};
+    ...arcPts(RX1-17.65,CZ+16,17.65,0,-Math.PI/2,10).slice(1),{x:MAXX+ETAPER[1],z:CZ-EL[0]},{x:MAXX+ETAPER[0],z:CZ-LANES[0]}]);
+  HW.paths.NBX.toCity={l:0,x:MAXX+ETAPER[0]};
   // northbound entrance: from the street's inner lane east, over the bridge, left at the east junction, up to the outer lane
-  HW.paths.NBE=polyFrom([{x:Xs[NX]+ROAD,z:CZ+1.65},...arcPts(RX1-17.65,CZ-16,17.65,Math.PI/2,0,10),
+  HW.paths.NBE=polyFrom([{x:Xs[NX]+ROAD,z:CZ+LANES[0]},{x:MAXX+ETAPER[0],z:CZ+LANES[0]},{x:MAXX+ETAPER[1],z:CZ+EL[0]},...arcPts(RX1-17.65,CZ-16,17.65,Math.PI/2,0,10),
     ...bezPts({x:RX1,z:CZ-16},{x:RX1,z:CZ-200},{x:HX1+1.6,z:CZ-300},{x:HX1+1.6,z:CZ-470},24).slice(1),{x:HX1+1.6,z:CZ-540},{x:L3n,z:CZ-660}]);
   HW.paths.NBE.merge={dir:-1};
   // the ramps' roadways (their centre lines, the junction to the highway's shoulder)
@@ -5188,7 +5194,7 @@ function buildGrass(FD,RB){
         {const L6=alSV(H6,x,z);if(L6&&Math.abs(L6.v)<H6_HALF+4.5&&(!h6Span(L6.s)||T.H[k]>alRoadY(H6,L6.s,0)-4.5))dens=0;}
         {const LR=railSV(x,z);if(LR&&LR.s<RAIL.sPortal&&(Math.abs(LR.v)<6.6||(LR.v<RAIL_PF1+0.6&&RAIL.ST.some(S=>LR.s>S.s0-2&&LR.s<S.s1+2)))&&(!railSpan(LR.s)||T.H[k]>alAt(RAIL,LR.s).y-3.5))dens=0;
           const Hd=RAIL.head;if(x>Hd.x0&&x<Hd.x1&&z>Hd.z0&&z<Hd.z1)dens=0;}
-        if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q){if([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5]].some(([da,dw])=>plazaPaved(Q.a+da,Q.w+dw)))dens=0;else kind=8;}}
+        if(dens&&L){const Q=plazaAt(L.s,L.v);if(Q){if([[0,0],[2.5,0],[-2.5,0],[0,2.5],[0,-2.5],[4,0],[-4,0],[0,4],[0,-4],[3,3],[-3,3],[3,-3],[-3,-3]].some(([da,dw])=>plazaPaved(Q.a+da,Q.w+dw)))dens=0;else kind=8;}}
         if(dens)for(const S of FARM.steads){const dx=x-S.x,dz=z-S.z,al=dx*S.ux+dz*S.uz,ac=dx*S.nx+dz*S.nz;
           if((Math.abs(al)<48&&ac>30&&ac<97)||(Math.abs(al)<4&&ac>-8&&ac<36)){dens=0;break;}
           if(Math.abs(al)<60&&ac>6&&ac<100)kind=8;}                       // (the farmsteads' lawns: mown)
@@ -5783,7 +5789,7 @@ function buildExtras(){
       for(const [lx,ly,u,v] of [[-4.5,0.32,0,0],[4.5,0.32,1,0],[4.5,1.48,1,1],[-4.5,1.48,0,1]]){a.set(lx,ly,0.335).applyMatrix4(M);G.p.push(a.x,a.y,a.z);G.n.push(nr.x,nr.y,nr.z);G.u.push(u,v);}
       G.i.push(0,1,2,0,2,3);meshOf(G,new THREE.MeshStandardMaterial({map:t,transparent:true,roughness:0.5,metalness:0.3,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));}}
   {const P0=PROPS.Palm0;if(P0){const pl=[];
-      for(const sd of [-1,1])for(let x=MAXX+6;x<RX0-14;x+=10.5){const z=CZ+sd*(x<MAXX+22?10.9:15.5);if(!xFree(x,z,1)||rampNear(x,z,7))continue;
+      for(const sd of [-1,1])for(let x=MAXX+6;x<RX0-14;x+=10.5){const z=CZ+sd*(x<MAXX+22?CURB+3.15:15.5);if(!xFree(x,z,1)||rampNear(x,z,7))continue;
         const an=r()*6.28,k=0.95+r()*0.15;pl.push({m:modM(x,(x<MAXX+20?0.15:landY(x,z))-0.02,z,Math.cos(an),Math.sin(an)).multiply(new THREE.Matrix4().makeScale(k,k,k))});addPost(x,z,0.35);xSpot(x,z,1.5);}
       if(pl.length)instancedM(P0,pl,true,700);}}
   // (4) the interchange's infields: oleanders in drifts, cypresses and palms standing up among them
@@ -7457,7 +7463,7 @@ function buildHighway(){
   const A=newG();
   hwRibbon(A,-HW_HALF,HW_HALF,HW_S0,HW_S1,0.01,6,4);
   for(const sd of [-1,1])for(const [a,b] of [[HW_S0,HWBR.s0],[HWBR.s1,HW_S1]])hwSkirt(A,sd*HW_HALF,a,b,0.01,0.7,6);
-  const wOf=x=>x<RX1+70?7.5:x<RX1+90?lerp(7.5,3.8,(x-RX1-70)/20):3.8;    // (beyond the junction: a two-lane country road)
+  const wOf=x=>x<MAXX+ETAPER[0]?ROAD:x<MAXX+ETAPER[1]?lerp(ROAD,7.5,sstep(MAXX+ETAPER[0],MAXX+ETAPER[1],x)):x<RX1+70?7.5:x<RX1+90?lerp(7.5,3.8,(x-RX1-70)/20):3.8;    // (beyond the junction: a two-lane country road)
   {const P=HW.street,p=P.pts;let prev=null;
     for(const q of p){const w=wOf(q.x),y=q.y+0.012+(q.x>XA&&q.x<XD?0.01:0),k=A.p.length/3;A.p.push(q.x,y,q.z-w,q.x,y,q.z+w);A.n.push(0,1,0,0,1,0);A.u.push(q.x/6,(q.z-w)/6,q.x/6,(q.z+w)/6);
       if(prev!==null)A.i.push(prev,prev+1,k+1,prev,k+1,k);prev=k;}}
@@ -9298,8 +9304,8 @@ function initTraffic(){
     const P=pathAt(c.ai,s);c.x=P.x;c.z=P.z;c.a=c.prevA=P.a;c.v=c.cruise*0.6;gridAdd(CGRID,c);n_++;
   }
   // parked along the curbs, facing the way that side's traffic goes (each spot remembered: cars park and leave)
-  for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)for(const s of [1,-1])for(let t=Xs[i]+16;t<Xs[i+1]-16;t+=rand(6.3,7.4))PSPOTS.push({x:t,z:Zs[j]+s*PARK,a:s>0?Math.PI/2:-Math.PI/2,car:null});
-  for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)for(const s of [1,-1])for(let t=Zs[j]+16;t<Zs[j+1]-16;t+=rand(6.3,7.4))PSPOTS.push({x:Xs[i]+s*PARK,z:t,a:s>0?Math.PI:0,car:null});
+  for(let j=0;j<=NZ;j++)for(let i=0;i<NX;i++)for(const s of [1,-1])for(let t=Xs[i]+ROAD+8.5;t<Xs[i+1]-ROAD-8.5;t+=rand(6.3,7.4))PSPOTS.push({x:t,z:Zs[j]+s*PARK,a:s>0?Math.PI/2:-Math.PI/2,car:null});
+  for(let i=0;i<=NX;i++)for(let j=0;j<NZ;j++)for(const s of [1,-1])for(let t=Zs[j]+ROAD+8.5;t<Zs[j+1]-ROAD-8.5;t+=rand(6.3,7.4))PSPOTS.push({x:Xs[i]+s*PARK,z:t,a:s>0?Math.PI:0,car:null});
   // (not by the red and white: the car's whole length clear of it)
   for(let i=PSPOTS.length-1;i>=0;i--){const sp=PSPOTS[i],ax=Math.abs(Math.sin(sp.a))>0.5?'x':'z',t=ax==='x'?sp.x:sp.z,c=ax==='x'?Zs:Xs;
     const cc=c.reduce((b,v)=>Math.abs(v-(ax==='x'?sp.z:sp.x))<Math.abs(b-(ax==='x'?sp.z:sp.x))?v:b),s_=Math.sign((ax==='x'?sp.z:sp.x)-cc);
@@ -9339,7 +9345,7 @@ function updateAI(c,dt){
   if(ai.phase==='lane'&&ai.park&&ai.s>=ai.park.at){startPark(c);ai=c.ai;}
   let target=ai.phase==='turn'&&ai.c?6.5:ai.phase==='park'?Math.max(0.4,Math.min(5,Math.sqrt(3*Math.max(0,ai.len-ai.s)))):ai.phase==='leave'?Math.min(6,c.cruise):c.cruise;
   if(ai.phase==='lane'){
-    const st=light(ai.B,DIRS[ai.k].ax),dist=ai.len-(13-ROAD)-c.len/2-ai.s;   // to the stop line, 13 m from the crossing
+    const st=light(ai.B,DIRS[ai.k].ax),dist=ai.len-5.5-c.len/2-ai.s;   // to the stop line, 5.5 m past the crossing's edge
     if(st!=='green'&&dist>-0.5&&(st==='red'||dist>c.v*c.v/10+1))target=Math.min(target,Math.sqrt(Math.max(0,7*(dist-0.3))));
     const D=DIRS[ai.k];for(const b of BUMPS)if(b.ax===D.ax&&Math.abs((D.ax==='x'?c.z:c.x)-b.c)<8){const d=(b.t-(D.ax==='x'?c.x:c.z))*(D.ax==='x'?D.dx:D.dz);
       if(d>-3&&d<30)target=Math.min(target,3.5+Math.max(0,d-4)*0.35);}    // (over a speed bump: slowly)
@@ -10116,7 +10122,7 @@ function skidMarks(c){
 // pedestrians: around the blocks on the sidewalks, across at the crosswalks when the traffic has a red light
 // =====================================================================================================
 const peds=[];
-function loopRect(b,off){const e=FAC-10.2+off;return {x0:b.x0-e,x1:b.x1+e,z0:b.z0-e,z1:b.z1+e};}
+function loopRect(b,off){const e=FAC-CURB-2.45+off;return {x0:b.x0-e,x1:b.x1+e,z0:b.z0-e,z1:b.z1+e};}
 function loopPos(r,t){
   const w=r.x1-r.x0,h=r.z1-r.z0,P=2*(w+h);t=((t%P)+P)%P;
   if(t<w)return {x:r.x0+t,z:r.z0};if(t<w+h)return {x:r.x1,z:r.z0+t-w};if(t<2*w+h)return {x:r.x1-(t-w-h),z:r.z1};return {x:r.x0,z:r.z1-(t-2*w-h)};
@@ -10139,8 +10145,9 @@ function joinNearestLoop(q){
 const LINES=[];
 function nearestLine(q){let best=null,bd=1e9;for(const L of LINES){const t=clamp(L.ax==='x'?q.x:q.z,L.a,L.b),x=L.ax==='x'?t:L.c,z=L.ax==='x'?L.c:t,d=Math.hypot(x-q.x,z-q.z);if(d<bd){bd=d;best=L;}}return best;}
 function initPeds(){
-  LINES.push({ax:'x',c:Zs[0]-10.2,a:Xs[0]-6,b:MAXX-3},{ax:'x',c:Zs[NZ]+10.2,a:Xs[0]-6,b:MAXX-3},{ax:'z',c:Xs[NX]+10.2,a:MINZ+3,b:CZ-9},{ax:'z',c:Xs[NX]+10.2,a:CZ+9,b:MAXZ-3},
-            {ax:'z',c:Xs[0]-10.2,a:BEACH_Z0+5,b:BEACH_Z1-5},{ax:'z',c:Xs[0]-19,a:BEACH_Z0+5,b:BEACH_Z1-5},{ax:'z',c:SHORE+4,a:BEACH_Z0+12,b:BEACH_Z1-12});
+  const LW=CURB+2.45;
+  LINES.push({ax:'x',c:Zs[0]-LW,a:Xs[0]-6,b:MAXX-3},{ax:'x',c:Zs[NZ]+LW,a:Xs[0]-6,b:MAXX-3},{ax:'z',c:Xs[NX]+LW,a:MINZ+3,b:CZ-FAC+3},{ax:'z',c:Xs[NX]+LW,a:CZ+FAC-3,b:MAXZ-3},
+            {ax:'z',c:Xs[0]-LW,a:BEACH_Z0+5,b:BEACH_Z1-5},{ax:'z',c:Xs[0]-19,a:BEACH_Z0+5,b:BEACH_Z1-5},{ax:'z',c:SHORE+4,a:BEACH_Z0+12,b:BEACH_Z1-12});
   initBeachPeople();
   const n0=peds.length;
   for(let k=n0;k<PED_N;k++){
@@ -10154,8 +10161,8 @@ function flee(q,fx,fz,time){if(q.mode==='knocked'||q.mode==='ride')return;standU
 function tryCrossing(q,corner){
   const b=q.block,[sx,sz]=CORNER_SIGN[corner],n=nodeAt(b.i+(sx>0?1:0),b.j+(sz>0?1:0));if(!n||!n.signal)return false;
   const opts=[];
-  const A=blockAt(b.i,b.j+sz);if(A)opts.push({ax:'x',from:{x:n.x-sx*10,z:n.z-sz*8.4},to:{x:n.x-sx*10,z:n.z+sz*8.4},blk:A,corner:CORNER_SIGN.findIndex(c=>c[0]===sx&&c[1]===-sz)});
-  const B=blockAt(b.i+sx,b.j);if(B)opts.push({ax:'z',from:{x:n.x-sx*8.4,z:n.z-sz*10},to:{x:n.x+sx*8.4,z:n.z-sz*10},blk:B,corner:CORNER_SIGN.findIndex(c=>c[0]===-sx&&c[1]===sz)});
+  const A=blockAt(b.i,b.j+sz);if(A)opts.push({ax:'x',from:{x:n.x-sx*(ROAD+2.5),z:n.z-sz*(CURB+0.65)},to:{x:n.x-sx*(ROAD+2.5),z:n.z+sz*(CURB+0.65)},blk:A,corner:CORNER_SIGN.findIndex(c=>c[0]===sx&&c[1]===-sz)});
+  const B=blockAt(b.i+sx,b.j);if(B)opts.push({ax:'z',from:{x:n.x-sx*(CURB+0.65),z:n.z-sz*(ROAD+2.5)},to:{x:n.x+sx*(CURB+0.65),z:n.z-sz*(ROAD+2.5)},blk:B,corner:CORNER_SIGN.findIndex(c=>c[0]===-sx&&c[1]===sz)});
   if(!opts.length)return false;
   const o=pick(opts),r=loopRect(o.blk,q.off),t=loopCorners(r)[o.corner],p=loopPos(r,t);
   q.mode='path';
