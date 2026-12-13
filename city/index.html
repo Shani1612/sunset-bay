@@ -8489,7 +8489,7 @@ function setPress(p){for(const [m,i,a] of p.press){let v=0;for(const n of a)v+=p
 // blended by speed, the cycles in step and timed to it)
 function animNPC(p,dt,o){
   p.acc+=dt;
-  if(o.far&&p.acc<1/12&&!p.fresh)return;       // (far away: about 12 updates a second)
+  if(o.far&&p.acc<1/12&&!p.fresh)return false;       // (far away: about 12 updates a second)
   dt=p.acc;p.acc=0;
   const tgt={};
   if(o.act&&p.A[o.act.n]){tgt[o.act.n]=1;const a=p.A[o.act.n];a.time=Math.min(o.act.t,a.getClip().duration-1e-3);}
@@ -8501,7 +8501,7 @@ function animNPC(p,dt,o){
   W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
   p.mixer.update(dt);
-  setPress(p);setFlex(p.flex);
+  setPress(p);setFlex(p.flex);return true;
 }
 // ---- the hips' flex shapes on the shirt (export_player.py: HipFlex_L/R, weighted by each thigh's flexion from the
 // pelvis: 0 up to 40 degrees, 1 from 85): the thigh's direction in the pelvis's rest frame, from the bones
@@ -8579,7 +8579,7 @@ function placePed(q,dt){
   const e=q.pm;if(!e||q.mode==='ride'){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
   q.dF=p.g.visible?UMB.f:-1;npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
-  const st=pedState(q);st.far=q.dc>40;animNPC(p,dt,st);if(ROB.hold&&ROB.hold.q===q)robKeeperPose(q,p);
+  const st=pedState(q);st.far=q.dc>40;if(animNPC(p,dt,st)&&ROB.hold&&ROB.hold.q===q)robKeeperPose(q,p);   // (bent only on a fresh clip pose: never twice)
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
 // ---- the crowd: everyone without a model, each body type one instanced mesh (its LOD2: about 2,000 triangles), skinned
@@ -10681,6 +10681,7 @@ function updateHUD(dt){
     '<b>W</b>/<b>S</b> מנוע · חצים: אף והטיה · <b>V</b> תא טייס';
   else if(JSR)h=JSR.edge>0?'סוף האזור – חזור אל החוף':canLeaveJetSki()?'<b>F</b> לרדת לחוף · <b>W</b> גז':'<b>W</b> גז · <b>S</b> ברקס/אחורה · <b>A</b>/<b>D</b> היגוי';
   else if(ROB.hold){const H=ROB.hold;h=H.t<RHP.till?'שוד! ידיים למעלה':H.t<RHP.back?'המוכר מרוקן את הקופה…':!H.tx?(H.pr>0?'לוקח את הכסף…':'המוכר מושיט לך את הכסף – התקרב לדלפק'):'הכסף אצלך!';}
+  else if(ROB.got&&clock-ROB.got.t<3)h='+₪'+ROB.got.v+' לשלל – הסתר אותו במחבוא';
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
   else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
   else if(!player.car&&trainBoardable())h='<b>F</b> לעלות לרכבת';
@@ -11001,7 +11002,7 @@ function robInit(){
 }
 function robNotes(x,y,z,n){const S=ROB.notes;if(!S)return;for(let i=0;i<n;i++){const k=S.k;S.k=(k+1)%S.N;
   S.P[k*3]=x;S.P[k*3+1]=y;S.P[k*3+2]=z;S.V[k*3]=rr(-2,2);S.V[k*3+1]=rr(1.5,4);S.V[k*3+2]=rr(-2,2);S.L[k]=rr(1.2,2.2);S.A[k]=1;S.any=true;}}
-function robLootAdd(v,why){ROB.loot+=v;coin();flash('+₪'+v.toLocaleString('en-US')+' לשלל ('+why+') · להסתיר במחבוא','#ffd23e');robHUD();}
+function robLootAdd(v,why,quiet){ROB.loot+=v;coin();if(!quiet)flash('+₪'+v.toLocaleString('en-US')+' לשלל ('+why+') · להסתיר במחבוא','#ffd23e');robHUD();}
 function robLose(f,why){if(ROB.loot<=0)return;const l=Math.round(ROB.loot*f);ROB.loot-=l;if(l>0)setTimeout(()=>flash(why+' (−₪'+l.toLocaleString('en-US')+')','#ff6b5e'),2700);robHUD();}
 function robHUD(){const e=ROB.el;if(!e)return;e.hidden=ROB.loot<=0;const t='💰 שלל ₪'+ROB.loot.toLocaleString('en-US');if(e.textContent!==t)e.textContent=t;}
 // what R would rob now: the till of the shop the player stands in (by its keeper), or the passer-by in front of him
@@ -11031,8 +11032,8 @@ function robKey(){
   robLootAdd(v,'כייסות');
 }
 // the hold-up's beats (seconds): hands up; turn to the till; bend and empty it (the wad in hand); turn back; hold it out
-const RHP={up:1.2,till:1.6,scoop:1.9,wad:3.1,back:4.3,give:4.9};
-function robHoldEnd(){ROB.hold=null;if(ROB.wad)ROB.wad.visible=false;}
+const RHP={up:1.1,till:1.5,scoop:1.8,wad:2.3,tidy:3.9,back:4.5,give:5.1};
+function robHoldEnd(){ROB.hold=null;if(ROB.wad){ROB.wad.visible=false;ROB.wad.scale.set(1,1,1);}}
 // the keeper, held up: where they look and which pose is under the arms (robKeeperPose bends them after)
 function robKeeper(q,K,dt){const H=ROB.hold;q.y=K.U.fl;
   const toP=Math.atan2(player.x-q.x,player.z-q.z);
@@ -11053,29 +11054,52 @@ function robWadAt(m){const h=jsBone(m,'hand_R'),l=jsBone(m,'lowerarm_R');if(!h)r
   h.updateWorldMatrix(true,false);_rw.setFromMatrixPosition(h.matrixWorld);
   if(l){_ra.setFromMatrixPosition(l.matrixWorld);_rb.copy(_rw).sub(_ra).normalize();_rw.addScaledVector(_rb,0.07);}
   ROB.wad.position.copy(_rw);h.getWorldQuaternion(ROB.wad.quaternion);return true;}
-// after the keeper's clip: bend over the till (the spine forward, both hands down to it, scooping), then the right arm
-// out to the player with the wad
-function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,fx=Math.sin(q.a),fz=Math.cos(q.a);
-  const lean=sstep(RHP.till,RHP.scoop+0.3,t)*(1-sstep(RHP.back-0.2,RHP.back+0.3,t));
-  if(lean>0.001){const bob=0.06*Math.sin(t*3.5);jsTurn(jsBone(p,'spine01'),fz,0,-fx,(0.18+bob)*lean);jsTurn(jsBone(p,'spine02'),fz,0,-fx,0.3*lean);jsTurn(jsBone(p,'spine03'),fz,0,-fx,0.12*lean);jsTurn(jsBone(p,'head'),fz,0,-fx,0.25*lean);
-    const sc=Math.sin(t*7);
-    robArm(p,'L',fx*0.5-fz*0.12,-0.85+0.3*sc,fz*0.55+fx*0.12,lean*0.95,0.1);
-    robArm(p,'R',fx*0.5+fz*0.12,-0.85-0.3*sc,fz*0.55-fx*0.12,lean*0.95,0.1);}
-  const give=sstep(RHP.back,RHP.give,t)*(H.tx?1-sstep(H.tx+0.05,H.tx+0.5,t):1);
-  if(give>0.001){const ax=player.x-q.x,az=player.z-q.z,al=Math.hypot(ax,az)||1;    // (leaning over the counter to them)
-    jsTurn(jsBone(p,'spine02'),az/al,0,-ax/al,0.22*give);
-    const u=jsBone(p,'upperarm_R');if(u){u.getWorldPosition(_rc);
-    const tx=player.x-_rc.x,ty=(player.y||0)+1.15-_rc.y,tz=player.z-_rc.z;robArm(p,'R',tx,ty,tz,give,0.25);}}
-  if(H.wad==='k'){ROB.wad.visible=robWadAt(p);ROB.wadT=clock;}
+// two-bone reach: the upper arm aimed so the elbow sits where a hand at (tx,ty,tz) needs it (bent towards the pole),
+// then the forearm aimed at the point; by w (0..1)
+const _ik={S:new THREE.Vector3(),E:new THREE.Vector3(),Hd:new THREE.Vector3(),D:new THREE.Vector3(),P:new THREE.Vector3()};
+function ikArm(m,sd,tx,ty,tz,w,px,py,pz){if(w<=0.001)return;const u=jsBone(m,'upperarm_'+sd),l=jsBone(m,'lowerarm_'+sd),h=jsBone(m,'hand_'+sd);if(!u||!l||!h)return;
+  const K=_ik;u.updateWorldMatrix(true,true);K.S.setFromMatrixPosition(u.matrixWorld);K.E.setFromMatrixPosition(l.matrixWorld);K.Hd.setFromMatrixPosition(h.matrixWorld);
+  const a=K.S.distanceTo(K.E),b=K.E.distanceTo(K.Hd);K.D.set(tx,ty,tz).sub(K.S);const dl=K.D.length();if(dl<1e-4)return;K.D.multiplyScalar(1/dl);
+  const d=clamp(dl,Math.abs(a-b)+0.02,(a+b)*0.995),x=(a*a+d*d-b*b)/(2*d),hh=Math.sqrt(Math.max(0,a*a-x*x));
+  K.P.set(px,py,pz);K.P.addScaledVector(K.D,-K.P.dot(K.D));if(K.P.lengthSq()<1e-6)K.P.set(0,-1,0);K.P.normalize();
+  aimBone(u,l,K.D.x*x+K.P.x*hh,K.D.y*x+K.P.y*hh,K.D.z*x+K.P.z*hh,w);
+  l.updateWorldMatrix(true,false);K.E.setFromMatrixPosition(l.matrixWorld);aimBone(l,h,tx-K.E.x,ty-K.E.y,tz-K.E.z,w);}
+// which way is a model's right hand (its side of the body), measured once from the bones
+function handSide(m,a){if(m.rSide===undefined){const h=jsBone(m,'hand_R'),r=jsBone(m,'hand_L');m.rSide=1;
+    if(h&&r){h.updateWorldMatrix(true,false);r.updateWorldMatrix(true,false);_ra.setFromMatrixPosition(h.matrixWorld);_rb.setFromMatrixPosition(r.matrixWorld);
+      m.rSide=Math.sign((_ra.x-_rb.x)*Math.cos(a)-(_ra.z-_rb.z)*Math.sin(a))||1;}}return m.rSide;}
+// after the keeper's clip: over the till (bent, the left hand in the drawer, the right lifting the notes out to the
+// pile in it), the pile squared off in both hands, then turned to the player and held out over the counter
+function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,fx=Math.sin(q.a),fz=Math.cos(q.a),y=q.y||0;
+  const sR=handSide(p,q.a),rx=Math.cos(q.a)*sR,rz=-Math.sin(q.a)*sR;          // (towards the right hand)
+  const lean=sstep(RHP.till,RHP.scoop+0.25,t)*(1-sstep(RHP.tidy,RHP.tidy+0.35,t));
+  const tidy=sstep(RHP.tidy-0.1,RHP.tidy+0.25,t)*(1-sstep(RHP.back,RHP.back+0.35,t));
+  if(lean+tidy>0.001){jsTurn(jsBone(p,'spine02'),fz,0,-fx,0.3*lean+0.08*tidy);jsTurn(jsBone(p,'spine03'),fz,0,-fx,0.1*lean+0.02*tidy);jsTurn(jsBone(p,'head'),fz,0,-fx,0.35*lean+0.3*tidy);}
+  if(lean>0.001){const c=(t-RHP.scoop)*1.5,k=0.5-0.5*Math.cos(c*Math.PI*2),j=0.03*Math.sin(t*11);   // (k: the right hand's trip from the drawer up to the pile)
+    const tx0=q.x+fx*0.5,tz0=q.z+fz*0.5,ty0=y+0.9;
+    ikArm(p,'L',tx0-rx*0.12+j,ty0+0.02,tz0-rz*0.12+j,lean,-rx*0.6,-1,-rz*0.6);
+    ikArm(p,'R',tx0+rx*(0.12+0.06*k)+fx*(-0.14*k),ty0+0.16*k,tz0+rz*(0.12+0.06*k)+fz*(-0.14*k),lean,rx*0.6,-1,rz*0.6);}
+  if(tidy>0.001){const tap=0.025*Math.max(0,Math.sin(t*16)),cx=q.x+fx*0.32,cz=q.z+fz*0.32,cy=y+1.02;   // (squaring the pile: tapped on the left palm)
+    ikArm(p,'R',cx+rx*0.04,cy+0.03+tap,cz+rz*0.04,tidy,rx,-1,rz);ikArm(p,'L',cx-rx*0.04,cy-0.02,cz-rz*0.04,tidy,-rx,-1,-rz);}
+  const give=sstep(RHP.back,RHP.give,t)*(H.tx?1-sstep(H.tx+0.15,H.tx+0.6,t):1);
+  if(give>0.001){const ax=player.x-q.x,az=player.z-q.z,al=Math.hypot(ax,az)||1,ux=ax/al,uz=az/al;
+    jsTurn(jsBone(p,'spine02'),uz,0,-ux,0.26*give);jsTurn(jsBone(p,'spine03'),uz,0,-ux,0.12*give);    // (leaning over the counter to them)
+    const r=Math.min(0.7,al*0.5),hx=q.x+ux*r+rx*0.08,hz=q.z+uz*r+rz*0.08,hy=y+1.12;H.hp=H.hp||{};H.hp.x=hx;H.hp.y=hy;H.hp.z=hz;
+    ikArm(p,'R',hx,hy,hz,give,rx*0.7,-1,rz*0.7);}
+  if(H.wad==='k'){ROB.wad.visible=robWadAt(p);ROB.wadT=clock;ROB.wad.scale.set(1,0.35+0.65*sstep(RHP.wad,RHP.tidy,t),1);}
   else if(H.wad==='fly'&&!H.fly.set&&robWadAt(p)){const F=H.fly;F.set=true;F.x=ROB.wad.position.x;F.y=ROB.wad.position.y;F.z=ROB.wad.position.z;}
 }
-// the player: the right arm out to take the wad, then it goes to the pocket
+// the player: the right hand out to the wad, takes it, and puts it in the pocket by the hip
 function robHeroPose(m,dt){const H=ROB.hold;if(!H||!ROB.wad)return;
   if(H.wad==='fly'&&H.fly.set){const F=H.fly,s=F.s,ex=player.x,ey=(player.y||0)+1.05,ez=player.z;
     ROB.wad.position.set(F.x+(ex-F.x)*s,F.y+(ey-F.y)*s+Math.sin(s*Math.PI)*0.6,F.z+(ez-F.z)*s);ROB.wad.rotation.set(s*9,s*5,0);ROB.wad.visible=true;ROB.wadT=clock;}
-  const q=H.q;
-  if(H.pr>0.001){const u=jsBone(m,'upperarm_R');if(u){u.getWorldPosition(_rc);
-    const tx=q.x-_rc.x,ty=(q.y||0)+1.1-_rc.y,tz=q.z-_rc.z;robArm(m,'R',tx,ty,tz,H.pr*0.95,0.2);}}
+  const q=H.q,y=player.y||0,a=Math.atan2(q.x-player.x,q.z-player.z),sR=handSide(m,player.a),rx=Math.cos(player.a)*sR,rz=-Math.sin(player.a)*sR;
+  const w=H.tx?1-sstep(H.tx+0.8,H.tx+1.15,H.t):H.pr;if(w<=0.001)return;
+  const P=H.hp||{x:(q.x+player.x)/2,y:y+1.12,z:(q.z+player.z)/2};
+  {const ux=q.x-player.x,uz=q.z-player.z,ul=Math.hypot(ux,uz)||1,lw=w*(1-(H.tx?sstep(H.tx+0.2,H.tx+0.6,H.t):0));   // (leaning in to take it)
+    if(lw>0.001){jsTurn(jsBone(m,'spine02'),uz/ul,0,-ux/ul,0.2*lw);jsTurn(jsBone(m,'spine03'),uz/ul,0,-ux/ul,0.1*lw);}}
+  const pk=H.tx?sstep(H.tx+0.25,H.tx+0.75,H.t):0,kx=player.x+rx*0.2+Math.sin(player.a)*0.04,kz=player.z+rz*0.2+Math.cos(player.a)*0.04,ky=y+0.95;
+  ikArm(m,'R',P.x+(kx-P.x)*pk,P.y+(ky-P.y)*pk+Math.sin(pk*Math.PI)*0.05,P.z+(kz-P.z)*pk,w,rx*0.7,-1,rz*0.7);
   if(H.wad==='p'){ROB.wad.visible=robWadAt(m)&&H.t<H.tx+0.75;ROB.wadT=clock;}}
 function robBell(){if(!AC)return;for(let i=0;i<14;i++)setTimeout(()=>tone(i%2?1180:960,0.09,'square',0.035),i*110);}
 function robStep(dt){
@@ -11086,20 +11110,20 @@ function robStep(dt){
     if(q.mode!=='keeper'||!q.keep||!U.g||player.car||player.down>0||Math.hypot(player.x-q.x,player.z-q.z)>3.6){
       if(q.keep)q.keep.held=false;robHoldEnd();flash('השוד בוטל','#ff6b5e');}
     else{H.t+=dt;
-      if(H.t>RHP.scoop&&H.t<RHP.back&&Math.random()<dt*6)robNotes(q.x+Math.sin(q.a)*0.5,U.fl+1.05,q.z+Math.cos(q.a)*0.5,1);   // (notes at the till)
       if(H.t>=RHP.wad&&!H.wad)H.wad='k';
       if(H.t>=RHP.give&&!H.tx){                         // holding the wad out: the player comes and takes it (or, after a while, it's thrown)
         const d=Math.hypot(player.x-q.x,player.z-q.z);H.t=RHP.give;
-        if(d<1.75){H.pr=Math.min(1,H.pr+dt*2.4);if(H.pr>=1){H.tx=H.t;H.wad='p';tone(1500,0.05,'triangle',0.04);}}
+        if(d<1.75){H.pr=Math.min(1,H.pr+dt*2.4);if(d>1.2){const k=Math.min(d-1.2,dt*0.9)/d;player.x-=(player.x-q.x)*k;player.z-=(player.z-q.z)*k;}   // (a short step in, to reach it)
+         if(H.pr>=1){H.tx=H.t;H.wad='p';tone(1500,0.05,'triangle',0.04);}}
         else{H.pr=Math.max(0,H.pr-dt*3);H.wt+=dt;if(H.wt>2.2){H.tx=H.t;H.wad='fly';H.fly={x:0,y:0,z:0,s:0,set:false};}}}
       if(H.wad==='fly'){const F=H.fly;if(!F.set){F.set=true;F.x=q.x+Math.sin(q.a)*0.4;F.y=(q.y||0)+1.2;F.z=q.z+Math.cos(q.a)*0.4;}
         F.s=Math.min(1,F.s+dt*1.8);H.pr=Math.min(1,H.pr+dt*3);
         if(F.s>=1){H.wad='p';H.tx=H.t;tone(1500,0.05,'triangle',0.04);}}
       if(clock-(ROB.wadT||0)>0.25)ROB.wad.visible=false;     // (the wad shows only while a model holds it, or it flies)
-      if(H.tx){if(H.wad!=='fly')H.pr=Math.max(0,H.pr-dt*(H.t-H.tx>0.25?1.8:0));
-        if(H.wad!=='fly'&&H.t>=H.tx+0.85){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
+      if(H.tx){
+        if(H.wad!=='fly'&&H.t>=H.tx+1.15){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
           q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);robHoldEnd();
-          robLootAdd(v,'שוד '+U.name);crime(3,'שוד חנות',q.x,q.z);}
+          robLootAdd(v,'שוד '+U.name,true);ROB.got={v,t:clock};crime(3,'שוד חנות',q.x,q.z);}
         else if(H.wad==='fly')H.tx+=dt;}}}                // (the toss: the clock to the pocket starts when it lands)
   robVan(dt);
   // the bags
