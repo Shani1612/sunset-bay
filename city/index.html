@@ -12099,7 +12099,10 @@ const MP_KN=['','fall','lie','up'];
 const MP_COLS=['#ff5e5e','#4fb3ff','#5ee07a','#ffc94f','#c77dff','#ff8a3d','#3de0d0','#ff6fb5','#b6e34f','#9aa7ff','#ffffff','#e0a96d'];
 let CAR_NID=0,PED_NID=0;
 const mpHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)&0xffff||1;};
-const mpNow=()=>performance.now()/1000;
+// Wall-clock time is shared across devices. performance.now() starts at a
+// different origin on every phone/browser and makes cross-device samples
+// jump or freeze when its offset is interpreted as the peer's send time.
+const mpNow=()=>Date.now()/1000;
 
 // ---- bytes: a writer and a reader over a buffer, base64 to and from the presence's text
 function mpW(n){const b=new ArrayBuffer(n),v=new DataView(b);let o=0;
