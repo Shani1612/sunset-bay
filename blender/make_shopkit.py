@@ -1278,22 +1278,121 @@ def chair(K, cx, cy, face, seat, frame, h=0.46):
     K.box((bx - 0.015, cy - sw / 2 + 0.02, h + 0.24), (bx + 0.015, cy + sw / 2 - 0.02, h + 0.4), seat)
 
 
+def tube(K, a, b, r, surf, n=8):
+    """A round tube from a to b (n sides, no ends)."""
+    a, b = Vector(a), Vector(b)
+    ax = b - a
+    if ax.length < 1e-6:
+        return
+    ax.normalize()
+    u = ax.cross(Vector((0, 0, 1)) if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    v = ax.cross(u).normalized()
+    P = [u * (r * math.cos(2 * math.pi * i / n)) + v * (r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for i in range(n):
+        p, q = P[i], P[(i + 1) % n]
+        K.quad(a + p, a + q, b + p, surf)
+
+
+def bistro_chair(K, cx, cy, face):
+    """A bistro chair, its sitter facing +x (face 1) or -x (-1): four splayed steel tube legs on dark glides, a foot
+    ring, a steel apron under a seat of five wooden slats, the back legs going on up as the back's posts (leaning
+    back), a curved top rail and two slats across."""
+    st, wd, dk = S['black'], T['wood'], S['dark']
+    h, sd, sw = 0.46, 0.42, 0.42
+    f = face
+    legs = []
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            top = Vector((cx + dx * (sd / 2 - 0.04), cy + dy * (sw / 2 - 0.04), h - 0.03))
+            foot = Vector((cx + dx * (sd / 2 + 0.0), cy + dy * (sw / 2 + 0.0), 0.012))
+            tube(K, foot, top, 0.011, st)
+            K.cyl((foot.x, foot.y, 0.0), 0.013, 0.0, 0.012, dk, segs=8)
+            legs.append((foot, top))
+    zr = 0.17                                                         # the foot ring
+    pts = [f0 + (t0 - f0) * ((zr - f0.z) / (t0.z - f0.z)) for (f0, t0) in legs]
+    for i, j in ((0, 1), (1, 3), (3, 2), (2, 0)):
+        tube(K, pts[i], pts[j], 0.007, st, n=6)
+    K.box((cx - sd / 2 + 0.02, cy - sw / 2 + 0.02, h - 0.06), (cx + sd / 2 - 0.02, cy + sw / 2 - 0.02, h - 0.02), st, skip=('+z',))   # apron
+    for k in range(5):                                                # the seat's slats (along the sitter's view)
+        y0 = cy - sw / 2 + k * sw / 5 + 0.005
+        K.box((cx - sd / 2, y0, h - 0.02), (cx + sd / 2, y0 + sw / 5 - 0.01, h + 0.008), wd)
+    bx = cx - f * (sd / 2 - 0.03)                                     # the back: posts leaning back, rail and slats
+    for dy in (-1, 1):
+        y = cy + dy * (sw / 2 - 0.04)
+        tube(K, (bx, y, h - 0.03), (bx - f * 0.07, y, h + 0.45), 0.011, st)
+    for z, hh, surf in ((h + 0.42, 0.05, wd), (h + 0.3, 0.035, wd), (h + 0.19, 0.035, wd)):
+        lean = f * 0.07 * (z - h) / 0.45
+        K.box((bx - lean - 0.012, cy - sw / 2 + 0.03, z - hh / 2), (bx - lean + 0.012, cy + sw / 2 - 0.03, z + hh / 2), surf)
+
+
+def shell_chair(K, cx, cy, face):
+    """A café chair of a white moulded shell (its seat dished, its back curving round, a rolled front edge) on four
+    straight chrome legs with cross braces and glides."""
+    sh, ch, dk = S['white'], S['chrome'], S['dark']
+    h, sd, sw = 0.45, 0.42, 0.44
+    f = face
+    for dx in (-1, 1):
+        for dy in (-1, 1):
+            x, y = cx + dx * (sd / 2 - 0.05), cy + dy * (sw / 2 - 0.05)
+            tube(K, (x + dx * 0.02, y + dy * 0.02, 0.012), (x, y, h - 0.02), 0.01, ch)
+            K.cyl((x + dx * 0.02, y + dy * 0.02, 0.0), 0.012, 0.0, 0.012, dk, segs=8)
+    for dy in (-1, 1):
+        y = cy + dy * (sw / 2 - 0.05)
+        tube(K, (cx - sd / 2 + 0.06, y, 0.2), (cx + sd / 2 - 0.06, y, 0.2), 0.006, ch, n=6)
+    tube(K, (cx, cy - sw / 2 + 0.06, 0.2), (cx, cy + sw / 2 - 0.06, 0.2), 0.006, ch, n=6)
+    # the shell: the seat (a shallow dish: a raised rim round it), the rolled front edge, the back curving round
+    K.box((cx - sd / 2, cy - sw / 2, h - 0.02), (cx + sd / 2, cy + sw / 2, h), sh)
+    for dy in (-1, 1):
+        K.box((cx - sd / 2, cy + dy * sw / 2 - (0.03 if dy > 0 else 0), h), (cx + sd / 2 - 0.02, cy + dy * sw / 2 + (0.0 if dy > 0 else 0.03), h + 0.03), sh)
+    tube(K, (cx + f * (sd / 2 - 0.005), cy - sw / 2, h - 0.002), (cx + f * (sd / 2 - 0.005), cy + sw / 2, h - 0.002), 0.016, sh)
+    bx = cx - f * (sd / 2 - 0.01)
+    N = 5
+    for k in range(N):                                                # (the back in five facets round the sitter)
+        a0, a1 = -0.75 + 1.5 * k / N, -0.75 + 1.5 * (k + 1) / N
+        R = sw / 2 / math.sin(0.75)
+        p0 = (bx - f * (R * math.cos(a0) - R * math.cos(0.75)), cy + R * math.sin(a0))
+        p1 = (bx - f * (R * math.cos(a1) - R * math.cos(0.75)), cy + R * math.sin(a1))
+        for (z0, z1, tl) in ((h, h + 0.36, 0.0),):
+            lean0, lean1 = 0.0, f * 0.06
+            A = Vector((p0[0], p0[1], z0)); B = Vector((p1[0], p1[1], z0))
+            C = Vector((p1[0] - lean1, p1[1], z1)); D = Vector((p0[0] - lean1, p0[1], z1))
+            for off in (0.0, -0.012):
+                o = Vector((-f * off, 0, 0))
+                fa = K.bm.faces.new([K.bm.verts.new(v + o) for v in ((A, B, C, D) if (off == 0.0) == (f > 0) else (D, C, B, A))])
+                for l in fa.loops:
+                    l[K.uvl].uv = sh.uv(0.5, 0.5, 1, 1, 0.5, 0.5)
+                fa[K.glow] = 0.0
+            tube(K, D + Vector((-f * -0.006, 0, 0)), C + Vector((-f * -0.006, 0, 0)), 0.009, sh, n=6)      # (the back's rolled top edge)
+
+
 def table_set(name, plastic=False):
-    """A café table with two chairs at its sides: a round marble top on a black pedestal and bistro chairs, or a
-    square white plastic table and chairs (falafel, hummus)."""
-    K = Kit(name, 'free', 1.5, 0.75, 0.9)
+    """A café table with two chairs at its sides. The café's: a round top of marble with a brushed steel edge band on
+    a cast pedestal (a cross of four feet with levelling glides, a column with a collar, a spider under the top) and
+    two bistro chairs. The other: a square top of wood-grain laminate with a dark edge band on four square steel
+    legs (an apron frame, levelling feet) and two moulded shell chairs on chrome legs."""
+    K = Kit(name, 'free', 1.5, 0.75, 0.95)
     if plastic:
-        K.box((-0.35, -0.35, 0.7), (0.35, 0.35, 0.73), S['white'])
+        K.box((-0.36, -0.36, 0.715), (0.36, 0.36, 0.745), T['wood'], faces={'-x': S['dark'], '+x': S['dark'], '-y': S['dark'], '+y': S['dark']})
+        K.box((-0.3, -0.3, 0.67), (0.3, 0.3, 0.715), S['steel'], skip=('+z',))
         for dx in (-1, 1):
             for dy in (-1, 1):
-                K.box((dx * 0.3 - 0.02, dy * 0.3 - 0.02, 0.0), (dx * 0.3 + 0.02, dy * 0.3 + 0.02, 0.7), S['white'])
+                x, y = dx * 0.31, dy * 0.31
+                K.box((x - 0.018, y - 0.018, 0.02), (x + 0.018, y + 0.018, 0.715), S['steel'])
+                K.cyl((x, y, 0.0), 0.016, 0.0, 0.02, S['dark'], segs=8)
         for sx in (-1, 1):
-            chair(K, sx * 0.55, 0.0, -sx, S['white'], S['white'])
+            shell_chair(K, sx * 0.56, 0.0, -sx)
     else:
-        K.cyl((0, 0, 0.7), 0.36, 0.0, 0.03, S['marble'], segs=24)
-        K.lathe([(0, 0), (0.22, 0), (0.2, 0.025), (0.035, 0.045), (0.035, 0.7), (0, 0.7)], S['black'], segs=16)
+        K.cyl((0, 0, 0.715), 0.36, 0.0, 0.025, S['marble'], segs=32)
+        K.lathe([(0.358, 0.705), (0.364, 0.705), (0.364, 0.742), (0.358, 0.742)], T['brushed'], segs=32, smooth=True)
+        K.lathe([(0, 0.66), (0.05, 0.66), (0.05, 0.69), (0.16, 0.705), (0.16, 0.715), (0, 0.715)], S['black'], segs=12)   # spider
+        K.lathe([(0, 0.08), (0.04, 0.08), (0.045, 0.12), (0.03, 0.15), (0.03, 0.6), (0.04, 0.62), (0.04, 0.66), (0, 0.66)], S['black'], segs=12)
+        for k in range(4):                                            # the cast feet
+            a = math.pi / 4 + k * math.pi / 2
+            ux, uy = math.cos(a), math.sin(a)
+            tube(K, (ux * 0.03, uy * 0.03, 0.09), (ux * 0.26, uy * 0.26, 0.03), 0.022, S['black'])
+            K.cyl((ux * 0.27, uy * 0.27, 0.0), 0.025, 0.0, 0.03, S['dark'], segs=10)
         for sx in (-1, 1):
-            chair(K, sx * 0.55, 0.0, -sx, T['wood'], S['black'])
+            bistro_chair(K, sx * 0.56, 0.0, -sx)
     return K
 
 

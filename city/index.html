@@ -2261,6 +2261,7 @@ function signAtlas(){
 // from its middle into a cube's faces, six to an atlas (city/assets/tex/shops.jpg, rooms.jpg). Each pixel of the glass
 // follows the view ray into its room's box and looks the point it hits up in the cube ('interior mapping'); the glass
 // reflects the sky by Fresnel's law and lets the rest through
+const SHOP_SIGNS=false;   // (the boards over the shops, with their names: off)
 const SHOP_ROOM={W:6.6,D:6.0,H:3.4,cam:[3.3,3.0,1.55],guard:1.1,size:256,atlas:[1536,1536],n:6};
 const FLAT_ROOM={W:3.6,D:4.5,H:3.0,cam:[1.8,2.25,1.5],guard:1.1,size:256,atlas:[1536,1536],n:6};
 // (shops.json, rooms.json: each face's forward, right and up in Blender's axes (x along the street, y into the room,
@@ -2486,8 +2487,8 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
   if(v.sign&&!farOnly){
     const [x0,x1,zf,y0,y1]=v.sign,h=(y1-y0)*0.78,cy=(y0+y1)/2;
     const spans=units?v.shops.map((u,i)=>[u[0]+0.05,u[1]-0.05,units[i].k]):[[x0,x1,Math.floor(R()*SHOPS.length)]];
-    if(!ch.hiB.has('SignText'))ch.hiB.set('SignText',{b:new Bucket(),src:null});
-    for(const [a,b,k] of spans){const w=Math.min(b-a-0.6,h*8),cx=(a+b)/2,u0=(k%2)*0.5,r=Math.floor(k/2),vt=1-r/16;
+    // (v58: no signs over the shops: their boards and lettering left out; the draws above kept, so the city stays as it was)
+    if(SHOP_SIGNS)for(const [a,b,k] of spans){if(!ch.hiB.has('SignText'))ch.hiB.set('SignText',{b:new Bucket(),src:null});const w=Math.min(b-a-0.6,h*8),cx=(a+b)/2,u0=(k%2)*0.5,r=Math.floor(k/2),vt=1-r/16;
       addGeo(ch.hiB.get('SignText').b,_quad(cx-w/2,cx+w/2,cy-h/2,cy+h/2,zf+0.015,u0,u0+0.5,vt-1/16,vt),_m4);}
   }
   // (the shop window's glass carries its middle (x, z) and its width: shopGlass sizes the shop to it, and picks
@@ -2497,7 +2498,7 @@ function placeBuilding(ch,v,ax,az,ux,uz,sx,farOnly){
       let key=p.name,col=null;
       if(key==='Wall_'+v.style)key='Wall_'+style;                      // (the main walls in one of the family's; a stone base keeps its own)
       else if(key==='Trim_'+v.style)key='Trim_'+style;
-      if(key==='Sign')col=sign;else if(key==='Awning')col=awn;
+      if(key==='Sign'){if(!SHOP_SIGNS)continue;col=sign;}else if(key==='Awning')col=awn;
       else if(key.startsWith('Wall_'))col=bldTag(ax,az,v.top);
       else if(key==='ShopGlass'||key==='ShopDoorway'){
         if(!B.has(key))B.set(key,{b:new Bucket(),src:p.mat});
@@ -3189,12 +3190,12 @@ function layoutShop(U,rnd){
   const W=U.W,D=U.back-U.T,H=U.ce-U.fl,dc=(U.d0+U.d1)/2-U.x0,doorL=dc<W/2,items=[];
   const A=doorL?0:W,B=doorL?W:0,sA=doorL?1:-1,sB=-sA;    // the door's side wall (A) and the other (B); which way is in from each
   const dirIn=wx=>wx===0?'+x':'-x',a=U.kind.a,name=U.name;
-  const DZ=[dc-0.8,dc+0.8,-1,1.75];                       // the way in from the door, kept clear
+  const DZ=[dc-0.8,dc+0.8,-1,1.75],KEEP=[];             // (KEEP: ways kept clear, e.g. from the door to the till)                       // the way in from the door, kept clear
   const isFloor=it=>{const K=KIT[it.n];return K&&(K.x.anchor==='wall'||K.x.anchor==='free'||K.x.anchor==='end');};
   const fpOf=it=>footprint(KIT[it.n],fixM(U,it),U);
   const hit=(r,q,p)=>r[0]<q[1]+p&&r[1]>q[0]-p&&r[2]<q[3]+p&&r[3]>q[2]-p;
   const fits=(it,pad,door=true)=>{const r=fpOf(it);if(r[0]<-0.01||r[1]>W+0.01||r[2]<-0.01||r[3]>D+0.01)return false;
-    if(door&&hit(r,DZ,0))return false;return !items.some(q=>isFloor(q)&&hit(r,q.fp,pad));};
+    if(door&&hit(r,DZ,0))return false;if(KEEP.some(k=>hit(r,k,0)))return false;return !items.some(q=>isFloor(q)&&hit(r,q.fp,pad));};
   const add=(n,rx,rd,dir,o,pad)=>{if(!KIT[n])return false;const it=Object.assign({n,rx,rd,dir,y:0},o||{});
     if(pad!==undefined&&isFloor(it)&&!fits(it,pad))return false;if(isFloor(it))it.fp=fpOf(it);items.push(it);return true;};
   // a row along a side wall (at rx = wx) from rd a to b, the names in turn (from the back if back); its last rd
@@ -3244,7 +3245,6 @@ function layoutShop(U,rnd){
     }
     // the front, by the window (not in the door's way): produce, the ice cream chest, water
     if(a==='grocery'||a==='drinks'||a==='greengrocer'){place('BasketStand','out',{},doorL?dc+1.0:dc-1.0,0.45,0.25);
-      if(a==='grocery'&&W*D>=40)place('CartRow',['+x','-x'],{},doorL?W-0.45:0.45,1.2,0.3);
       if(D>=8)place('Pallet',['out','+x'],{},W/2,D-2.0,0.75);}
     const fr=a==='greengrocer'?['Produce','Produce','Produce']:a==='drinks'?['WaterStack','WaterStack']:a==='kiosk'?['Freezer']:a==='grocery'?['Produce','Freezer','WaterStack']:a==='toys'||a==='pharmacy'?['Plant']:[];
     for(const n of fr)place(n,'in',{},doorL?W*0.75:W*0.25,0.6,0.5);
@@ -3263,13 +3263,15 @@ function layoutShop(U,rnd){
     let run=0.7;const runAt=w=>B===0?run+w/2:W-run-w/2;
     for(const [cn,cw,o] of [[front,1.8,{g:tray}],['CounterR',1.2,{counter:true}]]){if(run+cw>W-0.4)break;add(cn,runAt(cw),rc,'out',o);run+=cw+0.02;}
     for(let k=0;k<3&&run+0.75<=W-0.02;k++){add(k===1&&name!=='מיצים'?'FridgeW':'Fridge',runAt(0.75),rc+0.45,'out',{g:k===1?'dairy':'drinks'});run+=0.76;}
+    // the way from the door to the till kept clear (1.2 m wide): straight in, then across to the counter's front
+    {const ct=items.find(i=>i.counter);if(ct){const cx=ct.rx;KEEP.push([dc-0.6,dc+0.6,-1,rc-0.3],[Math.min(dc,cx)-0.6,Math.max(dc,cx)+0.6,rc-1.25,rc-0.3]);}}
     if(bakery)sideRow(B,rc+0.5,D-0.47,['BreadRack'],{},true);
     // the customers' side: a drinks fridge, an eating ledge by the wall, tables by the window
     if(name==='גלידה')place('Freezer','in',{},doorL?W*0.7:W*0.3,0.6,0.5);
     place('TrashBin','out',{},doorL?W-0.35:0.35,rc-0.9,0.15);
-    const rows=[];for(let z=0.9;z<=rc-1.3;z+=1.15)rows.push(z);       // (the tables' rows, as many as the room in front of the counter holds)
+    const rows=[];for(let z=0.9;z<=rc-1.3&&rows.length<3;z+=1.3)rows.push(z);       // (a few tables, not a hall of them)       // (the tables' rows, as many as the room in front of the counter holds)
     if(cafe&&rows.length>2)sideRow(A,startA(0.45)+0.6,rc-1.0,['Ledge'],{});      // (a bar along the wall, stools at it)
-    if(cafe){for(let k=0;k<rows.length*2+1;k++)place('TableSet',['out','+x'],{},k%2?W*0.3:W*0.7,rows[Math.min(rows.length-1,k>>1)],0.35);place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.2);
+    if(cafe){for(let k=0;k<Math.min(4,rows.length*2);k++)place('TableSet',['out','+x'],{},k%2?W*0.3:W*0.7,rows[Math.min(rows.length-1,k>>1)],0.35);place('Plant','out',{},doorL?W-0.4:0.4,0.4,0.2);
       add('Poster',B,1.2,dirIn(B),{g:'poster'});}
     else if(bakery||tray==='cakes'||tray==='deli'){if(tray==='deli')sideRow(A,startA(0.45),rc-0.6,['ShelfWall_deli'],{g:'deli'});
       else for(const z of rows)place('TableSet',['out','+x'],{},doorL?W*0.7:W*0.3,z,0.4);}
@@ -3323,6 +3325,8 @@ function layoutShop(U,rnd){
     place('FoldTable','out',{g:'fold'},W/2,D*0.5,0.75);place('Bench',dirIn(A),{},A+sA*0.5,D*0.45,0.3);
     add('Poster',A,startA(0.05)+0.5,dirIn(A),{g:'poster'});
   }
+  // (in front of the till: room for a customer to stand, kept clear of what comes after)
+  {const ct=items.find(i=>i.counter);if(ct){const [fx,fz]=counterFront(U,ct);KEEP.push([fx-0.55,fx+0.55,fz-0.5,fz+0.45]);}}
   // pictures on the walls where they are bare (not in a shop of shelves), a plant in the far corner
   if(!(a==='grocery'||a==='kiosk'||a==='greengrocer'||a==='drinks'||a==='pharmacy'||a==='housewares'||a==='toys'||a==='hardware'||a==='books')){
     for(const wx of [A,B])for(let rd=1.4;rd<D-1.0;rd+=1.9)add('Poster',wx,rd,dirIn(wx),{g:'poster'},0.05);
@@ -3856,6 +3860,33 @@ function buildShop(U){
   shopKeeper(U);
   return U;
 }
+// a way through a built shop, round its fixtures: a grid of 0.15 m over the room (a cell free when a person, r 0.28,
+// stands in it clear of every footprint and the walls), breadth first from a to b (room coordinates rx, rd; the
+// door's bay open to the street, rd < 0), then cut short where the straight line is free. Null if none.
+const SG=0.15;
+function shopGridOf(U){if(U.grid)return U.grid;const W=U.W,D=U.lay.D,nx=Math.ceil(W/SG),nz=Math.ceil((D+1.2)/SG),o=new Uint8Array(nx*nz),r=0.28;
+  for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const x=(i+0.5)*SG,z=(j+0.5)*SG-1.2;let b=0;
+    if(z<0.25){b=x<U.d0-U.x0+0.1+r||x>U.d1-U.x0-0.1-r?1:0;if(z<-0.9)b=1;}     // (in front of the glass: only the door's bay)
+    else if(x<r||x>W-r||z>D-r)b=1;
+    if(!b)for(const f of U.rects)if(x>f[0]-r&&x<f[1]+r&&z>f[2]-r&&z<f[3]+r){b=1;break;}
+    o[j*nx+i]=b;}
+  return U.grid={nx,nz,o};}
+function shopFree(G,x,z){const i=Math.floor(x/SG),j=Math.floor((z+1.2)/SG);return i>=0&&j>=0&&i<G.nx&&j<G.nz&&!G.o[j*G.nx+i];}
+function shopPath(U,ax,az,bx,bz){if(!U.lay||!U.rects)return null;const G=shopGridOf(U),N=G.nx*G.nz;
+  const cell=(x,z)=>{let i=clamp(Math.floor(x/SG),0,G.nx-1),j=clamp(Math.floor((z+1.2)/SG),0,G.nz-1);if(!G.o[j*G.nx+i])return j*G.nx+i;
+    let best=-1,bd=1e9;for(let dj=-4;dj<=4;dj++)for(let di=-4;di<=4;di++){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=G.nx||jj>=G.nz||G.o[jj*G.nx+ii])continue;const d=di*di+dj*dj;if(d<bd){bd=d;best=jj*G.nx+ii;}}return best;};
+  const s=cell(ax,az),t=cell(bx,bz);if(s<0||t<0)return null;
+  const prev=new Int32Array(N).fill(-1),Q=new Int32Array(N);let h=0,e=0;Q[e++]=s;prev[s]=s;
+  while(h<e){const c=Q[h++];if(c===t)break;const i=c%G.nx,j=(c-i)/G.nx;
+    for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=G.nx||jj>=G.nz)continue;
+      const n=jj*G.nx+ii;if(G.o[n]||prev[n]>=0)continue;if(di&&dj&&(G.o[j*G.nx+ii]||G.o[jj*G.nx+i]))continue;prev[n]=c;Q[e++]=n;}}
+  if(prev[t]<0)return null;
+  const pts=[];for(let c=t;;c=prev[c]){const i=c%G.nx,j=(c-i)/G.nx;pts.push([(i+0.5)*SG,(j+0.5)*SG-1.2]);if(c===s)break;}pts.reverse();
+  const clear=(p,q)=>{const n=Math.ceil(Math.hypot(q[0]-p[0],q[1]-p[1])/(SG*0.5));for(let k=1;k<n;k++){const u=k/n;if(!shopFree(G,p[0]+(q[0]-p[0])*u,p[1]+(q[1]-p[1])*u))return false;}return true;};
+  const out=[pts[0]];let k=0;while(k<pts.length-1){let m=pts.length-1;while(m>k+1&&!clear(pts[k],pts[m]))m--;out.push(pts[m]);k=m;}
+  return out;}
+// where a customer stands at a counter: in front of it, on the side away from the keeper
+function counterFront(U,it,o){const f=FACE_RD[it.dir],K=KIT[it.n],d=(K?K.x.d:0.6)/2+(o||0.42);return [it.rx+f[0]*d,it.rd+f[1]*d];}
 // the shopkeeper: behind the till, now idle, now on the phone; turned to the player and talking when they come to
 // the counter (one of the people: knocked over, they get up and go back to it)
 const FACE_RD={out:[0,-1],in:[0,1],'+x':[1,0],'-x':[-1,0]};
@@ -11844,7 +11875,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{shopPath,counterFront,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},

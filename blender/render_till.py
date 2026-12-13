@@ -63,12 +63,12 @@ for o in obs.values():
                 n.layer_name = name
     o.hide_render = True
 # the scene: Blender axes again (the glTF import turns them back); the counter, its drawer out, the notes in it
-show = [n for n in ('Counter', 'TillDrawer', 'TillCash_0', 'TillCash_1', 'TillCash_2', 'TillCash_3') if n in obs]
+show = [n for n in (os.environ['SHOW'].split(',') if os.environ.get('SHOW') else ('Counter', 'TillDrawer', 'TillCash_0', 'TillCash_1', 'TillCash_2', 'TillCash_3')) if n in obs]   # (env SHOW: other modules, views fix1, fix2)
 for n in show:
     obs[n].hide_render = False
     obs[n].location = (0, 0, 0)
 OPEN = float(os.environ.get('OPEN', '0.24'))
-for n in show[1:]:
+for n in ([] if os.environ.get('SHOW') else show[1:]):
     obs[n].location = (0, OPEN, 0)
 sc.world = bpy.data.worlds.new('W')
 sc.world.color = (0.55, 0.55, 0.57)
@@ -95,7 +95,11 @@ def shot(name, eye, at, lens=35):
 
 R = 0.28
 for v in os.environ.get('VIEWS', 'keeper,customer,keys,printer,drawer,coins,side,screen,pole').split(','):
-    if v == 'keeper':
+    if v == 'fix1':
+        shot(v, (1.7, -1.7, 1.5), (0, 0, 0.45), 35)
+    elif v == 'fix2':
+        shot(v, (-0.95, -0.75, 0.85), (0.45, 0, 0.5), 30)
+    elif v == 'keeper':
         shot(v, (R - 0.3, 1.25, 1.55), (R, 0.1, 1.1), 32)
     elif v == 'customer':
         shot(v, (R - 0.45, -1.2, 1.5), (R - 0.1, 0.0, 1.15), 30)
