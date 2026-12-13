@@ -1170,6 +1170,16 @@ All in one `ROB` block in `city/index.html`, before the police's `crime()`. Loot
     short step in (to 1.2 m), leans, reaches, takes it and brings it down to the pocket by the hip. If the player
     stays back for 2.2 s, the keeper tosses it to them. No notes fly in the shop and there's no centre flash: the
     take shows in the hint line ("+₪X לשלל").
+  - **The till** (v57d): the register is baked into the counter model, so a drawer of our own (`robTill`) is fitted
+    to it through the fixture's matrix (`U.frame × fixM`, kit point (0.25, 1.035, −0.19), out towards the keeper, −z).
+    It's a tray, a canvas of four note compartments and a coin one (`robTillDraw` redraws it as each is emptied), and
+    a front plate. Beats: the keeper types three keys (beeps) → the drawer springs out with a ka-ching (`robDing`) and
+    the keeper flinches back a step → the right hand takes the notes compartment by compartment to a pile in the left
+    hand, with two nervous glances at the player → the pile squared off → held out, trembling. The drawer stays open
+    for the 5 robbed minutes (`T.until`) and goes with `dropShop`. Other counters keep the points in front of the keeper.
+  - Video: `tools/test/rob_video.js $D OUTDIR [seconds]` writes frames stepped at 1/30 s (a wide camera and a close one
+    on the register, each picked where rays to the people don't hit the shop); then
+    `ffmpeg -framerate 30 -i OUTDIR/f%04d.png -c:v libx264 -pix_fmt yuv420p rob.mp4`.
   - The bending is done on the bones after the clip (`robKeeperPose`, `robHeroPose`): `ikArm` is a two-bone reach
     (the elbow bent towards a pole), on top of `aimBone`. Only people with a full model show it (the crowd's baked
     instances don't), so the timeline runs in `robStep` whatever is drawn.

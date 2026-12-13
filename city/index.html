@@ -3849,6 +3849,7 @@ function shopKeeper(U){
   q.keep={x,z,face:Math.atan2(wx,wz),t:rand(4,20),U};q.a=q.keep.face;U.keeper=q;
 }
 function dropShop(U){
+  robTillDrop(U);
   if(U.keeper){const q=U.keeper;U.keeper=null;if(q.mode==='keeper')removePed(q);else{q.keep=null;if(q.prevMode==='keeper')q.prevMode='loop';}}
   scene.remove(U.g);U.g.traverse(o=>{if(o.isMesh&&o.geometry!==U.glass)o.geometry.dispose();
     if(o.isMesh&&o.material.userData.shell){o.material.uniforms.tLm.value.dispose();o.material.dispose();}});U.g=null;U.shell=null;SHOP_BUILT.splice(SHOP_BUILT.indexOf(U),1);}
@@ -10680,7 +10681,7 @@ function updateHUD(dt){
   else if(FLY)h=FLY.crashT>0?'':FLY.edge?'סוף האזור – המטוס פונה חזרה':FLY.stall?'⚠ הזדקרות! אף למטה (<b>↑</b>) ומנוע':canLeavePlane()?'<b>F</b> לצאת מהמטוס · <b>W</b> מנוע · <b>A</b>/<b>D</b> היגוי':
     '<b>W</b>/<b>S</b> מנוע · חצים: אף והטיה · <b>V</b> תא טייס';
   else if(JSR)h=JSR.edge>0?'סוף האזור – חזור אל החוף':canLeaveJetSki()?'<b>F</b> לרדת לחוף · <b>W</b> גז':'<b>W</b> גז · <b>S</b> ברקס/אחורה · <b>A</b>/<b>D</b> היגוי';
-  else if(ROB.hold){const H=ROB.hold;h=H.t<RHP.till?'שוד! ידיים למעלה':H.t<RHP.back?'המוכר מרוקן את הקופה…':!H.tx?(H.pr>0?'לוקח את הכסף…':'המוכר מושיט לך את הכסף – התקרב לדלפק'):'הכסף אצלך!';}
+  else if(ROB.hold){const H=ROB.hold;h=H.t<RHP.till?'שוד! ידיים למעלה':H.t<RHP.open?'המוכר פותח את הקופה…':H.t<RHP.back?'המוכר מרוקן את הקופה…':!H.tx?(H.pr>0?'לוקח את הכסף…':'המוכר מושיט לך את הכסף – התקרב לדלפק'):'הכסף אצלך!';}
   else if(ROB.got&&clock-ROB.got.t<3)h='+₪'+ROB.got.v+' לשלל – הסתר אותו במחבוא';
   else if(planeNear())h='<b>F</b> להיכנס למטוס';
   else if(jsNear())h='<b>F</b> לעלות על אופנוע הים';
@@ -10961,7 +10962,7 @@ const pdist=(o)=>Math.hypot(o.x-player.x,o.z-player.z);
 // loot, not money: it is the player's only once hidden at a hideout (the city's, by the start, or the country
 // town's) with the police shaken off. Caught, the loot is taken; knocked out, half of it is lost
 // =====================================================================================================
-const ROB={loot:0,hold:null,van:null,vanT:100,bags:[],hide:[],init:false,el:null,btn:null,ramT:-9,hideT:-9,robbed:new Map()};
+const ROB={tills:new Map(),loot:0,hold:null,van:null,vanT:100,bags:[],hide:[],init:false,el:null,btn:null,ramT:-9,hideT:-9,robbed:new Map()};
 const ROB_PAY={'תכשיטים':[500,900],'סלולר':[350,700],'אופטיקה':[300,600],'בית מרקחת':[300,600],'יין ומשקאות':[250,500],'בגדים':[200,450],'נעליים':[200,450],
   'קיוסק':[90,200],'גלידה':[80,180],'פרחים':[90,200],'מיצים':[80,180]};
 function robInit(){
@@ -10978,14 +10979,14 @@ function robInit(){
     for(let i=0;i<900;i++){x.fillStyle='rgba('+(Math.random()<0.5?'60,40,20':'190,160,110')+',0.18)';x.fillRect(Math.random()*256,Math.random()*128,2,1);}
     x.fillStyle='#2e6b34';x.fillRect(0,0,256,14);x.font='900 52px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#1f4f26';
     x.fillText('₪',64,72);x.fillText('₪',192,72);}
-  const bt=new THREE.CanvasTexture(cv);
+  const bt=new THREE.CanvasTexture(cv);bt.encoding=THREE.sRGBEncoding;
   ROB.bagIm=new THREE.InstancedMesh(bg,new THREE.MeshStandardMaterial({map:bt,roughness:0.9,emissive:0x2a1c06,emissiveIntensity:0.5}),8);
   ROB.bagIm.count=0;ROB.bagIm.frustumCulled=false;ROB.bagIm.castShadow=true;scene.add(ROB.bagIm);
   // the wad the keeper hands over: a bundle of green notes with a paper band
   {const cv=document.createElement('canvas');cv.width=128;cv.height=64;const x=cv.getContext('2d');x.fillStyle='#4f8f4a';x.fillRect(0,0,128,64);
     for(let i=0;i<64;i+=4){x.fillStyle=i%8?'#3f7a3b':'#6aa860';x.fillRect(0,i,128,2);}x.fillStyle='#efe6c8';x.fillRect(54,0,20,64);
     x.fillStyle='#2b5a2a';x.font='900 30px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('₪',26,33);x.fillText('₪',102,33);
-    ROB.wad=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.08),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cv),roughness:0.8}));
+    {const wt=new THREE.CanvasTexture(cv);wt.encoding=THREE.sRGBEncoding;ROB.wad=new THREE.Mesh(new THREE.BoxGeometry(0.16,0.05,0.08),new THREE.MeshStandardMaterial({map:wt,roughness:0.8}));}
     ROB.wad.visible=false;ROB.wad.castShadow=true;scene.add(ROB.wad);}
   ROB.beacon=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.16,0.34),new THREE.MeshBasicMaterial({color:0xffa41c}));ROB.beacon.visible=false;scene.add(ROB.beacon);
   // the notes flying from the till or a burst van (one cloud of green points)
@@ -11020,7 +11021,7 @@ function robKey(){
   const T=robTarget();if(!T)return;
   if(T.shop){const U=T.shop,q=T.q;
     if((ROB.robbed.get(U)||0)>clock){flash('הקופה ריקה – חזור מאוחר יותר','#ffb86b');return;}
-    ROB.hold={U,q,t:0,dur:6.4,alarm:Math.random()<0.35,pr:0,tx:0,wt:0,wad:null,fly:null};q.keep.held=true;
+    ROB.hold={U,q,t:0,dur:6.4,alarm:Math.random()<0.35,pr:0,tx:0,wt:0,wad:null,fly:null,beep:0,ding:false};q.keep.held=true;ROB.hold.T=robTill(U,q);
     player.a=Math.atan2(q.x-player.x,q.z-player.z);
     for(const o of walkersNear(player.x,player.z,15))if(o.ped&&o!==q)flee(o,player.x,player.z,6);
     flash(ROB.hold.alarm?'שוד! המוכר לחץ על האזעקה!':'שוד! ידיים למעלה – אל תתרחק','#ff9a3e');
@@ -11032,13 +11033,55 @@ function robKey(){
   robLootAdd(v,'כייסות');
 }
 // the hold-up's beats (seconds): hands up; turn to the till; bend and empty it (the wad in hand); turn back; hold it out
-const RHP={up:1.1,till:1.5,scoop:1.8,wad:2.3,tidy:3.9,back:4.5,give:5.1};
+const RHP={up:1.0,till:1.0,key:1.4,open:2.4,scoop:2.55,wad:2.6,tidy:4.3,back:4.9,give:5.5};
+// ---- the cash drawer: the register is baked into the counter (blender/make_shopkit.py counter(): kit x 0.25, its box
+// y 0..0.38 towards the keeper, from the top h=1.0; glTF (x, z, -y)), so a drawer of its own slides out of it: a tray,
+// five compartments (four of notes, one of coins: emptied as the notes are taken) and a front plate
+function robTillTex(){const cv=document.createElement('canvas');cv.width=256;cv.height=128;const tex=new THREE.CanvasTexture(cv);tex.encoding=THREE.sRGBEncoding;return {cv,tex};}
+function robTillDraw(T,empty){const x=T.cv.getContext('2d');x.fillStyle='#1b1c1e';x.fillRect(0,0,256,128);
+  for(let j=0;j<4;j++){const x0=6+j*50;x.fillStyle='#2b2d30';x.fillRect(x0,6,46,82);
+    if(j>=empty){for(let k=0;k<7;k++){x.fillStyle=k%2?'#4f8f4a':'#5f9f58';x.fillRect(x0+3,10+k*11,40,9);}x.fillStyle='#efe6c8';x.fillRect(x0+19,10,8,76);}}
+  x.fillStyle='#2b2d30';x.fillRect(206,6,44,82);
+  for(let k=0;k<26;k++){x.fillStyle=k%3?'#b9a35a':'#c9c9c4';x.beginPath();x.arc(212+(k*13%34),14+(k*29%70),4.5,0,7);x.fill();}
+  x.fillStyle='#2b2d30';x.fillRect(6,94,244,28);
+  T.tex.needsUpdate=true;}
+const _rtm=new THREE.Matrix4(),_rtv=new THREE.Vector3();
+function robTill(U,q){
+  const old=ROB.tills.get(U);if(old)robTillDrop(U);
+  const it=U.lay&&U.lay.items.find(i=>i.counter);
+  const fx=Math.sin(q.keep.face),fz=Math.cos(q.keep.face),y=U.fl;
+  if(!it||!/^Counter/.test(it.n||'')){            // (another counter: no drawer of ours, the points in front of the keeper)
+    const P=(f,h)=>({x:q.keep.x+fx*f,y:y+h,z:q.keep.z+fz*f});
+    return {key:P(0.42,1.0),comp:j=>P(0.5,0.92),pile:P(0.36,1.05),g:null};}
+  const M=new THREE.Matrix4().multiplyMatrices(U.frame,fixM(U,it));
+  const W=(lx,ly,lz)=>{_rtv.set(lx,ly,lz).applyMatrix4(M);return {x:_rtv.x,y:_rtv.y,z:_rtv.z};};
+  const T={M,s:0,open:0,empty:0,until:0,U};
+  const g=new THREE.Group();g.matrixAutoUpdate=false;
+  const tx=robTillTex();T.cv=tx.cv;T.tex=tx.tex;robTillDraw(T,0);
+  const dark=new THREE.MeshStandardMaterial({color:0x141517,roughness:0.5,metalness:0.3});
+  const tray=new THREE.Mesh(new THREE.BoxGeometry(0.37,0.06,0.3),dark);
+  const top=new THREE.Mesh(new THREE.PlaneGeometry(0.35,0.28),new THREE.MeshStandardMaterial({map:T.tex,roughness:0.8}));top.rotation.x=-Math.PI/2;top.position.y=0.031;
+  const front=new THREE.Mesh(new THREE.BoxGeometry(0.39,0.075,0.014),dark);front.position.z=-0.157;
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(0.12,0.012,0.012),new THREE.MeshStandardMaterial({color:0x6d7074,roughness:0.4,metalness:0.6}));lip.position.set(0,-0.012,-0.168);
+  g.add(tray,top,front,lip);T.g=g;scene.add(g);
+  // the open drawer's points (fully out): the keys, each compartment, the pile over its front
+  const OZ=-0.19-0.13;T.key=W(0.25,1.14,-0.24);T.comp=j=>W(0.25-0.15+j*0.1,1.075,OZ+0.03);T.pile=W(0.25,1.17,OZ-0.24);
+  robTillSet(T);ROB.tills.set(U,T);return T;}
+function robTillSet(T){const e=T.s<1?1-Math.pow(1-T.s,3)*(1-1.6*T.s*(1-T.s)):1;      // (out with a little overshoot)
+  _rtm.makeTranslation(0.25,1.035,-0.19-0.13*e);T.g.matrix.multiplyMatrices(T.M,_rtm);T.g.matrixWorldNeedsUpdate=true;}
+function robTillDrop(U){const T=ROB.tills.get(U);if(!T)return;ROB.tills.delete(U);if(T.g){scene.remove(T.g);T.g.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});T.tex.dispose();}}
+function robTills(dt){for(const [U,T] of ROB.tills){
+    if(!U.g||(T.until&&clock>T.until)||(!T.until&&(!ROB.hold||ROB.hold.U!==U))){robTillDrop(U);continue;}
+    const s0=T.s;T.s=T.open?Math.min(1,T.s+dt/0.32):Math.max(0,T.s-dt/0.4);if(T.s!==s0)robTillSet(T);}}
+function robDing(){if(!AC)return;tone(150,0.05,'square',0.05);setTimeout(()=>tone(1320,0.07,'triangle',0.05),40);setTimeout(()=>tone(1760,0.3,'triangle',0.045),110);}
 function robHoldEnd(){ROB.hold=null;if(ROB.wad){ROB.wad.visible=false;ROB.wad.scale.set(1,1,1);}}
 // the keeper, held up: where they look and which pose is under the arms (robKeeperPose bends them after)
 function robKeeper(q,K,dt){const H=ROB.hold;q.y=K.U.fl;
   const toP=Math.atan2(player.x-q.x,player.z-q.z);
   if(!H||H.q!==q||H.t<RHP.up||(H.tx&&H.t>H.tx+0.35)){q.a=turnTo(q.a,toP,dt*5);q.base='Guard';return;}
-  q.base=null;q.a=turnTo(q.a,H.t<RHP.back?K.face:toP,dt*6);}
+  q.base=null;q.a=turnTo(q.a,H.t<RHP.back?K.face:toP,dt*6);
+  const off=0.08*sstep(RHP.open-0.05,RHP.open+0.2,H.t)*(1-sstep(RHP.back,RHP.back+0.4,H.t));   // (out of the drawer's way)
+  q.x=K.x-Math.sin(K.face)*off;q.z=K.z-Math.cos(K.face)*off;}
 const _ra=new THREE.Vector3(),_rb=new THREE.Vector3(),_rc=new THREE.Vector3(),_rq=new THREE.Quaternion(),_rq2=new THREE.Quaternion(),_rq0=new THREE.Quaternion();
 // turn a bone (in its parent's frame) so the line to its child points along (dx,dy,dz), by w
 function aimBone(b,c,dx,dy,dz,w){if(!b||!c||!b.parent||w<=0.001)return;
@@ -11050,7 +11093,7 @@ function aimBone(b,c,dx,dy,dz,w){if(!b||!c||!b.parent||w<=0.001)return;
 function robArm(m,sd,dx,dy,dz,w,bend){const u=jsBone(m,'upperarm_'+sd),l=jsBone(m,'lowerarm_'+sd),h=jsBone(m,'hand_'+sd);
   aimBone(u,l,dx,dy-(bend||0),dz,w);aimBone(l,h,dx,dy,dz,w);}
 const _rw=new THREE.Vector3();
-function robWadAt(m){const h=jsBone(m,'hand_R'),l=jsBone(m,'lowerarm_R');if(!h)return false;
+function robWadAt(m,sd){sd=sd||'R';const h=jsBone(m,'hand_'+sd),l=jsBone(m,'lowerarm_'+sd);if(!h)return false;
   h.updateWorldMatrix(true,false);_rw.setFromMatrixPosition(h.matrixWorld);
   if(l){_ra.setFromMatrixPosition(l.matrixWorld);_rb.copy(_rw).sub(_ra).normalize();_rw.addScaledVector(_rb,0.07);}
   ROB.wad.position.copy(_rw);h.getWorldQuaternion(ROB.wad.quaternion);return true;}
@@ -11068,25 +11111,36 @@ function ikArm(m,sd,tx,ty,tz,w,px,py,pz){if(w<=0.001)return;const u=jsBone(m,'up
 function handSide(m,a){if(m.rSide===undefined){const h=jsBone(m,'hand_R'),r=jsBone(m,'hand_L');m.rSide=1;
     if(h&&r){h.updateWorldMatrix(true,false);r.updateWorldMatrix(true,false);_ra.setFromMatrixPosition(h.matrixWorld);_rb.setFromMatrixPosition(r.matrixWorld);
       m.rSide=Math.sign((_ra.x-_rb.x)*Math.cos(a)-(_ra.z-_rb.z)*Math.sin(a))||1;}}return m.rSide;}
-// after the keeper's clip: over the till (bent, the left hand in the drawer, the right lifting the notes out to the
-// pile in it), the pile squared off in both hands, then turned to the player and held out over the counter
-function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,fx=Math.sin(q.a),fz=Math.cos(q.a),y=q.y||0;
+// after the keeper's clip, in beats (RHP): types on the register, the drawer springs out (a flinch), the notes taken
+// compartment by compartment into a pile in the left hand (glancing at the player now and then), the pile squared
+// off, then turned and held out over the counter (the hand trembling)
+function robKeeperPose(q,p){const H=ROB.hold;if(!H||H.q!==q)return;const t=H.t,fx=Math.sin(q.a),fz=Math.cos(q.a),y=q.y||0,T=H.T;
   const sR=handSide(p,q.a),rx=Math.cos(q.a)*sR,rz=-Math.sin(q.a)*sR;          // (towards the right hand)
-  const lean=sstep(RHP.till,RHP.scoop+0.25,t)*(1-sstep(RHP.tidy,RHP.tidy+0.35,t));
+  const work=sstep(RHP.till,RHP.key+0.25,t)*(1-sstep(RHP.tidy,RHP.tidy+0.35,t));
   const tidy=sstep(RHP.tidy-0.1,RHP.tidy+0.25,t)*(1-sstep(RHP.back,RHP.back+0.35,t));
-  if(lean+tidy>0.001){jsTurn(jsBone(p,'spine02'),fz,0,-fx,0.3*lean+0.08*tidy);jsTurn(jsBone(p,'spine03'),fz,0,-fx,0.1*lean+0.02*tidy);jsTurn(jsBone(p,'head'),fz,0,-fx,0.35*lean+0.3*tidy);}
-  if(lean>0.001){const c=(t-RHP.scoop)*1.5,k=0.5-0.5*Math.cos(c*Math.PI*2),j=0.03*Math.sin(t*11);   // (k: the right hand's trip from the drawer up to the pile)
-    const tx0=q.x+fx*0.5,tz0=q.z+fz*0.5,ty0=y+0.9;
-    ikArm(p,'L',tx0-rx*0.12+j,ty0+0.02,tz0-rz*0.12+j,lean,-rx*0.6,-1,-rz*0.6);
-    ikArm(p,'R',tx0+rx*(0.12+0.06*k)+fx*(-0.14*k),ty0+0.16*k,tz0+rz*(0.12+0.06*k)+fz*(-0.14*k),lean,rx*0.6,-1,rz*0.6);}
-  if(tidy>0.001){const tap=0.025*Math.max(0,Math.sin(t*16)),cx=q.x+fx*0.32,cz=q.z+fz*0.32,cy=y+1.02;   // (squaring the pile: tapped on the left palm)
+  const flinch=t>RHP.open?Math.exp(-(t-RHP.open)*9)*Math.sin((t-RHP.open)*30):0;
+  if(work+tidy>0.001){jsTurn(jsBone(p,'spine02'),fz,0,-fx,0.26*work+0.08*tidy-0.12*flinch*work);jsTurn(jsBone(p,'spine03'),fz,0,-fx,0.1*work+0.02*tidy);
+    jsTurn(jsBone(p,'head'),fz,0,-fx,0.38*work+0.3*tidy);
+    // (two nervous glances at the player while the notes are taken)
+    const gl=Math.max(sstep(RHP.scoop+0.35,RHP.scoop+0.5,t)*(1-sstep(RHP.scoop+0.75,RHP.scoop+0.9,t)),sstep(RHP.scoop+1.15,RHP.scoop+1.3,t)*(1-sstep(RHP.scoop+1.5,RHP.scoop+1.65,t)));
+    if(gl>0.001){let d=Math.atan2(player.x-q.x,player.z-q.z)-q.a;d=Math.atan2(Math.sin(d),Math.cos(d));jsTurn(jsBone(p,'head'),0,1,0,clamp(d,-1,1)*0.8*gl);jsTurn(jsBone(p,'head'),fz,0,-fx,-0.3*gl);}}
+  const typing=sstep(RHP.till,RHP.key,t)*(1-sstep(RHP.open-0.1,RHP.open+0.15,t));
+  const scoop=sstep(RHP.open-0.05,RHP.scoop+0.05,t)*(1-sstep(RHP.tidy-0.05,RHP.tidy+0.3,t));
+  if(typing>0.001){const k=T.key,tp=t>RHP.key&&t<RHP.open-0.1?0.035*Math.max(0,Math.sin((t-RHP.key)*Math.PI*2*3.5)):0;   // (three presses)
+    ikArm(p,'R',k.x,k.y+0.02+tp,k.z,typing,rx*0.6,-1,rz*0.6);
+    const c=T.comp(0);ikArm(p,'L',c.x-rx*0.12+fx*0.05,c.y+0.02,c.z-rz*0.12+fz*0.05,typing*0.8,-rx*0.6,-1,-rz*0.6);}
+  if(scoop>0.001){const c=(t-RHP.scoop)*1.6,jn=Math.min(3,Math.max(0,Math.floor(c+0.5))),k=0.5-0.5*Math.cos(Math.max(0,c)*Math.PI*2);  // (k: the right hand's trip from a compartment to the pile)
+    const a=T.comp(jn),P=T.pile,j=0.012*Math.sin(t*23);
+    ikArm(p,'L',P.x-rx*0.05+j,P.y-0.02,P.z-rz*0.05,scoop,-rx*0.6,-1,-rz*0.6);
+    ikArm(p,'R',a.x+(P.x+rx*0.04-a.x)*k,a.y+0.01+(P.y-a.y)*k+0.06*Math.sin(k*Math.PI),a.z+(P.z+rz*0.04-a.z)*k,scoop,rx*0.6,-1,rz*0.6);}
+  if(tidy>0.001){const tap=0.025*Math.max(0,Math.sin(t*16)),cx=q.x+fx*0.32,cz=q.z+fz*0.32,cy=y+1.04;   // (squaring the pile: tapped on the left palm)
     ikArm(p,'R',cx+rx*0.04,cy+0.03+tap,cz+rz*0.04,tidy,rx,-1,rz);ikArm(p,'L',cx-rx*0.04,cy-0.02,cz-rz*0.04,tidy,-rx,-1,-rz);}
   const give=sstep(RHP.back,RHP.give,t)*(H.tx?1-sstep(H.tx+0.15,H.tx+0.6,t):1);
-  if(give>0.001){const ax=player.x-q.x,az=player.z-q.z,al=Math.hypot(ax,az)||1,ux=ax/al,uz=az/al;
+  if(give>0.001){const ax=player.x-q.x,az=player.z-q.z,al=Math.hypot(ax,az)||1,ux=ax/al,uz=az/al,tr=H.tx?0:0.008;
     jsTurn(jsBone(p,'spine02'),uz,0,-ux,0.26*give);jsTurn(jsBone(p,'spine03'),uz,0,-ux,0.12*give);    // (leaning over the counter to them)
     const r=Math.min(0.7,al*0.5),hx=q.x+ux*r+rx*0.08,hz=q.z+uz*r+rz*0.08,hy=y+1.12;H.hp=H.hp||{};H.hp.x=hx;H.hp.y=hy;H.hp.z=hz;
-    ikArm(p,'R',hx,hy,hz,give,rx*0.7,-1,rz*0.7);}
-  if(H.wad==='k'){ROB.wad.visible=robWadAt(p);ROB.wadT=clock;ROB.wad.scale.set(1,0.35+0.65*sstep(RHP.wad,RHP.tidy,t),1);}
+    ikArm(p,'R',hx+tr*Math.sin(t*41),hy+tr*Math.sin(t*37+1),hz+tr*Math.sin(t*43+2),give,rx*0.7,-1,rz*0.7);}
+  if(H.wad==='k'){ROB.wad.visible=robWadAt(p,t<RHP.tidy+0.1?'L':'R');ROB.wadT=clock;ROB.wad.scale.set(1,0.3+0.7*sstep(RHP.wad,RHP.tidy,t),1);}
   else if(H.wad==='fly'&&!H.fly.set&&robWadAt(p)){const F=H.fly;F.set=true;F.x=ROB.wad.position.x;F.y=ROB.wad.position.y;F.z=ROB.wad.position.z;}
 }
 // the player: the right hand out to the wad, takes it, and puts it in the pocket by the hip
@@ -11109,7 +11163,10 @@ function robStep(dt){
   if(H){const q=H.q,U=H.U;
     if(q.mode!=='keeper'||!q.keep||!U.g||player.car||player.down>0||Math.hypot(player.x-q.x,player.z-q.z)>3.6){
       if(q.keep)q.keep.held=false;robHoldEnd();flash('השוד בוטל','#ff6b5e');}
-    else{H.t+=dt;
+    else{const t0=H.t;H.t+=dt;const T=H.T;
+      for(const b of [0.286,0.571,0.857])if(t0<RHP.key+b&&H.t>=RHP.key+b)tone(2100,0.04,'square',0.025);      // (the keys)
+      if(!H.ding&&H.t>=RHP.open){H.ding=true;robDing();if(T.g)T.open=1;}
+      if(T.g&&H.t>RHP.scoop){const e=Math.min(3,Math.floor((H.t-RHP.scoop)*1.6+0.85));if(e>T.empty){T.empty=e;robTillDraw(T,e);}}
       if(H.t>=RHP.wad&&!H.wad)H.wad='k';
       if(H.t>=RHP.give&&!H.tx){                         // holding the wad out: the player comes and takes it (or, after a while, it's thrown)
         const d=Math.hypot(player.x-q.x,player.z-q.z);H.t=RHP.give;
@@ -11122,10 +11179,10 @@ function robStep(dt){
       if(clock-(ROB.wadT||0)>0.25)ROB.wad.visible=false;     // (the wad shows only while a model holds it, or it flies)
       if(H.tx){
         if(H.wad!=='fly'&&H.t>=H.tx+1.15){const r=ROB_PAY[U.name]||[150,420],v=Math.round(rr(r[0],r[1])/10)*10;
-          q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);robHoldEnd();
+          q.keep.held=false;q.keep.scared=clock+25;ROB.robbed.set(U,clock+300);if(H.T.g)H.T.until=clock+300;robHoldEnd();
           robLootAdd(v,'שוד '+U.name,true);ROB.got={v,t:clock};crime(3,'שוד חנות',q.x,q.z);}
         else if(H.wad==='fly')H.tx+=dt;}}}                // (the toss: the clock to the pocket starts when it lands)
-  robVan(dt);
+  robTills(dt);robVan(dt);
   // the bags
   const B=ROB.bags;
   if(B.length){const who=player.car&&!FLY?player.car:(!JSR&&!RIDE&&!FLY?player:null),R=player.car?2.8:1.6;
@@ -11704,7 +11761,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{ROB,robKey,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
