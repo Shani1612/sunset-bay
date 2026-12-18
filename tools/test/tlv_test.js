@@ -22,7 +22,7 @@ const SP = process.argv[2], OUT = SP + '/' + (process.argv[3] || 'tlv'), VIEWS =
     const [name, p, t, fov] = v.split('|');
     const q = await page.evaluate(([p, t, fov]) => { const g = window.__city; g.freeCam(eval(p), eval(t), +fov || 50, true); g.step(20, 1 / 60);
       const i = g.renderer.info.render; return { calls: i.calls, tris: i.triangles }; }, [p, t, fov]);
-    for (let k = 0; k < 40; k++) { const w = await page.evaluate(() => { const g = window.__city; g.step(2, 1 / 60); const T = g.tlv.tiles; return T.filter(t => t.st === 2).length >= T.filter(t => t.d < 900).length && !g.tlv.busy; }); if (w) break; await page.waitForTimeout(150); }
+    for (let k = 0; k < 120; k++) { const w = await page.evaluate(() => { const g = window.__city; g.step(2, 1 / 60); const T = g.tlv.tiles; return T.filter(t => t.st === 2).length >= T.filter(t => t.d < 900).length && !g.tlv.busy && !T.some(t => t.dq || (t.bs && t.d < 100 && !t.Dc)); }); if (w) break; await page.waitForTimeout(150); }
     await page.screenshot({ path: OUT + '/' + name + '.png', timeout: 240000 });
     console.log(name, JSON.stringify(q));
   }

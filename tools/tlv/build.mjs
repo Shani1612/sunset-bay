@@ -78,7 +78,7 @@ function addBld(id,t,outer,holes,part){
   const o=ring(outer);if(!o){stat.skipped++;return;}
   const a=Math.abs(area2(o));if(a<12){stat.skipped++;return;}
   const hs=(holes||[]).map(ring).filter(h=>h&&Math.abs(area2(h))>=1).map(h=>orient(h,false));
-  const kind=t.building||t['building:part']||'yes';
+  const kind=(t.amenity==='fountain'&&'fountain')||((t.historic==='monument'||t.historic==='memorial')&&t.historic)||t.building||t['building:part']||'yes';
   const b={id,o:orient(o,true),holes:hs,h:heightOf(t,id,a),base:baseOf(t),kind,part:!!part};
   {const lv=num(t['building:levels']);if(isFinite(lv)&&lv>0)b.lv=Math.round(lv);}
   if(t['building:colour'])b.colour=t['building:colour'];if(t['roof:shape'])b.roof=t['roof:shape'];
