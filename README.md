@@ -2460,3 +2460,21 @@ delay the start.
 
 MB-Lab's code is GPL3 and its data (the base meshes and textures the bodies
 come from) is AGPL3, as for `characters/Human.glb`.
+
+## v64: the user's own people (`blender/import_user_people.py`)
+The user's 11 rigged models replace the city's people and the player:
+- **The people:** 8 types: `m_u1`, `f_u2`, `m_u3`, `m_u4`, `f_u5`, `m_u6`, `f_u7` and `m_u8`. The first letter is the sex, which `pickType` uses.
+- **The officers:** `p_pol1` and `p_pol2`. Ids that start with `p` are for officers only (`civIds`, `officerOut`).
+- **The player:** `city/assets/player.glb`, made from the user's main character.
+
+What the converter does:
+- It renames the Mixamo bones to the game's names and adds `root`.
+- It retargets the clips onto the new rig:
+  - each bone points where the source's bone points, with the rest directions aligned first;
+  - the hips move by the source's, scaled.
+- It decimates the mesh to `LOD0_Body` (15k triangles; the player's 25k), `LOD1_Body` and `LOD2_Crowd` (1.2k).
+- It makes the textures light: colour 1024 JPEG and normal 512.
+
+Sources and materials:
+- The clips come from the old people, `m_ca01`/`f_ca01` (and the old player, for Jump). Get them from git history at commit 61464d0.
+- The material `NPC_Own` is drawn with its own textures and no palette (`T.own`); the crowd uses its map and no tint.

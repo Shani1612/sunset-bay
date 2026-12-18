@@ -8645,6 +8645,10 @@ const CLOTH_SPRINGS=[
   {n:'cloth_jeans_L',k:0.018,p:[-0.08,0.08],r:[-0.05,0.05]},{n:'cloth_jeans_R',k:0.018,p:[-0.08,0.08],r:[-0.05,0.05]}];
 const clampR=(v,[a,b])=>Math.max(a,Math.min(b,v));
 function sstep(a,b,x){const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);}
+// (the user's own player model: its hips' height from its rest pose; only its nearest level of detail drawn)
+function heroHip(root){let own=false;root.traverse(o=>{if(o.isMesh&&/^NPC_Own/.test(o.material.name||'')){own=true;if(/^LOD[12]_/.test(o.name))o.visible=false;}});
+  const pel=own&&root.getObjectByName('pelvis');if(!pel)return 1.01;
+  root.updateMatrixWorld(true);const r=new THREE.Vector3().setFromMatrixPosition(root.matrixWorld);return new THREE.Vector3().setFromMatrixPosition(pel.matrixWorld).y-r.y;}
 function makeHero(G){
   const root=G.scene,g=new THREE.Group();g.add(root);scene.add(g);
   const done=new Set();
@@ -8671,7 +8675,7 @@ function makeHero(G){
   const press=[];
   root.traverse(o=>{const d=o.morphTargetDictionary;if(!d)return;
     for(const [k,a] of [['ArmsDown',['Idle','Walk']],['ArmsDownRun',['Run']]])if(d[k]!==undefined)press.push([o,d[k],a]);});
-  return {hero:true,g,root,mixer,A,w,cloth,press,hip:1.01,last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};
+  return {hero:true,g,root,mixer,A,w,cloth,press,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};
 }
 const _hq=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hv=new THREE.Vector3();
 function animHero(h,dt,o){
@@ -8759,6 +8763,8 @@ function npcTemplate(id,info,G){
       o.material=peopleLook(new THREE.MeshStandardMaterial({name:n,map:m.map,alphaTest:0.5,side:THREE.DoubleSide,roughness:0.6,skinning:true}));
     else if(n.startsWith('NPC_Skin')){if(!m.userData.look){m.userData.look=1;m.roughness=0.48;m.metalness=0;m.envMapIntensity=SKIN_SKY;if(m.map)m.map.anisotropy=4;peopleLook(m,{skin:true});}}
     else if(n.startsWith('NPC_Cloth'))o.userData.cloth=true;
+    // (the user's own people: their own textures, as they are; no palette)
+    else if(n.startsWith('NPC_Own')){T.own=true;if(!m.userData.look){m.userData.look=1;m.metalness=0;m.roughness=0.8;m.envMapIntensity=SKIN_SKY;if(m.map)m.map.anisotropy=4;peopleLook(m);}}
     if(o.material.map&&o.material.map!==m.map)o.material.map.anisotropy=4;
   });
   return T;
@@ -8863,7 +8869,9 @@ function lookFor(q){
   const female=Math.random()<0.48;q.look={tid:null,female,shirt:pick(TOPS),pants:pick(PANTS),shoes:pick(SHOES)};
   if(NPC_IDS.length)pickType(q);
 }
-function pickType(q){const ids=NPC_IDS.filter(id=>(id[0]==='f')===q.look.female);q.look.tid=pick(ids.length?ids:NPC_IDS);
+// (the police's own bodies, p_*: officers only)
+const civIds=()=>NPC_IDS.filter(id=>id[0]!=='p');
+function pickType(q){const C=civIds(),ids=C.filter(id=>(id[0]==='f')===q.look.female);q.look.tid=pick(ids.length?ids:C.length?C:NPC_IDS);if(q.look.tid&&q.look.tid[0]==='f')q.look.female=true;else q.look.female=false;
   // (each walks near their own body's natural pace, its walk cycle's speed: the steps then play at their own
   //  cadence, neither in slow motion nor hurried)
   const w=NPC_INFO[q.look.tid]&&NPC_INFO[q.look.tid].walk;if(w&&q.ped)q.spd=w.metres/w.seconds*rand(0.88,1.1);}
@@ -8948,7 +8956,7 @@ function crowdBake(T){
       'mat4 crowdBone(float i){float x=i*4.0;float y=(aRow+0.5)/boneTexSize.y;\n'+
       ' return mat4(texture2D(boneTex,vec2((x+0.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+1.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+2.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+3.5)/boneTexSize.x,y)));}\n'+sh.vertexShader;
     const skin='mat4 cSkin=skinWeight.x*crowdBone(skinIndex.x)+skinWeight.y*crowdBone(skinIndex.y)+skinWeight.z*crowdBone(skinIndex.z)+skinWeight.w*crowdBone(skinIndex.w);\n'+
-      'float cSlot=floor(uv.x*8.0);vTint=cSlot<0.5?aShirt:(cSlot<1.5?aPants:(cSlot<2.5?aShoes:vec3(1.0)));\n';
+      (T.own?'vTint=vec3(1.0);\n':'float cSlot=floor(uv.x*8.0);vTint=cSlot<0.5?aShirt:(cSlot<1.5?aPants:(cSlot<2.5?aShoes:vec3(1.0)));\n');
     if(normals){sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=normalize((cSkin*vec4(normal,0.0)).xyz);');
       sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');}
     else sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');
@@ -8956,8 +8964,8 @@ function crowdBake(T){
     if(normals){sh.uniforms.peopleExposure=PEOPLE_U.peopleExposure;     // (seen as the people near by are: Blender's AgX)
       sh.fragmentShader=AGX_GLSL+sh.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=agxPeople(gl_FragColor.rgb);');}
   };
-  const mat=new THREE.MeshStandardMaterial({vertexColors:!!g0.attributes.color,roughness:0.82,metalness:0});mat.onBeforeCompile=sh=>inject(sh,true);
-  mat.customProgramCacheKey=()=>'crowd';
+  const mat=new THREE.MeshStandardMaterial({vertexColors:!!g0.attributes.color,roughness:0.82,metalness:0,map:T.own&&src.material.map||null});mat.onBeforeCompile=sh=>inject(sh,true);
+  mat.customProgramCacheKey=()=>T.own?'crowdOwn':'crowd';
   const dmat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dmat.onBeforeCompile=sh=>inject(sh,false);dmat.customProgramCacheKey=()=>'crowdD';
   // two sets: near the camera with shadows, further without (each with its people's frames and clothes)
   const mk=shadow=>{
@@ -9045,7 +9053,7 @@ function npcArrived(T){
     if(q.mode==='lounge'&&q.task&&q.look.tid===T.id)lounge(q,q.task.L);}     // (placed again by their own body's measures)
   for(const h of DRIVERS){
     if(h.p.npc)continue;
-    if(!h.want)h.want=pick(NPC_IDS);
+    if(!h.want)h.want=pick(civIds());
     if(h.want===T.id)swapIn(h,T);
   }
   crowdArrived(T);
@@ -11911,7 +11919,8 @@ function officerOut(c){
   for(const sd of [1,-1]){if(c.outN>=2||WANTED.officers.length>=4)break;
     const q=spawnPed(c.x+l.x*sd*(c.hw+0.6),c.z+l.z*sd*(c.hw+0.6),true);if(!q)return;
     q.cop=c;q.mode='cop';q.after=null;q.tough=true;q.hp=PED_HP+2;q.path=[];q.look.shirt='#24365e';q.look.pants='#1c2232';q.look.shoes='#151515';
-    if(q.pm)setPalette(q.pm.p||q.pm,q.look);
+    const P=NPC_IDS.filter(id=>id[0]==='p');if(P.length){q.look.tid=pick(P);q.look.female=(NPC_INFO[q.look.tid]||{}).sex==='female';q.look.lin=null;if(q.pm)releaseModel(q);}
+    else if(q.pm)setPalette(q.pm.p||q.pm,q.look);
     c.outN=(c.outN||0)+1;WANTED.officers.push(q);}
 }
 function updateOfficer(q,dt){
@@ -12596,7 +12605,7 @@ function mpHero(){const G=PLAYERGLB;if(!G||!THREE.SkeletonUtils)return null;
   for(const c of G.animations){const a=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='Idle'?1:0);A[c.name]=a;w[c.name]=c.name==='Idle'?1:0;if(ONE_SHOT.includes(c.name))a.timeScale=0;}
   const cloth=CLOTH_SPRINGS.map(c=>({...c,b:root.getObjectByName(c.n),pp:0,pv:0,rr:0,rv:0})).filter(c=>c.b),press=[];
   root.traverse(o=>{const d=o.morphTargetDictionary;if(!d)return;for(const [k,a] of [['ArmsDown',['Idle','Walk']],['ArmsDownRun',['Run']]])if(d[k]!==undefined)press.push([o,d[k],a]);});
-  return {hero:true,g,root,mixer,A,w,cloth,press,hip:1.01,last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};}
+  return {hero:true,g,root,mixer,A,w,cloth,press,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};}
 function mpName(A){if(!A)return '';if(A.nm)return A.nm;if(A.prof)return A.prof;const k=[...MP.av.keys()].indexOf(A.peer);return 'שחקן '+(k+2);}
 async function mpProfile(A){if(A.profAsked||!MP.user||!A.by)return;A.profAsked=true;
   try{const ps=await MP.user.profiles([A.by]);const p=ps&&ps[A.by];if(p&&p.name){A.prof=String(p.name).slice(0,20);A.labelKey=null;}}catch(e){}}
