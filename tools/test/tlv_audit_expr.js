@@ -23,14 +23,23 @@
     for (const S of [x.s0 + 0.2, m, x.s1 - 0.2]) for (const o of [-e.hl + 0.3, e.hr - 0.3]) { const [px, pz] = pt(e, S, o); if (!kAt(px, pz, ['r'], e)) { bump('xOffRoad', px, pz); break; } }
     { const [px, pz] = pt(e, m, 0); if (kAt(px, pz, ['c'])) bump('xInBox', px, pz); }
     for (const o of [-(e.hl + 0.6), e.hr + 0.6]) { const [px, pz] = pt(e, m, o); if (!gy(px, pz) && !kAt(px, pz, ['r', 'j', 'c'], undefined)) { const g = o > 0 ? 1 : -1, md = g > 0 ? e.mr : e.ml, sw = g > 0 ? e.sr : e.sl;
-      if (md) { if (!R.refuge || !R.refuge.has(x)) bump('xNoCurb_median', px, pz); } else bump(sw < 1 ? 'xNoCurb_noSidewalk' : 'xNoCurb_cut', px, pz); } }
+      if (md) { if ((!R.refuge || !R.refuge.has(x)) && !kAt(px, pz, ['x', 'g'])) bump('xNoCurb_median', px, pz); } else bump(sw < 1 ? 'xNoCurb_noSidewalk' : 'xNoCurb_cut', px, pz); } }
     { let d = Math.abs(hd(e, x.s0) - hd(e, x.s1 - 0.5)); if (d > Math.PI) d = 2 * Math.PI - d; if (d > 0.36) { const [px, pz] = pt(e, m, 0); bump('xBend', px, pz); } } }
   for (const e of new Set(XS.map(x => x.e))) { const L = e.xs; for (let i = 1; i < L.length; i++) if (L[i].s0 - L[i - 1].s1 < 5) { const [px, pz] = pt(e, L[i].s0, 0); bump('xDup', px, pz); } }
   for (const it of P.ITEMS) if (kAt(it.x, it.z, ['x', 'l'])) bump('xBlocked_' + it.name, it.x, it.z);
   for (const S of P.LODSETS) for (const p of S.list) if (kAt(p[0], p[2], ['x', 'l'])) bump('xBlocked_tree', p[0], p[2]);
   // the drawn sidewalks and medians over another street's asphalt
   for (const [e, sg, ra, rb] of R.runs) { const h = sg > 0 ? e.hr : e.hl, sw = sg > 0 ? e.sr : e.sl, md = sg > 0 ? e.mr : e.ml;
-    for (let S = ra + 1; S < rb - 1; S += 3) { const [x, z] = pt(e, S, sg * (h + (md || sw) / 2)), q = at(x, z, 0, e); if (q && q.e !== e && q.k === 'r') bump(md ? 'medianOverRoad' : 'walkOverRoad', x, z); } }
+    for (let S = ra + 1; S < rb - 1; S += 3) for (const o of [h + 0.4, h + (md || sw) / 2, h + (md || sw) - 0.4]) { const [x, z] = pt(e, S, sg * o); if (cellQ(x, z).some(q => ((q.k === 'r' && q.e !== e) || q.k === 'j') && inP(q.p, x, z))) { bump(md ? 'medianOverRoad' : 'walkOverRoad', x, z); break; } } }
+  // (the junctions) paint inside a junction; an island's lawn on the asphalt, a junction or a crossing; two streets'
+  // crossings over each other; a stop line on a crossing
+  for (const [e, s0, s1, o0, o1, z] of R.white || []) { const [x, y] = pt(e, (s0 + s1) / 2, (o0 + o1) / 2); if (cellQ(x, y).some(q => q.k === 'j' && !(q.e && q.e.jd <= 2) && inP(q.p, x, y))) bump(z ? (z === 2 ? 'stopInJ' : 'zebraInJ') : 'paintInJ', x, y);
+    if (z === 2 && cellQ(x, y).some(q => q.k === 'x' && inP(q.p, x, y))) bump('stopOnX', x, y); }
+  for (const [e, sg, i0, i1] of R.isl || []) { const h = sg > 0 ? e.hr : e.hl, md = sg > 0 ? e.mr : e.ml;
+    for (let S = i0; S <= i1; S += 1) for (const o of [h + 0.3, h + md - 0.1]) { const [x, y] = pt(e, S, sg * o); if (cellQ(x, y).some(q => ((q.k === 'r' && q.e !== e) || q.k === 'j' || q.k === 'x') && inP(q.p, x, y))) { bump('islandOnRoad', x, y); S = 1e9; break; } } }
+  { const seen = new Set(); for (const l of R.rq.values()) for (const q of l) { if (q.k !== 'x' || seen.has(q)) continue; seen.add(q);
+    const c = [(q.p[0][0] + q.p[2][0]) / 2, (q.p[0][1] + q.p[2][1]) / 2], sh = q.p.map(p => [c[0] + (p[0] - c[0]) * 0.9, c[1] + (p[1] - c[1]) * 0.9]);
+    for (const p of [c, ...sh]) if (cellQ(p[0], p[1]).some(o => o.k === 'x' && o.e !== q.e && inP(o.p, p[0], p[1]))) { bump('xOverlap', p[0], p[1]); break; } } }
   // parked cars by junctions and crossings, or overlapping
   const T = P.TLVT, cr = XS.map(x => pt(x.e, (x.s0 + x.s1) / 2, 0));
   const pk = [...T.park.values()];
@@ -46,5 +55,5 @@
   for (const q of T.peds) if (road(q.x, q.z) && !(q.path && q.path[0] && (q.path[0].fast || q.path[0].wait))) bump('pedOnRoad', q.x, q.z);
   // (people on the asphalt: on a crossing, or within 1.5 m of one)
   for (const q of T.peds) if (road(q.x, q.z) && ![[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].some(([dx, dz]) => kAt(q.x + dx, q.z + dz, ['x']))) bump('pedOffCross', q.x, q.z);
-  return { out, ex, cars: act.length, park: pk.length, peds: T.peds.length, xs: XS.length, xsig: XS.filter(x => x.sig).length, xend: XS.filter(x => x.end != null).length };
+  return { jn: R.jn, jmulti: R.jmulti, jfb: R.jfb, xdrop: Object.fromEntries(Object.entries(R.xdrop || {}).map(([k, v]) => [k, v.length])), out, ex, cars: act.length, park: pk.length, peds: T.peds.length, xs: XS.length, xsig: XS.filter(x => x.sig).length, xend: XS.filter(x => x.end != null).length };
 })()

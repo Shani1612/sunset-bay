@@ -2565,3 +2565,34 @@ Every building in the OSM tiles is styled automatically from its kind, height an
 - Junction boxes are now a hull for each short piece (its two junctions and the piece), not one hull for the whole chain.
   The chain's hull reached 15 m into the streets.
 - The audit's new counts: `xOffRoad`, `xInBox`, `xDup`, `xNoCurb_*`, `xBend`, `xBlocked_*`, `pedOffCross`.
+
+### The junctions, and quality on a slow phone
+
+- **One surface per junction.** A piece shorter than its two ends' trims plus 8 m lies inside the junction. Nodes joined by
+  such pieces (two boulevards crossing, a staggered junction) are one junction. Its outline:
+  - the outer streets' trimmed ends, by angle round the middle;
+  - between two ends, the curb's curve.
+
+  It is cut into triangles (earcut). A box whose outline would cross itself falls back to one polygon per node plus a hull
+  per piece. The pieces inside draw no asphalt, sidewalk, median or markings.
+- **Asphalt shading.** Every road piece uses the world's x, z for its texture. The lanes' wear (attributes `lane`, `laneE`)
+  fades out over the last 10 m before a junction, so streets and junctions meet without a seam.
+- **Sidewalks.** A side is tested at its inner and outer edges, every 1.5 m, and its ends are found to 0.1 m. The corner
+  piece is drawn round each curve, and straight where a street runs on. It is left out where it would lie on another street.
+- **Medians.** Each half is drawn as islands with rounded ends (radius up to 2.5 m; the two halves make one nose), with
+  asphalt between them:
+  - a narrow median (6 m or less) stops 1 m before a crossing, and the stripes carry on across the gap;
+  - a wide one is paved across at the crossing.
+- **Crossings:**
+  - one within 8 m of a junction's mouth goes to the mouth, 0.5 m from the junction;
+  - a boulevard's two carriageways are lined up;
+  - one over another street's crossing or another junction moves up to 6 m, else it is dropped;
+  - stripes and stop lines use clean paint (the `zebra` bucket), and a stop line is never on a crossing.
+- **Lane lines** end at the stop line (or crossing, or 0.5 m short of the junction) and start again after the crossing on
+  the way out.
+- **Audit** (`tlv_audit_expr.js`) adds: `paintInJ`/`zebraInJ`/`stopInJ`, `stopOnX`, `islandOnRoad`, `xOverlap`, and the
+  junction counts.
+- **Quality.** Under half the frame rate wanted, quality drops at once, by two levels or straight to the last (a computer
+  needs two such half-seconds in a row). A phone still crawling at the last level draws at 0.75 pixel ratio. A Tel Aviv
+  street cell is drawn to 1100 m at level 0, down to 500 m at level 4 (70% of that on a phone).
+- **The welcome message** fades on the frame's real time in both cities.
