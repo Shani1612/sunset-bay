@@ -2639,7 +2639,7 @@ function updateChunks(){
   // (a region's light version is one mesh a material, the chunks in order: drawn in the runs of its chunks that
   // aren't near, as the geometry's groups, so a near chunk costs its own detail and the rest of the region stays one
   // call or two a material)
-  for(const R of REGIONS){let key=0;R.chunks.forEach((c,k)=>{c.hi.visible=!!c.near;c.lo.visible=false;if(c.near)key|=1<<k;});
+  for(const R of REGIONS){let key=0;for(let k=0;k<R.chunks.length;k++){const c=R.chunks[k];c.hi.visible=!!c.near;c.lo.visible=false;if(c.near)key|=1<<k;}
     if(key===R.key)continue;R.key=key;
     for(const m of R.g.children){const g=m.geometry,rg=m.userData.rng;g.clearGroups();let a=-1,b=0;
       for(let k=0;k<rg.length;k++){
@@ -12015,15 +12015,15 @@ function trainStep(T,dt){
 }
 const _rmx=new THREE.Matrix4(),_rqx=new THREE.Quaternion(),_rex=new THREE.Euler(0,0,0,'YXZ'),_rvx=new THREE.Vector3(),_rsx=new THREE.Vector3(1,1,1);
 // a car's place: {x, y, z, yaw, pitch, s (its middle), hidden (in the tunnel)}
-function trainCarAt(T,c){
+function trainCarAt(T,c,out){
   const sc=T.A-c.off,fwd=c.flip?-1:1,F=alPt(RAIL,sc+fwd*c.bog,T.v),B=alPt(RAIL,sc-fwd*c.bog,T.v);
-  const h=Math.hypot(F.x-B.x,F.z-B.z)||1;
-  return {x:(F.x+B.x)/2,y:(F.y+B.y)/2,z:(F.z+B.z)/2,yaw:Math.atan2(F.x-B.x,F.z-B.z),pitch:-Math.atan2(F.y-B.y,h),s:sc,hidden:sc>RAIL.sPortal+8||sc<-2};}
+  const h=Math.hypot(F.x-B.x,F.z-B.z)||1,r=out||{};
+  r.x=(F.x+B.x)/2;r.y=(F.y+B.y)/2;r.z=(F.z+B.z)/2;r.yaw=Math.atan2(F.x-B.x,F.z-B.z);r.pitch=-Math.atan2(F.y-B.y,h);r.s=sc;r.hidden=sc>RAIL.sPortal+8||sc<-2;return r;}
 function drawTrains(){
   if(!TRAIN_IM)return;
   for(const k in TRAIN_IM)for(const im of TRAIN_IM[k])im.count=0;
   const cx=camera.position.x,cz=camera.position.z;
-  for(const T of TRAINS){T.at=[];for(const c of T.cars){const p=trainCarAt(T,c);T.at.push(p);if(p.hidden)continue;
+  for(const T of TRAINS){if(!T.at||T.at.length!==T.cars.length)T.at=T.cars.map(()=>({}));for(let ci=0;ci<T.cars.length;ci++){const c=T.cars[ci],p=trainCarAt(T,c,T.at[ci]);if(p.hidden)continue;
     const far=Math.hypot(p.x-cx,p.z-cz)>380,ims=TRAIN_IM[c.n+(far?'_L':'')];
     _rex.set(p.pitch,p.yaw,0);_rqx.setFromEuler(_rex);_rvx.set(p.x,p.y,p.z);_rmx.compose(_rvx,_rqx,_rsx);
     for(const im of ims){im.setMatrixAt(im.count,_rmx);im.count++;}}}
@@ -12626,7 +12626,9 @@ function mpStatus(n){const el=$('mpStat');if(!el)return;const stateText=!MP.read
   const t='🌐 חדר '+(MP.roomCode||'public')+' · '+stateText;
   if(t!==MP.status){MP.status=t;el.textContent=t;el.hidden=false;}const b=$('mpTalk');if(b.hidden!==!n)b.hidden=!n;}
 
-let UPD_FRAME=0;
+let UPD_FRAME=0,_hitCar=null;const _circ3=[{x:0,z:0},{x:0,z:0},{x:0,z:0}];
+function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||q.mode==='ride'||Math.abs(q.x-c.x)>4||Math.abs(q.z-c.z)>4)return;
+  for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
   clock+=dt;hornT-=dt;alarmTick();if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
   buildGrids();
@@ -12646,8 +12648,9 @@ function update(dt){
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
   for(const c of ALLCARS){if(c===player.car||c.hidden||c.puppet&&!c.drv||Math.abs(c.v)<3&&Math.hypot(c.vx||0,c.vz||0)<3)continue;
-    nearWalkers(c.x,c.z,q=>{if(!q.ped||q.puppet||q.mode==='knocked'||q.mode==='ride'||Math.abs(q.x-c.x)>4||Math.abs(q.z-c.z)>4)return;
-      for(const o of carCircles(c))if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}});}
+    const fx=Math.sin(c.a),fz=Math.cos(c.a),o=c.len/2-c.hw;_circ3[0].x=c.x+fx*o;_circ3[0].z=c.z+fz*o;_circ3[1].x=c.x;_circ3[1].z=c.z;_circ3[2].x=c.x-fx*o;_circ3[2].z=c.z-fz*o;
+    _hitCar=c;nearWalkers(c.x,c.z,_hitWalker);}
+  _hitCar=null;
   updateJobs(dt);
   updateCamera(dt);
   drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();}
