@@ -1,0 +1,106 @@
+# Tel Aviv map: notes for a new session
+
+The game runs in Tel Aviv with `?city=tlv`, or when "תל אביב" is chosen on the start screen. That choice is
+kept in `sessionStorage` as `sb-city`, and the page loads again. The map is real Tel Aviv at 1:1, from
+OpenStreetMap. The game is all in `city/index.html` (three.js r128).
+
+**Fixed rules**
+- Every Tel Aviv change goes behind the `TLV` constant.
+- No API key goes into any file of the game or `assets`.
+  - GovMap's key is read only from the environment variable `GOVMAP_TOKEN`.
+  - Code and comments give only the variable's name, never a value.
+- The map's credit is shown on screen (`.tlvAttr`): "מפה: © OpenStreetMap contributors (ODbL)".
+- Reply to the user in Hebrew, with short reports and a few screenshots. Budget: under 900 draw calls and about
+  4 ms of JS per frame.
+
+## How the map is loaded and built
+
+### 1. The data, offline (`tools/tlv/`, Node 18, no packages)
+| File | What it does |
+|---|---|
+| `common.mjs` | The areas (`core`: Dizengoff and the centre, about 2.5×3 km; `full`: bigger), the Overpass query, and the 10 streets that must be inside |
+| `origin.json` | Point zero: Dizengoff Square (lat0/lon0, metres per degree). Axes as the game's: x east, z south, y up |
+| `fetch.mjs [--area core]` | One Overpass query into `raw-core.json`. If Overpass can't be reached, it saves `query-core.txt` for overpass-turbo.eu, and the export is saved by hand as `raw-core.json` |
+| `build.mjs [--area core]` | Turns `raw-core.json` into `city/assets/tlv/*.json.txt`. It prints `TLV_SHORE_X` and counts |
+
+`raw-*.json` and `bbox-*.json` are in `.gitignore`. Rebuild with: `node tools/tlv/fetch.mjs --area core && node tools/tlv/build.mjs --area core`.
+
+**What `build.mjs` does**
+- buildings, with height and floors (`lv`);
+- the road graph: nodes and edges;
+- each edge's cross-section, fitted to the gap to the building fronts:
+  - lanes `lw`, parking `pl/pr`, bike lanes `cl/cr`, sidewalk `sl/sr`, front garden `gl/gr`, half a median `ml/mr`;
+  - two parallel one-ways become a dual carriageway;
+- signals, crossings (`k`: signals/marked/unmarked), signs, footpaths (`walk`), rails;
+- the coast, water, beach and parks;
+- trees and points of interest.
+
+**Its output**, in `city/assets/tlv/`, plain JSON with a `.txt` suffix:
+- `index.json.txt`: the area, the tile list (250 m, or four of 125 m when a tile is over 400 KB), the coast, water,
+  beach, parks and `shoreX`;
+- `roads.json.txt`: `nodes`, `edges`, `signals`, `crossings`, `signs`, `walk`, `rails`, in integer decimetres;
+- `t_I_J.json.txt`: each tile's buildings, trees and points of interest.
+
+### 2. In the game (`city/index.html`)
+| Where | What |
+|---|---|
+| About line 224 | `const TLV` (the address or `sb-city`), the start screen's city buttons, `TLV_SHORE_X` |
+| About line 2146 | Loading `index` and `roads` into `TLVD` before `manager.onLoad` |
+| `buildWorld` (`if(TLV){tlvWorld();...}`) | Builds Tel Aviv: `tlvWorld()` |
+| `tlvWorld` | `tlvCoast` → `tlvRoads` → `tlvRoadMeshes(tlvGround())` → `tlvProps` |
+| `tlvTiles` / `tlvBuildings` / `tlvDetail` | Building tiles load within 900 m (one a frame, the nearest first) and are let go past 1300 m. A far mesh (over 25 m) beyond 600 m. Detail (balconies, pilotis, awnings, ACs) is built within 250 m, over several frames |
+| `tlvStyle` / `tlvMat` | The building's style from its data: Bauhaus, tower, public, service. A shader draws windows and shutters with no extra draw calls |
+| `tlvCrossings` | One list of crossings (`TLVR.xs`, `e.xs`): snapped to the junction mouth, the two carriageways lined up, no overlaps |
+| `tlvRoads` | The big part: asphalt, junctions, sidewalks, curbs, medians and islands, paint. Details below |
+| `tlvGround` / `tlvRoadMeshes` | Ground, lawns and the meshes from the buckets (`road`, `walk`, `curb`, `park`, `white`, `zebra`...), by 500 m cells (`TLVR.cells`) |
+| `tlvProps` | Lamps, trees, median rows, bins, hydrants, benches, traffic lights (`light()`, `tlvLight(e,end)`) |
+| `TLVT`, `tlvLife` (every 0.5 s) | `tlvTraffic`/`tlvDrive` (cars in lanes, lights, give way), `tlvParkedCars`, `tlvPeds`/`tlvPedRun`/`tlvPedEnd` (people on the sidewalks and crossings) |
+| `tlvGroundY`, `tlvCollide`, `tlvCarHit` | Height (bridges, sidewalks, sand), collision with buildings |
+| `tlvMapTile` / `tlvMapLayer` | The map and minimap |
+| `tlvCellsVis` | Street-cell draw distance by quality: `[1100,950,800,650,500][QI]`, ×0.7 on a phone |
+| `TLV_ROAD_GLSL` | The asphalt shader: lane wear (attributes `lane`, `laneE`), patches, cracks, manholes |
+| `frameRate` | Automatic quality: when the frame is slow, it drops at once (two levels, or to the last) |
+
+**Inside `tlvRoads`**
+- The road grid `TLVR.rq` (16 m cells, `tlvRqAdd`, `tlvRoadAt`, `tlvOnOther`). Each quad has a kind:
+  `'r'` asphalt, `'j'`/`'c'` junction, `'x'` crossing, `'l'` landing, `'g'` median asphalt, `'w'` corner.
+- Junctions: a piece shorter than its two trims plus 8 m is `e.inJ`. A union-find joins such pieces into one
+  junction. Its outline is the outer ends by angle, with a Bezier curb between them, cut with
+  `THREE.ShapeUtils.triangulateShape`. When that fails, it falls back to polygons per node (`TLVR.jfb`).
+  `'j'` with `jd≤2` is just a bend.
+- Sidewalks: tested every 1.5 m, and kept off other roads. Rounded corners.
+- Medians: islands with a round nose and lawn, `'g'` asphalt between them, and the gap between two carriageways
+  that part filled in.
+- Paint: lane lines that stop at the stop line, arrows, and crossings and stop lines in the `zebra` bucket.
+
+## What works
+- Buildings styled from their data, with windows, balconies, shops on the main streets.
+- Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
+- Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
+- Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.
+- Driving and walking, collision, the map, automatic quality on a phone, and the start-screen city button.
+
+## What's left
+- Check after the latest fix to the gap between carriageways (around junction (58,190)), then publish.
+- Remaining audit counts (`tools/test/tlv_audit_expr.js`): `xNoCurb_*` about 50, `paintInJ` about 38,
+  `zebraInJ` 15, `carStuck` near the start, and 31 junctions on the fallback.
+- None of these run in Tel Aviv yet: robberies, police, trains and planes, missions/jobs, shops and shoppers
+  (`if(!TLV)` in the frame loop).
+- The `full` area (bigger than `core`) hasn't been built into the game.
+- Performance on a real phone: to be checked with the user.
+
+## Tests
+- Start the server with `python3 -m http.server 8765` from the repo root, and set `NODE_PATH=/opt/node22/lib/node_modules`.
+- `node tools/test/tlv_test.js SP OUTDIR 'name|[x,46,z+14]|[x,0,z]|50' ...` loads Tel Aviv (about 5 minutes) and
+  takes shots (about 2.5 minutes each).
+  - Env: `W`, `H`, and `PRE`, an expression run first, for example the audit.
+  - Hide the welcome message: `PRE="document.getElementById('msg').style.opacity=0;"`.
+- Junctions to check:
+  - (39,98) island;
+  - (58,190) box with an island;
+  - (389,-20) five roads;
+  - (-25,-213) signals;
+  - (562,1118);
+  - (-103,-2) box.
+- Publishing is as in the root `CLAUDE.md`. The page is built with `city/build_page.py`, and `assets/tlv/*`
+  only if the data changed.
