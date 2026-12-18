@@ -1,0 +1,26 @@
+[out:json][timeout:180];
+(
+  way["building"](32.063,34.762,32.091,34.788);
+  relation["building"](32.063,34.762,32.091,34.788);
+  way["building:part"](32.063,34.762,32.091,34.788);
+  relation["building:part"](32.063,34.762,32.091,34.788);
+  way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified|living_street|pedestrian|footway|cycleway)$"](32.063,34.762,32.091,34.788);
+  way["highway"="service"]["service"!~"^(parking_aisle|driveway)$"](32.063,34.762,32.091,34.788);
+  node["highway"~"^(traffic_signals|crossing|stop|give_way)$"](32.063,34.762,32.091,34.788);
+  node["natural"="tree"](32.063,34.762,32.091,34.788);
+  node["amenity"](32.063,34.762,32.091,34.788);
+  node["shop"](32.063,34.762,32.091,34.788);
+  node["tourism"](32.063,34.762,32.091,34.788);
+  way["railway"~"^(rail|light_rail|subway)$"](32.063,34.762,32.091,34.788);
+  way["natural"~"^(coastline|water|beach)$"](32.063,34.762,32.091,34.788);
+  relation["natural"~"^(coastline|water|beach)$"](32.063,34.762,32.091,34.788);
+  way["waterway"="river"](32.063,34.762,32.091,34.788);
+  relation["waterway"="river"](32.063,34.762,32.091,34.788);
+  way["leisure"~"^(park|garden)$"](32.063,34.762,32.091,34.788);
+  relation["leisure"~"^(park|garden)$"](32.063,34.762,32.091,34.788);
+  way["landuse"~"^(grass|recreation_ground)$"](32.063,34.762,32.091,34.788);
+  relation["landuse"~"^(grass|recreation_ground)$"](32.063,34.762,32.091,34.788);
+);
+out body;
+>;
+out skel qt;
