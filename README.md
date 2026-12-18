@@ -2620,3 +2620,9 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   - OSM's **stop** and **give way** signs (14).
 - The cars keep to the restrictions (`tlvNext`): no 'no_' turn, only the 'only_' one.
 
+### Sidewalk pavers
+Tel Aviv's sidewalks (the `walk` bucket: sidewalks, corners, refuges) use grey concrete pavers 30 x 20 cm in
+running bond, from the user's photo: `blender/make_pavers_tex.py` (plain Python with numpy and PIL) writes
+`city/assets/tex/pavers_{albedo,normal}.jpg`, 1024 px for 1.2 m, seamless. They are loaded only in Tel Aviv. The
+footpaths keep the cobbles and the open ground its large slabs.
+

@@ -1822,7 +1822,7 @@ function redFor(n,ax){ // seconds since this axis turned red (pedestrians may cr
 // =====================================================================================================
 // loading
 // =====================================================================================================
-const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'];
+const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(TLV?['pavers']:[]);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
 const TEX={};
 const manager=new THREE.LoadingManager();
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
@@ -1861,7 +1861,7 @@ for(const n of TEXN){
   TEX[n]={};
   for(const k of ['albedo','normal']){
     TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{if(MOBILE)mobShrink(t,k==='albedo'?512:256,false);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;
-      if(n==='asphalt_light')t.repeat.set(2,2);if(n==='cobble')t.repeat.set(4.5,4.5);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m; v63: the paving stones 10 x 20 cm)
+      if(n==='asphalt_light')t.repeat.set(2,2);if(n==='cobble')t.repeat.set(4.5,4.5);if(n==='pavers')t.repeat.set(5,5);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m; v63: the paving stones 10 x 20 cm)
   }
 }
 // the clothes' fabric (blender/bake_cloth.py): one atlas, the T-shirt's half and the jeans' half, by the body's UVs
@@ -3005,7 +3005,7 @@ function tlvGround(){
 }
 function tlvRoadMeshes(grassM){
   const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'tlv');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
-  const walkM=streetAOMat(texMat('cobble',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.86,0.86,0.86);
+  const walkM=streetAOMat(texMat('pavers',0.86),false),curbM=texMat('curb',0.75);   // (the sidewalks: grey pavers 30 x 20 cm, the user's photo)
   const pathM=streetAOMat(texMat('cobble',0.84),false);pathM.color.setRGB(0.8,0.79,0.76);pathM.polygonOffset=true;pathM.polygonOffsetFactor=-1;pathM.polygonOffsetUnits=-1;
   const paint=new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
   // (the striped curbs: 1 m of colour, 1 m of white, along the curb; the bike track's red)
