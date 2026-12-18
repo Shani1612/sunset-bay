@@ -81,7 +81,7 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - Driving and walking, collision, the map, automatic quality on a phone, and the start-screen city button.
 
 ## What's left
-- Check after the latest fix to the gap between carriageways (around junction (58,190)), then publish.
+- Boulevard crossing pairs: a few are still slightly out of line (`xMisaligned` in the audit).
 - Remaining audit counts (`tools/test/tlv_audit_expr.js`): `xNoCurb_*` about 50, `paintInJ` about 38,
   `zebraInJ` 15, `carStuck` near the start, and 31 junctions on the fallback.
 - None of these run in Tel Aviv yet: robberies, police, trains and planes, missions/jobs, shops and shoppers

@@ -2591,10 +2591,16 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   - a boulevard's two carriageways are lined up;
   - one over another street's crossing or another junction moves up to 6 m, else it is dropped;
   - stripes and stop lines use clean paint (the `zebra` bucket), and a stop line is never on a crossing.
+- **A boulevard's pair of crossings** (two carriageways side by side, at a junction or mid-block) stays one crossing:
+  the pair is lined up, the overlap pass never counts one as in the other's way, and the second follows the first if it
+  moves (or the first moves back where the second's street ends). The second's stripes keep the first's rhythm and leave
+  out the ones the first already drew, so there is no double stripe and no gap where they meet.
+- **Stop lines** keep 0.5 m clear of every other crossing and off the junctions (moved back up to 1.5 m, else none);
+  the lane lines end where the stop line really is. No line piece under 1 m (dashes under 1.5 m) by a cut.
 - **Lane lines** end at the stop line (or crossing, or 0.5 m short of the junction) and start again after the crossing on
   the way out.
 - **Audit** (`tlv_audit_expr.js`) adds: `paintInJ`/`zebraInJ`/`stopInJ`, `stopOnX`, `islandOnRoad`, `xOverlap`, and the
-  junction counts.
+  junction counts; then `xMisaligned`, `stopNearX` and `dashStub`.
 - **Quality.** Under half the frame rate wanted, quality drops at once, by two levels or straight to the last (a computer
   needs two such half-seconds in a row). A phone still crawling at the last level draws at 0.75 pixel ratio. A Tel Aviv
   street cell is drawn to 1100 m at level 0, down to 500 m at level 4 (70% of that on a phone).

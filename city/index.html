@@ -2607,7 +2607,7 @@ function tlvBez(p0,c,p1,n){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;o.
 function tlvMeet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<0.2)return null;const t=((q[0]-p[0])*v[1]-(q[1]-p[1])*v[0])/den;return [p[0]+u[0]*t,p[1]+u[1]*t];}
 // the road surface's outlines (each edge's asphalt quads, each junction's polygon) by 16 m cells: what is road
 function tlvRqAdd(P,k,e){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-  const q={p:P,k,e};for(let i=Math.floor(x0/16);i<=Math.floor(x1/16);i++)for(let j=Math.floor(z0/16);j<=Math.floor(z1/16);j++){const c=i+'|'+j;(TLVR.rq.get(c)||TLVR.rq.set(c,[]).get(c)).push(q);}}
+  const q={p:P,k,e};for(let i=Math.floor(x0/16);i<=Math.floor(x1/16);i++)for(let j=Math.floor(z0/16);j<=Math.floor(z1/16);j++){const c=i+'|'+j;(TLVR.rq.get(c)||TLVR.rq.set(c,[]).get(c)).push(q);}return q;}
 function tlvInPoly(P,x,z){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
 // the road (an edge's quad or a junction) at (x, z), or within m of it; skip: an edge to leave out
 function tlvRoadAt(x,z,m,skip){const D=m?[[0,0],[m,0],[-m,0],[0,m],[0,-m],[m*0.7,m*0.7],[-m*0.7,m*0.7],[m*0.7,-m*0.7],[-m*0.7,-m*0.7]]:[[0,0]];
@@ -2674,12 +2674,15 @@ function tlvCrossings(E,ND,R){const XS=[];TLVR.xs=XS;
   for(const x of cand){const t=cOf(x),k=Math.floor(t[0]/16)+'|'+Math.floor(t[1]/16);(CQ.get(k)||CQ.set(k,[]).get(k)).push(x);}
   const around=t=>{const o=[];for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const y of CQ.get((Math.floor(t[0]/16)+i)+'|'+(Math.floor(t[1]/16)+j))||[])o.push(y);return o;};
   const mv=(x,ns)=>{const e=x.e;if(ns<e.s0+0.2||ns+x.W>e.s1-0.2||bend(e,ns,ns+x.W))return false;x.s0=ns;x.s1=ns+x.W;return true;};
-  for(const x of cand){if(x.end==null)continue;const e=x.e,t=cOf(x),ou=x.end===0?[t[2],t[3]]:[-t[2],-t[3]],rn=[-t[3],t[2]];
+  for(const x of cand){const e=x.e,t=cOf(x),ou=x.end===1?[-t[2],-t[3]]:[t[2],t[3]],rn=[-t[3],t[2]],mid=x.end==null;
     for(const y of around(t)){if(y===x||y.e===e)continue;const ty=cOf(y);if(Math.abs(ty[2]*t[2]+ty[3]*t[3])<0.9)continue;
       const dx=ty[0]-t[0],dz=ty[1]-t[1],d=dx*ou[0]+dz*ou[1],lat=dx*rn[0]+dz*rn[1],g=lat>0?1:-1,lim=(g>0?e.hr+2*e.mr:e.hl+2*e.ml)+y.e.hl+y.e.hr+2;
-      if(Math.abs(lat)<2||Math.abs(lat)>lim||d<=0.3||d>12){if(TLVR.aldbg&&Math.abs(d)>0.3)TLVR.aldbg.push(['skip',x.e.k,y.e.k,+d.toFixed(1),+lat.toFixed(1),+lim.toFixed(1)]);continue;}
+      if(Math.abs(lat)>=2&&Math.abs(lat)<=lim&&Math.abs(d)<=0.3&&!x.tw&&!y.tw){x.tw=y;y.tw=x;y.sub=true;continue;}   // (already in line: a pair)
+      if(mid&&!x.tw&&!y.tw&&Math.abs(lat)>=2&&Math.abs(lat)<=lim&&Math.abs(d)>0.3&&Math.abs(d)<=12){   // (mid-block: this one moved to the other's line)
+        if(mv(x,x.s0+d)){x.tw=y;y.tw=x;x.sub=true;}continue;}
+      if(mid||Math.abs(lat)<2||Math.abs(lat)>lim||d<=0.3||d>12){if(TLVR.aldbg&&Math.abs(d)>0.3)TLVR.aldbg.push(['skip',x.e.k,y.e.k,+d.toFixed(1),+lat.toFixed(1),+lim.toFixed(1)]);continue;}
       // (the nearer moved out; where its street ends first, the farther moved in)
-      const yo=Math.sign(ty[2]*ou[0]+ty[3]*ou[1]),r=mv(x,x.end===0?x.s0+d:x.s0-d)||mv(y,y.s0-yo*d);
+      const yo=Math.sign(ty[2]*ou[0]+ty[3]*ou[1]),r=mv(x,x.end===0?x.s0+d:x.s0-d)||mv(y,y.s0-yo*d);if(r&&!x.tw&&!y.tw){x.tw=y;y.tw=x;y.sub=true;}
       if(TLVR.aldbg)TLVR.aldbg.push([x.e.k,y.e.k,+d.toFixed(1),+lat.toFixed(1),r]);}}
   // (one street's crossing over another's, or over another junction: moved away from its junction up to 6 m, else
   // none; the signalled ones first)
@@ -2695,15 +2698,22 @@ function tlvCrossings(E,ND,R){const XS=[];TLVR.xs=XS;
   // (two on one street either side of a bend's node, closer than 7 m and in line: one)
   const twin=(x,a)=>{const t=tlvAt(x.e,a+x.W/2);for(const o of near([[t[0],t[1]],[t[0]-7,t[1]-7],[t[0]+7,t[1]-7],[t[0]-7,t[1]+7],[t[0]+7,t[1]+7]])){if(o.x.e===x.e)continue;const u=tlvAt(o.x.e,(o.x.s0+o.x.s1)/2);
     const dx=u[0]-t[0],dz=u[1]-t[1];if(Math.hypot(dx,dz)<7&&Math.abs(u[2]*t[2]+u[3]*t[3])>0.85&&Math.abs(-dx*t[3]+dz*t[2])<2)return true;}return false;};
-  for(const x of cand){const e=x.e;let a=x.s0,ok=false;if(twin(x,a)){dr('dup',e);x.drop=true;continue;}
+  // (a boulevard's pair: the second put in line with where the first went, and never counted as in its way)
+  const toTw=x=>{const y=x.tw,ta=tlvAt(x.e,(x.s0+x.s1)/2),tb=tlvAt(y.e,(y.s0+y.s1)/2);return x.s0+(tb[0]-ta[0])*ta[2]+(tb[1]-ta[1])*ta[3];};
+  for(const x of cand){const e=x.e;if(x.tw&&x.tw.placed)for(let it=0;it<4;it++){const b=toTw(x),bc=Math.min(Math.max(b,e.s0+0.2),e.s1-0.2-x.W);
+      // (where this one's street ends first: the first of the pair moved back by what's left)
+      if(Math.abs(b-bc)>0.05&&x.tw.r){const y=x.tw,ta=tlvAt(e,(x.s0+x.s1)/2),tb=tlvAt(y.e,(y.s0+y.s1)/2),sg=Math.sign(ta[2]*tb[2]+ta[3]*tb[3]),ns=y.s0-sg*(b-bc);
+        if(ns>=y.e.s0+0.2&&ns+y.W<=y.e.s1-0.2&&!bend(y.e,ns,ns+y.W)){y.s0=ns;y.s1=ns+y.W;y.r.Q=quad(y,ns);}}
+      if(Math.abs(bc-x.s0)<0.02)break;x.s0=bc;x.s1=bc+x.W;}
+    let a=x.s0,ok=false;if(twin(x,a)){dr('dup',e);x.drop=true;continue;}
     for(const d of [0,1,2,3,4,5,6]){for(const sgn of (x.end===0?[1]:x.end===1?[-1]:[1,-1])){if(ok)break;const b=a+sgn*d;if(b<e.s0+0.2||b+x.W>e.s1-0.2||(d&&bend(e,b,b+x.W)))continue;
-        const Q=shrink(quad(x,b));if(otherJ(Q,x))continue;let hit=false;for(const o of near(Q))if(o.x.e!==e&&meets(Q,o.Q)){hit=true;break;}
+        const Q=shrink(quad(x,b));if(otherJ(Q,x))continue;let hit=false;for(const o of near(Q))if(o.x.e!==e&&o.x!==x.tw&&meets(Q,o.Q)){hit=true;break;}
         if(!hit){a=b;ok=true;}}if(ok)break;}
     if(!ok){dr('overlap',e);x.drop=true;continue;}
-    x.s0=a;x.s1=a+x.W;const Q=quad(x,a),r={x,Q};for(const p of Q){const k=Math.floor(p[0]/16)+'|'+Math.floor(p[1]/16);(AQ.get(k)||AQ.set(k,[]).get(k)).push(r);}}
+    x.s0=a;x.s1=a+x.W;x.placed=true;const Q=quad(x,a),r={x,Q};x.r=r;for(const p of Q){const k=Math.floor(p[0]/16)+'|'+Math.floor(p[1]/16);(AQ.get(k)||AQ.set(k,[]).get(k)).push(r);}}
   for(const e of E)if(e.xs){e.xs=e.xs.filter(x=>!x.drop).sort((a,b)=>a.s0-b.s0);{const k=[];for(const x of e.xs){const p=k[k.length-1];if(p&&x.s0<p.s1+5){dr('dup',e);continue;}k.push(x);}e.xs=k;}
     for(const x of e.xs){XS.push(x);const q=(S,o)=>{const t=tlvAt(e,S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
-      tlvRqAdd([q(x.s0,-e.hl-x.mL),q(x.s1,-e.hl-x.mL),q(x.s1,e.hr+x.mR),q(x.s0,e.hr+x.mR)],'x',e);
+      tlvRqAdd([q(x.s0,-e.hl-x.mL),q(x.s1,-e.hl-x.mL),q(x.s1,e.hr+x.mR),q(x.s0,e.hr+x.mR)],'x',e).x=x;
       for(const g of [1,-1]){const h=g>0?e.hr:e.hl,sw=g>0?e.sr:e.sl;if(sw<1)continue;
         tlvRqAdd([q(x.s0-1,g*(h+0.05)),q(x.s1+1,g*(h+0.05)),q(x.s1+1,g*(h+sw-0.3)),q(x.s0-1,g*(h+sw-0.3))],'l',null);}}}}
 function tlvRoads(){
@@ -2902,10 +2912,17 @@ function tlvRoads(){
     // line (or the crossing, or 0.5 m short of the junction) and starts again after the crossing on the way out
     const n=Math.max(1,e.lf+e.lb),lw=e.lw,oc=LH-e.lf*lw,XS=e.xs||[],st=e.stops||[];
     const xA=XS.find(x=>x.end===0),xB=XS.find(x=>x.end===1);
-    const L0=xA?xA.s1+(xA.stB?2.5:0.5):st.includes(0)?S0+1.3:S0+0.5,L1=xB?xB.s0-(xB.stA?2.5:0.5):st.includes(1)?S1-1.3:S1-0.5;
-    const gaps=XS.filter(x=>x!==xA&&x!==xB).map(x=>[x.s0-(x.stA?2.5:0.5),x.s1+(x.stB?2.5:0.5)]).sort((a,b)=>a[0]-b[0]);
-    const line=(s0,s1,o0,o1)=>{s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<0.3)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>0.3)white.push([e,a,g0,o0,o1]);a=Math.max(a,g1);}if(s1-a>0.3)white.push([e,a,s1,o0,o1]);};
-    const dash=(o,w)=>{for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06));};
+    // (a stop line's place: 0.5 m clear of every other crossing and off the junctions; moved back up to 1.5 m, else none)
+    const stopAt=(s0,s1,o0,o1,dir)=>{for(let k=0;k<=3;k++){const d=dir*k*0.5,a=s0+d,b=s1+d;let ok=true;
+        for(const [S,o] of [[a-0.5,o0],[a-0.5,o1],[b+0.5,o0],[b+0.5,o1],[(a+b)/2,(o0+o1)/2],[(a+b)/2,o0],[(a+b)/2,o1]]){const [x,z]=at(S,o);if(inOtherX(x,z,e)||kindAt(x,z,['j'])){ok=false;break;}}
+        if(ok)return d;}return null;};
+    const oA0=e.one?-hl+0.2:oc+0.1,oB1=e.one?hr-0.2:oc-0.1;
+    for(const x of XS){x.kA=x.stA&&e.lf?stopAt(x.s0-2,x.s0-1.5,oA0,hr-0.2,-1):null;x.kB=x.stB&&e.lb?stopAt(x.s1+1.5,x.s1+2,-hl+0.2,oB1,1):null;}
+    const gA=x=>x.kA!=null?2.5-x.kA:0.5,gB=x=>x.kB!=null?2.5+x.kB:0.5;
+    const L0=xA?xA.s1+gB(xA):st.includes(0)?S0+1.3:S0+0.5,L1=xB?xB.s0-gA(xB):st.includes(1)?S1-1.3:S1-0.5;
+    const gaps=XS.filter(x=>x!==xA&&x!==xB).map(x=>[x.s0-gA(x),x.s1+gB(x)]).sort((a,b)=>a[0]-b[0]);
+    const line=(s0,s1,o0,o1,mn)=>{mn=mn||1;s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<mn)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>mn)white.push([e,a,g0,o0,o1]);a=Math.max(a,g1);}if(s1-a>mn)white.push([e,a,s1,o0,o1]);};
+    const dash=(o,w)=>{for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06),1.5);};   // (no stub under 1.5 m by a cut)
     if(!e.one&&e.lf>=2&&e.lb>=2)line(S0,S1,oc-0.08,oc+0.08);else if(!e.one&&e.lf&&e.lb)dash(oc,0.07);
     for(let k=1;k<e.lf;k++)dash(LH-k*lw);for(let k=1;k<e.lb;k++)dash(-LH+k*lw);
     for(const sg of [1,-1]){const c=sg>0?e.cr:e.cl,pk=sg>0?e.pr:e.pl;
@@ -2914,12 +2931,17 @@ function tlvRoads(){
     // the crossings: stripes 0.5 m wide, 0.5 m apart, along the road, centred between the curbs (on over a narrow
     // median's end); a stop line 1.5 m before one with lights (or a stop or give-way sign), across the lanes coming
     // to it, none where it would lie on another street's crossing. Clean paint, not worn.
-    const stop=(s0,s1,o0,o1)=>{const [x,z]=at((s0+s1)/2,(o0+o1)/2);if(!inOtherX(x,z,e)&&!kindAt(x,z,['j']))white.push([e,s0,s1,o0,o1,2]);};
-    for(const x of XS){const wd=hl+hr-0.6,m=Math.max(1,Math.floor((wd+0.5)/1.0)),o0=-hl+(hl+hr-(m-0.5))/2,lo=-hl-(x.mL||0)+0.25,hi=hr+(x.mR||0)-0.25;
-      for(let i=Math.ceil(lo-o0);o0+i+0.5<=hi;i++)white.push([e,x.s0,x.s1,o0+i,o0+i+0.5,1]);
-      if(x.stA&&e.lf)stop(x.s0-2,x.s0-1.5,e.one?-hl+0.2:oc+0.1,hr-0.2);    // (the traffic a -> b, on the right)
-      if(x.stB&&e.lb)stop(x.s1+1.5,x.s1+2,-hl+0.2,e.one?hr-0.2:oc-0.1);}  // (b -> a)
-    for(const end of st){if(end&&e.lf&&S1-S0>3)stop(S1-0.8,S1-0.3,e.one?-hl+0.2:oc+0.1,hr-0.2);if(!end&&e.lb&&S1-S0>3)stop(S0+0.3,S0+0.8,-hl+0.2,e.one?hr-0.2:oc-0.1);}
+    const stop=(s0,s1,o0,o1,d)=>{if(d!=null)white.push([e,s0+d,s1+d,o0,o1,2]);};
+    const so0=E=>{const m=Math.max(1,Math.floor((E.hl+E.hr-0.1)/1.0));return -E.hl+(E.hl+E.hr-(m-0.5))/2;};
+    for(const x of XS){let o0=so0(e);const lo=-hl-(x.mL||0)+0.25,hi=hr+(x.mR||0)-0.25;
+      const pr=x.sub&&x.tw&&!x.tw.drop?x.tw:null;
+      // (a pair's second: its stripes in step with the first's, none where the first's are)
+      if(pr){const tp=tlvAt(pr.e,(pr.s0+pr.s1)/2),q=tlvAt(e,(x.s0+x.s1)/2),op=so0(pr.e),W=[tp[0]-tp[3]*op,tp[1]+tp[2]*op],lw=(W[0]-q[0])*-q[3]+(W[1]-q[1])*q[2],ph=tp[2]*q[2]+tp[3]*q[3]>0?lw:lw-0.5;o0+=(((ph-o0)%1)+1)%1;}
+      let pA=0,pB=-1,tq=null;if(pr){const pe=pr.e,op=so0(pe),plo=-pe.hl-(pr.mL||0)+0.25,phi=pe.hr+(pr.mR||0)-0.25;pA=op+Math.ceil(plo-op);pB=pA;while(pB+1+0.5<=phi)pB++;pB+=0.5;tq=tlvAt(pe,(pr.s0+pr.s1)/2);}
+      for(let i=Math.ceil(lo-o0);o0+i+0.5<=hi;i++){if(tq){const [px,pz]=at((x.s0+x.s1)/2,o0+i+0.25),l=(px-tq[0])*-tq[3]+(pz-tq[1])*tq[2];if(l-0.25>=pA-0.05&&l+0.25<=pB+0.05)continue;}white.push([e,x.s0,x.s1,o0+i,o0+i+0.5,1]);}
+      stop(x.s0-2,x.s0-1.5,oA0,hr-0.2,x.kA);    // (the traffic a -> b, on the right)
+      stop(x.s1+1.5,x.s1+2,-hl+0.2,oB1,x.kB);}  // (b -> a)
+    for(const end of st){if(end&&e.lf&&S1-S0>3)stop(S1-0.8,S1-0.3,oA0,hr-0.2,stopAt(S1-0.8,S1-0.3,oA0,hr-0.2,-1));if(!end&&e.lb&&S1-S0>3)stop(S0+0.3,S0+0.8,-hl+0.2,oB1,stopAt(S0+0.3,S0+0.8,-hl+0.2,oB1,1));}
     // at a junction with lights: an arrow in each lane coming to it, 10 m before its crossing's stop line
     for(const [end,nd] of [[1,NODES_[e.b]],[0,NODES_[e.a]]]){if(!nd.sig||nd.e.length<3||S1-S0<20)continue;
       const xe=XS.find(x=>x.end===end),ref=xe?(end?xe.s0-2:xe.s1+2):(end?S1:S0);

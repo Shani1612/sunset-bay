@@ -34,12 +34,19 @@
   // (the junctions) paint inside a junction; an island's lawn on the asphalt, a junction or a crossing; two streets'
   // crossings over each other; a stop line on a crossing
   for (const [e, s0, s1, o0, o1, z] of R.white || []) { const [x, y] = pt(e, (s0 + s1) / 2, (o0 + o1) / 2); if (cellQ(x, y).some(q => q.k === 'j' && !(q.e && q.e.jd <= 2) && inP(q.p, x, y))) bump(z ? (z === 2 ? 'stopInJ' : 'zebraInJ') : 'paintInJ', x, y);
-    if (z === 2 && cellQ(x, y).some(q => q.k === 'x' && inP(q.p, x, y))) bump('stopOnX', x, y); }
+    if (z === 2 && cellQ(x, y).some(q => q.k === 'x' && inP(q.p, x, y))) bump('stopOnX', x, y);
+    if (z === 2) { for (const [S, o] of [[s0 - 0.3, o0], [s0 - 0.3, o1], [s1 + 0.3, o0], [s1 + 0.3, o1]]) { const [a, b] = pt(e, S, o); if (cellQ(a, b).some(q => q.k === 'x' && q.e !== e && inP(q.p, a, b))) { bump('stopNearX', a, b); break; } } }
+    if (!z && s1 - s0 < 1.4 && Math.abs(o1 - o0) < 0.2) bump('dashStub', x, y); }
+  // (a boulevard's two crossings side by side, out of line by 0.3..12 m)
+  for (const x of XS) { const t = pt(x.e, (x.s0 + x.s1) / 2, 0), t2 = pt(x.e, (x.s0 + x.s1) / 2 + 0.5, 0), ux = (t2[0] - t[0]) * 2, uz = (t2[1] - t[1]) * 2;
+    for (const y of XS) { if (y === x || y.e === x.e) continue; const u = pt(y.e, (y.s0 + y.s1) / 2, 0), u2 = pt(y.e, (y.s0 + y.s1) / 2 + 0.5, 0), vx = (u2[0] - u[0]) * 2, vz = (u2[1] - u[1]) * 2;
+      if (Math.abs(ux * vx + uz * vz) < 0.9) continue; const dx = u[0] - t[0], dz = u[1] - t[1], d = Math.abs(dx * ux + dz * uz), lat = Math.abs(-dx * uz + dz * ux);
+      if (lat > 2 && lat < x.e.hl + x.e.hr + y.e.hl + y.e.hr + 4 && d > 0.3 && d < 6) { bump('xMisaligned', t[0], t[1]); if ((out.xMisaligned || 0) <= 8) (ex.misDbg || (ex.misDbg = [])).push([x.end, y.end, !!x.tw, !!y.tw, x.tw === y, +d.toFixed(1), +lat.toFixed(1), +(x.e.hl + x.e.hr).toFixed(1), +(y.e.hl + y.e.hr).toFixed(1), x.e.ml || x.e.mr || 0]); break; } } }
   for (const [e, sg, i0, i1] of R.isl || []) { const h = sg > 0 ? e.hr : e.hl, md = sg > 0 ? e.mr : e.ml;
     for (let S = i0; S <= i1; S += 1) for (const o of [h + 0.3, h + md - 0.1]) { const [x, y] = pt(e, S, sg * o); if (cellQ(x, y).some(q => ((q.k === 'r' && q.e !== e) || q.k === 'j' || q.k === 'x') && inP(q.p, x, y))) { bump('islandOnRoad', x, y); S = 1e9; break; } } }
   { const seen = new Set(); for (const l of R.rq.values()) for (const q of l) { if (q.k !== 'x' || seen.has(q)) continue; seen.add(q);
     const c = [(q.p[0][0] + q.p[2][0]) / 2, (q.p[0][1] + q.p[2][1]) / 2], sh = q.p.map(p => [c[0] + (p[0] - c[0]) * 0.9, c[1] + (p[1] - c[1]) * 0.9]);
-    for (const p of [c, ...sh]) if (cellQ(p[0], p[1]).some(o => o.k === 'x' && o.e !== q.e && inP(o.p, p[0], p[1]))) { bump('xOverlap', p[0], p[1]); break; } } }
+    for (const p of [c, ...sh]) if (cellQ(p[0], p[1]).some(o => o.k === 'x' && o.e !== q.e && !(q.x && q.x.tw === o.x) && inP(o.p, p[0], p[1]))) { bump('xOverlap', p[0], p[1]); break; } } }
   // parked cars by junctions and crossings, or overlapping
   const T = P.TLVT, cr = XS.map(x => pt(x.e, (x.s0 + x.s1) / 2, 0));
   const pk = [...T.park.values()];
