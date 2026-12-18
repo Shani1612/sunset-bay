@@ -2562,7 +2562,7 @@ function tlvBrAdd(ax,az,bx,bz,ha,hb,hw){const L=Math.hypot(bx-ax,bz-az);if(L<0.0
     const k=i+'|'+j;if(!TLVR.br.has(k))TLVR.br.set(k,[]);TLVR.br.get(k).push(S);}}
 // a cell's buckets of triangles, one a material
 function tlvCell(x,z){const k=Math.floor(x/500)+'|'+Math.floor(z/500);let c=TLVR.cells.get(k);
-  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],path:[],park:[],cbw:[],crw:[],bike:[]},m:[]});return c;}
+  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],path:[],park:[],cbw:[],crw:[],bike:[],roadL:[]},m:[]});return c;}
 function tlvTri(B,a,b,c){   // (a triangle, wound to face up or out as given; uv: the world's x, z or as given in [4])
   for(const p of [a,b,c])B.push(p[0],p[1],p[2],p[3]!==undefined?p[3]:p[0],p[4]!==undefined?p[4]:p[2]);}
 function tlvTriUp(B,a,b,c){if(((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))>=0)tlvTri(B,a,b,c);else tlvTri(B,a,c,b);}
@@ -2619,7 +2619,7 @@ function tlvRoads(){
     const rA=Math.min(NODES_[e.a].r,e.L/2),rB=Math.min(NODES_[e.b].r,e.L/2);e.s0=rA;e.s1=e.L-rB;
     const P=tlvCut(e.P,e.s0,e.s1);if(P.length<2)continue;e.T=P;const N=tlvNorms(P);e.N=N;
     const C=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2];
-    tlvBand(C.b.road,P,N,-hl,hr,e.y,0);
+    {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,0);for(let i=n0;i<C.b.road.length;i+=5)C.b.roadL.push(e.lw,LH);}
     // each side: the sidewalk (its curb striped: blue-white by paid parking, red-white where there's none on a main
     // street and by the junctions), the front garden behind it; or the median's half, a lawn behind a curb
     const main=/^(primary|secondary|tertiary)/.test(e.type);
@@ -2650,8 +2650,13 @@ function tlvRoads(){
     for(const sg of [1,-1]){const c=sg>0?e.cr:e.cl,pk=sg>0?e.pr:e.pl;
       if(c){white.push([e,S0,S1,sg*LH-0.06,sg*LH+0.06]);white.push([e,S0,S1,sg*(LH+c)-0.05,sg*(LH+c)+0.05]);}
       else if(pk&&main)white.push([e,S0,S1,sg*LH-0.06,sg*LH+0.06]);}
-    // at a junction with lights: the crossing (3 m of stripes) at the junction's edge, the stop line behind it
+    // at a junction with lights: an arrow in each lane coming to it, the crossing (3 m of stripes) at the junction's
+    // edge, the stop line behind it
     for(const [end,nd] of [[1,NODES_[e.b]],[0,NODES_[e.a]]]){if(!nd.sig||nd.e.length<3)continue;
+      {const nL=end?e.lf:e.lb,sA=end?S1-14:S0+14,Q=nL&&sA>S0+4&&sA<S1-4?tlvCut(e.P,sA-0.5,sA+0.5):[];
+        if(Q.length>=2){const p=Q[0],q=Q[Q.length-1],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,sg=end?1:-1,f=[(q[0]-p[0])/l*sg,(q[1]-p[1])/l*sg],r=[-(q[1]-p[1])/l,(q[0]-p[0])/l],gv=[-f[1],f[0]],y=e.y(sA)+0.025;
+          for(let k=0;k<nL;k++){const o=end?LH-(k+0.5)*lw:-LH+(k+0.5)*lw,c=[p[0]+r[0]*o,p[1]+r[1]*o],pt=(a,b)=>[c[0]+f[0]*a+gv[0]*b,y,c[1]+f[1]*a+gv[1]*b];
+            tlvQuadUp(C.b.paint,pt(-2.6,-0.12),pt(0.6,-0.12),pt(0.6,0.12),pt(-2.6,0.12));tlvTriUp(C.b.paint,pt(0.6,-0.45),pt(2.1,0),pt(0.6,0.45));}}}
       const sA=end?S1-3:S0,sB=end?S1:S0+3;if(sB-sA<2.5)continue;for(let o=-hl+0.5;o+0.5<=hr;o+=1.0)white.push([e,sA,sB,o,o+0.5]);
       const sl=end?S1-3.6:S0+3.1,[o0,o1]=e.one?[-hl,hr]:end?[oc,hr]:[-hl,oc];if(sl>S0&&sl+0.5<S1)white.push([e,sl,sl+0.5,o0+0.2,o1-0.2]);}
   }
@@ -2679,12 +2684,12 @@ function tlvRoads(){
           const dx=b[0]-a[0],dz=b[1]-a[1],cx=(a[0]+b[0])/2-nd.x,cz=(a[1]+b[1])/2-nd.z,A0=[a[0],y,a[1],0,0],B0=[b[0],y,b[1],1,0],A1=[a[0],ys,a[1],0,0.15],B1=[b[0],ys,b[1],1,0.15];
           const nx=-(ys-y)*dz,nz=(ys-y)*dx;if(nx*cx+nz*cz>=0)tlvTri(C.b.curb,A0,A1,B0),tlvTri(C.b.curb,B0,A1,B1);else tlvTri(C.b.curb,A0,B0,A1),tlvTri(C.b.curb,B0,B1,A1);}}
     }
-    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];tlvTriUp(C.b.road,[nd.x,y,nd.z],[a[0],y,a[1]],[b[0],y,b[1]]);}
+    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];tlvTriUp(C.b.road,[nd.x,y,nd.z],[a[0],y,a[1]],[b[0],y,b[1]]);C.b.roadL.push(0,0,0,0,0,0);}
     if(y>0.3)tlvBrAdd(nd.x-0.01,nd.z,nd.x+0.01,nd.z,y,y,nd.r+1);
   });
   // the walk layer: footways, cycleways and pedestrian streets (the promenade among them), flat on the ground
   for(const w of R.walk||[]){const P0=tlvM(w.p);if(P0.length<2)continue;let s=0;const P=P0.map((p,i)=>{if(i)s+=Math.hypot(p[0]-P0[i-1][0],p[1]-P0[i-1][1]);return [p[0],p[1],s];});
-    const C=tlvCell(P[0][0],P[0][1]),hw=Math.max(1,(w.w||2.5)/2);tlvBand(C.b.path,P,tlvNorms(P),-hw,hw,()=>0,0.03);}
+    const C=tlvCell(P[0][0],P[0][1]),hw=Math.max(1,(w.w||2.5)/2);tlvBand(w.type==='cycleway'?C.b.bike:C.b.path,P,tlvNorms(P),-hw,hw,()=>0,0.03);}
   TLVR.names=E.filter(e=>e.name&&e.T&&e.L>40).map(e=>{const m=e.P[Math.floor(e.P.length/2)],q=e.P[Math.min(e.P.length-1,Math.floor(e.P.length/2)+1)],p=e.P[Math.max(0,Math.floor(e.P.length/2)-1)];
     return {x:m[0],z:m[1],a:Math.atan2(q[1]-p[1],q[0]-p[0]),n:e.name};});
 }
@@ -2727,7 +2732,7 @@ function tlvGround(){
   return grassM;
 }
 function tlvRoadMeshes(grassM){
-  const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'road');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
+  const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'tlv');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
   const walkM=streetAOMat(texMat('cobble',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.86,0.86,0.86);
   const pathM=streetAOMat(texMat('cobble',0.84),false);pathM.color.setRGB(0.8,0.79,0.76);pathM.polygonOffset=true;pathM.polygonOffsetFactor=-1;pathM.polygonOffsetUnits=-1;
   const paint=new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
@@ -2735,12 +2740,17 @@ function tlvRoadMeshes(grassM){
   const stripe=col=>{const cv=document.createElement('canvas');cv.width=64;cv.height=4;const m=cv.getContext('2d');m.fillStyle=col;m.fillRect(0,0,32,4);m.fillStyle='#e8e6df';m.fillRect(32,0,32,4);
     const t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.NearestFilter;t.anisotropy=4;
     return new THREE.MeshStandardMaterial({map:t,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});};
-  const bikeM=new THREE.MeshStandardMaterial({color:lc('#a8584a'),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
+  const bikeM=new THREE.MeshStandardMaterial({color:lc('#985f54'),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6]};
-  for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A.length)continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
+  if(WEAR)paint.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=0.7*wfbm(vWp.xz*1.3)+0.3*wn(vWp.xz*9.0);if(n>0.64)discard;diffuseColor.rgb*=1.0-0.22*smoothstep(0.42,0.64,n);}');};
+  for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
     for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=A[i*5+3]/T;uv[i*2+1]=A[i*5+4]/T;}
-    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();freeOnUpload(g);
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
+    if(k==='road'){if(c.b.roadL.length!==n*2)console.warn('tlv lanes',c.b.roadL.length,n);g.setAttribute('lane',new THREE.BufferAttribute(new Float32Array(c.b.roadL),2));}
+    g.computeVertexNormals();g.computeBoundingSphere();freeOnUpload(g);
     const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=k==='curb'||k==='cbw'||k==='crw';scene.add(m);c.m.push(m);c.b[k]=null;}
+  for(const c of TLVR.cells.values())c.b.roadL=null;
 }
 function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const v=Math.hypot(c.x-x,c.z-z)<1100;for(const m of c.m)m.visible=v;}}
 // three parked cars by the start, on the nearest street's right-hand side
@@ -5232,17 +5242,42 @@ function wetMat(m,k){
     sh.fragmentShader=wetFrag('varying vec3 vWtP;varying vec3 vWtN;\n'+WEAR_GLSL+WET_GLSL+sh.fragmentShader,'vWtP','vWtN',k||0,false);};
   m.customProgramCacheKey=()=>'wet'+(k||0);m.needsUpdate=true;return m;
 }
+// Tel Aviv's asphalt, by the street's own lanes (t across from the middle, s along; lanes lw wide over |t| < LH; at a
+// junction no lanes): oil down each lane's middle and the tyres' tracks, drips in the parking, patches, sealed
+// cracks, manholes
+const TLV_ROAD_GLSL=`
+vec3 tlvHole(vec3 w,vec2 d){float r=length(d);if(r>0.44)return w;if(r>0.37)return w*0.5;
+  float g=0.5+0.5*sin(d.x*30.0)*sin(d.y*30.0);return vec3(0.2,0.195,0.19)*(0.8+0.35*g)+0.06*wn(d*24.0);}
+vec3 tlvRoadWear(vec3 c,vec3 p,vec2 q,vec2 ln){
+  vec3 w=c*(0.95+0.1*wfbm(p.xz*0.12));
+  if(ln.x<0.5){w*=1.0-0.08*smoothstep(0.55,0.8,wfbm(p.xz*0.25));
+    vec2 cc=floor(p.xz/9.0);if(wh(cc)<0.3)w=tlvHole(w,p.xz-(cc+0.25+0.5*vec2(wh(cc+0.4),wh(cc+0.8)))*9.0);return w;}
+  float t=q.x,s=q.y,lw=ln.x,LH=ln.y,x=t+LH,inL=step(0.0,x)*step(x,2.0*LH),lx=mod(x,lw),li=floor(x/lw);
+  float oil=(1.0-smoothstep(0.0,0.4,abs(lx-lw*0.5)))*(0.55+0.45*wn(vec2(s*0.3,li)));
+  float tyre=1.0-smoothstep(0.12,0.4,abs(abs(lx-lw*0.5)-0.85));
+  w*=1.0-(0.2*oil+0.08*tyre)*inL;
+  w*=1.0-0.16*(1.0-inL)*smoothstep(0.6,0.8,wn(vec2(s*0.7,t*1.3)));
+  float cs=floor(s/6.0);vec2 cid=vec2(cs,li+floor(LH*7.0));
+  if(inL>0.5&&wh(cid)<0.12){float s0=cs*6.0+0.4+2.0*wh(cid+0.3),s1=s0+1.2+2.6*wh(cid+0.7),t0=li*lw-LH+0.2*wh(cid+1.1),t1=t0+lw*(0.5+0.5*wh(cid+1.9));
+    float e=min(min(s-s0,s1-s),min(t-t0,t1-t));w*=1.0-(0.12+0.06*wh(cid+2.3))*step(0.0,e);w*=1.0-0.4*wline(abs(e),0.03);}
+  float ci=floor(s/7.0),cp=ci*7.0+3.5+2.5*(wh(vec2(ci,LH))-0.5)+0.2*sin(t*1.3+ci);
+  w*=1.0-0.35*wline(abs(s-cp),0.025)*step(abs(t-(wh(vec2(ci,LH+1.0))-0.5)*2.0*LH),0.5+1.5*wh(vec2(ci,LH+2.0)))*inL;
+  float ms=floor(s/23.0);vec2 mid=vec2(ms,floor(LH*3.0));
+  if(wh(mid)<0.55){float mS=ms*23.0+4.0+15.0*wh(mid+0.2),mT=-LH+(floor(wh(mid+0.6)*2.0*LH/lw)+0.5)*lw+(wh(mid+0.9)-0.5);w=tlvHole(w,vec2(t-mT,s-mS));}
+  return w;}
+`;
 function streetAOMat(m,wall,kind){
   if(!STREET_AO&&!WEAR)return m;
   kind=kind||(wall?'wall':'walk');
   m.onBeforeCompile=sh=>{wetUniforms(sh);
     const bl=kind==='wall';
-    sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+(bl?'attribute vec3 bldC;varying vec3 vBld;\n':'')+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;'+(bl?'vBld=bldC;':''));
-    let f=(bl?'varying vec3 vBld;\n':'')+AO_GLSL+WEAR_GLSL+WET_GLSL+sh.fragmentShader;
-    f=wetFrag(f,'vAoP','vAoN',kind==='road'?0:0.05,kind==='wall');
+    const tl=kind==='tlv';
+    sh.vertexShader='varying vec3 vAoP;varying vec3 vAoN;\n'+(bl?'attribute vec3 bldC;varying vec3 vBld;\n':'')+(tl?'attribute vec2 lane;varying vec2 vLane;\n':'')+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvAoP=(modelMatrix*vec4(transformed,1.0)).xyz;vAoN=mat3(modelMatrix)*objectNormal;'+(bl?'vBld=bldC;':'')+(tl?'vLane=lane;':''));
+    let f=(bl?'varying vec3 vBld;\n':'')+(tl?'varying vec2 vLane;\n':'')+AO_GLSL+WEAR_GLSL+(tl?TLV_ROAD_GLSL:'')+WET_GLSL+sh.fragmentShader;
+    f=wetFrag(f,'vAoP','vAoN',kind==='road'||tl?0:0.05,kind==='wall');
     if(STREET_AO)f=f.replace('#include <aomap_fragment>',
       `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao;reflectedLight.indirectSpecular*=sao;}`);
-    if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN,vBld)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':'walkWear(diffuseColor.rgb,vAoP)'};`);
+    if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\ndiffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN,vBld)':kind==='road'?'roadWear(diffuseColor.rgb,vAoP)':tl?'tlvRoadWear(diffuseColor.rgb,vAoP,vUv*6.0,vLane)':'walkWear(diffuseColor.rgb,vAoP)'};`);
     sh.fragmentShader=f;
   };
   m.customProgramCacheKey=()=>'streetAO'+kind;m.needsUpdate=true;
