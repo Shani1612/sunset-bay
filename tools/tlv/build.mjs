@@ -139,7 +139,7 @@ for(const w of carWays){const t=w.tags,ids=w.nodes.filter(id=>N.get(id)&&N.get(i
     const wd=num(t.width),e={a,b,type:t.highway,name:t['name:he']||t.name||undefined,lanes:isFinite(num(t.lanes))?num(t.lanes):undefined,
       lf,lb,oneway:ow||undefined,turn:t['turn:lanes']||undefined,maxspeed:t.maxspeed||undefined,bridge:t.bridge&&t.bridge!=='no'?t.bridge:undefined,
       tunnel:t.tunnel&&t.tunnel!=='no'?t.tunnel:undefined,layer:isFinite(num(t.layer))?num(t.layer):undefined,sidewalk:t.sidewalk||undefined,
-      width:isFinite(wd)?wd:undefined,lw:laneW(t.highway),ids:seg,p:P};
+      width:isFinite(wd)?wd:undefined,lw:laneW(t.highway),ids:seg,wid:w.id,p:P};
     e.w=isFinite(wd)?wd:(lf+lb)*e.lw;e.t=t;
     const k=edges.length;edges.push(e);nodes[a].e.push(k);nodes[b].e.push(k);s=i;}}
 
@@ -300,11 +300,24 @@ for(const t of tiles.values()){
   for(let a=0;a<2;a++)for(let c=0;c<2;c++){const i=t.i*2+a,j=t.j*2+c,x0=i*125,z0=j*125,inn=([x,z])=>x>=x0&&x<x0+125&&z>=z0&&z<z0+125;
     writeTile('t125_'+i+'_'+j,i,j,125,t.b.filter(b=>inn(b.c)),t.trees.filter(p=>inn([p[0]/10,p[1]/10])),t.poi.filter(p=>inn([p.x/10,p.z/10])));}}
 
+// ---- turn restrictions (raw-signs-{area}.json from fetch-signs.mjs, if there): from an edge, at its via node, to
+// another. The from edge is the one whose traffic can reach the via node, the to edge one it can leave by. One via a way
+// (not a node), or for which a way isn't in the car graph, is left out.
+const restr=[];{const RS=path.join(DIR,'raw-signs-'+area+'.json');if(fs.existsSync(RS)){
+  const byW=new Map();edges.forEach((e,k)=>{(byW.get(e.wid)||byW.set(e.wid,[]).get(e.wid)).push(k);});
+  for(const r of JSON.parse(fs.readFileSync(RS,'utf8')).elements){if(r.type!=='relation'||!r.tags)continue;
+    const k=r.tags.restriction||r.tags['restriction:motorcar'];if(!k||(r.tags.except&&/motorcar/.test(r.tags.except)))continue;
+    const m=role=>r.members.filter(x=>x.role===role),v=m('via'),f=m('from'),t=m('to');
+    if(v.length!==1||v[0].type!=='node'||f.length!==1||t.length!==1||!nodeIdx.has(v[0].ref))continue;const vi=nodeIdx.get(v[0].ref);
+    const cand=w=>(byW.get(w)||[]).filter(q=>edges[q].a===vi||edges[q].b===vi);
+    const inn=q=>edges[q].b===vi?edges[q].lf>0:edges[q].lb>0,out=q=>edges[q].a===vi?edges[q].lf>0:edges[q].lb>0;
+    const F=cand(f[0].ref).filter(inn),T=cand(t[0].ref).filter(out);if(!F.length||!T.length)continue;
+    const fe=F[0],te=T.find(q=>q!==fe||F.length===1)??T[0];restr.push({f:fe,t:te,v:vi,k});}}}
 // ---- roads.json and index.json
 const roads={attribution:ATTR,
   nodes:nodes.map(n=>{const o={x:dm(n.x),z:dm(n.z),e:n.e};if(n.sig)o.sig=1;return o;}),
-  edges:edges.map(e=>{const o={...e,p:dp(e.p,0.3).map(([x,z])=>[dm(x),dm(z)])};delete o.ids;for(const k in o)if(o[k]===undefined)delete o[k];o.w=Math.round(o.w*10)/10;return o;}),
-  signals:sigs,crossings:cross,signs,walk,rails};
+  edges:edges.map(e=>{const o={...e,p:dp(e.p,0.3).map(([x,z])=>[dm(x),dm(z)])};delete o.ids;delete o.wid;for(const k in o)if(o[k]===undefined)delete o[k];o.w=Math.round(o.w*10)/10;return o;}),
+  signals:sigs,crossings:cross,signs,walk,rails,restr};
 const rj=JSON.stringify(roads);fs.writeFileSync(path.join(OUT,'roads.json.txt'),rj);sizes.roads=rj.length;
 const index={attribution:ATTR,origin:ORIGIN,area,bboxDeg:bb,bbox:{x0:Math.round(BOX.x0),x1:Math.round(BOX.x1),z0:Math.round(BOX.z0),z1:Math.round(BOX.z1)},
   units:'tiles/roads/areas: integer decimetres; x east, z south',tileSize:TS,tiles:tileList,shoreX:SHORE_X,
@@ -317,6 +330,7 @@ const found=streetCheck(raw,bb);
 for(const s of STREETS)console.log((found[s]?'✓ ':'✗ ')+s);
 console.log('TLV_SHORE_X =',SHORE_X);
 console.log(`בניינים ${stat.buildings} (height ${stat.height}, levels ${stat.levels}, ברירת מחדל ${stat.dflt}; חלקים ${stat.parts}, גגות ${stat.roofs}, דולגו ${stat.skipped})`);
+console.log(`הגבלות פנייה ${restr.length}`);
 console.log(`צמתים ${nodes.length}, קשתות ${edges.length}, רמזורים ${sigs.length}, מעברי חציה ${cross.length}, הליכה ${walk.length}`);
 const kb=v=>(v/1024).toFixed(0)+' KB';
 console.log('index',kb(sizes.index),'roads',kb(sizes.roads));

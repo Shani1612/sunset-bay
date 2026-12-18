@@ -2605,3 +2605,18 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   needs two such half-seconds in a row). A phone still crawling at the last level draws at 0.75 pixel ratio. A Tel Aviv
   street cell is drawn to 1100 m at level 0, down to 500 m at level 4 (70% of that on a phone).
 - **The welcome message** fades on the frame's real time in both cities.
+
+### Road signs, as in reality
+- `tools/tlv/fetch-signs.mjs` fetches OSM's turn restrictions (relations `type=restriction`) and sign nodes into
+  `raw-signs-core.json`. `build.mjs` maps each restriction to its from edge, via node and to edge (`roads.restr`: 156,
+  as no left turn 63, no U-turn 59, straight on only 20, no right turn 12, others 2). One via a way is left out.
+- `tlvProps` puts up Israel's regulatory signs (a canvas atlas, `tlvSignTex`; one instanced mesh of plates, the back
+  grey metal, and one of poles, `tlvSignMeshes`):
+  - **no entry** where a one-way street's traffic leaves it into a node another street's traffic comes to, facing that
+    way, on both curbs of a street 5.5 m wide or more (1,559);
+  - **one-way** arrows at the junction where a one-way street starts, back to back for the street crossing it (2,290 poles);
+  - the **turn restrictions** on the right before their junction (behind the crossing's stop line), facing the traffic
+    coming up; from a piece inside a junction box, on the street that feeds it (124 poles);
+  - OSM's **stop** and **give way** signs (14).
+- The cars keep to the restrictions (`tlvNext`): no 'no_' turn, only the 'only_' one.
+

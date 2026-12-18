@@ -3030,6 +3030,49 @@ function tlvRoadMeshes(grassM){
 // bins, hydrants, benches on the wide sidewalks, shrubs in the front gardens, the medians' rows of trees (palms on
 // a narrow one) with lamps and benches; and a traffic light on the right of each lane group coming to a signalled
 // junction (its two axes taking turns, as the old city's: phase 'x' and 'z' of light())
+// ---- Tel Aviv's road signs, drawn as Israel's regulatory signs (an atlas of 4 x 4 cells, 256 px each):
+// 0 no entry, 1/2 one-way (arrow to the plate's right / left), 3 no left turn, 4 no right turn, 5 no U-turn,
+// 6 no straight on, 7 straight on only, 8 left only, 9 right only, 10 stop, 11 give way
+const TLV_SIGN_CELL={no_left_turn:3,no_right_turn:4,no_u_turn:5,no_straight_on:6,only_straight_on:7,only_left_turn:8,only_right_turn:9};
+function tlvSignTex(){const S=256,cv=document.createElement('canvas');cv.width=cv.height=S*4;const g=cv.getContext('2d');
+  const RED='#c8102e',BLUE='#0b4ea2',cell=(k,f)=>{g.save();g.translate((k%4)*S,Math.floor(k/4)*S);f();g.restore();};
+  const disc=(r,c)=>{g.beginPath();g.arc(128,128,r,0,Math.PI*2);g.fillStyle=c;g.fill();};
+  // (an arrow along points, its head at the last; w the shaft's width)
+  const arrow=(P,w,col)=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=w;g.lineJoin='round';g.beginPath();g.moveTo(P[0][0],P[0][1]);
+    for(let i=1;i<P.length-1;i++)g.lineTo(P[i][0],P[i][1]);const a=P[P.length-2],b=P[P.length-1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),ux=(b[0]-a[0])/l,uy=(b[1]-a[1])/l,hd=w*1.5;
+    g.lineTo(b[0]-ux*hd,b[1]-uy*hd);g.stroke();g.beginPath();g.moveTo(b[0],b[1]);g.lineTo(b[0]-ux*hd*1.6-uy*hd,b[1]-uy*hd*1.6+ux*hd);g.lineTo(b[0]-ux*hd*1.6+uy*hd,b[1]-uy*hd*1.6-ux*hd);g.closePath();g.fill();};
+  const ban=()=>{disc(116,'#fff');disc(112,RED);disc(90,'#fff');};
+  const slash=()=>{g.strokeStyle=RED;g.lineWidth=20;g.lineCap='butt';g.beginPath();g.moveTo(128-64,128-64);g.lineTo(128+64,128+64);g.stroke();};
+  const mirror=f=>{g.save();g.translate(256,0);g.scale(-1,1);f();g.restore();};
+  const turnL=col=>arrow([[150,200],[150,118],[136,100],[78,100]],24,col),uturn=col=>{g.strokeStyle=g.fillStyle=col;g.lineWidth=22;g.beginPath();g.moveTo(152,200);g.lineTo(152,120);g.arc(118,120,34,0,Math.PI,true);g.stroke();arrow([[84,118],[84,175]],22,col);};
+  cell(0,()=>{disc(116,'#fff');disc(112,RED);g.fillStyle='#fff';g.fillRect(52,110,152,36);});
+  for(const [k,flip] of [[1,false],[2,true]])cell(k,()=>{g.fillStyle='#fff';g.fillRect(8,76,240,104);g.fillStyle=BLUE;g.fillRect(14,82,228,92);
+    const f=()=>arrow([[40,128],[220,128]],26,'#fff');flip?mirror(f):f();});
+  cell(3,()=>{ban();turnL('#111');slash();});
+  cell(4,()=>{ban();mirror(()=>turnL('#111'));slash();});
+  cell(5,()=>{ban();uturn('#111');slash();});
+  cell(6,()=>{ban();arrow([[128,205],[128,55]],26,'#111');slash();});
+  cell(7,()=>{disc(116,'#fff');disc(110,BLUE);arrow([[128,215],[128,45]],30,'#fff');});
+  cell(8,()=>{disc(116,'#fff');disc(110,BLUE);arrow([[160,215],[160,118],[142,96],[50,96]],30,'#fff');});
+  cell(9,()=>{disc(116,'#fff');disc(110,BLUE);mirror(()=>arrow([[160,215],[160,118],[142,96],[50,96]],30,'#fff'));});
+  cell(10,()=>{const oct=(r,c)=>{g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(128+r*Math.cos(a),128+r*Math.sin(a));}g.closePath();g.fillStyle=c;g.fill();};
+    oct(120,'#fff');oct(112,RED);g.fillStyle='#fff';g.font='900 70px Heebo, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('עצור',128,134);});
+  cell(11,()=>{const tri=(m,c)=>{g.beginPath();g.moveTo(128,232-m*2);g.lineTo(14+m*1.73,36+m);g.lineTo(242-m*1.73,36+m);g.closePath();g.fillStyle=c;g.fill();};tri(0,'#fff');tri(8,RED);tri(30,'#fff');});
+  const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;}
+// the plates (one instanced mesh: each plate's cell an instance attribute; the back of a plate grey metal) and the poles
+function tlvSignMeshes(SG,SP){if(!SG.length)return;
+  const G=new THREE.PlaneGeometry(1,1),cell=new Float32Array(SG.length);G.setAttribute('cell',new THREE.InstancedBufferAttribute(cell,1));
+  const M=new THREE.MeshLambertMaterial({map:tlvSignTex(),alphaTest:0.5,side:THREE.DoubleSide});
+  M.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <uv_pars_vertex>','#include <uv_pars_vertex>\nattribute float cell;')
+      .replace('#include <uv_vertex>','#include <uv_vertex>\nvUv=(vUv+vec2(mod(cell,4.0),3.0-floor(cell/4.0)))*0.25;');
+    s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb=vec3(0.55,0.56,0.58);');};
+  const P=new THREE.InstancedMesh(G,M,SG.length);
+  SG.forEach(([x,y,z,a,c,sz],k)=>{_q.setFromAxisAngle(_up,a);_m4.compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(sz,sz,1));P.setMatrixAt(k,_m4);cell[k]=c;});
+  P.frustumCulled=false;P.receiveShadow=true;scene.add(P);
+  const PG=new THREE.CylinderGeometry(0.035,0.035,1,6,1,true);PG.translate(0,0.5,0);
+  const Q=new THREE.InstancedMesh(PG,new THREE.MeshStandardMaterial({color:0x8a8d90,roughness:0.5,metalness:0.6}),SP.length);
+  SP.forEach(([x,y,z,h],k)=>{_m4.compose(new THREE.Vector3(x,y,z),_q.identity(),new THREE.Vector3(1,h,1));Q.setMatrixAt(k,_m4);});
+  Q.frustumCulled=false;Q.castShadow=!MOBILE;Q.receiveShadow=true;scene.add(Q);TLVS.signMesh=[P,Q];}
 function tlvProps(){
   const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   const lamps=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
@@ -3071,6 +3114,45 @@ function tlvProps(){
       if(atA)e.sigA={n:N0,ax};else e.sigB={n:N0,ax};
       if(!(atA?e.lb:e.lf))continue;const hM=atA?e.hl:e.hr,x=p[0]-r[0]*(hM+0.6),z=p[1]-r[1]*(hM+0.6);
       sig.push([x,nd.h+0.15,z,Math.atan2(u[0],u[1])]);SIGNALS.push({n:N0,ax});addPost(x,z,0.15);}});
+  // ---- the road signs, as in reality: 'no entry' where a one-way street's traffic leaves it (both curbs on a wide
+  // one, facing the junction it would be entered from); 'one-way' arrows at the junction where it starts, back to
+  // back for the street crossing it; OSM's turn restrictions (TLVD.roads.restr) on the right before their junction,
+  // facing the traffic coming up to it; and OSM's stop and give-way signs. The cars keep to the restrictions (tlvNext)
+  const SG=[],SPo=[],NS={noEntry:0,oneWay:0,restr:0,stop:0,miss:0,rx:[]};
+  const freeAt=(x,z)=>{if(tlvRoadAt(x,z,0.3))return false;for(let i=Math.floor((x-1)/4);i<=Math.floor((x+1)/4);i++)for(let j=Math.floor((z-1)/4);j<=Math.floor((z+1)/4);j++)
+      for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<0.7)return false;return true;};
+  // (a pole on side sg of e (+1: right of a -> b), from S stepping dir up to 6 m, by the curb, or on a median 1 m wide or
+  // more; plates [cell, size, facing normal [nx,nz] or 'r' for both sides' back to back pair])
+  const pole=(e,sg,S,dir,plates)=>{const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,md=sg>0?e.mr:e.ml;let o;if(sw>=1)o=h+0.45;else if(md>=1)o=h+Math.min(0.5,md/2);else return false;
+    for(let k=0;k<=12;k++){const S2=S+dir*k*0.5;if(S2<e.s0+0.2||S2>e.s1-0.2)break;const t=tlvAt(e,S2),x=t[0]-t[3]*sg*o,z=t[1]+t[2]*sg*o;if(!freeAt(x,z))continue;
+      const y=e.y(S2)+0.15;SPo.push([x,y,z,2.3+0.4]);
+      plates.forEach(([c,sz,n,lv],i)=>{const yy=y+2.3-(lv??i)*0.72;const nn=typeof n==='function'?n(t):n;SG.push([x+nn[0]*0.05,yy,z+nn[1]*0.05,Math.atan2(nn[0],nn[1]),c,sz]);});
+      addPost(x,z,0.08);put(x,z);return true;}NS.miss++;return false;};
+  const into=(o,ni)=>o.a===o.b?0:o.b===ni?o.lf:o.a===ni?o.lb:0;
+  const okS=e=>e&&e.T&&e.s0!==undefined&&!e.inJ&&!e.br&&e.a!==e.b&&e.s1-e.s0>4;
+  for(const e of E){if(!okS(e)||(e.lf>0)===(e.lb>0))continue;const d=e.lf>0?1:-1,nx=d>0?e.b:e.a,ne=d>0?e.a:e.b;
+    // (where it ends: a car coming to that node another way may not turn into it)
+    if(ND[nx]&&ND[nx].e.some(o=>o!==e&&into(o,nx)>0)){const S=d>0?e.s1-0.6:e.s0+0.6,n=t=>[t[2]*d,t[3]*d];
+      for(const sg of (e.hl+e.hr>=5.5?[-d,d]:[-d]))if(pole(e,sg,S,-d,[[0,0.62,n]]))NS.noEntry++;}
+    // (where it starts at a junction: the arrow, the way it runs, for the street crossing it)
+    if(ND[ne]&&ND[ne].e.length>=3){const S=d>0?e.s0+0.6:e.s1-0.6,rp=t=>[-t[3],t[2]],rm=t=>[t[3],-t[2]];
+      for(const sg of [1,-1])if(pole(e,sg,S,d,[[d>0?1:2,0.82,rp,0],[d>0?2:1,0.82,rm,0]]))NS.oneWay++;}}
+  // the turn restrictions, by the from edge's end at the via node
+  {const byF=new Map();for(const r of TLVD.roads.restr||[]){const e=E[r.f],t=E[r.t];if(!e||!t)continue;(e.rs||(e.rs=[])).push({v:r.v,t,only:r.k.startsWith('only_')});
+      const k=r.f+'|'+r.v;(byF.get(k)||byF.set(k,{e,v:r.v,ks:new Set()}).get(k)).ks.add(r.k);}
+    // (from a piece inside a junction box: the street that comes into the box on that piece's line, at its mouth)
+    const feed=(e,v)=>{const ni=e.b===v?e.a:e.b,P=e.P,u=e.b===v?[P[P.length-1][0]-P[0][0],P[P.length-1][1]-P[0][1]]:[P[0][0]-P[P.length-1][0],P[0][1]-P[P.length-1][1]];let best=null,bd=0.5;
+      for(const o of ND[ni].e){if(o===e||!okS(o)||into(o,ni)<=0)continue;const Q=o.P,w=o.b===ni?[Q[Q.length-1][0]-Q[0][0],Q[Q.length-1][1]-Q[0][1]]:[Q[0][0]-Q[Q.length-1][0],Q[0][1]-Q[Q.length-1][1]];
+        const c=(u[0]*w[0]+u[1]*w[1])/(Math.hypot(...u)*Math.hypot(...w)||1);if(c>bd){bd=c;best=o;}}return best?{e:best,v:ni}:null;};
+    for(let {e,v,ks} of byF.values()){if(e&&e.inJ&&(e.b===v||e.a===v)){const f=feed(e,v);if(f){e=f.e;v=f.v;}}
+      if(!okS(e)||(e.b!==v&&e.a!==v)){NS.miss++;continue;}const d=e.b===v?1:-1,X=(e.xs||[]).find(x=>x.end===(d>0?1:0));
+      const S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5),cs=[...ks].map(k=>TLV_SIGN_CELL[k]).filter(c=>c!==undefined).slice(0,2);
+      if(cs.length&&pole(e,d,S,-d,cs.map(c=>[c,0.62,t=>[-t[2]*d,-t[3]*d]]))){NS.restr++;if(NS.rx.length<6){const q=SPo[SPo.length-1];NS.rx.push([Math.round(q[0]),Math.round(q[2]),...cs]);}}}}
+  // OSM's stop and give-way signs
+  for(const c of TLVD.roads.signs||[]){const e=E[c.e];if(!okS(e))continue;const end=c.s>e.L/2?1:0,d=end?1:-1;if(!(d>0?e.lf:e.lb))continue;
+    const X=(e.xs||[]).find(x=>x.end===end),S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5);
+    if(pole(e,d,S,-d,[[c.t==='stop'?10:11,0.7,t=>[-t[2]*d,-t[3]*d]]]))NS.stop++;}
+  tlvSignMeshes(SG,SPo);TLVS.signs=NS;
   thingSet('Lamp',lamps);
   {const Hh=[],Pp=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);Hh.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
       Pp.push([x+sx*3.4,y-0.1,z+cz*3.4,9.5]);NIGHT.refl.push([x+sx*2.05,y,z+cz*2.05,7.3,1,0.72,0.42]);}
@@ -3101,7 +3183,9 @@ function tlvPos(e,dir,k,s){const S=dir>0?e.s0+s:e.s1-s,q=tlvAt(e,S),o=dir*(e.LW/
 function tlvNext(e,dir,k){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
   const C=nd.e.filter(o=>o!==e&&o.s0!==undefined&&o.a!==o.b&&o.type!=='service'&&tlvLanesN(o,o.a===ni?1:-1)>0);
   if(!C.length)return tlvLanesN(e,-dir)>0&&e.s1-e.s0>4?{e,dir:-dir,k:0}:null;
-  const o=pick(C),d2=o.a===ni?1:-1;return {e:o,dir:d2,k:Math.min(k,tlvLanesN(o,d2)-1)};}
+  // (OSM's turn restrictions at this node: none onto a 'no_' edge, only onto an 'only_' one; kept if it leaves none)
+  let C2=C;if(e.rs){for(const r of e.rs)if(r.v===ni)C2=r.only?C2.filter(o=>o===r.t):C2.filter(o=>o!==r.t);if(!C2.length)C2=C;}
+  const o=pick(C2),d2=o.a===ni?1:-1;return {e:o,dir:d2,k:Math.min(k,tlvLanesN(o,d2)-1)};}
 function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=null;T.next=tlvNext(e,dir,k);
   T.main=/^(primary|secondary|tertiary)/.test(e.type);}
 function tlvTurnPath(c){const T=c.td,N=T.next,p0=tlvPos(T.e,T.dir,T.k,T.len),p1=tlvPos(N.e,N.dir,N.k,0);

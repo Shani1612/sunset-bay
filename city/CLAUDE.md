@@ -20,6 +20,7 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 |---|---|
 | `common.mjs` | The areas (`core`: Dizengoff and the centre, about 2.5×3 km; `full`: bigger), the Overpass query, and the 10 streets that must be inside |
 | `origin.json` | Point zero: Dizengoff Square (lat0/lon0, metres per degree). Axes as the game's: x east, z south, y up |
+| `fetch-signs.mjs [--area core]` | Turn restrictions and sign nodes into `raw-signs-core.json` (read by `build.mjs` if present). Overpass wants a `User-Agent` header |
 | `fetch.mjs [--area core]` | One Overpass query into `raw-core.json`. If Overpass can't be reached, it saves `query-core.txt` for overpass-turbo.eu, and the export is saved by hand as `raw-core.json` |
 | `build.mjs [--area core]` | Turns `raw-core.json` into `city/assets/tlv/*.json.txt`. It prints `TLV_SHORE_X` and counts |
 
@@ -53,6 +54,7 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 | `tlvCrossings` | One list of crossings (`TLVR.xs`, `e.xs`): snapped to the junction mouth, the two carriageways lined up, no overlaps |
 | `tlvRoads` | The big part: asphalt, junctions, sidewalks, curbs, medians and islands, paint. Details below |
 | `tlvGround` / `tlvRoadMeshes` | Ground, lawns and the meshes from the buckets (`road`, `walk`, `curb`, `park`, `white`, `zebra`...), by 500 m cells (`TLVR.cells`) |
+| `tlvSignTex` / `tlvSignMeshes` | Road signs (no entry, one-way, turn restrictions, stop), placed in `tlvProps` |
 | `tlvProps` | Lamps, trees, median rows, bins, hydrants, benches, traffic lights (`light()`, `tlvLight(e,end)`) |
 | `TLVT`, `tlvLife` (every 0.5 s) | `tlvTraffic`/`tlvDrive` (cars in lanes, lights, give way), `tlvParkedCars`, `tlvPeds`/`tlvPedRun`/`tlvPedEnd` (people on the sidewalks and crossings) |
 | `tlvGroundY`, `tlvCollide`, `tlvCarHit` | Height (bridges, sidewalks, sand), collision with buildings |
