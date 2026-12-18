@@ -140,8 +140,93 @@ for(const w of carWays){const t=w.tags,ids=w.nodes.filter(id=>N.get(id)&&N.get(i
       lf,lb,oneway:ow||undefined,turn:t['turn:lanes']||undefined,maxspeed:t.maxspeed||undefined,bridge:t.bridge&&t.bridge!=='no'?t.bridge:undefined,
       tunnel:t.tunnel&&t.tunnel!=='no'?t.tunnel:undefined,layer:isFinite(num(t.layer))?num(t.layer):undefined,sidewalk:t.sidewalk||undefined,
       width:isFinite(wd)?wd:undefined,lw:laneW(t.highway),ids:seg,p:P};
-    e.w=isFinite(wd)?wd:(lf+lb)*e.lw;
+    e.w=isFinite(wd)?wd:(lf+lb)*e.lw;e.t=t;
     const k=edges.length;edges.push(e);nodes[a].e.push(k);nodes[b].e.push(k);s=i;}}
+
+// ---- each street's cross-section, as in reality: lanes, a bike lane, parking, the sidewalk, a front garden, a median.
+// Taken from the tags, else the street's kind; then fitted to the gap between the building fronts (rays square to the
+// centreline every 8 m on both sides). Left and right as the way is drawn (a -> b).
+function parkSide(t,sd){
+  for(const k of ['parking:'+sd,'parking:both','parking:lane:'+sd,'parking:lane:both','parking:lane']){const v=t[k];if(v===undefined)continue;
+    if(/^(no|none|separate|no_parking|no_stopping|fire_lane)$/.test(v))return 0;
+    const o=t[k+':orientation']||v;return /diagonal/.test(o)?4.5:/perpendicular/.test(o)?5:/^(on_kerb|shoulder)$/.test(v)?0:2.2;}
+  return null;}
+function bikeSide(t,sd,ow){
+  for(const k of ['cycleway:'+sd,'cycleway:both','cycleway']){let v=t[k];if(v===undefined)continue;
+    if(k==='cycleway'&&ow&&sd==='left'&&!/^opposite/.test(v))return [0,0];
+    if(k==='cycleway'&&/^opposite/.test(v)&&sd==='right')return [0,0];
+    return /lane|share_busway/.test(v)?[1.5,0]:/track/.test(v)?[0,2]:[0,0];}
+  return [0,0];}
+const SW_DEF={primary:4.5,secondary:4,tertiary:3.5,residential:3,unclassified:3,living_street:2.5,service:1.6};
+function walkSide(t,type,sd){
+  const base=type.replace('_link','');if(/^(motorway|trunk)/.test(base))return 0;
+  const sw=t.sidewalk;if(sw==='no'||sw==='none'||(sw==='left'&&sd==='right')||(sw==='right'&&sd==='left'))return 0.8;
+  if(sw==='separate')return 1.2;
+  for(const k of ['sidewalk:'+sd+':width','sidewalk:both:width','sidewalk:width']){const v=num(t[k]);if(isFinite(v)&&v>0.5)return v;}
+  return (SW_DEF[base]||3)*(type.endsWith('_link')?0.7:1);}
+const PARK_DEF=/^(residential|unclassified|tertiary|secondary|living_street)$/;
+// building fronts and the main roads, in 16 m cells, for the rays
+const GC=16,RG=new Map();
+const gAdd=(a,b,tag)=>{for(let i=Math.floor(Math.min(a[0],b[0])/GC);i<=Math.floor(Math.max(a[0],b[0])/GC);i++)for(let j=Math.floor(Math.min(a[1],b[1])/GC);j<=Math.floor(Math.max(a[1],b[1])/GC);j++){
+  const q=i+','+j;(RG.get(q)||RG.set(q,[]).get(q)).push([a[0],a[1],b[0],b[1],tag]);}};
+for(const b of B){if(b.roofOnly||b.base>2.5||b.part)continue;for(let i=0;i<b.o.length;i++)gAdd(b.o[i],b.o[(i+1)%b.o.length],-1);}
+edges.forEach((e,k)=>{if(e.type==='service'||e.tunnel||e.bridge)return;for(let i=1;i<e.p.length;i++)gAdd(e.p[i-1],e.p[i],k);});
+// along the ray from (ox,oz) in direction (dx,dz) up to 45 m: the nearest building front, and the parallel roads crossed before it
+function ray(ox,oz,dx,dz,ux,uz,self){const cells=new Set();for(let s=0;s<=45;s+=4)cells.add(Math.floor((ox+dx*s)/GC)+','+Math.floor((oz+dz*s)/GC));
+  let bd=Infinity,rd=Infinity,rk=-1;
+  for(const q of cells)for(const g of RG.get(q)||[]){if(g[4]===self)continue;const ex=g[2]-g[0],ez=g[3]-g[1],det=ex*dz-dx*ez;if(Math.abs(det)<1e-9)continue;
+    const ax=g[0]-ox,az=g[1]-oz,s=(ex*az-ax*ez)/det,u=(dx*az-dz*ax)/det;if(s<1||s>45||u<0||u>1)continue;
+    if(g[4]<0){if(s<bd)bd=s;}
+    else{const el=Math.hypot(ex,ez)||1;if(Math.abs((ex*ux+ez*uz)/el)>0.9&&s<rd){rd=s;rk=g[4];}}}
+  return {bd,rd:rd<bd?rd:Infinity,rk:rd<bd?rk:-1};}
+const pct=(A,p)=>{const S=A.slice().sort((a,b)=>a-b);return S[Math.min(S.length-1,Math.floor(S.length*p))];};
+const prof={fit:0,med:0,shrunk:0,noPark:0};
+edges.forEach((e,ek)=>{const t=e.t,ty=e.type,base=ty.replace('_link','');
+  const n=Math.max(1,e.lf+e.lb);
+  const P={l:parkSide(t,'left'),r:parkSide(t,'right')};
+  for(const sd of ['l','r'])if(P[sd]===null)P[sd]=PARK_DEF.test(base)&&!ty.endsWith('_link')&&!(base==='living_street'&&sd==='l')?2.2:0;
+  const BL=bikeSide(t,'left',e.oneway),BR=bikeSide(t,'right',e.oneway);
+  const S={l:walkSide(t,ty,'left'),r:walkSide(t,ty,'right')},C={l:BL[0],r:BR[0]};let ct=(BL[1]?1:0)|(BR[1]?2:0);
+  let lw=e.lw;if(e.width)lw=Math.max(2.6,(e.width-P.l-P.r-C.l-C.r)/n);
+  // the rays
+  const G={l:[],r:[]},M={l:[],r:[]},MK={l:new Map(),r:new Map()};let L=0;const segL=[];
+  for(let i=1;i<e.p.length;i++){const l=Math.hypot(e.p[i][0]-e.p[i-1][0],e.p[i][1]-e.p[i-1][1]);segL.push(l);L+=l;}
+  if(!e.tunnel&&!e.bridge){const ss=[];if(L<16)ss.push(L/2);else for(let s=6;s<=L-6;s+=8)ss.push(s);
+    for(const s of ss){let acc=0,i=0;while(i<segL.length-1&&acc+segL[i]<s)acc+=segL[i++];const a=e.p[i],b=e.p[i+1],f=segL[i]?(s-acc)/segL[i]:0;
+      const ux=(b[0]-a[0])/(segL[i]||1),uz=(b[1]-a[1])/(segL[i]||1),ox=a[0]+(b[0]-a[0])*f,oz=a[1]+(b[1]-a[1])*f;
+      for(const [sd,sg] of [['r',1],['l',-1]]){const h=ray(ox,oz,-uz*sg,ux*sg,ux,uz,ek);G[sd].push(h.bd);
+        if(h.rk>=0){M[sd].push(h.rd);MK[sd].set(h.rk,(MK[sd].get(h.rk)||0)+1);}}}}
+  e.prof={lw,P,C,S,ct,gap:{},med:{}};
+  for(const sd of ['l','r']){const A=G[sd],hits=A.filter(isFinite);
+    e.prof.gap[sd]=A.length&&hits.length>=A.length*0.4?pct(hits,0.3):Infinity;
+    if(e.oneway&&A.length&&M[sd].length>=A.length*0.5){let bk=-1,bn=0;for(const [k,c] of MK[sd])if(c>bn){bn=c;bk=k;}
+      // (a dual carriageway: the other one-way, the other way, and close)
+      const o=edges[bk],dv=q=>{const a=q.p[0],b=q.p[q.p.length-1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,sg=q.oneway==='-1'?-1:1;return [(b[0]-a[0])/l*sg,(b[1]-a[1])/l*sg];};
+      const d1=dv(e),d2=dv(o),d=pct(M[sd],0.5);
+      if(o.oneway&&d1[0]*d2[0]+d1[1]*d2[1]<-0.7&&d<40)e.prof.med[sd]={d,k:bk};}}});
+// fit: drop a side's parking, then narrow the lanes (to 2.9 m), so that each side's sidewalk (1.5 m at least) fits
+// before the buildings; what is left over: a front garden (residential streets) or a wider sidewalk (main streets)
+const half=(p,sd)=>(e=>(e.lf+e.lb||1)*p.lw/2+p.C[sd]+p.P[sd]);
+for(const e of edges){const p=e.prof,base=e.type.replace('_link','');p.G={l:0,r:0};p.ML={l:0,r:0};
+  for(const sd of ['l','r']){if(p.med[sd]){p.S[sd]=0;continue;}if(!isFinite(p.gap[sd])||!p.S[sd])continue;
+    const need=Math.min(p.S[sd],1.5);let av=p.gap[sd]-half(p,sd)(e);
+    if(av<need&&p.P[sd]){p.P[sd]=0;prof.noPark++;av=p.gap[sd]-half(p,sd)(e);}
+    if(av<need&&p.lw>2.9){const lw0=p.lw;p.lw=Math.max(2.9,p.lw-(need-av)*2/(e.lf+e.lb||1));prof.shrunk++;av=p.gap[sd]-half(p,sd)(e);if(p.lw>lw0)p.lw=lw0;}
+    p.S[sd]=Math.max(Math.min(p.S[sd],av),Math.min(p.S[sd],1.2));let rest=av-p.S[sd];
+    if(rest>0){const main=/^(primary|secondary|tertiary)$/.test(base);
+      if(main||rest<1.5){const add=Math.min(rest,Math.max(0,(main?8:4.5)-p.S[sd]));p.S[sd]+=add;rest-=add;}
+      if(rest>=1.5&&rest<=12&&!main)p.G[sd]=rest;}
+    prof.fit++;}}
+// medians: each carriageway fills its half of the gap between the two
+for(const e of edges){const p=e.prof;for(const sd of ['l','r']){const m=p.med[sd];if(!m)continue;const o=edges[m.k];
+  const myH=half(p,sd)(e),oH=o.prof?(o.lf+o.lb||1)*o.prof.lw/2+Math.max(o.prof.P.l+o.prof.C.l,o.prof.P.r+o.prof.C.r):o.w/2;
+  p.ML[sd]=Math.max(0.4,Math.min(20,(m.d-myH-oH)/2));prof.med++;}}
+for(const e of edges){const p=e.prof,r1=v=>Math.round(v*10)/10,n=e.lf+e.lb||1;
+  e.lw=r1(p.lw);e.w=r1(n*p.lw+p.P.l+p.P.r+p.C.l+p.C.r);
+  const set=(k,v)=>{v=r1(v);if(v)e[k]=v;};
+  set('pl',p.P.l);set('pr',p.P.r);set('cl',p.C.l);set('cr',p.C.r);if(p.ct)e.ct=p.ct;
+  set('sl',p.S.l);set('sr',p.S.r);set('gl',p.G.l);set('gr',p.G.r);set('ml',p.ML.l);set('mr',p.ML.r);
+  delete e.prof;delete e.t;}
 // traffic lights: a signal within 25 m of a junction (degree 3+) belongs to the nearest one (in Israel it is
 // often drawn before the junction)
 const sigs=[];
