@@ -19,8 +19,7 @@ function blocked(err){
 let b=getBBox(area),res=await get(b);if(res.err)blocked(res.err);
 let found=streetCheck(res.raw,b),miss=STREETS.filter(s=>!found[s]);
 if(miss.length){
-  // widen the side nearest to each missing street by 0.002 degrees, once (the nearest side: the box's own centre's
-  // direction, without data on where it is: each side the street can't be seen from)
+  // (widen the box by 0.002 on every side, once: a missing street gives no place to tell its nearest side by)
   console.log('חסרים:',miss.join(', '),'— מרחיב את הגבול ב-0.002 ומנסה שוב');
   b={south:b.south-0.002,west:b.west-0.002,north:b.north+0.002,east:b.east+0.002};
   res=await get(b);if(res.err)blocked(res.err);found=streetCheck(res.raw,b);miss=STREETS.filter(s=>!found[s]);

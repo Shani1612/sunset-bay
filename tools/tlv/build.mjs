@@ -1,0 +1,251 @@
+// node tools/tlv/build.mjs [--area core|full]: raw-{area}.json (fetch.mjs, or overpass-turbo's export) into
+// city/assets/tlv/*.json.txt (plain JSON; the .txt as the other assets). No packages; Node 18.
+// Axes as the game's: x east, z south, y up, metres, from origin.json (Dizengoff Square). Tiles: integer decimetres.
+// GovMap (optional): only from the environment variable GOVMAP_TOKEN, only to check 5 addresses, never geometry.
+import fs from 'node:fs';import path from 'node:path';
+import {DIR,ORIGIN,ATTR,AREAS,STREETS,arg,getBBox,streetCheck} from './common.mjs';
+const area=arg('area','core');if(!AREAS[area]){console.error('area: core or full');process.exit(1);}
+const RAW=path.join(DIR,'raw-'+area+'.json');
+if(!fs.existsSync(RAW)){console.error('אין '+RAW+': הרץ קודם node tools/tlv/fetch.mjs --area '+area);process.exit(1);}
+const OUT=path.join(DIR,'..','..','city','assets','tlv');fs.mkdirSync(OUT,{recursive:true});
+const raw=JSON.parse(fs.readFileSync(RAW,'utf8'));
+const bb=getBBox(area);
+
+// ---- projection
+const C=Math.cos(ORIGIN.lat0*Math.PI/180);
+const px=lon=>(lon-ORIGIN.lon0)*ORIGIN.mLon*C, pz=lat=>-(lat-ORIGIN.lat0)*ORIGIN.mLat;
+const dm=v=>Math.round(v*10);
+const N=new Map(),W=new Map(),R=[];
+for(const e of raw.elements){
+  if(e.type==='node'){const o=N.get(e.id)||{};o.id=e.id;if(e.lat!==undefined){o.x=px(e.lon);o.z=pz(e.lat);}if(e.tags)o.tags=e.tags;N.set(e.id,o);}
+  else if(e.type==='way'){const o=W.get(e.id)||{id:e.id};if(e.nodes)o.nodes=e.nodes;if(e.tags)o.tags=e.tags;W.set(e.id,o);}
+  else if(e.type==='relation'&&e.tags)R.push(e);
+}
+const pts=ids=>{const r=[];for(const id of ids||[]){const n=N.get(id);if(n&&n.x!==undefined)r.push([n.x,n.z]);}return r;};
+const BOX={x0:px(bb.west),x1:px(bb.east),z0:pz(bb.north),z1:pz(bb.south)};
+
+// ---- geometry helpers
+function area2(P){let a=0;for(let i=0,j=P.length-1;i<P.length;j=i++)a+=(P[j][0]*P[i][1]-P[i][0]*P[j][1]);return a/2;}
+function dedupe(P){const r=[];for(const p of P){const q=r[r.length-1];if(!q||Math.hypot(p[0]-q[0],p[1]-q[1])>0.05)r.push(p);}
+  while(r.length>1&&Math.hypot(r[0][0]-r[r.length-1][0],r[0][1]-r[r.length-1][1])<0.05)r.pop();return r;}
+function segD(p,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],l=dx*dx+dz*dz;let t=l?((p[0]-a[0])*dx+(p[1]-a[1])*dz)/l:0;t=Math.max(0,Math.min(1,t));return Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dz);}
+function dp(P,eps){if(P.length<3)return P;const keep=new Uint8Array(P.length);keep[0]=keep[P.length-1]=1;const st=[[0,P.length-1]];
+  while(st.length){const [a,b]=st.pop();let m=-1,md=eps;for(let i=a+1;i<b;i++){const d=segD(P[i],P[a],P[b]);if(d>md){md=d;m=i;}}if(m>0){keep[m]=1;st.push([a,m],[m,b]);}}
+  return P.filter((_,i)=>keep[i]);}
+// a closed ring: simplified (split in two so Douglas-Peucker has two ends), deduped; null when degenerate
+function ring(P){P=dedupe(P);if(P.length<3)return null;const h=Math.floor(P.length/2);
+  const a=dp(P.slice(0,h+1),0.3),b=dp(P.slice(h).concat([P[0]]),0.3);let r=dedupe(a.concat(b.slice(1)));return r.length>=3?r:null;}
+// one fixed winding in the game's x,z plane: outer rings positive area2 (x right, z down: counter-clockwise on the
+// map's screen, as z is flipped), holes negative
+const orient=(P,outer)=>((area2(P)>0)===outer?P:P.slice().reverse());
+function inPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function centroid(P){let x=0,z=0;for(const p of P){x+=p[0];z+=p[1];}return [x/P.length,z/P.length];}
+// a multipolygon's member ways joined into closed rings
+function joinRings(ways){
+  const segs=ways.map(w=>(w.nodes||[]).slice()).filter(s=>s.length>1),out=[];
+  while(segs.length){let cur=segs.shift();let grew=true;
+    while(cur[0]!==cur[cur.length-1]&&grew){grew=false;
+      for(let i=0;i<segs.length;i++){const s=segs[i];const e=cur[cur.length-1];
+        if(s[0]===e){cur=cur.concat(s.slice(1));}else if(s[s.length-1]===e){cur=cur.concat(s.slice().reverse().slice(1));}
+        else if(s[s.length-1]===cur[0]){cur=s.concat(cur.slice(1));}else if(s[0]===cur[0]){cur=s.slice().reverse().concat(cur.slice(1));}else continue;
+        segs.splice(i,1);grew=true;break;}}
+    if(cur[0]===cur[cur.length-1])out.push(cur);}
+  return out;}
+// a relation's rings: outers, each with the inners inside it
+function relPolys(r){
+  const ow=[],iw=[];for(const m of r.members||[])if(m.type==='way'&&W.has(m.ref))(m.role==='inner'?iw:ow).push(W.get(m.ref));
+  const O=joinRings(ow).map(pts),I=joinRings(iw).map(pts);
+  return O.map(o=>({outer:o,holes:I.filter(h=>h.length&&inPoly(h[0][0],h[0][1],o))}));
+}
+function hash(id){let h=2166136261;const s=String(id);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;}
+const num=v=>{if(v===undefined||v===null)return NaN;const m=String(v).replace(/,/g,'.').match(/-?\d+(\.\d+)?/);return m?parseFloat(m[0]):NaN;};
+
+// ---- buildings
+const stat={buildings:0,height:0,levels:0,dflt:0,parts:0,roofs:0,skipped:0};
+function heightOf(t,id,areaM2){
+  let h=num(t.height);if(isFinite(h)&&h>0){stat.height++;return h;}
+  const lv=num(t['building:levels']);
+  if(isFinite(lv)&&lv>0){stat.levels++;const rl=num(t['roof:levels']);return lv*3.2+(isFinite(rl)?rl:0)*2.6+1.0;}
+  stat.dflt++;const k=t.building||t['building:part']||'yes';
+  let d={house:7,apartments:13,residential:13,yes:13,commercial:18,office:18,retail:6,garage:3,garages:3,shed:3,kiosk:3}[k];
+  if(d===undefined)d=13;
+  if(k==='yes'&&areaM2>2500)d=16;                    // (no data at all, and big)
+  return d+(hash(id)*2-1)*1.5;
+}
+function baseOf(t){const m=num(t.min_height);if(isFinite(m))return m;const l=num(t['building:min_level']);return isFinite(l)?l*3.2:0;}
+const B=[];
+function addBld(id,t,outer,holes,part){
+  const o=ring(outer);if(!o){stat.skipped++;return;}
+  const a=Math.abs(area2(o));if(a<12){stat.skipped++;return;}
+  const hs=(holes||[]).map(ring).filter(h=>h&&Math.abs(area2(h))>=1).map(h=>orient(h,false));
+  const kind=t.building||t['building:part']||'yes';
+  const b={id,o:orient(o,true),holes:hs,h:heightOf(t,id,a),base:baseOf(t),kind,part:!!part};
+  if(t['building:colour'])b.colour=t['building:colour'];if(t['roof:shape'])b.roof=t['roof:shape'];
+  if(kind==='roof'){b.roofOnly=true;stat.roofs++;}
+  b.c=centroid(b.o);B.push(b);
+}
+// outlines first (ways and multipolygon relations); parts kept apart
+const outlines=[],parts=[];
+const inRel=new Set();for(const r of R)for(const m of r.members||[])if(m.type==='way')inRel.add(m.ref);
+for(const w of W.values()){const t=w.tags;if(!t||!w.nodes||w.nodes[0]!==w.nodes[w.nodes.length-1])continue;
+  if(t['building:part'])parts.push({id:'w'+w.id,t,outer:pts(w.nodes),holes:[]});
+  else if(t.building)outlines.push({id:'w'+w.id,t,outer:pts(w.nodes),holes:[]});}
+for(const r of R){const t=r.tags;if(t.type!=='multipolygon'&&t.type!=='building')continue;
+  if(!(t.building||t['building:part']))continue;
+  for(const [k,p] of relPolys(r).entries())(t['building:part']?parts:outlines).push({id:'r'+r.id+'_'+k,t,outer:p.outer,holes:p.holes});}
+// a building that has parts inside it: its parts instead of its outline (towers then stand as they are)
+const PG=new Map(),pk=(x,z)=>Math.floor(x/50)+','+Math.floor(z/50);
+for(const p of parts){if(p.outer.length<3)continue;p.c=centroid(p.outer);const k=pk(p.c[0],p.c[1]);(PG.get(k)||PG.set(k,[]).get(k)).push(p);}
+for(const o of outlines){if(o.outer.length<3)continue;
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of o.outer){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  let has=false;
+  for(let i=Math.floor(x0/50);i<=Math.floor(x1/50)&&!has;i++)for(let j=Math.floor(z0/50);j<=Math.floor(z1/50)&&!has;j++)
+    for(const p of PG.get(i+','+j)||[])if(inPoly(p.c[0],p.c[1],o.outer)){has=true;break;}
+  if(!has)addBld(o.id,o.t,o.outer,o.holes,false);}
+for(const p of parts){if(p.outer.length>=3){addBld(p.id,p.t,p.outer,p.holes,true);stat.parts++;}}
+stat.buildings=B.length;
+
+// ---- road graph (cars) and the walk layer
+const CAR=new Set(['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service']);
+const WALK=new Set(['footway','pedestrian','cycleway']);
+const laneW=t=>/^(motorway|trunk)/.test(t)?3.6:/^(primary|secondary)/.test(t)?3.4:3.1;
+const isOneway=t=>t.junction==='roundabout'||t.junction==='circular'?'yes':(['yes','1','true'].includes(t.oneway)?'yes':t.oneway==='-1'?'-1':null);
+function lanesOf(t,type,ow){
+  let f=num(t['lanes:forward']),b=num(t['lanes:backward']);const L=num(t.lanes);
+  const per=/^motorway/.test(type)?3:/^(trunk|primary)/.test(type)?2:type.startsWith('secondary')?2:1;
+  if(ow){if(!isFinite(f))f=isFinite(L)?L:(type.startsWith('secondary')?2:per);b=0;if(ow==='-1'){b=f;f=0;}}
+  else{if(!isFinite(f)&&!isFinite(b)&&isFinite(L)){f=Math.ceil(L/2);b=Math.max(1,L-f);}
+    if(!isFinite(f))f=per;if(!isFinite(b))b=per;}
+  return [f,b];
+}
+const carWays=[],walk=[];
+for(const w of W.values()){const t=w.tags;if(!t||!t.highway||!w.nodes)continue;
+  if(t.highway==='service'&&(t.service==='parking_aisle'||t.service==='driveway'))continue;
+  if(CAR.has(t.highway))carWays.push(w);
+  else if(WALK.has(t.highway)){const P=pts(w.nodes);if(P.length<2)continue;
+    const wd=num(t.width);walk.push({type:t.highway,name:t['name:he']||t.name||undefined,w:isFinite(wd)?wd:(t.highway==='pedestrian'?8:t.highway==='cycleway'?2:2.5),
+      area:t.area==='yes'||undefined,p:dp(P,0.3).map(([x,z])=>[dm(x),dm(z)])});}}
+const use=new Map();for(const w of carWays)w.nodes.forEach((id,i)=>{use.set(id,(use.get(id)||0)+(i===0||i===w.nodes.length-1?1:1));});
+const isSig=id=>{const t=(N.get(id)||{}).tags;return t&&t.highway==='traffic_signals';};
+const nodeIdx=new Map(),nodes=[],edges=[];
+const nodeOf=id=>{if(nodeIdx.has(id))return nodeIdx.get(id);const n=N.get(id);const i=nodes.length;nodes.push({id,x:n.x,z:n.z,e:[]});nodeIdx.set(id,i);return i;};
+for(const w of carWays){const t=w.tags,ids=w.nodes.filter(id=>N.get(id)&&N.get(id).x!==undefined);if(ids.length<2)continue;
+  const ow=isOneway(t),[lf,lb]=lanesOf(t,t.highway,ow);
+  let s=0;
+  for(let i=1;i<ids.length;i++){
+    const id=ids[i];if(i<ids.length-1&&!(use.get(id)>=2||isSig(id)))continue;
+    const seg=ids.slice(s,i+1),P=pts(seg),a=nodeOf(ids[s]),b=nodeOf(id);
+    const wd=num(t.width),e={a,b,type:t.highway,name:t['name:he']||t.name||undefined,lanes:isFinite(num(t.lanes))?num(t.lanes):undefined,
+      lf,lb,oneway:ow||undefined,turn:t['turn:lanes']||undefined,maxspeed:t.maxspeed||undefined,bridge:t.bridge&&t.bridge!=='no'?t.bridge:undefined,
+      tunnel:t.tunnel&&t.tunnel!=='no'?t.tunnel:undefined,layer:isFinite(num(t.layer))?num(t.layer):undefined,sidewalk:t.sidewalk||undefined,
+      width:isFinite(wd)?wd:undefined,lw:laneW(t.highway),ids:seg,p:P};
+    e.w=isFinite(wd)?wd:(lf+lb)*e.lw;
+    const k=edges.length;edges.push(e);nodes[a].e.push(k);nodes[b].e.push(k);s=i;}}
+// traffic lights: a signal within 25 m of a junction (degree 3+) belongs to the nearest one (in Israel it is
+// often drawn before the junction)
+const sigs=[];
+const NG=new Map();nodes.forEach((n,i)=>{if(n.e.length>=3){const k=Math.floor(n.x/25)+','+Math.floor(n.z/25);(NG.get(k)||NG.set(k,[]).get(k)).push(i);}});
+for(const n of N.values()){if(!n.tags||n.tags.highway!=='traffic_signals'||n.x===undefined)continue;
+  let best=-1,bd=25;const gi=Math.floor(n.x/25),gj=Math.floor(n.z/25);
+  for(let i=gi-1;i<=gi+1;i++)for(let j=gj-1;j<=gj+1;j++)for(const k of NG.get(i+','+j)||[]){const d=Math.hypot(nodes[k].x-n.x,nodes[k].z-n.z);if(d<bd){bd=d;best=k;}}
+  if(best<0&&nodeIdx.has(n.id))best=nodeIdx.get(n.id);
+  sigs.push({x:dm(n.x),z:dm(n.z),j:best});if(best>=0)nodes[best].sig=1;}
+// crossings and stop/give-way: their place s (metres) along the edge
+const cross=[],signs=[];
+const edgeOfNode=new Map();edges.forEach((e,k)=>e.ids.forEach((id,i)=>{if(i>0&&i<e.ids.length-1)edgeOfNode.set(id,k);}));
+for(const n of N.values()){const hw=n.tags&&n.tags.highway;if(!(hw==='crossing'||hw==='stop'||hw==='give_way')||n.x===undefined)continue;
+  let k=edgeOfNode.get(n.id),s=0;
+  if(k===undefined&&nodeIdx.has(n.id)){const nd=nodes[nodeIdx.get(n.id)];k=nd.e[0];if(k!==undefined&&edges[k].b===nodeIdx.get(n.id)){let L=0;const P=edges[k].p;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);s=L;}}
+  else if(k!==undefined){const e=edges[k];for(let i=1;i<e.ids.length;i++){s+=Math.hypot(e.p[i][0]-e.p[i-1][0],e.p[i][1]-e.p[i-1][1]);if(e.ids[i]===n.id)break;}}
+  if(k===undefined)continue;
+  (hw==='crossing'?cross:signs).push({e:k,s:Math.round(s*10)/10,...(hw!=='crossing'?{t:hw}:{})});}
+
+// ---- coastline: segments joined into lines
+const coastW=[...W.values()].filter(w=>w.tags&&w.tags.natural==='coastline');
+for(const r of R)if(r.tags.natural==='coastline')for(const m of r.members||[])if(m.type==='way'&&W.has(m.ref))coastW.push(W.get(m.ref));
+const coastLines=(()=>{const segs=coastW.map(w=>(w.nodes||[]).slice()).filter(s=>s.length>1),out=[];
+  while(segs.length){let cur=segs.shift(),grew=true;
+    while(grew){grew=false;for(let i=0;i<segs.length;i++){const s=segs[i];
+      if(s[0]===cur[cur.length-1]){cur=cur.concat(s.slice(1));}else if(s[s.length-1]===cur[0]){cur=s.concat(cur.slice(1));}else continue;segs.splice(i,1);grew=true;break;}}
+    out.push(pts(cur));}
+  return out.filter(l=>l.length>1);})();
+let sx=0,sn=0;for(const l of coastLines)for(const [x,z] of l)if(x>=BOX.x0&&x<=BOX.x1&&z>=BOX.z0&&z<=BOX.z1){sx+=x;sn++;}
+const SHORE_X=sn?Math.round(sx/sn*10)/10:null;
+
+// ---- areas: sea/river water, beach, parks
+const areas={water:[],beach:[],park:[]};
+const kindA=t=>t.natural==='water'||t.waterway==='river'||t.waterway==='riverbank'?'water':t.natural==='beach'?'beach':
+  (t.leisure==='park'||t.leisure==='garden'||t.landuse==='grass'||t.landuse==='recreation_ground')?'park':null;
+const polyOut=(o,h)=>{const r=ring(o);if(!r)return null;return {o:orient(r,true).map(([x,z])=>[dm(x),dm(z)]),h:(h||[]).map(ring).filter(Boolean).map(x=>orient(x,false).map(([a,b])=>[dm(a),dm(b)]))};};
+for(const w of W.values()){const t=w.tags;if(!t||!w.nodes||w.nodes[0]!==w.nodes[w.nodes.length-1])continue;const k=kindA(t);if(!k)continue;
+  const p=polyOut(pts(w.nodes));if(p){p.name=t['name:he']||t.name||undefined;areas[k].push(p);}}
+for(const r of R){const k=kindA(r.tags);if(!k||r.tags.type!=='multipolygon')continue;
+  for(const q of relPolys(r)){const p=polyOut(q.outer,q.holes);if(p){p.name=r.tags['name:he']||r.tags.name||undefined;areas[k].push(p);}}}
+const rivers=[...W.values()].filter(w=>w.tags&&w.tags.waterway==='river'&&w.nodes&&w.nodes[0]!==w.nodes[w.nodes.length-1]).map(w=>({name:w.tags['name:he']||w.tags.name||undefined,p:dp(pts(w.nodes),0.5).map(([x,z])=>[dm(x),dm(z)])}));
+const rails=[...W.values()].filter(w=>w.tags&&/^(rail|light_rail|subway)$/.test(w.tags.railway||'')).map(w=>({t:w.tags.railway,tunnel:w.tags.tunnel&&w.tags.tunnel!=='no'?1:undefined,layer:isFinite(num(w.tags.layer))?num(w.tags.layer):undefined,p:dp(pts(w.nodes),0.3).map(([x,z])=>[dm(x),dm(z)])})).filter(r=>r.p.length>1);
+
+// ---- trees and points of interest (into the tiles)
+const trees=[],pois=[];
+for(const n of N.values()){if(!n.tags||n.x===undefined)continue;const t=n.tags;
+  if(t.natural==='tree')trees.push([n.x,n.z]);
+  else if(t.amenity||t.shop||t.tourism)pois.push({x:n.x,z:n.z,k:t.amenity?'amenity':t.shop?'shop':'tourism',v:t.amenity||t.shop||t.tourism,name:t['name:he']||t.name||undefined});}
+
+// ---- tiles: 250 m (a tile over 400 KB: four of 125 m); a building in the tile of its centre
+const TS=250,tiles=new Map(),tk=(i,j)=>i+'_'+j;
+const tileOf=(x,z,s)=>[Math.floor(x/s),Math.floor(z/s)];
+const T=(i,j)=>tiles.get(tk(i,j))||tiles.set(tk(i,j),{i,j,b:[],trees:[],poi:[]}).get(tk(i,j));
+const bOut=b=>{const o={id:b.id,o:b.o.map(([x,z])=>[dm(x),dm(z)]),h:Math.round(b.h*10)/10,base:Math.round(b.base*10)/10,kind:b.kind};
+  if(b.holes.length)o.holes=b.holes.map(h=>h.map(([x,z])=>[dm(x),dm(z)]));if(b.colour)o.colour=b.colour;if(b.roof)o.roof=b.roof;if(b.roofOnly)o.roofOnly=1;if(b.part)o.part=1;return o;};
+for(const b of B){const [i,j]=tileOf(b.c[0],b.c[1],TS);T(i,j).b.push(b);}
+for(const p of trees){const [i,j]=tileOf(p[0],p[1],TS);T(i,j).trees.push([dm(p[0]),dm(p[1])]);}
+for(const p of pois){const [i,j]=tileOf(p.x,p.z,TS);T(i,j).poi.push({...p,x:dm(p.x),z:dm(p.z)});}
+for(const f of fs.readdirSync(OUT))if(/^t_.*\.json\.txt$/.test(f))fs.unlinkSync(path.join(OUT,f));
+const tileList=[],sizes={};
+function writeTile(name,i,j,s,bl,tr,po){
+  const body=JSON.stringify({attribution:ATTR,i,j,size:s,x0:i*s,z0:j*s,buildings:bl.map(bOut),trees:tr,poi:po});
+  fs.writeFileSync(path.join(OUT,name+'.json.txt'),body);sizes[name]=body.length;
+  let hmax=0,n=bl.length;for(const b of bl)hmax=Math.max(hmax,b.h);
+  tileList.push({f:name,i,j,s,n,hmax:Math.round(hmax)});return body.length;}
+for(const t of tiles.values()){
+  const name='t_'+t.i+'_'+t.j,full=JSON.stringify({buildings:t.b.map(bOut),trees:t.trees,poi:t.poi}).length;
+  if(full<=400*1024){writeTile(name,t.i,t.j,TS,t.b,t.trees,t.poi);continue;}
+  for(let a=0;a<2;a++)for(let c=0;c<2;c++){const i=t.i*2+a,j=t.j*2+c,x0=i*125,z0=j*125,inn=([x,z])=>x>=x0&&x<x0+125&&z>=z0&&z<z0+125;
+    writeTile('t125_'+i+'_'+j,i,j,125,t.b.filter(b=>inn(b.c)),t.trees.filter(p=>inn([p[0]/10,p[1]/10])),t.poi.filter(p=>inn([p.x/10,p.z/10])));}}
+
+// ---- roads.json and index.json
+const roads={attribution:ATTR,
+  nodes:nodes.map(n=>{const o={x:dm(n.x),z:dm(n.z),e:n.e};if(n.sig)o.sig=1;return o;}),
+  edges:edges.map(e=>{const o={...e,p:dp(e.p,0.3).map(([x,z])=>[dm(x),dm(z)])};delete o.ids;for(const k in o)if(o[k]===undefined)delete o[k];o.w=Math.round(o.w*10)/10;return o;}),
+  signals:sigs,crossings:cross,signs,walk,rails};
+const rj=JSON.stringify(roads);fs.writeFileSync(path.join(OUT,'roads.json.txt'),rj);sizes.roads=rj.length;
+const index={attribution:ATTR,origin:ORIGIN,area,bboxDeg:bb,bbox:{x0:Math.round(BOX.x0),x1:Math.round(BOX.x1),z0:Math.round(BOX.z0),z1:Math.round(BOX.z1)},
+  units:'tiles/roads/areas: integer decimetres; x east, z south',tileSize:TS,tiles:tileList,shoreX:SHORE_X,
+  coast:coastLines.map(l=>dp(l,0.5).map(([x,z])=>[dm(x),dm(z)])),water:areas.water,beach:areas.beach,park:areas.park,rivers,
+  stats:{...stat,nodes:nodes.length,edges:edges.length,signals:sigs.length,crossings:cross.length,walk:walk.length,trees:trees.length,poi:pois.length}};
+const ij=JSON.stringify(index);fs.writeFileSync(path.join(OUT,'index.json.txt'),ij);sizes.index=ij.length;
+
+// ---- report
+const found=streetCheck(raw,bb);
+for(const s of STREETS)console.log((found[s]?'✓ ':'✗ ')+s);
+console.log('TLV_SHORE_X =',SHORE_X);
+console.log(`בניינים ${stat.buildings} (height ${stat.height}, levels ${stat.levels}, ברירת מחדל ${stat.dflt}; חלקים ${stat.parts}, גגות ${stat.roofs}, דולגו ${stat.skipped})`);
+console.log(`צמתים ${nodes.length}, קשתות ${edges.length}, רמזורים ${sigs.length}, מעברי חציה ${cross.length}, הליכה ${walk.length}`);
+const kb=v=>(v/1024).toFixed(0)+' KB';
+console.log('index',kb(sizes.index),'roads',kb(sizes.roads));
+console.log('אריחים',tileList.length+':',tileList.map(t=>t.f+' '+kb(sizes[t.f])).join(', '));
+
+// ---- GovMap (optional): only with GOVMAP_TOKEN in the environment; one failed request and it is skipped
+if(process.env.GOVMAP_TOKEN){
+  const addr=['דיזנגוף 50 תל אביב','רוטשילד 1 תל אביב','אבן גבירול 69 תל אביב','הירקון 100 תל אביב','אלנבי 1 תל אביב'];
+  try{
+    for(const a of addr){
+      const r=await fetch('https://ag.govmap.gov.il/Search/FreeSearch',{method:'POST',headers:{'Content-Type':'application/json',auth_data:process.env.GOVMAP_TOKEN},
+        body:JSON.stringify({keyword:a,LstResult:null}),signal:AbortSignal.timeout(20000)});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const j=await r.json(),res=j&&j.data&&j.data.Result&&j.data.Result[0];if(!res||res.X===undefined)throw new Error('no result');
+      // (Israel TM grid to lat/lon is out of scope: the distance is reported only when GovMap returns WGS84 too)
+      if(res.Lat===undefined){console.log('GovMap:',a,'— אין קואורדינטות WGS84, מדלג');continue;}
+      const x=px(res.Lon),z=pz(res.Lat);let bd=1e9;for(const b of B)bd=Math.min(bd,Math.hypot(b.c[0]-x,b.c[1]-z));
+      console.log('GovMap:',a,'→',bd.toFixed(1),'מ׳ מהבניין הקרוב');}
+  }catch(e){console.log('GovMap: נכשל ('+(e.message||e)+'), מדלג');}
+}
