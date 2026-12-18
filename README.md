@@ -2541,3 +2541,27 @@ Every building in the OSM tiles is styled automatically from its kind, height an
 - Things and parked cars keep off every road and junction; cars give way at junctions without lights.
 - The start screen has a city choice ("מפרץ השקיעה" / "תל אביב", kept in `sessionStorage` `sb-city`), so the
   published game, which has no address parameter, can open Tel Aviv. With no choice it is Sunset Bay, as before.
+
+### The crossings
+- `tools/tlv/build.mjs` keeps each crossing's kind (`k`: `signals`, `marked` or `unmarked`, from OSM's `crossing` and
+  `crossing:markings`). All 746 crossing nodes on the car roads reach the data.
+- `tlvCrossings` makes one list (`TLVR.xs`, each edge's own in `e.xs`). It starts from the marked and signalled OSM crossings.
+  Unmarked ones aren't drawn.
+  - A crossing inside a junction's trim moves out to the mouth. One on a piece inside a junction box moves to the street that continues it,
+    at the box's edge.
+  - Each signalled junction mouth without a crossing within 12 m gets one.
+  - Crossings are 4 m wide on the main streets and 3 m on the others.
+  - A crossing on a bend, or with its middle in a box, moves up to 6 m (15 m for a box) to clear it; otherwise it is dropped.
+  - Two crossings closer than 5 m become one. That left 981 crossings.
+- Look: stripes 0.5 m wide, 0.5 m apart, centred between the curbs.
+  - Stop lines 1.5 m before a crossing with lights or a stop or give-way sign, across the arriving lanes only.
+  - Lane lines stop 0.5 m short of a crossing and don't run over the junction boxes.
+  - At each crossing the curb is lowered and plain grey, with a 1 m ramp up to the sidewalk. A median is paved
+    across as a refuge.
+- Nothing blocks them: the stripes (`'x'`) and each side's landing on the sidewalk (`'l'`) are in the road grid, so
+  no tree, lamp, bin or bench stands there.
+  - Parked cars keep their middles 8.5 m from a crossing.
+  - People cross only on a crossing within 25 m of the junction, at its middle, and wait for the light there.
+- Junction boxes are now a hull for each short piece (its two junctions and the piece), not one hull for the whole chain.
+  The chain's hull reached 15 m into the streets.
+- The audit's new counts: `xOffRoad`, `xInBox`, `xDup`, `xNoCurb_*`, `xBend`, `xBlocked_*`, `pedOffCross`.

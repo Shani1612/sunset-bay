@@ -244,7 +244,9 @@ for(const n of N.values()){const hw=n.tags&&n.tags.highway;if(!(hw==='crossing'|
   if(k===undefined&&nodeIdx.has(n.id)){const nd=nodes[nodeIdx.get(n.id)];k=nd.e[0];if(k!==undefined&&edges[k].b===nodeIdx.get(n.id)){let L=0;const P=edges[k].p;for(let i=1;i<P.length;i++)L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);s=L;}}
   else if(k!==undefined){const e=edges[k];for(let i=1;i<e.ids.length;i++){s+=Math.hypot(e.p[i][0]-e.p[i-1][0],e.p[i][1]-e.p[i-1][1]);if(e.ids[i]===n.id)break;}}
   if(k===undefined)continue;
-  (hw==='crossing'?cross:signs).push({e:k,s:Math.round(s*10)/10,...(hw!=='crossing'?{t:hw}:{})});}
+  // (a crossing's kind: signals, marked or unmarked, from crossing=* and crossing:markings=*)
+  const ck=()=>{const t=n.tags,c=t.crossing||'',m=t['crossing:markings']||'';return c==='traffic_signals'?'signals':(c==='unmarked'||m==='no')?'unmarked':'marked';};
+  (hw==='crossing'?cross:signs).push({e:k,s:Math.round(s*10)/10,...(hw!=='crossing'?{t:hw}:{k:ck()})});}
 
 // ---- coastline: segments joined into lines
 const coastW=[...W.values()].filter(w=>w.tags&&w.tags.natural==='coastline');
