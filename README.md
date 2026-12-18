@@ -2529,3 +2529,15 @@ Every building in the OSM tiles is styled automatically from its kind, height an
     gap and turn on Bezier curves.
   - Up to 110 parked cars (60) sit in the parking strips near the camera.
   - 80 people (40) walk the sidewalks (`tlvPedRun`). They turn corners and cross at red, or when no car is coming.
+
+### The road sweep, and the start-screen city button
+- An audit (`tools/test/tlv_audit_expr.js`, run as `PRE` of `tlv_test.js`) counts, with examples: drawn footways
+  and cycleways on the asphalt, drawn sidewalks and medians over another street, things and trees on the road,
+  parked cars by junctions, crossings or each other, and, after a minute, cars overlapping or stuck and people on the road.
+- Every street's asphalt and every junction go into a 16 m grid (`TLVR.rq`, `tlvRoadAt`). A side's sidewalk,
+  median and front garden are drawn only in the stretches that keep off other streets and junction boxes; paths are cut where they cross asphalt.
+- Two boulevards crossing (several junctions joined by pieces shorter than 40 m, `e.inJ`) are paved as one box (a hull),
+  with no markings or sidewalk corners inside it.
+- Things and parked cars keep off every road and junction; cars give way at junctions without lights.
+- The start screen has a city choice ("מפרץ השקיעה" / "תל אביב", kept in `sessionStorage` `sb-city`), so the
+  published game, which has no address parameter, can open Tel Aviv. With no choice it is Sunset Bay, as before.

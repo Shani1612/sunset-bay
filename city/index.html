@@ -2612,6 +2612,8 @@ function tlvInPoly(P,x,z){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++)
 // the road (an edge's quad or a junction) at (x, z), or within m of it; skip: an edge to leave out
 function tlvRoadAt(x,z,m,skip){const D=m?[[0,0],[m,0],[-m,0],[0,m],[0,-m],[m*0.7,m*0.7],[-m*0.7,m*0.7],[m*0.7,-m*0.7],[-m*0.7,-m*0.7]]:[[0,0]];
   for(const [dx,dz] of D){const X=x+dx,Z=z+dz,l=TLVR.rq.get(Math.floor(X/16)+'|'+Math.floor(Z/16));if(l)for(const q of l)if(q.e!==skip&&(!skip||q.k!=='j'||m>=0)&&tlvInPoly(q.p,X,Z))return q;}return null;}
+// (another street's asphalt, or a junction box of several nodes, at (x, z): no sidewalk, median or garden there)
+function tlvOnOther(x,z,e){const l=TLVR.rq.get(Math.floor(x/16)+'|'+Math.floor(z/16));if(l)for(const q of l)if((q.k==='c'||(q.k==='r'&&q.e!==e))&&tlvInPoly(q.p,x,z))return true;return false;}
 function tlvRoads(){
   TLVR.rq=new Map();TLVR.runs=[];TLVR.wdrawn=[];
   const R=TLVD.roads,NODES_=R.nodes.map(n=>({x:n.x/10,z:n.z/10,e:[],sig:!!n.sig,h:0,r:0}));
@@ -2631,6 +2633,8 @@ function tlvRoads(){
         const q=i+'|'+j;if(!TLVR.main.has(q))TLVR.main.set(q,[]);TLVR.main.get(q).push(sg);}}}
   for(const e of E)if(e.draw){NODES_[e.a].e.push(e);NODES_[e.b].e.push(e);if(e.br){NODES_[e.a].h=Math.max(NODES_[e.a].h,e.br);NODES_[e.b].h=Math.max(NODES_[e.b].h,e.br);}}
   for(const n of NODES_){const d=n.e.length,mh=Math.max(0,...n.e.map(e=>Math.max(e.hl,e.hr)));n.r=d>=3?mh+2:d===2?1:0;}
+  // (a short street between two junctions is paved over as one junction, below: no markings on it)
+  for(const e of E)e.inJ=e.draw&&!e.br&&e.a!==e.b&&e.L<40&&NODES_[e.a].e.length>=3&&NODES_[e.b].e.length>=3&&!NODES_[e.a].h&&!NODES_[e.b].h;
   // heights along an edge: a bridge's deck; else ramps of 50 m down from a raised end
   for(const e of E){const ha=NODES_[e.a].h,hb=NODES_[e.b].h;e.y=e.br?(()=>e.br):(s=>Math.max(ha*Math.max(0,1-s/50),hb*Math.max(0,1-(e.L-s)/50)));}
   const white=[];   // (marks: [polyline, s0, s1, o0, o1, y])
@@ -2640,6 +2644,16 @@ function tlvRoads(){
     const P=tlvCut(e.P,e.s0,e.s1);if(P.length<2)continue;e.T=P;const N=tlvNorms(P);e.N=N;
     for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i];
       tlvRqAdd([[a[0]-na[0]*e.hl,a[1]-na[1]*e.hl],[b[0]-nb[0]*e.hl,b[1]-nb[1]*e.hl],[b[0]+nb[0]*e.hr,b[1]+nb[1]*e.hr],[a[0]+na[0]*e.hr,a[1]+na[1]*e.hr]],'r',e);}}
+  // (the junction boxes, roughly: the hull of the asphalt corners at their streets' ends; drawn after, below)
+  {const up=NODES_.map((n,i)=>i),f=i=>up[i]===i?i:(up[i]=f(up[i]));for(const e of E)if(e.inJ)up[f(e.a)]=f(e.b);
+    const G=new Map();NODES_.forEach((n,i)=>{const r=f(i);if(r!==i||G.has(r))(G.get(r)||G.set(r,[r]).get(r)).push(i);});
+    for(const ids of G.values()){const pts=[],S=new Set(ids);
+      for(const i of S)for(const e of NODES_[i].e){if(!e.T)continue;if(e.inJ&&S.has(e.a)&&S.has(e.b)){for(const p of e.P)pts.push([p[0],p[1]]);continue;}
+        const atA=S.has(e.a),k=atA?0:e.T.length-1,p=e.T[k],n=e.N[k];pts.push([p[0]-n[0]*e.hl,p[1]-n[1]*e.hl],[p[0]+n[0]*e.hr,p[1]+n[1]*e.hr]);}
+      if(pts.length<3)continue;pts.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);const cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]),lo=[],hi=[];
+      for(const p of pts){while(lo.length>=2&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+      for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(hi.length>=2&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
+      const H=lo.slice(0,-1).concat(hi.slice(0,-1));if(H.length>=3)tlvRqAdd(H,'c',null);}}
   for(const e of E){if(!e.draw||!e.T)continue;
     const P=e.T,N=e.N;
     const C=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2];
@@ -2649,7 +2663,7 @@ function tlvRoads(){
     const main=/^(primary|secondary|tertiary)/.test(e.type);
     for(const sg of [1,-1]){const h=sg>0?hr:hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml,pk=sg>0?e.pr:e.pl;
       // (the side in pieces: where its middle lies on another street's asphalt, nothing)
-      const wo=h+(md?md:sw)/2,okAt=S=>{const q=tlvAt(e,S),x=q[0]-q[3]*sg*wo,z=q[1]+q[2]*sg*wo,r=tlvRoadAt(x,z,0,e);return !r||r.k!=='r';};
+      const wo=h+(md?md:sw)/2,okAt=S=>{const q=tlvAt(e,S),x=q[0]-q[3]*sg*wo,z=q[1]+q[2]*sg*wo;return !tlvOnOther(x,z,e);};
       const runs=[];if(md||sw){let a=null;for(let S=S0;;S=Math.min(S1,S+2.5)){const o=okAt(S);if(o&&a===null)a=S;if((!o||S>=S1)&&a!==null){if((o?S:S-1.25)-a>1)runs.push([a,o?S:S-1.25]);a=null;}if(S>=S1)break;}}
       for(const [ra,rb] of runs)TLVR.runs.push([e,sg,ra,rb]);
       for(const [ra,rb] of runs){const P=ra<=S0+1e-3&&rb>=S1-1e-3?e.T:tlvCut(e.P,ra,rb);if(P.length<2)continue;const N=P===e.T?e.N:tlvNorms(P),Sa=P[0][2],Sb=P[P.length-1][2];
@@ -2657,7 +2671,8 @@ function tlvRoads(){
       if(md){band(C.b.park,h,h+md,0.15);band(C.b.walk,h,h+0.35,0.155);tlvFace(C.b.curb,P,N,sg*h,e.y,-sg);continue;}
       band(C.b.walk,h,h+sw,0.15);
       if(e.ct&(sg>0?2:1))band(C.b.bike,h+sw-2.2,h+sw-0.2,0.16);
-      if(gd)band(C.b.park,h+sw,h+sw+gd,0.17);
+      if(gd){const go=h+sw+gd/2,gOk=S=>{const q=tlvAt(e,S),x=q[0]-q[3]*sg*go,z=q[1]+q[2]*sg*go;return !tlvOnOther(x,z,e)&&!tlvRoadAt(x,z,0.5,e);};
+        let a=null;for(let S=Sa;;S=Math.min(Sb,S+2.5)){const o=gOk(S);if(o&&a===null)a=S;if((!o||S>=Sb)&&a!==null){const b=o?S:S-1.25;if(b-a>1){const G=tlvCut(e.P,a,b);if(G.length>=2)tlvBand(C.b.park,G,tlvNorms(G),Math.min(sg*(h+sw),sg*(h+sw+gd)),Math.max(sg*(h+sw),sg*(h+sw+gd)),e.y,0.17);}a=null;}if(S>=Sb)break;}}
       // (the curb: striped in pieces along it)
       const kind=s=>(s<S0+10||s>S1-10)?(main||pk?'rw':''):pk?'bw':main?'rw':'';
       let s=Sa;while(s<Sb-0.01){const k=kind(s+0.01),nx=Math.min(Sb,s<S0+10?S0+10:s<S1-10?S1-10:S1);
@@ -2669,6 +2684,7 @@ function tlvRoads(){
       for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],o0=sg*h,o1=sg*(h+sw+gd);
         tlvGyAdd([[a[0]+na[0]*o0,a[1]+na[1]*o0],[b[0]+nb[0]*o0,b[1]+nb[1]*o0],[b[0]+nb[0]*o1,b[1]+nb[1]*o1],[a[0]+na[0]*o1,a[1]+na[1]*o1]],e.y((a[2]+b[2])/2)+0.15);}}}
     if(e.br||NODES_[e.a].h||NODES_[e.b].h)for(let i=1;i<P.length;i++)tlvBrAdd(P[i-1][0],P[i-1][1],P[i][0],P[i][1],e.y(P[i-1][2]),e.y(P[i][2]),Math.max(hl+e.sl,hr+e.sr));
+    if(e.inJ)continue;
     // the markings: between the directions (solid with two lanes or more each way, else dashed), between lanes (dashed),
     // the lanes' edge by the parking and the bike lane (solid), the bike lane's own line
     const n=Math.max(1,e.lf+e.lb),lw=e.lw,oc=LH-e.lf*lw;
@@ -2688,7 +2704,7 @@ function tlvRoads(){
       const sA=end?S1-3:S0,sB=end?S1:S0+3;if(sB-sA<2.5)continue;for(let o=-hl+0.5;o+0.5<=hr;o+=1.0)white.push([e,sA,sB,o,o+0.5]);
       const sl=end?S1-3.6:S0+3.1,[o0,o1]=e.one?[-hl,hr]:end?[oc,hr]:[-hl,oc];if(sl>S0&&sl+0.5<S1)white.push([e,sl,sl+0.5,o0+0.2,o1-0.2]);}
   }
-  for(const c of R.crossings||[]){const e=E[c.e];if(!e||!e.T)continue;
+  for(const c of R.crossings||[]){const e=E[c.e];if(!e||!e.T||e.inJ)continue;
     if(c.s-1.5<e.s0||c.s+1.5>e.s1)continue;for(let o=-e.hl+0.5;o+0.5<=e.hr;o+=1.0)white.push([e,c.s-1.5,c.s+1.5,o,o+0.5]);}
   for(const [e,s0,s1,o0,o1] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
   // the junctions: the trimmed ends' corners round the node by angle, the sidewalks' corners rounded between them
@@ -2703,7 +2719,8 @@ function tlvRoads(){
       poly.push([A.p[0]-A.r[0]*A.hM,A.p[1]-A.r[1]*A.hM],pA);
       let c=tlvMeet(pA,A.u,pB,B.u);if(!c||Math.hypot(c[0]-pA[0],c[1]-pA[1])>1.5*(A.hP+B.hM+A.hM+B.hP))c=null;
       const curve=c?tlvBez(pA,c,pB,6):[pA,pB];for(let k=1;k<curve.length-1;k++)poly.push(curve[k]);
-      if(c&&A.sP&&B.sM&&ends.length>=2){   // (the sidewalk's corner: from the curb's curve out to each side's sidewalk)
+      const inBox=A.e.inJ||B.e.inJ||(()=>{const m=curve[Math.floor(curve.length/2)],l=TLVR.rq.get(Math.floor(m[0]/16)+'|'+Math.floor(m[1]/16));return !!l&&l.some(q=>q.k==='c'&&tlvInPoly(q.p,m[0],m[1]));})();
+      if(c&&A.sP&&B.sM&&ends.length>=2&&!inBox){   // (the sidewalk's corner: from the curb's curve out to each side's sidewalk)
         const qA=[A.p[0]+A.r[0]*(A.hP+A.sP),A.p[1]+A.r[1]*(A.hP+A.sP)],qB=[B.p[0]-B.r[0]*(B.hM+B.sM),B.p[1]-B.r[1]*(B.hM+B.sM)];
         let c2=tlvMeet(qA,A.u,qB,B.u);if(!c2||Math.hypot(c2[0]-qA[0],c2[1]-qA[1])>1.5*(A.hP+B.hM+A.hM+B.hP)+2*(A.sP+B.sM))c2=[(qA[0]+qB[0])/2,(qA[1]+qB[1])/2];
         const outer=tlvBez(qA,c2,qB,6),ys=y+0.15;
