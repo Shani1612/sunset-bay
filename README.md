@@ -2583,6 +2583,9 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   asphalt between them:
   - a narrow median (6 m or less) stops 1 m before a crossing, and the stripes carry on across the gap;
   - a wide one is paved across at the crossing.
+  - where a boulevard's two carriageways part wider than their medians, the rest of the gap is filled (lawn along the
+    islands, asphalt elsewhere), so no bare ground shows; an island wholly between a crossing and the junction, or a
+    short one within 8 m of it, isn't drawn.
 - **Crossings:**
   - one within 8 m of a junction's mouth goes to the mouth, 0.5 m from the junction;
   - a boulevard's two carriageways are lined up;

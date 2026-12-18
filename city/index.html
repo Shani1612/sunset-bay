@@ -2819,7 +2819,8 @@ function tlvRoads(){
       if(md){   // (the median's half: islands with rounded ends, asphalt between them)
         const narrow=md*2<=6,R0=Math.min(md,2.5),SA=Math.max(0,S0-3),SB=Math.min(e.L,S1+3);
         const free=S=>{if(S<S0+0.5||S>S1-0.5)return false;for(const o of [h+0.3,h+md*0.5,h+md]){const [x,z]=at(S,sg*o);if(tlvOnOther(x,z,e)||kindAt(x,z,narrow?['x','j']:['j']))return false;}return true;};
-        const isl=[];{let a=null;for(let S=S0;;S=Math.min(S1,S+0.5)){const f=free(S);if(f&&a===null)a=S;if((!f||S>=S1)&&a!==null){const b=f?S:S-0.5;if(b-a>=3.5&&!((a<S0+3||b>S1-3)&&b-a<10))isl.push([a+1,b-1]);a=null;}if(S>=S1)break;}}
+        const isl=[];{let a=null;for(let S=S0;;S=Math.min(S1,S+0.5)){const f=free(S);if(f&&a===null)a=S;if((!f||S>=S1)&&a!==null){const b=f?S:S-0.5;const xb=(e.xs||[]).some(x=>(x.s0>=b-0.5&&x.s0-S0<16&&a-S0<16)||(x.s1<=a+0.5&&S1-x.s1<16&&S1-b<16));   // (wholly between a crossing and the junction: none)
+            if(b-a>=3.5&&!xb&&!((a<S0+8||b>S1-8)&&b-a<14))isl.push([a+1,b-1]);a=null;}if(S>=S1)break;}}
         // (between the islands and at the ends: asphalt, as the junction's)
         // (in metre pieces, none over another street's lanes: where a median narrows to nothing by a fork)
         const rOk=S=>{for(const o of [h+md*0.5,h+md-0.1]){const [x,z]=at(S,sg*o),l=TLVR.rq.get(Math.floor(x/16)+'|'+Math.floor(z/16));if(l&&l.some(q=>q.k==='r'&&q.e!==e&&tlvInPoly(q.p,x,z)))return false;}return true;};
@@ -2851,6 +2852,19 @@ function tlvRoads(){
             for(let k=1;k<rim.length;k++){const p=rim[k-1],q=rim[k],A0=[p[0],y,p[1],k-1,0],B0=[q[0],y,q[1],k,0],A1=[p[0],ys,p[1],k-1,0.15],B1=[q[0],ys,q[1],k,0.15];
               const dx=q[0]-p[0],dz=q[1]-p[1],ox=(p[0]+q[0])/2-inside[0],oz=(p[1]+q[1])/2-inside[1],nx=-0.15*dz,nz=0.15*dx;
               if(nx*ox+nz*oz>=0)tlvTri(C.b.curb,A0,A1,B0),tlvTri(C.b.curb,B0,A1,B1);else tlvTri(C.b.curb,A0,B0,A1),tlvTri(C.b.curb,B0,B1,A1);}}}
+        // (where the two carriageways part wider than their medians: half the rest of the gap filled from this side,
+        // lawn along the islands and asphalt elsewhere, so no bare ground shows between them)
+        {const mx=Math.min(12,md*2+8),gw=[];
+          for(let S=SA;;S=Math.min(SB,S+2)){let w=0;for(let o=0.5;o<=mx;o+=0.5){const [x,z]=at(S,sg*(h+md+o));if(tlvOnOther(x,z,e)){w=o;break;}}
+            gw.push([S,w>0.6?(w-md)/2+0.05:0]);if(S>=SB)break;}
+          const inI=S=>{for(const [i0,i1] of isl){const R=Math.min(R0,(i1-i0)/2);if(S>i0+R-0.01&&S<i1-R+0.01)return true;}return false;};
+          for(let k=1;k<gw.length;k++){const [Sa,wa]=gw[k-1],[Sb,wb]=gw[k];if(wa<=0&&wb<=0||Sb-Sa<0.05)continue;
+            const Sm=(Sa+Sb)/2,lawn=inI(Sa)&&inI(Sb),ya=e.y(Sa)+(lawn?0.15:0),yb=e.y(Sb)+(lawn?0.15:0);
+            const p0=at(Sa,sg*(h+md-0.02)),p1=at(Sb,sg*(h+md-0.02)),q1=at(Sb,sg*(h+md+Math.max(0,wb))),q0=at(Sa,sg*(h+md+Math.max(0,wa)));
+            const v=(p,y)=>[p[0],y,p[1],p[0],p[1]];
+            if(lawn)tlvQuadUp(C.b.park,v(p0,ya),v(p1,yb),v(q1,yb),v(q0,ya));
+            else{const n0=C.b.road.length;tlvQuadUp(C.b.road,v(p0,ya),v(p1,yb),v(q1,yb),v(q0,ya));for(let i=n0;i<C.b.road.length;i+=5)C.b.roadL.push(0,0,0,0,0);
+              tlvRqAdd([p0,p1,q1,q0],'g',e);}}}
         continue;}
       // (the side in pieces: where it lies on another street's asphalt or a junction, nothing; tested at its inner and
       // outer edges every 1.5 m)
