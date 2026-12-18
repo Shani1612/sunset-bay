@@ -2500,3 +2500,12 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   - reach and building: it is built within 250 m (160 m on a phone or low quality), over several frames (4 ms a frame,
     2.5 ms on a phone).
   - caps: 60k triangles a tile (35k on a phone), and no shadows on a phone.
+- From the user's photos:
+  - window panes and frames: two sashes, six panes or sliding, in white, wood or dark grey;
+  - sills and plastered surrounds;
+  - French balcony railings;
+  - a stair bay with narrow windows standing out of the longest wall;
+  - cornices at the top and ledges at the floors;
+  - arcades: shops behind columns on the main streets;
+  - air conditioners with a fan grille;
+  - satellite dishes.
