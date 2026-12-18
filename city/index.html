@@ -1804,7 +1804,7 @@ function redFor(n,ax){ // seconds since this axis turned red (pedestrians may cr
 // =====================================================================================================
 // loading
 // =====================================================================================================
-const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass'];
+const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'];
 const TEX={};
 const manager=new THREE.LoadingManager();
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
@@ -1843,7 +1843,7 @@ for(const n of TEXN){
   TEX[n]={};
   for(const k of ['albedo','normal']){
     TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{if(MOBILE)mobShrink(t,k==='albedo'?512:256,false);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;
-      if(n==='asphalt_light')t.repeat.set(2,2);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m)
+      if(n==='asphalt_light')t.repeat.set(2,2);if(n==='cobble')t.repeat.set(4.5,4.5);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m; v63: the paving stones 10 x 20 cm)
   }
 }
 // the clothes' fabric (blender/bake_cloth.py): one atlas, the T-shirt's half and the jeans' half, by the body's UVs
@@ -4813,7 +4813,7 @@ function buildStreets(){
   // park, the lawns and their trees from buildExtras)
   for(const [z0,z1] of [[-PARK_Z,MINZ-3],[MAXZ+3,PARK_Z]]){const m=new THREE.Mesh(groundGeo(PROM1,MINX-2,z0,z1,0,0,6),asphalt);m.receiveShadow=true;scene.add(m);}
   // sidewalks (paving on top, curb stone on the sides) and the curb strips along them
-  const walkM=streetAOMat(texMat('sidewalk_light',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.82,0.81,0.79);
+  const walkM=streetAOMat(texMat('cobble',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.86,0.86,0.86);
   const sw=new THREE.Mesh(slabGeo(WALKS,0.15,6),[walkM,curbM]);sw.receiveShadow=true;scene.add(sw);
   const cm=new THREE.Mesh(slabGeo(curbStrips(),0.152,2),[curbM,curbM]);cm.receiveShadow=true;scene.add(cm);
   // the beach: sand sloping from the promenade into the water
