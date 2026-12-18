@@ -2188,6 +2188,7 @@ function tlvWorld(){
   TLVS.mat=tlvMat();
   TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
   tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
+  try{tlvProps();}catch(e){console.warn('tlv props',e);}
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
 }
 function tlvTileD(t,x,z){const dx=Math.max(t.x0-x,0,x-(t.x0+t.s)),dz=Math.max(t.z0-z,0,z-(t.z0+t.s));return Math.hypot(dx,dz);}
@@ -2604,7 +2605,7 @@ function tlvRoads(){
     return {k,a:e.a,b:e.b,P,L:tlvLen(P),w:hl+hr,hl,hr,LW,lw,pl,pr,cl,cr,ml:e.ml||0,mr:e.mr||0,gl:e.gl||0,gr:e.gr||0,
       sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,
       br:e.bridge&&(e.layer||0)>=1?(e.layer||1)*6:0,side};});
-  TLVR.edges=E;
+  TLVR.edges=E;TLVR.nodes=NODES_;
   TLVR.main=new Map();      // (the main streets, by 32 m cells reaching their shops: the buildings' shop fronts)
   for(const e of E){if(!e.draw||e.br||!/^(primary|secondary|tertiary)(_link)?$/.test(e.type))continue;const r=e.w/2+12;
     for(let k=1;k<e.P.length;k++){const a=e.P[k-1],b=e.P[k],sg=[a[0],a[1],b[0],b[1],e.w];
@@ -2752,6 +2753,68 @@ function tlvRoadMeshes(grassM){
     const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=k==='curb'||k==='cbw'||k==='crw';scene.add(m);c.m.push(m);c.b[k]=null;}
   for(const c of TLVR.cells.values())c.b.roadL=null;
 }
+// the streets' things, by each side's cross-section: lamps at the curb (their arm over the road), street trees,
+// bins, hydrants, benches on the wide sidewalks, shrubs in the front gardens, the medians' rows of trees (palms on
+// a narrow one) with lamps and benches; and a traffic light on the right of each lane group coming to a signalled
+// junction (its two axes taking turns, as the old city's: phase 'x' and 'z' of light())
+function tlvProps(){
+  const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
+  const lamps=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
+  const OCC=new Map(),ok=(x,z,r)=>{for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
+      for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return false;return true;},
+    put=(x,z)=>{const k=Math.floor(x/4)+'|'+Math.floor(z/4);(OCC.get(k)||OCC.set(k,[]).get(k)).push([x,z]);};
+  const cross=new Map();for(const c of TLVD.roads.crossings||[])(cross.get(c.e)||cross.set(c.e,[]).get(c.e)).push(c.s);
+  const at=(e,s)=>{const P=e.P;let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(acc+L>=s||i===P.length-1){const t=L?clamp((s-acc)/L,0,1):0,ux=(b[0]-a[0])/(L||1),uz=(b[1]-a[1])/(L||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,ux,uz];}acc+=L;}};
+  const thin=MOBILE?2:1;
+  const tree=(x,y,z,big)=>{const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
+  for(const e of E){if(!e.T||e.br)continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
+    const free=s=>s>S0+8&&s<S1-8&&!cs.some(c=>Math.abs(c-s)<3.5);
+    for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
+      const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2])};};
+      if(md){
+        for(let s=S0+10;s<S1-8;s+=30){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
+        for(let s=S0+5;s<S1-5;s+=8*thin){if(!free(s))continue;
+          if(md<2.6){const p=pt(s,h+md);if(ok(p.x,p.z,5)){const k=Math.floor(H(p.x,p.z,4)*3);palms[k].push([p.x,p.y,p.z,H(p.x,p.z,5)*6.28,k]);addPost(p.x,p.z,0.3);put(p.x,p.z);}}
+          else{const p=pt(s,h+md*0.62);if(ok(p.x,p.z,4))tree(p.x,p.y,p.z,md>6);}}
+        if(md>5)for(let s=S0+24;s<S1-10;s+=40*thin){const p=pt(s,h+md*0.3);if(ok(p.x,p.z,2.5)){benches.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
+        continue;}
+      if(sw<1.5)continue;
+      for(let s=S0+10;s<S1-8;s+=30){if(!free(s))continue;const p=pt(s,h+0.5);if(!ok(p.x,p.z,3))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
+      if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(ok(p.x,p.z,4))tree(p.x,p.y,p.z,sw>5);}
+      for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(ok(p.x,p.z,1.5)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
+      for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+0.55);if(ok(p.x,p.z,1.5)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}
+      if(sw>=4.5)for(let s=S0+20+H(e.k,sg,9)*30;s<S1-10;s+=80*thin){if(!free(s))continue;const p=pt(s,h+sw-0.9);if(ok(p.x,p.z,2.5)){benches.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
+      if(gd>=1.5)for(let s=S0+3;s<S1-3;s+=6*thin){const p=pt(s,h+sw+gd/2);if(!ok(p.x,p.z,2.5))continue;const n=H(p.x,p.z,10)<0.6?'Shrub':'Oleander';
+        SH[n].push([p.x,p.y+0.02,p.z,H(p.x,p.z,11)*6.28,0,0.8+0.4*H(p.x,p.z,12)]);put(p.x,p.z);}
+    }}
+  // the traffic lights
+  ND.forEach((nd,ni)=>{if(!nd.sig||nd.e.length<3)return;const N0={signal:true,t0:H(nd.x,nd.z,13)*26};nd.L=N0;let a0=null;
+    for(const e of nd.e){if(!e.T||e.a===e.b)continue;const atA=e.a===ni,P=e.T,p=atA?P[0]:P[P.length-1],q=atA?P[Math.min(1,P.length-1)]:P[Math.max(0,P.length-2)];
+      const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],r=[-u[1],u[0]],ang=Math.atan2(u[1],u[0]);if(a0===null)a0=ang;
+      let d=Math.abs(ang-a0)%Math.PI;const ax=d<Math.PI/4||d>3*Math.PI/4?'x':'z';
+      if(atA)e.sigA={n:N0,ax};else e.sigB={n:N0,ax};
+      if(!(atA?e.lb:e.lf))continue;const hM=atA?e.hl:e.hr,x=p[0]-r[0]*(hM+0.6),z=p[1]-r[1]*(hM+0.6);
+      sig.push([x,nd.h+0.15,z,Math.atan2(u[0],u[1])]);SIGNALS.push({n:N0,ax});addPost(x,z,0.15);}});
+  thingSet('Lamp',lamps);
+  {const Hh=[],Pp=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);Hh.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
+      Pp.push([x+sx*3.4,y-0.1,z+cz*3.4,9.5]);NIGHT.refl.push([x+sx*2.05,y,z+cz*2.05,7.3,1,0.72,0.42]);}
+    nightPoints(Hh,2.2);nightPools(Pp,new THREE.Color(1,0.68,0.38),0.6);}
+  thingSet('Hydrant',hyd);thingSet('StreetBin',bins);thingSet('Bench',benches);
+  for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
+  if(TREESG&&TREESG.scene.getObjectByName('Ficus')){for(const D of [TR,SH])for(const n in D)if(D[n].length&&TREESG.scene.getObjectByName(n))lodInstanced(tpl(TREESG.scene,n,false),tpl(TREESG.scene,n+'L',false),D[n],TSPEC[n]);}
+  else{const all=Object.values(TR).flat();for(let k=0;k<2;k++)lodInstanced(PROPS['Tree'+k],PROPS['Tree'+k+'L'],all.filter((p,i)=>i%2===k));}
+  if(sig.length){const body={parts:PROPS.Signal.parts.filter(p=>!p.name.startsWith('Lens')),x:{}};instanced(body,sig,true,300);
+    lensMeshes={};
+    for(const p of PROPS.Signal.parts.filter(p=>p.name.startsWith('Lens'))){
+      const im=new THREE.InstancedMesh(p.geo,new THREE.MeshBasicMaterial({color:0xffffff,toneMapped:false}),sig.length);
+      sig.forEach(([x,y,z,a],k)=>{_q.setFromAxisAngle(_up,a);_m4.compose(new THREE.Vector3(x,y,z),_q,new THREE.Vector3(1,1,1));im.setMatrixAt(k,_m4);im.setColorAt(k,new THREE.Color(0,0,0));});
+      im.frustumCulled=false;scene.add(im);lensMeshes[p.name]=im;}}
+  updateLOD();
+  TLVS.props={lamps:lamps.length,trees:Object.values(TR).reduce((a,b)=>a+b.length,0),palms:palms.flat().length,shrubs:SH.Shrub.length+SH.Oleander.length,bins:bins.length,hyd:hyd.length,benches:benches.length,sig:sig.length};
+}
+// a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
+function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
 function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const v=Math.hypot(c.x-x,c.z-z)<1100;for(const m of c.m)m.visible=v;}}
 // three parked cars by the start, on the nearest street's right-hand side
 function tlvParked(){
@@ -8467,9 +8530,15 @@ function cullSets(){
   if(MOBILE&&++CULLQ.n<4&&camera.position.distanceToSquared(CULLQ.p)<1&&_cqd.dot(CULLQ.d)>0.99939&&camera.fov===CULLQ.fov){updateLOD();return;}
   CULLQ.n=0;CULLQ.p.copy(camera.position);CULLQ.d.copy(_cqd);CULLQ.fov=camera.fov;
   for(const S of CULL){let n=0;const v2=S.vis*S.vis;
-    for(let k=0;k<S.list.length;k++){if(!S.alive[k])continue;const p=S.list[k],dx=p[0]-cx,dz=p[2]-cz;
+    // (a big set: its things by 64 m cells, only the cells within reach looked at)
+    if(S.list.length>400&&!S.cells){const G=new Map();S.list.forEach((p,k)=>{const i=Math.floor(p[0]/64),j=Math.floor(p[2]/64),q=i+'|'+j;let c=G.get(q);
+      if(!c)G.set(q,c={x:(i+0.5)*64,z:(j+0.5)*64,i:[]});c.i.push(k);});S.cells=[...G.values()];}
+    const lim=S.vis+32;
+    for(let ci=0,nc=S.cells?S.cells.length:1;ci<nc;ci++){const C=S.cells?S.cells[ci]:null;if(C&&(Math.abs(C.x-cx)>lim||Math.abs(C.z-cz)>lim))continue;
+     const I=C?C.i:null,m=C?I.length:S.list.length;
+     for(let q=0;q<m;q++){const k=C?I[q]:q;if(!S.alive[k])continue;const p=S.list[k],dx=p[0]-cx,dz=p[2]-cz;
       if(dx*dx+dz*dz>v2||!seen(p[0],p[1]+S.cy,p[2],S.r,S.shadow))continue;
-      for(const im of S.ims)im.setMatrixAt(n,S.mats[k]);n++;}
+      for(const im of S.ims)im.setMatrixAt(n,S.mats[k]);n++;}}
     for(const im of S.ims){im.count=n;im.visible=n>0;if(n){const u=im.instanceMatrix;u.updateRange.offset=0;u.updateRange.count=n*16;u.needsUpdate=true;}}   // (none in range: not drawn at all, nor into the shadows)
   }
   updateLOD();
@@ -13504,7 +13573,7 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{cullSets,updateLOD,updateSignals,CULL,CULLQ},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
