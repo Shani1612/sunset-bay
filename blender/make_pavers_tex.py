@@ -1,4 +1,4 @@
-# Sunset Bay: Tel Aviv's sidewalk pavers (from the user's photo): grey concrete pavers 30 x 20 cm in running bond
+# Sunset Bay: Tel Aviv's sidewalk pavers (from the user's photo): grey concrete pavers 20 x 20 cm (square) in running bond
 # (each row shifted half a paver), dark joints of grit about 7 mm, each paver a slightly different grey with darker
 # stains, fine speckle and worn, rounded edges. Tiles seamlessly; 1024 px for 1.2 m (4 pavers across, 6 rows).
 # Writes city/assets/tex/pavers_{albedo,normal}.jpg
@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image, ImageFilter
 N=1024; rng=np.random.default_rng(79)
 PX=N/1.2                                    # px per metre
-PW,PH=0.30*PX,0.20*PX                       # a paver, px (4 x 6 in the tile)
+PW,PH=0.20*PX,0.20*PX                       # a paver, px (6 x 6 in the tile)
 yy,xx=np.mgrid[0:N,0:N].astype(np.float32)
 
 def fbm(cells,oct=4,seed=0):
