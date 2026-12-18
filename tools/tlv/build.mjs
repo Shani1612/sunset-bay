@@ -80,6 +80,7 @@ function addBld(id,t,outer,holes,part){
   const hs=(holes||[]).map(ring).filter(h=>h&&Math.abs(area2(h))>=1).map(h=>orient(h,false));
   const kind=t.building||t['building:part']||'yes';
   const b={id,o:orient(o,true),holes:hs,h:heightOf(t,id,a),base:baseOf(t),kind,part:!!part};
+  {const lv=num(t['building:levels']);if(isFinite(lv)&&lv>0)b.lv=Math.round(lv);}
   if(t['building:colour'])b.colour=t['building:colour'];if(t['roof:shape'])b.roof=t['roof:shape'];
   if(kind==='roof'){b.roofOnly=true;stat.roofs++;}
   b.c=centroid(b.o);B.push(b);
@@ -195,7 +196,7 @@ const TS=250,tiles=new Map(),tk=(i,j)=>i+'_'+j;
 const tileOf=(x,z,s)=>[Math.floor(x/s),Math.floor(z/s)];
 const T=(i,j)=>tiles.get(tk(i,j))||tiles.set(tk(i,j),{i,j,b:[],trees:[],poi:[]}).get(tk(i,j));
 const bOut=b=>{const o={id:b.id,o:b.o.map(([x,z])=>[dm(x),dm(z)]),h:Math.round(b.h*10)/10,base:Math.round(b.base*10)/10,kind:b.kind};
-  if(b.holes.length)o.holes=b.holes.map(h=>h.map(([x,z])=>[dm(x),dm(z)]));if(b.colour)o.colour=b.colour;if(b.roof)o.roof=b.roof;if(b.roofOnly)o.roofOnly=1;if(b.part)o.part=1;return o;};
+  if(b.holes.length)o.holes=b.holes.map(h=>h.map(([x,z])=>[dm(x),dm(z)]));if(b.colour)o.colour=b.colour;if(b.roof)o.roof=b.roof;if(b.roofOnly)o.roofOnly=1;if(b.part)o.part=1;if(b.lv)o.lv=b.lv;return o;};
 for(const b of B){const [i,j]=tileOf(b.c[0],b.c[1],TS);T(i,j).b.push(b);}
 for(const p of trees){const [i,j]=tileOf(p[0],p[1],TS);T(i,j).trees.push([dm(p[0]),dm(p[1])]);}
 for(const p of pois){const [i,j]=tileOf(p.x,p.z,TS);T(i,j).poi.push({...p,x:dm(p.x),z:dm(p.z)});}

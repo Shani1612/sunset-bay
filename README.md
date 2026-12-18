@@ -2478,3 +2478,25 @@ What the converter does:
 Sources and materials:
 - The clips come from the old people, `m_ca01`/`f_ca01` (and the old player, for Jump). Get them from git history at commit 61464d0.
 - The material `NPC_Own` is drawn with its own textures and no palette (`T.own`); the crowd uses its map and no tint.
+
+## Tel Aviv (`?city=tlv`): buildings styled from their data
+Every building in the OSM tiles is styled automatically from its kind, height and floors (`building:levels`, which
+`tools/tlv/build.mjs` now writes as `lv`). Footprints and positions are left exactly as they are.
+- `tlvStyle(b)` picks the type: residential (Bauhaus), tower or office, public, or service. It also picks the floor
+  height, the colour (white, cream, sand or pale yellow, or `building:colour`), pilotis, ribbon windows and the
+  balcony kind. Everything comes from a hash of the building's id, so the same building always looks the same.
+- **Windows (shader, no extra draw calls):** walls carry the attributes `sty` and `fuv`, and the shader in `tlvMat()`
+  draws from them:
+  - the windows by floor, with reveal shade, roller shutters half down, louvred side shutters and ground-floor bars;
+  - weathering and floor bands;
+  - the dark pilotis floor;
+  - shop fronts with signs on walls that face a main street (`TLVR.main`: primary, secondary and tertiary).
+- **Detail mesh (`tlvDetail`), one per tile:**
+  - what it holds:
+    - pilotis columns (the ground floor is set back 1.4 m);
+    - balconies: Bauhaus strips, small ones with railings, rounded ones, closed-in ones and solid ones;
+    - fabric and shop awnings and air conditioners;
+    - a stair house and solar heaters on the roofs.
+  - reach and building: it is built within 250 m (160 m on a phone or low quality), over several frames (4 ms a frame,
+    2.5 ms on a phone).
+  - caps: 60k triangles a tile (35k on a phone), and no shadows on a phone.
