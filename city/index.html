@@ -9396,24 +9396,33 @@ function updateAI(c,dt){
     if(st!=='green'&&dist>-0.5&&(st==='red'||dist>c.v*c.v/10+1))target=Math.min(target,Math.sqrt(Math.max(0,7*(dist-0.3))));
     const D=DIRS[ai.k];for(const b of BUMPS)if(b.ax===D.ax&&Math.abs((D.ax==='x'?c.z:c.x)-b.c)<8){const d=(b.t-(D.ax==='x'?c.x:c.z))*(D.ax==='x'?D.dx:D.dz);
       if(d>-3&&d<30)target=Math.min(target,3.5+Math.max(0,d-4)*0.35);}    // (over a speed bump: slowly)
+    // (yielding at the crossing: within 12 m of it, wait for a car in it on a crossing path, or (turning left) for a
+    // moving oncoming car within 35 m)
+    const dj=ai.len-ai.s,B=ai.B;
+    if(dj<12&&dist>-0.5&&B&&B.x!==undefined){const left=ai.next!==undefined&&turnSide(ai.k,ai.next)===1,cfx=Math.sin(c.a),cfz=Math.cos(c.a);let wait=false;
+      const scan=o=>{if(wait||o===c||o.hidden||o.mode==='parked'||Math.abs(o.v)<0.5)return;const ofx=Math.sin(o.a),ofz=Math.cos(o.a),dot=ofx*cfx+ofz*cfz;
+        if(Math.abs(dot)<0.5&&Math.abs(o.x-B.x)<11&&Math.abs(o.z-B.z)<11){wait=true;return;}
+        if(left&&dot<-0.8&&Math.abs(o.v)>1){const dx=o.x-c.x,dz=o.z-c.z,al=dx*cfx+dz*cfz;if(al>0&&al<35&&Math.abs(dx*cfz-dz*cfx)<9)wait=true;}};
+      nearCars(B.x,B.z,scan);if(left&&!wait)nearCars(c.x+cfx*25,c.z+cfz*25,scan);
+      if(wait)target=Math.min(target,Math.sqrt(Math.max(0,7*(dist-0.3))));}
   }
-  const fx=Math.sin(c.a),fz=Math.cos(c.a);let gap=99;
+  const fx=Math.sin(c.a),fz=Math.cos(c.a);let gap=99,lv=0;
   nearCars(c.x+fx*15,c.z+fz*15,o=>{
     if(o===c||(ai.phase==='park'&&o.mode==='parked'))return;const dx=o.x-c.x,dz=o.z-c.z,along=dx*fx+dz*fz;
     if(along<=0||along>30)return;if(Math.abs(dx*fz-dz*fx)>(ai.phase==='turn'?1.6:1.25))return;
-    gap=Math.min(gap,along-(c.len+o.len)/2);
+    const g=along-(c.len+o.len)/2;if(g<gap){gap=g;lv=Math.max(0,o.v||0);}
   });
   nearWalkers(c.x+fx*7,c.z+fz*7,w=>{
     const dx=w.x-c.x,dz=w.z-c.z,along=dx*fx+dz*fz;
-    if(along<=0||along>14||Math.abs(dx*fz-dz*fx)>1.5)return;gap=Math.min(gap,along-c.len/2-0.8);
+    if(along<=0||along>14||Math.abs(dx*fz-dz*fx)>1.5)return;const g=along-c.len/2-0.8;if(g<gap){gap=g;lv=0;}
     if(w===player&&along<9&&c.v<1&&Math.random()<dt*0.4)horn(c);
   });
   if(c.ghost>0){c.ghost-=dt;gap=99;}
   if(c.bump>0){c.bump-=dt;target=0;}
   if(gap<99)target=Math.min(target,Math.max(0,(gap-2.2)*1.2));
-  c.v=target>c.v?Math.min(target,c.v+2.8*dt):Math.max(target,c.v-8*dt);
+  const v0=c.v;if(target<0.05)c.v=Math.max(0,c.v-8*dt);else hwIDM(c,target,gap,lv,dt,2.8,4,1.2);if(c.v>v0+2.8*dt)c.v=v0+2.8*dt;
   c.braking=target<c.v-0.2||c.v<0.3;
-  if(c.v<0.2&&gap<99){c.stuck+=dt;if(c.stuck>7){c.ghost=2.5;c.stuck=0;}}else c.stuck=0;
+  if(c.v<0.2&&gap<99){c.stuck+=dt;if(c.stuck>7&&Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>120){c.ghost=2.5;c.stuck=0;}}else c.stuck=0;
   ai.s+=c.v*dt;
   if(ai.phase==='park'){if(ai.s>=ai.len-0.05){parked(c);return;}}
   else if(ai.phase==='leave'){if(ai.s>=ai.len){const e=ai.endS+ai.s-ai.len;setLane(c,ai.n,ai.k,e);}}
@@ -10009,10 +10018,11 @@ function physStep(c,inp,h){
   const Fz=[Ff/2-dLat*P.b/P.L,Ff/2+dLat*P.b/P.L,Fr/2-dLat*P.a/P.L,Fr/2+dLat*P.a/P.L].map(v=>Math.max(0,v));
   let sU=0,sW=0,tq=0,slide=0;
   const driven=P.drive==='awd'?[0.2,0.2,0.3,0.3]:[0.5,0.5,0,0];
+  const mu=(c.off===1?0.75:c.off===1.6?0.6:MU)*(1-0.28*WX.wet);
   for(let i=0;i<4;i++){
     const Wh=P.W[i],d=Wh.front?c.steer:0,cd=Math.cos(d),sd=Math.sin(d);
     const ui=u-r*Wh.x,wi=w+r*Wh.z,uw=ui*cd+wi*sd,ww=-ui*sd+wi*cd;
-    const lim=MU*Fz[i];
+    const lim=mu*Fz[i];
     let Fx=Fdrive*driven[i];
     if(brk&&Math.abs(uw)>0.05)Fx-=Math.sign(uw)*P.brake*(Wh.front?0.65:0.35)/2;
     Fx-=Math.sign(uw)*0.012*Fz[i]*Math.min(1,Math.abs(uw));                // rolling resistance
