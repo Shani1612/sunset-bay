@@ -10836,14 +10836,45 @@ function initAudio(){
   // the planes' engines: a low roar (its loudness from the nearest moving plane)
   const pn=AC.createBufferSource(),pf=AC.createBiquadFilter(),pg=AC.createGain();pn.buffer=nb;pn.loop=true;pf.type='lowpass';pf.frequency.value=380;pg.gain.value=0;
   pn.connect(pf);pf.connect(pg);pg.connect(AC.destination);pn.start();eng.pl={g:pg};
+  // (v60) the engine's roar under load: noise through a band, by the throttle
+  {const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=nb;s.loop=true;f.type='bandpass';f.frequency.value=520;f.Q.value=0.9;g.gain.value=0;
+    s.connect(f);f.connect(g);g.connect(AC.destination);s.start();eng.ld={g,f};}
+  // (v60) sound in space: the listener moves with the camera; the 4 nearest cars hum; the sea, birds by day, crickets at night
+  SND.hum=[];for(let i=0;i<4;i++){const o=AC.createOscillator(),f=AC.createBiquadFilter(),g=AC.createGain(),P=panner();o.type='sawtooth';o.frequency.value=45;
+    f.type='lowpass';f.frequency.value=260;g.gain.value=0;o.connect(f);f.connect(g);g.connect(P);o.start();SND.hum.push({o,g,P});}
+  {const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),lfo=AC.createOscillator(),lg=AC.createGain();s.buffer=nb;s.loop=true;f.type='lowpass';f.frequency.value=700;
+    g.gain.value=0;lfo.frequency.value=0.11;lg.gain.value=0.5;lfo.connect(lg);const m=AC.createGain();m.gain.value=0.5;lg.connect(m.gain);
+    s.connect(f);f.connect(m);m.connect(g);g.connect(AC.destination);s.start();lfo.start();SND.sea=g;}
+  {const s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain(),lfo=AC.createOscillator(),m=AC.createGain();s.buffer=nb;s.loop=true;f.type='bandpass';f.frequency.value=4400;f.Q.value=14;
+    lfo.type='square';lfo.frequency.value=14;m.gain.value=0;lfo.connect(m.gain);g.gain.value=0;s.connect(f);f.connect(m);m.connect(g);g.connect(AC.destination);s.start();lfo.start();SND.cri=g;}
+}
+const SND={t:0,bird:2};
+function panner(){const P=AC.createPanner();P.panningModel='equalpower';P.distanceModel='linear';P.refDistance=1;P.maxDistance=1e5;P.rolloffFactor=0;P.connect(AC.destination);return P;}
+function setPos(P,x,y,z){if(P.positionX){P.positionX.value=x;P.positionY.value=y;P.positionZ.value=z;}else P.setPosition(x,y,z);}
+const _lf=new THREE.Vector3(),_lu=new THREE.Vector3();
+function updateSound(dt){if(!AC||!SND.hum)return;const L=AC.listener,p=camera.position;camera.getWorldDirection(_lf);_lu.set(0,1,0).applyQuaternion(camera.quaternion);
+  if(L.positionX){L.positionX.value=p.x;L.positionY.value=p.y;L.positionZ.value=p.z;L.forwardX.value=_lf.x;L.forwardY.value=_lf.y;L.forwardZ.value=_lf.z;L.upX.value=_lu.x;L.upY.value=_lu.y;L.upZ.value=_lu.z;}
+  else{L.setPosition(p.x,p.y,p.z);L.setOrientation(_lf.x,_lf.y,_lf.z,_lu.x,_lu.y,_lu.z);}
+  const t=AC.currentTime;if((SND.t-=dt)>0)return;SND.t=0.25;
+  const near=[];nearCars(p.x,p.z,c=>{if(c===player.car||c.hidden||c.mode==='parked'||Math.abs(c.v||0)<0.5)return;const d=Math.hypot(c.x-p.x,c.z-p.z);if(d<60)near.push([d,c]);});
+  near.sort((a,b)=>a[0]-b[0]);
+  for(let i=0;i<4;i++){const H=SND.hum[i],e=near[i];if(!e){H.g.gain.setTargetAtTime(0,t,0.2);continue;}const [d,c]=e;
+    setPos(H.P,c.x,(c.y||0)+0.5,c.z);H.o.frequency.setTargetAtTime(38+Math.abs(c.v)*2.6,t,0.2);H.g.gain.setTargetAtTime(0.022*Math.pow(1-d/60,2),t,0.2);}
+  const night=NIGHT.n>0.5,shore=Math.max(0,1-Math.max(0,p.x-SHORE)/140)*(p.z>BEACH_Z0-100&&p.z<BEACH_Z1+100?1:0);
+  SND.sea.gain.setTargetAtTime(0.05*shore,t,0.5);SND.cri.gain.setTargetAtTime(night&&!player.car?0.012:0,t,1);
+  if(!night&&!player.car&&(SND.bird-=0.25)<=0){SND.bird=rand(1.5,6);const P=panner();setPos(P,p.x+rand(-25,25),p.y+rand(4,10),p.z+rand(-25,25));
+    const o=AC.createOscillator(),g=AC.createGain(),f0=rand(2600,4200);o.type='sine';g.gain.value=0;o.connect(g);g.connect(P);
+    for(let k=0;k<3;k++){const t0=t+k*0.14;o.frequency.setValueAtTime(f0,t0);o.frequency.exponentialRampToValueAtTime(f0*1.35,t0+0.08);g.gain.setValueAtTime(0.012,t0);g.gain.setTargetAtTime(0,t0+0.07,0.02);}
+    o.start(t);o.stop(t+0.5);o.onended=()=>P.disconnect();}
 }
 function engine(rpm,on,slide){if(!eng)return;const t=AC.currentTime,hz=rpm/60*2;eng.o.frequency.setTargetAtTime(hz,t,0.05);eng.o2.frequency.setTargetAtTime(hz*0.5,t,0.05);
   eng.g.gain.setTargetAtTime(player.car?(on?0.05:0.032):0,t,0.12);eng.f.frequency.setTargetAtTime(250+rpm*0.12,t,0.08);
-  if(eng.sq)eng.sq.g.gain.setTargetAtTime(player.car?Math.min(0.07,(slide||0)*0.022):0,t,0.05);}
-function tone(hz,dur,type,vol){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=hz;g.gain.value=vol||0.05;
-  g.gain.setTargetAtTime(0,AC.currentTime+dur*0.7,dur*0.2);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}
+  if(eng.sq)eng.sq.g.gain.setTargetAtTime(player.car?Math.min(0.07,(slide||0)*0.022):0,t,0.05);
+  if(eng.ld){const th=typeof on==='number'?on:on?1:0;eng.ld.g.gain.setTargetAtTime(player.car?0.03*th:0,t,0.1);eng.ld.f.frequency.setTargetAtTime(300+rpm*0.08,t,0.1);}}
+function tone(hz,dur,type,vol,dest){if(!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=hz;g.gain.value=vol||0.05;
+  g.gain.setTargetAtTime(0,AC.currentTime+dur*0.7,dur*0.2);o.connect(g);g.connect(dest||AC.destination);o.start();o.stop(AC.currentTime+dur);}
 let hornT=0;
-function horn(c){if(!AC||hornT>0)return;const d=c?Math.hypot(c.x-player.x,c.z-player.z):0;if(d>45)return;hornT=0.6;const v=0.05*(1-d/50);tone(405,0.35,'square',v);tone(510,0.35,'square',v*0.8);}
+function horn(c){if(!AC||hornT>0)return;const d=c?Math.hypot(c.x-player.x,c.z-player.z):0;if(d>45)return;hornT=0.6;const v=0.05*(1-d/50);let P=null;if(c){P=panner();setPos(P,c.x,(c.y||0)+0.8,c.z);setTimeout(()=>P.disconnect(),600);}tone(405,0.35,'square',v,P);tone(510,0.35,'square',v*0.8,P);}
 // (v54) the player's indicators (1 left, -1 right; again: off), cancelled after a turn; the hazard lights
 function indicate(d){const c=player.car;c.ind=c.ind===d?0:d;c.indYaw=0;c.indA=c.a;}
 function hazards(){const c=player.car;c.haz=!c.haz;c.hazT=0;}
@@ -11946,11 +11977,11 @@ function reTraffic(c){
 // ---- the siren: two oscillators swept by a slow one (a wail; a fast yelp when near), louder as the nearest comes
 let SIREN=null;
 function siren(cops){
-  if(!AC)return;let d=1e9;for(const c of cops)d=Math.min(d,pdist(c));
+  if(!AC)return;let d=1e9,cn=null;for(const c of cops){const e=pdist(c);if(e<d){d=e;cn=c;}}
   if(!SIREN&&d<400){const o=AC.createOscillator(),lfo=AC.createOscillator(),lg=AC.createGain(),g=AC.createGain(),f=AC.createBiquadFilter();
     o.type='sawtooth';o.frequency.value=900;lfo.type='sine';lfo.frequency.value=0.32;lg.gain.value=320;f.type='lowpass';f.frequency.value=2200;
-    lfo.connect(lg);lg.connect(o.frequency);o.connect(f);f.connect(g);g.connect(AC.destination);g.gain.value=0;o.start();lfo.start();SIREN={o,lfo,g};}
-  if(!SIREN)return;const t=AC.currentTime,v=d>400?0:0.045*Math.pow(1-d/400,2);
+    const P=panner();lfo.connect(lg);lg.connect(o.frequency);o.connect(f);f.connect(g);g.connect(P);g.gain.value=0;o.start();lfo.start();SIREN={o,lfo,g,P};}
+  if(!SIREN)return;if(cn)setPos(SIREN.P,cn.x,(cn.y||0)+1.5,cn.z);const t=AC.currentTime,v=d>400?0:0.045*Math.pow(1-d/400,2);
   SIREN.g.gain.setTargetAtTime(v,t,0.2);SIREN.lfo.frequency.setTargetAtTime(d<60?3.2:0.32,t,0.3);
 }
 // ---- the stations (police.glb, blender/make_police.py): a three-storey building facing the street, its sign, a flag,
@@ -12677,7 +12708,7 @@ let UPD_FRAME=0,_hitCar=null;const _circ3=[{x:0,z:0},{x:0,z:0},{x:0,z:0}];
 function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||q.mode==='ride'||Math.abs(q.x-c.x)>4||Math.abs(q.z-c.z)>4)return;
   for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
-  clock+=dt;hornT-=dt;alarmTick();if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
+  clock+=dt;hornT-=dt;alarmTick();updateSound(dt);if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
   buildGrids();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   const _fr=(++UPD_FRAME)&3,_cx=camera.position.x,_cz=camera.position.z,_jc=job&&job.car;
