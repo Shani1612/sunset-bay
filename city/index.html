@@ -166,6 +166,7 @@ body.touch #mpLog{bottom:300px}
   <div id="status">טוען את העיר…</div>
   <input id="mpName" maxlength="20" autocomplete="off" placeholder="השם שלך מעל הראש (לא חובה)">
   <div id="mpModes" role="group" aria-label="בחירת חדר">
+    <button id="mpSolo" type="button" aria-pressed="true" class="active">שחק לבד</button>
     <button id="mpCreate" type="button" aria-pressed="false">צור חדר</button>
     <button id="mpJoin" type="button" aria-pressed="false">הצטרף לחדר</button>
   </div>
@@ -12321,7 +12322,7 @@ function mpMockRoom(){
     peers(){return snap.length?snap:[me()];},onPeers(fn){hs.push(fn);setTimeout(rebuild,0);return ()=>{};},connected(){return !dead;},onConnection(fn){setTimeout(()=>fn(true),0);return ()=>{};}};
 }
 async function mpTrysteroRoom(roomId){
-  const {joinRoom,selfId}=await import('https://esm.run/trystero@0.17.0/torrent');
+  const {joinRoom,selfId}=await import('https://cdn.jsdelivr.net/npm/trystero@0.17.0/torrent/+esm');
   const room=joinRoom({appId:'sunset-bay-city-mp',
     trackerUrls:['wss://tracker.webtorrent.dev','wss://tracker.files.fm:7073/announce','wss://fediverse.tv/tracker/socket','wss://tracker.btorrent.xyz'],
     rtcConfig:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}]}},roomId);
@@ -12359,7 +12360,9 @@ async function mpStart(){
   if(LOOKQ.get('mp')==='mock'&&typeof BroadcastChannel!=='undefined')room=mpMockRoom();
   else if(window.claude&&typeof window.claude.use==='function'){
     try{room=await window.claude.use('room');}catch(e){room=null;}
-    try{MP.user=await window.claude.use('user');}catch(e){MP.user=null;}}
+    try{MP.user=await window.claude.use('user');}catch(e){MP.user=null;}
+    // (a room code: its own group inside the page's room; nobody else hears it)
+    if(room&&/^\d{4}$/.test(roomId)&&typeof room.join==='function')try{room=await room.join('sb-'+roomId);}catch(e){console.warn('room join',e);}}
   if(!room&&LOOKQ.get('mp')!=='mock')try{room=await mpTrysteroRoom(roomId);}catch(e){console.warn('Trystero room',e);MP.starting=false;MP.status='';return;}
   if(!room){MP.starting=false;MP.status='';return;}
   MP.room=room;MP.me=room.selfId||MP.me;MP.meH=MP.me?mpHash(MP.me):MP.meH;MP.connection='searching';MP.on=true;MP.t0=mpNow();
@@ -12662,17 +12665,15 @@ function mpAvatars(dt,now){
     if(m.g.visible&&d>160&&mode===0)m.g.visible=false;}
   MP.planes.length=0;for(const [,A] of MP.av)if(A.plane&&A.cur&&A.cur.mode===2)MP.planes.push(A.plane);
 }
-let gameReady=false,mpMode='';
+let gameReady=false,mpMode='solo';
 function mpUpdatePlay(){
   const validRoom=/^\d{4}$/.test($('mpRoom').value.trim());
   $('play').disabled=!gameReady||!mpMode||(mpMode==='join'&&!validRoom);
 }
 function mpSetMode(mode){
   mpMode=mode;
-  const create=mode==='create';
-  $('mpCreate').classList.toggle('active',create);$('mpCreate').setAttribute('aria-pressed',String(create));
-  $('mpJoin').classList.toggle('active',!create);$('mpJoin').setAttribute('aria-pressed',String(!create));
-  $('mpRoom').hidden=create;$('mpCreated').hidden=!create;
+  for(const [id,m] of [['mpSolo','solo'],['mpCreate','create'],['mpJoin','join']]){$(id).classList.toggle('active',mode===m);$(id).setAttribute('aria-pressed',String(mode===m));}
+  $('mpRoom').hidden=mode!=='join';$('mpCreated').hidden=mode!=='create';
   mpUpdatePlay();
 }
 // the name (kept on this device only), the room choice and the chat line
@@ -12690,6 +12691,7 @@ function mpSetMode(mode){
     mpSetMode('create');
   });
   $('mpJoin').addEventListener('click',()=>mpSetMode('join'));
+  $('mpSolo').addEventListener('click',()=>mpSetMode('solo'));
   $('mpCopy').addEventListener('click',async()=>{
     const link=new URL(location.href);link.searchParams.set('room',$('mpCode').textContent);
     try{await navigator.clipboard.writeText(link.href);$('mpCopyStatus').textContent='הקישור הועתק';}
@@ -12800,7 +12802,7 @@ function startGame(){
   state='play';$('start').hidden=true;$('hud').hidden=false;if(MOBILE){$('touch').hidden=false;document.body.classList.add('touch');}
   if(!AC)initAudio();else if(AC.state==='suspended')AC.resume();
   addMoney(100);flash('ברוכים הבאים לסאנסט ביי');
-  mpStart();
+  if(mpMode!=='solo'||LOOKQ.get('mp')==='mock')mpStart();   // (alone: no room at all)
 }
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
