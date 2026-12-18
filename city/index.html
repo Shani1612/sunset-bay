@@ -143,6 +143,7 @@ body.touch #mpLog{bottom:300px}
     <kbd>H</kbd> צופר · <kbd>Z</kbd> <kbd>X</kbd> איתות שמאלה וימינה · <kbd>B</kbd> מהבהבים · <kbd>L</kbd> הבהוב אורות · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     במטוס: <kbd>W</kbd><kbd>S</kbd> מנוע · <kbd>↓</kbd><kbd>↑</kbd> אף · <kbd>←</kbd><kbd>→</kbd> הטיה · <kbd>A</kbd><kbd>D</kbd> הגה · <kbd>B</kbd> בלמים · <kbd>V</kbd> תא טייס<br>
     <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
+    <div class="tlvAttr" hidden>מפה: © OpenStreetMap contributors (ODbL)</div>
   </div>
 </div>
 <div id="fade" hidden></div>
@@ -164,6 +165,7 @@ body.touch #mpLog{bottom:300px}
   <p>בנייני באוהאוס לבנים, מגדלי זכוכית, דקלים, טיילת וחוף, הכול נבנה בבלנדר. אפשר להסתובב ברחובות, לקחת כל רכב ולעבוד במשלוחים ובמונית.</p>
   <div id="bar"><i></i></div>
   <div id="status">טוען את העיר…</div>
+  <div class="tlvAttr" hidden>מפה: © OpenStreetMap contributors (ODbL)</div>
   <input id="mpName" maxlength="20" autocomplete="off" placeholder="השם שלך מעל הראש (לא חובה)">
   <div id="mpModes" role="group" aria-label="בחירת חדר">
     <button id="mpSolo" type="button" aria-pressed="true" class="active">שחק לבד</button>
@@ -213,6 +215,8 @@ renderer.outputEncoding=THREE.sRGBEncoding;
 // (test parameters, for comparing looks: ?tone=agx|aces&exp=..&hemi=..&sun=..)
 const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOKQ.get(k):d;
 const CITY_TONE=LOOKQ.get('tone')||'aces';
+// (?city=tlv: Tel Aviv 1:1 from OpenStreetMap, tools/tlv/build.mjs's city/assets/tlv; without it nothing changes)
+const TLV=LOOKQ.get('city')==='tlv';
 if(CITY_TONE==='agx'){
   // Blender's AgX for the whole city (the people's, AGX_GLSL, as three.js r160 has it) as three's custom tone mapping
   const tm=THREE.ShaderChunk.tonemapping_pars_fragment,a='vec3 CustomToneMapping( vec3 color ) { return color; }';
@@ -1696,6 +1700,7 @@ function bumpY(c,x,z){const d=(c.ax==='x'?x:z)-c.t,u=d/0.45;return Math.max(0,0.
 // the ground's height under (x, z): the fill's and the bridge deck's (over the highway the deck is only for what is
 // already up there: hint, its height a moment ago), the sidewalks and curbs, the bumps, the beach
 function groundY(x,z,hint){
+  if(TLV)return 0;                                     // (Tel Aviv, stage 1: flat; its own ground in stage 2)
   if(x>XA&&x<XD&&Math.abs(z-CZ)<8.3){const h=deckY(x);if(x<XB||x>XC||(hint!==undefined&&hint>h-1.3))return h;}
   const l=GY.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const c of l)if(onRect(c,x,z))return c.bump?bumpY(c,x,z):0.15;
   if(x>MAXX+20||Math.abs(z)>PARK_Z)return countryY(x,z,hint);
@@ -1768,6 +1773,7 @@ function collideCircle(o,r){
   if(!inShop)linesNear(o.x,o.z,oy,L=>{
     const t=clamp((o.x-L.ax)*L.ux+(o.z-L.az)*L.uz,0,L.len),qx=L.ax+L.ux*t,qz=L.az+L.uz*t,dx=o.x-qx,dz=o.z-qz,d=Math.hypot(dx,dz);
     if(d>=r+L.hw||d<1e-6)return;o.x+=dx/d*(r+L.hw-d);o.z+=dz/d*(r+L.hw-d);hit={x:dx/d,z:dz/d};});
+  if(TLV&&!inShop){const h=tlvCollide(o,r);if(h)hit=h;}
   for(const p of postsNear(o.x,o.z)){
     const dx=o.x-p.x,dz=o.z-p.z,d=Math.hypot(dx,dz),m=r+p.r;
     if(d<m&&d>1e-6){o.x+=dx/d*(m-d);o.z+=dz/d*(m-d);hit={x:dx/d,z:dz/d,post:true};}
@@ -2124,7 +2130,12 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
-manager.onLoad=()=>{if(loadFailed||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+// (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
+let TLVD=TLV?null:false;
+if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
+  Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();})))
+    .then(([index,roads])=>{TLVD={index,roads};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+manager.onLoad=()=>{if(loadFailed||TLVD===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2161,6 +2172,102 @@ const CARS={},PEOPLE=[],BUILD={variants:[],chunks:[]},PROPS={};
 const CAR_KINDS=['hatch','sedan','suv'];
 let DRAW_KINDS=CAR_KINDS;          // (the kinds drawn: the police's too, when loaded)
 const CHUNKS=[];
+// =====================================================================================================
+// (?city=tlv) Tel Aviv 1:1 (OpenStreetMap, tools/tlv/build.mjs): the buildings by tiles of 250 m (or 125), loaded
+// within 900 m of the camera (the nearest first, one a frame), let go past 1300 m; each tile one mesh of its
+// buildings' walls and roofs (white, no detail yet) and one of the tall ones (over 25 m) for beyond 600 m
+// =====================================================================================================
+const TLVS={tiles:[],busy:false,ready:null,inGrid:new Set(),poly:new Map(),fixStart:true,mat:null};
+function tlvWorld(){
+  // (the old city's solids, posts and barriers out: only the sea's kept)
+  for(let i=SOLIDS.length-1;i>=0;i--)if(!SOLIDS[i].open)SOLIDS.splice(i,1);
+  POSTS.clear();LSOL.clear();
+  newChunk(true);                                      // (the frame draws once there is a chunk)
+  TLVS.mat=new THREE.MeshStandardMaterial({color:0xf2efe8,roughness:0.9,metalness:0});
+  TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
+  try{buildBeach();}catch(e){console.warn('tlv beach',e);}
+}
+function tlvTileD(t,x,z){const dx=Math.max(t.x0-x,0,x-(t.x0+t.s)),dz=Math.max(t.z0-z,0,z-(t.z0+t.s));return Math.hypot(dx,dz);}
+function tlvTiles(){
+  const x=camera.position.x,z=camera.position.z;let best=null;
+  for(const t of TLVS.tiles){t.d=tlvTileD(t,x,z);
+    if(t.st===2){
+      if(t.d>1300){for(const m of [t.near,t.far])if(m){scene.remove(m);m.geometry.dispose();}t.near=t.far=null;t.st=0;continue;}
+      if(t.near){t.near.visible=t.d<=600;t.near.castShadow=t.d<=400;}if(t.far)t.far.visible=t.d>600;
+    }else if(t.st===0&&t.d<900&&(!best||t.d<best.d))best=t;}
+  if(TLVS.ready){const [t,J]=TLVS.ready;TLVS.ready=null;try{tlvBuildings(t,J);}catch(e){console.warn('tlv tile '+t.f,e);}t.st=2;return;}
+  if(best&&!TLVS.busy){TLVS.busy=true;best.st=1;
+    fetch('assets/tlv/'+best.f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+      .then(J=>{TLVS.ready=[best,J];}).catch(e=>{console.warn('tlv tile '+best.f,e);best.st=3;}).finally(()=>{TLVS.busy=false;});}
+}
+function tlvInPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function tlvInside(B,x,z){if(x<B.x0||x>B.x1||z<B.z0||z>B.z1||!tlvInPoly(x,z,B.rings[0]))return false;for(let k=1;k<B.rings.length;k++)if(tlvInPoly(x,z,B.rings[k]))return false;return true;}
+function tlvBuildings(t,J){
+  const A={p:[],n:[],u:[]},F={p:[],n:[],u:[]},V=THREE.Vector2,first=!TLVS.inGrid.has(t.f);TLVS.inGrid.add(t.f);
+  const quad=(G,ax,az,cx,cz,y0,y1,u0,u1,nx,nz)=>{   // (A0,A1,C1),(A0,C1,C0): facing out (nx, nz)
+    G.p.push(ax,y0,az,ax,y1,az,cx,y1,cz, ax,y0,az,cx,y1,cz,cx,y0,cz);
+    for(let k=0;k<6;k++)G.n.push(nx,0,nz);G.u.push(u0,y0,u0,y1,u1,y1, u0,y0,u1,y1,u1,y0);};
+  for(const b of J.buildings){
+    const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
+    const y1=b.h,y0=b.roofOnly?b.h-0.3:b.base;if(!(y1>y0))continue;
+    const Gs=b.h>25?[A,F]:[A];
+    if(!b.roofOnly)for(const R of rings){let u=0;
+      for(let k=0;k<R.length;k++){const [ax,az]=R[k],[cx,cz]=R[(k+1)%R.length],dx=cx-ax,dz=cz-az,L=Math.hypot(dx,dz);if(L<1e-3)continue;
+        for(const G of Gs)quad(G,ax,az,cx,cz,y0,y1,u,u+L,dz/L,-dx/L);u+=L;}}
+    let tri=[];const pts=rings[0].concat(...rings.slice(1));
+    try{tri=THREE.ShapeUtils.triangulateShape(rings[0].map(([x,z])=>new V(x,z)),rings.slice(1).map(R=>R.map(([x,z])=>new V(x,z))));}catch(e){tri=[];}
+    for(const f of tri){let [i,j,k]=f;const a=pts[i],c=pts[j],e=pts[k];
+      if((c[1]-a[1])*(e[0]-a[0])-(c[0]-a[0])*(e[1]-a[1])<0)[j,k]=[k,j];      // (the top facing up)
+      for(const G of Gs){for(const q of [i,j,k]){G.p.push(pts[q][0],y1,pts[q][1]);G.n.push(0,1,0);G.u.push(pts[q][0],pts[q][1]);}
+        if(b.roofOnly||b.base>0.5)for(const q of [i,k,j]){G.p.push(pts[q][0],y0,pts[q][1]);G.n.push(0,-1,0);G.u.push(pts[q][0],pts[q][1]);}}}
+    if(first&&!b.roofOnly){
+      let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+      bldAdd(x0,x1,z0,z1,b.h);
+      const s={x0,x1,z0,z1,bld:true};for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;if(!BLDG.has(k))BLDG.set(k,[]);BLDG.get(k).push(s);}
+      if(b.base<2){const B={rings,x0,x1,z0,z1,h:b.h};      // (the walls one walks or drives into: those down to the ground)
+        for(let i=Math.floor((x0-4)/32);i<=Math.floor((x1+4)/32);i++)for(let j=Math.floor((z0-4)/32);j<=Math.floor((z1+4)/32);j++){const k=i+'|'+j;
+          if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
+    }
+  }
+  const mk=(G,far)=>{if(!G.p.length)return null;const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));
+    g.computeBoundingSphere();freeOnUpload(g);const m=new THREE.Mesh(g,TLVS.mat);m.receiveShadow=true;m.castShadow=!far&&t.d<=400;m.visible=far?t.d>600:t.d<=600;scene.add(m);return m;};
+  t.near=mk(A,false);t.far=mk(F,true);
+  if(TLVS.fixStart&&tlvTileD(t,player.x,player.z)===0){TLVS.fixStart=false;const p=tlvStart(player.x,player.z);player.x=p[0];player.z=p[1];}
+}
+// (the start: Dizengoff Square, or the nearest place out of a building, on a spiral)
+function tlvStart(x0,z0){x0=x0||0;z0=z0||0;
+  const inB=(x,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));if(l)for(const B of l)if(tlvInside(B,x,z))return true;return false;};
+  for(let r=0;r<200;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,x=x0+Math.cos(a)*r,z=z0+Math.sin(a)*r;
+    if(!inB(x,z)&&!inB(x+0.6,z)&&!inB(x-0.6,z)&&!inB(x,z+0.6)&&!inB(x,z-0.6))return [x,z];}
+  return [x0,z0];}
+// a circle against the buildings' walls: inside one, out by the nearest wall; else pushed off the walls it touches
+function tlvCollide(o,r){
+  const l=TLVS.poly.get(Math.floor(o.x/32)+'|'+Math.floor(o.z/32));if(!l)return null;let hit=null;const oy=o.y||0;
+  for(const B of l){if(o.x<B.x0-r||o.x>B.x1+r||o.z<B.z0-r||o.z>B.z1+r||oy>B.h)continue;
+    if(tlvInside(B,o.x,o.z)){let bd=1e9,bx=0,bz=0,nx=0,nz=0;
+      for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
+        const t=clamp(((o.x-a[0])*dx+(o.z-a[1])*dz)/L2,0,1),qx=a[0]+t*dx,qz=a[1]+t*dz,d=Math.hypot(o.x-qx,o.z-qz),L=Math.sqrt(L2);
+        if(d<bd){bd=d;bx=qx;bz=qz;nx=dz/L;nz=-dx/L;}}
+      o.x=bx+nx*r;o.z=bz+nz*r;hit={x:nx,z:nz};continue;}
+    for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
+      const t=clamp(((o.x-a[0])*dx+(o.z-a[1])*dz)/L2,0,1),qx=a[0]+t*dx,qz=a[1]+t*dz,ex=o.x-qx,ez=o.z-qz,d=Math.hypot(ex,ez);
+      if(d>=r||d<1e-6)continue;o.x+=ex/d*(r-d);o.z+=ez/d*(r-d);hit={x:ex/d,z:ez/d};}}
+  return hit;}
+// a car's box against the buildings: its corners inside a building, a building's corner inside it (the deepest)
+function tlvCarHit(A,y){
+  const l=TLVS.poly.get(Math.floor(A.x/32)+'|'+Math.floor(A.z/32));if(!l)return null;let best=null;const rr=A.hl+A.hw;
+  for(const B of l){if(A.x<B.x0-rr||A.x>B.x1+rr||A.z<B.z0-rr||A.z>B.z1+rr||y>B.h)continue;
+    for(const sf of [-1,1])for(const sl of [-1,1]){const px=A.x+A.f.x*A.hl*sf+A.l.x*A.hw*sl,pz=A.z+A.f.z*A.hl*sf+A.l.z*A.hw*sl;
+      if(!tlvInside(B,px,pz))continue;let bd=1e9,nx=0,nz=0;
+      for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
+        const t=clamp(((px-a[0])*dx+(pz-a[1])*dz)/L2,0,1),d=Math.hypot(px-a[0]-t*dx,pz-a[1]-t*dz),L=Math.sqrt(L2);if(d<bd){bd=d;nx=dz/L;nz=-dx/L;}}
+      if(!best||bd>best.d)best={d:bd,n:{x:nx,z:nz},p:{x:px,z:pz}};}
+    for(const R of B.rings)for(const v of R){const dx=v[0]-A.x,dz=v[1]-A.z,lf=dx*A.f.x+dz*A.f.z,ll=dx*A.l.x+dz*A.l.z;
+      if(Math.abs(lf)>=A.hl||Math.abs(ll)>=A.hw)continue;const ef=A.hl-Math.abs(lf),el=A.hw-Math.abs(ll);
+      const h=el<ef?{d:el,n:{x:-Math.sign(ll)*A.l.x,z:-Math.sign(ll)*A.l.z},p:{x:v[0],z:v[1]}}:{d:ef,n:{x:-Math.sign(lf)*A.f.x,z:-Math.sign(lf)*A.f.z},p:{x:v[0],z:v[1]}};
+      if(!best||h.d>best.d)best=h;}}
+  return best;}
 function buildWorld(){
   // ---- the cars (blender/make_cars.py): a hatchback, a sedan and a crossover; each the near model (body with its
   // cabin, the driver's door, one left wheel) and the far one; their measures in the body's extras (game axes)
@@ -2201,6 +2308,7 @@ function buildWorld(){
   }
   try{policeKind();}catch(e){console.warn('police',e);delete CARS.police;POLICEG=false;}
   try{initShopKit();}catch(e){console.warn('shop kit',e);KITMAT=null;}
+  if(TLV){tlvWorld();initPlayer();return;}
   buildBuildings();
   buildStreets();
   buildHighway();
@@ -10138,6 +10246,7 @@ function collideCar(c){
     if(c.x<s.x0-6||c.x>s.x1+6||c.z<s.z0-6||c.z>s.z1+6||(s.yMin!==undefined&&c.y<s.yMin)||(s.yMax!==undefined&&c.y>s.yMax))continue;
     const hit=boxHit(A,rectBox(s));if(hit){const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);A.x=c.x;A.z=c.z;}
   }
+  if(TLV){const hit=tlvCarHit(A,c.y||0);if(hit){const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);A.x=c.x;A.z=c.z;}}
   linesNear(c.x,c.z,c.y,L=>{const hit=boxHit(A,{x:L.mx,z:L.mz,f:{x:L.ux,z:L.uz},l:{x:L.uz,z:-L.ux},hl:L.len/2,hw:L.hw});
     if(hit){const im=resolve(c,null,hit);dent(c,hit.p,im);impact=Math.max(impact,im);A.x=c.x;A.z=c.z;}});
   for(const q of postsNear(c.x,c.z)){const hit=circleHit(A,q);if(!hit)continue;
@@ -10486,6 +10595,7 @@ const keys=new Set();
 const touch={x:0,y:0,run:false};
 function initPlayer(){
   player.model=PLAYERGLB?makeHero(PLAYERGLB):makePerson({female:false,shirt:'#2f4f7f',pants:'#2c4468'});
+  if(TLV){const p=tlvStart();player.x=p[0];player.z=p[1];player.a=0;WALKERS.push(player);camYaw=0;return;}
   // start on the sidewalk of the middle block, facing the street
   const b=blockAt(1,1);player.x=(b.x0+b.x1)/2+6;player.z=b.z1+3.9;player.a=0;
   WALKERS.push(player);camYaw=0;
@@ -12748,7 +12858,7 @@ function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||
   for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
   clock+=dt;hornT-=dt;alarmTick();updateSound(dt);if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
-  buildGrids();
+  buildGrids();if(TLV)tlvTiles();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   const _fr=(++UPD_FRAME)&3,_cx=camera.position.x,_cz=camera.position.z,_jc=job&&job.car;
   for(const c of ALLCARS){
@@ -12757,8 +12867,9 @@ function update(dt){
       if(c!==_jc&&(c.x-_cx)*(c.x-_cx)+(c.z-_cz)*(c.z-_cz)>62500&&!WANTED.cops.includes(c)){c.dtAcc=(c.dtAcc||0)+dt;if(((c.nid||0)&3)!==_fr)continue;cd=c.dtAcc;}
       c.dtAcc=0;if(c.mode==='ai')updateAI(c,cd);else updateHW(c,cd);}else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
-  updateTrucks(dt);
-  if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);if(MP.on)mpFrame(dt);if(!MP.guest)updateParking(dt);updatePolice(dt);robStep(dt);updateTrains(dt);updatePlanes(dt);
+  if(!TLV)updateTrucks(dt);
+  if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);if(MP.on)mpFrame(dt);
+  if(!TLV){if(!MP.guest)updateParking(dt);updatePolice(dt);robStep(dt);updateTrains(dt);updatePlanes(dt);}   // (Tel Aviv: none of these yet)
   for(let i=peds.length-1;i>=0;i--){const q=peds[i];let qd=dt;
     if((q.x-_cx)*(q.x-_cx)+(q.z-_cz)*(q.z-_cz)>62500){q.dtAcc=(q.dtAcc||0)+dt;if((i&3)!==_fr)continue;qd=q.dtAcc;}
     q.dtAcc=0;updatePed(q,qd);}
@@ -12768,18 +12879,19 @@ function update(dt){
     const fx=Math.sin(c.a),fz=Math.cos(c.a),o=c.len/2-c.hw;_circ3[0].x=c.x+fx*o;_circ3[0].z=c.z+fz*o;_circ3[1].x=c.x;_circ3[1].z=c.z;_circ3[2].x=c.x-fx*o;_circ3[2].z=c.z-fz*o;
     _hitCar=c;nearWalkers(c.x,c.z,_hitWalker);}
   _hitCar=null;
-  updateJobs(dt);
+  if(!TLV)updateJobs(dt);
   updateCamera(dt);
   drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();}
   placeCars(dt);animDrivers(dt);
   assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);
-  updateChunks();updateShops(dt);updateShoppers(dt);
+  updateChunks();if(!TLV){updateShops(dt);updateShoppers(dt);}
   animateWorld(dt);drawCrowd();
   updateHUD(dt);
 }
 let lodT=0;
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animLife3D(dt);animSea(dt);animJetSkis(dt);updateFireworks(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);animJetSkis(dt);updateFireworks(dt);
+  if(!TLV){animLife3D(dt);updateGrass();updateDucks(dt);updateTurbines(dt);updateRoadside(dt);updateTown();}
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   cullSets();
 }
@@ -12816,7 +12928,7 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+window.__city={get state(){return state;},tlv:TLVS,tlvStart,MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
