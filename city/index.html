@@ -217,6 +217,7 @@ const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOK
 const CITY_TONE=LOOKQ.get('tone')||'aces';
 // (?city=tlv: Tel Aviv 1:1 from OpenStreetMap, tools/tlv/build.mjs's city/assets/tlv; without it nothing changes)
 const TLV=LOOKQ.get('city')==='tlv';
+const TLV_SHORE_X=-700;      // (Tel Aviv: the sea's line for what keeps to one x (tools/tlv/build.mjs prints TLV_SHORE_X); the real coast elsewhere)
 if(CITY_TONE==='agx'){
   // Blender's AgX for the whole city (the people's, AGX_GLSL, as three.js r160 has it) as three's custom tone mapping
   const tm=THREE.ShaderChunk.tonemapping_pars_fragment,a='vec3 CustomToneMapping( vec3 color ) { return color; }';
@@ -904,7 +905,8 @@ const STATION_B=blockAt(1,1);STATION_B.station=true;
  for(const b of BLOCKS)if(!b.towers&&!b.park&&r()<0.55)b.alley=b.station?0:b.x0+30+r()*36;}
 const AL=2.5,COM_Z=new Set([1,J0+1,J0+3,NZ-1]),COM_X=new Set([3]);
 // the seafront: promenade from the west street's curb to PROM1, sand sloping down to the waterline at SHORE
-const PROM1=Xs[0]-30,SHORE=Xs[0]-78,SEA_Y=-1.3,BEACH_Z0=MINZ-150,BEACH_Z1=MAXZ+150;   // the beach falls 1.4 m to the sea
+const PROM1=TLV?TLV_SHORE_X+60:Xs[0]-30,SHORE=TLV?TLV_SHORE_X:Xs[0]-78,SEA_Y=-1.3,BEACH_Z0=TLV?-1800:MINZ-150,BEACH_Z1=TLV?1800:MAXZ+150;
+const shoreX=z=>TLV?tlvShoreAt(z):SHORE;   // (the waterline at z: Tel Aviv's real coast)   // the beach falls 1.4 m to the sea
 // sidewalk areas (raised 15 cm): around each block, the outer sidewalks, and the promenade
 const WALKS=BLOCKS.map(b=>({x0:b.x0-(FAC-CURB),x1:b.x1+(FAC-CURB),z0:b.z0-(FAC-CURB),z1:b.z1+(FAC-CURB)}));
 WALKS.push({x0:Xs[0]-CURB,x1:MAXX,z0:MINZ,z1:Zs[0]-CURB},{x0:Xs[0]-CURB,x1:MAXX,z0:Zs[NZ]+CURB,z1:MAXZ},
@@ -1700,7 +1702,7 @@ function bumpY(c,x,z){const d=(c.ax==='x'?x:z)-c.t,u=d/0.45;return Math.max(0,0.
 // the ground's height under (x, z): the fill's and the bridge deck's (over the highway the deck is only for what is
 // already up there: hint, its height a moment ago), the sidewalks and curbs, the bumps, the beach
 function groundY(x,z,hint){
-  if(TLV)return 0;                                     // (Tel Aviv, stage 1: flat; its own ground in stage 2)
+  if(TLV)return tlvGroundY(x,z,hint);                 // (Tel Aviv: its bridges, sidewalks, sand; else 0)
   if(x>XA&&x<XD&&Math.abs(z-CZ)<8.3){const h=deckY(x);if(x<XB||x>XC||(hint!==undefined&&hint>h-1.3))return h;}
   const l=GY.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const c of l)if(onRect(c,x,z))return c.bump?bumpY(c,x,z):0.15;
   if(x>MAXX+20||Math.abs(z)>PARK_Z)return countryY(x,z,hint);
@@ -2180,11 +2182,12 @@ const CHUNKS=[];
 const TLVS={tiles:[],busy:false,ready:null,inGrid:new Set(),poly:new Map(),fixStart:true,mat:null};
 function tlvWorld(){
   // (the old city's solids, posts and barriers out: only the sea's kept)
-  for(let i=SOLIDS.length-1;i>=0;i--)if(!SOLIDS[i].open)SOLIDS.splice(i,1);
+  SOLIDS.length=0;                                     // (the sea's too: the real coast has its own barrier)
   POSTS.clear();LSOL.clear();
   newChunk(true);                                      // (the frame draws once there is a chunk)
   TLVS.mat=new THREE.MeshStandardMaterial({color:0xf2efe8,roughness:0.9,metalness:0});
   TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
+  tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
 }
 function tlvTileD(t,x,z){const dx=Math.max(t.x0-x,0,x-(t.x0+t.s)),dz=Math.max(t.z0-z,0,z-(t.z0+t.s));return Math.hypot(dx,dz);}
@@ -2192,7 +2195,7 @@ function tlvTiles(){
   const x=camera.position.x,z=camera.position.z;let best=null;
   for(const t of TLVS.tiles){t.d=tlvTileD(t,x,z);
     if(t.st===2){
-      if(t.d>1300){for(const m of [t.near,t.far])if(m){scene.remove(m);m.geometry.dispose();}t.near=t.far=null;t.st=0;continue;}
+      if(t.d>1300){for(const m of [t.near,t.far])if(m){scene.remove(m);m.geometry.dispose();}t.near=t.far=t.J=null;t.st=0;continue;}
       if(t.near){t.near.visible=t.d<=600;t.near.castShadow=t.d<=400;}if(t.far)t.far.visible=t.d>600;
     }else if(t.st===0&&t.d<900&&(!best||t.d<best.d))best=t;}
   if(TLVS.ready){const [t,J]=TLVS.ready;TLVS.ready=null;try{tlvBuildings(t,J);}catch(e){console.warn('tlv tile '+t.f,e);}t.st=2;return;}
@@ -2232,7 +2235,7 @@ function tlvBuildings(t,J){
   const mk=(G,far)=>{if(!G.p.length)return null;const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(G.u,2));
     g.computeBoundingSphere();freeOnUpload(g);const m=new THREE.Mesh(g,TLVS.mat);m.receiveShadow=true;m.castShadow=!far&&t.d<=400;m.visible=far?t.d>600:t.d<=600;scene.add(m);return m;};
-  t.near=mk(A,false);t.far=mk(F,true);
+  t.near=mk(A,false);t.far=mk(F,true);t.J=J;
   if(TLVS.fixStart&&tlvTileD(t,player.x,player.z)===0){TLVS.fixStart=false;const p=tlvStart(player.x,player.z);player.x=p[0];player.z=p[1];}
 }
 // (the start: Dizengoff Square, or the nearest place out of a building, on a spiral)
@@ -2241,6 +2244,226 @@ function tlvStart(x0,z0){x0=x0||0;z0=z0||0;
   for(let r=0;r<200;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,x=x0+Math.cos(a)*r,z=z0+Math.sin(a)*r;
     if(!inB(x,z)&&!inB(x+0.6,z)&&!inB(x-0.6,z)&&!inB(x,z+0.6)&&!inB(x,z-0.6))return [x,z];}
   return [x0,z0];}
+// ---- (stage 2) the roads, sidewalks, junctions and markings, the walk layer, bridges, the ground, the coast and
+// the sea, the map; all built once (by 500 m cells: their meshes hidden beyond 1100 m)
+const TLVR={cells:new Map(),gy:new Map(),br:new Map(),coast:null,edges:[],names:[],tiles:new Map()};
+const tlvM=a=>a.map(([x,z])=>[x/10,z/10]);
+// the coast's x for each z (every 5 m; the most inland crossing), and the beach's width there
+function tlvCoast(){
+  const I=TLVD.index,bb=I.bbox,dz=5,z0=bb.z0-3000,n=Math.ceil((bb.z1+3000-z0)/dz)+1,xs=new Float32Array(n).fill(NaN),bw=new Float32Array(n).fill(60);
+  const segs=[];for(const L of I.coast||[]){const P=tlvM(L);for(let k=1;k<P.length;k++)segs.push([P[k-1],P[k]]);}
+  for(let k=0;k<n;k++){const z=z0+k*dz;let best=NaN;
+    for(const [a,b] of segs){if((a[1]>z)===(b[1]>z))continue;const x=a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]);if(!(x<best))best=x;}
+    xs[k]=best;}
+  let f=NaN;for(let k=0;k<n;k++)if(!isNaN(xs[k])){f=xs[k];break;}if(isNaN(f))f=TLV_SHORE_X;
+  for(let k=0;k<n;k++){if(isNaN(xs[k]))xs[k]=f;else f=xs[k];}
+  for(const B of I.beach||[]){const P=tlvM(B.o);
+    for(let k=0;k<n;k++){const z=z0+k*dz;let mx=-1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)===(b[1]>z))continue;mx=Math.max(mx,a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]));}
+      if(mx>-1e9)bw[k]=Math.max(bw[k]===60?20:bw[k],clamp(mx-xs[k],20,250));}}
+  TLVR.coast={z0,dz,n,xs,bw};
+}
+function tlvShoreAt(z){const C=TLVR.coast;if(!C)return SHORE;const f=clamp((z-C.z0)/C.dz,0,C.n-1),i=Math.floor(f),j=Math.min(C.n-1,i+1),t=f-i;return C.xs[i]*(1-t)+C.xs[j]*t;}
+function tlvBeachW(z){const C=TLVR.coast;if(!C)return 60;const i=clamp(Math.round((z-C.z0)/C.dz),0,C.n-1);return C.bw[i];}
+function tlvSandY(d,bw){return d>=bw?0:d>=0?SEA_Y*(1-d/bw):Math.max(SEA_Y-4,SEA_Y+d*0.04);}
+function tlvGroundY(x,z,hint){
+  if(!TLVR.coast)return 0;
+  {const l=TLVR.br.get(Math.floor(x/16)+'|'+Math.floor(z/16));let best=null;
+    if(l)for(const S of l){const t=clamp(((x-S.ax)*S.ux+(z-S.az)*S.uz)/S.L,0,1),px=S.ax+S.ux*S.L*t,pz=S.az+S.uz*S.L*t;
+      if(Math.hypot(x-px,z-pz)>S.hw)continue;const h=S.ha+(S.hb-S.ha)*t;if(h<0.3)continue;
+      if(hint!==undefined&&hint<h-1.6)continue;if(best===null||h>best)best=h;}
+    if(best!==null)return best;}
+  {const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;}
+  const d=x-tlvShoreAt(z),bw=tlvBeachW(z);return d<bw?tlvSandY(d,bw):0;}
+function tlvInQuad(P,x,z){let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],c=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0]);if(Math.abs(c)<1e-9)continue;
+  const sg=c>0?1:-1;if(!s)s=sg;else if(sg!==s)return false;}return true;}
+function tlvGyAdd(P,y){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  const q={p:P,y};for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;if(!TLVR.gy.has(k))TLVR.gy.set(k,[]);TLVR.gy.get(k).push(q);}}
+function tlvBrAdd(ax,az,bx,bz,ha,hb,hw){const L=Math.hypot(bx-ax,bz-az);if(L<0.05)return;const S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,ha,hb,hw};
+  for(let i=Math.floor((Math.min(ax,bx)-hw)/16);i<=Math.floor((Math.max(ax,bx)+hw)/16);i++)for(let j=Math.floor((Math.min(az,bz)-hw)/16);j<=Math.floor((Math.max(az,bz)+hw)/16);j++){
+    const k=i+'|'+j;if(!TLVR.br.has(k))TLVR.br.set(k,[]);TLVR.br.get(k).push(S);}}
+// a cell's buckets of triangles, one a material
+function tlvCell(x,z){const k=Math.floor(x/500)+'|'+Math.floor(z/500);let c=TLVR.cells.get(k);
+  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],path:[],park:[]},m:[]});return c;}
+function tlvTri(B,a,b,c){   // (a triangle, wound to face up or out as given; uv: the world's x, z or as given in [4])
+  for(const p of [a,b,c])B.push(p[0],p[1],p[2],p[3]!==undefined?p[3]:p[0],p[4]!==undefined?p[4]:p[2]);}
+function tlvTriUp(B,a,b,c){if(((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))>=0)tlvTri(B,a,b,c);else tlvTri(B,a,c,b);}
+function tlvQuadUp(B,a,b,c,d){   // (a, b, c, d around; both triangles turned to face up)
+  const up=(p,q,r)=>((q[2]-p[2])*(r[0]-p[0])-(q[0]-p[0])*(r[2]-p[2]))>=0;
+  if(up(a,b,c))tlvTri(B,a,b,c);else tlvTri(B,a,c,b);if(up(a,c,d))tlvTri(B,a,c,d);else tlvTri(B,a,d,c);}
+// a polyline cut between s0 and s1 (metres along), with the length along each point
+function tlvCut(P,s0,s1){const out=[];let s=0;
+  for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    if(s+L>=s0&&s<=s1){const t0=clamp((s0-s)/L,0,1),t1=clamp((s1-s)/L,0,1);
+      const p0=[a[0]+(b[0]-a[0])*t0,a[1]+(b[1]-a[1])*t0,s+L*t0],p1=[a[0]+(b[0]-a[0])*t1,a[1]+(b[1]-a[1])*t1,s+L*t1];
+      if(!out.length)out.push(p0);if(p1[2]-out[out.length-1][2]>1e-4)out.push(p1);}
+    s+=L;}
+  return out;}
+function tlvLen(P){let s=0;for(let i=1;i<P.length;i++)s+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);return s;}
+// each point's right-hand normal (mitred, at most twice as far)
+function tlvNorms(P){return P.map((p,i)=>{const a=P[Math.max(0,i-1)],b=P[Math.min(P.length-1,i+1)];
+  const r=(i>0&&i<P.length-1)?(()=>{const d1=[p[0]-a[0],p[1]-a[1]],d2=[b[0]-p[0],b[1]-p[1]],l1=Math.hypot(...d1)||1,l2=Math.hypot(...d2)||1;
+    const n1=[-d1[1]/l1,d1[0]/l1],n2=[-d2[1]/l2,d2[0]/l2],m=[n1[0]+n2[0],n1[1]+n2[1]],ml=Math.hypot(...m)||1,c=Math.max(0.5,(m[0]*n1[0]+m[1]*n1[1])/ml);return [m[0]/ml/c,m[1]/ml/c];})()
+    :(()=>{const d=[b[0]-a[0],b[1]-a[1]],l=Math.hypot(...d)||1;return [-d[1]/l,d[0]/l];})();return r;});}
+// a band along the polyline from offset o0 to o1 (right positive), at height y(s) + dy
+function tlvBand(B,P,N,o0,o1,yf,dy){for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],ya=yf(a[2])+dy,yb=yf(b[2])+dy;
+  tlvQuadUp(B,[a[0]+na[0]*o0,ya,a[1]+na[1]*o0,o0,a[2]],[b[0]+nb[0]*o0,yb,b[1]+nb[1]*o0,o0,b[2]],[b[0]+nb[0]*o1,yb,b[1]+nb[1]*o1,o1,b[2]],[a[0]+na[0]*o1,ya,a[1]+na[1]*o1,o1,a[2]]);}}
+// a curb's face: the vertical side at offset o from y to y+0.15, facing toward offset 'face' (+1 right, -1 left)
+function tlvFace(B,P,N,o,yf,face){for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],ya=yf(a[2]),yb=yf(b[2]);
+  const A0=[a[0]+na[0]*o,ya,a[1]+na[1]*o,a[2],0],B0=[b[0]+nb[0]*o,yb,b[1]+nb[1]*o,b[2],0],A1=[A0[0],ya+0.15,A0[2],a[2],0.15],B1=[B0[0],yb+0.15,B0[2],b[2],0.15];
+  const dx=B0[0]-A0[0],dz=B0[2]-A0[2],fx=-dz*face,fz=dx*face;          // (wanted facing: the right normal times face)
+  const nx=(A1[1]-A0[1])*(B0[2]-A0[2])-0,nz=0-(A1[1]-A0[1])*(B0[0]-A0[0]);  // (A0,A1,B0)'s normal, horizontal part
+  if(nx*fx+nz*fz>=0){tlvTri(B,A0,A1,B0);tlvTri(B,B0,A1,B1);}else{tlvTri(B,A0,B0,A1);tlvTri(B,B0,B1,A1);}}}
+function tlvBez(p0,c,p1,n){const o=[];for(let i=0;i<=n;i++){const t=i/n,u=1-t;o.push([u*u*p0[0]+2*u*t*c[0]+t*t*p1[0],u*u*p0[1]+2*u*t*c[1]+t*t*p1[1]]);}return o;}
+function tlvMeet(p,u,q,v){const den=u[0]*v[1]-u[1]*v[0];if(Math.abs(den)<0.2)return null;const t=((q[0]-p[0])*v[1]-(q[1]-p[1])*v[0])/den;return [p[0]+u[0]*t,p[1]+u[1]*t];}
+function tlvRoads(){
+  const R=TLVD.roads,NODES_=R.nodes.map(n=>({x:n.x/10,z:n.z/10,e:[],sig:!!n.sig,h:0,r:0}));
+  const E=R.edges.map((e,k)=>{const P=tlvM(e.p),w=Math.max(3,e.w||6),lf=e.lf||0,lb=e.lb||0;
+    return {k,a:e.a,b:e.b,P,L:tlvLen(P),w,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,br:e.bridge&&(e.layer||0)>=1?(e.layer||1)*6:0,
+      side:!/^(motorway|trunk)/.test(e.type)&&e.sidewalk!=='no'};});
+  TLVR.edges=E;
+  for(const e of E)if(e.draw){NODES_[e.a].e.push(e);NODES_[e.b].e.push(e);if(e.br){NODES_[e.a].h=Math.max(NODES_[e.a].h,e.br);NODES_[e.b].h=Math.max(NODES_[e.b].h,e.br);}}
+  for(const n of NODES_){const d=n.e.length,mh=Math.max(0,...n.e.map(e=>e.w/2));n.r=d>=3?mh+2:d===2?1:0;}
+  // heights along an edge: a bridge's deck; else ramps of 50 m down from a raised end
+  for(const e of E){const ha=NODES_[e.a].h,hb=NODES_[e.b].h;e.y=e.br?(()=>e.br):(s=>Math.max(ha*Math.max(0,1-s/50),hb*Math.max(0,1-(e.L-s)/50)));}
+  const white=[];   // (marks: [polyline, s0, s1, o0, o1, y])
+  for(const e of E){if(!e.draw)continue;
+    const rA=Math.min(NODES_[e.a].r,e.L/2),rB=Math.min(NODES_[e.b].r,e.L/2);e.s0=rA;e.s1=e.L-rB;
+    const P=tlvCut(e.P,e.s0,e.s1);if(P.length<2)continue;e.T=P;const N=tlvNorms(P);e.N=N;
+    const C=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),hw=e.w/2;
+    tlvBand(C.b.road,P,N,-hw,hw,e.y,0);
+    if(e.side){tlvBand(C.b.walk,P,N,hw,hw+3,e.y,0.15);tlvBand(C.b.walk,P,N,-hw-3,-hw,e.y,0.15);tlvFace(C.b.curb,P,N,hw,e.y,-1);tlvFace(C.b.curb,P,N,-hw,e.y,1);
+      for(let i=1;i<P.length;i++)for(const [o0,o1] of [[hw,hw+3],[-hw-3,-hw]]){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i];
+        tlvGyAdd([[a[0]+na[0]*o0,a[1]+na[1]*o0],[b[0]+nb[0]*o0,b[1]+nb[1]*o0],[b[0]+nb[0]*o1,b[1]+nb[1]*o1],[a[0]+na[0]*o1,a[1]+na[1]*o1]],e.y((a[2]+b[2])/2)+0.15);}}
+    if(e.br||NODES_[e.a].h||NODES_[e.b].h)for(let i=1;i<P.length;i++)tlvBrAdd(P[i-1][0],P[i-1][1],P[i][0],P[i][1],e.y(P[i-1][2]),e.y(P[i][2]),hw+(e.side?3:0));
+    // the markings: between the directions (solid; two lanes or more each way), between lanes (dashed)
+    const n=Math.max(1,e.lf+e.lb),lw=e.w/n,oc=hw-e.lf*lw,S0=P[0][2],S1=P[P.length-1][2];
+    if(!e.one&&e.lf>=2&&e.lb>=2)white.push([e,S0,S1,oc-0.08,oc+0.08]);
+    const dash=o=>{for(let s=S0+1;s+3<S1;s+=9)white.push([e,s,s+3,o-0.06,o+0.06]);};
+    for(let k=1;k<e.lf;k++)dash(hw-k*lw);for(let k=1;k<e.lb;k++)dash(-hw+k*lw);
+    // at a junction with lights: the crossing (3 m of stripes) at the junction's edge, the stop line behind it
+    for(const [end,nd] of [[1,NODES_[e.b]],[0,NODES_[e.a]]]){if(!nd.sig||nd.e.length<3)continue;
+      const sA=end?S1-3:S0,sB=end?S1:S0+3;if(sB-sA<2.5)continue;for(let o=-hw+0.5;o+0.5<=hw;o+=1.0)white.push([e,sA,sB,o,o+0.5]);
+      const sl=end?S1-3.6:S0+3.1,[o0,o1]=e.one?[-hw,hw]:end?[oc,hw]:[-hw,oc];if(sl>S0&&sl+0.5<S1)white.push([e,sl,sl+0.5,o0+0.2,o1-0.2]);}
+  }
+  for(const c of R.crossings||[]){const e=E[c.e];if(!e||!e.T)continue;const hw=e.w/2;
+    if(c.s-1.5<e.s0||c.s+1.5>e.s1)continue;for(let o=-hw+0.5;o+0.5<=hw;o+=1.0)white.push([e,c.s-1.5,c.s+1.5,o,o+0.5]);}
+  for(const [e,s0,s1,o0,o1] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
+  // the junctions: the trimmed ends' corners round the node by angle, the sidewalks' corners rounded between them
+  NODES_.forEach((nd,ni)=>{if(nd.e.length<2)return;
+    const ends=[];for(const e of nd.e){if(!e.T||e.a===e.b)continue;const atA=e.a===ni;
+      const P=e.T,p=atA?P[0]:P[P.length-1],q=atA?P[Math.min(1,P.length-1)]:P[Math.max(0,P.length-2)],dx=q[0]-p[0],dz=q[1]-p[1],l=Math.hypot(dx,dz)||1;
+      const u=[dx/l,dz/l];ends.push({e,p:[p[0],p[1]],u,r:[-u[1],u[0]],hw:e.w/2,ang:Math.atan2(u[1],u[0])});}
+    if(ends.length<2)return;ends.sort((a,b)=>a.ang-b.ang);
+    const C=tlvCell(nd.x,nd.z),y=nd.h,poly=[];
+    for(let i=0;i<ends.length;i++){const A=ends[i],B=ends[(i+1)%ends.length];
+      const pA=[A.p[0]+A.r[0]*A.hw,A.p[1]+A.r[1]*A.hw],pB=[B.p[0]-B.r[0]*B.hw,B.p[1]-B.r[1]*B.hw];
+      poly.push([A.p[0]-A.r[0]*A.hw,A.p[1]-A.r[1]*A.hw],pA);
+      let c=tlvMeet(pA,A.u,pB,B.u);if(!c||Math.hypot(c[0]-pA[0],c[1]-pA[1])>3*(A.hw+B.hw))c=null;
+      const curve=c?tlvBez(pA,c,pB,6):[pA,pB];for(let k=1;k<curve.length-1;k++)poly.push(curve[k]);
+      if(c&&A.e.side&&B.e.side&&ends.length>=2){   // (the sidewalk's corner: from the curb's curve out 3 m)
+        const qA=[A.p[0]+A.r[0]*(A.hw+3),A.p[1]+A.r[1]*(A.hw+3)],qB=[B.p[0]-B.r[0]*(B.hw+3),B.p[1]-B.r[1]*(B.hw+3)];
+        let c2=tlvMeet(qA,A.u,qB,B.u);if(!c2||Math.hypot(c2[0]-qA[0],c2[1]-qA[1])>3*(A.hw+B.hw)+6)c2=[(qA[0]+qB[0])/2,(qA[1]+qB[1])/2];
+        const outer=tlvBez(qA,c2,qB,6),ys=y+0.15;
+        for(let k=1;k<curve.length;k++){const a=curve[k-1],b=curve[k],o0=outer[k-1],o1=outer[k];
+          tlvQuadUp(C.b.walk,[a[0],ys,a[1]],[b[0],ys,b[1]],[o1[0],ys,o1[1]],[o0[0],ys,o0[1]]);tlvGyAdd([a,b,o1,o0],ys);
+          const dx=b[0]-a[0],dz=b[1]-a[1],cx=(a[0]+b[0])/2-nd.x,cz=(a[1]+b[1])/2-nd.z,A0=[a[0],y,a[1],0,0],B0=[b[0],y,b[1],1,0],A1=[a[0],ys,a[1],0,0.15],B1=[b[0],ys,b[1],1,0.15];
+          const nx=-(ys-y)*dz,nz=(ys-y)*dx;if(nx*cx+nz*cz>=0)tlvTri(C.b.curb,A0,A1,B0),tlvTri(C.b.curb,B0,A1,B1);else tlvTri(C.b.curb,A0,B0,A1),tlvTri(C.b.curb,B0,B1,A1);}}
+    }
+    for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];tlvTriUp(C.b.road,[nd.x,y,nd.z],[a[0],y,a[1]],[b[0],y,b[1]]);}
+    if(y>0.3)tlvBrAdd(nd.x-0.01,nd.z,nd.x+0.01,nd.z,y,y,nd.r+1);
+  });
+  // the walk layer: footways, cycleways and pedestrian streets (the promenade among them), flat on the ground
+  for(const w of R.walk||[]){const P0=tlvM(w.p);if(P0.length<2)continue;let s=0;const P=P0.map((p,i)=>{if(i)s+=Math.hypot(p[0]-P0[i-1][0],p[1]-P0[i-1][1]);return [p[0],p[1],s];});
+    const C=tlvCell(P[0][0],P[0][1]),hw=Math.max(1,(w.w||2.5)/2);tlvBand(C.b.path,P,tlvNorms(P),-hw,hw,()=>0,0.03);}
+  TLVR.names=E.filter(e=>e.name&&e.T&&e.L>40).map(e=>{const m=e.P[Math.floor(e.P.length/2)],q=e.P[Math.min(e.P.length-1,Math.floor(e.P.length/2)+1)],p=e.P[Math.max(0,Math.floor(e.P.length/2)-1)];
+    return {x:m[0],z:m[1],a:Math.atan2(q[1]-p[1],q[0]-p[0]),n:e.name};});
+}
+// the ground: the land (a strip a row, from the beach's top inland), the beach's sand down into the water, the sea
+// (turquoise in the shallows, deep further out), the parks' lawns
+function tlvGround(){
+  const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=bb.x1+800,Z0=bb.z0-800,Z1=bb.z1+800,dz=10;
+  const land=[],sand=[],P=[],Cl=[],U=[],Ix=[];
+  const ds=[-260,-120,-50,-20,-8,0,0.25,0.5,0.75,1],dsea=[40,12,0,-14,-35,-70,-150,-350,-800,-4000],
+    cols=['#5fc9c4','#5fc9c4','#47b5c0','#2f97b5','#1f7aa8','#1a6497','#175284','#14466f','#123c60','#123c60'];
+  let row=0;
+  for(let z=Z0-3000;z<Z1+3000;z+=dz*5){const sx=tlvShoreAt(z);
+    dsea.forEach((d,k)=>{const c=lc(cols[k]);P.push(sx+d,SEA_Y,z);Cl.push(c.r,c.g,c.b);U.push((sx+d)/14,z/14);});
+    if(row){const a=(row-1)*dsea.length,b=row*dsea.length;for(let k=0;k<dsea.length-1;k++)Ix.push(a+k,a+k+1,b+k+1,a+k,b+k+1,b+k);}row++;}
+  for(let z=Z0;z<Z1;z+=dz){const z2=z+dz,s1=tlvShoreAt(z),s2=tlvShoreAt(z2),w1=tlvBeachW(z),w2=tlvBeachW(z2);
+    const xa=s1+w1,xb=s2+w2;tlvQuadUp(land,[xa,0,z],[X1,0,z],[X1,0,z2],[xb,0,z2]);
+    for(let k=1;k<ds.length;k++){const d0=ds[k-1],d1=ds[k],f=(d,w)=>d<=0?d:d*w;
+      const a0=f(d0,w1),a1=f(d1,w1),b0=f(d0,w2),b1=f(d1,w2);
+      tlvQuadUp(sand,[s1+a0,tlvSandY(a0,w1),z],[s1+a1,tlvSandY(a1,w1),z],[s2+b1,tlvSandY(b1,w2),z2],[s2+b0,tlvSandY(b0,w2),z2]);}}
+  const mesh=(A,mat,uvs)=>{const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2);
+    for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=A[i*5+3]/uvs;uv[i*2+1]=A[i*5+4]/uvs;}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();
+    const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);return m;};
+  const groundM=streetAOMat(texMat('sidewalk_light',0.9),false);groundM.color.setRGB(0.78,0.77,0.74);
+  mesh(land,groundM,6);
+  const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);mesh(sand,sandM,6);
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(Cl,3));
+  sg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));sg.setIndex(Ix);sg.computeVertexNormals();
+  {const nn=sg.attributes.normal;let up=0;for(let i=0;i<nn.count;i++)up+=nn.getY(i);if(up<0){for(let i=0;i<Ix.length;i+=3){const t=Ix[i+1];Ix[i+1]=Ix[i+2];Ix[i+2]=t;}sg.setIndex(Ix);sg.computeVertexNormals();}}
+  WATER=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.06,metalness:0.1,normalMap:waterNormals(),transparent:true,opacity:0.9,envMapIntensity:1.1});
+  WATER.normalScale.set(0.35,0.35);const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
+  // the parks' lawns
+  const grassM=texMat('grass',0.95);grassM.polygonOffset=true;grassM.polygonOffsetFactor=-1;grassM.polygonOffsetUnits=-1;
+  for(const A of I.park||[]){const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
+    try{tri=THREE.ShapeUtils.triangulateShape(o.map(([x,z])=>new V(x,z)),h.map(r=>r.map(([x,z])=>new V(x,z))));}catch(e){}
+    const pts=o.concat(...h),c=tlvCell(o[0][0],o[0][1]);
+    for(const [i,j,k] of tri)tlvTriUp(c.b.park,[pts[i][0],0.02,pts[i][1]],[pts[j][0],0.02,pts[j][1]],[pts[k][0],0.02,pts[k][1]]);}
+  // (the coast: a barrier a few metres out in the water, for cars and people)
+  {const Cc=TLVR.coast;for(let k=1;k<Cc.n;k++){const za=Cc.z0+(k-1)*Cc.dz,zb=Cc.z0+k*Cc.dz;addLine(Cc.xs[k-1]-6,za,Cc.xs[k]-6,zb,0.5,SEA_Y,-20,60);}}
+  return grassM;
+}
+function tlvRoadMeshes(grassM){
+  const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'road');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
+  const walkM=streetAOMat(texMat('cobble',0.84),false),curbM=texMat('curb',0.75);walkM.color.setRGB(0.86,0.86,0.86);
+  const pathM=streetAOMat(texMat('cobble',0.84),false);pathM.color.setRGB(0.8,0.79,0.76);pathM.polygonOffset=true;pathM.polygonOffsetFactor=-1;pathM.polygonOffsetUnits=-1;
+  const paint=new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
+  const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],path:[pathM,6],park:[grassM,6]};
+  for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A.length)continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
+    for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=A[i*5+3]/T;uv[i*2+1]=A[i*5+4]/T;}
+    const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();g.computeBoundingSphere();freeOnUpload(g);
+    const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=k==='curb';scene.add(m);c.m.push(m);c.b[k]=null;}
+}
+function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const v=Math.hypot(c.x-x,c.z-z)<1100;for(const m of c.m)m.visible=v;}}
+// three parked cars by the start, on the nearest street's right-hand side
+function tlvParked(){
+  let best=null,bd=180;for(const e of TLVR.edges){if(!e.T||e.br||/^(motorway|trunk)/.test(e.type))continue;
+    for(const p of e.T){const d=Math.hypot(p[0]-player.x,p[1]-player.z);if(d<bd&&e.s1-e.s0>26){bd=d;best=e;}}}
+  if(!best)return;const e=best,mid=(e.s0+e.s1)/2,o=e.w/2-1.3;
+  for(let k=-1;k<=1;k++){const P=tlvCut(e.P,mid+k*7-0.1,mid+k*7+0.1);if(P.length<2)continue;const dx=P[1][0]-P[0][0],dz=P[1][1]-P[0][1],l=Math.hypot(dx,dz)||1,r=[-dz/l,dx/l];
+    const c=makeCar(pick(CAR_KINDS),pick(CARCOLS));c.x=P[0][0]+r[0]*o;c.z=P[0][1]+r[1]*o;c.a=c.prevA=Math.atan2(dx,dz);c.y=groundY(c.x,c.z);c.mode='parked';}}
+// the map: each 250 m tile drawn once on its own canvas (sea, sand, parks, roads, the buildings when they are in)
+const TLV_MPX=1.2;
+function tlvMapTile(i,j){const key=i+'|'+j,T=TLVR.tiles.get(key);
+  const bld=TLVS.tiles.filter(t=>(t.s===250?t.i===i&&t.j===j:Math.floor(t.i/2)===i&&Math.floor(t.j/2)===j));const ver=bld.filter(t=>t.st===2).length;
+  if(T&&T.ver===ver)return T.c;
+  const S=250*TLV_MPX,cv=T?T.c:document.createElement('canvas');cv.width=cv.height=S;const m=cv.getContext('2d'),x0=i*250,z0=j*250;
+  m.setTransform(TLV_MPX,0,0,TLV_MPX,-x0*TLV_MPX,-z0*TLV_MPX);m.fillStyle='#cfcabd';m.fillRect(x0,z0,250,250);
+  m.fillStyle='#e6d2a2';m.beginPath();m.moveTo(x0-10,z0-10);for(let z=z0-10;z<=z0+260;z+=5)m.lineTo(tlvShoreAt(z)+tlvBeachW(z),z);m.lineTo(x0-10,z0+260);m.fill();
+  m.fillStyle='#3f97c4';m.beginPath();m.moveTo(x0-10,z0-10);for(let z=z0-10;z<=z0+260;z+=5)m.lineTo(tlvShoreAt(z),z);m.lineTo(x0-10,z0+260);m.fill();
+  m.fillStyle='#8fbf6a';for(const A of TLVD.index.park||[]){const o=tlvM(A.o);m.beginPath();o.forEach((p,k)=>k?m.lineTo(p[0],p[1]):m.moveTo(p[0],p[1]));m.fill();}
+  m.lineCap='round';m.lineJoin='round';
+  for(const pass of [0,1])for(const e of TLVR.edges){if(!e.draw)continue;let in_=false;for(const p of e.P)if(p[0]>x0-60&&p[0]<x0+310&&p[1]>z0-60&&p[1]<z0+310){in_=true;break;}if(!in_)continue;
+    m.strokeStyle=pass?'#8d9096':'#d6cfbf';m.lineWidth=pass?e.w:e.w+(e.side?6:0);m.beginPath();e.P.forEach((p,k)=>k?m.lineTo(p[0],p[1]):m.moveTo(p[0],p[1]));m.stroke();}
+  for(const w of TLVD.roads.walk||[]){const P=tlvM(w.p);if(!P.some(p=>p[0]>x0-30&&p[0]<x0+280&&p[1]>z0-30&&p[1]<z0+280))continue;
+    m.strokeStyle='#d6cfbf';m.lineWidth=w.w||2.5;m.beginPath();P.forEach((p,k)=>k?m.lineTo(p[0],p[1]):m.moveTo(p[0],p[1]));m.stroke();}
+  m.fillStyle='#f6f4ef';m.strokeStyle='#b9b3a6';m.lineWidth=0.6;
+  for(const t of bld)if(t.st===2&&t.J)for(const b of t.J.buildings){m.beginPath();for(const R of [b.o].concat(b.holes||[])){R.forEach(([x,z],k)=>k?m.lineTo(x/10,z/10):m.moveTo(x/10,z/10));m.closePath();}m.fill('evenodd');m.stroke();}
+  TLVR.tiles.set(key,{c:cv,ver});
+  if(TLVR.tiles.size>80){for(const [k] of TLVR.tiles){if(k!==key){TLVR.tiles.delete(k);break;}}}
+  return cv;}
+function tlvMapLayer(m,S){
+  const px=player.x,pz=player.z,R=Math.max(250,330/S);
+  m.fillStyle='#3f97c4';m.fillRect(px-R*1.5,pz-R*1.5,R*3,R*3);
+  for(let i=Math.floor((px-R)/250);i<=Math.floor((px+R)/250);i++)for(let j=Math.floor((pz-R)/250);j<=Math.floor((pz+R)/250);j++)
+    m.drawImage(tlvMapTile(i,j),i*250,j*250,250,250);
+  if(S>=2){m.fillStyle='#2b2b2b';m.font='600 7px Heebo, sans-serif';m.textAlign='center';m.textBaseline='middle';
+    for(const N of TLVR.names){if(Math.abs(N.x-px)>120||Math.abs(N.z-pz)>120)continue;m.save();m.translate(N.x,N.z);let a=N.a;
+      const scr=a+(camYaw+Math.PI);if(Math.cos(scr)<0)a+=Math.PI;m.rotate(a);m.fillText(N.n,0,0);m.restore();}}
+}
 // a circle against the buildings' walls: inside one, out by the nearest wall; else pushed off the walls it touches
 function tlvCollide(o,r){
   const l=TLVS.poly.get(Math.floor(o.x/32)+'|'+Math.floor(o.z/32));if(!l)return null;let hit=null;const oy=o.y||0;
@@ -2308,7 +2531,7 @@ function buildWorld(){
   }
   try{policeKind();}catch(e){console.warn('police',e);delete CARS.police;POLICEG=false;}
   try{initShopKit();}catch(e){console.warn('shop kit',e);KITMAT=null;}
-  if(TLV){tlvWorld();initPlayer();return;}
+  if(TLV){tlvWorld();initPlayer();tlvParked();return;}
   buildBuildings();
   buildStreets();
   buildHighway();
@@ -7539,7 +7762,7 @@ function bldAdd(x0,x1,z0,z1,h,y0,noSh){
   for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;
   let l=BLDH.get(k);if(!l)BLDH.set(k,l=[]);l.push({x0,x1,z0,z1,h});}}
 // the ground under the plane: the land, the sea, a roof it is over; wall: inside a box below its top
-function flyGround(x,z,y){let g=x<SHORE?SEA_Y:groundY(x,z,y+0.5)+(apPaved(x,z,0)?0.09:0),wall=false;const sea=x<SHORE;
+function flyGround(x,z,y){const sh=shoreX(z);let g=x<sh?SEA_Y:groundY(x,z,y+0.5)+(apPaved(x,z,0)?0.09:0),wall=false;const sea=x<sh;
   const l=BLDH.get(Math.floor(x/32)+'|'+Math.floor(z/32));
   if(l)for(const b of l)if(x>b.x0&&x<b.x1&&z>b.z0&&z<b.z1){if(y>=b.h-1.2)g=Math.max(g,b.h);else wall=true;}
   return {g,wall,sea};}
@@ -7909,26 +8132,26 @@ function beachT(n){const T=tpl(BEACHG.scene,n,false);for(const p of T.parts)p.ma
 function buildBeach(){
   const spots=[];
   for(let k=0;k<600&&spots.length<44;k++){
-    const x=rr(SHORE+16,PROM1-10),z=rr(BEACH_Z0+20,BEACH_Z1-20);
+    const z=rr(BEACH_Z0+20,BEACH_Z1-20),x=TLV?tlvShoreAt(z)+rr(16,Math.max(20,tlvBeachW(z)-10)):rr(SHORE+16,PROM1-10);
     if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<7))continue;spots.push([x,z]);
   }
   const umb=[[],[],[]],lng=[],chairs=[];
   spots.forEach(([x,z],k)=>{
-    const y=sandY(x),a=rr(-0.4,0.4);
+    const y=TLV?groundY(x,z):sandY(x),a=rr(-0.4,0.4);
     umb[k%3].push([x,y,z,a]);addPost(x,z,0.12);
     for(const [dx,i] of [[-0.55,0],[0.55,1]]){                     // loungers facing the sea (west)
-      const lx=x-1.6,lz=z+dx*1.4;lng.push([lx,sandY(lx),lz,-Math.PI/2+a]);
-      LOUNGERS.push({x:lx,z:lz,y:sandY(lx),a:-Math.PI/2+a,q:null});
+      const lx=x-1.6,lz=z+dx*1.4,ly=TLV?groundY(lx,lz):sandY(lx);lng.push([lx,ly,lz,-Math.PI/2+a]);
+      LOUNGERS.push({x:lx,z:lz,y:ly,a:-Math.PI/2+a,q:null});
     }
-    if(k%3===1)for(const dz of [-0.45,0.45]){const cx=x+1.3,cz=z+dz+rr(-0.1,0.1);chairs.push([cx,sandY(cx),cz,-Math.PI/2+a+rr(-0.25,0.25)]);addPost(cx,cz,0.35);}
+    if(k%3===1)for(const dz of [-0.45,0.45]){const cx=x+1.3,cz=z+dz+rr(-0.1,0.1);chairs.push([cx,TLV?groundY(cx,cz):sandY(cx),cz,-Math.PI/2+a+rr(-0.25,0.25)]);addPost(cx,cz,0.35);}
   });
   for(let i=0;i<3;i++)instanced(beachT('Umbrella'+i),umb[i],true,300);
   instanced(beachT('Lounger'),lng,true,220);instanced(beachT('DeckChair'),chairs,true,160);
   // lifeguard towers on the sand every 180 m, facing the sea; showers at the promenade's edge every 60 m
   const towers=[],showers=[];
-  for(let z=BEACH_Z0+60;z<BEACH_Z1-40;z+=180){const x=SHORE+21;if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<6))continue;
-    towers.push([x,sandY(x)-0.05,z,-Math.PI/2]);for(const d of [-1.3,0,1.3])addPost(x+d,z,1.3);}
-  for(let z=BEACH_Z0+40;z<BEACH_Z1-20;z+=60){const x=PROM1-1.6;showers.push([x,sandY(x),z,-Math.PI/2]);addPost(x,z,0.4);}
+  for(let z=BEACH_Z0+60;z<BEACH_Z1-40;z+=180){const x=shoreX(z)+21;if(spots.some(p=>Math.hypot(p[0]-x,p[1]-z)<6))continue;
+    towers.push([x,(TLV?groundY(x,z):sandY(x))-0.05,z,-Math.PI/2]);for(const d of [-1.3,0,1.3])addPost(x+d,z,1.3);}
+  for(let z=BEACH_Z0+40;z<BEACH_Z1-20;z+=60){const x=TLV?tlvShoreAt(z)+tlvBeachW(z)-1.6:PROM1-1.6;showers.push([x,TLV?groundY(x,z):sandY(x),z,-Math.PI/2]);addPost(x,z,0.4);}
   instanced(beachT('Lifeguard'),towers,true,400);instanced(beachT('Shower'),showers,true,160);
   buildSea();
 }
@@ -7938,13 +8161,13 @@ const SEAB=[];let BUOYS=null;
 function buildSea(){
   const T=n=>beachT(n);
   // the floats: 62 m out, every 24 m; navigation markers further out
-  const bl=[];for(let z=BEACH_Z0+20;z<BEACH_Z1-20;z+=24)bl.push([SHORE-62,z,rand(0,6.28)]);
+  const bl=[];for(let z=BEACH_Z0+20;z<BEACH_Z1-20;z+=24)bl.push([shoreX(z)-62,z,rand(0,6.28)]);
   const bt=T('Buoy');BUOYS={im:new THREE.InstancedMesh(bt.parts[0].geo,cityMat(bt.parts[0].name,bt.parts[0].mat),bl.length),list:bl};
   BUOYS.im.frustumCulled=false;scene.add(BUOYS.im);
-  const mk=T('Marker'),ml=[];for(let z=BEACH_Z0+90;z<BEACH_Z1;z+=260)ml.push([SHORE-175,SEA_Y+0.05,z,0]);
+  const mk=T('Marker'),ml=[];for(let z=BEACH_Z0+90;z<BEACH_Z1;z+=260)ml.push([shoreX(z)-175,SEA_Y+0.05,z,0]);
   instanced(mk,ml,false,900);
   // the breakwater: pieces of 24 m, three end to end, with gaps, 135 m out
-  const bw=[];for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([SHORE-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
+  const bw=[];for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([shoreX(z+k*23)-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
   instanced(T('Breakwater'),bw,true,1200);for(const b of bw)BWL.push([b[0],b[2]]);for(const m of ml)BWL.push([m[0],m[2],1]);
   // the boats: each its own mesh, its course along the shore (wrapping round beyond the beach's ends)
   const boat=(n,x,speed,base,heel)=>{const t=T(n),g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
@@ -7962,6 +8185,7 @@ function animSea(dt){
     B.z+=B.dir*B.speed*dt;
     const z0=BEACH_Z0-700,z1=BEACH_Z1+700;if(B.z>z1)B.z=z0;else if(B.z<z0)B.z=z1;
     let x=B.x;if(B.kind==='JetSki')x=B.x0+38*Math.sin(t*0.23+B.ph);       // (weaving)
+    if(TLV)x+=tlvShoreAt(B.z)-SHORE;                                    // (Tel Aviv: kept off its real coast)
     const fast=B.speed>5,bob=fast?0.05:0.09;
     const y=SEA_Y+B.base+bob*Math.sin(t*1.4+B.ph)+(fast?0.03*Math.sin(t*6.3+B.ph):0);
     const yaw=B.dir>0?0:Math.PI,jx=B.kind==='JetSki'?Math.atan2(38*0.23*Math.cos(t*0.23+B.ph),B.dir*B.speed)*B.dir:0;
@@ -7982,7 +8206,7 @@ function buildJetSkis(){
   const t=beachT('JetSki');if(!t)return;
   for(const dz of [-7,0,7]){const g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
     const bodyG=new THREE.Group();bodyG.add(g);scene.add(bodyG);
-    JSK.push({bodyG,x:SHORE-3.6,z:-200+dz,a:-Math.PI/2+rr(-0.25,0.25),vx:0,vz:0,yr:0,thr:0,st:'park',ph:rand(0,6.28),pitch:0,roll:0,seat:{x:0,y:0.2,z:-0.05},bump:0});}
+    JSK.push({bodyG,x:shoreX(-200+dz)-3.6,z:-200+dz,a:-Math.PI/2+rr(-0.25,0.25),vx:0,vz:0,yr:0,thr:0,st:'park',ph:rand(0,6.28),pitch:0,roll:0,seat:{x:0,y:0.2,z:-0.05},bump:0});}
   // the spray: one cloud of points (a drop: born at the stern or the bow's sides, thrown up and out, falling, fading)
   const N=260,G=new THREE.BufferGeometry(),P=new Float32Array(N*3),A=new Float32Array(N),S=new Float32Array(N);
   G.setAttribute('position',new THREE.BufferAttribute(P,3));G.setAttribute('al',new THREE.BufferAttribute(A,1));G.setAttribute('sz',new THREE.BufferAttribute(S,1));
@@ -7992,17 +8216,17 @@ function buildJetSkis(){
   const pts=new THREE.Points(G,M);pts.frustumCulled=false;pts.renderOrder=3;scene.add(pts);
   JSPR={pts,P,A,S,N,v:new Float32Array(N*3),life:new Float32Array(N),age:new Float32Array(N),k:0,acc:0,any:false};
 }
-function jsNear(){if(player.car||RIDE||FLY||JSR||player.down>0||player.x>SHORE+9)return null;let best=null,bd=7;
+function jsNear(){if(player.car||RIDE||FLY||JSR||player.down>0||player.x>shoreX(player.z)+9)return null;let best=null,bd=7;
   for(const J of JSK){if(J.st!=='park')continue;const d=Math.hypot(J.x-player.x,J.z-player.z);if(d<bd){bd=d;best=J;}}return best;}
 function enterJetSki(J){
   JSR=J;J.st='ride';J.thr=0;player.spd=0;player.act=null;
   const wi=WALKERS.indexOf(player);if(wi>=0)WALKERS.splice(wi,1);
   if(player.model&&player.model.g)seatPerson(player.model,J);
   camYaw=J.a;flash('על אופנוע הים – W לגז, A/D היגוי','#9fe3ff');}
-function canLeaveJetSki(){return !!JSR&&Math.hypot(JSR.vx,JSR.vz)<3.5&&JSR.x>SHORE-14;}
+function canLeaveJetSki(){return !!JSR&&Math.hypot(JSR.vx,JSR.vz)<3.5&&JSR.x>shoreX(JSR.z)-14;}
 function leaveJetSki(){const J=JSR;JSR=null;J.st='park';J.vx=J.vz=J.yr=0;J.thr=0;
-  const o={x:SHORE+2.2,z:J.z};collideCircle(o,0.35);player.x=o.x;player.z=o.z;player.y=groundY(o.x,o.z,1);player.a=Math.PI/2;player.vy=0;player.spd=0;
-  J.x=Math.min(J.x,SHORE-3.6);
+  const o={x:shoreX(J.z)+2.2,z:J.z};collideCircle(o,0.35);player.x=o.x;player.z=o.z;player.y=groundY(o.x,o.z,1);player.a=Math.PI/2;player.vy=0;player.spd=0;
+  J.x=Math.min(J.x,shoreX(J.z)-3.6);
   if(player.model&&player.model.g){unseat(player.model);player.model.g.visible=true;}WALKERS.push(player);engine(0,false,0);}
 function jsSpray(x,y,z,vx,vy,vz,life,sz){const S=JSPR;if(!S)return;const k=S.k;S.k=(k+1)%S.N;
   S.P[k*3]=x;S.P[k*3+1]=y;S.P[k*3+2]=z;S.v[k*3]=vx;S.v[k*3+1]=vy;S.v[k*3+2]=vz;S.life[k]=life;S.age[k]=0;S.S[k]=sz;S.A[k]=0.8;S.any=true;}
@@ -8022,7 +8246,7 @@ function jsStep(dt){
   J.yr+=(want-J.yr)*Math.min(1,dt*5);J.a+=J.yr*dt;
   let nx=J.x+J.vx*dt,nz=J.z+J.vz*dt,hitV=0;
   // the shore and the area's ends: pushed back (the end: turned round)
-  if(nx>SHORE-3){hitV=Math.max(hitV,J.vx);J.vx=-Math.abs(J.vx)*0.3;nx=SHORE-3;}
+  {const sh=shoreX(J.z);if(nx>sh-3){hitV=Math.max(hitV,J.vx);J.vx=-Math.abs(J.vx)*0.3;nx=sh-3;}}
   const zA=BEACH_Z0-600,zB=BEACH_Z1+600,xA=SHORE-1700;
   if(nz<zA||nz>zB||nx<xA){J.edge=1.5;const ix=nx<xA?1:0,iz=nz<zA?1:nz>zB?-1:0;if(ix){J.vx=Math.abs(J.vx)*0.4;nx=xA;}if(iz){J.vz=iz*Math.abs(J.vz)*0.4;nz=iz>0?zA:zB;}}
   // the breakwater's pieces (24 m along z, 4 m across), the markers, the boats, the swimmers
@@ -10821,7 +11045,7 @@ function updateCamera(dt){
     if(lookT<=0&&sp>1.2){const want=Math.atan2(J.vx,J.vz),fw=J.vx*Math.sin(J.a)+J.vz*Math.cos(J.a)>=0?J.a:want;camYaw=turnTo(camYaw,fw,dt*2.4);}lookT-=dt;
     const dist=(camFar?12:7.2)+Math.min(sp,25)*0.06,pt=Math.max(camPitch,0.08),cp=Math.cos(pt);
     camPos.set(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(pt)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
-    const gy=(camPos.x<SHORE?SEA_Y:groundY(camPos.x,camPos.z))+0.8;if(camPos.y<gy)camPos.y=gy;
+    const gy=(camPos.x<shoreX(camPos.z)?SEA_Y:groundY(camPos.x,camPos.z))+0.8;if(camPos.y<gy)camPos.y=gy;
     camera.position.lerp(camPos,Math.min(1,dt*10));camera.lookAt(camTarget);
     const sx=Math.round(J.x),sz=Math.round(J.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
@@ -11006,7 +11230,7 @@ function updateSound(dt){if(!AC||!SND.hum)return;const L=AC.listener,p=camera.po
   near.sort((a,b)=>a[0]-b[0]);
   for(let i=0;i<4;i++){const H=SND.hum[i],e=near[i];if(!e){H.g.gain.setTargetAtTime(0,t,0.2);continue;}const [d,c]=e;
     setPos(H.P,c.x,(c.y||0)+0.5,c.z);H.o.frequency.setTargetAtTime(38+Math.abs(c.v)*2.6,t,0.2);H.g.gain.setTargetAtTime(0.022*Math.pow(1-d/60,2),t,0.2);}
-  const night=NIGHT.n>0.5,shore=Math.max(0,1-Math.max(0,p.x-SHORE)/140)*(p.z>BEACH_Z0-100&&p.z<BEACH_Z1+100?1:0);
+  const night=NIGHT.n>0.5,shore=Math.max(0,1-Math.max(0,p.x-shoreX(p.z))/140)*(p.z>BEACH_Z0-100&&p.z<BEACH_Z1+100?1:0);
   SND.sea.gain.setTargetAtTime(0.05*shore,t,0.5);SND.cri.gain.setTargetAtTime(night&&!player.car?0.012:0,t,1);
   if(!night&&!player.car&&(SND.bird-=0.25)<=0){SND.bird=rand(1.5,6);const P=panner();setPos(P,p.x+rand(-25,25),p.y+rand(4,10),p.z+rand(-25,25));
     const o=AC.createOscillator(),g=AC.createGain(),f0=rand(2600,4200);o.type='sine';g.gain.value=0;o.connect(g);g.connect(P);
@@ -11114,6 +11338,7 @@ function drawMap(){
   const m=mapC;m.save();m.fillStyle='#8d9096';m.fillRect(0,0,W,H);
   m.translate(W/2,H/2);m.rotate(ang);m.scale(S,S);m.translate(-px,-pz);           // the camera's forward is up
   const F=(c,r)=>{m.fillStyle=c;m.fillRect(r.x0,r.z0,r.x1-r.x0,r.z1-r.z0);};
+  if(TLV)tlvMapLayer(m,S);else{
   F('#e6d2a2',{x0:SHORE,x1:PROM1,z0:-3000,z1:3000});                               // sand
   F('#7cc7d8',{x0:SHORE-40,x1:SHORE,z0:-3000,z1:3000});F('#3f97c4',{x0:-3000,x1:SHORE-40,z0:-3000,z1:3000});   // sea
   for(const w of WALKS)F('#d6cfbf',w);                                               // sidewalks, promenade
@@ -11149,6 +11374,7 @@ function drawMap(){
   if(APF.IM)for(const q of APF.planes){if(q.st==='gone'||q.st==='fly'||q.mpTaken)continue;m.save();m.translate(q.x,q.z);m.rotate(-q.yaw);const k=ic*Math.max(0.7,Math.min(1.5,q.T.span/34));m.scale(k,k);
     m.fillStyle=q.type==='LightPlane'?'#ffd24a':q.type==='Freighter'?'#f2b0a8':q.type==='BizJet'?'#d8d2c0':'#ffffff';m.strokeStyle='#1d2430';m.lineWidth=2;m.beginPath();
     m.moveTo(0,11);m.lineTo(2,3);m.lineTo(11,-1);m.lineTo(11,-4);m.lineTo(2,-3);m.lineTo(1.5,-8);m.lineTo(4,-11);m.lineTo(-4,-11);m.lineTo(-1.5,-8);m.lineTo(-2,-3);m.lineTo(-11,-4);m.lineTo(-11,-1);m.lineTo(-2,3);m.closePath();m.stroke();m.fill();m.restore();}
+  }
   m.restore();
   // the job's marker (kept inside the frame), and the player's arrow
   {const mk=(x,z,col,r)=>{const dx=x-px,dz=z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
@@ -12858,7 +13084,7 @@ function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||
   for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
   clock+=dt;hornT-=dt;alarmTick();updateSound(dt);if(player.car){indCancel(player.car);carWear(player.car,dt);}washBay(dt);puffs(dt);
-  buildGrids();if(TLV)tlvTiles();
+  buildGrids();if(TLV){tlvTiles();tlvCellsVis();}
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   const _fr=(++UPD_FRAME)&3,_cx=camera.position.x,_cz=camera.position.z,_jc=job&&job.car;
   for(const c of ALLCARS){
