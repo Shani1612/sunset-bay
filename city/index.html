@@ -8974,7 +8974,7 @@ function crowdArrived(T){const C=crowdBake(T);if(C)CROWD[T.id]=C;}
 const _cc=new THREE.Color();
 function drawCrowd(){
   for(const id in CROWD)for(const S of CROWD[id].sets)S.n=0;
-  const vis=MOBILE?Math.min(140,QUAL.crowd):QUAL.crowd;
+  const vis=MOBILE?Math.min(140,QUAL.crowd):QUAL.crowd*1.8;   // (v61: a computer: the crowd much further out)
   for(const q of peds){
     if(q.pm||q.mode==='ride'||q.dc>vis)continue;
     const C=CROWD[q.look.tid];if(!C)continue;
@@ -11186,7 +11186,7 @@ function setQuality(i){
   if(sun.shadow.mapSize.x!==sh){sun.shadow.mapSize.set(sh,sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
   PSH.on=!MOBILE&&i<=2;
-  CAR_LOD=MOBILE?Math.min(25,QUAL.car):QUAL.car;NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):QUAL.near;
+  CAR_LOD=MOBILE?Math.min(25,QUAL.car):Math.round(QUAL.car*1.4);NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):Math.round(QUAL.near*1.25);
 }
 setQuality(MOBILE?2:0);
 const FT={ban:[],banN:[],ivals:[],refresh:0,n:0,sum:0,work:0,t0:0,bad:0,good:0,cool:0,block:0,raised:-1e9,fps:0,calls:0,frame:0};
@@ -11276,7 +11276,7 @@ function placeCars(dt){
   for(const c of ALLCARS){
     if(c.hidden)continue;
     if(c.vis){c.farI=0;c.lod=0;castShadows(c.vis,c.g,c.dc<70);carVisuals(c,dt);continue;}
-    c.lod=1;c.farI=FORCE_FAR||(c.dc>330?0:c.dc<far2?1:2);carVisuals(c,dt);
+    c.lod=1;c.farI=FORCE_FAR||(c.dc>(MOBILE?330:650)?0:c.dc<far2?1:2);carVisuals(c,dt);
   }
   drawFarCars();drawTrucks();
   carContact();
