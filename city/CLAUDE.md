@@ -76,7 +76,8 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - Paint: lane lines that stop at the stop line, arrows, and crossings and stop lines in the `zebra` bucket.
 
 ## What works
-- Buildings styled from their data, with windows, balconies, shops on the main streets.
+- Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,
+  shops with lit interiors and signs, entrances, parapets and roof gear (`tlvMat`, `tlvBuildings`, `tlvDetail`).
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.

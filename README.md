@@ -2509,6 +2509,21 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   - arcades: shops behind columns on the main streets;
   - air conditioners with a fan grille;
   - satellite dishes.
+- Second pass (more realism, same one material and no extra draw calls):
+  - **walls:** a sprayed-plaster detail texture (`blender/make_plaster_tex.py` → `tex/tlvplaster_*.jpg`, 2 m tile,
+    colour and normal) times each building's colour; stone cladding in blocks on most towers and some newer blocks
+    (flag 16 in the style code); a wider palette by era (60s concrete greys, whites, a few pastels, sand); streaks down
+    from the roof and under the sills, a darker foot and a stone plinth;
+  - **windows:** the glass set back in the wall (the reveal drawn by the view angle), a room behind it (floor,
+    ceiling, back wall, cupboards, curtains), reflection by angle, shutters in several colours; at night about a
+    third lit warm (`NIGHT.U`) and some shut;
+  - **ground floor:** shops show a lit interior with shelves of goods, a glass door, a sign board with abstract glyph
+    blocks (no names) lit at night, and shutters down on some (most at night); residential blocks get a glass entrance
+    with a lit lobby and a house number plate; pilotis lobbies are lit;
+  - **roofs:** flat roofs sit 0.9 m down inside a parapet (inner face and coping), in white coating, gravel or bitumen
+    sheets; AC condensers in rows and TV antennas join the stair house, heaters and dishes; towers over 30 m get a
+    grey plant floor set back on top;
+  - **far view:** the window pattern fades to its mean by the pixel's size (`fwidth`), so it doesn't shimmer.
 
 ## Tel Aviv (`?city=tlv`): streets, things and life
 - **Cross-sections** (`tools/tlv/build.mjs`): each edge gets lanes (`lw`), parking (`pl`/`pr`, from `parking:*` or
