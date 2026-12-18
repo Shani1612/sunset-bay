@@ -9382,6 +9382,12 @@ function nearIn(G,x,z,fn){const cx=Math.floor(x/GC),cz=Math.floor(z/GC);
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=G.get((cx+a)*4096+cz+b);if(l)for(let i=0;i<l.length;i++)fn(l[i]);}}
 const nearCars=(x,z,fn)=>nearIn(CGRID,x,z,fn),nearWalkers=(x,z,fn)=>nearIn(WGRID,x,z,fn);
 function walkersNear(x,z,r){const out=[];nearIn(WGRID,x,z,o=>{if(Math.abs(o.x-x)<r&&Math.abs(o.z-z)<r&&Math.hypot(o.x-x,o.z-z)<r)out.push(o);});return out;}   // (r up to 16 m)
+// (a police car chasing within 50 m behind, the same way: make way, slowly, to the right; back after it has passed)
+function copBehind(c){if(!WANTED.cops.length)return false;const fx=Math.sin(c.a),fz=Math.cos(c.a);
+  for(const p of WANTED.cops){if(p===c||p.hidden)continue;const dx=c.x-p.x,dz=c.z-p.z;if(dx*dx+dz*dz>2500)continue;
+    const al=dx*Math.sin(p.a)+dz*Math.cos(p.a);if(al>0&&Math.abs(dx*Math.cos(p.a)-dz*Math.sin(p.a))<7&&Math.sin(p.a)*fx+Math.cos(p.a)*fz>0.6)return true;}
+  return false;}
+function copShift(c,yes,dt,w){c.yOff=(c.yOff||0)+clamp((yes?w:0)-(c.yOff||0),-1.2*dt,1.2*dt);if(c.yOff>0.01){c.x-=Math.cos(c.a)*c.yOff;c.z+=Math.sin(c.a)*c.yOff;}}
 function updateAI(c,dt){
   let ai=c.ai;
   if(ai.phase==='leave'&&ai.wait){c.v=0;c.ind=1;c.steer=0;if(laneClearFor(c))ai.wait=false;else return;}
@@ -9420,6 +9426,7 @@ function updateAI(c,dt){
   if(c.ghost>0){c.ghost-=dt;gap=99;}
   if(c.bump>0){c.bump-=dt;target=0;}
   if(gap<99)target=Math.min(target,Math.max(0,(gap-2.2)*1.2));
+  const cb=copBehind(c);if(cb)target=Math.min(target,3);
   const v0=c.v;if(target<0.05)c.v=Math.max(0,c.v-8*dt);else hwIDM(c,target,gap,lv,dt,2.8,4,1.2);if(c.v>v0+2.8*dt)c.v=v0+2.8*dt;
   c.braking=target<c.v-0.2||c.v<0.3;
   if(c.v<0.2&&gap<99){c.stuck+=dt;if(c.stuck>7&&Math.hypot(c.x-camera.position.x,c.z-camera.position.z)>120){c.ghost=2.5;c.stuck=0;}}else c.stuck=0;
@@ -9431,6 +9438,7 @@ function updateAI(c,dt){
   c.ind=ai.phase==='turn'?ai.side:ai.phase==='park'?-1:ai.phase==='leave'?1:ai.park?-1:(ai.len-ai.s<30?turnSide(ai.k,ai.next):0);
   const P=ai.phase==='park'||ai.phase==='leave'?sAt(ai,ai.s):pathAt(ai,ai.s),da=wrapA(P.a-c.a);
   c.x=P.x;c.z=P.z;c.steer=clamp(da/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.5,0.5);c.a=P.a;
+  if(ai.phase==='lane')copShift(c,cb,dt,1.2);else c.yOff=0;
 }
 // ---- parking: near the camera, now and then a traffic car in the curb lane pulls into a free spot ahead (with the
 // spot behind it free, to swing in), and its driver gets out and walks round its front to the sidewalk; and someone
@@ -9690,7 +9698,7 @@ function updateFarmCar(c,dt){
     if(H.node&&H.node.car===c&&(!nx||(nx.t-H.t)*d>20)){H.node.car=null;H.node=null;}
   }else v0=Math.min(v0,H.turn.u?4:6.5);
   if(c.ghost>0){c.ghost-=dt;gap=999;}
-  const acc=hwIDM(c,v0,gap,lv,dt,2.0,3.0,1.3);c.braking=acc<-1||c.v<0.3;
+  const cb=copBehind(c);const acc=hwIDM(c,cb?Math.min(v0,3):v0,gap,lv,dt,2.0,3.0,1.3);c.braking=acc<-1||c.v<0.3;
   if(c.v<0.3&&gap<20){c.stuck+=dt;if(c.stuck>8){c.ghost=2;c.stuck=0;}}else c.stuck=0;
   // (moving: along a turn's path, or along the road)
   if(H.turn){const Tn=H.turn;Tn.s+=c.v*dt;const q=bezAt(Tn.P,Math.min(Tn.s,Tn.P.len));c.steer=clamp(wrapA(q.a-c.a)/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.6,0.6);
@@ -9785,7 +9793,7 @@ function updateHW(c,dt){
       if(g<gap){gap=g;lv=o.mode==='parked'?0:o.mode==='free'?Math.hypot(o.vx,o.vz):Math.abs(o.v||0);}});}
   else [gap,lv]=hwLeader(c,H.dir,H.hs,H.vv,c.hw,c.len);
   if(c.ghost>0){c.ghost-=dt;gap=999;}
-  const acc=hwIDM(c,v0,gap,lv,dt,2.0,3.0,1.2);c.braking=acc<-1||c.v<0.3;
+  const cb=copBehind(c);const acc=hwIDM(c,cb?Math.min(v0,3):v0,gap,lv,dt,2.0,3.0,1.2);c.braking=acc<-1||c.v<0.3;
   if(c.v<0.3&&gap<20){c.stuck+=dt;if(c.stuck>6){c.ghost=2;c.stuck=0;}}else c.stuck=0;
   if(H.path){
     H.s+=c.v*dt;const P=polyAt(H.path,H.s),da=wrapA(P.a-c.a);
@@ -9822,7 +9830,7 @@ function updateHW(c,dt){
   let dvdt=0;
   if(H.lc<1){const V1=laneV(H.dir,H.lane);H.lc=Math.min(1,H.lc+dt/3.2);const vv=lerp(H.v0,V1,sstep(0,1,H.lc));dvdt=(vv-H.vv)/Math.max(dt,1e-4);H.vv=vv;if(H.lc>=1)c.ind=0;}
   else H.vv=laneV(H.dir,H.lane);
-  const P=hwPt(H.hs,H.vv);c.x=P.x;c.z=P.z;if(!c.vis)c.y=P.y;
+  const P=hwPt(H.hs,H.vv);c.x=P.x;c.z=P.z;if(!c.vis)c.y=P.y;copShift(c,cb&&H.lane===3,dt,2.2);
   const fx=H.dir*P.tx*Math.max(c.v,1)+P.tz*dvdt,fz=H.dir*P.tz*Math.max(c.v,1)-P.tx*dvdt,na=Math.atan2(fx,fz),da=wrapA(na-c.a);
   c.steer=clamp(da*0.5,-0.2,0.2);c.a=na;
   // the exit: from the outer lane, where its ramp leaves
@@ -9855,7 +9863,7 @@ function updateH6(c,dt){
   const H=c.hwy,A=H.al;let v0=c.hwV;if(c.bump>0){c.bump-=dt;v0=0;}
   let [gap,lv]=hwLeader(c,H.dir,H.hs,H.vv,c.hw,c.len,A);
   if(c.ghost>0){c.ghost-=dt;gap=999;}
-  const acc=hwIDM(c,v0,gap,lv,dt,2.0,3.0,1.2);c.braking=acc<-1||c.v<0.3;
+  const cb=copBehind(c);const acc=hwIDM(c,cb?Math.min(v0,3):v0,gap,lv,dt,2.0,3.0,1.2);c.braking=acc<-1||c.v<0.3;
   if(c.v<0.3&&gap<20){c.stuck=(c.stuck||0)+dt;if(c.stuck>6){c.ghost=2;c.stuck=0;}}else c.stuck=0;
   H.hs+=H.dir*c.v*dt;H.vv=laneV6(H.dir,H.lane);
   const P=alPt(A,H.hs,H.vv);c.x=P.x;c.z=P.z;if(!c.vis)c.y=P.y;
@@ -10118,6 +10126,7 @@ function collideCar(c){
     const hit=boxHit(A,carBox(o));if(!hit)continue;
     const vA=pointVel(c,hit.p),vB=pointVel(o,hit.p),vn=(vA.x-vB.x)*hit.n.x+(vA.z-vB.z)*hit.n.z;
     if(c===player.car&&o.police&&vn<-3&&clock-WANTED.ramT>2){WANTED.ramT=clock;crime(2,'פגיעה בניידת',o.x,o.z);}
+    else if(c===player.car&&(o.mode==='ai'||o.mode==='hw'||o.mode==='parked')&&vn<-3&&clock-COPEYE.hit>3&&copSees(o.x,o.z,60)){COPEYE.hit=clock;crime(1,'פגיעה ברכב',o.x,o.z);}
     if(c===player.car&&o.cash&&vn<-6)robRam(o,-vn);                       // (v57) the cash van rammed
     if(MP.on&&c===player.car&&vn<-0.6)mpCollide(o,hit,vn);              // (v59) another player's car, or the host's
     if(o.mode==='truck'){if(vn<-2)o.truck.bump=1.2;}                     // (a truck: it brakes; it is not knocked about)
@@ -11632,9 +11641,28 @@ function robRam(o,sp){
   flash('הדלתות האחוריות נפרצו! אסוף את שקי הכסף','#ffd23e');crime(6,'שוד רכב כספים',o.x,o.z);
 }
 // ---- crimes: each adds its weight to the heat (more when police see it); the stars only go up here
+// (witnesses: a police car that sees it reports it at once; otherwise someone within 30 m who sees it stops and phones,
+// and the heat comes 6-10 s later, unless they are knocked down or run off first; no witness, no stars)
+const REPORTS=[];
+function copSees(x,z,r){return ALLCARS.some(c=>c.police&&!c.hidden&&!c.drv&&Math.abs(c.x-x)<r&&Math.abs(c.z-z)<r&&sightClear(c.x,c.z,x,z));}
 function crime(w,why,x,z){
   if(state!=='play')return;
-  const seenBy=WANTED.cops.length>0||ALLCARS.some(c=>c.police&&!c.hidden&&Math.abs(c.x-x)<70&&Math.abs(c.z-z)<70);
+  if(x===undefined){const o=player.car||player;x=o.x;z=o.z;}
+  if(WANTED.cops.length>0||copSees(x,z,70)){crimeHeat(w,why,true);return;}
+  let best=null,bd=31;
+  for(const q of peds){if(Math.abs(q.x-x)>30||Math.abs(q.z-z)>30)continue;
+    if(q.puppet||q.mode==='knocked'||q.mode==='ride'||q.reportT>0)continue;const d=Math.hypot(q.x-x,q.z-z);
+    if(d<bd&&(d<1||sightClear(q.x,q.z,x,z))){bd=d;best=q;}}
+  if(!best)return;
+  best.reportT=rand(6,10);REPORTS.push({q:best,w,why,fled:(best.fleeT||0)>0});
+  if(!best.fleeT&&(best.mode==='loop'||best.mode==='path'||best.mode==='wait'||best.mode==='still'))phoneStop(best);
+}
+function updateReports(dt){
+  for(let i=REPORTS.length-1;i>=0;i--){const R=REPORTS[i],q=R.q;
+    if(q.mode==='knocked'||q.mode==='ride'||!peds.includes(q)||(!R.fled&&(q.fleeT||0)>0)){q.reportT=0;REPORTS.splice(i,1);continue;}
+    q.reportT-=dt;if(q.reportT<=0){q.reportT=0;REPORTS.splice(i,1);crimeHeat(R.w,R.why,false);}}
+}
+function crimeHeat(w,why,seenBy){
   WANTED.heat=Math.min(24,WANTED.heat+w*(seenBy?1.5:1));WANTED.lostT=0;
   const s=Math.max(WANTED.stars,starsOf(WANTED.heat));
   if(s>WANTED.stars){if(!WANTED.stars)flash('המשטרה בדרך! ('+why+')','#7fb2ff');WANTED.stars=s;starsHUD();}
@@ -11858,7 +11886,16 @@ function busted(){
 function policeCarTaken(c){const i=WANTED.cops.indexOf(c);if(i>=0)WANTED.cops.splice(i,1);c.siren=false;copLights(c,false);c.pool=false;c.yard=false;c.retire=false;}
 function clearWanted(){WANTED.heat=0;WANTED.stars=0;WANTED.lostT=0;WANTED.bustT=0;for(const c of WANTED.cops.slice())endCop(c);for(const q of WANTED.officers.slice())officerGone(q);starsHUD();}
 // ---- each frame
+// (what a police car sees the player's car do: a red light run, half as fast again as the traffic, a car hit)
+const COPEYE={t:0,node:null,red:-9,fast:-9,hit:-9};
+function copEye(dt){const c=player.car;if(!c||c.hidden||(COPEYE.t-=dt)>0)return;COPEYE.t=0.25;
+  let n=null;for(const N of NODES)if(N.signal&&Math.abs(c.x-N.x)<ROAD&&Math.abs(c.z-N.z)<ROAD){n=N;break;}
+  if(n&&n!==COPEYE.node&&Math.abs(c.v)>2&&clock-COPEYE.red>4){const ax=Math.abs(Math.sin(c.a))>Math.abs(Math.cos(c.a))?'x':'z';
+    if(light(n,ax)==='red'&&copSees(c.x,c.z,60)){COPEYE.red=clock;crime(1,'נסיעה ברמזור אדום',c.x,c.z);}}
+  COPEYE.node=n;
+  if(Math.abs(c.v)>1.5*(c.y>3?30:14)&&clock-COPEYE.fast>6&&copSees(c.x,c.z,60)){COPEYE.fast=clock;crime(1,'מהירות מופרזת',c.x,c.z);}}
 function updatePolice(dt){
+  updateReports(dt);copEye(dt);
   if(!CARS.police)return;
   COPU.t.value=clock;if(FLY&&FLY.air||JSR)return;          // (in the air: out of their reach; the chase goes on after landing)
   trailStep();
