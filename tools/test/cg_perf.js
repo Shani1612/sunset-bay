@@ -6,7 +6,7 @@ const URL = process.argv[3] || 'http://127.0.0.1:8765/city/';
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
   const { page, errors } = await open(browser, 1280, 720);
   await page.goto(URL, { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 240000 });
+  await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 240000 });
   await page.waitForFunction(() => window.__city.NPC_T.length >= 8, null, { timeout: 240000 }).catch(() => {});
   const r = await page.evaluate(() => {
     const g = window.__city, out = {};

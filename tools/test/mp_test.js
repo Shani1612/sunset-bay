@@ -21,7 +21,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     page.on('pageerror', e => errors[k].push('pageerror: ' + e.message));
     page.on('console', m => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors[k].push(m.text().slice(0, 300)); });
     await page.goto(BASE + '?mp=mock', { waitUntil: 'load', timeout: 300000 });
-    await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 300000 });
+    await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 300000 });
     await page.evaluate(n => { localStorage.setItem('sb-name', n); document.getElementById('mpName').value = n; document.getElementById('mpName').dispatchEvent(new Event('input')); window.__city.start(); window.__city.setQuality(0, false); }, name);
     P[k] = page;return page;
   };

@@ -8,7 +8,7 @@ const SP = process.argv[2], OUT = SP + '/' + process.argv[3];
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
   const { page, errors } = await open(browser, +(process.env.W || 960), +(process.env.H || 540));
   await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + '/city/', { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 300000 });
+  await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 300000 });
   await page.evaluate(() => { const g = window.__city; g.start(); g.setQuality(0, false); for (const id of ['help', 'fps', 'hud', 'map']) { const e = document.getElementById(id); if (e) e.hidden = true; } });
   await page.waitForFunction(() => window.__city.NPC_T.length >= window.__city.npcIds.length, null, { timeout: 300000, polling: 1000 }).catch(() => {});
   await page.evaluate((KIND) => { const g = window.__city, pl = g.player;

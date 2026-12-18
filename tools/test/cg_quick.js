@@ -6,7 +6,7 @@ const { open } = require(process.env.CG_HELPER || './cg1.js');
   const { page, errors } = await open(browser, 800, 500);
   const t0 = Date.now();
   await page.goto('http://127.0.0.1:8765/city/'+(process.env.PAGE||''), { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 240000 }).catch(e => errors.push('load timeout'));
+  await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 240000 }).catch(e => errors.push('load timeout'));
   console.log('loaded', Date.now() - t0, 'ms', await page.evaluate(() => document.getElementById('status').textContent + ' ' + document.getElementById('err').textContent));
   const r = await page.evaluate(() => { const g = window.__city; if (!g) return 'no __city'; g.start(); g.setQuality(0, false);
     let t = performance.now(); g.tick(10, 1 / 60); const first = performance.now() - t;

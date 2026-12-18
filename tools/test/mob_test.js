@@ -18,7 +18,7 @@ const { open } = require('./cg1.js');
   await page.route('**/examples/js/libs/draco/**', r => { const f = r.request().url().split('/').pop(); r.fulfill({ path: T + '/libs/draco/' + f, contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }); });
   const t0 = Date.now();
   await page.goto('http://127.0.0.1:' + (process.env.PORT || 8766) + '/' + (process.env.PAGE || 'index.html'), { waitUntil: 'load' });
-  await page.waitForFunction(() => !document.getElementById('play').disabled || !document.getElementById('err').hidden, null, { timeout: 300000 }).catch(() => errors.push('timeout loading'));
+  await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 300000 }).catch(() => errors.push('timeout loading'));
   const st = await page.evaluate(() => ({ status: document.getElementById('status').textContent, err: document.getElementById('err').hidden ? '' : document.getElementById('err').textContent, heapMB: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : -1 }));
   console.log('loaded', Date.now() - t0, 'ms', JSON.stringify(st));
   await page.tap('#play').catch(e => errors.push('tap: ' + e.message));
