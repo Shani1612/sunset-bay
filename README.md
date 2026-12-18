@@ -2509,3 +2509,23 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   - arcades: shops behind columns on the main streets;
   - air conditioners with a fan grille;
   - satellite dishes.
+
+## Tel Aviv (`?city=tlv`): streets, things and life
+- **Cross-sections** (`tools/tlv/build.mjs`): each edge gets lanes (`lw`), parking (`pl`/`pr`, from `parking:*` or
+  by kind), bike lanes (`cl`/`cr`), sidewalks (`sl`/`sr`), front gardens (`gl`/`gr`) and half a median (`ml`/`mr`).
+  They are fitted to the gap to the building fronts (rays every 8 m, the 30th percentile): parking dropped, then
+  lanes narrowed to 2.9 m, so a sidewalk of at least 1.5 m fits. A one-way edge with an opposite one-way parallel
+  within 40 m is a dual carriageway; each half fills its half of the median. Left and right are as the way is drawn.
+- **Drawing** (`tlvRoads`): asphalt from `-hl` to `hr`, sidewalks, lawns for gardens and medians, curbs striped
+  blue-white by parking and red-white on main streets and by junctions, lane and parking lines, arrows before lights.
+  The asphalt shader (`TLV_ROAD_GLSL`) uses each vertex's lanes for oil, tyre tracks, patches, cracks and manholes.
+  Paint wears. Cycleways are red.
+- **Things** (`tlvProps`): lamps (with night light), street trees, median rows (palms on narrow ones), garden
+  shrubs, bins, hydrants, benches, and traffic lights on the right of each approach. The two axes take turns
+  (`light()`), and `tlvLight(e,end)` gives the light for traffic arriving on `e`. Big culled sets are scanned by
+  64 m cells.
+- **Life** (`tlvLife`, every 0.5 s):
+  - 50 cars (30 on a phone) drive the graph in lanes (`tlvDrive`, mode `ai` with `c.td`). They stop at red, keep a
+    gap and turn on Bezier curves.
+  - Up to 110 parked cars (60) sit in the parking strips near the camera.
+  - 80 people (40) walk the sidewalks (`tlvPedRun`). They turn corners and cross at red, or when no car is coming.
