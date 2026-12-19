@@ -75,6 +75,21 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   that part filled in.
 - Paint: lane lines that stop at the stop line, arrows, and crossings and stop lines in the `zebra` bucket.
 
+## Real scale: 1 unit = 1 m (checked)
+- **Roads** (`build.mjs`): lanes 3.25 m (3.4 on primary and secondary roads, 3.5 on motorways), never below 3.25 m
+  (`LW_MIN`/`LW_MAX`); a `width` tag is split into lanes within 3.25–3.5 m. Side streets: 1 lane each way with parking.
+  Primary and secondary roads, Ibn Gabirol and Dizengoff (by name): at least 2 lanes a direction. Ayalon: 4–5 lanes
+  a direction. Sidewalks 2–4 m (1.5 m only where the buildings leave no room; `prof.tight`), and anything wider goes
+  to a front garden. Medians come from the real gap between the two carriageways (Rothschild 8–19 m).
+- **People:** the user's models are 1.9 m tall. The game draws everyone at 1.75 m (`PEOPLE_S`, `peopleReal`,
+  `peopleRealInfo`: the nodes under the scene are scaled, and the hip, the strides and the seat's drops go with them).
+  The on-foot camera looks at the shoulders (1.45 m).
+- **Cars:** 4.05–4.65 × 1.75–1.86 m, which is right.
+- **Buildings:** a storey is 3 m (`FL` in `build.mjs`; `tlvStyle` counts 3.0 m storeys, 3.4 for offices); doors 2.1 m
+  (the kit's `Entrance` and `ShopFront`, and the shader's shop doors).
+- **Speeds:** walking 1.4 m/s (5 km/h), running 4.17 m/s (15 km/h). City cars keep the street's `maxspeed`, or
+  50 km/h when the street has no tag.
+
 ## What works
 - Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,
   shops with lit interiors and signs, entrances, parapets and roof gear (`tlvMat`, `tlvBuildings`, `tlvDetail`).

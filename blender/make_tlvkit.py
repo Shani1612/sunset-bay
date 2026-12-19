@@ -273,7 +273,7 @@ def shop_front():
     W, H = 2.4, 3.0
     for x in (-W / 2 + 0.04, W / 2 - 0.04, -0.25, 0.65):
         b.box((0.07, 0.1, 2.4), 'alu', at=(x, -0.03, 0))
-    b.box((W, 0.1, 0.08), 'alu', at=(0, -0.03, 2.33))                                     # the transom
+    b.box((W, 0.1, 0.08), 'alu', at=(0, -0.03, 2.1))                                      # the transom: the door 2.1 m
     b.box((W, 0.12, 0.05), 'alu', at=(0, -0.04, 0))
     b.box((W + 0.1, 0.25, 0.04), 'terrazzo', at=(0, -0.1, -0.03))                         # the threshold
     b.box((0.03, 0.03, 0.75), 'steel', at=(0.53, -0.1, 0.75), bevel=0.01)                  # the door's pull handle
@@ -309,23 +309,23 @@ def awning(name, key):
 def entrance():
     b = Build('Entrance'); p = Build('Entrance_p')
     W = 1.6
-    p.box((W + 0.8, 1.2, 0.14), 'plaster_tint', at=(0, -0.6, 2.5), bevel=0.02)            # the canopy
-    p.box((W + 0.84, 0.04, 0.03), 'plaster_tint', at=(0, -1.18, 2.47))
+    p.box((W + 0.8, 1.2, 0.14), 'plaster_tint', at=(0, -0.6, 2.95), bevel=0.02)           # the canopy
+    p.box((W + 0.84, 0.04, 0.03), 'plaster_tint', at=(0, -1.18, 2.92))
     b.box((W + 0.4, 0.45, 0.16), 'terrazzo', at=(0, -0.22, 0))                             # two steps
     b.box((W + 0.4, 0.25, 0.16), 'terrazzo', at=(0, -0.12, 0.16))
     for x in (-W / 2, W / 2, -0.1):                                                       # the door's frame
-        b.box((0.06, 0.1, 2.35), 'iron', at=(x, -0.03, 0.32))
-    b.box((W + 0.06, 0.1, 0.07), 'iron', at=(0, -0.03, 2.3))
-    b.box((W, 0.1, 0.05), 'iron', at=(0, -0.03, 1.9))
+        b.box((0.06, 0.1, 2.6), 'iron', at=(x, -0.03, 0.32))
+    b.box((W + 0.06, 0.1, 0.07), 'iron', at=(0, -0.03, 2.85))
+    b.box((W, 0.1, 0.05), 'iron', at=(0, -0.03, 2.42))                                     # the door's head: 2.1 m over the step
     for x in (-W / 2 + 0.03, -0.1, W / 2 - 0.03):
         pass
     b.box((0.025, 0.025, 1.2), 'steel', at=(0.05, -0.1, 0.8))                              # the pull bar
-    b.box((0.3, 0.06, 0.22), 'number_blue', at=(W / 2 + 0.35, -0.03, 2.05), bevel=0.01)   # the house number box
-    b.box((0.24, 0.02, 0.14), 'number_plate', at=(W / 2 + 0.35, -0.065, 2.09))
+    b.box((0.3, 0.06, 0.22), 'number_blue', at=(W / 2 + 0.35, -0.03, 2.25), bevel=0.01)   # the house number box
+    b.box((0.24, 0.02, 0.14), 'number_plate', at=(W / 2 + 0.35, -0.065, 2.29))
     b.box((0.12, 0.03, 0.22), 'alu', at=(W / 2 + 0.25, -0.02, 1.25))                       # the intercom
     for k in range(4):
         b.box((0.08, 0.012, 0.02), 'plastic_black', at=(W / 2 + 0.25, -0.036, 1.32 + k * 0.03))
-    b.box((0.12, 0.12, 0.08), 'emit_warm', at=(0, -0.6, 2.42))                             # the lamp
+    b.box((0.12, 0.12, 0.08), 'emit_warm', at=(0, -0.6, 2.87))                             # the lamp
     return [b.done(), p.done()]
 
 

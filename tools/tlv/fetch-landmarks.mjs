@@ -29,5 +29,11 @@ const az=ways(await overpass('[out:json][timeout:60];(way["building"](32.0730,34
 out.items.azrieli=az.filter(w=>/^Azrieli (Mall|Circular|Triangular|Square)$/.test(w.t['name:en']||w.t.name||'')).map(pick);   // (the three towers and the mall)
 const jf=ways(await overpass('[out:json][timeout:60];(way["building"](32.0535,34.7550,32.0565,34.7580);way["man_made"](32.0535,34.7550,32.0565,34.7580);way["historic"](32.0535,34.7550,32.0565,34.7580););out body;>;out skel qt;'));
 out.items.jaffaclock=jf.filter(w=>/שעון|clock/i.test(JSON.stringify(w.t))).map(pick);
+// Dizengoff Center (the mall's relation: its two buildings and the bridges joining them) and the Carmel Market
+// (the marketplace's outline and the pedestrian HaCarmel street through it)
+const dc=await overpass('[out:json][timeout:90];relation(15311025);way(r);out body;>;out skel qt;');
+out.items.dizcenter=ways(dc).map(pick);
+const cm=ways(await overpass('[out:json][timeout:90];(way["amenity"="marketplace"](32.0655,34.7660,32.0695,34.7705);way["highway"="pedestrian"]["name"="הכרמל"](32.0655,34.7660,32.0695,34.7705););out body;>;out skel qt;'));
+out.items.carmel=cm.map(pick);
 for(const [k,v] of Object.entries(out.items))console.log(k,v.length,v.map(x=>`${x.id} ${x.name} h=${x.h} lv=${x.lv} n=${x.p.length}`).join('; '));
 fs.writeFileSync(path.join(DIR,'landmarks.json'),JSON.stringify(out,null,1));
