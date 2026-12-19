@@ -2253,7 +2253,7 @@ function tlvStyle(b,area){
   const stone=!tint&&!b.roofOnly&&(type===1&&se<0.55||type===0&&floors>=6&&se<0.35);
   if(!tint)tint=new THREE.Color(stone?pk([0xe4dac4,0xdcd1ba,0xe8e0cf]):type===1?0xd9dcdf:type===3?0xd2cdc3:type===2?0xe6dcc6:
     se<0.18?pk([0xb3afa5,0xa6a29a,0xbcb7ab,0xaaa294]):se<0.32?pk([0xf2f0ea,0xeceae2,0xf4f1e6]):se<0.4?pk([0xe3c4ae,0xc9d0b8,0xc5cdd6,0xd9b9a0]):
-    se<0.65?new THREE.Color(pk([0xd9a441,0xcf9a3a,0xdcab4c,0xd29e3e,0xe0b052])).convertSRGBToLinear():TLV_TINT[Math.floor(sd*TLV_TINT.length)]);   // (a quarter a deep warm yellow: given as the eye sees it, so turned linear, else it comes out pale)
+    se<0.65?pk([0xe3b75a,0xd9a84a,0xe8c46c,0xdcae55,0xe6bd62]):TLV_TINT[Math.floor(sd*TLV_TINT.length)]);   // (a quarter warm sandy yellow)
   const bh=tlvH(b.id+'b');
   return {type,floors,fh,H,base,tint,sd,W:Math.round(H*10)*128+Math.floor(sd*128),
     pil:type===0&&floors>=3&&!b.part&&base<0.5&&area>=80&&tlvH(b.id+'p')<0.55,

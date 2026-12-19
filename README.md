@@ -2538,8 +2538,8 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   colour. `tlvDetail` puts the placements (`t.kq`) by the same rules as before (the window dressing only within
   65 m, 35 m on a phone); `tlvKitRebuild` makes one `InstancedMesh` per piece part for all the tiles (about 34 draw
   calls), rebuilt when a tile's detail is rebuilt or let go. Without the kit the old box detail is drawn.
-- **Yellow:** a quarter of the residential blocks are painted a deep ochre yellow (`tlvStyle`; darkened at the
-  user's ask).
+- **Yellow:** a quarter of the residential blocks are painted warm sandy yellow (`tlvStyle`). A darker ochre was
+  tried (v88) and taken back at the user's ask.
 - **Old blocks:** about a third of the plastered houses look old (`tlvMat`): grime, long dirty streaks, plaster
   peeling off to the grey render under it with a dark rim, hairline cracks and damp at the foot.
 - **Sidewalk joins:** the pavers are laid on the world's x, z everywhere (`tlvRoadMeshes`, bucket `walk`), so the
