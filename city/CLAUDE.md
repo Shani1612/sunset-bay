@@ -94,8 +94,11 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
     `assets/tlv/lm.json.txt` (`places`), which also lists the OSM buildings to hide (`hide`) and the collision
     outlines (`foot`, `h`);
   - in the game: `tlvLandmarks()` at the end of `tlvWorld`; the windows glow at night (`TLVS.lmE`).
-  - Not done: the ground around Azrieli and Jaffa is outside the map's data (empty); no comparison with real
-    photos (Wikimedia is blocked by the network), only written descriptions.
+  - Compared with Wikimedia Commons photos (thumbnails from upload.wikimedia.org, 960px; the API rate-limits
+    hard, so one request a minute): the clock tower (tall shaft, green gabled roof with the clocks), Azrieli
+    (silver grid to a flat top) and Shalom (a blank band and a glazed top storey). The fountain and the promenade
+    are still from written descriptions only.
+  - Not done: the ground around Azrieli and Jaffa is outside the map's data (empty).
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.

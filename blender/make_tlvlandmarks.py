@@ -33,9 +33,11 @@ rng = np.random.default_rng(7)
 
 K.SPEC['limestone'] = ('#d6c29a', 0.88, 0.0, 'concrete')
 K.SPEC['limestone_dk'] = ('#bea77c', 0.9, 0.0, 'concrete')
+K.SPEC['copper_green'] = ('#5e9480', 0.55, 0.3, 'paint')
+K.SPEC['copper_dk'] = ('#3f6c5b', 0.6, 0.3, 'paint')
 K.SPEC['clock_face'] = ('#f1ede2', 0.5, 0.0, 'plain')
-K.SPEC['mosaic_blue'] = ('#2b5d9c', 0.2, 0.0, 'plain')
-K.SPEC['mosaic_amber'] = ('#c98a2c', 0.2, 0.0, 'plain')
+K.SPEC['mosaic_blue'] = ('#263f63', 0.2, 0.0, 'plain')
+K.SPEC['mosaic_amber'] = ('#7a5530', 0.2, 0.0, 'plain')
 K.SPEC['water_pool'] = ('#3f7f99', 0.08, 0.0, 'plain')
 K.SPEC['pool_tile'] = ('#9fc6d2', 0.4, 0.0, 'plain')
 K.SPEC['paint_purple'] = ('#6a3c96', 0.45, 0.0, 'paint')
@@ -118,13 +120,13 @@ def C(h):
 def tex_azrieli():
     """the Azrieli towers' curtain wall: blue-grey reflective vision glass in 1.5 m modules, a silver spandrel at the
     floor, light mullions; storey 3.75 m. Lit windows: about a third, warm white"""
-    glass_t, glass_b, spand, mull = C('#4a6274'), C('#33495a'), C('#8e979e'), C('#c7cdd1')
+    glass_t, glass_b, spand, mull = C('#9aaebf'), C('#6f8597'), C('#8f9ba5'), C('#d3d8dc')   # (photos: silver-grey, sky in the glass)
     def cell(U, V, i, j):
         k = rng.uniform(-0.05, 0.05)
         g = glass_b[None, None] * (1 - V[..., None]) + glass_t[None, None] * V[..., None]
         g = g * (1 + k) + 0.10 * np.clip(V - 0.55, 0, 1)[..., None]           # (the sky in the top of the pane)
         c = np.where((V < 0.25)[..., None], spand[None, None] * (1 + 0.5 * k), g)
-        m = (U < 0.025) | (U > 0.975) | (np.abs(V - 0.25) < 0.012) | (V > 0.985)
+        m = (U < 0.04) | (U > 0.96) | (np.abs(V - 0.25) < 0.015) | (V > 0.98)
         c = np.where(m[..., None], mull[None, None], c)
         on = rng.random() < 0.25
         l = np.where(((V >= 0.28) & ~m)[..., None], (C('#ffe2b0') * (0.75 + 0.25 * rng.random()) if on else 0) * np.ones(3), 0)
@@ -220,13 +222,15 @@ class Mass:
         for lp in f.loops:
             lp[self.uv].uv = (lp.vert.co.x / mod, lp.vert.co.y / mod)
 
-    def box(self, c, size, mat, rot=0.0):
+    def box(self, c, size, mat, rot=0.0, bottom=False):
         """a box centred at c (x, y) from z c[2], size (x, y, z), turned rot about z"""
         hx, hy = size[0] / 2, size[1] / 2
         cs, sn = math.cos(rot), math.sin(rot)
         Q = [(c[0] + x * cs - y * sn, c[1] + x * sn + y * cs) for x, y in ((-hx, -hy), (hx, -hy), (hx, hy), (-hx, hy))]
         self.walls(Q, c[2], c[2] + size[2], mat, 4.0, 4.0)
         self.cap(Q, c[2] + size[2], mat)
+        if bottom:
+            self.cap(Q, c[2], mat, up=False)
 
     def done(self):
         bmesh.ops.remove_doubles(self.bm, verts=self.bm.verts, dist=1e-5)
@@ -260,7 +264,7 @@ def build_towers():
     M.walls(mall, 0, 24, mMall, 16.0, 10.0); M.cap(mall, 24, mRoof)
     for nm in ('Azrieli Circular', 'Azrieli Triangular', 'Azrieli Square'):
         it = item('azrieli', nm); Q = ring_ccw(it['p']); H = it['h']; round_ = nm.endswith('Circular')
-        crown = 8.0 if round_ else 4.5
+        crown = 1.6                                         # (photos: the grid runs to a flat top)
         M.walls(Q, 0, H - crown, mGlass, 12.0, 15.0, smooth=round_)
         I = inset(Q, 0.6)
         M.walls(Q, H - crown, H - crown + 1.2, mCrown, 8, 8, smooth=round_)              # (the band under the crown)
@@ -269,7 +273,7 @@ def build_towers():
         I2 = inset(Q, 0.9)
         M.walls(I2, H - 0.2, H + 1.1, mCrown, 8, 8, smooth=round_)                         # (the parapet)
         c = centroid(Q)
-        if round_:                                         # (the round tower's crown: fins round its top storeys)
+        if False:                                          # (no fins: the photos show a plain top)
             R = sum(math.hypot(p[0] - c[0], p[1] - c[1]) for p in Q) / len(Q)
             for k in range(36):
                 a = 2 * math.pi * k / 36
@@ -284,11 +288,17 @@ def build_towers():
     for i in range(n):
         a, b = Q[i], Q[(i + 1) % n]
         L = math.hypot(b[0] - a[0], b[1] - a[1])
-        S.walls([a, b], 0, H - 3.0, mShal if L > 40 else mShal2, 12.8, 14.4)
+        S.walls([a, b], 0, H - 11.0, mShal if L > 40 else mShal2, 12.8, 14.4)
     # (walls() closes the loop: a two-point "outline" gives the face a->b and its back b->a, harmless inside)
-    I = inset(Q, 0.5)
-    S.walls(Q, H - 3.0, H, mShal2, 12.8, 14.4); S.cap(Q, H, mRoof)
-    c = centroid(Q)
+    # the top, as in photos: a blank cream band (where the name sign is), a glazed storey set back, a thin roof slab
+    mTop = facade_mat('lm_shalom_top', tex_plain('#2f3d47', 0.05), None, rough=0.15, metal=0.4)
+    I = inset(Q, 0.6)
+    S.walls(Q, H - 11.0, H - 6.0, mShal2, 12.8, 14.4)
+    S.cap(Q, H - 6.0, mRoof)
+    S.walls(I, H - 6.0, H - 1.2, mTop, 3.0, 4.8)
+    c = centroid(Q); ang = math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0])
+    e = [math.hypot(Q[(i + 1) % n][0] - Q[i][0], Q[(i + 1) % n][1] - Q[i][1]) for i in range(n)]
+    S.box((c[0], c[1], H - 1.2), (e[0] + 1.2, e[1] + 1.2, 1.2), mCrown, ang, bottom=True)                    # (the roof slab)
     S.box((c[0], c[1], H), (20, 10, 5), mDark, math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0]))
     S.box((c[0], c[1], H + 5), (0.7, 0.7, 12), mCrown)                                         # (the mast, to 142 m)
     obs.append(S.done())
@@ -321,59 +331,73 @@ def arch_poly(w, h, n=10):
 
 
 def clock_tower():
-    """the Jaffa Clock Tower (1903): Ottoman, in limestone; three storeys, each narrower, with cornices; arched
-    windows (the 1966 mosaic glass); four clock faces under the top cornice; a small crowned lantern on top"""
+    """the Jaffa Clock Tower (1903), as in photos: a slender square shaft of warm limestone in three storeys, each a
+    little narrower, with corner quoins and a cornice; one tall narrow arched window a face (dark glass behind iron
+    tracery; the 1966 mosaics), the door on the street side; on top a green copper roof with a gable on each face, a
+    clock in each gable, and a small green lantern under a pointed spire"""
     it = item('jaffaclock', 'Jaffa Clock Tower'); Q = ring_ccw(it['p']); H = it['h']
     c = centroid(Q); ang = math.atan2(Q[1][1] - Q[0][1], Q[1][0] - Q[0][0])
     side = sum(math.hypot(Q[(i + 1) % len(Q)][0] - Q[i][0], Q[(i + 1) % len(Q)][1] - Q[i][1]) for i in range(len(Q))) / len(Q)
     s = side / 6.2                                          # (scaled to its real outline)
     B = Build('LM_jaffaclock')
-    B.box((6.4 * s, 6.4 * s, 0.6), 'limestone_dk', bevel=0.04)
-    levels = [(0.6, 6.0, 6.0), (6.35, 10.6, 5.4), (10.95, 14.5, 5.0)]
+    B.box((6.7 * s, 6.7 * s, 0.6), 'limestone_dk', bevel=0.04)
+    zt = H - 0.4                                            # (the shaft's top cornice ends at the outline's height)
+    levels = [(0.6, 7.0, 6.2), (7.35, 13.0, 5.75), (13.35, zt, 5.35)]
     for li, (z0, z1, w) in enumerate(levels):
         w *= s
         B.box((w, w, z1 - z0), 'limestone', at=(0, 0, z0), bevel=0.03)
-        for cx, cy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                                # (corner pilasters)
-            B.box((0.55 * s, 0.55 * s, z1 - z0), 'limestone_dk', at=(cx * (w / 2 - 0.2 * s), cy * (w / 2 - 0.2 * s), z0), bevel=0.03)
-        B.box((w + 0.5 * s, w + 0.5 * s, 0.35), 'limestone_dk', at=(0, 0, z1), bevel=0.08)  # (the cornice)
-        B.box((w + 0.3 * s, w + 0.3 * s, 0.12), 'limestone', at=(0, 0, z1 - 0.12), bevel=0.03)
+        for cx, cy in ((1, 1), (1, -1), (-1, 1), (-1, -1)):                                # (corner quoins)
+            B.box((0.6 * s, 0.6 * s, z1 - z0), 'limestone_dk', at=(cx * (w / 2 - 0.22 * s), cy * (w / 2 - 0.22 * s), z0), bevel=0.03)
+        B.box((w + 0.55 * s, w + 0.55 * s, 0.35), 'limestone_dk', at=(0, 0, z1), bevel=0.08)  # (the cornice)
+        B.box((w + 0.3 * s, w + 0.3 * s, 0.14), 'limestone', at=(0, 0, z1 - 0.14), bevel=0.03)
         for f in range(4):                                  # (each face)
             rot = RZ(90 * f)
             def P(x, y, z):
                 v = rot @ Vector((x, y, z)); return (v.x, v.y, v.z)
-            if li == 0:                                     # (a tall arched doorway or window, its frame)
-                aw, ah = 1.7 * s, 3.6
-                B.prism(arch_poly(aw, ah), 0.12, 'glass_dark' if f else 'wood', axis='y', at=P(0, -w / 2 - 0.02, z0 + 0.9), rot=rot)
-                B.prism(arch_poly(aw + 0.4 * s, ah + 0.25), 0.08, 'limestone_dk', axis='y', at=P(0, -w / 2 + 0.03, z0 + 0.8), rot=rot)
-            elif li == 1:                                   # (a pair of arched mosaic windows)
-                for dx in (-0.75, 0.75):
-                    B.prism(arch_poly(0.95 * s, 2.5), 0.1, 'mosaic_blue' if (f + (dx > 0)) % 2 else 'mosaic_amber', axis='y', at=P(dx * s, -w / 2 - 0.03, z0 + 0.8), rot=rot)
-                    B.prism(arch_poly(1.2 * s, 2.7), 0.06, 'limestone_dk', axis='y', at=P(dx * s, -w / 2 + 0.01, z0 + 0.7), rot=rot)
-            else:                                           # (the clock: a white face, a ring, numerals as ticks, hands)
-                zc = (z0 + z1) / 2 + 0.1; R = 1.2 * s
-                B.cyl(R + 0.15, R + 0.15, 0.1, 'limestone_dk', at=P(0, -w / 2 - 0.02, zc), rot=rot @ RX(90), segs=40)
-                B.cyl(R, R, 0.1, 'clock_face', at=P(0, -w / 2 - 0.08, zc), rot=rot @ RX(90), segs=40)
-                for t in range(12):
-                    a = 2 * math.pi * t / 12
-                    B.box((0.06, 0.04, 0.22 if t % 3 == 0 else 0.13), 'paint_black', at=P(math.sin(a) * R * 0.82, -w / 2 - 0.13, zc + math.cos(a) * R * 0.82 - 0.06), rot=rot @ RY(-math.degrees(a)))
-                B.box((0.07, 0.04, R * 0.55), 'paint_black', at=P(0, -w / 2 - 0.16, zc), rot=rot @ RY(-50))
-                B.box((0.05, 0.04, R * 0.8), 'paint_black', at=P(0, -w / 2 - 0.17, zc), rot=rot @ RY(95))
-    # the top: little merlons on the cornice, the lantern with its arches, a crowned roof and a flagpole
-    zt = 14.85; w = 5.3 * s
+            if li == 0 and f == 0:                          # (the door, a plaque above it)
+                aw, ah, zb, key = 1.5 * s, 3.6, z0 + 0.1, 'wood'
+                B.box((1.3 * s, 0.1, 0.9), 'limestone_dk', at=P(0, -w / 2 - 0.03, z0 + 4.4), rot=rot, bevel=0.02)
+            elif li == 0:
+                aw, ah, zb, key = 1.3 * s, 3.8, z0 + 1.3, 'mosaic_blue'
+            elif li == 1:
+                aw, ah, zb, key = 1.35 * s, 3.9, z0 + 0.8, 'mosaic_blue' if f % 2 else 'mosaic_amber'
+                B.box((0.7 * s, 0.1, 0.55), 'limestone_dk', at=P(0, -w / 2 - 0.03, z0 + 4.95), rot=rot, bevel=0.02)
+            else:
+                aw, ah, zb, key = 1.25 * s, 3.0, z0 + 0.7, 'mosaic_blue'
+            B.prism(arch_poly(aw, ah), 0.12, key, axis='y', at=P(0, -w / 2 - 0.02, zb), rot=rot)
+            B.prism(arch_poly(aw + 0.45 * s, ah + 0.25), 0.08, 'limestone_dk', axis='y', at=P(0, -w / 2 + 0.03, zb - 0.12), rot=rot)
+            for k in range(1, 4):                           # (the iron tracery: thin bars across the glass)
+                B.box((aw * 0.92, 0.05, 0.04), 'iron', at=P(0, -w / 2 - 0.1, zb + ah * k / 4.3), rot=rot)
+            B.box((0.04, 0.05, ah - 0.3), 'iron', at=P(0, -w / 2 - 0.1, zb + 0.1), rot=rot)
+    # the roof: green copper, a gable on each face over the top cornice, a clock in each gable
+    zr = zt + 0.35; w = 5.35 * s + 0.35; gh = 3.7
+    tri = [(-w / 2, 0), (w / 2, 0), (0, gh)]
+    B.prism(tri, w, 'copper_green', axis='y', at=(0, 0, zr))
+    B.prism(tri, w, 'copper_green', axis='y', at=(0, 0, zr), rot=RZ(90))
+    B.cyl(w * 0.71, 0.05, gh, 'copper_green', at=(0, 0, zr), segs=4, rot=RZ(45))
     for f in range(4):
         rot = RZ(90 * f)
-        for k in range(-2, 3):
-            v = rot @ Vector((k * 1.05 * s, -w / 2, zt))
-            B.box((0.45 * s, 0.25 * s, 0.5), 'limestone', at=(v.x, v.y, v.z), rot=rot, bevel=0.03)
-    B.box((3.2 * s, 3.2 * s, 1.7), 'limestone', at=(0, 0, zt), bevel=0.03)
+        def P(x, y, z):
+            v = rot @ Vector((x, y, z)); return (v.x, v.y, v.z)
+        B.prism([(-w / 2 - 0.1, -0.05), (w / 2 + 0.1, -0.05), (0, gh + 0.1)], 0.1, 'copper_dk', axis='y', at=P(0, -w / 2 - 0.02, zr), rot=rot)
+        zc = zr + 1.35; R = 0.8
+        B.cyl(R + 0.1, R + 0.1, 0.1, 'limestone', at=P(0, -w / 2 - 0.1, zc), rot=rot @ RX(90), segs=36)
+        B.cyl(R, R, 0.1, 'clock_face', at=P(0, -w / 2 - 0.16, zc), rot=rot @ RX(90), segs=36)
+        for t in range(12):
+            a = 2 * math.pi * t / 12
+            B.box((0.05, 0.04, 0.15 if t % 3 == 0 else 0.09), 'paint_black', at=P(math.sin(a) * R * 0.82, -w / 2 - 0.21, zc + math.cos(a) * R * 0.82 - 0.045), rot=rot @ RY(-math.degrees(a)))
+        B.box((0.06, 0.04, R * 0.5), 'paint_black', at=P(0, -w / 2 - 0.24, zc), rot=rot @ RY(-60))
+        B.box((0.045, 0.04, R * 0.75), 'paint_black', at=P(0, -w / 2 - 0.25, zc), rot=rot @ RY(0))
+    # the lantern: a small green box with arched openings, a pointed spire, a ball and a rod
+    zl = zr + gh - 0.7; lw = 1.5
+    B.box((lw, lw, 1.7), 'copper_green', at=(0, 0, zl), bevel=0.03)
     for f in range(4):
-        rot = RZ(90 * f); v = rot @ Vector((0, -1.6 * s - 0.02, zt + 0.25))
-        B.prism(arch_poly(1.0 * s, 1.25), 0.08, 'glass_dark', axis='y', at=(v.x, v.y, v.z), rot=rot)
-    B.box((3.6 * s, 3.6 * s, 0.25), 'limestone_dk', at=(0, 0, zt + 1.7), bevel=0.05)
-    top = H - 0.6
-    B.cyl(2.2 * s, 0.25, top - (zt + 1.95), 'limestone', at=(0, 0, zt + 1.95), segs=4, rot=RZ(45))
-    B.cyl(0.05, 0.04, H - top + 0.6, 'iron', at=(0, 0, top - 0.3), segs=8)
-    B.ball(0.18, 'paint_yellow', at=(0, 0, top + 0.05), sub=2)
+        rot = RZ(90 * f); v = rot @ Vector((0, -lw / 2 - 0.02, zl + 0.3))
+        B.prism(arch_poly(0.6, 1.0), 0.06, 'glass_dark', axis='y', at=(v.x, v.y, v.z), rot=rot)
+    B.box((lw + 0.3, lw + 0.3, 0.15), 'copper_dk', at=(0, 0, zl + 1.7), bevel=0.03)
+    B.cyl(1.0, 0.03, 2.8, 'copper_green', at=(0, 0, zl + 1.85), segs=4, rot=RZ(45))
+    B.ball(0.16, 'copper_dk', at=(0, 0, zl + 4.7), sub=2)
+    B.cyl(0.035, 0.03, 0.8, 'iron', at=(0, 0, zl + 4.6), segs=8)
     ob = B.done()
     ob.rotation_euler = (0, 0, ang); ob.location = (c[0], c[1], 0)
     return ob
