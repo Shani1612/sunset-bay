@@ -706,7 +706,8 @@ function ppRender(sc,cam){
     const n=NIGHT.n;U.adR.value.set(0.86+0.08*n,1.28-0.16*n);}else U.adR.value.set(1,1);
   // (the low sun's haze: its direction in the camera's frame)
   if(U.mieK.value>0)U.sunV.value.copy(SKY.sun).transformDirection(cam.matrixWorldInverse);
-  if(!PP.aoOff&&PP.aoMood>0.01){
+  if(!PP.aoOff&&PP.aoMood>0.01&&!(TLV&&TLVS.inMall)){   // (the mall's inside has its occlusion baked)
+    
     const dt_=PP.rt.depthTexture;PP.M.ao.uniforms.dep.value=dt_;PP.M.aoBlur.uniforms.dep.value=dt_;
     ppPass(PP.M.ao,PP.rt,PP.ao0,[1/w,1/h]);
     const B=PP.M.aoBlur;B.uniforms.dir.value.set(2/w,0);ppPass(B,PP.ao0,PP.ao1);B.uniforms.dir.value.set(0,2/h);ppPass(B,PP.ao1,PP.ao0);
@@ -715,7 +716,8 @@ function ppRender(sc,cam){
   for(let i=1;i<5;i++)ppPass(PP.M.down,PP.dn[i-1],PP.dn[i],[0.5/PP.dn[i-1].width,0.5/PP.dn[i-1].height]);
   let src=PP.dn[4];for(let i=3;i>=0;i--){PP.M.up.uniforms.own.value=PP.dn[i].texture;ppPass(PP.M.up,src,PP.up[i],[0.5/src.width,0.5/src.height]);src=PP.up[i];}
   // the sun's place on the screen (its shafts only when it is ahead, and the pp's level is 2)
-  let rk=0;if(QUAL.pp>1&&PP.rk>0.01){cam.getWorldDirection(PP.fw);const dd=PP.fw.dot(SKY.sun);
+  let rk=0;if(QUAL.pp>1&&PP.rk>0.01&&!(TLV&&TLVS.inMall)){   // (no shafts from inside the mall: they streaked its ceiling)
+  cam.getWorldDirection(PP.fw);const dd=PP.fw.dot(SKY.sun);
     if(dd>0.05){PP.sv.copy(SKY.sun).multiplyScalar(1000).add(cam.position).project(cam);U.sunUV.value.set(PP.sv.x*0.5+0.5,PP.sv.y*0.5+0.5);
       rk=PP.rk*smoothS(0.05,0.5,dd)*(1-smoothS(0.6,1.1,Math.max(Math.abs(PP.sv.x),Math.abs(PP.sv.y))));
       if(rk>0.01){ppPass(PP.M.rsrc,PP.rt,PP.rs);ppPass(PP.M.rblur,PP.rs,PP.rb);}}}
@@ -2276,11 +2278,24 @@ function tlvLandmarks(){
       (grp[k]||(grp[k]={g:[],M:m.material})).g.push(g);m.parent.remove(m);}
     for(const id in far)if(far[id].parent)far[id].parent.remove(far[id]);
     for(const k in grp){const ms=new THREE.Mesh(mergeGeos(grp[k].g),grp[k].M);ms.name='DZ_shopin_'+k;ms.castShadow=ms.receiveShadow=false;scene.add(ms);}
+    // (each type in 20 m chunks, each its own InstancedMesh placed at the chunk's middle, its geometry's attributes shared
+    // but with a sphere the chunk's size, so the ones out of view are culled: the plants were ~550k triangles a view)
     for(const k in protos){let L=DZ.inst&&DZ.inst[k];const m=protos[k];m.visible=false;if(!L||!L.length)continue;
       if(MOBILE&&/vine|bush|leafy|plant/i.test(k))L=L.filter((p,i)=>i%2===0);   // (a phone: every other plant)
-      const I=new THREE.InstancedMesh(m.geometry,m.material,L.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
-      L.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);P.set(p[0],p[1],p[2]);S.setScalar(p[4]||1);M4.compose(P,q,S);I.setMatrixAt(i,M4);});
-      I.castShadow=false;I.receiveShadow=!m.material.isMeshBasicMaterial;I.frustumCulled=false;I.name='DZI_'+k;scene.add(I);}
+      const G0=m.geometry;if(!G0.boundingSphere)G0.computeBoundingSphere();const ch={};
+      for(const p of L){const key=Math.floor(p[0]/20)+'|'+Math.floor(p[1]/4)+'|'+Math.floor(p[2]/20);(ch[key]||(ch[key]=[])).push(p);}
+      for(const key in ch){const Lc=ch[key];let cx=0,cy=0,cz=0;for(const p of Lc){cx+=p[0];cy+=p[1];cz+=p[2];}cx/=Lc.length;cy/=Lc.length;cz/=Lc.length;
+        let r=0;for(const p of Lc)r=Math.max(r,Math.hypot(p[0]-cx,p[1]-cy,p[2]-cz)+G0.boundingSphere.radius*(p[4]||1)+Math.hypot(G0.boundingSphere.center.x,G0.boundingSphere.center.y,G0.boundingSphere.center.z)*(p[4]||1));
+        const G=new THREE.BufferGeometry();G.index=G0.index;for(const a in G0.attributes)G.setAttribute(a,G0.attributes[a]);G.boundingSphere=new THREE.Sphere(new THREE.Vector3(),r);
+        const I=new THREE.InstancedMesh(G,m.material,Lc.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
+        Lc.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);P.set(p[0]-cx,p[1]-cy,p[2]-cz);S.setScalar(p[4]||1);M4.compose(P,q,S);I.setMatrixAt(i,M4);});
+        I.position.set(cx,cy,cz);I.castShadow=false;I.receiveShadow=!m.material.isMeshBasicMaterial;I.name='DZI_'+k;scene.add(I);}}
+    // (the mall's inside: the shops' middles' hull, 8 m out; with the camera in it the city outside isn't drawn, tlvMallCull)
+    if(DZ.shops&&DZ.shops.length>2){const pts=DZ.shops.map(s=>[s.x,s.z]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+      const lo=[],hi=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
+      for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
+      const H=lo.slice(0,-1).concat(hi.slice(0,-1));let mx=0,mz=0;for(const p of H){mx+=p[0];mz+=p[1];}mx/=H.length;mz/=H.length;
+      TLVS.dzHull=H.map(([x,z])=>{const d=Math.hypot(x-mx,z-mz)||1;return [x+(x-mx)/d*8,z+(z-mz)/d*8];});}
     scene.add(DZG.scene);
     if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0,DZ.y0?DZ.y0[i]:0));
     // (the upper floors one walks on: DZ.levels' slabs, by 8 m cells; the escalators and stairs as ramps, like the bridges)
@@ -3641,6 +3656,19 @@ function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
     cc.position.set(at[0],at[1]+1.6,at[2]);scene.add(cc);const hid=[];DZG.scene.traverse(m=>{if(m.isMesh&&TLVS.dzFloor.includes(m.material)&&m.visible){m.visible=false;hid.push(m);}});
     cc.update(renderer,scene);for(const m of hid)m.visible=true;scene.remove(cc);
     for(const B of TLVS.dzFloor){B.envMap=rt.texture;B.needsUpdate=true;}TLVS.dzCube=rt;}}
+// Dizengoff Center from inside: the camera in the mall's hull, below its roof: the city outside is hidden for the
+// frame (the streets, the buildings' tiles and kit, the trees, the beach, the landmarks: ~1.5M of a view's 2M
+// triangles, and its shadow pass the same), kept: the mall's own meshes (DZG, DZ_*, DZI_*), the lights, the sky,
+// and the people and things that stand inside it. Put back after the frame (drawFrame)
+const _mallHid=[];
+function tlvMallCull(){_mallHid.length=0;
+  const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
+  if(TLVS.inMall&&c.y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
+ if(!TLVS.inMall)return;
+  for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||o===DZG.scene||/^DZ/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints))continue;
+    if((o.isGroup||o.type==='Object3D'||o.isSkinnedMesh)&&tlvInPolyXZ(o.position.x,o.position.z,H))continue;
+    o.visible=false;_mallHid.push(o);}}
+function drawFrame(){if(TLV&&TLVS.dzHull)tlvMallCull();const c=ppRender(scene,camera);for(const o of _mallHid)o.visible=true;_mallHid.length=0;return c;}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
 function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const R=[1100,950,800,650,500][Math.max(0,QI)]*(MOBILE?0.7:1),v=Math.hypot(c.x-x,c.z-z)<R;for(const m of c.m)m.visible=v;}}
@@ -14406,7 +14434,7 @@ function frame(now){
     assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);drawCrowd();
     updateChunks();
   }
-  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;nightFrame(dt);peopleShadowPass(shadowFocus());FT.calls=ppRender(scene,camera);}
+  if(CHUNKS.length){FT.frame++;if(QUAL.se>1)renderer.shadowMap.needsUpdate=FT.frame%QUAL.se===0;nightFrame(dt);peopleShadowPass(shadowFocus());FT.calls=drawFrame();}
   // (the message fades on the clock's own time, in either city and however slow the frames)
   if(msgT>0){msgT-=Math.min(1,dtMs/1000);if(msgT<=0)$('msg').style.opacity=0;}
   frameRate(now,dtMs,performance.now()-w0);
@@ -14425,11 +14453,11 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
-  get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
+  get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,drawFrame,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},
-  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());ppRender(scene,camera);},
+  step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());drawFrame();},
   // (checks: the quality held at a level, or left to follow the frame rate)
   setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},
   ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,ZONES,PSPOTS,SEATS,LOUNGERS,PMODELS,CROWD,standUp,startActivity,goSit,
