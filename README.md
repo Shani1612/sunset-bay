@@ -2538,7 +2538,14 @@ Every building in the OSM tiles is styled automatically from its kind, height an
   colour. `tlvDetail` puts the placements (`t.kq`) by the same rules as before (the window dressing only within
   65 m, 35 m on a phone); `tlvKitRebuild` makes one `InstancedMesh` per piece part for all the tiles (about 34 draw
   calls), rebuilt when a tile's detail is rebuilt or let go. Without the kit the old box detail is drawn.
-- **Yellow:** a quarter of the residential blocks are painted warm sandy yellow (`tlvStyle`).
+- **Yellow:** a quarter of the residential blocks are painted a deep ochre yellow (`tlvStyle`; darkened at the
+  user's ask).
+- **Old blocks:** about a third of the plastered houses look old (`tlvMat`): grime, long dirty streaks, plaster
+  peeling off to the grey render under it with a dark rim, hairline cracks and damp at the foot.
+- **Sidewalk joins:** the pavers are laid on the world's x, z everywhere (`tlvRoadMeshes`, bucket `walk`), so the
+  bands along a street, the corners and the ramps meet with no seam. Before, the bands took their uv along the
+  street and the corners took world uv, and the pattern broke where they met.
+- **Blender agent:** `.claude/agents/blender.md`, a subagent that builds and renders the models in Blender.
 
 ## Tel Aviv (`?city=tlv`): streets, things and life
 - **Cross-sections** (`tools/tlv/build.mjs`): each edge gets lanes (`lw`), parking (`pl`/`pr`, from `parking:*` or

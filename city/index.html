@@ -2253,7 +2253,7 @@ function tlvStyle(b,area){
   const stone=!tint&&!b.roofOnly&&(type===1&&se<0.55||type===0&&floors>=6&&se<0.35);
   if(!tint)tint=new THREE.Color(stone?pk([0xe4dac4,0xdcd1ba,0xe8e0cf]):type===1?0xd9dcdf:type===3?0xd2cdc3:type===2?0xe6dcc6:
     se<0.18?pk([0xb3afa5,0xa6a29a,0xbcb7ab,0xaaa294]):se<0.32?pk([0xf2f0ea,0xeceae2,0xf4f1e6]):se<0.4?pk([0xe3c4ae,0xc9d0b8,0xc5cdd6,0xd9b9a0]):
-    se<0.65?pk([0xe3b75a,0xd9a84a,0xe8c46c,0xdcae55,0xe6bd62]):TLV_TINT[Math.floor(sd*TLV_TINT.length)]);   // (a quarter warm sandy yellow)
+    se<0.65?new THREE.Color(pk([0xd9a441,0xcf9a3a,0xdcab4c,0xd29e3e,0xe0b052])).convertSRGBToLinear():TLV_TINT[Math.floor(sd*TLV_TINT.length)]);   // (a quarter a deep warm yellow: given as the eye sees it, so turned linear, else it comes out pale)
   const bh=tlvH(b.id+'b');
   return {type,floors,fh,H,base,tint,sd,W:Math.round(H*10)*128+Math.floor(sd*128),
     pil:type===0&&floors>=3&&!b.part&&base<0.5&&area>=80&&tlvH(b.id+'p')<0.55,
@@ -2334,6 +2334,16 @@ float tGl=0.,tWl=0.;vec3 tEm=vec3(0.),Uw=vec3(1.,0.,0.);{
     c*=mix(pl,vec3(1.),far*.8);
     c*=(.88+.12*smoothstep(0.,2.5,v))*(.93+.1*tlvN(vec2(u*.35,v*.25)+sd*40.))*(.97+.04*tlvN(vec2(u*2.,v*.7)));
     c*=1.-.14*smoothstep(4.,0.,top-v)*smoothstep(.45,.8,tlvN(vec2(u*3.,v*.12)+sd*20.));
+    // (an old block, about a third of the houses: grime, long dirty streaks, peeling plaster showing the grey
+    // render under it with a dark rim, hairline cracks, damp at the foot)
+    if(ty<.5&&stn<.5&&fract(sd*23.7)<.33){
+      float g1=tlvN(vec2(u*.6,v*.3)+sd*13.),g2=tlvN(vec2(u*4.,v*4.)+sd*5.),nd=1.-far*.5;
+      c*=mix(vec3(.92,.9,.86),vec3(.7,.67,.62),g1);
+      c*=1.-.4*nd*smoothstep(.5,.8,tlvN(vec2(u*2.2,v*.07)+sd*3.))*smoothstep(0.,4.,v);
+      float pm=tlvN(vec2(u*1.7,v*1.7)+sd*17.)*.8+.2*tlvN(vec2(u*.3,v*.3)+sd*7.)+.1*g2,pe=smoothstep(.71,.725,pm),pin=smoothstep(.73,.745,pm);
+      c=mix(c,vec3(.3,.29,.27)*(.85+.3*g2),.85*pin*nd);c*=1.-.3*(pe-pin)*nd;
+      c*=1.-.3*(1.-far)*step(abs(tlvN(vec2(u*1.3,v*1.3)+sd*29.)-.5),.008);
+      c*=1.-.22*smoothstep(1.4,0.,v)*(.6+.4*g2);}
     vec3 wall=c;
     float band=ty<.5&&sd>.55&&sd<.8?1.:0.;
     if(gnd&&shop>.5){
@@ -3179,7 +3189,8 @@ function tlvRoadMeshes(grassM){
   if(WEAR)paint.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=0.7*wfbm(vWp.xz*1.3)+0.3*wn(vWp.xz*9.0);if(n>0.64)discard;diffuseColor.rgb*=1.0-0.22*smoothstep(0.42,0.64,n);}');};
   for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
-    for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=A[i*5+3]/T;uv[i*2+1]=A[i*5+4]/T;}
+    const wU=k==='walk';   // (the sidewalks: the pavers on the world's x, z everywhere, so bands, corners and ramps meet with no seam)
+    for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=(wU?A[i*5]:A[i*5+3])/T;uv[i*2+1]=(wU?A[i*5+2]:A[i*5+4])/T;}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     if(k==='road'){const L=c.b.roadL;if(L.length!==n*5)console.warn('tlv lanes',L.length,n);const l4=new Float32Array(n*4),le=new Float32Array(n);
       for(let i=0;i<n;i++){for(let j=0;j<4;j++)l4[i*4+j]=L[i*5+j]||0;le[i]=L[i*5+4]||0;}g.setAttribute('lane',new THREE.BufferAttribute(l4,4));g.setAttribute('laneE',new THREE.BufferAttribute(le,1));}
