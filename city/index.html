@@ -2216,12 +2216,15 @@ function tlvWorld(){
 // their walls here. Their lit windows (an emissive map) turn on with the night (tlvLife)
 let TLVLMH=null;
 function tlvLandmarks(){
-  const L=TLVD.lm;TLVS.lmE=[];
+  const L=TLVD.lm;TLVS.lmE=[];TLVS.lmF=[];
   const prep=o=>o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.receiveShadow=true;const M=m.material;
     if(M.map)M.map.anisotropy=MAX_ANISO;if(M.emissiveMap){M.emissive.setRGB(1,1,1);M.emissiveIntensity=0;TLVS.lmE.push(M);}});
   if(TLVLMG){prep(TLVLMG.scene);scene.add(TLVLMG.scene);}
   if(TLVLMDG){const T={};
-    for(const o of TLVLMDG.scene.children.slice()){if(/^LM_/.test(o.name)){prep(o);scene.add(o);}else T[o.name]=o;}
+    for(const o of TLVLMDG.scene.children.slice()){if(/^LM_/.test(o.name)){prep(o);scene.add(o);
+      // (floodlit at night, as the real clock tower and fountain are: its own copy of the atlas material, lit by its map)
+      o.traverse(m=>{if(!m.isMesh||!m.material.map)return;const M=m.material.clone();M.emissiveMap=M.map;M.emissive.setRGB(1,.82,.58);M.emissiveIntensity=0;m.material=M;TLVS.lmF.push(M);});}
+      else T[o.name]=o;}
     if(L&&L.places){const by={};for(const p of L.places)(by[p[0]]||(by[p[0]]=[])).push(p);
       const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),S=new THREE.Vector3(1,1,1),P=new THREE.Vector3();
       for(const k in by){const o=T[k];if(!o)continue;o.updateMatrixWorld(true);
@@ -3510,6 +3513,7 @@ function tlvPeds(){const cx=camera.position.x,cz=camera.position.z,N=MOBILE?40:8
   TLVT.pinit=true;}
 function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
   if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
+  if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;  // (the clock tower and fountain floodlit)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}

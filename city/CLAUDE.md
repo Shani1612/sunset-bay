@@ -93,7 +93,8 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
     fountain in Dizengoff Square (9, −21), and the promenade's pergolas, benches and lamps, placed from
     `assets/tlv/lm.json.txt` (`places`), which also lists the OSM buildings to hide (`hide`) and the collision
     outlines (`foot`, `h`);
-  - in the game: `tlvLandmarks()` at the end of `tlvWorld`; the windows glow at night (`TLVS.lmE`).
+  - in the game: `tlvLandmarks()` at the end of `tlvWorld`; the towers' windows glow at night (`TLVS.lmE`), and
+    the clock tower and the fountain are floodlit (their own material copy, lit by its map: `TLVS.lmF`).
   - Compared with Wikimedia Commons photos (thumbnails from upload.wikimedia.org, 960px; the API rate-limits
     hard, so one request a minute): the clock tower (tall shaft, green gabled roof with the clocks), Azrieli
     (silver grid to a flat top) and Shalom (a blank band and a glazed top storey). The fountain and the promenade
