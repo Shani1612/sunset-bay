@@ -78,6 +78,8 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 ## What works
 - Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,
   shops with lit interiors and signs, entrances, parapets and roof gear (`tlvMat`, `tlvBuildings`, `tlvDetail`).
+- The facade kit from Blender (`blender/make_tlvkit.py` → `assets/tlvkit.glb`), instanced by `tlvKitRebuild`; a
+  quarter of the houses sandy yellow.
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.

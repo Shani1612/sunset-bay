@@ -2524,6 +2524,21 @@ Every building in the OSM tiles is styled automatically from its kind, height an
     sheets; AC condensers in rows and TV antennas join the stair house, heaters and dishes; towers over 30 m get a
     grey plant floor set back on top;
   - **far view:** the window pattern fades to its mean by the pixel's size (`fwidth`), so it doesn't shimmer.
+- **The facade kit (Blender):** `blender/make_tlvkit.py` (with `propkit.py`: one baked atlas) builds
+  `city/assets/tlvkit.glb`, 24 pieces at real size, the origin on the wall's face:
+  - window dressing (a frame with depth, a stone sill and drip, the shutter's box), louvred side shutters, split ACs
+    on brackets, laundry racks, drainpipes, a moulded cornice;
+  - balconies: Bauhaus rounded with a solid parapet and steel rail, iron railings with pot plants, closed in with
+    sliding windows and blinds, small French ones;
+  - shop fronts (aluminium frame, door and handle, shutter box, sign frame) and awnings in three colours, entrances
+    (a concrete canopy, steps, a steel door frame, a lit house number, an intercom), round and square pilotis columns;
+  - on the roofs: solar heaters (two tilted collectors and a tank), water tanks, condensers, antennas, dishes,
+    pergolas, the stair house's door.
+  A piece's plaster parts are a separate object `<piece>_p`, baked white and tinted per instance with the building's
+  colour. `tlvDetail` puts the placements (`t.kq`) by the same rules as before (the window dressing only within
+  65 m, 35 m on a phone); `tlvKitRebuild` makes one `InstancedMesh` per piece part for all the tiles (about 34 draw
+  calls), rebuilt when a tile's detail is rebuilt or let go. Without the kit the old box detail is drawn.
+- **Yellow:** a quarter of the residential blocks are painted warm sandy yellow (`tlvStyle`).
 
 ## Tel Aviv (`?city=tlv`): streets, things and life
 - **Cross-sections** (`tools/tlv/build.mjs`): each edge gets lanes (`lw`), parking (`pl`/`pr`, from `parking:*` or

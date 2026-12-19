@@ -2143,11 +2143,13 @@ function loadNPCs(info){
 }
 function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
+let TLVKITG=TLV?null:false;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
+if(TLV)gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvkit',e);TLVKITG=false;});
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();})))
     .then(([index,roads])=>{TLVD={index,roads};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2195,7 +2197,7 @@ function tlvWorld(){
   SOLIDS.length=0;                                     // (the sea's too: the real coast has its own barrier)
   POSTS.clear();LSOL.clear();
   newChunk(true);                                      // (the frame draws once there is a chunk)
-  TLVS.mat=tlvMat();
+  TLVS.mat=tlvMat();try{TLVS.kit=tlvKitLoad();}catch(e){console.warn('tlvkit',e);TLVS.kit=null;}
   TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
   tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
   try{tlvProps();}catch(e){console.warn('tlv props',e);}
@@ -2206,9 +2208,9 @@ function tlvTiles(){
   const x=camera.position.x,z=camera.position.z,DR=tlvDR();let best=null,bd=null;
   for(const t of TLVS.tiles){t.d=tlvTileD(t,x,z);
     if(t.st===2){
-      if(t.d>1300){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}t.near=t.far=t.D=t.J=t.bs=t.dq=t.Dc=null;t.st=0;continue;}
+      if(t.d>1300){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}if(t.kq)TLVS.kitDirty=true;t.near=t.far=t.D=t.J=t.bs=t.dq=t.Dc=t.kq=null;t.st=0;continue;}
       if(t.near){t.near.visible=t.d<=600;t.near.castShadow=t.d<=400;}if(t.far)t.far.visible=t.d>600;
-      if(t.d>DR+60){if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}t.dq=null;t.Dc=null;}
+      if(t.d>DR+60){if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}if(t.kq){t.kq=null;TLVS.kitDirty=true;}t.dq=null;t.Dc=null;}
       else if(t.bs){if(t.D)t.D.castShadow=!MOBILE&&t.d<=150;
         const need=t.dq||!t.Dc||Math.hypot(t.Dc[0]-x,t.Dc[1]-z)>50;
         if(need&&(!bd||(t.dq&&!bd.dq)||(!!t.dq===!!bd.dq&&t.d<bd.d)))bd=t;}
@@ -2217,6 +2219,7 @@ function tlvTiles(){
   if(best&&!TLVS.busy){TLVS.busy=true;best.st=1;
     fetch('assets/tlv/'+best.f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
       .then(J=>{TLVS.ready=[best,J];}).catch(e=>{console.warn('tlv tile '+best.f,e);best.st=3;}).finally(()=>{TLVS.busy=false;});}
+  if(TLVS.kitDirty&&!TLVS.tiles.some(t=>t.dq))tlvKitRebuild();
   if(bd){const t0=performance.now();try{tlvDetail(bd,MOBILE?2.5:4);TLVS.td=Math.max(TLVS.td||0,performance.now()-t0);}catch(e){console.warn('tlv detail '+bd.f,e);bd.dq=null;bd.Dc=[x,z];}}
 }
 function tlvInPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
@@ -2249,7 +2252,8 @@ function tlvStyle(b,area){
   const se=tlvH(b.id+'e'),pk=A=>A[Math.floor(tlvH(b.id+'k')*A.length)];
   const stone=!tint&&!b.roofOnly&&(type===1&&se<0.55||type===0&&floors>=6&&se<0.35);
   if(!tint)tint=new THREE.Color(stone?pk([0xe4dac4,0xdcd1ba,0xe8e0cf]):type===1?0xd9dcdf:type===3?0xd2cdc3:type===2?0xe6dcc6:
-    se<0.22?pk([0xb3afa5,0xa6a29a,0xbcb7ab,0xaaa294]):se<0.4?pk([0xf2f0ea,0xeceae2,0xf4f1e6]):se<0.52?pk([0xe3c4ae,0xc9d0b8,0xe2cf9c,0xc5cdd6,0xd9b9a0]):TLV_TINT[Math.floor(sd*TLV_TINT.length)]);
+    se<0.18?pk([0xb3afa5,0xa6a29a,0xbcb7ab,0xaaa294]):se<0.32?pk([0xf2f0ea,0xeceae2,0xf4f1e6]):se<0.4?pk([0xe3c4ae,0xc9d0b8,0xc5cdd6,0xd9b9a0]):
+    se<0.65?pk([0xe3b75a,0xd9a84a,0xe8c46c,0xdcae55,0xe6bd62]):TLV_TINT[Math.floor(sd*TLV_TINT.length)]);   // (a quarter warm sandy yellow)
   const bh=tlvH(b.id+'b');
   return {type,floors,fh,H,base,tint,sd,W:Math.round(H*10)*128+Math.floor(sd*128),
     pil:type===0&&floors>=3&&!b.part&&base<0.5&&area>=80&&tlvH(b.id+'p')<0.55,
@@ -2549,85 +2553,141 @@ function tlvBalcony(D,ax,az,ux,uz,nx,nz,s0,s1,dd,yb,kind,st,C,round){
 // columns, shop and balcony awnings, air conditioners, a stair house and solar heaters on the roofs; capped
 // (a few ms a frame: it goes on where it stopped; true when done)
 function tlvDetail(t,ms){
-  if(!t.dq)t.dq={i:0,D:tlvG(),full:false,c:[camera.position.x,camera.position.z],R:tlvDR()};
-  const q=t.dq,D=q.D,cap=(TLVS.cap||(MOBILE?50000:110000))*9,t0=performance.now();
+  if(!t.dq)t.dq={i:0,D:tlvG(),full:false,c:[camera.position.x,camera.position.z],R:tlvDR(),K:[]};
+  const q=t.dq,D=q.D,cap=(TLVS.cap||(MOBILE?50000:110000))*9,t0=performance.now(),KIT=TLVS.kit,KL=q.K;
   const over=()=>q.full||(q.full=D.p.length>cap);
-  const AC=new THREE.Color(0xe9e9e4),tk=new THREE.Color(0xdcdcd8);
-  while(q.i<t.bs.length){if(performance.now()-t0>ms)return false;const o=t.bs[q.i++];if(Math.hypot(o.cx-q.c[0],o.cz-q.c[1])-o.r>q.R)continue;const {b,st,R0,shop,pilR,y0,y1}=o,C=st.tint,W=st.W,P7=[st.fh,0,7,W],n0=R0.length;
+  const AC=new THREE.Color(0xe9e9e4),tk=new THREE.Color(0xdcdcd8),WR=MOBILE?35:65;
+  // (a kit piece: at (x, y, z) on a wall facing out (nx, nz), stretched sx along it and hs up; c the plaster's tint)
+  const put=(n,x,y,z,nx,nz,sx,hs,c)=>{KL.push(n,x,y,z,nz,-nx,sx||1,hs||1,c?c.r:1,c?c.g:1,c?c.b:1);};
+  while(q.i<t.bs.length){if(performance.now()-t0>ms)return false;const o=t.bs[q.i++];const od=Math.hypot(o.cx-q.c[0],o.cz-q.c[1])-o.r;if(od>q.R)continue;const {b,st,R0,shop,pilR,y0,y1}=o,C=st.tint,W=st.W,P7=[st.fh,0,7,W],n0=R0.length;
     let seed=Math.floor(st.sd*1e6)+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+    const sdq=Math.floor(st.sd*128)/128,lc=new THREE.Color(...(sdq<.45?[.55,.5,.43]:sdq<.6?[.36,.45,.38]:sdq<.8?[.8,.79,.75]:[.47,.36,.28]));
+    const near=KIT&&od<WR,rcol=tlvH(b.id+'c')<0.5;
     // a stair bay standing out of the longest wall (narrow windows), cornices, and on some ledges at the floors
     let ks=-1;if(st.type===0&&st.floors>=3&&st.sd<0.4){let bl=9;for(let k=0;k<n0;k++){const l=Math.hypot(R0[(k+1)%n0][0]-R0[k][0],R0[(k+1)%n0][1]-R0[k][1]);if(l>bl){bl=l;ks=k;}}}
     const acc=st.sd>0.55&&st.sd<0.8?C.clone().multiply(new THREE.Color(0.68,0.6,0.52)):C.clone().multiplyScalar(0.96);
     const ledge=st.type===0&&(st.sd>0.55&&st.sd<0.8||tlvH(b.id+'l')<0.35),yt=Math.min(y1-0.2,y0+st.floors*st.fh);
+    let kl=-1,ll=0;for(let k=0;k<n0;k++){const l=Math.hypot(R0[(k+1)%n0][0]-R0[k][0],R0[(k+1)%n0][1]-R0[k][1]);if(l>ll&&k!==ks){ll=l;kl=k;}}
     for(let k=0;k<n0;k++){const [ax,az]=R0[k],[cx,cz]=R0[(k+1)%n0],L=Math.hypot(cx-ax,cz-az);if(L<1)continue;
-      const ux=(cx-ax)/L,uz=(cz-az)/L,nx=uz,nz=-ux;
+      const ux=(cx-ax)/L,uz=(cz-az)/L,nx=uz,nz=-ux,at=s=>[ax+ux*s,az+uz*s];
+      const P=(n,s,y,d,sx,hs,c)=>{const [x,z]=at(s);put(n,x+nx*(d||0),y,z+nz*(d||0),nx,nz,sx,hs,c);};
       if(pilR){const m=Math.max(1,Math.ceil(L/4.5));       // (columns: at each corner and every 4.5 m or less)
-        for(let q=0;q<m;q++){const s=q*L/m+(q===0?0.2:0);tlvBox(D,ax,az,ux,uz,nx,nz,s-0.2,s+0.2,-0.42,-0.02,y0,y0+st.fh,P7,C,'tb');}}
-      if(shop[k]&&!pilR&&!over()){const aC=new THREE.Color(TLV_AWN[Math.floor(tlvH(b.id+'a'+k)*TLV_AWN.length)]),ya=y0+st.fh*0.72;
+        for(let q=0;q<m;q++){const s=q*L/m+(q===0?0.2:0);
+          if(KIT)P(rcol?'ColRound':'ColSq',s,y0,-0.42,1,st.fh/3,C);else tlvBox(D,ax,az,ux,uz,nx,nz,s-0.2,s+0.2,-0.42,-0.02,y0,y0+st.fh,P7,C,'tb');}}
+      if(shop[k]&&!pilR&&!over()){
+        if(KIT){const hs=st.fh*0.92/3,nbS=Math.floor((L-0.6)/2.4);       // (the shop fronts by the shader's bays; awnings by shop)
+          for(let i=0;i<nbS;i++){const s=0.3+i*2.4+1.2;P('ShopFront',s,y0,0,1,hs);
+            const h=tlvH(b.id+'aw'+k+'_'+(i>>1));if(h<0.7)P(['AwnA','AwnB','AwnC'][Math.floor(h/0.7*3)],s,y0,0,1,hs);}}
+        else{const aC=new THREE.Color(TLV_AWN[Math.floor(tlvH(b.id+'a'+k)*TLV_AWN.length)]),ya=y0+st.fh*0.72;
         const p=(s,d,y)=>[ax+ux*s+nx*d,y,az+uz*s+nz*d],sa=0.3,sb=L-0.3,dd=1.5,yb=ya-0.35,tn=[nx*0.23,0.97,nz*0.23];
         tlvQuad(D,[p(sa,0,ya),p(sb,0,ya),p(sb,dd,yb),p(sa,dd,yb)],tn,P7,aC);
         tlvQuad(D,[p(sa,0,ya-0.05),p(sb,0,ya-0.05),p(sb,dd,yb-0.05),p(sa,dd,yb-0.05)],[-tn[0],-tn[1],-tn[2]],P7,aC);
-        tlvQuad(D,[p(sa,dd,yb-0.3),p(sb,dd,yb-0.3),p(sb,dd,yb),p(sa,dd,yb)],[nx,0,nz],P7,aC);}
+        tlvQuad(D,[p(sa,dd,yb-0.3),p(sb,dd,yb-0.3),p(sb,dd,yb),p(sa,dd,yb)],[nx,0,nz],P7,aC);}}
       if((st.type===0||st.type===2)&&L>=2&&!over()){
-        tlvBox(D,ax,az,ux,uz,nx,nz,-0.3,L+0.3,0,0.3,yt-0.28,yt,P7,acc,'k');
+        if(KIT)P('Cornice',L/2,yt-0.3,0,L+0.5,1,acc);else tlvBox(D,ax,az,ux,uz,nx,nz,-0.3,L+0.3,0,0.3,yt-0.28,yt,P7,acc,'k');
         tlvBox(D,ax,az,ux,uz,nx,nz,-0.12,L+0.12,0,0.12,y1-0.1,y1+0.05,P7,acc,'k');
         if(ledge&&st.balc!==1)for(let f=1;f<st.floors;f++){const yb=y0+f*st.fh;tlvBox(D,ax,az,ux,uz,nx,nz,-0.12,L+0.12,0,0.12,yb-0.14,yb,P7,acc,'k');}}
       const m2=L/2,blk=(a,c)=>k===ks&&c>m2-1.6&&a<m2+1.6;
       if(k===ks&&!over())tlvBox(D,ax,az,ux,uz,nx,nz,m2-1.3,m2+1.3,0,0.45,y0+st.fh,y1+0.5,P7,C,'k',[st.fh,2.6,64,W],[[0,st.fh],[2.6,st.fh],[2.6,y1+0.5-y0],[0,y1+0.5-y0]]);
+      if(KIT&&k===kl&&st.type===0&&L>4&&y1-y0>5){const s=rnd()<0.5?0.35:L-0.35;P('Drain',s,y0,0,1,(y1-y0)/3.2);}       // (a drainpipe down a corner)
       if(L<5||over()||st.type===1||st.type===3)continue;
       const nb=Math.max(1,Math.floor((L-1)/(st.rib?2.8:3.3))),bx=(L-1)/nb;
+      // the residential entrance (the shader's bay): a canopy, steps, a door frame, the house number
+      if(KIT&&st.type===0&&!shop[k]&&!pilR&&L>6&&((L*.37+sdq*3)%1)<.55)P('Entrance',0.5+(Math.floor(nb*.5)+0.5)*bx,y0,0,1,1,C);
       for(let f=1;f<st.floors;f++){const yb=y0+f*st.fh;if(yb+1.15>y1-0.3)break;
         const with_=new Set();
-        if(st.balc===1){for(const [a,c] of k===ks?[[0.6,m2-1.6],[m2+1.6,L-0.6]]:[[0.6,L-0.6]])if(c-a>=1.5)tlvBalcony(D,ax,az,ux,uz,nx,nz,a,c,1.2,yb,1,st,C,false);for(let i=0;i<nb;i++)with_.add(i);}
+        if(st.balc===1){for(const [a,c] of k===ks?[[0.6,m2-1.6],[m2+1.6,L-0.6]]:[[0.6,L-0.6]])if(c-a>=1.5){
+            if(KIT)P('BalcBauhaus',(a+c)/2,yb,0,(c-a)/3,1,C);else tlvBalcony(D,ax,az,ux,uz,nx,nz,a,c,1.2,yb,1,st,C,false);}
+          for(let i=0;i<nb;i++)with_.add(i);}
         else if(st.balc){for(let i=(f+Math.floor(st.sd*2))%2;i<nb;i+=2){with_.add(i);
           const s0=0.5+i*bx+0.15,s1=0.5+(i+1)*bx-0.15,dd=st.balc===3?1.1:st.balc===4?0.7:1.0;if(blk(s0,s1))continue;
-          tlvBalcony(D,ax,az,ux,uz,nx,nz,s0,s1,dd,yb,st.balc,st,C,st.balc===3);
+          if(KIT)P(['','BalcBauhaus','BalcRail','BalcBauhaus','BalcClosed','BalcSmall'][st.balc],(s0+s1)/2,yb,0,(s1-s0)/(st.balc===5?1.6:3),st.balc===4?st.fh/2.75:1,C);
+          else tlvBalcony(D,ax,az,ux,uz,nx,nz,s0,s1,dd,yb,st.balc,st,C,st.balc===3);
           if(st.balc===2&&rnd()<0.3&&f<st.floors-1){const aC=new THREE.Color(TLV_AWN[Math.floor(rnd()*TLV_AWN.length)]),ya=yb+st.fh-0.25;   // (a fabric awning)
             const p=(s,d,y)=>[ax+ux*s+nx*d,y,az+uz*s+nz*d],tn=[nx*0.5,0.86,nz*0.5];
             tlvQuad(D,[p(s0,0,ya),p(s1,0,ya),p(s1,dd,ya-0.6),p(s0,dd,ya-0.6)],tn,P7,aC);
             tlvQuad(D,[p(s0,0,ya),p(s1,0,ya),p(s1,dd,ya-0.6),p(s0,dd,ya-0.6)],[-tn[0],-tn[1],-tn[2]],P7,aC);}}}
+        // the windows' dressing close up (the shader's openings): frame, sill, shutter box, louvres; laundry under some
+        if(near&&st.type===0&&!st.rib)for(let i=0;i<nb;i++){if(k===ks&&Math.abs(0.5+(i+0.5)*bx-m2)<1.6)continue;
+          const s=0.5+(i+0.5)*bx,Wm=0.52*bx,Hm=0.6*st.fh,ys=yb+0.22*st.fh;
+          P('Win',s,ys,0,Wm/1.2,Hm/1.4,C);
+          if(sdq>.2&&rnd()<0.55){P('Louvre',s-Wm/2-0.08*bx,ys,0,0.16*bx/0.5,Hm/1.4,lc);P('Louvre',s+Wm/2+0.08*bx,ys,0,0.16*bx/0.5,Hm/1.4,lc);}
+          if(!with_.has(i)&&rnd()<0.12)P('Laundry',s,ys-0.04,0,1,1);}
         // air conditioners on the bays without a balcony (and on some with), beside the window
         for(let i=0;i<nb;i++){if(rnd()>(with_.has(i)?0.08:0.3))continue;const s=0.5+i*bx+(rnd()<0.5?0.12:bx-0.92),ya=yb+(with_.has(i)?1.3:0.35);if(blk(s,s+0.8))continue;
-          tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,ya,ya+0.55,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
+          if(KIT)P('AC',s+0.4,ya-0.05,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,ya,ya+0.55,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
       }
-      if(!pilR&&!shop[k]&&st.type===0)for(let i=0;i<nb;i++)if(rnd()<0.15){const s=0.5+i*bx+0.15;tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,y0+0.4,y0+0.95,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
+      if(!pilR&&!shop[k]&&st.type===0)for(let i=0;i<nb;i++)if(rnd()<0.15){const s=0.5+i*bx+0.15;
+        if(KIT)P('AC',s+0.4,y0+0.35,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,y0+0.4,y0+0.95,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
     }
-    // the roof: a stair house; solar water heaters (a tank and a panel facing south)
+    // the roof: a stair house; solar water heaters facing south, tanks, condensers, antennas, a dish, a pergola
     if(st.type===0&&st.floors>=2&&(!b.roof||b.roof==='flat')&&!over()){const y1=o.yr;
       const area=tlvArea(R0);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R0){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       const fits=(x,z,a,c)=>[[0,0],[a,0],[-a,0],[0,c],[0,-c],[a,c],[-a,-c],[a,-c],[-a,c]].every(([p,q])=>tlvInPoly(x+p,z+q,R0));
-      const taken=[];
+      const taken=[],free=(x,z,r)=>!taken.some(([a,c,rr])=>Math.abs(a-x)<rr+r&&Math.abs(c-z)<rr+r);
       if(area>110)for(let tries=0;tries<20;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!fits(x,z,2.2,2.2))continue;
-        tlvBox(D,x,z,1,0,0,1,-1.6,1.6,-1.6,1.6,y1,y1+2.6,[st.fh,3.2,7,W],C,'b');taken.push([x,z,3]);break;}
+        tlvBox(D,x,z,1,0,0,1,-1.6,1.6,-1.6,1.6,y1,y1+2.6,[st.fh,3.2,7,W],C,'b');taken.push([x,z,3]);
+        if(KIT)put('StairDoor',x,y1,z+1.6,0,1);break;}
       const n=Math.min(6,Math.floor(area/70)+(st.sd<0.5?1:0));
       for(let i=0,tries=0;i<n&&tries<40;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);
-        if(!fits(x,z,1.4,1.5)||taken.some(([a,c,r])=>Math.abs(a-x)<r&&Math.abs(c-z)<r))continue;i++;taken.push([x,z,2.2]);
+        if(!fits(x,z,1.4,1.5)||!free(x,z,0))continue;i++;taken.push([x,z,2.2]);
+        if(KIT){put('Heater',x,y1,z-0.9,0,1);continue;}
         tlvBox(D,x,z,1,0,0,1,-0.8,0.8,-0.3,0.3,y1+0.5,y1+1.1,P7,tk,'');
         tlvBox(D,x,z,1,0,0,1,-0.7,0.7,-0.2,0.2,y1,y1+0.5,P7,tk,'tb');
         const S6=[st.fh,0,6,W],a=[x-1,y1+0.25,z+1.4],b2=[x+1,y1+0.25,z+1.4],c2=[x+1,y1+0.95,z+0.45],d2=[x-1,y1+0.95,z+0.45];
         tlvQuad(D,[a,b2,c2,d2],[0,0.81,0.59],S6,tk,[[0,0],[2,0],[2,1.2],[0,1.2]]);
         tlvQuad(D,[a,b2,c2,d2],[0,-0.81,-0.59],P7,tk);}
+      if(KIT){const nt=area>90?1+Math.floor(rnd()*2.5):0;
+        for(let i=0,tries=0;i<nt&&tries<20;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!fits(x,z,0.8,0.8)||!free(x,z,0.7))continue;i++;taken.push([x,z,0.8]);put('Tank',x,y1,z-0.6,0,1);}
+        if(area>220&&rnd()<0.2)for(let tries=0;tries<20;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!fits(x,z,1.9,1.9)||!free(x,z,1.6))continue;taken.push([x,z,1.8]);put('Pergola',x,y1,z-1.5,0,1);break;}}
       // AC condensers in a row (their fan grille up front), and a TV antenna or two
       const nc=Math.min(8,Math.floor(area/45));
       for(let i=0,tries=0;i<nc&&tries<30;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0),m=1+Math.floor(rnd()*3),dir=rnd()<0.5;
         if(!fits(x,z,0.6+m*0.5,0.8)||taken.some(([a,c,r])=>Math.abs(a-x)<r+m*0.5&&Math.abs(c-z)<r))continue;taken.push([x,z,1+m*0.5]);
         for(let j=0;j<m&&i<nc;j++,i++){const s=-m*0.45+j*0.9;
+          if(KIT){if(dir)put('Condenser',x+s+0.4,y1,z-0.15,0,1);else put('Condenser',x+0.15,y1,z+s+0.4,1,0);continue;}
           if(dir)tlvBox(D,x,z,1,0,0,1,s,s+0.8,-0.15,0.15,y1+0.12,y1+0.67,P7,AC,'b',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);
           else tlvBox(D,x,z,0,1,-1,0,s,s+0.8,-0.15,0.15,y1+0.12,y1+0.67,P7,AC,'b',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}}
       const na=rnd()<0.6?1+Math.floor(rnd()*2):0,mC=new THREE.Color(0x777a7c);
       for(let i=0,tries=0;i<na&&tries<20;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!fits(x,z,0.6,0.6))continue;i++;
+        if(KIT){put('Antenna',x,y1,z+0.3,0,1,1,0.8+rnd()*0.5);continue;}
         const ha=2.2+rnd()*1.8;tlvBox(D,x,z,1,0,0,1,-0.03,0.03,-0.03,0.03,y1,y1+ha,P7,mC,'tb');
         for(let e=0;e<4;e++){const yy=y1+ha-0.15-e*0.35,w=0.7-e*0.12;tlvBox(D,x,z,1,0,0,1,-w,w,-0.015,0.015,yy,yy+0.025,P7,mC,'');}}
       if(rnd()<0.4)for(let tries=0;tries<15;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);      // (a satellite dish)
         if(!fits(x,z,0.7,0.7)||taken.some(([a,c,r])=>Math.abs(a-x)<r&&Math.abs(c-z)<r))continue;
+        if(KIT){put('Dish',x,y1,z-0.3,0,1);break;}
         tlvBox(D,x,z,1,0,0,1,-0.04,0.04,-0.04,0.04,y1,y1+1.0,P7,tk,'tb');
         const cy=y1+1.15,P=Array.from({length:10},(_,i)=>{const a=i/10*Math.PI*2,c=Math.cos(a)*0.42,e=Math.sin(a)*0.42;return [x+c,cy+e*0.866,z+0.05-e*0.5];});
         for(let i=0;i<10;i++){const T=[[x,cy,z+0.12],P[i],P[(i+1)%10]];tlvTri3(D,T,[0,0.5,0.866],P7,tk);tlvTri3(D,T,[0,-0.5,-0.866],P7,tk);}
         break;}}
   }
-  t.dq=null;t.Dc=q.c;if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}
+  t.dq=null;t.Dc=q.c;t.kq=KL;TLVS.kitDirty=true;if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}
   if(!D.p.length)return true;
   const m=new THREE.Mesh(tlvGeo(D),TLVS.mat);m.receiveShadow=true;m.castShadow=!MOBILE&&t.d<=150;scene.add(m);t.D=m;return true;
+}
+// ---- the facade kit (blender/make_tlvkit.py, assets/tlvkit.glb): its pieces' templates, and one instanced mesh a
+// piece part for all the tiles' placements (t.kq: name, x, y, z, along x/z, stretch, height, tint), rebuilt when a
+// tile's detail is rebuilt or let go
+function tlvKitLoad(){
+  if(!TLVKITG)return null;const K={};
+  TLVKITG.scene.traverse(o=>{if(!o.isMesh)return;const g=dequant(o,o);g.computeBoundingSphere();const m=o.material;
+    if(o.name.endsWith('_p')){const mm=m.clone();K[o.name]={geo:g,mat:mm};}else K[o.name]={geo:g,mat:m};});
+  for(const k in K)if(K[k].mat.map)K[k].mat.map.anisotropy=MAX_ANISO;
+  return K;
+}
+function tlvKitRebuild(){
+  const K=TLVS.kit;if(!K)return;TLVS.kitDirty=false;const by={};
+  for(const t of TLVS.tiles){const L=t.kq;if(!L||!t.D&&!t.Dc)continue;for(let i=0;i<L.length;i+=11)(by[L[i]]||(by[L[i]]=[])).push(i,L);}
+  const M=new THREE.Matrix4(),col=new THREE.Color();TLVS.kim=TLVS.kim||{};
+  for(const name in K){const base=name.endsWith('_p')?name.slice(0,-2):name,list=by[base]||[],n=list.length/2;let im=TLVS.kim[name];
+    if(!im||im.instanceMatrix.count<n){if(im){scene.remove(im);im.dispose();}
+      im=new THREE.InstancedMesh(K[name].geo,K[name].mat,Math.max(16,Math.ceil(n*1.3)));
+      if(name.endsWith('_p')||name==='Louvre_p')im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(im.count*3).fill(1),3);
+      im.castShadow=!MOBILE&&!/^(Win|Louvre|Laundry|Drain|Cornice)/.test(name);im.receiveShadow=true;im.frustumCulled=false;scene.add(im);TLVS.kim[name]=im;}
+    for(let j=0;j<n;j++){const i=list[2*j],L=list[2*j+1];
+      M.copy(modM(L[i+1],L[i+2],L[i+3],L[i+4],L[i+5],0,L[i+7],L[i+6]));im.setMatrixAt(j,M);
+      if(im.instanceColor){col.setRGB(L[i+8],L[i+9],L[i+10]);im.setColorAt(j,col);}}
+    im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}
 }
 // (the start: Dizengoff Square, or the nearest place out of a building, on a spiral)
 function tlvStart(x0,z0){x0=x0||0;z0=z0||0;
