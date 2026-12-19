@@ -2248,14 +2248,31 @@ function tlvLandmarks(){
   if(L&&L.foot)for(const k in L.foot)tlvSolid([L.foot[k]],(L.h&&L.h[k])||20,0);
   // Dizengoff Center (assets/dizengoff.glb, world coordinates): its glass casts no shadow (the atrium's skylight lets
   // the sun in); its lit materials ('Lit': the shopfronts, the atrium's lamps) glow, more at night (tlvLife)
-  const DZ=TLVD.dz;TLVS.dzL=[];
-  if(DZG&&DZ){DZG.scene.traverse(m=>{if(!m.isMesh)return;const M=m.material,n=M.name||'';m.castShadow=!/Glass/i.test(n);m.receiveShadow=true;
+  // The interior's materials '_Bake' have Blender's lighting baked in (warm strips, the shops' spill, AO): drawn unlit
+  // (the cheapest material there is), casting no shadow; 'dz_floor_Bake' also shows a faint reflection of the mall
+  // (a cube map taken once from the atrium, tlvLife). SHOPIN_n (a shop's fit-out) is shown only within 35 m, its
+  // SHOPFAR_n (a baked picture of it behind the glass) otherwise; INST_type prototypes are drawn as InstancedMesh
+  // at DZ.inst[type] ([x,y,z,yaw,scale]).
+  const DZ=TLVD.dz;TLVS.dzL=[];TLVS.dzShop=[];TLVS.dzFloor=[];
+  if(DZG&&DZ){const base={},far={},protos={};
+    DZG.scene.traverse(m=>{const nm=m.name||'';let k;
+      if((k=/^SHOPIN_(\w+)/.exec(nm)))base[k[1]]=m;else if((k=/^SHOPFAR_(\w+)/.exec(nm)))far[k[1]]=m;else if((k=/^INST_(\w+)/.exec(nm))&&m.isMesh)protos[k[1]]=m;});
+    DZG.scene.traverse(m=>{if(!m.isMesh)return;let M=m.material;const n=M.name||'';
+      if(/_Bake/.test(n)){if(!M.userData.basic){const B=new THREE.MeshBasicMaterial({map:M.map,name:n,side:M.side,transparent:M.transparent,alphaTest:M.alphaTest});
+          if(/floor/i.test(n)){B.combine=THREE.MixOperation;B.reflectivity=0.12;TLVS.dzFloor.push(B);}M.userData.basic=B;}
+        m.material=M=M.userData.basic;m.castShadow=false;m.receiveShadow=false;}
+      else{m.castShadow=/^DZ_(fac|roof)/.test(m.name||'')&&!/Glass/i.test(n);m.receiveShadow=true;}   // (only the shell casts: the inside is under its roof)
       if(M.map)M.map.anisotropy=MAX_ANISO;
       // (a phone gets the big atlases at half size: the model's textures would take ~165 MB of GPU memory)
       if(MOBILE)for(const k of ['map','normalMap','roughnessMap','metalnessMap']){const T=M[k],I=T&&T.image;if(!I||!(I.width>1024)||T.userData.half)continue;
         const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.userData.half=1;T.needsUpdate=true;}
       // (the mall's shops and atrium are lit inside, so they glow bright by day too; the outside facade less)
-      if(/Lit/.test(n)){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shop|interior/i.test(n)?0.85:0.4;M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
+      if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shop|interior/i.test(n)?0.85:0.4;M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
+    for(const id in base){const c=new THREE.Vector3();new THREE.Box3().setFromObject(base[id]).getCenter(c);TLVS.dzShop.push({x:c.x,z:c.z,a:base[id],b:far[id]||null,on:true});}
+    for(const k in protos){const L=DZ.inst&&DZ.inst[k],m=protos[k];m.visible=false;if(!L||!L.length)continue;
+      const I=new THREE.InstancedMesh(m.geometry,m.material,L.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
+      L.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);P.set(p[0],p[1],p[2]);S.setScalar(p[4]||1);M4.compose(P,q,S);I.setMatrixAt(i,M4);});
+      I.castShadow=false;I.receiveShadow=!m.material.isMeshBasicMaterial;I.frustumCulled=false;I.name='DZI_'+k;scene.add(I);}
     scene.add(DZG.scene);
     if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0));}
 }
@@ -2284,6 +2301,7 @@ function tlvTiles(){
   if(best&&!TLVS.busy){TLVS.busy=true;best.st=1;
     fetch('assets/tlv/'+best.f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
       .then(J=>{TLVS.ready=[best,J];}).catch(e=>{console.warn('tlv tile '+best.f,e);best.st=3;}).finally(()=>{TLVS.busy=false;});}
+  if(TLVS.kitAt&&Math.hypot(camera.position.x-TLVS.kitAt[0],camera.position.z-TLVS.kitAt[1])>20)TLVS.kitDirty=true;
   if(TLVS.kitDirty&&!TLVS.tiles.some(t=>t.dq))tlvKitRebuild();
   if(bd){const t0=performance.now();try{tlvDetail(bd,MOBILE?2.5:4);TLVS.td=Math.max(TLVS.td||0,performance.now()-t0);}catch(e){console.warn('tlv detail '+bd.f,e);bd.dq=null;bd.Dc=[x,z];}}
 }
@@ -2541,6 +2559,7 @@ function tlvGeo(G){const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
   g.setAttribute('fuv',new THREE.Float32BufferAttribute(G.u,2));g.setAttribute('sty',new THREE.Float32BufferAttribute(G.s,4));
   g.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));g.computeBoundingSphere();freeOnUpload(g);return g;}
+const KIT_R=()=>MOBILE||QI>=3?70:110;   // (the facade kit's reach: tlvKitRebuild)
 const tlvDR=()=>MOBILE||QI>=3?120:200;    // (the detail's reach: the buildings within it, around where the camera was when built)
 function tlvBuildings(t,J){
   const A=tlvG(),F=tlvG(),V=THREE.Vector2,first=!TLVS.inGrid.has(t.f);TLVS.inGrid.add(t.f);t.bs=[];
@@ -2746,7 +2765,10 @@ function tlvKitLoad(){
 }
 function tlvKitRebuild(){
   const K=TLVS.kit;if(!K)return;TLVS.kitDirty=false;const by={};
-  for(const t of TLVS.tiles){const L=t.kq;if(!L||!t.D&&!t.Dc)continue;for(let i=0;i<L.length;i+=11)(by[L[i]]||(by[L[i]]=[])).push(i,L);}
+  // (only the pieces within KIT_R of the camera: they're 1-2k triangles each, ~1000 of a kind in the loaded tiles
+  // came to 7-13 million triangles a frame; the facades' own shader draws the windows beyond. Rebuilt every 20 m.)
+  const cx=camera.position.x,cz=camera.position.z,R2=KIT_R()*KIT_R();TLVS.kitAt=[cx,cz];
+  for(const t of TLVS.tiles){const L=t.kq;if(!L||!t.D&&!t.Dc)continue;for(let i=0;i<L.length;i+=11){const dx=L[i+1]-cx,dz=L[i+3]-cz;if(dx*dx+dz*dz<R2)(by[L[i]]||(by[L[i]]=[])).push(i,L);}}
   const M=new THREE.Matrix4(),col=new THREE.Color();TLVS.kim=TLVS.kim||{};
   for(const name in K){const base=name.endsWith('_p')?name.slice(0,-2):name,list=by[base]||[],n=list.length/2;let im=TLVS.kim[name];
     if(!im||im.instanceMatrix.count<n){if(im){scene.remove(im);im.dispose();}
@@ -3543,8 +3565,19 @@ function tlvPeds(){const cx=camera.position.x,cz=camera.position.z,N=MOBILE?[90,
 function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
   if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
   if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;
+  if(TLVS.dzShop)tlvDzNear();
   if(TLVS.dzL)for(const M of TLVS.dzL)M.emissiveIntensity=M.userData.dzBase+Math.max(0,NIGHT.n)*(1-M.userData.dzBase);   // (Dizengoff Center's shops and lamps)  // (the clock tower and fountain floodlit)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
+// Dizengoff Center: each shop's fit-out shown within 35 m (its baked picture behind the glass beyond), and once,
+// near the mall, the cube map its glossy floor reflects (taken from the atrium, with the floor itself hidden)
+function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
+  for(const S of TLVS.dzShop){const on=Math.hypot(S.x-cx,S.z-cz)<35;if(on===S.on)continue;S.on=on;S.a.visible=on;if(S.b)S.b.visible=!on;}
+  if(TLVS.dzFloor.length&&!TLVS.dzCube&&Math.hypot(TLVD.dz.atrium?TLVD.dz.atrium[0]-cx:0,TLVD.dz.atrium?TLVD.dz.atrium[2]-cz:0)<150){
+    const at=TLVD.dz.atrium||(()=>{const b=new THREE.Box3();DZG.scene.traverse(m=>{if(m.isMesh&&TLVS.dzFloor.includes(m.material))b.expandByObject(m);});const c=new THREE.Vector3();b.getCenter(c);return [c.x,b.min.y,c.z];})();
+    const rt=new THREE.WebGLCubeRenderTarget(MOBILE?128:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(0.5,400,rt);
+    cc.position.set(at[0],at[1]+1.6,at[2]);scene.add(cc);const hid=[];DZG.scene.traverse(m=>{if(m.isMesh&&TLVS.dzFloor.includes(m.material)&&m.visible){m.visible=false;hid.push(m);}});
+    cc.update(renderer,scene);for(const m of hid)m.visible=true;scene.remove(cc);
+    for(const B of TLVS.dzFloor){B.envMap=rt.texture;B.needsUpdate=true;}TLVS.dzCube=rt;}}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
 function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const R=[1100,950,800,650,500][Math.max(0,QI)]*(MOBILE?0.7:1),v=Math.hypot(c.x-x,c.z-z)<R;for(const m of c.m)m.visible=v;}}
