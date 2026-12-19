@@ -2268,7 +2268,14 @@ function tlvLandmarks(){
         const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.userData.half=1;T.needsUpdate=true;}
       // (the mall's shops and atrium are lit inside, so they glow bright by day too; the outside facade less)
       if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shop|interior/i.test(n)?0.85:0.4;M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
-    for(const id in base){const c=new THREE.Vector3();new THREE.Box3().setFromObject(base[id]).getCenter(c);TLVS.dzShop.push({x:c.x,z:c.z,a:base[id],b:far[id]||null,on:true});}
+    // (the 98 fit-outs are only ~16k triangles in all, on one material: merged by level and 60 m cell into a few
+    // meshes, always there (frustum culled), so the far pictures SHOPFAR_n aren't needed at all)
+    DZG.scene.updateMatrixWorld(true);const grp={};
+    for(const id in base){const m=base[id];if(!m.isMesh)continue;const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
+      g.computeBoundingBox();const c=new THREE.Vector3();g.boundingBox.getCenter(c);const k=Math.round(c.y/3)+'|'+Math.floor(c.x/60)+'|'+Math.floor(c.z/60);
+      (grp[k]||(grp[k]={g:[],M:m.material})).g.push(g);m.parent.remove(m);}
+    for(const id in far)if(far[id].parent)far[id].parent.remove(far[id]);
+    for(const k in grp){const ms=new THREE.Mesh(mergeGeos(grp[k].g),grp[k].M);ms.name='DZ_shopin_'+k;ms.castShadow=ms.receiveShadow=false;scene.add(ms);}
     for(const k in protos){let L=DZ.inst&&DZ.inst[k];const m=protos[k];m.visible=false;if(!L||!L.length)continue;
       if(MOBILE&&/vine|bush|leafy|plant/i.test(k))L=L.filter((p,i)=>i%2===0);   // (a phone: every other plant)
       const I=new THREE.InstancedMesh(m.geometry,m.material,L.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
