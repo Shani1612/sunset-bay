@@ -41,7 +41,8 @@ RENDERS = os.path.abspath(ARGS[ARGS.index('--renders') + 1]) if '--renders' in A
 NOBAKE = '--nobake' in ARGS
 ONLY = set(ARGS[ARGS.index('--views') + 1].split(',')) if '--views' in ARGS else None
 SAMPLES = int(ARGS[ARGS.index('--samples') + 1]) if '--samples' in ARGS else 20
-SIZE = 2048
+SIZE = 1024
+QUICK = '--quick' in ARGS          # (a fast, small interior bake for iterating)
 TMP = tempfile.mkdtemp(prefix='dz_')
 rng = np.random.default_rng(11)
 
@@ -418,7 +419,9 @@ def make_facade():
 def make_interior():
     S = Sheet(1024, 4096, 6.0, [('plaster', 4.0), ('octframe', 4.0), ('fascia', 1.2), ('ceiling', 4.5), ('darkceil', 4.0),
                                 ('red', 3.0), ('beam', 1.0), ('tiles', 4.5), ('white', 1.0), ('shopbase', 1.0),
-                                ('grey', 2.0)])
+                                ('grey', 2.0), ('fl_oak', 2.0), ('fl_dark', 2.0), ('fl_tile', 2.0), ('fl_conc', 2.0), ('fl_check', 2.0),
+                                ('fl_terra', 2.0), ('sw_white', 3.3), ('sw_wood', 3.3), ('sw_dark', 3.3), ('sw_pastel', 3.3), ('sw_brick', 3.3),
+                                ('sw_green', 3.3)])
     r = np.random.default_rng(5)
     X, Y = S.grid('plaster'); S.put('plaster', concrete(X, Y, '#ece5d8', 100, 0.05))
     X, Y = S.grid('octframe'); c = concrete(X, Y, '#ece5d8', 110, 0.05)
@@ -438,17 +441,21 @@ def make_interior():
     c[np.abs(Y - 0.3) < 0.02] *= 0.8; c[Y < 0.12] *= 0.75
     led = (Y > 0.03) & (Y < 0.09)                       # (the slab edge's light strip, photos)
     c[led] = C('#fff3dc'); S.put('fascia', c, np.where(led[..., None], C('#ffe9c4'), 0))
-    X, Y = S.grid('ceiling'); c = concrete(X, Y, '#e6d8bd', 130, 0.05)
+    X, Y = S.grid('ceiling'); c = concrete(X, Y, '#e9ddc4', 130, 0.05)
     c[((X % 0.6) < 0.015) | ((Y % 0.6) < 0.015)] *= 0.85
     d = np.hypot((X % 1.8) - 0.9, (Y % 1.8) - 0.9)
+    strip = (np.abs(Y - 2.7) < 0.07)                         # (a white light strip along the gallery, photos)
     c = np.where((d < 0.07)[..., None], C('#fffbef'), c); c = np.where(((d >= 0.07) & (d < 0.1))[..., None], c * 0.7, c)
+    c = np.where(strip[..., None], C('#fffaf0'), c)
     lit = np.where((d < 0.075)[..., None], C('#fff2d8'), 0) + np.where((d < 0.35)[..., None], (C('#ffe6c0') * 0.08), 0)
+    lit = np.where(strip[..., None], C('#fff4e0'), lit)
     S.put('ceiling', c, lit)
     X, Y = S.grid('darkceil'); c = concrete(X, Y, '#1e1d1d', 140, 0.15)
     c[((X % 1.0) < 0.01) | ((Y % 1.0) < 0.01)] *= 1.6
     d = np.hypot((X % 2.0) - 1.0, (Y % 2.0) - 1.0)
-    c = np.where((d < 0.07)[..., None], C('#fff6e4'), c)
-    lit = np.where((d < 0.075)[..., None], C('#fff0d4'), 0)
+    strip = (np.abs(Y - 2.4) < 0.06)
+    c = np.where((d < 0.07)[..., None], C('#fff6e4'), c); c = np.where(strip[..., None], C('#fffaf0'), c)
+    lit = np.where((d < 0.075)[..., None], C('#fff0d4'), 0); lit = np.where(strip[..., None], C('#fff4e0'), lit)
     S.put('darkceil', c, lit)
     X, Y = S.grid('red'); c = C('#b3261e')[None, None] * (1 + 0.08 * (fbm(*X.shape, 4, 12, 2, 150) - 0.5) + 0.05 * (vnoise(*X.shape, 6, 120, 151) - 0.5))[..., None]
     S.put('red', c)
@@ -461,6 +468,32 @@ def make_interior():
     X, Y = S.grid('white'); S.put('white', concrete(X, Y, '#efede8', 180, 0.03))
     X, Y = S.grid('shopbase'); c = concrete(X, Y, '#2f3032', 190, 0.1); c[Y > 0.9] *= 1.4; S.put('shopbase', c)
     X, Y = S.grid('grey'); S.put('grey', concrete(X, Y, '#8e9091', 200, 0.06))
+    # the shops' floors: oak planks, dark wood, white tiles, polished concrete, a black and white check, terracotta
+    X, Y = S.grid('fl_oak'); pl = np.floor(Y / 0.18).astype(int); off = (pl * 1.37) % 1.8
+    c = C('#b98d5e')[None, None] * (1 + r.uniform(-0.08, 0.08, 64)[pl % 64][..., None] + 0.06 * (vnoise(*X.shape, 60, 6, 210) - 0.5)[..., None])
+    c[((Y % 0.18) < 0.006) | (((X + off) % 1.8) < 0.006)] *= 0.7; S.put('fl_oak', c)
+    X, Y = S.grid('fl_dark'); pl = np.floor(X / 0.2).astype(int)
+    c = C('#4a3326')[None, None] * (1 + r.uniform(-0.1, 0.1, 64)[pl % 64][..., None] + 0.1 * (vnoise(*X.shape, 4, 80, 211) - 0.5)[..., None])
+    c[(X % 0.2) < 0.006] *= 0.6; S.put('fl_dark', c)
+    X, Y = S.grid('fl_tile'); c = concrete(X, Y, '#e9e5dd', 212, 0.03); c[((X % 0.6) < 0.008) | ((Y % 0.6) < 0.008)] *= 0.82; S.put('fl_tile', c)
+    X, Y = S.grid('fl_conc'); c = concrete(X, Y, '#9d9993', 213, 0.12); c[((X % 1.5) < 0.006) | ((Y % 1.5) < 0.006)] *= 0.75; S.put('fl_conc', c)
+    X, Y = S.grid('fl_check'); ch = ((np.floor(X / 0.4) + np.floor(Y / 0.4)) % 2) > 0
+    c = np.where(ch[..., None], C('#efece6'), C('#1d1d1e')) * (1 + 0.04 * (vnoise(*X.shape, 6, 18, 214) - 0.5))[..., None]; S.put('fl_check', c)
+    X, Y = S.grid('fl_terra'); ix = np.floor(X / 0.3).astype(int); iy = np.floor(Y / 0.3).astype(int)
+    c = C('#b0603e')[None, None] * (1 + r.uniform(-0.1, 0.1, (16, 16))[iy % 16, ix % 16][..., None]); c[((X % 0.3) < 0.008) | ((Y % 0.3) < 0.008)] = C('#d8cfc0'); S.put('fl_terra', c)
+    # the shops' walls (3.3 m): white with a skirting, oak panels, dark, pastel with a dado, white brick, sage green
+    for nm, base in (('sw_white', '#efebe4'), ('sw_dark', '#2c2c2e'), ('sw_pastel', '#efd9d3'), ('sw_green', '#b9c9b2')):
+        X, Y = S.grid(nm); c = concrete(X, Y, base, 220 + len(nm), 0.04)
+        c[Y < 0.1] = C('#d8d2c6') if nm != 'sw_dark' else C('#1a1a1a')
+        if nm == 'sw_pastel':
+            c[np.abs(Y - 1.0) < 0.02] *= 0.85
+        S.put(nm, c)
+    X, Y = S.grid('sw_wood'); pl = np.floor(X / 0.6).astype(int)
+    c = C('#a87a4c')[None, None] * (1 + r.uniform(-0.08, 0.08, 64)[pl % 64][..., None] + 0.08 * (vnoise(*X.shape, 3, 200, 230) - 0.5)[..., None])
+    c[(X % 0.6) < 0.008] *= 0.6; S.put('sw_wood', c)
+    X, Y = S.grid('sw_brick'); row = np.floor(Y / 0.075).astype(int); bx = X + (row % 2) * 0.12
+    c = C('#ece6dc')[None, None] * (1 + r.uniform(-0.05, 0.05, (64, 64))[row % 64, np.floor(bx / 0.24).astype(int) % 64][..., None])
+    c[((Y % 0.075) < 0.008) | ((bx % 0.24) < 0.008)] = C('#c9c1b3'); S.put('sw_brick', c)
     return S
 
 
@@ -469,25 +502,32 @@ WORDS = ['אופנה', 'קפה', 'ספרים', 'נעליים', 'תכשיטים',
 # the 18 shop modules (6 m each; 6 rows of 3 in the sheet): kind, back wall, sign style, sign colours, made-up name,
 # a small generic line under it. Original names only (no brands)
 SHOPS = [
-    ('clothes', '#d9d0c3', 'letters', '#ece6da', '#1b1b1b', 'גלים', 'אופנה'),
-    ('home', '#cdb7ae', 'box', '#f2efe8', '#b0262a', 'הכל לבית', 'כלי בית'),
-    ('cafe', '#9c7f5f', 'box', '#1f4b3c', '#f2e9d0', 'קפה שקד', 'מאפה וקפה'),
-    ('jewel', '#2d2b2b', 'neon', '#151515', '#e7c46a', 'זהב לבן', 'תכשיטים'),
-    ('shoes', '#cbc5bb', 'letters', '#ece6da', '#7a1f2b', 'צעדים', 'נעליים'),
-    ('books', '#a98f6c', 'box', '#7a1f2b', '#f6f0e6', 'דף חדש', 'ספרים'),
-    ('optics', '#e9e6e0', 'letters', '#ece6da', '#2a2a2a', 'עין טובה', 'משקפיים'),
-    ('phones', '#d3cfc7', 'box', '#f2efe8', '#1d6fa5', 'נייד פלוס', 'סלולר'),
-    ('sweets', '#e8b9c4', 'box', '#f6e8ee', '#c2375f', 'ממתקי רימון', 'ממתקים'),
-    ('cosmetics', '#f1ece6', 'neon', '#1a1a1a', '#f2f2f2', 'בושם וחן', 'בשמים'),
-    ('toys', '#efc23a', 'box', '#2a5ca6', '#ffe15a', 'צעצועי נחל', 'צעצועים'),
-    ('bags', '#cfd3d4', 'letters', '#ece6da', '#24405e', 'דרור', 'מזוודות'),
-    ('watches', '#3a2c22', 'neon', '#121212', '#d9d2c2', 'שעון חול', 'שעונים'),
-    ('sport', '#2b2e33', 'box', '#151515', '#7fe0a0', 'צפון', 'ספורט'),
-    ('food', '#b65b2c', 'box', '#f3e3c3', '#9a2d1c', 'מטבח השוק', 'אוכל'),
-    ('lamps', '#26272a', 'letters', '#ece6da', '#b57a1d', 'אור ובית', 'תאורה'),
-    ('clothes2', '#bcc7cd', 'neon', '#16202c', '#9ed0ff', 'קו ישר', 'אופנה'),
-    ('gifts', '#c4b6a3', 'box', '#5b6b47', '#f4efdf', 'גינת מתנות', 'מתנות'),
+    ('clothes', '#d9d0c3', 'letters', '#ece6da', '#1b1b1b', 'גלים', 'GALIM'),
+    ('home', '#cdb7ae', 'box', '#f2efe8', '#b0262a', 'הכל לבית', 'HAKOL LABAYIT'),
+    ('cafe', '#9c7f5f', 'box', '#1f4b3c', '#f2e9d0', 'קפה שקד', 'CAFE SHAKED'),
+    ('jewel', '#2d2b2b', 'neon', '#151515', '#e7c46a', 'זהב לבן', 'ZAHAV LAVAN'),
+    ('shoes', '#cbc5bb', 'letters', '#ece6da', '#7a1f2b', 'צעדים', 'TSAADIM'),
+    ('books', '#a98f6c', 'box', '#7a1f2b', '#f6f0e6', 'דף חדש', 'DAF HADASH'),
+    ('optics', '#e9e6e0', 'letters', '#ece6da', '#2a2a2a', 'עין טובה', 'AYIN TOVA'),
+    ('phones', '#d3cfc7', 'box', '#f2efe8', '#1d6fa5', 'נייד פלוס', 'NAYAD PLUS'),
+    ('sweets', '#e8b9c4', 'box', '#f6e8ee', '#c2375f', 'ממתקי רימון', 'RIMON SWEETS'),
+    ('cosmetics', '#f1ece6', 'neon', '#1a1a1a', '#f2f2f2', 'בושם וחן', 'BOSEM VAHEN'),
+    ('toys', '#efc23a', 'box', '#2a5ca6', '#ffe15a', 'צעצועי נחל', 'NAHAL TOYS'),
+    ('bags', '#cfd3d4', 'letters', '#ece6da', '#24405e', 'דרור', 'DROR BAGS'),
+    ('watches', '#3a2c22', 'neon', '#121212', '#d9d2c2', 'שעון חול', 'SHAON HOL'),
+    ('sport', '#2b2e33', 'box', '#151515', '#7fe0a0', 'צפון', 'TZAFON SPORT'),
+    ('food', '#b65b2c', 'box', '#f3e3c3', '#9a2d1c', 'מטבח השוק', 'MITBAH HASHUK'),
+    ('lamps', '#26272a', 'letters', '#ece6da', '#b57a1d', 'אור ובית', 'OR UVAYIT'),
+    ('electronics', '#1f2428', 'neon', '#16202c', '#9ed0ff', 'עיר המסכים', 'IR HAMASACHIM'),
+    ('gifts', '#c4b6a3', 'box', '#5b6b47', '#f4efdf', 'גינת מתנות', 'GINAT MATANOT'),
 ]
+# (the shells inside: floor, walls, ceiling per type)
+SHELL = {'clothes': ('fl_oak', 'sw_white', 'ceiling'), 'home': ('fl_tile', 'sw_pastel', 'ceiling'), 'cafe': ('fl_terra', 'sw_brick', 'ceiling'),
+         'jewel': ('fl_dark', 'sw_dark', 'ceiling'), 'shoes': ('fl_conc', 'sw_white', 'ceiling'), 'books': ('fl_oak', 'sw_wood', 'ceiling'),
+         'optics': ('fl_tile', 'sw_white', 'ceiling'), 'phones': ('fl_tile', 'sw_white', 'ceiling'), 'sweets': ('fl_check', 'sw_pastel', 'ceiling'),
+         'cosmetics': ('fl_tile', 'sw_white', 'ceiling'), 'toys': ('fl_oak', 'sw_green', 'ceiling'), 'bags': ('fl_conc', 'sw_wood', 'ceiling'),
+         'watches': ('fl_dark', 'sw_wood', 'ceiling'), 'sport': ('fl_conc', 'sw_dark', 'ceiling'), 'food': ('fl_check', 'sw_brick', 'ceiling'),
+         'lamps': ('fl_dark', 'sw_dark', 'ceiling'), 'electronics': ('fl_conc', 'sw_dark', 'ceiling'), 'gifts': ('fl_oak', 'sw_green', 'ceiling')}
 SHOP_H = 4.4          # (a module's height: display 0..3.3, the shutter box 3.3..3.6, the sign 3.6..4.4)
 DISP_H = 3.3
 
@@ -642,6 +682,13 @@ def make_shops():
                     W((np.abs(x - lx_) < 0.008) & (Y > ly) & (Y < 2.95), C('#111111'))
                     W(np.hypot(x - lx_, (Y - ly) * 1.6) < 0.13, C('#ffd58a'))
                 table(1.0, 5.0, 0.8, '#6b4a33')
+            elif kind == 'electronics':
+                for k in range(3):
+                    for q in range(4):
+                        x0 = 0.5 + 1.3 * q; y0 = 1.1 + 0.6 * k
+                        W((x > x0) & (x < x0 + 1.15) & (Y > y0) & (Y < y0 + 0.5), C('#101214'))
+                        W((x > x0 + 0.04) & (x < x0 + 1.11) & (Y > y0 + 0.04) & (Y < y0 + 0.46), [C('#3a7dc4'), C('#e07f2f'), C('#47a06a'), C('#8a5ab0')][(k + q) % 4])
+                table(1.5, 4.5, 0.85, '#2b2b2b')
             elif kind == 'gifts':
                 shelves(0.3, 5.7, [0.6 + 0.45 * k for k in range(5)], 0.2, 0.1, 0.3, goods + pastel, 0.15)
                 table(2.0, 4.0, 0.9)
@@ -676,10 +723,11 @@ def make_shops():
             i = row * 3 + m
             kind, wallc, style, sbg, sfg, name, sub_ = SHOPS[i]
             if style == 'box':
-                mk = text_mask(name, int(3.8 * pxm), int(0.36 * pym)); paste_px(6 * m + 1.1, 4.19, 3.8, 0.36, mk, sfg)
+                mk = text_mask(name, int(3.8 * pxm), int(0.3 * pym)); paste_px(6 * m + 1.1, 4.26, 3.8, 0.3, mk, sfg)
+                mk = text_mask(sub_, int(2.6 * pxm), int(0.14 * pym), True); paste_px(6 * m + 1.7, 3.92, 2.6, 0.14, mk, sfg)
             else:
-                mk = text_mask(name, int(4.4 * pxm), int(0.44 * pym)); paste_px(6 * m + 0.8, 4.3, 4.4, 0.44, mk, sfg)
-                mk = text_mask(sub_, int(1.6 * pxm), int(0.13 * pym)); paste_px(6 * m + 2.2, 3.84, 1.6, 0.13, mk, sfg)
+                mk = text_mask(name, int(4.4 * pxm), int(0.4 * pym)); paste_px(6 * m + 0.8, 4.32, 4.4, 0.4, mk, sfg)
+                mk = text_mask(sub_, int(2.4 * pxm), int(0.15 * pym), True); paste_px(6 * m + 1.8, 3.88, 2.4, 0.15, mk, sfg)
             if i % 4 == 1:            # (the sale poster's sign)
                 mk = text_mask('%50', int(0.7 * pxm), int(0.3 * pym), True); paste_px(6 * m + 0.55, 2.0, 0.7, 0.3, mk, '#ffffff')
                 mk = text_mask('מבצע', int(0.7 * pxm), int(0.2 * pym)); paste_px(6 * m + 0.55, 1.6, 0.7, 0.2, mk, '#ffffff')
@@ -799,16 +847,31 @@ def make_shops():
     return S, DEC
 
 
-def tex_floor(N=1024):
-    """the atrium's floor: wide bands of red and dark grey stone across it (they curve with the atrium), 10 m tile"""
-    X, Y = np.meshgrid((np.arange(N) + 0.5) / N * 10, (np.arange(N) + 0.5) / N * 10)
-    f = ((2 * X + Y) / 10) % 1
-    red = f < 0.5
-    c = np.where(red[..., None], C('#8c3b2d'), C('#2d2e30'))
-    c = c * (1 + 0.08 * (fbm(N, N, 6, 6, 3, 500) - 0.5) + 0.04 * (vnoise(N, N, 200, 200, 501) - 0.5))[..., None]
-    g = (((-X + 2 * Y) / 10 * 8) % 1)
-    c = np.where((g < 0.012)[..., None], c * 0.78, c)
-    c = np.where((((f % 0.5) < 0.006) | ((f % 0.5) > 0.494))[..., None], C('#b9b2a6'), c)
+def tex_floor():
+    """the atrium's ground floor (photos u08, u16): bands along the aisle (so they curve with it) of burgundy
+    terracotta, black and grey stone, cream dividers, a grey strip by the shops; big square slabs set diagonally in
+    each band, grout, a polished mottle. u: 10 m along the aisle (tiles), v: the aisle's whole width (22 m)"""
+    NX, NY = 1024, 2048
+    X, Y = np.meshgrid((np.arange(NX) + 0.5) / NX * 10, (np.arange(NY) + 0.5) / NY * 2 * HW - HW)
+    T = np.abs(Y)
+    bands = [(0.0, 1.7, '#7e3428'), (1.7, 3.5, '#232223'), (3.5, 5.6, '#7e3428'), (5.6, 7.4, '#232223'),
+             (7.4, 9.3, '#7e3428'), (9.3, 99, '#6b6560')]
+    c = np.zeros(X.shape + (3,), np.float32)
+    for t0, t1, h in bands:
+        c = np.where(((T >= t0) & (T < t1))[..., None], C(h), c)
+    # the diagonal slabs (1.2 m): alternate a shade within each band; the grout on a 0.6 m grid
+    dg = (np.floor((X + Y) / 1.2) + np.floor((X - Y) / 1.2)) % 2
+    c = c * (1 + 0.07 * (dg - 0.5))[..., None]
+    c = c * (1 + 0.1 * (fbm(NY, NX, 12, 6, 3, 500) - 0.5) + 0.06 * (vnoise(NY, NX, 400, 200, 501) - 0.5))[..., None]
+    spk = vnoise(NY, NX, 900, 450, 502) > 0.86
+    c[spk] *= 1.12
+    gr = (((X + Y) / 0.6 * math.sqrt(0.5)) % (1 / math.sqrt(0.5)) < 0.03) | (((X - Y) / 0.6 * math.sqrt(0.5)) % (1 / math.sqrt(0.5)) < 0.03)
+    c[gr] *= 0.72
+    # the cream dividers between the bands, a tactile strip by the shops
+    for t0, t1, h in bands[1:]:
+        c = np.where((np.abs(T - t0) < 0.04)[..., None], C('#d9ccb5'), c)
+    tac = (np.abs(T - 9.9) < 0.15)
+    c = np.where(tac[..., None], C('#3a3a3a') * (1 + 0.5 * (((X % 0.05) < 0.025) & ((Y % 0.05) < 0.025)))[..., None], c)
     return c[::-1]
 
 
@@ -941,11 +1004,10 @@ def make_materials():
     MAT['floor'] = tex_mat('dz_floor', save_img('dz_floor', tex_floor()), 0.22)
     MAT['pave'] = tex_mat('dz_paving', save_img('dz_paving', tex_pavers()), 0.9)
     MAT['roof'] = tex_mat('dz_roof', save_img('dz_roof', tex_roof()), 0.92)
-    pc, pa = tex_plants()
-    MAT['plant'] = tex_mat('dz_plants', save_img('dz_plants', pc, alpha=pa), 0.75, clip=True, double=True)
-    MAT['glass'] = glass_mat('dz_Glass', (0.72, 0.82, 0.85), 0.22)
-    MAT['sglass'] = glass_mat('dz_ShopGlass', (0.35, 0.42, 0.45), 0.07)
-    MAT['sky'] = glass_mat('dz_SkylightGlass', None, 0.6, 0.4, img=save_img('dz_skylight', tex_sky()))
+    MAT['glass'] = glass_mat('dz_Glass', (0.45, 0.53, 0.56), 0.13)
+    MAT['sky'] = tex_mat('dz_skylight', save_img('dz_skylight', tex_sky()), 0.6, emis=save_img('dz_skylight_e', tex_sky()))
+    MAT['plantb'] = tex_mat('dz_plant_Bake', save_img('dz_plant_Bake', tex_leaves()), 0.7, double=True)
+    MAT['shopin'] = tex_mat('dz_shopin_Bake', save_img('dz_shopin_Bake', tex_shopin()), 0.6)
     log('materials', len(MAT))
 
 
@@ -982,7 +1044,7 @@ class MB:
             bm = bmesh.new(); bm.from_mesh(me)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
             bm.to_mesh(me); bm.free()
-            if mat not in ('plant', 'glass', 'sglass', 'sky'):
+            if mat not in ('plant', 'plantb', 'glass', 'sky'):
                 me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
                 try:
                     me.set_sharp_from_angle(angle=math.radians(32))
@@ -1002,7 +1064,9 @@ def newell(P):
     return (nx, ny, nz)
 
 
-M = MB()          # (everything but the baked pieces)
+MX = MB()         # (the outside: lit by the game's sun)
+MI = MB()         # (the inside: its light baked)
+M = MX
 
 
 def wall(a, b, y0, y1, mat, strip, s0, s1, want=None, stretch=True, uvoff=0.0):
@@ -1064,15 +1128,113 @@ def decal(c, right, normal, w, h, name):
     M.add('shop', pts, [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (nx, 0, nz))
 
 
+def tex_leaves(N=256):
+    """the plants' colours, lighting painted in (drawn unlit): three greens and a pot, each a leaf diamond with a
+    light middle, darker edges and a midrib"""
+    X, Y = np.meshgrid((np.arange(N) + 0.5) / N, (np.arange(N) + 0.5) / N)
+    col = np.zeros((N, N, 3), np.float32)
+    greens = [C('#355f28'), C('#244a1f'), C('#4f7a33'), C('#d8d2c6')]
+    for q in range(4):
+        x0, y0 = (q % 2) * 0.5, (q // 2) * 0.5
+        lx, ly = (X - x0) / 0.5, (Y - y0) / 0.5
+        sel = (lx >= 0) & (lx < 1) & (ly >= 0) & (ly < 1)
+        if q == 3:
+            c = greens[3][None, None] * (0.75 + 0.3 * ly)[..., None]            # (the pots: off-white, darker low down)
+        else:
+            d = np.abs(lx - 0.5) + np.abs(ly - 0.5)                         # (the diamond's 'radius')
+            c = greens[q][None, None] * (1.1 - 0.7 * d)[..., None]
+            c = np.where((np.abs(ly - 0.5) < 0.02)[..., None], c * 1.25, c)    # (the midrib)
+            c = c * (0.85 + 0.3 * lx)[..., None]                                # (lighter toward the tip)
+        col = np.where(sel[..., None], c, col)
+    return col[::-1]
+
+
+INST = {}                  # (type -> [[x, y, z, yaw, scale]]: the game's InstancedMesh)
+VINES = {2.0: 'vine2', 4.0: 'vine4', 7.0: 'vine7'}
+
+
+def inst(kind, x, y, z, d, s=1.0):
+    a = math.atan2(-d[1], d[0])
+    INST.setdefault(kind, []).append([round(x, 3), round(y, 3), round(z, 3), round(a, 4), round(s, 3)])
+
+
 def card(p, d, y0, y1, w, region):
-    """a foliage card at p (x, z), its plane along d (x, z) unit, both sides seen"""
-    ur = {'vine': (0.01, 0.0, 0.49, 1.0), 'bush': (0.51, 0.5, 0.99, 1.0), 'leaf': (0.51, 0.0, 0.99, 0.5)}[region]
-    a = sub(p, mul(d, w / 2)); b = add(p, mul(d, w / 2))
-    if region == 'vine':      # (the strand tops are at the image's top row: v 1 at y1)
-        uvs = [(ur[0], ur[1] + 0.02), (ur[2], ur[1] + 0.02), (ur[2], ur[3]), (ur[0], ur[3])]
+    """foliage (opaque 3D prototypes, instanced): a creeper hanging from y1, a planter's bush or a pot plant at y0"""
+    if region == 'vine':
+        L = y1 - y0
+        k = min(VINES, key=lambda v: abs(math.log(L / v)))
+        sc = min(1.3, max(0.75, L / k))
+        n = 1 if w < 1.8 else 2
+        for i in range(n):
+            q = add(p, mul(d, (i - (n - 1) / 2) * 0.9))
+            inst(VINES[k], q[0], y1, q[1], d, sc)
+    elif region == 'bush':
+        n = max(1, int(round(w / 1.4)))
+        sc = min(1.1, max(0.75, (y1 - y0) / 0.8))
+        for i in range(n):
+            q = add(p, mul(d, (i - (n - 1) / 2) * 1.4))
+            inst('bush', q[0], y0, q[1], d, sc)
     else:
-        uvs = [(ur[0], ur[1]), (ur[2], ur[1]), (ur[2], ur[3] - 0.01), (ur[0], ur[3] - 0.01)]
-    M.add('plant', [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])], uvs)
+        inst('leafy', p[0], y0, p[1], d, max(0.6, (y1 - y0) / 1.2))
+
+
+def build_inst_protos():
+    """the plant prototypes at the origin: creepers of three lengths (hanging down from y 0), a planter's bush
+    (1.4 m long, 0.8 high) and a pot plant with broad leaves; opaque leaves (two triangles each), one material"""
+    r = np.random.default_rng(1234)
+    def leafq(B, c, u, w, l, wd, q):
+        x0, y0 = (q % 2) * 0.5, (q // 2) * 0.5
+        P = [tuple(c[i] - u[i] * l / 2 for i in range(3)), tuple(c[i] + w[i] * wd / 2 for i in range(3)),
+             tuple(c[i] + u[i] * l / 2 for i in range(3)), tuple(c[i] - w[i] * wd / 2 for i in range(3))]
+        U = [(x0 + 0.02, y0 + 0.25), (x0 + 0.25, y0 + 0.48), (x0 + 0.48, y0 + 0.25), (x0 + 0.25, y0 + 0.02)]
+        B.add('plantb', P, U)
+    def unit(v):
+        n = math.sqrt(sum(a * a for a in v)) or 1.0; return tuple(a / n for a in v)
+    def cross(a, b):
+        return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
+    obs = []
+    for Lv, name in ((2.0, 'vine2'), (4.0, 'vine4'), (7.0, 'vine7')):
+        B = MB()
+        for sidx in range(5):
+            x0 = -0.6 + 1.2 * sidx / 4 + r.uniform(-0.1, 0.1); L = Lv * r.uniform(0.55, 1.0)
+            ph = r.uniform(0, 6.28); amp = r.uniform(0.03, 0.12); zo = r.uniform(-0.05, 0.08)
+            y = -0.05; k = 0
+            while y > -L:
+                x = x0 + amp * math.sin(-y / 0.6 + ph); z = zo + 0.04 * math.sin(-y / 0.9 + ph * 2)
+                side = 1 if k % 2 else -1
+                a = r.uniform(-0.6, 0.6)
+                u = unit((side * math.cos(a) * 0.8, -0.55, math.sin(a) * 0.8 + 0.25))
+                w = unit(cross(u, (0.0, 0.0, 1.0)) if abs(u[2]) < 0.9 else cross(u, (1.0, 0.0, 0.0)))
+                sz = r.uniform(0.8, 1.2) * (1.0 if -y < L - 0.6 else 0.7)
+                leafq(B, (x + side * 0.03, y, z), u, w, 0.1 * sz, 0.07 * sz, int(r.integers(0, 3)))
+                y -= 0.075; k += 1
+        obs += B.build('INSTB_'); obs[-1].name = 'INST_' + name; obs[-1].data.name = 'INST_' + name
+    # the planter's bush: leaves in a half ellipsoid
+    B = MB()
+    for k in range(320):
+        th = r.uniform(0, 2 * math.pi); ph = r.uniform(0, math.pi / 2)
+        c = (0.7 * math.cos(th) * math.cos(ph), 0.05 + 0.75 * math.sin(ph) * r.uniform(0.6, 1.0), 0.3 * math.sin(th) * math.cos(ph))
+        u = unit((r.uniform(-1, 1), r.uniform(0.1, 1.0), r.uniform(-1, 1))); w = unit(cross(u, (0.0, 1.0, 0.0)) if abs(u[1]) < 0.95 else cross(u, (1.0, 0.0, 0.0)))
+        leafq(B, c, u, w, r.uniform(0.09, 0.14), r.uniform(0.055, 0.085), int(r.integers(0, 3)))
+    obs += B.build('INSTB_'); obs[-1].name = 'INST_bush'; obs[-1].data.name = 'INST_bush'
+    # the pot plant: an off-white pot, broad leaves arching out
+    B = MB()
+    n = 10
+    for i in range(n):
+        a0, a1 = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n
+        for (ra, ya), (rb, yb) in (((0.3, 0.0), (0.34, 0.5)),):
+            P = [(ra * math.cos(a0), ya, ra * math.sin(a0)), (ra * math.cos(a1), ya, ra * math.sin(a1)),
+                 (rb * math.cos(a1), yb, rb * math.sin(a1)), (rb * math.cos(a0), yb, rb * math.sin(a0))]
+            B.add('plantb', P, [(0.52, 0.52), (0.98, 0.52), (0.98, 0.98), (0.52, 0.98)], None)
+    for k in range(14):
+        a = 2 * math.pi * k / 14 + r.uniform(-0.2, 0.2); tilt = r.uniform(0.25, 0.9); L = r.uniform(0.55, 0.85)
+        base = (0.05 * math.cos(a), 0.45, 0.05 * math.sin(a))
+        dirv = unit((math.cos(a) * math.cos(tilt), math.sin(tilt), math.sin(a) * math.cos(tilt)))
+        c = tuple(base[i] + dirv[i] * L * 0.55 for i in range(3))
+        w = unit(cross(dirv, (0.0, 1.0, 0.0)))
+        leafq(B, c, dirv, w, L, L * 0.42, int(r.integers(0, 3)))
+    obs += B.build('INSTB_'); obs[-1].name = 'INST_leafy'; obs[-1].data.name = 'INST_leafy'
+    return obs
 
 
 # ---------------------------------------------------------------- the props (propkit, baked into one atlas)
@@ -1086,12 +1248,12 @@ def yaw(d):
 
 
 class Props:
-    def __init__(self):
-        self.B = {}
+    def __init__(self, prefix='DZ_props_'):
+        self.B = {}; self.prefix = prefix
 
     def get(self, k):
         if k not in self.B:
-            self.B[k] = Build('DZ_props_' + k)
+            self.B[k] = Build(self.prefix + k)
         return self.B[k]
 
     def box(self, k, c, d, size, key, bevel=0.0, pitch=0.0):
@@ -1123,7 +1285,15 @@ class Props:
         return [b.done() for b in self.B.values()]
 
 
-PR = Props()
+PRX = Props()     # (the outside's props: one PBR atlas)
+PRI = Props('DZI_props_')     # (the inside's props: baked with the interior)
+PR = PRX
+
+
+def mode(inside):
+    """build into the interior (baked) or the exterior (sun-lit) sets"""
+    global M, PR
+    M, PR = (MI, PRI) if inside else (MX, PRX)
 
 
 # ---------------------------------------------------------------- buildings
@@ -1430,8 +1600,12 @@ def make_frame(A):
 FOOT_X = []           # (extra footprints in the atrium: the core, stairs, kiosks, columns: (poly, h))
 
 
-def frect(F, s0, s1, t0, t1, h):
-    FOOT_X.append(([F.p(s0, t0), F.p(s1, t0), F.p(s1, t1), F.p(s0, t1)], h))
+def frect(F, s0, s1, t0, t1, h, y0=0.0):
+    FOOT_X.append(([F.p(s0, t0), F.p(s1, t0), F.p(s1, t1), F.p(s0, t1)], h, y0))
+
+
+LEVELS = []           # ((y, ring): the walkable slabs above the ground floor)
+RAMPS = []            # (the stairs' and escalators' flights)
 
 
 def obox(c, d, a, b):
@@ -1440,53 +1614,505 @@ def obox(c, d, a, b):
     return [add(add(c, mul(d, sa * a / 2)), mul(n, sb * b / 2)) for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
 
 
+# ---------------------------------------------------------------- the shops inside (part B)
+SHOPLIST = []           # (every enterable shop: its level, side, place, depth, type)
+SPOTS = []              # ({x, y, z, yaw, kind}: where people stand, sit, serve)
+SHOPIN_OBJS = []        # (the shops' fit-outs: SHOPIN_<n>)
+SHOP_DEPTH = {}         # ((side, j) -> depth)
+
+
+def yaw_to(f):
+    """the game's yaw for a person facing f (x, z): a model's front is +z, rotation.y = yaw"""
+    return round(math.atan2(f[0], f[1]), 4)
+
+
+def plan_shops(A, F):
+    """the depth each shop can have (to the building's outside or the tower, 1.2 m short of it), up to 11 m; the
+    types along each row a permutation of the 18 (never two alike side by side)"""
+    tc = centroid(TW_RAW); tr = max(ln(sub(q, tc)) for q in TW_RAW)
+    S0, S1 = F.S0, F.S1; n = int(round((S1 - S0) / 6))
+    for sg in (-1, 1):
+        for j in range(n):
+            sm = S0 + 6 * j + 3; d = 0.0
+            while d < 14 and all(pip(F.p(sm + ds, sg * (HW + d)), A.G) and ring_dist(F.p(sm + ds, sg * (HW + d)), A.G) > 1.2
+                                 and ln(sub(F.p(sm + ds, sg * (HW + d)), tc)) > tr + 1.0 for ds in (-2.9, 0, 2.9)):
+                d += 0.25
+            SHOP_DEPTH[(sg, j)] = max(4.0, min(11.0, round(d - 0.6, 1)))
+    log('shop depths', {k: v for k, v in SHOP_DEPTH.items()})
+    for k, L_ in enumerate(LEV):
+        for sg in (-1, 1):
+            if k == 3 and sg > 0:
+                continue
+            order = list(np.random.default_rng(100 + k * 2 + (sg > 0)).permutation(18))
+            for j in range(n):
+                ti = int(order[j % 18])
+                SHOPLIST.append(dict(n=len(SHOPLIST), k=k, L=L_, sg=sg, j=j, sa=S0 + 6 * j, sb=S0 + 6 * j + 6,
+                                     D=SHOP_DEPTH[(sg, j)], ti=ti, type=SHOPS[ti][0]))
+
+
+# --- the fit-outs' shared painted atlas: swatches (top, side with a height gradient, underside) and goods
+SW = {}; GD = {}
+SWATCH = [('white', '#eeebe5'), ('offwhite', '#e2dbcd'), ('oak', '#b98b5b'), ('darkwood', '#5b3f2b'), ('black', '#1d1d1f'),
+          ('chrome', '#c4c8cb'), ('marble', '#e8e5df'), ('glasscase', '#b4ccd3'), ('red', '#b0302a'), ('yellow', '#e2b21e'),
+          ('blue', '#2a5ca6'), ('green', '#3f7a4a'), ('pink', '#e7a9bc'), ('fabric', '#7a7470'), ('leather', '#6b4630'),
+          ('mannequin', '#ece5d8'), ('screen', '#14181c'), ('lampshade', '#ffe2a8'), ('copper', '#b87333'), ('concrete', '#9a958c'),
+          ('teal', '#1d8a93'), ('orange', '#e8631a'), ('beige', '#cdb79a'), ('purple', '#7a4a9a'), ('navy', '#24324a'),
+          ('cream', '#f2e6cc'), ('steel', '#9ca2a8'), ('olive', '#6a7040')]
+GOODS = ['books', 'shoes', 'boxes', 'cosmetics', 'jars', 'phones', 'hang', 'folded', 'glasses', 'watches', 'toys', 'menu',
+         'jewel', 'tvs', 'bags', 'poster0', 'poster1', 'poster2', 'pastry', 'kitchen', 'homeware', 'gifts', 'sport', 'laptops',
+         'mirror', 'bookstop', 'jewelwall', 'lamps']
+
+
+def tex_shopin(N=2048):
+    """the shops' fit-out atlas, lighting painted in (drawn unlit): 128 px swatches in the top quarter (a lighter top,
+    a side darkening toward the floor, a dark underside); 256 x 384 px goods tiles (1.5 x 2.25 m) below"""
+    img = np.zeros((N, N, 3), np.float32); r = np.random.default_rng(4321)
+    def uvr(x0, y0, w, h):
+        return ((x0 + 2) / N, 1 - (y0 + h - 2) / N, (x0 + w - 2) / N, 1 - (y0 + 2) / N)
+    for i, (k, h) in enumerate(SWATCH):
+        x0, y0 = (i % 16) * 128, (i // 16) * 128
+        base = C(h); t = np.zeros((128, 128, 3), np.float32)
+        yy = np.arange(128)[:, None] / 127.0
+        t[:, :43] = base * 1.08
+        t[:, 43:116] = base * (1.0 - 0.36 * yy)[..., None] * np.ones((1, 73, 1))
+        t[:, 116:] = base * 0.5
+        if k in ('oak', 'darkwood'):
+            t *= (1 + 0.1 * (vnoise(128, 128, 4, 40, 3000 + i) - 0.5))[..., None]
+        if k == 'marble':
+            t *= (1 - 0.1 * (np.abs(vnoise(128, 128, 6, 6, 3100) - 0.5) < 0.03))[..., None]
+        if k == 'screen':
+            t[:, :43] = C('#4f86c6')[None, None] * (0.7 + 0.5 * yy)[..., None]
+        if k == 'lampshade':
+            t = np.ones_like(t) * C('#ffe9bf')
+        img[y0:y0 + 128, x0:x0 + 128] = np.clip(t, 0, 1)
+        SW[k] = dict(top=uvr(x0 + 4, y0, 34, 128), side=uvr(x0 + 47, y0, 66, 128), bot=uvr(x0 + 117, y0, 10, 128))
+    pal = [C(h) for h in ('#d94f3d', '#e8b83a', '#3a7dc4', '#47a06a', '#f2f2f2', '#8a5ab0', '#e07f2f', '#2b2b2b', '#c97b9a', '#6d6d72')]
+    for gi, g in enumerate(GOODS):
+        x0, y0 = (gi % 8) * 256, 512 + (gi // 8) * 384
+        H, Wd = 384, 256; pxm = Wd / 1.5
+        Yp, Xp = np.mgrid[0:H, 0:Wd]; Ym = (H - Yp) / pxm; Xm = Xp / pxm         # (metres: y up from the bottom)
+        t = np.ones((H, Wd, 3), np.float32) * C('#e9e3d8')
+        def R_(x0_, x1_, y0_, y1_, col):
+            nonlocal t
+            t = np.where(((Xm >= x0_) & (Xm < x1_) & (Ym >= y0_) & (Ym < y1_))[..., None], col, t)
+        def E_(cx, cy, rx, ry, col):
+            nonlocal t
+            t = np.where((((Xm - cx) / rx) ** 2 + ((Ym - cy) / ry) ** 2 < 1)[..., None], col, t)
+        def shelves(ys, board='#cdb894', back='#e8e2d6'):
+            nonlocal t
+            t = np.ones_like(t) * C(back)
+            t *= (0.78 + 0.22 * np.clip((Ym % 0.45) / 0.45, 0, 1))[..., None]          # (shadow under each shelf)
+            for y in ys:
+                R_(0, 1.5, y - 0.03, y, C(board))
+        if g in ('books', 'bookstop'):
+            shelves([0.1 + 0.42 * q for q in range(6)], '#9a6b42', '#5a4230')
+            for q in range(5):
+                xb = 0.02
+                while xb < 1.48:
+                    w = r.uniform(0.025, 0.05); hb = r.uniform(0.22, 0.34); col = pal[r.integers(0, 10)] * r.uniform(0.6, 0.95)
+                    R_(xb, xb + w, 0.1 + 0.42 * q, 0.1 + 0.42 * q + hb, col); xb += w + 0.004
+            if g == 'bookstop':
+                t = np.ones_like(t) * C('#7a5236')
+                for q in range(12):
+                    cx, cy = r.uniform(0.15, 1.35), r.uniform(0.2, 2.05)
+                    R_(cx - 0.12, cx + 0.12, cy - 0.16, cy + 0.16, pal[r.integers(0, 10)] * 0.85)
+        elif g in ('shoes', 'sport'):
+            shelves([0.15 + 0.36 * q for q in range(6)], '#e8e4dc', '#f2efe9' if g == 'shoes' else '#2c2e33')
+            for q in range(6):
+                for c_ in range(4):
+                    cx = 0.2 + 0.37 * c_; cy = 0.15 + 0.36 * q + 0.06
+                    col = [C('#2a2a2a'), C('#e8e4dc'), C('#7a5236'), C('#c23b3b'), C('#3a6ea5')][r.integers(0, 5)]
+                    if g == 'sport' and q < 2:
+                        E_(cx, cy + 0.06, 0.1, 0.1, pal[r.integers(0, 10)])
+                    else:
+                        E_(cx - 0.05, cy, 0.09, 0.045, col); E_(cx + 0.06, cy, 0.09, 0.045, col * 0.9)
+        elif g in ('boxes', 'gifts', 'toys'):
+            shelves([0.1 + 0.5 * q for q in range(5)], '#e8e4dc', '#f4f1ea' if g != 'toys' else '#f3d36a')
+            for q in range(4):
+                xb = 0.03
+                while xb < 1.45:
+                    w = r.uniform(0.15, 0.3); hb = r.uniform(0.2, 0.42); col = pal[r.integers(0, 10)]
+                    R_(xb, xb + w, 0.1 + 0.5 * q, 0.1 + 0.5 * q + hb, col)
+                    if g == 'gifts':
+                        R_(xb + w / 2 - 0.015, xb + w / 2 + 0.015, 0.1 + 0.5 * q, 0.1 + 0.5 * q + hb, C('#f4e2a0'))
+                    if g == 'toys' and r.random() < 0.3:
+                        E_(xb + w / 2, 0.1 + 0.5 * q + hb + 0.06, 0.07, 0.07, C('#c98a5a'))
+                    xb += w + 0.03
+        elif g in ('cosmetics', 'jars', 'homeware'):
+            shelves([0.15 + 0.4 * q for q in range(6)], '#f2f2f0', '#faf7f2' if g != 'homeware' else '#e9dfd0')
+            for q in range(5):
+                for c_ in range(9 if g == 'cosmetics' else 6):
+                    cx = 0.1 + c_ * (1.3 / (8 if g == 'cosmetics' else 5)); cy = 0.15 + 0.4 * q
+                    col = [C('#f3d9e0'), C('#e9e1c8'), C('#d4e6ea'), C('#e8c9a8'), C('#c9b3d9'), C('#e2b55a')][r.integers(0, 6)]
+                    if g == 'cosmetics':
+                        R_(cx - 0.04, cx + 0.04, cy, cy + r.uniform(0.12, 0.22), col); R_(cx - 0.015, cx + 0.015, cy, cy + 0.27, C('#d0b070'))
+                    elif g == 'jars':
+                        E_(cx, cy + 0.14, 0.1, 0.13, pal[r.integers(0, 10)] * 0.8 + 0.18); R_(cx - 0.07, cx + 0.07, cy + 0.26, cy + 0.3, C('#e8e8e8'))
+                    else:
+                        E_(cx, cy + 0.12, 0.08, 0.12, [C('#e8e4dc'), C('#7a9a8a'), C('#c8a070'), C('#2b2b2b')][r.integers(0, 4)])
+        elif g == 'phones':
+            t = np.ones_like(t) * C('#f4f4f2')
+            for q in range(6):
+                for c_ in range(5):
+                    cx = 0.15 + 0.3 * c_; cy = 0.3 + 0.32 * q
+                    R_(cx - 0.06, cx + 0.06, cy, cy + 0.2, C('#141414')); R_(cx - 0.05, cx + 0.05, cy + 0.01, cy + 0.19, pal[r.integers(0, 10)] * 0.6 + 0.2)
+        elif g == 'hang':
+            t = np.ones_like(t) * C('#e8e2d6')
+            R_(0, 1.5, 2.12, 2.16, C('#9b9b9b'))
+            xb = 0.02
+            while xb < 1.4:                  # (garments face out: shoulders, a body, a hanger's hook)
+                w = r.uniform(0.17, 0.26); hb = r.uniform(0.7, 1.1); col = pal[r.integers(0, 10)] * r.uniform(0.55, 0.9)
+                R_(xb + w * 0.5 - 0.004, xb + w * 0.5 + 0.004, 2.0, 2.12, C('#777777'))
+                sh_ = np.clip((2.0 - Ym) / 0.08, 0, 1) * 0.5 + 0.5           # (the shoulders slope in)
+                t = np.where(((np.abs(Xm - (xb + w / 2)) < w / 2 * sh_) & (Ym < 2.0) & (Ym > 2.0 - hb))[..., None], col, t)
+                R_(xb + w * 0.5 - 0.002, xb + w * 0.5 + 0.002, 2.0 - hb, 1.95, col * 0.8)
+                xb += w + 0.03
+        elif g == 'folded':
+            t = np.ones_like(t) * C('#d9cfc0')
+            for q in range(4):
+                for c_ in range(3):
+                    col = pal[r.integers(0, 10)] * 0.85
+                    R_(0.08 + 0.48 * c_, 0.44 + 0.48 * c_, 0.1 + 0.55 * q, 0.55 + 0.55 * q, col)
+                    for z in range(5):
+                        R_(0.08 + 0.48 * c_, 0.44 + 0.48 * c_, 0.1 + 0.55 * q + 0.09 * z, 0.11 + 0.55 * q + 0.09 * z, col * 0.75)
+        elif g == 'glasses':
+            t = np.ones_like(t) * C('#f4f2ee')
+            for q in range(8):
+                R_(0, 1.5, 0.2 + 0.26 * q - 0.01, 0.2 + 0.26 * q, C('#cfcfcf'))
+                for c_ in range(5):
+                    cx = 0.15 + 0.3 * c_; cy = 0.2 + 0.26 * q + 0.07
+                    for dx in (-0.05, 0.05):
+                        E_(cx + dx, cy, 0.04, 0.03, C('#222222')); E_(cx + dx, cy, 0.028, 0.019, C('#e9eef0'))
+        elif g in ('watches', 'jewelwall'):
+            t = np.ones_like(t) * C('#2a2522')
+            for q in range(5):
+                R_(0.05, 1.45, 0.25 + 0.4 * q, 0.55 + 0.4 * q, C('#1a1715'))
+                for c_ in range(6):
+                    cx = 0.15 + 0.24 * c_; cy = 0.4 + 0.4 * q
+                    if g == 'watches':
+                        E_(cx, cy, 0.05, 0.05, C('#e6dfcc')); E_(cx, cy, 0.04, 0.04, C('#f4f0e6'))
+                    else:
+                        E_(cx, cy, 0.03, 0.03, C('#f4e2a0')); E_(cx + 0.06, cy - 0.05, 0.015, 0.015, C('#ffffff'))
+        elif g == 'jewel':
+            t = np.ones_like(t) * C('#2b2b33')
+            for q in range(70):
+                E_(r.uniform(0.05, 1.45), r.uniform(0.05, 2.2), 0.025, 0.025, [C('#f4e2a0'), C('#ffffff'), C('#e0e0e8')][r.integers(0, 3)])
+        elif g == 'menu':
+            t = np.ones_like(t) * C('#1d1b19')
+            for q in range(3):
+                R_(0.1, 1.4, 0.3 + 0.65 * q, 0.75 + 0.65 * q, [C('#d98b4a'), C('#c84a2a'), C('#e8c46a')][q])
+                for z in range(3):
+                    R_(0.15, 1.35, 0.33 + 0.65 * q + 0.12 * z, 0.35 + 0.65 * q + 0.12 * z, C('#f4efe6'))
+        elif g == 'tvs':
+            t = np.ones_like(t) * C('#24272b')
+            for q in range(3):
+                for c_ in range(2):
+                    x_ = 0.08 + 0.72 * c_; y_ = 0.4 + 0.6 * q
+                    R_(x_, x_ + 0.66, y_, y_ + 0.42, C('#0c0d0e'))
+                    R_(x_ + 0.03, x_ + 0.63, y_ + 0.03, y_ + 0.39, pal[r.integers(0, 10)] * 0.7 + 0.15)
+                    E_(x_ + 0.33, y_ + 0.21, 0.1, 0.1, C('#f2f2f2') * 0.9)
+        elif g == 'bags':
+            shelves([0.15 + 0.55 * q for q in range(4)], '#d8cfc2', '#efe9df')
+            for q in range(3):
+                for c_ in range(3):
+                    cx = 0.25 + 0.5 * c_; cy = 0.15 + 0.55 * q
+                    col = [C('#6b4630'), C('#1d1d1f'), C('#b0302a'), C('#cdb79a'), C('#24324a')][r.integers(0, 5)]
+                    R_(cx - 0.16, cx + 0.16, cy, cy + 0.26, col); E_(cx, cy + 0.3, 0.09, 0.07, col * 0.8); E_(cx, cy + 0.3, 0.06, 0.045, C('#efe9df'))
+        elif g.startswith('poster'):
+            q = int(g[-1])
+            bg = [C('#c9a27a'), C('#2a5ca6'), C('#c4231e')][q]
+            t = np.ones_like(t) * bg * (0.8 + 0.3 * (Ym / 2.25))[..., None]
+            if q == 0:                       # (a landscape: a sun over hills)
+                E_(0.95, 1.55, 0.22, 0.22, C('#f6e7c4'))
+                t = np.where((Ym < 0.75 + 0.25 * np.sin(Xm * 3.1 + 0.4))[..., None], C('#7d8f5a'), t)
+                t = np.where((Ym < 0.45 + 0.15 * np.sin(Xm * 5.0 + 2.0))[..., None], C('#55693f'), t)
+            elif q == 1:                     # (shapes: a ring and bands)
+                E_(0.75, 1.4, 0.45, 0.45, C('#f2f2f2')); E_(0.75, 1.4, 0.3, 0.3, bg)
+                for z in range(3):
+                    R_(0.2, 1.3, 0.3 + 0.18 * z, 0.38 + 0.18 * z, [C('#e8b83a'), C('#f2f2f2'), C('#d94f3d')][z])
+            else:
+                t2 = text_mask('מבצע', 200, 80); t[150:230, 28:228] = t[150:230, 28:228] * (1 - t2[..., None]) + t2[..., None]
+        elif g == 'pastry':
+            t = np.ones_like(t) * C('#d6e2e6')
+            for q in range(3):
+                R_(0.05, 1.45, 0.3 + 0.5 * q, 0.32 + 0.5 * q, C('#f2f2f2'))
+                for c_ in range(5):
+                    E_(0.18 + 0.28 * c_, 0.42 + 0.5 * q, 0.1, 0.08, [C('#c98a5a'), C('#f2e6cc'), C('#7a3e2a'), C('#e7a9bc')][r.integers(0, 4)])
+            R_(0, 1.5, 0, 0.25, C('#5b3f2b'))
+        elif g == 'kitchen':
+            t = np.ones_like(t) * C('#e9e5de')
+            t = np.where((((Xm % 0.15) < 0.006) | ((Ym % 0.15) < 0.006))[..., None], C('#c9c3b8'), t)
+            R_(0.1, 0.7, 1.0, 1.5, C('#b8bcc0')); R_(0.8, 1.4, 1.0, 1.7, C('#2b2b2b')); R_(0, 1.5, 0, 0.95, C('#9ca2a8'))
+        elif g == 'laptops':
+            t = np.ones_like(t) * C('#efece6')
+            for q in range(4):
+                for c_ in range(2):
+                    cx = 0.38 + 0.74 * c_; cy = 0.3 + 0.55 * q
+                    R_(cx - 0.18, cx + 0.18, cy - 0.12, cy + 0.12, C('#a9adb1')); R_(cx - 0.15, cx + 0.15, cy, cy + 0.1, C('#3a6ea5'))
+        elif g == 'mirror':
+            t = np.ones_like(t) * C('#cfd8dc') * (0.8 + 0.3 * (Ym / 2.25))[..., None]
+            R_(0, 1.5, 0, 0.04, C('#2b2b2b'))
+        elif g == 'lamps':
+            t = np.ones_like(t) * C('#2a2a2c')
+            for q in range(12):
+                cx, cy = r.uniform(0.15, 1.35), r.uniform(0.6, 2.0)
+                R_(cx - 0.004, cx + 0.004, cy, 2.25, C('#111111')); E_(cx, cy, 0.1, 0.08, C('#ffd58a'))
+        t *= (1 + 0.04 * (vnoise(H, Wd, 8, 6, 3200 + gi) - 0.5))[..., None]
+        img[y0:y0 + H, x0:x0 + Wd] = np.clip(t, 0, 1)
+        GD[g] = uvr(x0, y0, Wd, H)
+    return img
+
+
+class SB:
+    """a shop's fit-out, in the shop's frame: u across (the viewer's right looking in), v in from the glass, y up from
+    its floor; boxes with the atlas's swatches or goods; collision footprints for what stands on the floor"""
+    def __init__(self, shop, F):
+        self.s = shop; self.M = MB(); sg = shop['sg']
+        sm = (shop['sa'] + shop['sb']) / 2
+        C_, T_, N_ = F.at(sm)
+        self.f = (N_[0] * sg, N_[1] * sg)                       # (into the shop)
+        self.r = (-self.f[1], self.f[0])                        # (the viewer's right, looking in)
+        self.o = F.p(sm, sg * (HW + 0.3)); self.L = shop['L']
+
+    def W(self, u, y, v):
+        return (self.o[0] + self.r[0] * u + self.f[0] * v, self.L + y, self.o[1] + self.r[1] * u + self.f[1] * v)
+
+    def box(self, u0, u1, v0, v1, y0, y1, key, goods=None, gface=(), foot=True, topgoods=None):
+        P = lambda u, y, v: self.W(u, y, v)
+        faces = {'+u': ((u1, v0), (u1, v1), self.r), '-u': ((u0, v1), (u0, v0), (-self.r[0], -self.r[1])),
+                 '+v': ((u1, v1), (u0, v1), self.f), '-v': ((u0, v0), (u1, v0), (-self.f[0], -self.f[1]))}
+        sw = SW[key]
+        for nm, ((ua, va), (ub, vb), nw) in faces.items():
+            A_ = P(ua, 0, va); B_ = P(ub, 0, vb)
+            right = (nw[1], -nw[0])
+            if (B_[0] - A_[0]) * right[0] + (B_[2] - A_[2]) * right[1] < 0:
+                (ua, va), (ub, vb) = (ub, vb), (ua, va)
+            Lh = math.hypot(ub - ua, vb - va)
+            if Lh < 1e-4:
+                continue
+            want = (nw[0], 0, nw[1])
+            if nm in gface and goods:
+                g0, g1, g2, g3 = GD[goods]
+                nseg = max(1, int(math.ceil(Lh / 1.5 - 0.15)))
+                for q in range(nseg):
+                    fa, fb = q / nseg, (q + 1) / nseg
+                    pa = (ua + (ub - ua) * fa, va + (vb - va) * fa); pb = (ua + (ub - ua) * fb, va + (vb - va) * fb)
+                    du = (g2 - g0) * min(1.0, Lh / nseg / 1.5)
+                    self.M.add('shopin', [P(pa[0], y0, pa[1]), P(pb[0], y0, pb[1]), P(pb[0], y1, pb[1]), P(pa[0], y1, pa[1])],
+                               [(g0, g1), (g0 + du, g1), (g0 + du, g3), (g0, g3)], want)
+            else:
+                s0, s1_, s2, s3 = sw['side']
+                vy = lambda y: s1_ + (s3 - s1_) * min(1.0, max(0.0, y / 3.3))
+                self.M.add('shopin', [P(ua, y0, va), P(ub, y0, vb), P(ub, y1, vb), P(ua, y1, va)],
+                           [(s0, vy(y0)), (s2, vy(y0)), (s2, vy(y1)), (s0, vy(y1))], want)
+        t0, t1, t2, t3 = GD[topgoods] if topgoods else sw['top']
+        self.M.add('shopin', [P(u0, y1, v0), P(u1, y1, v0), P(u1, y1, v1), P(u0, y1, v1)], [(t0, t1), (t2, t1), (t2, t3), (t0, t3)], (0, 1, 0))
+        if y0 > 0.05:
+            b0, b1, b2, b3 = sw['bot']
+            self.M.add('shopin', [P(u0, y0, v0), P(u1, y0, v0), P(u1, y0, v1), P(u0, y0, v1)], [(b0, b1), (b2, b1), (b2, b3), (b0, b3)], (0, -1, 0))
+        if foot and y0 < 0.3 and (y1 - y0) > 0.3:
+            FOOT_X.append(([(q[0], q[2]) for q in (P(u0, 0, v0), P(u1, 0, v0), P(u1, 0, v1), P(u0, 0, v1))], self.L + y1, self.L))
+
+    def spot(self, u, y, v, face_u, face_v, kind):
+        x, yy, z = self.W(u, y, v)
+        f = (self.r[0] * face_u + self.f[0] * face_v, self.r[1] * face_u + self.f[1] * face_v)
+        SPOTS.append(dict(x=round(x, 2), y=round(yy, 2), z=round(z, 2), yaw=yaw_to(f), kind=kind))
+
+
+def fitout(sb, typ, D):
+    """the furniture and goods of a shop of this type, laid out for its depth (5.5 m wide inside; the first metre
+    by the glass and the door (u -1..1) kept clear)"""
+    Wh = 2.7; dp = 0.45
+    def wallL(v0, v1, goods, h=2.25, key='white'):
+        sb.box(-Wh, -Wh + dp, v0, v1, 0, h, key, goods, ('+u',))
+    def wallR(v0, v1, goods, h=2.25, key='white'):
+        sb.box(Wh - dp, Wh, v0, v1, 0, h, key, goods, ('-u',))
+    def wallB(u0, u1, goods, h=2.25, key='white'):
+        sb.box(u0, u1, D - dp, D, 0, h, key, goods, ('-v',))
+    def counter(u, v, w=1.8, key='white', top='marble'):
+        sb.box(u - w / 2, u + w / 2, v, v + 0.6, 0, 0.95, key)
+        sb.box(u - w / 2 - 0.03, u + w / 2 + 0.03, v - 0.03, v + 0.63, 0.95, 1.0, top, foot=False)
+        sb.box(u - 0.2, u + 0.1, v + 0.15, v + 0.35, 1.0, 1.32, 'screen', foot=False)
+        sb.spot(u, 0, v + 1.0, 0, -1, 'counter')
+    def table(u, v, w, d, h, key, top=None):
+        sb.box(u - w / 2, u + w / 2, v - d / 2, v + d / 2, 0, h, key, topgoods=top)
+    def rail(u, v0, v1):
+        sb.box(u - 0.03, u + 0.03, v0, v0 + 0.06, 0, 1.6, 'chrome', foot=False); sb.box(u - 0.03, u + 0.03, v1 - 0.06, v1, 0, 1.6, 'chrome', foot=False)
+        sb.box(u - 0.02, u + 0.02, v0, v1, 1.56, 1.6, 'chrome', foot=False)
+        sb.box(u - 0.25, u + 0.25, v0 + 0.08, v1 - 0.08, 0.45, 1.55, 'fabric', 'hang', ('+u', '-u'))
+    def mannequin(u, v, top='red', bot='navy'):
+        sb.box(u - 0.2, u + 0.2, v - 0.2, v + 0.2, 0, 0.03, 'chrome', foot=False)
+        sb.box(u - 0.14, u + 0.14, v - 0.09, v + 0.09, 0.03, 0.9, bot)
+        sb.box(u - 0.2, u + 0.2, v - 0.11, v + 0.11, 0.9, 1.5, top, foot=False)
+        sb.box(u - 0.09, u + 0.09, v - 0.09, v + 0.09, 1.52, 1.76, 'mannequin', foot=False)
+    def cafe_set(u, v, key='darkwood'):
+        sb.box(u - 0.35, u + 0.35, v - 0.35, v + 0.35, 0.72, 0.76, 'marble' if key == 'darkwood' else 'white', foot=False)
+        sb.box(u - 0.06, u + 0.06, v - 0.06, v + 0.06, 0, 0.72, 'black')
+        for du in (-0.65, 0.65):
+            sb.box(u + du - 0.21, u + du + 0.21, v - 0.21, v + 0.21, 0, 0.46, key)
+            bu = u + du + (0.19 if du > 0 else -0.21)
+            sb.box(bu, bu + 0.02 + 0.0, v - 0.21, v + 0.21, 0.46, 0.9, key, foot=False)
+            sb.spot(u + du, 0.46, v, -du, 0, 'seat')
+        FOOT_X.append(([(q[0], q[2]) for q in (sb.W(u - 0.9, 0, v - 0.4), sb.W(u + 0.9, 0, v - 0.4), sb.W(u + 0.9, 0, v + 0.4), sb.W(u - 0.9, 0, v + 0.4))], sb.L + 0.9, sb.L))
+    v1 = D - 0.1
+    if typ in ('clothes', 'sport'):
+        wallL(1.0, v1 - dp, 'hang' if typ == 'clothes' else 'sport', key='oak' if typ == 'clothes' else 'black')
+        wallR(1.0, v1 - 2.6, 'hang' if typ == 'clothes' else 'shoes', key='oak' if typ == 'clothes' else 'black')
+        wallB(-Wh + dp, Wh - dp, 'poster0' if typ == 'clothes' else 'poster1', h=2.6)
+        table(0, D * 0.45, 1.4, 0.9, 0.8, 'oak', 'folded')
+        if D > 6:
+            rail(-1.1, 2.0, min(D - 2.5, 4.5)); rail(1.3, 2.0, min(D - 2.8, 4.0))
+        mannequin(-1.6, 0.7, 'red' if typ == 'clothes' else 'black', 'navy'); mannequin(1.6, 0.7, 'cream', 'leather')
+        counter(1.6, D - 2.0)
+    elif typ in ('shoes',):
+        wallL(1.0, v1 - dp, 'shoes'); wallR(1.0, v1 - 2.6, 'shoes'); wallB(-Wh + dp, Wh - dp, 'shoes')
+        table(0, D * 0.4, 1.6, 0.5, 0.42, 'fabric'); table(0, D * 0.4 + 1.6, 1.6, 0.5, 0.42, 'fabric') if D > 6 else None
+        sb.box(-0.4, 0.4, D - dp - 0.05, D - dp, 0.2, 2.0, 'chrome', 'mirror', ('-v',), foot=False)
+        counter(1.6, D - 2.0, key='black')
+    elif typ in ('electronics', 'phones'):
+        wallL(1.0, v1 - dp, 'tvs' if typ == 'electronics' else 'phones', key='black' if typ == 'electronics' else 'white')
+        wallR(1.0, v1 - 2.6, 'boxes' if typ == 'electronics' else 'phones', key='black' if typ == 'electronics' else 'white')
+        wallB(-Wh + dp, Wh - dp, 'tvs' if typ == 'electronics' else 'poster1', h=2.4)
+        table(0, 2.2, 1.8, 0.9, 0.9, 'white', 'laptops')
+        if D > 6.5:
+            table(0, 4.2, 1.8, 0.9, 0.9, 'white', 'laptops')
+        counter(1.6, D - 2.0)
+    elif typ in ('cafe', 'food'):
+        sb.box(-Wh + 0.3, Wh - 0.3, D - 1.6, D - 1.0, 0, 1.05, 'darkwood' if typ == 'cafe' else 'steel', 'pastry' if typ == 'cafe' else 'kitchen', ('-v',))
+        sb.box(-Wh + 0.27, Wh - 0.27, D - 1.63, D - 0.97, 1.05, 1.1, 'marble', foot=False)
+        wallB(-Wh + 0.3, Wh - 0.3, 'kitchen', h=1.4, key='steel')
+        sb.box(-Wh + 0.4, Wh - 0.4, D - 0.08, D - 0.02, 1.7, 2.7, 'black', 'menu', ('-v',), foot=False)
+        sb.box(-1.0, -0.4, D - 0.5, D - 0.1, 1.4, 1.9, 'steel', foot=False)
+        sb.spot(0.8, 0, D - 0.6, 0, -1, 'counter')
+        rows = max(1, int((D - 2.8) / 1.7))
+        for q in range(rows):
+            cafe_set(-0.9, 1.4 + 1.7 * q); cafe_set(1.6, 1.4 + 1.7 * q)
+            sb.spot(-Wh + 0.35, 0.45, 1.4 + 1.7 * q, 1, 0, 'seat')
+        v_end = max(1.5, D - 2.0)
+        sb.box(-Wh, -Wh + 0.55, 0.6, v_end, 0, 0.45, 'fabric' if typ == 'cafe' else 'red')
+        sb.box(-Wh, -Wh + 0.15, 0.6, v_end, 0.45, 1.05, 'fabric' if typ == 'cafe' else 'red', foot=False)
+        for q in range(int((v_end - 0.6) / 1.6)):
+            v = 0.9 + 1.6 * q
+            sb.box(-Wh, -Wh + 0.04, v, v + 1.0, 1.45, 2.35, 'black', ['poster0', 'poster1', 'poster2'][q % 3], ('+u',), foot=False)
+    elif typ == 'jewel' or typ == 'watches':
+        wallL(1.0, v1 - dp, 'jewelwall' if typ == 'jewel' else 'watches', key='darkwood')
+        wallR(1.0, v1 - 2.6, 'jewelwall' if typ == 'jewel' else 'watches', key='darkwood')
+        for q, v in enumerate((2.0, 3.8)):
+            if v + 0.5 < D - 1.5:
+                table(0, v, 2.0, 0.7, 1.0, 'white', 'jewel')
+        wallB(-Wh + dp, Wh - dp, 'poster0', h=2.4, key='darkwood')
+        counter(1.6, D - 2.0, key='darkwood')
+    elif typ == 'books':
+        wallL(1.0, v1 - dp, 'books', h=2.4, key='oak'); wallR(1.0, v1 - 2.6, 'books', h=2.4, key='oak'); wallB(-Wh + dp, Wh - dp, 'books', h=2.4, key='oak')
+        table(0, 2.2, 1.6, 1.0, 0.8, 'oak', 'bookstop')
+        if D > 6.5:
+            table(0, 4.2, 1.6, 1.0, 0.8, 'oak', 'bookstop')
+        counter(1.6, D - 2.0, key='oak')
+    elif typ in ('cosmetics', 'optics'):
+        g = 'cosmetics' if typ == 'cosmetics' else 'glasses'
+        wallL(1.0, v1 - dp, g); wallR(1.0, v1 - 2.6, g); wallB(-Wh + dp, Wh - dp, 'poster0' if typ == 'cosmetics' else 'mirror', h=2.4)
+        sb.box(-0.9, 0.9, 2.0, 2.8, 0, 1.3, 'white', g, ('+u', '-u'))
+        if D > 6.5:
+            table(0, 4.4, 1.6, 0.8, 0.9, 'white', 'laptops' if typ == 'optics' else None)
+        counter(1.6, D - 2.0)
+    elif typ in ('toys', 'gifts', 'home', 'sweets', 'bags', 'lamps'):
+        g = {'toys': 'toys', 'gifts': 'gifts', 'home': 'homeware', 'sweets': 'jars', 'bags': 'bags', 'lamps': 'homeware'}[typ]
+        wallL(1.0, v1 - dp, g, key='oak' if typ in ('home', 'gifts') else 'white')
+        wallR(1.0, v1 - 2.6, g, key='oak' if typ in ('home', 'gifts') else 'white')
+        wallB(-Wh + dp, Wh - dp, g if typ != 'lamps' else 'lamps', h=2.4)
+        if typ == 'bags':
+            for q, (u, col) in enumerate(((-1.0, 'teal'), (-0.4, 'yellow'), (0.2, 'steel'), (0.8, 'pink'))):
+                sb.box(u - 0.22, u + 0.22, 2.4, 2.65, 0, 0.62 + 0.1 * (q % 2), col)
+        elif typ == 'sweets':
+            for q in range(3):
+                sb.box(-1.2 + 0.85 * q, -0.5 + 0.85 * q, 2.2, 2.9, 0, 0.8, 'white', topgoods='jewel' if False else None)
+                sb.box(-1.15 + 0.85 * q, -0.55 + 0.85 * q, 2.25, 2.85, 0.8, 0.86, ['pink', 'yellow', 'red'][q], foot=False)
+        else:
+            table(0, 2.4, 1.6, 0.9, 0.8, 'oak' if typ != 'toys' else 'white', 'folded' if typ == 'gifts' else None)
+        if typ == 'lamps':
+            for q in range(6):
+                u = -1.5 + 0.6 * q; v = 2.0 + (q % 3) * 1.2; yb = 2.1 + 0.3 * (q % 2)
+                sb.box(u - 0.005, u + 0.005, v - 0.005, v + 0.005, yb + 0.25, 3.3, 'black', foot=False)
+                sb.box(u - 0.18, u + 0.18, v - 0.18, v + 0.18, yb, yb + 0.25, 'lampshade', foot=False)
+        counter(1.6, D - 2.0, key='oak' if typ in ('home', 'gifts') else 'white')
+
+
 def shopfronts(F, t, L_, k, S0, S1):
-    """a row of 6 m shops on one side of one level: the sign band and the shutter box on the face (t), the lit
-    display set back 0.9 m behind a glass front with mullions, pilasters between the shops; each shop one of the
-    18 modules, neighbours never the same; the ground floor's openings with chamfered corners (photos)"""
+    """a row of enterable shops on one side of one level (photos): the sign band (Hebrew and English) and the
+    shutter box on the face; a glass vitrine 0.3 m in with a 2 m open door; the shop's own floor, walls and ceiling
+    by its type (baked with the rest); its fit-out (SHOPIN_n, the shared atlas); pilasters between the shops, the
+    ground floor's chamfered openings; collision for the walls and the furniture"""
     p = F.p; sg = 1 if t > 0 else -1
-    tr, tg = t + sg * 0.9, t + sg * 0.3
-    n = int(round((S1 - S0) / 6))
-    order = list(np.random.default_rng(100 + k * 2 + (t > 0)).permutation(18))
-    v0r = {}
-    for j in range(n):
-        mod = int(order[j % 18]); row, m = mod // 3, mod % 3
+    tg = t + sg * 0.3
+    for sh in [q for q in SHOPLIST if q['k'] == k and q['sg'] == sg]:
+        j, ti, D = sh['j'], sh['ti'], sh['D']; row, m = ti // 3, ti % 3
+        sa, sb_ = sh['sa'], sh['sb']; tb = sg * (HW + 0.3 + D)
+        fl, wl, ce = SHELL[sh['type']]
         v0, v1 = VR('shop', 'row%d' % row)
         V = lambda Y: v0 + (v1 - v0) * Y / SHOP_H
-        sa, sb = S0 + 6 * j, S0 + 6 * j + 6
         for q in range(4):
             a, b = sa + 1.5 * q, sa + 1.5 * (q + 1)
             C_, T_, N_ = F.at((a + b) / 2); want = (-N_[0] * sg, 0, -N_[1] * sg)
             ua, ub = (6 * m + 1.5 * q) / 18, (6 * m + 1.5 * (q + 1)) / 18
-            if dot(onorm(p(a, t), p(b, t)), (want[0], want[2])) < 0:      # (seen from the other side: read the module the other way)
+            if dot(onorm(p(a, t), p(b, t)), (want[0], want[2])) < 0:
                 ua, ub = (6 * m + 6 - 1.5 * q) / 18, (6 * m + 6 - 1.5 * (q + 1)) / 18
-            for tt, y0, y1, Y0, Y1 in ((t, L_ + DISP_H, L_ + SHOP_H, DISP_H, SHOP_H), (tr, L_, L_ + DISP_H, 0.0, DISP_H)):
-                pa, pb = p(a, tt), p(b, tt)
-                M.add('shop', [(pa[0], y0, pa[1]), (pb[0], y0, pb[1]), (pb[0], y1, pb[1]), (pa[0], y1, pa[1])],
-                      [(ua, V(Y0)), (ub, V(Y0)), (ub, V(Y1)), (ua, V(Y1))], want)
-            # the recess: floor and soffit
-            vt0, vt1 = VR('int', 'tiles'); vw0, vw1 = VR('int', 'white')
-            for y, mat_, up, vv in ((L_ + 0.005, 'int', True, (vt0, vt0 + 0.9 / 4.5 * (vt1 - vt0))), (L_ + DISP_H, 'int', False, (vw0, vw1))):
-                pts = [p(a, t), p(b, t), p(b, tr), p(a, tr)]
-                M.add(mat_, [(q_[0], y, q_[1]) for q_ in pts], [(a / 6, vv[0]), (b / 6, vv[0]), (b / 6, vv[1]), (a / 6, vv[1])], (0, 1 if up else -1, 0))
-        # the glass (the middle third left open on some shops: the entrance)
-        closed = (mod % 3) != 1
-        for g0, g1 in ((0.25, 2.0), (2.0, 4.0), (4.0, 5.75)):
-            if g0 == 2.0 and not closed:
-                continue
+            pa, pb = p(a, t), p(b, t)
+            M.add('shop', [(pa[0], L_ + DISP_H, pa[1]), (pb[0], L_ + DISP_H, pb[1]), (pb[0], L_ + SHOP_H, pb[1]), (pa[0], L_ + SHOP_H, pa[1])],
+                  [(ua, V(DISP_H)), (ub, V(DISP_H)), (ub, V(SHOP_H)), (ua, V(SHOP_H))], want)
+        # the shell: the floor (2 m strips), the ceiling (in its strip's depth), the side and back walls
+        a0, a1 = sa + 0.25, sb_ - 0.25
+        vf0, vf1 = VR('int', fl)
+        dd = abs(tb - t); nf = max(1, int(math.ceil(dd / 2.0)))
+        for q in range(nf):
+            ta, tb_ = t + (tb - t) * q / nf, t + (tb - t) * (q + 1) / nf
+            for qa in range(4):
+                sa_, sb2 = a0 + (a1 - a0) * qa / 4, a0 + (a1 - a0) * (qa + 1) / 4
+                pts = [p(sa_, ta), p(sb2, ta), p(sb2, tb_), p(sa_, tb_)]
+                vv = (vf0, vf0 + (vf1 - vf0) * min(1.0, abs(tb_ - ta) / 2.0))
+                M.add('int', [(q_[0], L_ + 0.004, q_[1]) for q_ in pts], [(sa_ / 6, vv[0]), (sb2 / 6, vv[0]), (sb2 / 6, vv[1]), (sa_ / 6, vv[1])], (0, 1, 0))
+        hc = 4.5 if ce == 'ceiling' else 4.0
+        vc0, vc1 = VR('int', ce)
+        nc = max(1, int(math.ceil(dd / hc)))
+        for q in range(nc):
+            ta, tb_ = t + (tb - t) * q / nc, t + (tb - t) * (q + 1) / nc
+            pts = [p(a0, ta), p(a1, ta), p(a1, tb_), p(a0, tb_)]
+            vv = (vc0, vc0 + (vc1 - vc0) * min(1.0, abs(tb_ - ta) / hc))
+            M.add('int', [(q_[0], L_ + DISP_H, q_[1]) for q_ in pts], [(a0 / 6, vv[0]), (a1 / 6, vv[0]), (a1 / 6, vv[1]), (a0 / 6, vv[1])], (0, -1, 0))
+        C_, T_, N_ = F.at((sa + sb_) / 2)
+        for a_, dd_ in ((a0, 1), (a1, -1)):
+            wall(p(a_, tg), p(a_, tb), L_, L_ + DISP_H, 'int', wl, 0, dd, want=(T_[0] * dd_, 0, T_[1] * dd_))
+        wall(p(a0, tb), p(a1, tb), L_, L_ + DISP_H, 'int', wl, 0, a1 - a0, want=(-N_[0] * sg, 0, -N_[1] * sg))
+        # the vitrine: glass either side of the door, a frame; the door's threshold
+        fk = 'paint_black' if ti % 2 else 'alu'
+        d_ = (T_[0], T_[1])
+        for g0, g1 in ((0.25, 2.0), (4.0, 5.75)):
             pa, pb = p(sa + g0, tg), p(sa + g1, tg)
-            M.add('sglass', [(pa[0], L_ + 0.02, pa[1]), (pb[0], L_ + 0.02, pb[1]), (pb[0], L_ + DISP_H - 0.02, pb[1]), (pa[0], L_ + DISP_H - 0.02, pa[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
-        fk = 'paint_black' if mod % 2 else 'alu'
-        C_, T_, N_ = F.at(sa + 3); d = (T_[0], T_[1])
-        for g in (2.0, 4.0):
-            c = p(sa + g, tg); PR.box('shopfr', (c[0], L_, c[1]), d, (0.07, 0.07, DISP_H), fk)
-        for g0, g1 in ((0.25, 2.0), (2.0, 4.0), (4.0, 5.75)):
+            M.add('glass', [(pa[0], L_ + 0.02, pa[1]), (pb[0], L_ + 0.02, pb[1]), (pb[0], L_ + DISP_H - 0.02, pb[1]), (pa[0], L_ + DISP_H - 0.02, pa[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
             c = p(sa + (g0 + g1) / 2, tg)
-            PR.box('shopfr', (c[0], L_ + DISP_H - 0.1, c[1]), d, (g1 - g0, 0.08, 0.1), fk)
-            if g0 != 2.0 or closed:
-                PR.box('shopfr', (c[0], L_, c[1]), d, (g1 - g0, 0.08, 0.12), fk)
-    # the pilasters between the shops; the ground floor's chamfered openings
+            PR.box('shopfr', (c[0], L_, c[1]), d_, (g1 - g0, 0.08, 0.1), fk)
+            FOOT_X.append(([pa, pb, p(sa + g1, tg + sg * 0.1), p(sa + g0, tg + sg * 0.1)], L_ + DISP_H, L_))
+        c = p(sa + 3, tg); PR.box('shopfr', (c[0], L_ + DISP_H - 0.12, c[1]), d_, (5.5, 0.08, 0.12), fk)
+        for g in (2.0, 4.0):
+            c = p(sa + g, tg); PR.box('shopfr', (c[0], L_, c[1]), d_, (0.07, 0.07, DISP_H), fk)
+        # collision: the side walls (the pilasters' width), the back wall
+        for a_ in (sa, sb_):
+            FOOT_X.append(([p(a_ - 0.25, t), p(a_ + 0.25, t), p(a_ + 0.25, tb + sg * 0.3), p(a_ - 0.25, tb + sg * 0.3)], L_ + DISP_H, L_))
+        FOOT_X.append(([p(sa, tb), p(sb_, tb), p(sb_, tb + sg * 0.4), p(sa, tb + sg * 0.4)], L_ + DISP_H, L_))
+        # the fit-out
+        sbx = SB(sh, F)
+        fitout(sbx, sh['type'], D)
+        o = sbx.M.build('SHOPB_')[0]; o.name = 'SHOPIN_%d' % sh['n']; o.data.name = o.name
+        SHOPIN_OBJS.append(o)
+        sh['door'] = [round(v, 2) for v in p((sa + sb_) / 2, tg)]
+        sh['c'] = [round(v, 2) for v in p((sa + sb_) / 2, sg * (HW + 0.3 + D / 2))]
+        sh['inside'] = [round(v, 2) for v in p((sa + sb_) / 2, sg * (HW + 1.3))]      # (just in past the door: clear)
+        # where people look into the window: in front of each pane, facing the shop
+        for g in (1.1, 4.9):
+            q = p(sa + g, sg * (HW - 0.7))
+            SPOTS.append(dict(x=round(q[0], 2), y=L_, z=round(q[1], 2), yaw=yaw_to((N_[0] * sg, N_[1] * sg)), kind='window'))
+    # the pilasters between the shops (0.3 m deep now); the ground floor's chamfered openings
     pm = 'grey' if k == 0 else 'white'
+    n = int(round((S1 - S0) / 6))
     for j in range(n + 1):
         s_ = S0 + 6 * j
         C_, T_, N_ = F.at(s_); want = (-N_[0] * sg, 0, -N_[1] * sg)
@@ -1494,7 +2120,7 @@ def shopfronts(F, t, L_, k, S0, S1):
         wall(p(a0, t), p(a1, t), L_, L_ + DISP_H, 'int', pm, 0, 0.5, want=want)
         for a_, dd in ((a0, -1), (a1, 1)):
             if S0 < a_ < S1:
-                wall(p(a_, t), p(a_, tr), L_, L_ + DISP_H, 'int', pm, 0, 0.9, want=(T_[0] * dd, 0, T_[1] * dd))
+                wall(p(a_, t), p(a_, tg), L_, L_ + DISP_H, 'int', pm, 0, 0.3, want=(T_[0] * dd, 0, T_[1] * dd))
         if k == 0:
             vg0, vg1 = VR('int', 'grey')
             for a_, dd in ((a1, 1), (a0, -1)):
@@ -1521,6 +2147,7 @@ def build_atrium(A, F):
     L = int((S1 - S0) / 6) * 6; S1 = S0 + L
     log('atrium from s %.0f to %.0f (%d m)' % (S0, S1, L))
     F.S0, F.S1 = S0, S1
+    plan_shops(A, F)
     ss = [S0 + 3 * k for k in range(L // 3 + 1)]
     p = F.p
     def ring_band(t0, t1, y, mat, up, uv):
@@ -1537,7 +2164,7 @@ def build_atrium(A, F):
             C_, T_, N_ = F.at((a + b) / 2)
             wall(p(a, t), p(b, t), y0, y1, mat, strip, a - S0, b - S0, want=(N_[0] * sgn, 0, N_[1] * sgn), stretch=st)
     # the ground floor: the banded stone floor
-    ring_band(-HW, HW, LEV[0], 'floor', True, lambda s, t: ((s - S0) / 10, t / 10))
+    ring_band(-HW, HW, LEV[0], 'floor', True, lambda s, t: ((s - S0) / 10, (t + HW) / (2 * HW)))
     # the shopfronts on every level, both sides; the + side's top level a white wall of octagon frames
     for k, L_ in enumerate(LEV):
         for t in (-HW, HW):
@@ -1596,6 +2223,8 @@ def build_atrium(A, F):
             for (sa, ya), (sb, yb) in zip(ys[:-1], ys[1:]):
                 pts = [(p(sa, -HW)[0], ya, p(sa, -HW)[1]), (p(sa, VW)[0], ya, p(sa, VW)[1]), (p(sb, VW)[0], yb, p(sb, VW)[1]), (p(sb, -HW)[0], yb, p(sb, -HW)[1])]
                 M.add('sky', pts, [(0, (sa - b0) / 3), (22 / 3, (sa - b0) / 3), (22 / 3, (sb - b0) / 3), (0, (sb - b0) / 3)], (0, -1, 0))
+                vw0, vw1 = VR('fac', 'towerwhite')
+                MX.add('fac', [(q[0], q[1] + 0.03, q[2]) for q in pts], [(0, vw0), (22 / 7, vw0), (22 / 7, vw1), (0, vw1)], (0, 1, 0))
     return ss
 
 
@@ -1621,6 +2250,7 @@ def atrium_fit_out(A, F, ss):
     skip = {(-1, k): [] for k in range(4)}; skip.update({(1, k): [] for k in range(4)})
     for k in range(4):
         skip[(1, k)].append((sc - 2.6, sc + 2.6))
+        skip[(1, k)].append((sc + 47.0 - 2.3, sc + 47.0 + 2.3))     # (the round balconies, atrium_details)
     # --- landings at L1..L3 from the - gallery to the core; flights from s sc+2.5+run (Lk) up to sc+2.5 (Lk+1)
     def slab(s0, s1, t0, t1, y, th=0.5, rails=()):
         q = [p(s0, t0), p(s1, t0), p(s1, t1), p(s0, t1)]
@@ -1629,7 +2259,10 @@ def atrium_fit_out(A, F, ss):
         M.add('int', [(v[0], y - th, v[1]) for v in q], [(0, vw0), (1, vw0), (1, vw1), (0, vw1)], (0, -1, 0))
         qo = outward_ring(q)
         wall_run(qo, True, [(y - th, y, 'int', 'white', True)])
+        LEVELS.append((y, q))
         for a, b in rails:
+            dd = nrm(sub(b, a)); nn_ = (-dd[1] * 0.07, dd[0] * 0.07)
+            FOOT_X.append(([add(a, nn_), add(b, nn_), sub(b, nn_), sub(a, nn_)], y + 1.1, y))
             M.add('glass', [(a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + 1.05, b[1]), (a[0], y + 1.05, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
             PR.tube('rails', [(a[0], y + 1.08, a[1]), (b[0], y + 1.08, b[1])], 0.025, 'steel', segs=6)
     for k in (1, 2, 3):
@@ -1655,6 +2288,11 @@ def atrium_fit_out(A, F, ss):
                 hr = [(c[0], y0 + 5.0 + 1.05, c[1]), (c[0] + d[0] * run, y0 + 1.05, c[1] + d[1] * run)]
                 PR.tube('stairs', hr, 0.03, 'steel', segs=6)
         PR.prism('stairs', [(0, 5.0 - 0.05), (0, 5.0 - 0.45), (run, -0.45), (run, -0.05)], 2.9, 'paint_white', (tl[0], y0, tl[1]), d)
+        bq = p(base, -3.0)
+        RAMPS.append(dict(a=[round(bq[0], 2), y0, round(bq[1], 2)], b=[round(tl[0], 2), y0 + 5.0, round(tl[1], 2)], w=2.9))
+        for lat in (-1.5, 1.5):
+            frect(F, top, base, -3.0 + lat - 0.09, -3.0 + lat + 0.09, y0 + 6.0, y0)
+        frect(F, top, top + 0.25, -4.5, -1.5, y0 + 4.0, y0)          # (under the flight's top: closed)
         if k >= 1:
             slab(base, base + 1.8, -VW, -1.4, y0, rails=[(p(base + 1.8, -VW), p(base + 1.8, -1.4)), (p(base, -1.4), p(base + 1.8, -1.4))])
             skip[(-1, k)].append((base - 0.1, base + 1.9))
@@ -1678,6 +2316,13 @@ def atrium_fit_out(A, F, ss):
                 g = [(c[0], y0 + 0.05, c[1]), (c[0] + d[0] * run, y0 + 5.05, c[1] + d[1] * run),
                      (c[0] + d[0] * run, y0 + 5.9, c[1] + d[1] * run), (c[0], y0 + 0.9, c[1])]
                 M.add('glass', g, [(0, 0), (1, 0), (1, 1), (0, 1)])
+        for lt in lanes:
+            a_, b_ = p(se, lt), p(se + run, lt)
+            RAMPS.append(dict(a=[round(a_[0], 2), y0, round(a_[1], 2)], b=[round(b_[0], 2), y0 + 5.0, round(b_[1], 2)], w=1.0))
+        for t0_, t1_ in ((1.5, 1.65), (2.85, 3.05), (4.25, 4.4)):
+            frect(F, se - 1.0, se + run + 0.25, t0_, t1_, y0 + 6.0, y0)
+        frect(F, se + run, se + run + 0.25, 1.5, 4.4, y0 + 4.0, y0)
+        LEVELS.append((LEV[k + 1], [p(se + run - 0.1, 1.5), p(se + run + 0.4, 1.5), p(se + run + 0.4, 4.4), p(se + run - 0.1, 4.4)]))
         slab(se + run + 0.3, se + run + 2.3, 1.2, VW, LEV[k + 1], rails=[(p(se + run + 0.3, 1.2), p(se + run + 2.3, 1.2)), (p(se + run + 2.3, 1.2), p(se + run + 2.3, VW))])
         skip[(1, k + 1)].append((se + run + 0.2, se + run + 2.4))
         se = se + run + 2.3
@@ -1693,6 +2338,7 @@ def atrium_fit_out(A, F, ss):
                 if any(a < s1_ and b > s0_ for s0_, s1_ in sk):
                     continue
                 pa, pb = p(a, sg * (VW + 0.65)), p(b, sg * (VW + 0.65))
+                frect(F, a, b, sg * (VW - 0.05), sg * (VW + 0.72), y + 1.1, y)
                 M.add('glass', [(pa[0], y, pa[1]), (pb[0], y, pb[1]), (pb[0], y + 1.05, pb[1]), (pa[0], y + 1.05, pa[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
                 PR.tube('rails', [(pa[0], y + 1.08, pa[1]), (pb[0], y + 1.08, pb[1])], 0.03, 'steel', segs=6)
                 PR.box('rails', (pa[0], y, pa[1]), sub(pb, pa), (0.06, 0.06, 1.08), 'steel')
@@ -1742,9 +2388,6 @@ def atrium_details(A, F, ss):
             FOOT_X.append((q, h_foot))
     # --- the core, the lowest flight, the first escalator: solid on the ground floor
     frect(F, sc - 2.5, sc + 2.5, 1.5, VW, 21.0)
-    frect(F, sc + 2.5, sc + 2.5 + run, -4.6, -1.4, 5.0)
-    se = sc + 2.5 + run + 6.0
-    frect(F, se - 1.2, se + run + 1.2, 1.5, 4.4, 5.0)
     # --- columns on the void's edge (photos: square, grey low down, white up the galleries), every 12 m
     for s_ in np.arange(S0 + 6, S1 - 3, 12.0):
         for sg in (-1, 1):
@@ -1792,6 +2435,7 @@ def atrium_details(A, F, ss):
             PR.cyl('truss', (q[0], ty0 - 0.35, q[1]), 0.012, 0.35, 'paint_black', segs=4)
             PR.cyl('truss', (q[0], ty0 - 0.55, q[1]), 0.08, 0.22, 'paint_white' if k % 4 == 1 else 'paint_black', segs=10)
             PR.cyl('truss', (q[0], ty0 - 0.56, q[1]), 0.06, 0.01, 'emit_warm', segs=10)
+            LIGHT_PTS.append((q[0], ty0 - 0.65, q[1], 40.0))
     # --- round balconies wrapped in LED screens on a white column (photo u04), on the + side between the core and the escalators
     bs, bt, R = sc + 47.0, VW - 1.3, 2.4
     for y0_, y1_ in ((Y0, 20.8),):
@@ -1820,6 +2464,8 @@ def atrium_details(A, F, ss):
             wall(a, b, L_ - 0.12, L_ + 0.01, 'int', 'white', 0, 0.3, want=want)
             wall(a, b, L_ - 1.0, L_ - 0.95, 'int', 'white', 0, 0.3, want=want)
             M.add('glass', [(a[0], L_, a[1]), (b[0], L_, b[1]), (b[0], L_ + 1.05, b[1]), (a[0], L_ + 1.05, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+            FOOT_X.append(([add(a, mul(o, -0.08)), add(b, mul(o, -0.08)), add(b, mul(o, 0.08)), add(a, mul(o, 0.08))], L_ + 1.1, L_))
+        LEVELS.append((L_, poly))
         PR.tube('rails', [(q[0], L_ + 1.08, q[1]) for q in arc], 0.03, 'steel', segs=6)
         # the level disc on the rail (photo: a maroon "A" disc)
         q = arc[len(arc) // 2]; o = nrm(sub(q, cen))
@@ -1885,6 +2531,10 @@ def atrium_details(A, F, ss):
         for sx in (-0.7, 0.7):
             q = add(c, mul(nn, sx)); PR.box('bench', (q[0], Y0, q[1]), nn, (0.06, 1.7, 0.72), 'iron')
         FOOT_X.append((obox(c, nn, 1.9, 1.9), 0.8))
+        for sy in (-0.75, 0.75):
+            for sx in (-0.45, 0.45):
+                q = add(add(c, mul(d, sy)), mul(nn, sx)); f_ = mul(d, -1 if sy > 0 else 1)
+                SPOTS.append(dict(x=round(q[0], 2), y=round(Y0 + 0.45, 2), z=round(q[1], 2), yaw=yaw_to(f_), kind='seat'))
     # --- benches by the shopfronts, bins, ATMs, the directory totems
     for s_, t_ in ((sc - 20.0, -HW + 1.2), (sc + 30.0, -HW + 1.2), (sc + 40.0, HW - 1.2), (sc - 14.0, HW - 1.2)):
         d, nn = fr(s_); c = p(s_, t_)
@@ -1892,11 +2542,14 @@ def atrium_details(A, F, ss):
         for sx in (-0.8, 0.8):
             q = add(c, mul(d, sx)); PR.box('bench', (q[0], Y0, q[1]), d, (0.08, 0.5, 0.4), 'steel')
         FOOT_X.append((obox(c, d, 2.1, 0.6), 0.5))
+        for sx in (-0.5, 0.5):
+            q = add(c, mul(d, sx)); f_ = mul(nn, 1 if t_ < 0 else -1)
+            SPOTS.append(dict(x=round(q[0], 2), y=round(Y0 + 0.45, 2), z=round(q[1], 2), yaw=yaw_to(f_), kind='seat'))
     for s_, t_ in ((sc + 18.5, -1.9), (sc - 12.5, -3.5), (sc + 35.0, 0.6), (sc + 50.0, -3.0)):
         c = p(s_, t_)
         PR.cyl('bench', (c[0], Y0, c[1]), 0.22, 0.85, 'plastic_black', segs=12)
         PR.cyl('bench', (c[0], Y0 + 0.85, c[1]), 0.24, 0.05, 'steel', segs=12)
-    for k, s_ in enumerate((sc - 20.0, sc - 19.0)):
+    for k, s_ in enumerate((sc - 16.6, sc - 15.6)):
         d, nn = fr(s_); t_ = HW - 0.45; c = p(s_ + 2.6, t_)
         PR.box('kiosk', (c[0], Y0, c[1]), d, (0.85, 0.7, 1.9), 'paint_grey', bevel=0.02)
         o = (-nn[0], -nn[1])
@@ -1940,6 +2593,7 @@ def atrium_details(A, F, ss):
             PR.cyl('lamps', (c[0], 17.6, c[1]), 0.008, 3.2, 'paint_black', segs=4)
             PR.cyl('lamps', (c[0], 17.3, c[1]), 0.28, 0.32, 'paint_grey', segs=12)
             PR.cyl('lamps', (c[0], 17.29, c[1]), 0.2, 0.02, 'emit_warm', segs=12)
+            LIGHT_PTS.append((c[0], 17.15, c[1], 120.0))
     for k in (1, 2):
         for s_ in np.arange(S0 + 9, S1 - 4, 18.0):
             if abs(s_ - sc) < 4:
@@ -1990,7 +2644,8 @@ def corridor_and_gate(A, F):
         return o(a, b, c) * o(a, b, d) < 0 and o(c, d, a) * o(c, d, b) < 0
     if cross(PL, QL, PR_, QR):
         QL, QR = QR, QL
-    # the corridor's walls (shopfronts), floor and ceiling
+    # the corridor's walls (shopfronts), floor and ceiling (inside: baked)
+    mode(True)
     for a, b, other in ((PL, QL, PR_), (PR_, QR, PL)):
         n_ = onorm(a, b); m = lerp(a, b, 0.5)
         if dot(n_, sub(other, m)) < 0:
@@ -2002,7 +2657,8 @@ def corridor_and_gate(A, F):
     cap(q, [], LEV[0], 'floor', True, lambda v: (v[0] / 10, -v[1] / 10))
     v0, v1 = VR('int', 'ceiling', 4.5, False)
     cap(q, [], 5.0, 'int', False, lambda v: (v[0] / 6, v0 + (v1 - v0) * ((v[1] % 4.5) / 4.5) * 0 + (v1 - v0) * 0.5))
-    A.gate = (sg - 3.0, sg + 3.0); A.corr = q
+    mode(False)
+    A.gate = (sg - 3.0, sg + 3.0); A.corr = q; F.corr_c = centroid(outward_ring(q))
     # the doors: fixed glass at the sides, a transom, the white panel with the round gate sign
     d = nrm(sub(PR_, PL)); out = (-d[1], d[0])
     if dot(out, sub(lerp(PL, PR_, 0.5), lerp(QL, QR, 0.5))) < 0:
@@ -2134,42 +2790,545 @@ def subtract_convex(P, H):
 
 
 def footprints(A, Bb, F):
+    """collision boxes (poly, top y, base y): the buildings' solid cells, full height from the ground, except round the
+    atrium where the shops are hollow: there the cells start behind each shop's back wall, and the shops' walls,
+    vitrines and furniture, the rails and the flights' sides have their own (from their floor)"""
     foot = []
     T = outward_ring(TW_RAW)
-    def emit(P, h):
-        P = [p for k, p in enumerate(P) if ln(sub(p, P[k - 1])) > 0.05]
-        if len(P) >= 3 and abs(area2(P)) > 0.5:
-            foot.append(([[round(p[0], 2), round(p[1], 2)] for p in P], h))
+    def emit(P, h, y0=0.0):
+        P = [p for k, p in enumerate(P) if ln(sub(p, P[k - 1])) > 0.03]
+        if len(P) >= 3 and abs(area2(P)) > 0.02:
+            foot.append(([[round(p[0], 2), round(p[1], 2)] for p in P], round(h, 2), round(y0, 2)))
+    def cell(s0, s1, t0, t1, h=None, y0=0.0):
+        c = [F.p(s0, t0), F.p(s1, t0), F.p(s1, t1), F.p(s0, t1)]
+        P = clip_convex(A.G, c)
+        if len(P) < 3 or abs(area2(P)) < 0.5:
+            return
+        for q in subtract_convex(P, A.corr):
+            emit(q, h if h is not None else (70 if pip(centroid(q), T) else TOP), y0)
     # A: cells in the atrium's frame, 6 m along by 7 m across; the atrium's band left out; the corridor cut out
     s_lo = F.S0 - 6 * int((F.S0 - 0) / 6)
     tb = sorted(set([-HW - 7 * k for k in range(0, 12)] + [HW + 7 * k for k in range(0, 18)]))
     for s0 in np.arange(s_lo, F.S[-1] - 6, 6.0):
         s1 = s0 + 6.0
+        if F.S0 - 1e-6 <= s0 and s1 <= F.S1 + 1e-6:
+            j = int(round((s0 - F.S0) / 6))
+            for sg in (-1, 1):
+                te = HW + 0.3 + SHOP_DEPTH[(sg, j)] + 0.4
+                ts = [te + 7 * k for k in range(0, 18)]
+                for a, b in zip(ts[:-1], ts[1:]):
+                    cell(s0, s1, sg * a, sg * b)
+                if sg > 0:                       # (no shops on the + side's top level: solid behind the octagon wall)
+                    cell(s0, s1, VW, te, TOP, LEV[3] - 0.3)
+            continue
         for t0, t1 in list(zip(tb[:-1], tb[1:])):
             if t0 == -HW and t1 == HW and F.S0 - 1e-6 <= s0 and s1 <= F.S1 + 1e-6:
                 continue
-            cell = [F.p(s0, t0), F.p(s1, t0), F.p(s1, t1), F.p(s0, t1)]
-            P = clip_convex(A.G, cell)
-            if len(P) < 3 or abs(area2(P)) < 0.5:
-                continue
-            for q in subtract_convex(P, A.corr):
-                h = 70 if pip(centroid(q), T) else TOP
-                emit(q, h)
+            cell(s0, s1, t0, t1)
     # B: a rotated grid along Dizengoff St
     d = nrm(sub(B_RAW[25], B_RAW[13])); nn = (-d[1], d[0]); c0 = B_RAW[13]
     for i in range(-2, 30):
         for j in range(-12, 12):
-            cell = [add(c0, add(mul(d, 6 * i), mul(nn, 6 * j))), add(c0, add(mul(d, 6 * (i + 1)), mul(nn, 6 * j))),
-                    add(c0, add(mul(d, 6 * (i + 1)), mul(nn, 6 * (j + 1)))), add(c0, add(mul(d, 6 * i), mul(nn, 6 * (j + 1))))]
-            P = clip_convex(Bb.G, cell)
+            c = [add(c0, add(mul(d, 6 * i), mul(nn, 6 * j))), add(c0, add(mul(d, 6 * (i + 1)), mul(nn, 6 * j))),
+                 add(c0, add(mul(d, 6 * (i + 1)), mul(nn, 6 * (j + 1)))), add(c0, add(mul(d, 6 * i), mul(nn, 6 * (j + 1))))]
+            P = clip_convex(Bb.G, c)
             if len(P) >= 3:
                 emit(P, TOP)
     for o in (A, Bb):
         for q in o.pillars:
             emit(q, 5.0)
-    for q, h in FOOT_X:
-        emit(outward_ring(q), h)
+    for e in FOOT_X:
+        q, h = e[0], e[1]; y0 = e[2] if len(e) > 2 else 0.0
+        emit(outward_ring(q), h, 0.0 if y0 < LEV[0] + 0.05 else y0)
     return foot
+
+
+def walk_data(A, F, foot):
+    """the walkable slabs (levels), the people's graph (walk) and the shops' list: nodes on a grid on the ground
+    floor and along each gallery, at each landing, at the flights' ends, at every shop's door and inside it; edges
+    between near nodes on one floor where the way is clear (no footprint that blocks there, over a floor), and up
+    and down each flight"""
+    p = F.p; S0, S1 = F.S0, F.S1; sc = F.sc
+    lev = []                                      # ((y, ring)): everything walkable, the ground floor too
+    sl = list(np.arange(S0 + 0.3, S1 - 0.29, 3.0)) + [S1 - 0.3]
+    band = lambda t0, t1: [p(s_, t0) for s_ in sl] + [p(s_, t1) for s_ in sl[::-1]]     # (the frame curves: sampled)
+    lev.append((LEV[0], band(-HW, HW)))
+    for k in (1, 2, 3):
+        for sg in (-1, 1):
+            if k == 3 and sg > 0:
+                continue
+            lev.append((LEV[k], band(sg * VW, sg * HW)))
+    for sh in SHOPLIST:
+        sg = sh['sg']
+        lev.append((sh['L'], [p(sh['sa'] + 0.25, sg * (HW - 0.05)), p(sh['sb'] - 0.25, sg * (HW - 0.05)),
+                             p(sh['sb'] - 0.25, sg * (HW + 0.3 + sh['D'])), p(sh['sa'] + 0.25, sg * (HW + 0.3 + sh['D']))]))
+    lev += [(y, list(r)) for y, r in LEVELS]
+    FP = [(np.array(f[0]), f[1], f[2]) for f in foot]
+    bb = np.array([(q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()) for q, _, _ in FP])
+    LB = [(y, r, (min(v[0] for v in r), min(v[1] for v in r), max(v[0] for v in r), max(v[1] for v in r))) for y, r in lev]
+    def blocked(x, z, y, pad=0.25):
+        sel = np.where((bb[:, 0] - pad <= x) & (bb[:, 2] + pad >= x) & (bb[:, 1] - pad <= z) & (bb[:, 3] + pad >= z))[0]
+        for i in sel:
+            q, h, y0 = FP[i]
+            if y0 <= y + 0.5 and h > y + 0.3:
+                P = [tuple(v) for v in q]
+                if pip((x, z), P) or ring_dist((x, z), P) < pad:
+                    return True
+        return False
+    def floor(x, z, y):
+        return any(abs(yy - y) < 0.05 and b[0] <= x <= b[2] and b[1] <= z <= b[3] and pip((x, z), r) for yy, r, b in LB)
+    def ok(x, z, y):
+        return floor(x, z, y) and not blocked(x, z, y)
+    nodes = []; kind = []; edges = set()
+    def node(q, y, k_='n', force=False):
+        if not force and not ok(q[0], q[1], y):
+            return -1
+        nodes.append([round(q[0], 2), round(y, 2), round(q[1], 2)]); kind.append(k_); return len(nodes) - 1
+    def clear(i, j):
+        a, b = nodes[i], nodes[j]; L = math.hypot(b[0] - a[0], b[2] - a[2]); n = max(2, int(L / 0.3))
+        return all(ok(a[0] + (b[0] - a[0]) * u / n, a[2] + (b[2] - a[2]) * u / n, a[1]) for u in range(1, n))
+    # the ground floor: a grid; the galleries: two lines a side
+    for s_ in np.arange(S0 + 1.5, S1 - 1.0, 3.0):
+        for t_ in (-9.0, -6.0, -3.0, 0.0, 3.0, 6.0, 9.0):
+            node(p(s_, t_), LEV[0])
+        for k in (1, 2, 3):
+            for sg in (-1, 1):
+                if k == 3 and sg > 0:
+                    continue
+                for t_ in (VW + 1.6, VW + 3.3):
+                    node(p(s_, sg * t_), LEV[k])
+    # the landings, the balconies
+    for y, r in LEVELS:
+        c = centroid(outward_ring(r))
+        node(c, y, 'landing')
+        i = min(range(len(F.P)), key=lambda i: ln(sub(F.P[i], c)))
+        t_c = dot(sub(c, F.P[i]), F.N[i]); sgn = 1 if t_c > 0 else -1
+        for t_ in (VW + 0.2, VW + 1.6):                  # (where it meets the gallery)
+            node(p(F.S[i], sgn * t_), y, 'landing')
+    # the shops: door, just inside, by the counter
+    for sh in SHOPLIST:
+        sg = sh['sg']; sm = (sh['sa'] + sh['sb']) / 2; D = sh['D']
+        dn = node(p(sm, sg * (HW + 0.3)), sh['L'], 'door', force=True)
+        a = node(p(sm, sg * (HW + 1.3)), sh['L'], 'shop')
+        b = node(p(sm + 0.6 * sg * 0, sg * (HW + 0.3 + D - 2.7)), sh['L'], 'shop') if D > 5 else -1
+        if a >= 0:
+            edges.add((dn, a))
+            if b >= 0 and clear(a, b):
+                edges.add((a, b))
+        sh['door_node'] = dn
+    # the flights' ends
+    base_n = len(nodes)
+    for r_ in RAMPS:
+        a, b = r_['a'], r_['b']
+        dx, dz = b[0] - a[0], b[2] - a[2]; L = math.hypot(dx, dz); ux, uz = dx / L, dz / L
+        i = node((a[0] - ux * 0.7, a[2] - uz * 0.7), a[1], 'ramp', force=True)
+        j = node((b[0] + ux * 0.7, b[2] + uz * 0.7), b[1], 'ramp', force=True)
+        edges.add((i, j))
+    # near nodes on one floor joined where the way is clear
+    N = len(nodes); P_ = np.array(nodes)
+    for i in range(N):
+        for j in range(i + 1, N):
+            if abs(P_[i, 1] - P_[j, 1]) > 0.05:
+                continue
+            dd = math.hypot(P_[i, 0] - P_[j, 0], P_[i, 2] - P_[j, 2])
+            lim = 4.4 if (kind[i] in ('n',) and kind[j] in ('n',)) else 7.5
+            if kind[i] == 'shop' or kind[j] == 'shop':
+                continue
+            if dd <= lim and clear(i, j):
+                edges.add((i, j))
+    # drop the nodes nobody reaches (islands smaller than 3)
+    adj = {i: set() for i in range(N)}
+    for i, j in edges:
+        adj[i].add(j); adj[j].add(i)
+    seen = {}; comp = 0
+    for i in range(N):
+        if i in seen:
+            continue
+        st = [i]; seen[i] = comp
+        while st:
+            u = st.pop()
+            for v in adj[u]:
+                if v not in seen:
+                    seen[v] = comp; st.append(v)
+        comp += 1
+    sizes = {}
+    for i, c in seen.items():
+        sizes[c] = sizes.get(c, 0) + 1
+    big = max(sizes, key=sizes.get)
+    if '--walkdbg' in ARGS:          # (a plan of the graph for checking: --walkdbg FILE.json)
+        for c in sorted(sizes, key=lambda c: -sizes[c])[:12]:
+            mem = [i for i in seen if seen[i] == c]
+            log('comp', sizes[c], sorted({nodes[i][1] for i in mem}), {k_: sum(1 for i in mem if kind[i] == k_) for k_ in set(kind[i] for i in mem)})
+        json.dump(dict(nodes=nodes, kind=kind, edges=sorted(edges), foot=foot, lev=[(y, [list(v) for v in r]) for y, r in lev]), open(ARGS[ARGS.index('--walkdbg') + 1], 'w'))
+    keep = [i for i in range(N) if seen[i] == big]
+    remap = {i: k for k, i in enumerate(keep)}
+    walk = {'nodes': [nodes[i] for i in keep], 'edges': sorted([remap[i], remap[j]] if remap[i] < remap[j] else [remap[j], remap[i]]
+                                                                 for i, j in edges if i in remap and j in remap)}
+    log('walk: %d nodes (%d dropped), %d edges, %d parts' % (len(keep), N - len(keep), len(walk['edges']), comp))
+    lost = [sh['n'] for sh in SHOPLIST if sh['door_node'] not in remap]
+    if lost:
+        log('shops off the walk graph', lost)
+    spots = [s_ for s_ in SPOTS if s_['kind'] == 'seat' or not blocked(s_['x'], s_['z'], s_['y'], 0.15)]
+    log('spots %d of %d' % (len(spots), len(SPOTS)), {k: sum(1 for q in spots if q['kind'] == k) for k in ('window', 'seat', 'counter')})
+    levels = [{'y': round(y, 2), 'ring': [[round(v[0], 2), round(v[1], 2)] for v in outward_ring(r)], 'holes': []} for y, r in lev if y > LEV[0] + 0.5]
+    shops = [dict(n=sh['n'], type=sh['type'], name_he=SHOPS[sh['ti']][5], name_en=SHOPS[sh['ti']][6],
+                  x=sh['c'][0], z=sh['c'][1], y=round(sh['L'], 2), level=sh['k'], depth=sh['D'], door=sh['door'], inside=sh['inside'])
+             for sh in SHOPLIST]
+    return levels, walk, spots, shops
+
+
+# ---------------------------------------------------------------- the interior's light, baked
+WARM = (1.0, 0.74, 0.47)        # (about 3000 K)
+DAY = (1.0, 0.9, 0.76)          # (the skylight: warm daylight through the frosted vault)
+
+
+def gauss1d(sig):
+    r = max(1, int(3 * sig)); x = np.arange(-r, r + 1); k = np.exp(-x * x / (2 * sig * sig)); return k / k.sum()
+
+
+def blur(a, sig):
+    """separable Gaussian along both axes (edges clamped); a (H, W) or (H, W, C)"""
+    k = gauss1d(sig); r = len(k) // 2
+    for ax in (0, 1):
+        pad = [(0, 0)] * a.ndim; pad[ax] = (r, r)
+        p = np.pad(a, pad, mode='edge'); out = np.zeros_like(a)
+        for i, w in enumerate(k):
+            sl = [slice(None)] * a.ndim; sl[ax] = slice(i, i + a.shape[ax]); out += w * p[tuple(sl)]
+        a = out
+    return a
+
+
+def masked_blur(a, m, sig):
+    """normalised convolution: blur only among the baked texels (m), so islands don't take in the empty margin"""
+    num = blur(a * m[..., None], sig); den = blur(m.astype(np.float32), sig)[..., None]
+    return num / np.maximum(den, 1e-4)
+
+
+def upsample(a, H, W):
+    """bilinear resize of (h, w, C) to (H, W, C)"""
+    h, w = a.shape[:2]
+    ys = (np.arange(H) + 0.5) * h / H - 0.5; xs = (np.arange(W) + 0.5) * w / W - 0.5
+    y0 = np.clip(np.floor(ys).astype(int), 0, h - 1); y1 = np.clip(y0 + 1, 0, h - 1); fy = np.clip(ys - y0, 0, 1)[:, None, None]
+    x0 = np.clip(np.floor(xs).astype(int), 0, w - 1); x1 = np.clip(x0 + 1, 0, w - 1); fx = np.clip(xs - x0, 0, 1)[None, :, None]
+    a0 = a[y0]; a1 = a[y1]
+    return (a0[:, x0] * (1 - fx) + a0[:, x1] * fx) * (1 - fy) + (a1[:, x0] * (1 - fx) + a1[:, x1] * fx) * fy
+
+
+def img_np(im):
+    w, h = im.size; a = np.empty(w * h * 4, np.float32); im.pixels.foreach_get(a); return a.reshape(h, w, 4)[::-1]
+
+
+def new_float_img(name, size):
+    im = bpy.data.images.new(name, size, size, alpha=True, float_buffer=True)
+    im.colorspace_settings.name = 'Non-Color'; im.generated_color = (0, 0, 0, 0)
+    return im
+
+
+def separate(ob, pred, name):
+    """move the faces where pred(face) (bmesh face, Blender coords) into a new object"""
+    me2 = ob.data.copy(); ob2 = bpy.data.objects.new(name, me2); bpy.context.scene.collection.objects.link(ob2)
+    for o, keep in ((ob, False), (ob2, True)):
+        bm = bmesh.new(); bm.from_mesh(o.data)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if pred(f) != keep], context='FACES')
+        bm.to_mesh(o.data); bm.free()
+    return ob2
+
+
+def join(obs, name):
+    obs = [o for o in obs if o is not None and len(o.data.polygons)]
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in obs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = obs[0]
+    if len(obs) > 1:
+        bpy.ops.object.join()
+    ob = obs[0]; ob.name = name; ob.data.name = name
+    return ob
+
+
+def lightmap_uv(ob):
+    """a second, unique UV layer 'bake' (the trim sheets' UVs tile): smart projection, islands at one scale, packed"""
+    me = ob.data
+    if 'UVMap' not in me.uv_layers:
+        me.uv_layers.new(name='UVMap')
+    me.uv_layers['UVMap'].active_render = True
+    uv = me.uv_layers.new(name='bake'); me.uv_layers.active = uv
+    bpy.ops.object.select_all(action='DESELECT'); ob.select_set(True); bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode='EDIT'); bpy.ops.mesh.select_all(action='SELECT')
+    bpy.ops.uv.smart_project(angle_limit=math.radians(50), island_margin=0.0, area_weight=0.0, correct_aspect=True, scale_to_bounds=False)
+    bpy.ops.uv.select_all(action='SELECT')
+    bpy.ops.uv.average_islands_scale()
+    bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
+    bpy.ops.object.mode_set(mode='OBJECT')
+
+
+def light_rig(F, ss):
+    """the lights of the bake (Blender objects, removed afterwards): the skylight, the galleries' light strips, a
+    light in every shop shining out onto the floor, the truss's spots and the pendants, a dim warm world"""
+    p = F.p; S0, S1 = F.S0, F.S1; out = []
+    def area(name, pos, rotz, sx, sy, energy, col, tilt=None):
+        L = bpy.data.lights.new(name, 'AREA'); L.shape = 'RECTANGLE'; L.size = sx; L.size_y = sy; L.energy = energy; L.color = col
+        o = bpy.data.objects.new(name, L); o.location = Vector(bw(*pos))
+        o.rotation_euler = (0, 0, rotz) if tilt is None else tilt
+        bpy.context.scene.collection.objects.link(o); out.append(o)
+    def tang(s_):
+        C_, T_, N_ = F.at(s_); return math.atan2(-T_[1], T_[0]), T_, N_
+    # the skylight: one panel a bay, just under the vault, facing down
+    for i in range(0, len(ss) - 2, 2):
+        sm = (ss[i] + ss[i + 2]) / 2; rz, T_, N_ = tang(sm); c = p(sm, (-HW + VW) / 2)
+        area('BK_sky', (c[0], 20.6, c[1]), rz, 5.6, HW + VW, 2600 * LIGHT_K['sky'], DAY)
+    # the galleries' ceilings: a strip a 6 m bay a side, mid-depth (photos: white strips)
+    for k in range(3):
+        y = LEV[k + 1] - 0.62
+        for i in range(0, len(ss) - 2, 2):
+            sm = (ss[i] + ss[i + 2]) / 2; rz, T_, N_ = tang(sm)
+            for sg in (-1, 1):
+                c = p(sm, sg * (VW + 2.3))
+                area('BK_strip', (c[0], y, c[1]), rz, 5.6, 0.3, 260 * LIGHT_K['strip'], WARM)
+    # the shops: a panel over each display, shining out (the spill on the floor in front)
+    for k, L_ in enumerate(LEV):
+        for sg in (-1, 1):
+            if k == 3 and sg > 0:
+                continue
+            for j in range(int(round((S1 - S0) / 6))):
+                sm = S0 + 6 * j + 3; rz, T_, N_ = tang(sm)
+                c = p(sm, sg * (HW + 0.45))
+                o_ = (-N_[0] * sg, -N_[1] * sg)                       # (out of the shop, into the atrium)
+                # (the light's -z along o_: rotate x by 90 then about z)
+                yaw_ = math.atan2(-o_[1], o_[0])
+                area('BK_shop', (c[0], L_ + 1.8, c[1]), 0, 5.4, 2.6, 900 * LIGHT_K['shop'], WARM,
+                     tilt=(math.radians(90), 0, math.atan2(-o_[0], -o_[1])))
+    # inside the shops: a ceiling panel each, facing down
+    for sh in SHOPLIST:
+        sm = (sh['sa'] + sh['sb']) / 2; rz, T_, N_ = tang(sm); D = sh['D']
+        c = p(sm, sh['sg'] * (HW + 0.3 + D / 2))
+        area('BK_shopin', (c[0], sh['L'] + DISP_H - 0.08, c[1]), rz, 4.8, D - 0.8, 45.0 * 4.8 * (D - 0.8) * LIGHT_K['shopin'], WARM)
+    # the corridor to gate 5
+    if hasattr(F, 'corr_c'):
+        area('BK_corr', (F.corr_c[0], 4.9, F.corr_c[1]), 0, 4.0, 12.0, 900 * LIGHT_K['strip'], WARM)
+    # point lights: the truss's spots, the pendants under the skylight
+    for (x, y, z, e) in LIGHT_PTS:
+        L = bpy.data.lights.new('BK_pt', 'POINT'); L.energy = e; L.color = WARM; L.shadow_soft_size = 0.1
+        o = bpy.data.objects.new('BK_pt', L); o.location = Vector(bw(x, y, z)); bpy.context.scene.collection.objects.link(o); out.append(o)
+    return out
+
+
+LIGHT_K = {'sky': 0.7, 'strip': 1.0, 'shop': 0.9, 'shopin': 1.0}
+LIGHT_PTS = []
+
+
+def bake_interior(int_objs, F, ss):
+    """the inside's light baked into its colours: three families (the floors; the walls, ceilings, shopfronts and
+    props; the upper walls and the skylight), each a unique lightmap UV and one atlas. Albedo and emission at full
+    size, the light (diffuse direct + indirect) and AO at half size, denoised, then colour = albedo x light + glow,
+    tone-mapped. Returns {family: object}"""
+    sc = bpy.context.scene
+    sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'
+    sc.cycles.max_bounces = 4; sc.cycles.diffuse_bounces = 3; sc.cycles.glossy_bounces = 0; sc.cycles.transparent_max_bounces = 8
+    w = bpy.data.worlds.new('BK_world'); sc.world = w; w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs[0].default_value = (0.35, 0.3, 0.25, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 0.15
+    w.light_settings.distance = 1.2
+    # the lit materials glow in the bake (the shopfronts' displays and signs, the downlights and strips, the vault)
+    for mn, st in (('dz_shops_Lit', 1.0), ('dz_interior_Lit', 3.0), ('dz_skylight', 2.5), ('kit_emit_warm', 0.0)):
+        m = bpy.data.materials.get(mn)
+        if m and m.use_nodes:
+            b = m.node_tree.nodes.get('Principled BSDF')
+            if b:
+                if mn == 'kit_emit_warm':
+                    b.inputs['Emission Color'].default_value = (1.0, 0.85, 0.6, 1); st = 6.0
+                b.inputs['Emission Strength'].default_value = st
+    ob = join(int_objs, 'BK_all')
+    for p_ in ob.data.polygons:
+        p_.use_smooth = True
+    def is_floor(f):
+        c = f.calc_center_median(); n = f.normal
+        return n.z > 0.9 and any(abs(c.z - L) < 0.04 for L in LEV)
+    def is_upper(f):
+        return f.calc_center_median().z > LEV[3] + 3.45
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(F.P))
+    for i, q in enumerate(F.P):
+        kd.insert((q[0], q[1], 0.0), i)
+    kd.balance()
+    def is_shop(f):                 # (inside a shop: behind the vitrines' line)
+        c = f.calc_center_median(); _, i, _ = kd.find((c.x, -c.y, 0.0))
+        t = (c.x - F.P[i][0]) * F.N[i][0] + (-c.y - F.P[i][1]) * F.N[i][1]
+        return abs(t) > HW + 0.31 and F.S0 - 0.5 <= F.S[i] <= F.S1 + 0.5 and c.z < LEV[3] + 3.4
+    fam = {'shop': separate(ob, is_shop, 'BK_shop'), 'floor': separate(ob, is_floor, 'BK_floor'), 'upper': separate(ob, is_upper, 'BK_upper')}
+    fam['int'] = ob; ob.name = 'BK_int'
+    sizes = {'floor': 4096, 'int': 4096, 'upper': 2048, 'shop': 4096}
+    if QUICK:
+        sizes = {'floor': 1024, 'int': 2048, 'upper': 1024, 'shop': 2048}
+    samples = 16 if QUICK else 96
+    rig = light_rig(F, ss)
+    res = {}
+    for name, o in fam.items():
+        area_ = sum(p_.area for p_ in o.data.polygons)
+        N = sizes[name]; n = N // 2
+        log('bake %s: %d faces, %.0f m2, %d px (%.1f cm a texel)' % (name, len(o.data.polygons), area_, N, 100 * math.sqrt(area_ * 1.35) / N))
+        lightmap_uv(o)
+        ims = {'alb': new_float_img('BK_alb', N), 'emit': new_float_img('BK_emit', N), 'light': new_float_img('BK_light', n), 'ao': new_float_img('BK_ao', n)}
+        nodes = []
+        for slot in o.material_slots:
+            m = slot.material
+            if not m.use_nodes:
+                continue
+            t = m.node_tree.nodes.new('ShaderNodeTexImage'); t.name = 'BK_target'
+            uvn = m.node_tree.nodes.new('ShaderNodeUVMap'); uvn.uv_map = 'bake'; m.node_tree.links.new(uvn.outputs[0], t.inputs[0])
+            m.node_tree.nodes.active = t; nodes.append((m, t, uvn))
+        bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+        for key, typ, filt, smp, margin in (('alb', 'DIFFUSE', {'COLOR'}, 4, 8), ('emit', 'EMIT', set(), 4, 8),
+                                            ('light', 'DIFFUSE', {'DIRECT', 'INDIRECT'}, samples, 6), ('ao', 'AO', set(), max(8, samples // 3), 6)):
+            for m, t, uvn in nodes:
+                t.image = ims[key]; m.node_tree.nodes.active = t
+            sc.cycles.samples = smp
+            kw = dict(type=typ, margin=margin, use_clear=True, target='IMAGE_TEXTURES')
+            if filt:
+                kw['pass_filter'] = filt
+            bpy.ops.object.bake(**kw)
+        for m, t, uvn in nodes:
+            m.node_tree.nodes.remove(t); m.node_tree.nodes.remove(uvn)
+        alb = img_np(ims['alb']); emit = img_np(ims['emit'])[..., :3]; li = img_np(ims['light']); ao = img_np(ims['ao'])
+        mask = li[..., 3] > 0.5
+        if mask.sum() < 100:
+            mask = li[..., :3].sum(-1) > 1e-6
+        lt = masked_blur(li[..., :3], mask, 1.2 if not QUICK else 1.6)
+        fill = masked_blur(li[..., :3], mask, 6.0)
+        lt = np.where(mask[..., None], lt, fill)
+        aoc = masked_blur(ao[..., :1], mask, 1.0); aoc = np.where(mask[..., None], aoc, 1.0)
+        res[name] = dict(ob=o, alb=alb, emit=emit, lt=upsample(lt, N, N), ao=upsample(aoc, N, N), N=N)
+        for im in ims.values():
+            bpy.data.images.remove(im)
+    for o in rig:
+        bpy.data.objects.remove(o)
+    # one exposure for all: the floors' light (median) to a mid grey
+    fl = res['floor']; m = fl['alb'][..., 3] > 0.5
+    if m.sum() < 100:
+        m = fl['alb'][..., :3].sum(-1) > 1e-6
+    lum = (fl['lt'][..., 0] * 0.3 + fl['lt'][..., 1] * 0.55 + fl['lt'][..., 2] * 0.15)[m]
+    E = 0.62 / max(1e-6, float(np.percentile(lum, 55)))
+    log('bake exposure', E)
+    out = {}
+    for name, r_ in res.items():
+        a = r_['alb'][..., :3]
+        x = a * r_['lt'] * E * (0.55 + 0.45 * r_['ao']) + r_['emit'] * 0.9
+        x = x * (1 + x / 4.0) / (1 + x)                           # (a soft shoulder: Reinhard, white at 2)
+        x = np.where(x <= 0.0031308, 12.92 * x, 1.055 * np.power(np.clip(x, 0.0031308, None), 1 / 2.4) - 0.055)
+        img = save_img('dz_%s_Bake' % name, np.clip(x, 0, 1))
+        mat = bpy.data.materials.new('dz_%s_Bake' % name); mat.use_nodes = True; nt = mat.node_tree
+        b = nt.nodes['Principled BSDF']; t = nt.nodes.new('ShaderNodeTexImage'); t.image = img
+        nt.links.new(t.outputs['Color'], b.inputs['Base Color']); b.inputs['Roughness'].default_value = 0.5
+        mat.use_backface_culling = True
+        o = r_['ob']; me = o.data
+        me.uv_layers.remove(me.uv_layers['UVMap']); me.uv_layers['bake'].name = 'UVMap'
+        me.materials.clear(); me.materials.append(mat)
+        out[name] = o
+    return out
+
+
+def emission_swap(on):
+    """the baked materials drawn unlit (as the game does) for renders; off puts the Principled back for export"""
+    for m in bpy.data.materials:
+        if m.name.endswith('_Bake') and m.use_nodes:
+            nt = m.node_tree; out_ = nt.nodes['Material Output']
+            if on:
+                t = [n_ for n_ in nt.nodes if n_.type == 'TEX_IMAGE'][0]
+                e = nt.nodes.new('ShaderNodeEmission'); e.name = 'R_emit'; nt.links.new(t.outputs['Color'], e.inputs['Color'])
+                nt.links.new(e.outputs[0], out_.inputs['Surface'])
+            else:
+                e = nt.nodes.get('R_emit')
+                if e:
+                    nt.nodes.remove(e)
+                nt.links.new(nt.nodes['Principled BSDF'].outputs[0], out_.inputs['Surface'])
+
+
+def make_shopfar(F, keep):
+    """the shops seen from far: each shop's inside rendered (baked colours, unlit) square through its vitrine
+    into a tile of one atlas; a quad SHOPFAR_n at the vitrine shows it. keep: the objects seen in these renders"""
+    sc = bpy.context.scene; tw, th, cols = 256, 146, 8
+    hidden = [o for o in sc.objects if o not in keep and not o.hide_render]
+    for o in hidden:
+        o.hide_render = True
+    emission_swap(True)
+    w = bpy.data.worlds.new('SF_world'); sc.world = w; w.use_nodes = True
+    w.node_tree.nodes['Background'].inputs[0].default_value = (0, 0, 0, 1)
+    sc.render.engine = 'CYCLES'; sc.cycles.samples = 12; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 0
+    sc.render.resolution_x, sc.render.resolution_y = tw, th; sc.render.resolution_percentage = 100
+    sc.render.use_persistent_data = True
+    sc.view_settings.view_transform = 'Standard'; sc.view_settings.exposure = 0.0; sc.view_settings.look = 'None'
+    cam = bpy.data.objects.new('SF_cam', bpy.data.cameras.new('SF_cam')); sc.collection.objects.link(cam); sc.camera = cam
+    dcam = 7.0
+    cam.data.sensor_fit = 'VERTICAL'; cam.data.sensor_height = 24.0
+    cam.data.lens = 12.0 / (DISP_H / 2 / dcam); cam.data.clip_start = dcam - 0.03; cam.data.clip_end = 40
+    atlas = np.zeros((2048, 2048, 3), np.float32)
+    hw = DISP_H / 2 * tw / th
+    B = MB(); quads = []
+    for sh in SHOPLIST:
+        n = sh['n']; sg = sh['sg']; sm = (sh['sa'] + sh['sb']) / 2; L_ = sh['L']
+        C_, T_, N_ = F.at(sm); f = (N_[0] * sg, N_[1] * sg)
+        q = F.p(sm, sg * (HW + 0.33))
+        pos = (q[0] - f[0] * dcam, L_ + DISP_H / 2, q[1] - f[1] * dcam)
+        cam.location = Vector(bw(*pos))
+        cam.rotation_euler = (Vector(bw(q[0], L_ + DISP_H / 2, q[1])) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+        path = os.path.join(TMP, 'sf_%d.png' % n); sc.render.filepath = path
+        bpy.ops.render.render(write_still=True)
+        im = bpy.data.images.load(path); a = np.array(im.pixels[:], np.float32).reshape(th, tw, 4)[::-1, :, :3]
+        bpy.data.images.remove(im)
+        cx, cy = (n % cols) * tw, (n // cols) * th
+        atlas[cy:cy + th, cx:cx + tw] = a
+        # the quad: the shop's width (5.5 m) of the tile's 2 hw, its full height
+        u0 = (cx + tw * (0.5 - 2.75 / (2 * hw))) / 2048; u1 = (cx + tw * (0.5 + 2.75 / (2 * hw))) / 2048
+        v1 = 1 - cy / 2048; v0 = 1 - (cy + th) / 2048
+        pa, pb = F.p(sh['sa'] + 0.25, sg * (HW + 0.35)), F.p(sh['sb'] - 0.25, sg * (HW + 0.35))
+        r_ = (-f[1], f[0])
+        if (pb[0] - pa[0]) * r_[0] + (pb[1] - pa[1]) * r_[1] < 0:        # (pa on the viewer's left)
+            pa, pb = pb, pa
+        quads.append((n, [(pa[0], L_ + 0.01, pa[1]), (pb[0], L_ + 0.01, pb[1]), (pb[0], L_ + DISP_H - 0.01, pb[1]), (pa[0], L_ + DISP_H - 0.01, pa[1])],
+                      [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], (-f[0], 0, -f[1])))
+    sc.render.use_persistent_data = False
+    bpy.data.objects.remove(cam)
+    emission_swap(False)
+    for o in hidden:
+        o.hide_render = False
+    MAT['shopfar'] = tex_mat('dz_shopfar_Bake', save_img('dz_shopfar_Bake', np.clip(atlas, 0, 1)), 0.6)
+    obs = []
+    for n, pts, uvs, want in quads:
+        b = MB(); b.add('shopfar', pts, uvs, want)
+        o = b.build('SFB_')[0]; o.name = 'SHOPFAR_%d' % n; o.data.name = o.name
+        obs.append(o)
+    log('shop far quads', len(obs))
+    if RENDERS:
+        os.makedirs(RENDERS, exist_ok=True)
+        for nm in ('dz_shopfar_Bake', 'dz_shopin_Bake'):
+            shutil.copy(os.path.join(TMP, nm + '.jpg'), os.path.join(RENDERS, nm + '.jpg'))
+    return obs
+
+
+def zone_split(ob, part, F, out):
+    """cut a baked (or glass) object into zones by face centre: the building (A), the level, 28 m along the atrium;
+    named DZ_<part>_A<level>_<k>"""
+    from mathutils.kdtree import KDTree
+    kd = KDTree(len(F.P))
+    for i, q in enumerate(F.P):
+        kd.insert((q[0], q[1], 0.0), i)
+    kd.balance()
+    def key(f):
+        c = f.calc_center_median(); y = c.z
+        down = f.normal.z < -0.5
+        lv = 0
+        for k in (1, 2, 3):
+            if y >= LEV[k] + (0.05 if down else -0.05):
+                lv = k
+        _, i, _ = kd.find((c.x, -c.y, 0.0))
+        ch = int(min(3, max(0, (F.S[i] - F.S0) // 28)))
+        return (lv, ch)
+    bm = bmesh.new(); bm.from_mesh(ob.data)
+    keys = sorted({key(f) for f in bm.faces}); bm.free()
+    for kk in keys:
+        o2 = separate(ob, lambda f, kk=kk: key(f) == kk, 'DZ_%s_A%d_%d' % (part, kk[0], kk[1]))
+        o2.data.name = o2.name
+        out.append(o2)
+    bpy.data.objects.remove(ob)
 
 
 # ---------------------------------------------------------------- views and renders
@@ -2199,7 +3358,24 @@ def interior_views(F):
         V('u07', sc + 6, -6.2, LEV[3] + 1.6, S1 - 6, 6.0, LEV[3] + 0.5),
         V('u08', sc + 56, 2.5, 1.6, sc + 28, 7.0, 3.5),
         V('u16', sc + 14, -7.0, LEV[2] + 1.7, sc + 15, 1.0, 0.0, 66),
-    ]
+    ] + shop_views(F)
+
+
+def shop_views(F):
+    """inside three shops (a cafe or food on the ground floor, clothes/books/shoes on level 1, any on level 2), from
+    beside the door looking in; and one from the gallery into a shop's door"""
+    out = []
+    for nm, k, want in (('in1', 0, ('cafe', 'food')), ('in2', 1, ('clothes', 'books', 'shoes', 'sport')), ('in3', 2, ('electronics', 'jewel', 'toys', 'cosmetics'))):
+        c = [sh for sh in SHOPLIST if sh['k'] == k and sh['type'] in want] or [sh for sh in SHOPLIST if sh['k'] == k]
+        c.sort(key=lambda sh: -sh['D']); sh = c[0]
+        sg = sh['sg']; sm = (sh['sa'] + sh['sb']) / 2; D = sh['D']; L_ = sh['L']
+        a = F.p(sm - 0.6, sg * (HW - 0.1)); b = F.p(sm + 1.3, sg * (HW + 0.3 + D - 0.3))
+        out.append((nm, (round(a[0], 2), L_ + 1.6, round(a[1], 2)), (round(b[0], 2), L_ + 1.0, round(b[1], 2)), 74))
+    sh = [sh for sh in SHOPLIST if sh['k'] == 1][5]
+    sg = sh['sg']; sm = (sh['sa'] + sh['sb']) / 2
+    a = F.p(sm - 5.0, sg * (VW + 1.4)); b = F.p(sm + 1.0, sg * (HW + 3.0))
+    out.append(('in4', (round(a[0], 2), sh['L'] + 1.6, round(a[1], 2)), (round(b[0], 2), sh['L'] + 1.4, round(b[1], 2)), 66))
+    return out
 
 
 def setup_render(night=False):
@@ -2264,7 +3440,9 @@ def main():
     Bb = make_building(B_RAW, list(range(13, 30)) + [0, 1], 'B')
     A.openings = []; Bb.openings = []
     F = make_frame(A)
+    mode(True)
     ss = build_atrium(A, F)
+    mode(False)
     gate = corridor_and_gate(A, F)
     # the gate's opening on A's ground ring: G = [cout0] + cin + ...; cin's arclength starts after the end wall
     e0 = ln(sub(A.cin[0], A.G[0]))
@@ -2284,8 +3462,10 @@ def main():
     lamp_arms(Bb, 21.2, 9.0)
     lamp_arms(A, 18.2, 12.0)
     build_bridge(BR1, 4.2, A, Bb); build_bridge(BR2, 5.3, A, Bb)
+    mode(True)
     sc_ = atrium_fit_out(A, F, ss)
     atrium_details(A, F, ss)
+    mode(False)
     # gate 3 (B's south tip, photos: a round sign by the rounded corner shop)
     Sc = cum(Bb.cin); p3, i3 = at_len(Bb.cin, Sc, 10.0); d3 = nrm(sub(Bb.cin[i3], Bb.cin[i3 - 1])); o3 = (-d3[1], d3[0])
     PR.cyl('ext', (p3[0] + o3[0] * 0.02, 3.9, p3[1] + o3[1] * 0.02), 0.5, 0.04, 'paint_maroon', axis=o3, segs=32)
@@ -2296,16 +3476,24 @@ def main():
         pos = add(add(A.gc, mul(A.gout, 9.5)), mul(A.gd, -3.5 * side)); tg = add(add(A.gc, mul(A.gd, 1.5 * side)), mul(A.gout, 1.0))
         EXT_VIEWS[[v[0] for v in EXT_VIEWS].index('u15')] = ('u15', (round(pos[0], 2), 1.6, round(pos[1], 2)), (round(tg[0], 2), 2.6, round(tg[1], 2)), 62)
     log('gate', A.gc, A.gout, A.gd)
-    objs = M.build('DZ_')
-    props = [b for b in PR.done()]
+    objs = MX.build('DZ_')
+    iobjs = MI.build('DZI_')
+    iprops = PRI.done()
+    protos = build_inst_protos()
+    props = [b for b in PRX.done()]
     for p in props:
         p['texel'] = 1.0
-    alltris = sum(tris(o) for o in objs + props)
-    log('triangles', alltris, {o.name: tris(o) for o in objs + props})
+    alltris = sum(tris(o) for o in objs + props + iobjs + iprops + protos + SHOPIN_OBJS)
+    log('shop fit-outs', len(SHOPIN_OBJS), sum(tris(o) for o in SHOPIN_OBJS))
+    log('triangles', alltris, {o.name: tris(o) for o in objs + props + iobjs + iprops + protos})
+    log('instances', {k: len(v) for k, v in INST.items()})
     # the footprints, the views
     foot = footprints(A, Bb, F)
+    levels, walk, spots, shops = walk_data(A, F, foot)
     dz = {'attribution': '© OpenStreetMap contributors (ODbL)', 'hide': HIDE, 'foot': [f[0] for f in foot],
-          'h': [f[1] for f in foot], 'gate': [round(gate[0], 2), round(gate[1], 2)]}
+          'h': [f[1] for f in foot], 'y0': [f[2] for f in foot], 'gate': [round(gate[0], 2), round(gate[1], 2)],
+          'atrium': [round(F.p((F.S0 + F.S1) / 2, -2.0)[0], 2), LEV[0], round(F.p((F.S0 + F.S1) / 2, -2.0)[1], 2)], 'inst': INST,
+          'levels': levels, 'ramps': RAMPS, 'shops': shops, 'walk': walk, 'spots': spots}
     os.makedirs(os.path.join(OUT, 'tlv'), exist_ok=True)
     json.dump(dz, open(os.path.join(OUT, 'tlv', 'dz.json.txt'), 'w'), separators=(',', ':'))
     log('footprints', len(foot))
@@ -2329,25 +3517,61 @@ def main():
         bpy.context.view_layer.objects.active = props[0]
         bpy.ops.object.join()
         props = [props[0]]; props[0].name = 'DZ_props'; props[0].data.name = 'DZ_props'
+        # the inside: its light baked, cut into zones; its glass in zones too
+        gl = [o for o in iobjs if o.name == 'DZI_glass']
+        # the signs, LED screens and posters: not baked (kept sharp), drawn unlit from their own sheet
+        sg_ = [o for o in iobjs if o.name == 'DZI_shop']
+        fam = bake_interior([o for o in iobjs if o.name not in ('DZI_glass', 'DZI_shop')] + iprops, F, ss)
+        for o in sg_:
+            m = bpy.data.materials.new('dz_signs_Bake'); m.use_nodes = True; nt = m.node_tree
+            t = nt.nodes.new('ShaderNodeTexImage'); t.image = bpy.data.images['dz_shops']
+            nt.links.new(t.outputs['Color'], nt.nodes['Principled BSDF'].inputs['Base Color']); m.use_backface_culling = True
+            o.data.materials.clear(); o.data.materials.append(m); o.name = 'DZ_signs'; o.data.name = 'DZ_signs'
+        zones = []
+        for nm_, o in fam.items():
+            zone_split(o, nm_, F, zones)
+        far = make_shopfar(F, [o for o in zones] + SHOPIN_OBJS + sg_)
+        for o in gl:
+            zone_split(o, 'glass', F, zones)
+        iobjs = zones; iprops = []
+        zones += SHOPIN_OBJS + far + sg_
         bpy.ops.object.select_all(action='DESELECT')
-        for o in objs + props:
+        for o in objs + props + zones + protos:
             o.select_set(True)
         path = os.path.join(OUT, 'dizengoff.glb')
         bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_extras=True, export_yup=True,
                                   export_apply=True, export_materials='EXPORT', export_animations=False,
                                   export_image_format='AUTO', export_draco_mesh_compression_enable=False)
-        rep = {o.name: dict(triangles=tris(o), material=o.data.materials[0].name) for o in objs + props}
-        rep['_total'] = dict(triangles=alltris, materials=len({o.data.materials[0].name for o in objs + props}),
+        allo = objs + props + zones + protos
+        rep = {o.name: dict(triangles=tris(o), material=o.data.materials[0].name) for o in allo}
+        rep['_total'] = dict(triangles=sum(tris(o) for o in allo), materials=len({o.data.materials[0].name for o in allo}), meshes=len(allo),
                              bytes=os.path.getsize(path), footprints=len(foot))
         json.dump(rep, open(os.path.join(OUT, 'dizengoff_report.json'), 'w'), indent=1)
         log('wrote', path, os.path.getsize(path))
     if RENDERS:
         os.makedirs(RENDERS, exist_ok=True)
-        setup_render(); atrium_lights(F)
+        setup_render()
+        for kind, L in INST.items():
+            pr_ = bpy.data.objects.get('INST_' + kind)
+            if pr_ is None:
+                continue
+            for x, y, z, a, sc_i in L:
+                o = bpy.data.objects.new('R_inst', pr_.data); o.location = Vector(bw(x, y, z))
+                o.rotation_euler = (0, 0, a); o.scale = (sc_i, sc_i, sc_i); bpy.context.scene.collection.objects.link(o)
+        if NOBAKE:
+            atrium_lights(F)
+        else:
+            emission_swap(True)            # (the baked materials drawn unlit, as the game does)
+            for o in bpy.data.objects:
+                if o.name.startswith('SHOPFAR_'):
+                    o.hide_render = True     # (the near view: the fit-outs, as in the game within 35 m)
         for n, p, t, f in EXT_VIEWS + interior_views(F):
             if ONLY and n not in ONLY:
                 continue
-            render_view(n, p, t, f, exposure=0.0 if n in dict((v[0], 1) for v in EXT_VIEWS) else 0.1)
+            ext_ = n in dict((v[0], 1) for v in EXT_VIEWS)
+            bpy.context.scene.view_settings.view_transform = 'AgX' if (ext_ or NOBAKE) else 'Standard'
+            render_view(n, p, t, f, exposure=0.0 if (ext_ or not NOBAKE) else 0.1)
+        bpy.context.scene.view_settings.view_transform = 'AgX'
         if not ONLY or 'aerial' in ONLY:
             render_view('aerial_0', (300.0, 190.0, 470.0), (85.0, 5.0, 280.0), 40)
             render_view('aerial_1', (-60.0, 170.0, 110.0), (95.0, 5.0, 270.0), 42)

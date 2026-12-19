@@ -27,16 +27,80 @@
   "triangles": 16180,
   "material": "DizengoffProps"
  },
+ "DZ_shop_A0_0": {
+  "triangles": 568,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A0_1": {
+  "triangles": 586,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A0_2": {
+  "triangles": 510,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A0_3": {
+  "triangles": 6,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A1_0": {
+  "triangles": 568,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A1_1": {
+  "triangles": 586,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A1_2": {
+  "triangles": 510,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A1_3": {
+  "triangles": 6,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A2_0": {
+  "triangles": 568,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A2_1": {
+  "triangles": 586,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A2_2": {
+  "triangles": 510,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A2_3": {
+  "triangles": 6,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A3_0": {
+  "triangles": 238,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A3_1": {
+  "triangles": 242,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A3_2": {
+  "triangles": 246,
+  "material": "dz_shop_Bake"
+ },
+ "DZ_shop_A3_3": {
+  "triangles": 2,
+  "material": "dz_shop_Bake"
+ },
  "DZ_floor_A0_0": {
-  "triangles": 90,
+  "triangles": 18,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A0_1": {
-  "triangles": 102,
+  "triangles": 26,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A0_2": {
-  "triangles": 96,
+  "triangles": 20,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A0_3": {
@@ -44,51 +108,51 @@
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A1_0": {
-  "triangles": 110,
+  "triangles": 38,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A1_1": {
-  "triangles": 136,
+  "triangles": 60,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A1_2": {
-  "triangles": 136,
+  "triangles": 60,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A2_0": {
-  "triangles": 110,
+  "triangles": 38,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A2_1": {
-  "triangles": 118,
+  "triangles": 42,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A2_2": {
-  "triangles": 146,
+  "triangles": 70,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A3_0": {
-  "triangles": 56,
+  "triangles": 20,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A3_1": {
-  "triangles": 58,
+  "triangles": 20,
   "material": "dz_floor_Bake"
  },
  "DZ_floor_A3_2": {
-  "triangles": 80,
+  "triangles": 42,
   "material": "dz_floor_Bake"
  },
  "DZ_upper_A3_0": {
-  "triangles": 268,
+  "triangles": 232,
   "material": "dz_upper_Bake"
  },
  "DZ_upper_A3_1": {
-  "triangles": 250,
+  "triangles": 212,
   "material": "dz_upper_Bake"
  },
  "DZ_upper_A3_2": {
-  "triangles": 258,
+  "triangles": 220,
   "material": "dz_upper_Bake"
  },
  "DZ_upper_A3_3": {
@@ -96,63 +160,63 @@
   "material": "dz_upper_Bake"
  },
  "DZ_int_A0_0": {
-  "triangles": 3794,
+  "triangles": 3152,
   "material": "dz_int_Bake"
  },
  "DZ_int_A0_1": {
-  "triangles": 4632,
+  "triangles": 3964,
   "material": "dz_int_Bake"
  },
  "DZ_int_A0_2": {
-  "triangles": 2957,
+  "triangles": 2255,
   "material": "dz_int_Bake"
  },
  "DZ_int_A0_3": {
-  "triangles": 31,
+  "triangles": 19,
   "material": "dz_int_Bake"
  },
  "DZ_int_A1_0": {
-  "triangles": 2066,
+  "triangles": 1448,
   "material": "dz_int_Bake"
  },
  "DZ_int_A1_1": {
-  "triangles": 3192,
+  "triangles": 2562,
   "material": "dz_int_Bake"
  },
  "DZ_int_A1_2": {
-  "triangles": 4122,
+  "triangles": 3372,
   "material": "dz_int_Bake"
  },
  "DZ_int_A1_3": {
-  "triangles": 28,
+  "triangles": 24,
   "material": "dz_int_Bake"
  },
  "DZ_int_A2_0": {
-  "triangles": 1928,
+  "triangles": 1316,
   "material": "dz_int_Bake"
  },
  "DZ_int_A2_1": {
-  "triangles": 2456,
+  "triangles": 1810,
   "material": "dz_int_Bake"
  },
  "DZ_int_A2_2": {
-  "triangles": 4100,
+  "triangles": 3346,
   "material": "dz_int_Bake"
  },
  "DZ_int_A2_3": {
-  "triangles": 30,
+  "triangles": 26,
   "material": "dz_int_Bake"
  },
  "DZ_int_A3_0": {
-  "triangles": 1436,
+  "triangles": 1162,
   "material": "dz_int_Bake"
  },
  "DZ_int_A3_1": {
-  "triangles": 1275,
+  "triangles": 1005,
   "material": "dz_int_Bake"
  },
  "DZ_int_A3_2": {
-  "triangles": 2887,
+  "triangles": 2629,
   "material": "dz_int_Bake"
  },
  "DZ_int_A3_3": {
@@ -160,52 +224,840 @@
   "material": "dz_int_Bake"
  },
  "DZ_glass_A0_0": {
-  "triangles": 50,
+  "triangles": 36,
   "material": "dz_Glass"
  },
  "DZ_glass_A0_1": {
-  "triangles": 100,
-  "material": "dz_Glass"
- },
- "DZ_glass_A0_2": {
-  "triangles": 50,
-  "material": "dz_Glass"
- },
- "DZ_glass_A1_0": {
-  "triangles": 82,
-  "material": "dz_Glass"
- },
- "DZ_glass_A1_1": {
   "triangles": 88,
   "material": "dz_Glass"
  },
- "DZ_glass_A1_2": {
-  "triangles": 142,
+ "DZ_glass_A0_2": {
+  "triangles": 36,
   "material": "dz_Glass"
  },
- "DZ_glass_A2_0": {
+ "DZ_glass_A1_0": {
+  "triangles": 68,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A1_1": {
   "triangles": 80,
   "material": "dz_Glass"
  },
+ "DZ_glass_A1_2": {
+  "triangles": 128,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A2_0": {
+  "triangles": 68,
+  "material": "dz_Glass"
+ },
  "DZ_glass_A2_1": {
-  "triangles": 90,
+  "triangles": 78,
   "material": "dz_Glass"
  },
  "DZ_glass_A2_2": {
-  "triangles": 130,
+  "triangles": 112,
   "material": "dz_Glass"
  },
  "DZ_glass_A3_0": {
-  "triangles": 46,
+  "triangles": 36,
   "material": "dz_Glass"
  },
  "DZ_glass_A3_1": {
-  "triangles": 44,
+  "triangles": 38,
   "material": "dz_Glass"
  },
  "DZ_glass_A3_2": {
-  "triangles": 84,
+  "triangles": 80,
   "material": "dz_Glass"
+ },
+ "SHOPIN_0": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_1": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_2": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_3": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_4": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_5": {
+  "triangles": 232,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_6": {
+  "triangles": 394,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_7": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_8": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_9": {
+  "triangles": 144,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_10": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_11": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_12": {
+  "triangles": 394,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_13": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_14": {
+  "triangles": 682,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_15": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_16": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_17": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_18": {
+  "triangles": 128,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_19": {
+  "triangles": 282,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_20": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_21": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_22": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_23": {
+  "triangles": 278,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_24": {
+  "triangles": 148,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_25": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_26": {
+  "triangles": 106,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_27": {
+  "triangles": 80,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_28": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_29": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_30": {
+  "triangles": 118,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_31": {
+  "triangles": 382,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_32": {
+  "triangles": 144,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_33": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_34": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_35": {
+  "triangles": 382,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_36": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_37": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_38": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_39": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_40": {
+  "triangles": 110,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_41": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_42": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_43": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_44": {
+  "triangles": 282,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_45": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_46": {
+  "triangles": 154,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_47": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_48": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_49": {
+  "triangles": 242,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_50": {
+  "triangles": 120,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_51": {
+  "triangles": 104,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_52": {
+  "triangles": 92,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_53": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_54": {
+  "triangles": 382,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_55": {
+  "triangles": 80,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_56": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_57": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_58": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_59": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_60": {
+  "triangles": 110,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_61": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_62": {
+  "triangles": 232,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_63": {
+  "triangles": 382,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_64": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_65": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_66": {
+  "triangles": 144,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_67": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_68": {
+  "triangles": 394,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_69": {
+  "triangles": 118,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_70": {
+  "triangles": 154,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_71": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_72": {
+  "triangles": 242,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_73": {
+  "triangles": 682,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_74": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_75": {
+  "triangles": 128,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_76": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_77": {
+  "triangles": 108,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_78": {
+  "triangles": 282,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_79": {
+  "triangles": 104,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_80": {
+  "triangles": 114,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_81": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_82": {
+  "triangles": 84,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_83": {
+  "triangles": 80,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_84": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_85": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_86": {
+  "triangles": 394,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_87": {
+  "triangles": 88,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_88": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_89": {
+  "triangles": 118,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_90": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_91": {
+  "triangles": 144,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_92": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_93": {
+  "triangles": 98,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_94": {
+  "triangles": 232,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_95": {
+  "triangles": 394,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_96": {
+  "triangles": 272,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPIN_97": {
+  "triangles": 110,
+  "material": "dz_shopin_Bake"
+ },
+ "SHOPFAR_0": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_1": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_2": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_3": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_4": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_5": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_6": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_7": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_8": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_9": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_10": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_11": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_12": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_13": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_14": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_15": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_16": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_17": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_18": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_19": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_20": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_21": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_22": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_23": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_24": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_25": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_26": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_27": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_28": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_29": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_30": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_31": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_32": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_33": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_34": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_35": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_36": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_37": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_38": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_39": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_40": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_41": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_42": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_43": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_44": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_45": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_46": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_47": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_48": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_49": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_50": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_51": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_52": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_53": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_54": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_55": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_56": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_57": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_58": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_59": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_60": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_61": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_62": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_63": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_64": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_65": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_66": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_67": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_68": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_69": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_70": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_71": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_72": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_73": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_74": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_75": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_76": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_77": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_78": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_79": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_80": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_81": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_82": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_83": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_84": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_85": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_86": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_87": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_88": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_89": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_90": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_91": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_92": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_93": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_94": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_95": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_96": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "SHOPFAR_97": {
+  "triangles": 2,
+  "material": "dz_shopfar_Bake"
+ },
+ "DZ_signs": {
+  "triangles": 1006,
+  "material": "dz_signs_Bake"
  },
  "INST_vine2": {
   "triangles": 210,
@@ -228,10 +1080,10 @@
   "material": "dz_plant_Bake"
  },
  "_total": {
-  "triangles": 75117,
-  "materials": 11,
-  "meshes": 57,
-  "bytes": 12403980,
-  "footprints": 489
+  "triangles": 90897,
+  "materials": 15,
+  "meshes": 270,
+  "bytes": 14515472,
+  "footprints": 1905
  }
 }
