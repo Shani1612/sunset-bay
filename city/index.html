@@ -2162,12 +2162,14 @@ if(TLV){gltfL.load('assets/tlvlm.glb',g=>{TLVLMG=g;},undefined,e=>{console.warn(
   gltfL.load('assets/tlvlmd.glb',g=>{TLVLMDG=g;},undefined,e=>{console.warn('tlvlmd',e);TLVLMDG=false;});}
 let DZG=TLV?null:false;   // (Dizengoff Center, blender/make_dizengoff.py)
 if(TLV)gltfL.load('assets/dizengoff.glb',g=>{DZG=g;},undefined,e=>{console.warn('dizengoff',e);DZG=false;});
+let DZ3G=TLV?null:false;   // (three of its shops in full detail, blender/make_dz_shops3.py)
+if(TLV)gltfL.load('assets/dz_shops3.glb',g=>{DZ3G=g;},undefined,e=>{console.warn('dz_shops3',e);DZ3G=false;});
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz])=>{TLVD={index,roads,lm,dz};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||DZG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
+      .concat(['lm','dz','dz_shops3'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3])=>{TLVD={index,roads,lm,dz,dz3};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2272,8 +2274,8 @@ function tlvLandmarks(){
       if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shop|interior/i.test(n)?0.85:0.4;M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
     // (the 98 fit-outs are only ~16k triangles in all, on one material: merged by level and 60 m cell into a few
     // meshes, always there (frustum culled), so the far pictures SHOPFAR_n aren't needed at all)
-    DZG.scene.updateMatrixWorld(true);const grp={};
-    for(const id in base){const m=base[id];if(!m.isMesh)continue;const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
+    DZG.scene.updateMatrixWorld(true);const grp={},S3=DZ3G&&TLVD.dz3&&TLVD.dz3.shops||[],s3skip=new Set(S3.map(o=>String(o.n)));
+    for(const id in base){const m=base[id];if(!m.isMesh)continue;if(s3skip.has(id)){m.parent.remove(m);continue;}const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
       g.computeBoundingBox();const c=new THREE.Vector3();g.boundingBox.getCenter(c);const k=Math.round(c.y/3)+'|'+Math.floor(c.x/60)+'|'+Math.floor(c.z/60);
       (grp[k]||(grp[k]={g:[],M:m.material})).g.push(g);m.parent.remove(m);}
     for(const id in far)if(far[id].parent)far[id].parent.remove(far[id]);
@@ -2297,13 +2299,55 @@ function tlvLandmarks(){
       const H=lo.slice(0,-1).concat(hi.slice(0,-1));let mx=0,mz=0;for(const p of H){mx+=p[0];mz+=p[1];}mx/=H.length;mz/=H.length;
       TLVS.dzHull=H.map(([x,z])=>{const d=Math.hypot(x-mx,z-mz)||1;return [x+(x-mx)/d*8,z+(z-mz)/d*8];});}
     scene.add(DZG.scene);
-    if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0,DZ.y0?DZ.y0[i]:0));
+    // (in the three detailed shops the old fit-out's footprints go: those whose middle is 0.3 m or more inside the room)
+    const s3in=(x,z)=>S3.some(o=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%o.rect.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>0.3;}));
+    if(DZ.foot)DZ.foot.forEach((r,i)=>{if(S3.length){let cx=0,cz=0;for(const p of r){cx+=p[0];cz+=p[1];}if(s3in(cx/r.length,cz/r.length)&&(!DZ.y0||DZ.y0[i]<1))return;}tlvSolid([r],(DZ.h&&DZ.h[i])||23,0,DZ.y0?DZ.y0[i]:0);});
+    if(S3.length){if(DZ.spots)DZ.spots=DZ.spots.filter(p=>!(p.y<1&&s3in(p.x,p.z)));tlvShops3(S3);}
     // (the upper floors one walks on: DZ.levels' slabs, by 8 m cells; the escalators and stairs as ramps, like the bridges)
     if(DZ.levels){TLVS.dzLv=new Map();for(const L of DZ.levels){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of L.ring){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;(TLVS.dzLv.get(k)||TLVS.dzLv.set(k,[]).get(k)).push(L);}}}
     if(DZ.ramps)for(const R of DZ.ramps){const [ax,ay,az]=R.a,[bx,by,bz]=R.b,L=Math.hypot(bx-ax,bz-az)||1,S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,hw:(R.w||1.2)/2,ha:ay,hb:by};
       for(let t=0;t<=L+16;t+=8){const x=ax+S.ux*Math.min(t,L),z=az+S.uz*Math.min(t,L),k=Math.floor(x/16)+'|'+Math.floor(z/16);const l=TLVR.br.get(k)||TLVR.br.set(k,[]).get(k);if(!l.includes(S))l.push(S);}}}
 }
+// the three detailed shops (blender/make_dz_shops3.py, TLVD.dz3): PBR materials (their own normal and roughness maps)
+// lit only by their Cycles lightmaps (uv2, stored halved and sRGB: x2) and by a cube map taken in each room for the
+// reflections (tlvDzNear); no live light reaches them (the lights chunk swapped for one without the lamps, the sun and
+// the sky), so they look as baked, by day and night. Their walls and furniture stop the player by their real outlines
+const S3_LIGHTS=`GeometricContext geometry;geometry.position=-vViewPosition;geometry.normal=normal;
+geometry.viewDir=(isOrthographic)?vec3(0,0,1):normalize(vViewPosition);
+#ifdef CLEARCOAT
+geometry.clearcoatNormal=clearcoatNormal;
+#endif
+IncidentLight directLight;
+#if defined( RE_IndirectDiffuse )
+vec3 iblIrradiance=vec3(0.0);vec3 irradiance=vec3(0.0);
+#endif
+#if defined( RE_IndirectSpecular )
+vec3 radiance=vec3(0.0);vec3 clearcoatRadiance=vec3(0.0);
+#endif
+`;
+function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
+  const inner=(o,x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%o.rect.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;});
+  for(const o of S3){const R={o,mats:new Set(),cube:null,x:0,z:0,y:o.y||0.12,h:o.h||3.5,inner:(x,z,m)=>inner(o,x,z,m),solids:[]};
+    for(const p of o.rect){R.x+=p[0]/o.rect.length;R.z+=p[1]/o.rect.length;}TLVS.s3.push(R);byN[o.n]=R;
+    for(const w of (o.walls||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
+    for(const w of (o.solids||[])){tlvSolid([w.ring],w.y0+w.h,0,w.y0);R.solids.push(w);}}
+  const root=DZ3G.scene;root.name='DZ3';
+  root.traverse(m=>{if(!m.isMesh)return;let p=m,n=null;while(p){const k=/^S3_(\d+)/.exec(p.name||'');if(k){n=+k[1];break;}p=p.parent;}
+    const R=byN[n],M=m.material;m.castShadow=false;m.receiveShadow=false;if(!M||M.userData.s3)return;M.userData.s3=1;
+    if(R)R.mats.add(M);
+    M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';
+    if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
+    for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
+      const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.userData.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.userData.half=1;T.needsUpdate=true;}}});
+  for(const R of TLVS.s3){const o=R.o;if(!o.lm)continue;
+    TL.load(o.lm,t=>{t.encoding=THREE.sRGBEncoding;t.flipY=false;
+      for(const M of R.mats)if(!o.mats||o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;M.needsUpdate=true;}R.lmOk=1;},undefined,e=>console.warn('s3 lightmap',o.n,e));}
+  scene.add(root);
+  // (their people's places: the café's seats, the counters, the rails and tables to look at)
+  const D=TLVD.dz;if(D.spots)for(const o of S3)for(const p of (o.spots||[]))D.spots.push({x:p.x,y:o.y||0.12,z:p.z,yaw:p.yaw||0,kind:p.kind==='browse'?'window':p.kind});}
+// (the detailed shop the point is in, at that height)
+function tlvShop3At(x,z,y){if(!TLV||!TLVS.s3)return null;for(const R of TLVS.s3)if(Math.abs(y-R.y-1.4)<2.2&&tlvInPolyXZ(x,z,R.o.rect))return R;return null;}
 // a building's walls for the player and the cars (the outline's box for the cars, its rings for walking)
 function tlvSolid(rings,h,base,y0){   // (y0: the floor it stands on, for the mall's upper levels)
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
@@ -3650,6 +3694,11 @@ function mallNext(q){
 // near the mall, the cube map its glossy floor reflects (taken from the atrium, with the floor itself hidden)
 function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
   for(const S of TLVS.dzShop){const on=Math.hypot(S.x-cx,S.z-cz)<35;if(on===S.on)continue;S.on=on;S.a.visible=on;if(S.b)S.b.visible=!on;}
+  // (each detailed shop's own reflections: a cube map from the middle of its room, once its lightmap is in, one a frame)
+  if(TLVS.s3)for(const R of TLVS.s3)if(!R.cube&&R.lmOk&&Math.hypot(R.x-cx,R.z-cz)<40){
+    const rt=new THREE.WebGLCubeRenderTarget(MOBILE?64:128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(0.1,60,rt);
+    cc.position.set(R.x,R.y+1.5,R.z);scene.add(cc);cc.update(renderer,scene);scene.remove(cc);R.cube=rt;
+    for(const M of R.mats){M.envMap=rt.texture;M.envMapIntensity=/Glass/i.test(M.name)?1.2:0.8;M.needsUpdate=true;}break;}
   if(TLVS.dzFloor.length&&!TLVS.dzCube&&Math.hypot(TLVD.dz.atrium?TLVD.dz.atrium[0]-cx:0,TLVD.dz.atrium?TLVD.dz.atrium[2]-cz:0)<150){
     const at=TLVD.dz.atrium||(()=>{const b=new THREE.Box3();DZG.scene.traverse(m=>{if(m.isMesh&&TLVS.dzFloor.includes(m.material))b.expandByObject(m);});const c=new THREE.Vector3();b.getCenter(c);return [c.x,b.min.y,c.z];})();
     const rt=new THREE.WebGLCubeRenderTarget(MOBILE?128:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(0.5,400,rt);
@@ -12345,6 +12394,18 @@ function updateCamera(dt){
     if(lookT<=0&&Math.abs(c.v)>1.5){const want=c.v>=0?c.a:c.a+Math.PI;camYaw=turnTo(camYaw,want,dt*2.6);}}
   else camTarget.set(player.x,player.y+1.45,player.z);   // (the player's shoulders: they are 1.75 m)
   lookT-=dt;
+  // (in one of the mall's detailed shops: nearer, and walked out from the player toward where it would be, stopping
+  // 0.25 m short of a wall or of furniture taller than it, under the ceiling: never in a wall or behind a shelf)
+  const S3R=c?null:tlvShop3At(camTarget.x,camTarget.z,camTarget.y);
+  if(S3R){const dist=camFar?3.4:2.6,cp=Math.cos(camPitch),ce=S3R.y+S3R.h-0.2;
+    const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=Math.min(camTarget.y+Math.sin(camPitch)*dist,ce),wz=camTarget.z-Math.cos(camYaw)*cp*dist;
+    const n=Math.ceil(dist/0.1);let f=1;
+    for(let k=1;k<=n;k++){const t=k/n,x=lerp(camTarget.x,wx,t),y=lerp(camTarget.y,wy,t),z=lerp(camTarget.z,wz,t);
+      if(!S3R.inner(x,z,0.25)||S3R.solids.some(w=>y<w.y0+w.h+0.15&&y>w.y0-0.1&&tlvInPolyXZ(x,z,w.ring))){f=(k-1)/n;break;}}
+    f=Math.max(f,0.12);camPos.set(lerp(camTarget.x,wx,f),Math.max(lerp(camTarget.y,wy,f),S3R.y+0.5),lerp(camTarget.z,wz,f));
+    camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);
+    const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
+    sky.position.copy(camera.position);return;}
   const SU=c?null:shopAt(camTarget.x,camTarget.z);       // (in a shop: nearer, and kept in its room under its ceiling)
   const dist=SU?(camFar?3.6:2.9):(c?(camFar?11:7.4):(camFar?6.5:4.2)),cp=Math.cos(camPitch);
   const want=new THREE.Vector3(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(camPitch)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
