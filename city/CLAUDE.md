@@ -98,6 +98,28 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   bridges over the street, the round tower and the roof car parks. `tools/tlv/dz_views.json` has a camera for each
   of the user's photos (u01–u16); the renders are in `blender/renders/dizengoff/`.
 - In the game: `DZG` and `TLVDZH` in `city/index.html`. Materials named `*Lit` glow at night (`TLVS.dzL`).
+- The interior (the user's staged rebuild, in progress). The model and the game meet on these names:
+  - `*_Bake` materials: Cycles light baked in (warm 3000K strips, the shops' spill, AO). The game draws them unlit
+    (`MeshBasicMaterial`) with no shadows. `dz_floor_Bake` also reflects a cube map taken once from `DZ.atrium`
+    (`tlvDzNear`, reflectivity 0.06).
+  - Interior meshes `DZ_<part>_<zone>` (by building, level and 28 m stretch) so frustum culling works. Only `DZ_fac*`
+    and `DZ_roof*` cast shadows.
+  - `SHOPIN_n` (a shop's fit-out) is drawn within 35 m; beyond that `SHOPFAR_n`, a baked picture behind the glass.
+  - `INST_type` prototypes are drawn as `InstancedMesh` at `DZ.inst[type]` (`[x,y,z,yaw,scale]`); a phone gets every
+    other plant.
+  - In `dz.json.txt`, beside `hide`, `foot` and `h`:
+    - `y0`: each footprint's floor, so a wall upstairs doesn't stop the player downstairs (`tlvSolid`'s 4th argument,
+      checked in `tlvCollide`);
+    - `levels`: the upper floors' walkable outlines with holes, used by `tlvGroundY`, which picks the highest within
+      0.6 m above the feet;
+    - `ramps`: escalators and stairs, added to the bridge segments `TLVR.br`;
+    - `walk` (nodes `[x,y,z]` and edges), `spots` (`window`, `seat`, `counter`) and `shops`: the shoppers
+      (`tlvMallPeds`, `mallNext`, `DZM`). There are 50 within 160 m (30 on a phone), with a shop assistant at every
+      `counter`.
+- Performance (stage 0): the facade kit (`tlvKitRebuild`) is drawn only within `KIT_R` (110 m, 70 on a phone),
+  rebuilt every 20 m. It was 12.8M triangles a frame; now it's 1.7–2.2M.
+- The test machine has no GPU (SwiftShader), so its fps counter shows 0–2 everywhere. Measure draw calls and triangles
+  instead (`$SP/dzperf2.js` style: frustum-visible meshes × instances).
 - Where: Dizengoff Street between King George and Tchernichovsky, about (60–200, 200–370), south-east of
   Dizengoff Square.
 
