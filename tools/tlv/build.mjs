@@ -62,15 +62,43 @@ const num=v=>{if(v===undefined||v===null)return NaN;const m=String(v).replace(/,
 
 // ---- buildings
 const stat={buildings:0,height:0,levels:0,dflt:0,parts:0,roofs:0,skipped:0};
+// a building's height: its height tag, else its levels (3 m a storey, 1 m for the parapet and a taller ground floor),
+// else estimated after all are read (estimate(), below): null here
+const FL=3.0;
 function heightOf(t,id,areaM2){
   let h=num(t.height);if(isFinite(h)&&h>0){stat.height++;return h;}
   const lv=num(t['building:levels']);
-  if(isFinite(lv)&&lv>0){stat.levels++;const rl=num(t['roof:levels']);return lv*3.2+(isFinite(rl)?rl:0)*2.6+1.0;}
-  stat.dflt++;const k=t.building||t['building:part']||'yes';
-  let d={house:7,apartments:13,residential:13,yes:13,commercial:18,office:18,retail:6,garage:3,garages:3,shed:3,kiosk:3}[k];
-  if(d===undefined)d=13;
-  if(k==='yes'&&areaM2>2500)d=16;                    // (no data at all, and big)
-  return d+(hash(id)*2-1)*1.5;
+  if(isFinite(lv)&&lv>0){stat.levels++;const rl=num(t['roof:levels']);return lv*FL+(isFinite(rl)?rl:0)*2.6+1.0;}
+  stat.dflt++;return null;
+}
+// no data: the storeys from the building's kind and footprint, Tel Aviv's range (old blocks 3-4, newer 6-9, no towers
+// without data), pulled half way to the median of the known low and mid blocks (up to 9 storeys) within 70 m
+function storeysGuess(k,a,id){
+  const r=hash(id+'s'),j=hash(id+'j');
+  const fix={house:2,detached:2,retail:1+Math.round(r),kiosk:1,garage:1,garages:1,shed:1,carport:1,roof:1,ruins:1,construction:2,
+    kindergarten:1+Math.round(r),synagogue:2,religious:2,school:2+Math.round(r*2),parking:3+Math.round(r*2),industrial:2,warehouse:2,
+    service:1,transformer_tower:1,hospital:6+Math.round(r*3),hotel:6+Math.round(r*3),office:6+Math.round(r*3),commercial:4+Math.round(r*4)}[k];
+  if(fix!==undefined)return fix;
+  if(a<60)return 1;if(a<120)return 2+Math.round(r);
+  if(a<300)return r<0.12?6+Math.round(j*2):3+Math.round(j);            // (the old blocks; now and then a new one)
+  if(a<550)return r<0.3?6+Math.round(j*3):3+Math.round(j*1.4);
+  if(a<1000)return r<0.6?6+Math.round(j*3):4+Math.round(j);
+  return 6+Math.round(j*3);                                              // (big footprints: the newer blocks)
+}
+function estimate(){
+  const G=new Map(),key=(x,z)=>Math.floor(x/70)+'|'+Math.floor(z/70);
+  for(const b of B)if(b.h!==null&&b.lv&&b.lv<=9){const k=key(b.c[0],b.c[1]);if(!G.has(k))G.set(k,[]);G.get(k).push(b);}
+  let nb=0;
+  const SPH={fountain:1.2,monument:3,memorial:2.5,bunker:2.5,bridge:1,water_tower:18,tower:12};   // (no storeys: a height of its own)
+  for(const b of B){if(b.h!==null)continue;
+    if(SPH[b.kind]!==undefined){b.h=SPH[b.kind];continue;}
+    let s=storeysGuess(b.kind,b.a,b.id);
+    if(s>=3&&!/^(kindergarten|synagogue|religious|school|parking|retail)$/.test(b.kind)){
+      const L=[],i0=Math.floor(b.c[0]/70),j0=Math.floor(b.c[1]/70);
+      for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++)for(const o of G.get(i+'|'+j)||[])if(Math.hypot(o.c[0]-b.c[0],o.c[1]-b.c[1])<70)L.push(o.lv);
+      if(L.length>=3){L.sort((x,y)=>x-y);s=Math.round((s+L[L.length>>1])/2+(hash(b.id+'n')-0.5));nb++;}}
+    s=Math.max(1,Math.min(9,s));b.lv=s;b.h=s*FL+(s>=2?1.0:0.6)+(hash(b.id+'h')-0.5)*0.6;}
+  stat.near=nb;
 }
 function baseOf(t){const m=num(t.min_height);if(isFinite(m))return m;const l=num(t['building:min_level']);return isFinite(l)?l*3.2:0;}
 const B=[];
@@ -79,7 +107,7 @@ function addBld(id,t,outer,holes,part){
   const a=Math.abs(area2(o));if(a<12){stat.skipped++;return;}
   const hs=(holes||[]).map(ring).filter(h=>h&&Math.abs(area2(h))>=1).map(h=>orient(h,false));
   const kind=(t.amenity==='fountain'&&'fountain')||((t.historic==='monument'||t.historic==='memorial')&&t.historic)||t.building||t['building:part']||'yes';
-  const b={id,o:orient(o,true),holes:hs,h:heightOf(t,id,a),base:baseOf(t),kind,part:!!part};
+  const b={id,o:orient(o,true),holes:hs,h:heightOf(t,id,a),base:baseOf(t),kind,part:!!part,a};
   {const lv=num(t['building:levels']);if(isFinite(lv)&&lv>0)b.lv=Math.round(lv);}
   if(t['building:colour'])b.colour=t['building:colour'];if(t['roof:shape'])b.roof=t['roof:shape'];
   if(kind==='roof'){b.roofOnly=true;stat.roofs++;}
@@ -104,7 +132,7 @@ for(const o of outlines){if(o.outer.length<3)continue;
     for(const p of PG.get(i+','+j)||[])if(inPoly(p.c[0],p.c[1],o.outer)){has=true;break;}
   if(!has)addBld(o.id,o.t,o.outer,o.holes,false);}
 for(const p of parts){if(p.outer.length>=3){addBld(p.id,p.t,p.outer,p.holes,true);stat.parts++;}}
-stat.buildings=B.length;
+stat.buildings=B.length;estimate();
 
 // ---- road graph (cars) and the walk layer
 const CAR=new Set(['motorway','motorway_link','trunk','trunk_link','primary','primary_link','secondary','secondary_link','tertiary','tertiary_link','residential','unclassified','living_street','service']);
@@ -329,7 +357,7 @@ const ij=JSON.stringify(index);fs.writeFileSync(path.join(OUT,'index.json.txt'),
 const found=streetCheck(raw,bb);
 for(const s of STREETS)console.log((found[s]?'✓ ':'✗ ')+s);
 console.log('TLV_SHORE_X =',SHORE_X);
-console.log(`בניינים ${stat.buildings} (height ${stat.height}, levels ${stat.levels}, ברירת מחדל ${stat.dflt}; חלקים ${stat.parts}, גגות ${stat.roofs}, דולגו ${stat.skipped})`);
+console.log(`בניינים ${stat.buildings} (height ${stat.height}, levels ${stat.levels}, הערכה ${stat.dflt} (לפי שכנים ${stat.near}); חלקים ${stat.parts}, גגות ${stat.roofs}, דולגו ${stat.skipped})`);
 console.log(`הגבלות פנייה ${restr.length}`);
 console.log(`צמתים ${nodes.length}, קשתות ${edges.length}, רמזורים ${sigs.length}, מעברי חציה ${cross.length}, הליכה ${walk.length}`);
 const kb=v=>(v/1024).toFixed(0)+' KB';

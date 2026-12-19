@@ -80,6 +80,11 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   shops with lit interiors and signs, entrances, parapets and roof gear (`tlvMat`, `tlvBuildings`, `tlvDetail`).
 - The facade kit from Blender (`blender/make_tlvkit.py` → `assets/tlvkit.glb`), instanced by `tlvKitRebuild`; a
   quarter of the houses sandy yellow.
+- Building heights (`tools/tlv/build.mjs`, `heightOf` / `estimate`): the `height` tag, else `building:levels` × 3 m
+  + 1 m. With no data (5121 of 6674), the storeys come from the kind and footprint (old blocks 3–4, bigger
+  footprints 6–9, no towers without data), pulled half way to the median of known blocks within 70 m; fountains and
+  monuments get their own small heights. The game styles a building as a tower only above 31 m (`tlvStyle`).
+- The red bike tracks and cycleways are not drawn (taken off at the user's ask).
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.
