@@ -97,8 +97,8 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
     the clock tower and the fountain are floodlit (their own material copy, lit by its map: `TLVS.lmF`).
   - Compared with Wikimedia Commons photos (thumbnails from upload.wikimedia.org, 960px; the API rate-limits
     hard, so one request a minute): the clock tower (tall shaft, green gabled roof with the clocks), Azrieli
-    (silver grid to a flat top) and Shalom (a blank band and a glazed top storey). The fountain and the promenade
-    are still from written descriptions only.
+    (silver grid to a flat top) and Shalom (a blank band and a glazed top storey). The square's photos (Dizengoff
+    Square category) show it only from afar; the fountain and the promenade are still from written descriptions.
   - Not done: the ground around Azrieli and Jaffa is outside the map's data (empty).
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
