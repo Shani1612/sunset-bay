@@ -2259,7 +2259,7 @@ function tlvLandmarks(){
       if((k=/^SHOPIN_(\w+)/.exec(nm)))base[k[1]]=m;else if((k=/^SHOPFAR_(\w+)/.exec(nm)))far[k[1]]=m;else if((k=/^INST_(\w+)/.exec(nm))&&m.isMesh)protos[k[1]]=m;});
     DZG.scene.traverse(m=>{if(!m.isMesh)return;let M=m.material;const n=M.name||'';
       if(/_Bake/.test(n)){if(!M.userData.basic){const B=new THREE.MeshBasicMaterial({map:M.map,name:n,side:M.side,transparent:M.transparent,alphaTest:M.alphaTest});
-          if(/floor/i.test(n)){B.combine=THREE.MixOperation;B.reflectivity=0.12;TLVS.dzFloor.push(B);}M.userData.basic=B;}
+          if(/floor/i.test(n)){B.combine=THREE.MixOperation;B.reflectivity=0.06;TLVS.dzFloor.push(B);}M.userData.basic=B;}
         m.material=M=M.userData.basic;m.castShadow=false;m.receiveShadow=false;}
       else{m.castShadow=/^DZ_(fac|roof)/.test(m.name||'')&&!/Glass/i.test(n);m.receiveShadow=true;}   // (only the shell casts: the inside is under its roof)
       if(M.map)M.map.anisotropy=MAX_ANISO;
@@ -2269,19 +2269,25 @@ function tlvLandmarks(){
       // (the mall's shops and atrium are lit inside, so they glow bright by day too; the outside facade less)
       if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shop|interior/i.test(n)?0.85:0.4;M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
     for(const id in base){const c=new THREE.Vector3();new THREE.Box3().setFromObject(base[id]).getCenter(c);TLVS.dzShop.push({x:c.x,z:c.z,a:base[id],b:far[id]||null,on:true});}
-    for(const k in protos){const L=DZ.inst&&DZ.inst[k],m=protos[k];m.visible=false;if(!L||!L.length)continue;
+    for(const k in protos){let L=DZ.inst&&DZ.inst[k];const m=protos[k];m.visible=false;if(!L||!L.length)continue;
+      if(MOBILE&&/vine|bush|leafy|plant/i.test(k))L=L.filter((p,i)=>i%2===0);   // (a phone: every other plant)
       const I=new THREE.InstancedMesh(m.geometry,m.material,L.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
       L.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);P.set(p[0],p[1],p[2]);S.setScalar(p[4]||1);M4.compose(P,q,S);I.setMatrixAt(i,M4);});
       I.castShadow=false;I.receiveShadow=!m.material.isMeshBasicMaterial;I.frustumCulled=false;I.name='DZI_'+k;scene.add(I);}
     scene.add(DZG.scene);
-    if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0));}
+    if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0,DZ.y0?DZ.y0[i]:0));
+    // (the upper floors one walks on: DZ.levels' slabs, by 8 m cells; the escalators and stairs as ramps, like the bridges)
+    if(DZ.levels){TLVS.dzLv=new Map();for(const L of DZ.levels){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of L.ring){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+      for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;(TLVS.dzLv.get(k)||TLVS.dzLv.set(k,[]).get(k)).push(L);}}}
+    if(DZ.ramps)for(const R of DZ.ramps){const [ax,ay,az]=R.a,[bx,by,bz]=R.b,L=Math.hypot(bx-ax,bz-az)||1,S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,hw:(R.w||1.2)/2,ha:ay,hb:by};
+      for(let t=0;t<=L+16;t+=8){const x=ax+S.ux*Math.min(t,L),z=az+S.uz*Math.min(t,L),k=Math.floor(x/16)+'|'+Math.floor(z/16);const l=TLVR.br.get(k)||TLVR.br.set(k,[]).get(k);if(!l.includes(S))l.push(S);}}}
 }
 // a building's walls for the player and the cars (the outline's box for the cars, its rings for walking)
-function tlvSolid(rings,h,base){
+function tlvSolid(rings,h,base,y0){   // (y0: the floor it stands on, for the mall's upper levels)
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
   bldAdd(x0,x1,z0,z1,h);
   const s={x0,x1,z0,z1,bld:true};for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;if(!BLDG.has(k))BLDG.set(k,[]);BLDG.get(k).push(s);}
-  if(base<2){const B={rings,x0,x1,z0,z1,h};      // (the walls one walks or drives into: those down to the ground)
+  if(base<2){const B={rings,x0,x1,z0,z1,h,y0:y0||0};      // (the walls one walks or drives into: those down to the ground)
     for(let i=Math.floor((x0-4)/32);i<=Math.floor((x1+4)/32);i++)for(let j=Math.floor((z0-4)/32);j<=Math.floor((z1+4)/32);j++){const k=i+'|'+j;
       if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
 }
@@ -2305,8 +2311,8 @@ function tlvTiles(){
   if(TLVS.kitDirty&&!TLVS.tiles.some(t=>t.dq))tlvKitRebuild();
   if(bd){const t0=performance.now();try{tlvDetail(bd,MOBILE?2.5:4);TLVS.td=Math.max(TLVS.td||0,performance.now()-t0);}catch(e){console.warn('tlv detail '+bd.f,e);bd.dq=null;bd.Dc=[x,z];}}
 }
-function tlvInPoly(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
-function tlvInside(B,x,z){if(x<B.x0||x>B.x1||z<B.z0||z>B.z1||!tlvInPoly(x,z,B.rings[0]))return false;for(let k=1;k<B.rings.length;k++)if(tlvInPoly(x,z,B.rings[k]))return false;return true;}
+function tlvInPolyXZ(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
+function tlvInside(B,x,z){if(x<B.x0||x>B.x1||z<B.z0||z>B.z1||!tlvInPolyXZ(x,z,B.rings[0]))return false;for(let k=1;k<B.rings.length;k++)if(tlvInPolyXZ(x,z,B.rings[k]))return false;return true;}
 // ---- (the buildings' look) each building styled from its data alone (kind, height, floors) after Tel Aviv's streets:
 // plastered walls in white, cream, sand and pale yellow, weathered; windows by floors with louvred shutters, roller
 // shutters half down, bars on the ground floor; balconies (Bauhaus strips, small ones with railings, rounded ones,
@@ -2711,7 +2717,7 @@ function tlvDetail(t,ms){
     // the roof: a stair house; solar water heaters facing south, tanks, condensers, antennas, a dish, a pergola
     if(st.type===0&&st.floors>=2&&(!b.roof||b.roof==='flat')&&!over()){const y1=o.yr;
       const area=tlvArea(R0);let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R0){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-      const fits=(x,z,a,c)=>[[0,0],[a,0],[-a,0],[0,c],[0,-c],[a,c],[-a,-c],[a,-c],[-a,c]].every(([p,q])=>tlvInPoly(x+p,z+q,R0));
+      const fits=(x,z,a,c)=>[[0,0],[a,0],[-a,0],[0,c],[0,-c],[a,c],[-a,-c],[a,-c],[-a,c]].every(([p,q])=>tlvInPolyXZ(x+p,z+q,R0));
       const taken=[],free=(x,z,r)=>!taken.some(([a,c,rr])=>Math.abs(a-x)<rr+r&&Math.abs(c-z)<rr+r);
       if(area>110)for(let tries=0;tries<20;tries++){const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);if(!fits(x,z,2.2,2.2))continue;
         tlvBox(D,x,z,1,0,0,1,-1.6,1.6,-1.6,1.6,y1,y1+2.6,[st.fh,3.2,7,W],C,'b');taken.push([x,z,3]);
@@ -2813,6 +2819,9 @@ function tlvGroundY(x,z,hint){
     if(l)for(const S of l){const t=clamp(((x-S.ax)*S.ux+(z-S.az)*S.uz)/S.L,0,1),px=S.ax+S.ux*S.L*t,pz=S.az+S.uz*S.L*t;
       if(Math.hypot(x-px,z-pz)>S.hw)continue;const h=S.ha+(S.hb-S.ha)*t;if(h<0.3)continue;
       if(hint!==undefined&&hint<h-1.6)continue;if(best===null||h>best)best=h;}
+    if(best!==null)return best;}
+  if(TLVS.dzLv){const l=TLVS.dzLv.get(Math.floor(x/8)+'|'+Math.floor(z/8));let best=null;const f=hint===undefined?0:hint;   // (the mall's upper floors: the highest at most 0.6 m over the feet)
+    if(l)for(const L of l){if(L.y>f+0.6||(best!==null&&L.y<=best)||!tlvInPolyXZ(x,z,L.ring)||(L.holes||[]).some(H=>tlvInPolyXZ(x,z,H)))continue;best=L.y;}
     if(best!==null)return best;}
   {const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;}
   const d=x-tlvShoreAt(z),bw=tlvBeachW(z);return d<bw?tlvSandY(d,bw):0;}
@@ -3667,7 +3676,7 @@ function tlvMapLayer(m,S){
 // a circle against the buildings' walls: inside one, out by the nearest wall; else pushed off the walls it touches
 function tlvCollide(o,r){
   const l=TLVS.poly.get(Math.floor(o.x/32)+'|'+Math.floor(o.z/32));if(!l)return null;let hit=null;const oy=o.y||0;
-  for(const B of l){if(o.x<B.x0-r||o.x>B.x1+r||o.z<B.z0-r||o.z>B.z1+r||oy>B.h)continue;
+  for(const B of l){if(o.x<B.x0-r||o.x>B.x1+r||o.z<B.z0-r||o.z>B.z1+r||oy>B.h||oy+1.6<B.y0)continue;
     if(tlvInside(B,o.x,o.z)){let bd=1e9,bx=0,bz=0,nx=0,nz=0;
       for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
         const t=clamp(((o.x-a[0])*dx+(o.z-a[1])*dz)/L2,0,1),qx=a[0]+t*dx,qz=a[1]+t*dz,d=Math.hypot(o.x-qx,o.z-qz),L=Math.sqrt(L2);

@@ -1,52 +1,237 @@
 {
- "DZ_floor": {
-  "triangles": 58,
-  "material": "dz_floor"
- },
- "DZ_shop": {
-  "triangles": 2054,
-  "material": "dz_shops_Lit"
- },
- "DZ_int": {
-  "triangles": 5840,
-  "material": "dz_interior_Lit"
- },
- "DZ_sglass": {
-  "triangles": 522,
-  "material": "dz_ShopGlass"
- },
- "DZ_sky": {
-  "triangles": 224,
-  "material": "dz_SkylightGlass"
- },
- "DZ_glass": {
-  "triangles": 470,
-  "material": "dz_Glass"
- },
  "DZ_fac": {
-  "triangles": 15152,
+  "triangles": 15376,
   "material": "dz_facade_Lit"
  },
- "DZ_pave": {
-  "triangles": 2630,
-  "material": "dz_paving"
+ "DZ_glass": {
+  "triangles": 6,
+  "material": "dz_Glass"
  },
- "DZ_plant": {
-  "triangles": 1200,
-  "material": "dz_plants"
+ "DZ_int": {
+  "triangles": 718,
+  "material": "dz_interior_Lit"
+ },
+ "DZ_shop": {
+  "triangles": 264,
+  "material": "dz_shops_Lit"
+ },
+ "DZ_pave": {
+  "triangles": 2390,
+  "material": "dz_paving"
  },
  "DZ_roof": {
   "triangles": 259,
   "material": "dz_roof"
  },
  "DZ_props": {
-  "triangles": 45716,
+  "triangles": 16180,
   "material": "DizengoffProps"
  },
+ "DZ_floor_A0_0": {
+  "triangles": 90,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A0_1": {
+  "triangles": 102,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A0_2": {
+  "triangles": 96,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A0_3": {
+  "triangles": 2,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A1_0": {
+  "triangles": 110,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A1_1": {
+  "triangles": 136,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A1_2": {
+  "triangles": 136,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A2_0": {
+  "triangles": 110,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A2_1": {
+  "triangles": 118,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A2_2": {
+  "triangles": 146,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A3_0": {
+  "triangles": 56,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A3_1": {
+  "triangles": 58,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_floor_A3_2": {
+  "triangles": 80,
+  "material": "dz_floor_Bake"
+ },
+ "DZ_upper_A3_0": {
+  "triangles": 268,
+  "material": "dz_upper_Bake"
+ },
+ "DZ_upper_A3_1": {
+  "triangles": 250,
+  "material": "dz_upper_Bake"
+ },
+ "DZ_upper_A3_2": {
+  "triangles": 258,
+  "material": "dz_upper_Bake"
+ },
+ "DZ_upper_A3_3": {
+  "triangles": 6,
+  "material": "dz_upper_Bake"
+ },
+ "DZ_int_A0_0": {
+  "triangles": 3794,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A0_1": {
+  "triangles": 4632,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A0_2": {
+  "triangles": 2957,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A0_3": {
+  "triangles": 31,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A1_0": {
+  "triangles": 2066,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A1_1": {
+  "triangles": 3192,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A1_2": {
+  "triangles": 4122,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A1_3": {
+  "triangles": 28,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A2_0": {
+  "triangles": 1928,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A2_1": {
+  "triangles": 2456,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A2_2": {
+  "triangles": 4100,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A2_3": {
+  "triangles": 30,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A3_0": {
+  "triangles": 1436,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A3_1": {
+  "triangles": 1275,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A3_2": {
+  "triangles": 2887,
+  "material": "dz_int_Bake"
+ },
+ "DZ_int_A3_3": {
+  "triangles": 14,
+  "material": "dz_int_Bake"
+ },
+ "DZ_glass_A0_0": {
+  "triangles": 50,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A0_1": {
+  "triangles": 100,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A0_2": {
+  "triangles": 50,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A1_0": {
+  "triangles": 82,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A1_1": {
+  "triangles": 88,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A1_2": {
+  "triangles": 142,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A2_0": {
+  "triangles": 80,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A2_1": {
+  "triangles": 90,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A2_2": {
+  "triangles": 130,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A3_0": {
+  "triangles": 46,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A3_1": {
+  "triangles": 44,
+  "material": "dz_Glass"
+ },
+ "DZ_glass_A3_2": {
+  "triangles": 84,
+  "material": "dz_Glass"
+ },
+ "INST_vine2": {
+  "triangles": 210,
+  "material": "dz_plant_Bake"
+ },
+ "INST_vine4": {
+  "triangles": 432,
+  "material": "dz_plant_Bake"
+ },
+ "INST_vine7": {
+  "triangles": 638,
+  "material": "dz_plant_Bake"
+ },
+ "INST_bush": {
+  "triangles": 640,
+  "material": "dz_plant_Bake"
+ },
+ "INST_leafy": {
+  "triangles": 48,
+  "material": "dz_plant_Bake"
+ },
  "_total": {
-  "triangles": 74125,
+  "triangles": 75117,
   "materials": 11,
-  "bytes": 9544180,
+  "meshes": 57,
+  "bytes": 12403980,
   "footprints": 489
  }
 }
