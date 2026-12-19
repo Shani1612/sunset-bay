@@ -90,6 +90,21 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - **Speeds:** walking 1.4 m/s (5 km/h), running 4.17 m/s (15 km/h). City cars keep the street's `maxspeed`, or
   50 km/h when the street has no tag.
 
+## Dizengoff Center (from the user's 16 photos)
+- `blender/make_dizengoff.py` → `city/assets/dizengoff.glb` (about 49k triangles, a baked atlas) and
+  `city/assets/tlv/dz.json.txt`: `hide` (the 5 OSM ids it replaces: both blocks, the two bridges, the tower),
+  `foot`/`h` (the walls the player bumps into; they leave the arcades and the ground-floor atrium open) and `gate`.
+- It's built from the OSM outlines at real size: building A west of Dizengoff Street, building B east of it, two
+  bridges over the street, the round tower and the roof car parks. `tools/tlv/dz_views.json` has a camera for each
+  of the user's photos (u01–u16); the renders are in `blender/renders/dizengoff/`.
+- In the game: `DZG` and `TLVDZH` in `city/index.html`. Materials named `*Lit` glow at night (`TLVS.dzL`).
+- Where: Dizengoff Street between King George and Tchernichovsky, about (60–200, 200–370), south-east of
+  Dizengoff Square.
+
+## City bus
+`blender/make_bus.py` → `city/assets/bus.glb` (12 × 2.55 m). `tlvTraffic` puts up to 5 buses (2 on a phone) on
+primary, secondary and tertiary streets.
+
 ## What works
 - Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,
   shops with lit interiors and signs, entrances, parapets and roof gear (`tlvMat`, `tlvBuildings`, `tlvDetail`).

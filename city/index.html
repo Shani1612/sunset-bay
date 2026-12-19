@@ -2109,7 +2109,8 @@ gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',
 let RAILG=null,TRAING=null;
 gltfL.load('assets/rail.glb',g=>{RAILG=g;},undefined,e=>{console.warn('rail',e);RAILG=false;});
 gltfL.load('assets/train.glb',g=>{TRAING=g;},undefined,e=>{console.warn('train',e);TRAING=false;});
-let POLICEG=null;
+let POLICEG=null,BUSG=TLV?null:false;
+if(TLV)gltfL.load('assets/bus.glb',g=>{BUSG=g;},undefined,e=>{console.warn('bus',e);BUSG=false;});   // (Tel Aviv's city bus, blender/make_bus.py)
 gltfL.load('assets/police.glb',g=>{POLICEG=g;},undefined,e=>{console.warn('police',e);POLICEG=false;});
 gltfL.load('assets/river.glb',g=>{RIVERG=g;},undefined,e=>{console.warn('river',e);RIVERG=false;});
 // Highway 6's two bridges (blender/make_bridge2.py)
@@ -2157,12 +2158,14 @@ if(TLV)gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn
 let TLVLMG=TLV?null:false,TLVLMDG=TLV?null:false;   // (the landmarks, blender/make_tlvlandmarks.py: the towers; the detailed pieces)
 if(TLV){gltfL.load('assets/tlvlm.glb',g=>{TLVLMG=g;},undefined,e=>{console.warn('tlvlm',e);TLVLMG=false;});
   gltfL.load('assets/tlvlmd.glb',g=>{TLVLMDG=g;},undefined,e=>{console.warn('tlvlmd',e);TLVLMDG=false;});}
+let DZG=TLV?null:false;   // (Dizengoff Center, blender/make_dizengoff.py)
+if(TLV)gltfL.load('assets/dizengoff.glb',g=>{DZG=g;},undefined,e=>{console.warn('dizengoff',e);DZG=false;});
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat([fetch('assets/tlv/lm.json.txt').then(r=>r.ok?r.json():null).catch(()=>null)]))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm])=>{TLVD={index,roads,lm};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+      .concat(['lm','dz'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz])=>{TLVD={index,roads,lm,dz};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||DZG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2211,6 +2214,8 @@ function tlvWorld(){
   POSTS.clear();LSOL.clear();
   newChunk(true);                                      // (the frame draws once there is a chunk)
   TLVLMH=TLVD.lm&&TLVD.lm.hide?new Set(TLVD.lm.hide):null;
+  // (Dizengoff Center: its OSM blocks hidden, and their walls too: the model's own (TLVD.dz.foot) leave the arcades and the atrium open)
+  TLVDZH=TLVD.dz&&TLVD.dz.hide&&DZG?new Set(TLVD.dz.hide):null;if(TLVDZH){TLVLMH=TLVLMH||new Set();for(const i of TLVDZH)TLVLMH.add(i);}
   TLVS.mat=tlvMat();try{TLVS.kit=tlvKitLoad();}catch(e){console.warn('tlvkit',e);TLVS.kit=null;}
   TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
   tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
@@ -2223,7 +2228,7 @@ function tlvWorld(){
 // the game's metres); the promenade's pergolas, benches and lamps instanced at their places (assets/tlv/lm.json.txt).
 // The OSM buildings they replace are not drawn (TLVLMH) but keep their walls; the ones outside the map's data get
 // their walls here. Their lit windows (an emissive map) turn on with the night (tlvLife)
-let TLVLMH=null;
+let TLVLMH=null,TLVDZH=null;
 function tlvLandmarks(){
   const L=TLVD.lm;TLVS.lmE=[];TLVS.lmF=[];
   const prep=o=>o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.receiveShadow=true;const M=m.material;
@@ -2241,6 +2246,14 @@ function tlvLandmarks(){
           by[k].forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]);P.set(p[1],tlvGroundY(p[1],p[2]),p[2]);M4.compose(P,q,S).multiply(m.matrixWorld);I.setMatrixAt(i,M4);});
           I.castShadow=k!=='Lamp';I.receiveShadow=true;I.computeBoundingSphere&&I.computeBoundingSphere();scene.add(I);});}}}
   if(L&&L.foot)for(const k in L.foot)tlvSolid([L.foot[k]],(L.h&&L.h[k])||20,0);
+  // Dizengoff Center (assets/dizengoff.glb, world coordinates): its glass casts no shadow (the atrium's skylight lets
+  // the sun in); its lit materials ('Lit': the shopfronts, the atrium's lamps) glow, more at night (tlvLife)
+  const DZ=TLVD.dz;TLVS.dzL=[];
+  if(DZG&&DZ){DZG.scene.traverse(m=>{if(!m.isMesh)return;const M=m.material,n=M.name||'';m.castShadow=!/Glass/i.test(n);m.receiveShadow=true;
+      if(M.map)M.map.anisotropy=MAX_ANISO;
+      if(/Lit/.test(n)){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.95,0.85);M.emissiveIntensity=0.4;TLVS.dzL.push(M);}});
+    scene.add(DZG.scene);
+    if(DZ.foot)DZ.foot.forEach((r,i)=>tlvSolid([r],(DZ.h&&DZ.h[i])||23,0));}
 }
 // a building's walls for the player and the cars (the outline's box for the cars, its rings for walking)
 function tlvSolid(rings,h,base){
@@ -2530,7 +2543,7 @@ function tlvBuildings(t,J){
   for(const b of J.buildings){
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     const y1=b.h,y0=b.roofOnly?b.h-0.3:b.base;if(!(y1>y0))continue;
-    if(TLVLMH&&TLVLMH.has(b.id)){if(first)tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
+    if(TLVLMH&&TLVLMH.has(b.id)){if(first&&!(TLVDZH&&TLVDZH.has(b.id)))tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
     const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A];
     const code=(ty,fl)=>ty+8*((fl||0)|(st.stone?16:0)),R0=rings[0],n0=R0.length;
     // which ground-floor walls are shop fronts (on a main street; every wall of a 'retail' building)
@@ -3453,7 +3466,9 @@ function tlvTraffic(){
   for(let tr=0;tr<(TLVT.init?6:400)&&n<N;tr++){const e=pick(near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
     const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(TLVT.init&&Math.hypot(p.x-cx,p.z-cz)<220&&seen(p.x,1,p.z,3,false))continue;let free=true;nearCars(p.x,p.z,o=>{if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;});
     for(const o of TLVT.cars)if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;if(!free)continue;
-    let c=TLVT.cars.find(o=>o.hidden);if(!c){c=makeCar(pick(CAR_KINDS),pick(CARCOLS));c.td={};TLVT.cars.push(c);}
+    // (a few city buses, on the main streets: Dizengoff, Ibn Gabirol, King George...)
+    const bus=!!CARS.bus&&/^(primary|secondary|tertiary)$/.test(e.type)&&TLVT.cars.filter(o=>!o.hidden&&o.kind==='bus').length<(MOBILE?2:5);
+    let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_KINDS),bus?'#ecebe6':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
     c.hidden=false;c.mode='ai';c.x=p.x;c.z=p.z;c.a=c.prevA=p.a;c.y=groundY(p.x,p.z);c.v=c.cruise*0.6;c.ghost=0;c.bump=0;c.stuck=0;
     tlvSetEdge(c,e,dir,k,s);n++;}
   TLVT.init=true;}
@@ -3523,7 +3538,8 @@ function tlvPeds(){const cx=camera.position.x,cz=camera.position.z,N=MOBILE?[90,
   TLVT.pinit=true;}
 function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
   if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
-  if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;  // (the clock tower and fountain floodlit)
+  if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;
+  if(TLVS.dzL)for(const M of TLVS.dzL)M.emissiveIntensity=0.4+Math.max(0,NIGHT.n)*0.6;   // (Dizengoff Center's shops and lamps)  // (the clock tower and fountain floodlit)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
@@ -3622,6 +3638,13 @@ function buildWorld(){
   for(const n of ['Lamp','Hydrant','Bin','Bollard','Manhole','Signal','Bench','Palm0','Palm1','Palm2','Palm0L','Palm1L','Palm2L','Tree0','Tree1','Tree0L','Tree1L'])
     PROPS[n]=tpl(PALMSG.scene.getObjectByName(n)?PALMSG.scene:PROPSG.scene.getObjectByName(n)?PROPSG.scene:CITY.scene,n,false);   // (the newest models' when made)
   for(const n of STREET_THINGS)PROPS[n]=tpl(PROPSG.scene,n,false);
+  // the city bus (12 m, Tel Aviv): a kind of its own, never one of CAR_KINDS (not parked, not on the highway)
+  if(BUSG)try{const k='bus',body=tpl(BUSG.scene,k+'_body',true),T={body,door:tpl(BUSG.scene,k+'_door',true),wheel:tpl(BUSG.scene,k+'_wheel',true),
+      lod1:tpl(BUSG.scene,k+'_lod1',true),lod2:tpl(BUSG.scene,k+'_lod2',true),steer:tpl(BUSG.scene,k+'_steer',true),x:body.x};
+    for(const part of [T.body,T.door,T.wheel,T.lod1,T.lod2,T.steer])for(const p of part.parts){
+      if(p.name==='Glass'){p.mat.opacity=0.42;p.mat.depthWrite=false;}
+      for(const t of [p.mat.map,p.mat.roughnessMap,p.mat.metalnessMap])if(t){t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.needsUpdate=true;}}
+    T.width=2*T.x.half_width;T.len=T.x.length;CARS.bus=T;VPOOL.bus=[];}catch(e){console.warn('bus',e);delete CARS.bus;}
   // number plates: where each model's plates are (front and back), from its 'Plate' faces (not drawn themselves)
   for(const k in CARS){
     const pl=CARS[k].body.parts.find(p=>p.name==='Plate');CARS[k].plates=[];if(!pl)continue;
@@ -10737,11 +10760,13 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1],z:X.seat[2]}};
-  if(kind!=='police')carLooks(c);
+  if(kind!=='police'&&kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
-function carCircles(c){const f={x:Math.sin(c.a),z:Math.cos(c.a)},o=c.len/2-c.hw;return [{x:c.x+f.x*o,z:c.z+f.z*o},{x:c.x,z:c.z},{x:c.x-f.x*o,z:c.z-f.z*o}];}
+function carCircles(c){const f={x:Math.sin(c.a),z:Math.cos(c.a)},o=c.len/2-c.hw;
+  if(c.len>6){const n=Math.ceil(o*2/(c.hw*1.4))+1,out=[];for(let i=0;i<n;i++){const t=o-2*o*i/(n-1);out.push({x:c.x+f.x*t,z:c.z+f.z*t});}return out;}   // (a bus: a circle every ~1.8 m)
+  return [{x:c.x+f.x*o,z:c.z+f.z*o},{x:c.x,z:c.z},{x:c.x-f.x*o,z:c.z-f.z*o}];}
 // the suspension: each wheel on the ground under it (a curb lifts it 15 cm), the body on springs above the four
 // (heave, pitch, roll), leaning under braking, accelerating and cornering; each wheel's travel from the body is held
 // within the model's bump and droop (the bump is what its wheel arches are checked for, at full lock)
@@ -11472,7 +11497,7 @@ function drawTrucks(){
 // load on each wheel shifting under braking, accelerating and cornering, a friction circle), the engine through an
 // automatic gearbox, brakes (65/35), the handbrake locking the rear wheels, drag; then collisions as boxes.
 const PH=1/120,GRAV=9.81,MU=1.0;
-const CDA={hatch:0.66,sedan:0.62,suv:0.82,police:0.64};
+const CDA={hatch:0.66,sedan:0.62,suv:0.82,police:0.64,bus:2.1};
 function carSpec(c){
   const T=CARS[c.kind];if(T.ph)return T.ph;const X=T.x;
   const L=X.wheels_front-X.wheels_rear,front=X.drive==='awd'?0.55:0.60;          // weight on the front axle (engine in front)
@@ -12747,7 +12772,7 @@ function drawFarCars(){
 // the nearest cars (the player's always) get the detailed models, the rest are instanced, none beyond 330 m
 function placeCars(dt){
   camera.updateMatrixWorld();_pv.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);_frus.setFromProjectionMatrix(_pv);
-  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[],police:[]},far2=CAR_LOD*3.2;
+  const cx=camera.position.x,cz=camera.position.z,want={hatch:[],sedan:[],suv:[],police:[],bus:[]},far2=CAR_LOD*3.2;
   for(const c of ALLCARS){
     if(c.hidden){if(c.vis)detachVis(c);c.farI=0;continue;}
     const d=Math.hypot(c.x-cx,c.z-cz);c.dc=d;
@@ -13277,7 +13302,7 @@ function policeKind(){
   T.cop={roofY:bb.max.y-0.01,roofZ:n?zs/n:0,noseZ:bb.max.z,band:{y0:bb.min.y+H*0.42,y1:bb.min.y+H*0.53,z0:-0.35,z1:1.45}};
   T.bar=tpl(POLICEG.scene,'Lightbar',false);T.lens=tpl(POLICEG.scene,'LightbarLens',false);T.push=tpl(POLICEG.scene,'PushBar',false);
   COPU.lensOn=copLensMat(true);COPU.lensOff=copLensMat(false);
-  DRAW_KINDS=CAR_KINDS.concat(['police']);
+  DRAW_KINDS=CAR_KINDS.concat(['police']);if(CARS.bus)DRAW_KINDS=DRAW_KINDS.concat(['bus']);
 }
 // a police car's near model's extras (makeVis's, for the police kind)
 function dressPolice(v){
@@ -13695,7 +13720,7 @@ const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,h
   chat:{i:0,s:'',t:-99},log:[],name:'',hostOff:null,hostW:null,wxMode:'auto',
   stats:{tx:0,max:0,chunks:0,rx:0,applied:0},planes:[],claimLost:0,status:''};
 const MP_DELAY=0.2,MP_PDELAY=0.3,MP_MAXB64=3300;
-const MP_KINDS=['hatch','sedan','suv','police'];
+const MP_KINDS=['hatch','sedan','suv','police','bus'];
 const MP_RACKC=[['#1b1c1f','#2a2c30','#d8d8d4','#3b3f45'],['#c0392b','#1f6fb2','#2e2e2e','#e2c21c','#2a8a4a'],['#f2efe6','#3fb3c9','#f08a24','#e8d44d','#e5e1d6']];
 const MP_RIMC=[null,'#141518','#3c3f44','#d9d9d6','#7a5a2e'];
 const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));

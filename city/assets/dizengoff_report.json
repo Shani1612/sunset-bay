@@ -1,0 +1,72 @@
+{
+ "DZ_floor": {
+  "triangles": 58,
+  "material": "dz_floor"
+ },
+ "DZ_shop": {
+  "triangles": 694,
+  "material": "dz_shops_Lit"
+ },
+ "DZ_int": {
+  "triangles": 2936,
+  "material": "dz_interior_Lit"
+ },
+ "DZ_sky": {
+  "triangles": 224,
+  "material": "dz_SkylightGlass"
+ },
+ "DZ_glass": {
+  "triangles": 296,
+  "material": "dz_Glass"
+ },
+ "DZ_fac": {
+  "triangles": 15152,
+  "material": "dz_facade_Lit"
+ },
+ "DZ_pave": {
+  "triangles": 2630,
+  "material": "dz_paving"
+ },
+ "DZ_plant": {
+  "triangles": 1160,
+  "material": "dz_plants"
+ },
+ "DZ_roof": {
+  "triangles": 259,
+  "material": "dz_roof"
+ },
+ "DZ_props_ext": {
+  "triangles": 4924,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_tower": {
+  "triangles": 240,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_cars": {
+  "triangles": 11916,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_rails": {
+  "triangles": 4180,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_stairs": {
+  "triangles": 1236,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_esc": {
+  "triangles": 1536,
+  "material": "DizengoffProps"
+ },
+ "DZ_props_kiosk": {
+  "triangles": 1368,
+  "material": "DizengoffProps"
+ },
+ "_total": {
+  "triangles": 48809,
+  "materials": 10,
+  "bytes": 7393428,
+  "footprints": 464
+ }
+}

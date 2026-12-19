@@ -1,0 +1,190 @@
+{
+ "bus_body": {
+  "triangles": 3271,
+  "size": [
+   12.414,
+   3.08,
+   2.806
+  ],
+  "min": [
+   -6.054,
+   -1.54,
+   0.3
+  ],
+  "max": [
+   6.36,
+   1.54,
+   3.106
+  ],
+  "materials": [
+   "Glass",
+   "Lamps",
+   "Paint",
+   "Plate",
+   "Trim"
+  ]
+ },
+ "bus_door": {
+  "triangles": 40,
+  "size": [
+   0.85,
+   0.065,
+   2.03
+  ],
+  "min": [
+   -0.85,
+   -0.04,
+   0.42
+  ],
+  "max": [
+   0.0,
+   0.025,
+   2.45
+  ],
+  "materials": [
+   "Glass",
+   "Paint",
+   "Trim"
+  ]
+ },
+ "bus_wheel": {
+  "triangles": 2122,
+  "size": [
+   1.012,
+   0.28,
+   1.012
+  ],
+  "min": [
+   -0.506,
+   -0.14,
+   -0.506
+  ],
+  "max": [
+   0.506,
+   0.14,
+   0.506
+  ],
+  "materials": [
+   "Trim"
+  ]
+ },
+ "bus_steer": {
+  "triangles": 356,
+  "size": [
+   0.137,
+   0.442,
+   0.427
+  ],
+  "min": [
+   -0.069,
+   -0.221,
+   -0.213
+  ],
+  "max": [
+   0.069,
+   0.221,
+   0.213
+  ],
+  "materials": [
+   "Trim"
+  ]
+ },
+ "bus_lod1": {
+  "triangles": 2199,
+  "size": [
+   12.414,
+   3.08,
+   3.1
+  ],
+  "min": [
+   -6.054,
+   -1.54,
+   0.0
+  ],
+  "max": [
+   6.36,
+   1.54,
+   3.1
+  ],
+  "materials": [
+   "Glass",
+   "Lamps",
+   "Paint",
+   "Plate",
+   "Trim"
+  ]
+ },
+ "bus_lod2": {
+  "triangles": 574,
+  "size": [
+   12.364,
+   3.04,
+   3.1
+  ],
+  "min": [
+   -6.004,
+   -1.52,
+   0.0
+  ],
+  "max": [
+   6.36,
+   1.52,
+   3.1
+  ],
+  "materials": [
+   "Lamps",
+   "Paint",
+   "Plate",
+   "Trim"
+  ]
+ },
+ "near_triangles": 5433,
+ "fails": [],
+ "ok": true,
+ "extras": {
+  "steer_c": [
+   0.72,
+   1.555,
+   4.5
+  ],
+  "steer_n": [
+   0.0,
+   0.2588,
+   -0.9659
+  ],
+  "wheels_front": 3.3,
+  "wheels_rear": -2.7,
+  "track": 1.075,
+  "wheel_r": 0.5058,
+  "half_width": 1.275,
+  "length": 12.0,
+  "seat": [
+   0.72,
+   1.04,
+   4.25
+  ],
+  "door_hinge": [
+   1.275,
+   0.0,
+   4.85
+  ],
+  "door_open": 1.1345,
+  "vmax": 22,
+  "mass": 12000,
+  "cog_h": 1.05,
+  "drive": "rwd",
+  "power_kw": 230,
+  "torque_nm": 1250,
+  "gears": [
+   3.49,
+   1.86,
+   1.41,
+   1.0,
+   0.75,
+   0.65
+  ],
+  "final_drive": 6.2,
+  "bump": 0.06,
+  "droop": 0.08
+ }
+}
