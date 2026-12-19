@@ -3566,8 +3566,55 @@ function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
   if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
   if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;
   if(TLVS.dzShop)tlvDzNear();
+  if(TLVD.dz&&TLVD.dz.walk)try{tlvMallPeds();}catch(e){if(!DZM.err){DZM.err=1;console.warn('mall peds',e);}}
   if(TLVS.dzL)for(const M of TLVS.dzL)M.emissiveIntensity=M.userData.dzBase+Math.max(0,NIGHT.n)*(1-M.userData.dzBase);   // (Dizengoff Center's shops and lamps)  // (the clock tower and fountain floodlit)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
+// Dizengoff Center's shoppers, on its walking graph (DZ.walk: nodes [x,y,z], edges) and at its spots (DZ.spots:
+// window, seat, counter): 50 (30 on a phone) while the camera is within 160 m. They wander the aisles and
+// escalators, stop at shop windows, go into the shops, sit in the cafés; one stands behind each till.
+const DZM={peds:[],adj:null,used:new Set()};
+function tlvMallPeds(){const D=TLVD.dz,N=D.walk.nodes;if(!N.length||!DZG)return;
+  if(!DZM.adj){DZM.adj=N.map(()=>[]);for(const [a,b] of D.walk.edges){DZM.adj[a].push(b);DZM.adj[b].push(a);}
+    let cx=0,cz=0;for(const n of N){cx+=n[0];cz+=n[2];}DZM.c=[cx/N.length,cz/N.length];
+    DZM.sp=(D.spots||[]).map(s=>Object.assign({ni:mallNode(s.x,s.y,s.z)},s));}
+  const near=Math.hypot(camera.position.x-DZM.c[0],camera.position.z-DZM.c[1])<160,want=near?(MOBILE?30:50):0;
+  DZM.peds=DZM.peds.filter(q=>peds.includes(q));
+  while(DZM.peds.length>want){const q=DZM.peds.pop();if(q.spot)DZM.used.delete(q.spot);removePed(q);}
+  for(let k=0;DZM.peds.length<want&&k<10;k++){
+    const keep=DZM.sp.find(s=>s.kind==='counter'&&!DZM.used.has(s));
+    const i=keep?keep.ni:Math.floor(Math.random()*N.length),n=N[i],q=spawnPed(keep?keep.x:n[0],keep?keep.z:n[2],true);if(!q)break;
+    q.mall=true;q.mi=i;q.y=keep?keep.y:n[1];q.spd=rand(0.9,1.4);DZM.peds.push(q);
+    if(keep){DZM.used.add(keep);q.spot=keep;stopStill(q,'Idle',1e9,keep.yaw);}else mallNext(q);}}
+function mallNode(x,y,z){const N=TLVD.dz.walk.nodes;let b=0,bd=1e9;N.forEach((n,i)=>{const d=Math.hypot(n[0]-x,n[2]-z)+Math.abs(n[1]-y)*4;if(d<bd){bd=d;b=i;}});return b;}
+// the nodes from a to b (breadth first: the graph's edges are short)
+function mallRoute(a,b){if(a===b)return [a];const prev=new Map([[a,-1]]),Q=[a];
+  while(Q.length){const u=Q.shift();for(const v of DZM.adj[u])if(!prev.has(v)){prev.set(v,u);if(v===b){const r=[b];let p=u;while(p!==-1){r.push(p);p=prev.get(p);}return r.reverse();}Q.push(v);}}
+  return null;}
+const mallPt=i=>{const n=TLVD.dz.walk.nodes[i];return {x:n[0]+rand(-0.6,0.6),y:n[1],z:n[2]+rand(-0.6,0.6)};};
+function mallNext(q){
+  if(q.spot){DZM.used.delete(q.spot);q.spot=null;}
+  const N=TLVD.dz.walk.nodes;if(q.mi===undefined)q.mi=mallNode(q.x,q.y||0,q.z);q.y=N[q.mi][1];
+  const go=(path,end,after)=>{q.mode='path';q.path=path;q.after=after;q.mi=end;};
+  const r=Math.random(),free=k=>DZM.sp.filter(s=>s.kind===k&&!DZM.used.has(s)&&Math.hypot(s.x-q.x,s.z-q.z)<45&&Math.abs(s.y-q.y)<3.5);
+  // (a window or a café seat near: walk there along the graph)
+  const kind=r<0.3?'window':r<0.45?'seat':null,L=kind?free(kind):[];
+  if(L.length){const s=pick(L),R=mallRoute(q.mi,s.ni);if(R){DZM.used.add(s);q.spot=s;
+      const P=R.slice(1).map(mallPt);
+      if(kind==='window'){P.push({x:s.x,y:s.y,z:s.z});go(P,s.ni,()=>stopStill(q,Math.random()<0.25?'Phone':'Look',rand(6,18),s.yaw));return;}
+      const si=seatInfo(q),fx=Math.sin(s.yaw),fz=Math.cos(s.yaw),fl=N[s.ni][1];
+      P.push({x:s.x+fx*(si.y+0.45),y:fl,z:s.z+fz*(si.y+0.45)});
+      go(P,s.ni,()=>{q.x=s.x+fx*si.y;q.z=s.z+fz*si.y;q.y=s.y-si.h;stopStill(q,Math.random()<0.3?'SitPhone':'Sit',rand(20,60),s.yaw);});return;}}
+  // (into a shop on this floor: to its door, a look round inside, and out again)
+  if(r>0.45&&r<0.65){const S=(TLVD.dz.shops||[]).filter(o=>o.door&&o.inside&&Math.hypot(o.door[0]-q.x,o.door[1]-q.z)<50&&Math.abs((o.y!==undefined?o.y:q.y)-q.y)<3.5);
+    if(S.length){const o=pick(S);o.ni=o.ni!==undefined?o.ni:mallNode(o.door[0],q.y,o.door[1]);const R=mallRoute(q.mi,o.ni);
+      if(R){const fl=TLVD.dz.walk.nodes[o.ni][1],P=R.slice(1).map(mallPt),D={x:o.door[0],y:fl,z:o.door[1]};
+        P.push(D,{x:o.inside[0]+rand(-1.5,1.5),y:fl,z:o.inside[1]+rand(-1.5,1.5)});
+        go(P,o.ni,()=>stopStill(q,'Look',rand(8,20)));
+        const f=q.after;q.after=()=>{f();q.task.done=()=>{q.mode='path';q.path=[Object.assign({},D),mallPt(o.ni)];q.after=()=>mallNext(q);};};return;}}}
+  // (otherwise wander 4-10 edges on, not straight back)
+  const P=[];let u=q.mi,prev=-1;for(let k=0,n=Math.floor(rand(4,11));k<n;k++){const nb=DZM.adj[u].filter(v=>v!==prev);const v=nb.length?pick(nb):prev;if(v<0)break;P.push(mallPt(v));prev=u;u=v;}
+  if(!P.length){stopStill(q,'Idle',rand(5,12));return;}
+  go(P,u,()=>mallNext(q));}
 // Dizengoff Center: each shop's fit-out shown within 35 m (its baked picture behind the glass beyond), and once,
 // near the mall, the cube map its glossy floor reflects (taken from the atrium, with the floor itself hidden)
 function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
@@ -11757,6 +11804,7 @@ function spawnPed(x,z,force){   // (force: past the crowd's cap: the police's of
   lookFor(q);peds.push(q);WALKERS.push(q);joinNearestLoop(q);return q;
 }
 function joinNearestLoop(q){
+  if(q.mall){mallNext(q);return;}
   if(TLV){tlvPedJoin(q);return;}
   let best=null,bd=1e9;
   for(const b of BLOCKS){const r=loopRect(b,q.off);for(let t=0;t<2*(r.x1-r.x0+r.z1-r.z0);t+=4){const p=loopPos(r,t),d=Math.hypot(p.x-q.x,p.z-q.z);if(d<bd){bd=d;best={b,t,p};}}}
@@ -11817,7 +11865,7 @@ function updatePed(q,dt){
   }else if(q.mode==='cop'){speed=updateOfficer(q,dt);
   }else if(q.mode==='wait'){
   }else if(q.mode==='sit'){updateSit(q,dt);
-  }else if(q.mode==='still'){const T=q.task;T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0)standUp(q);
+  }else if(q.mode==='still'){const T=q.task;T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0){if(T.done){q.task=null;q.base=null;T.done();}else standUp(q);}
   }else if(q.mode==='keeper'){const K=q.keep;
     if(!K){q.mode='loop';joinNearestLoop(q);}
     else if(Math.hypot(K.x-q.x,K.z-q.z)>0.25){speed=1.1;q.base=null;stepTo(q,K.x,K.z,speed,dt);q.y=K.U.fl;}
@@ -11834,6 +11882,8 @@ function updatePed(q,dt){
     if(!w){q.mode='loop';if(q.after){const f=q.after;q.after=null;f();}}
     else if(w.wait){q.base=q.waitBase||null;if(w.wait()){q.path.shift();q.base=null;}}
     else{speed=w.fast?Math.max(q.spd,1.9):q.spd;if(q.fleeT>0){q.fleeT-=dt;speed=4.6;}
+      if(w.y!==undefined){if(w.d0===undefined){w.y0=q.y===undefined?w.y:q.y;w.d0=Math.hypot(w.x-q.x,w.z-q.z)||1;}   // (a waypoint with a height: the mall's floors and escalators, eased along)
+        q.y=w.y+(w.y0-w.y)*clamp(Math.hypot(w.x-q.x,w.z-q.z)/w.d0,0,1);}
       if(stepTo(q,w.x,w.z,speed,dt))q.path.shift();if(!q.path.length&&q.after){const f=q.after;q.after=null;f();}}
   }else if(q.mode==='loop'){
     const run=q.fleeT>0,r=loopRect(q.block,q.off);
