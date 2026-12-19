@@ -435,7 +435,9 @@ def make_interior():
     c = np.where(((o >= 1.64) & (o < 1.72))[..., None], c * 0.85, c)
     S.put('octframe', c)
     X, Y = S.grid('fascia'); c = concrete(X, Y, '#f2efe9', 120, 0.04)
-    c[np.abs(Y - 0.3) < 0.02] *= 0.8; c[Y < 0.05] *= 0.75; S.put('fascia', c)
+    c[np.abs(Y - 0.3) < 0.02] *= 0.8; c[Y < 0.12] *= 0.75
+    led = (Y > 0.03) & (Y < 0.09)                       # (the slab edge's light strip, photos)
+    c[led] = C('#fff3dc'); S.put('fascia', c, np.where(led[..., None], C('#ffe9c4'), 0))
     X, Y = S.grid('ceiling'); c = concrete(X, Y, '#e6d8bd', 130, 0.05)
     c[((X % 0.6) < 0.015) | ((Y % 0.6) < 0.015)] *= 0.85
     d = np.hypot((X % 1.8) - 0.9, (Y % 1.8) - 0.9)
@@ -464,111 +466,239 @@ def make_interior():
 
 WORDS = ['אופנה', 'קפה', 'ספרים', 'נעליים', 'תכשיטים', 'בשמים', 'משקפיים', 'צעצועים', 'מתנות', 'שעונים', 'תיקים', 'ספורט']
 
+# the 18 shop modules (6 m each; 6 rows of 3 in the sheet): kind, back wall, sign style, sign colours, made-up name,
+# a small generic line under it. Original names only (no brands)
+SHOPS = [
+    ('clothes', '#d9d0c3', 'letters', '#ece6da', '#1b1b1b', 'גלים', 'אופנה'),
+    ('home', '#cdb7ae', 'box', '#f2efe8', '#b0262a', 'הכל לבית', 'כלי בית'),
+    ('cafe', '#9c7f5f', 'box', '#1f4b3c', '#f2e9d0', 'קפה שקד', 'מאפה וקפה'),
+    ('jewel', '#2d2b2b', 'neon', '#151515', '#e7c46a', 'זהב לבן', 'תכשיטים'),
+    ('shoes', '#cbc5bb', 'letters', '#ece6da', '#7a1f2b', 'צעדים', 'נעליים'),
+    ('books', '#a98f6c', 'box', '#7a1f2b', '#f6f0e6', 'דף חדש', 'ספרים'),
+    ('optics', '#e9e6e0', 'letters', '#ece6da', '#2a2a2a', 'עין טובה', 'משקפיים'),
+    ('phones', '#d3cfc7', 'box', '#f2efe8', '#1d6fa5', 'נייד פלוס', 'סלולר'),
+    ('sweets', '#e8b9c4', 'box', '#f6e8ee', '#c2375f', 'ממתקי רימון', 'ממתקים'),
+    ('cosmetics', '#f1ece6', 'neon', '#1a1a1a', '#f2f2f2', 'בושם וחן', 'בשמים'),
+    ('toys', '#efc23a', 'box', '#2a5ca6', '#ffe15a', 'צעצועי נחל', 'צעצועים'),
+    ('bags', '#cfd3d4', 'letters', '#ece6da', '#24405e', 'דרור', 'מזוודות'),
+    ('watches', '#3a2c22', 'neon', '#121212', '#d9d2c2', 'שעון חול', 'שעונים'),
+    ('sport', '#2b2e33', 'box', '#151515', '#7fe0a0', 'צפון', 'ספורט'),
+    ('food', '#b65b2c', 'box', '#f3e3c3', '#9a2d1c', 'מטבח השוק', 'אוכל'),
+    ('lamps', '#26272a', 'letters', '#ece6da', '#b57a1d', 'אור ובית', 'תאורה'),
+    ('clothes2', '#bcc7cd', 'neon', '#16202c', '#9ed0ff', 'קו ישר', 'אופנה'),
+    ('gifts', '#c4b6a3', 'box', '#5b6b47', '#f4efdf', 'גינת מתנות', 'מתנות'),
+]
+SHOP_H = 4.4          # (a module's height: display 0..3.3, the shutter box 3.3..3.6, the sign 3.6..4.4)
+DISP_H = 3.3
+
 
 def make_shops():
-    """shopfronts, 6 m a shop, 3 shops a row (18 m tiles along the wall), 3 rows; signs on top (generic words or
-    abstract glyph marks); the decals (gate, parking, clearance, floor signs) in the top strip"""
-    S = Sheet(2048, 2048, 18.0, [('decals', 4.8), ('row0', 4.4), ('row1', 4.4), ('row2', 4.4)])
+    """shopfronts, 6 m a shop, 3 shops a row (18 m wide), 6 rows: 18 different shops; signs on top with made-up
+    Hebrew names; the decals (gate, parking, clearance, floor signs) and the ads (screens, the LED band, a banner,
+    the ATM, the directory) in the two top strips"""
+    S = Sheet(2048, 4096, 18.0, [('decals', 4.8), ('ads', 4.8)] + [('row%d' % k, SHOP_H) for k in range(6)])
     r = np.random.default_rng(9)
-    kinds = ['clothes', 'shelves', 'cafe', 'jewel', 'shoes', 'books', 'clothes', 'phones', 'shelves']
-    walls = ['#d6cdbf', '#cdb7ae', '#b99f7f', '#2d2b2b', '#cbc5bb', '#a98f6c', '#bcc7cd', '#d3cfc7', '#c4b6a3']
-    signs = [('#151515', '#f4f4f4'), ('#f2efe8', '#b0262a'), ('#1f4b3c', '#f2e9d0'), ('#151515', '#e7c46a'),
-             ('#f4f4f4', '#202020'), ('#7a1f2b', '#f6f0e6'), ('#24324a', '#f2f2f2'), ('#f2efe8', '#1d6fa5'),
-             ('#151515', '#7fe0a0')]
     cloth = [C(h) for h in ('#1d1d1f', '#e9e4da', '#8a6f55', '#3c5a7a', '#b23b3b', '#d8c3a0', '#5b6b47', '#c97b9a', '#6d6d72')]
     goods = [C(h) for h in ('#d94f3d', '#e8b83a', '#3a7dc4', '#47a06a', '#f2f2f2', '#8a5ab0', '#e07f2f', '#2b2b2b')]
-    rowsall = []
-    for row in range(3):
+    pastel = [C(h) for h in ('#f3d9e0', '#e9e1c8', '#d4e6ea', '#f2f2f2', '#e8c9a8', '#c9b3d9', '#b8d8c0')]
+    for row in range(6):
         X, Y = S.grid('row%d' % row)
         col = np.zeros(X.shape + (3,), np.float32)
         for m in range(3):
-            i = row * 3 + m; kind = kinds[i]
+            i = row * 3 + m
+            kind, wallc, style, sbg, sfg, name, sub_ = SHOPS[i]
             sel = (X >= 6 * m) & (X < 6 * m + 6)
             x = X - 6 * m
-            c = np.ones(X.shape + (3,), np.float32) * C(walls[i])
-            c *= (1 - 0.25 * np.clip((Y - 2.2) / 1.2, 0, 1) * 0)[..., None]
-            fl = Y < 0.55
-            c = np.where(fl[..., None], C('#cfc6b8') * (0.8 + 0.4 * (Y / 0.55))[..., None], c)
-            ceil = (Y > 3.0) & (Y < 3.45)
-            c = np.where(ceil[..., None], C('#f3efe6'), c)
-            sp = ceil & (np.hypot((x % 0.75) - 0.375, (Y - 3.2) * 2.0) < 0.06)
-            c = np.where(sp[..., None], C('#ffffff'), c)
-            if kind == 'clothes':
-                k = np.floor((x - 0.3) / 0.085).astype(int)
-                hang = (x > 0.3) & (x < 5.7) & (Y > 1.15) & (Y < 2.0) & (((x - 0.3) % 0.085) < 0.072)
-                hh = r.uniform(1.15, 1.45, 80)
-                hang &= Y > hh[np.clip(k, 0, 79)]
-                cc = np.array(cloth)[r.integers(0, len(cloth), 80)] * 0.85
-                c = np.where(hang[..., None], cc[np.clip(k, 0, 79)], c)
-                c = np.where(((Y > 1.98) & (Y < 2.03) & (x > 0.2) & (x < 5.8))[..., None], C('#9b9b9b'), c)
-                man = (np.hypot(x - 4.9, (Y - 1.9) * 0.6) < 0.16) | ((np.abs(x - 4.9) < 0.18) & (Y > 0.6) & (Y < 1.75))
-                c = np.where(man[..., None], C('#efe9df'), c)
-            elif kind in ('shelves', 'books', 'shoes', 'phones'):
-                for s_ in range(5):
-                    y0 = 0.55 + 0.42 * s_
-                    c = np.where(((Y > y0 - 0.03) & (Y < y0) & (x > 0.3) & (x < 5.7))[..., None], C('#bfae92'), c)
-                    w_ = {'books': 0.05, 'shoes': 0.28, 'phones': 0.18}.get(kind, 0.16)
-                    k = np.floor((x - 0.3) / w_).astype(int); kk = np.clip(k, 0, 199)
-                    hh = r.uniform(0.12, 0.34, 200) if kind != 'shoes' else r.uniform(0.08, 0.13, 200)
-                    cc = np.array(goods)[r.integers(0, len(goods), 200)]
-                    if kind == 'shoes':
-                        cc = np.array([C('#2a2a2a'), C('#e8e4dc'), C('#7a5236'), C('#c23b3b')])[r.integers(0, 4, 200)]
-                    cc = cc * 0.6 + C(walls[i]) * 0.25
-                    it = (x > 0.3) & (x < 5.7) & (Y > y0) & (Y < y0 + hh[kk]) & (((x - 0.3) % w_) < w_ * 0.92)
-                    c = np.where(it[..., None], cc[kk], c)
+            def W(mask, colr):
+                nonlocal c
+                c = np.where(mask[..., None], colr, c)
+            c = np.ones(X.shape + (3,), np.float32) * C(wallc)
+            c *= (1 + 0.05 * (vnoise(*X.shape, 3, 40, 1000 + i) - 0.5))[..., None]
+            # the floor seen through the glass (lighter toward the front), the shop's ceiling with spots
+            fl = Y < 0.5
+            W(fl, (C('#d8cfbf') if i % 3 else C('#b9a88f')) * (0.78 + 0.45 * (Y / 0.5))[..., None])
+            W(((Y > 2.95) & (Y < DISP_H)), C('#f3efe6') * 0.95)
+            W(((Y > 2.95) & (Y < DISP_H)) & (np.hypot((x % 0.75) - 0.375, (Y - 3.12) * 2.2) < 0.07), C('#ffffff'))
+            def man(x0, top, bot):
+                W((np.hypot(x0 - x, (Y - 1.78) * 0.85) < 0.1), C('#eee7dc'))
+                W((np.abs(x - x0) < 0.035) & (Y > 1.62) & (Y < 1.7), C('#eee7dc'))
+                w_ = 0.13 + 0.05 * np.clip((Y - 1.05) / 0.6, 0, 1)
+                W((np.abs(x - x0) < w_) & (Y > 1.05) & (Y < 1.66), top)
+                W((np.abs(x - x0) < 0.14) & (np.abs(x - x0) > 0.012) & (Y > 0.42) & (Y < 1.08), bot)
+                W((np.abs(x - x0) < 0.02) & (Y > 0.3) & (Y < 0.45), C('#9b9b9b'))
+                W((np.abs(x - x0) < 0.16) & (Y > 0.28) & (Y < 0.31), C('#9b9b9b'))
+            def rails(x0, x1, y0, y1, n):
+                k = np.floor((x - x0) / 0.085).astype(int); kk = np.clip(k, 0, 199)
+                hh = r.uniform(y0, y0 + 0.3, 200); cc = np.array(cloth)[r.integers(0, len(cloth), 200)] * 0.85
+                hang = (x > x0) & (x < x1) & (Y < y1) & (Y > hh[kk]) & (((x - x0) % 0.085) < 0.072)
+                W(hang, cc[kk])
+                W((Y > y1 - 0.02) & (Y < y1 + 0.03) & (x > x0 - 0.1) & (x < x1 + 0.1), C('#9b9b9b'))
+            def shelves(x0, x1, ys, w_, hmin, hmax, pal, mix=0.25):
+                for y0 in ys:
+                    W((Y > y0 - 0.03) & (Y < y0) & (x > x0) & (x < x1), C('#bfae92') if mix else C('#f4f4f2'))
+                    k = np.floor((x - x0) / w_).astype(int); kk = np.clip(k, 0, 399)
+                    hh = r.uniform(hmin, hmax, 400); cc = np.array(pal)[r.integers(0, len(pal), 400)]
+                    cc = cc * (1 - mix) + C(wallc) * mix
+                    W((x > x0) & (x < x1) & (Y > y0) & (Y < y0 + hh[kk]) & (((x - x0) % w_) < w_ * 0.86), cc[kk])
+            def table(x0, x1, y1, top='#e9e4da'):
+                W((x > x0) & (x < x1) & (Y > 0.4) & (Y < y1), C(top) * 0.85)
+                W((x > x0) & (x < x1) & (Y > y1 - 0.04) & (Y < y1), C(top))
+            if kind in ('clothes', 'clothes2'):
+                rails(0.3, 3.4, 1.2, 2.0, 0); rails(3.9, 5.7, 1.0, 1.75, 0)
+                table(2.2, 3.8, 0.85)
+                for k in range(5):
+                    W((x > 2.3 + 0.3 * k) & (x < 2.52 + 0.3 * k) & (Y > 0.85) & (Y < 0.98 + 0.04 * (k % 2)), cloth[(k * 3 + i) % 9])
+                man(1.0, cloth[(i + 4) % 9], cloth[(i + 2) % 9]); man(4.9, cloth[(i + 1) % 9], C('#26282c'))
+            elif kind == 'home':
+                shelves(0.3, 5.7, [0.6 + 0.45 * k for k in range(5)], 0.22, 0.12, 0.34, goods)
+                table(1.8, 4.2, 0.9)
             elif kind == 'cafe':
-                c = np.where(((Y < 1.05) & (x > 0.4) & (x < 4.4))[..., None], C('#5b3a26'), c)
-                c = np.where(((Y > 1.0) & (Y < 1.08) & (x > 0.4) & (x < 4.4))[..., None], C('#c9b9a0'), c)
+                W((Y < 1.05) & (x > 0.4) & (x < 3.8), C('#4b2f20'))
+                W((Y > 1.0) & (Y < 1.08) & (x > 0.4) & (x < 3.8), C('#c9b9a0'))
+                W((Y > 1.08) & (Y < 1.35) & (x > 0.6) & (x < 1.6), C('#b8b8b8'))
                 for lx_ in (1.0, 2.2, 3.4):
-                    c = np.where((np.hypot(x - lx_, Y - 2.55) < 0.13)[..., None], C('#ffe3a0'), c)
-                    c = np.where(((np.abs(x - lx_) < 0.01) & (Y > 2.6) & (Y < 3.0))[..., None], C('#2b2b2b'), c)
-                mb = (x > 4.6) & (x < 5.8) & (Y > 1.9) & (Y < 2.8)
-                c = np.where(mb[..., None], C('#222322'), c)
-                c = np.where((mb & ((Y % 0.12) < 0.025) & (x > 4.7) & (x < 5.6))[..., None], C('#d8d2c2'), c)
+                    W(np.hypot(x - lx_, Y - 2.45) < 0.13, C('#ffe3a0'))
+                    W((np.abs(x - lx_) < 0.01) & (Y > 2.5) & (Y < 2.95), C('#2b2b2b'))
+                mb = (x > 4.1) & (x < 5.8) & (Y > 1.8) & (Y < 2.8)
+                W(mb, C('#222322')); W(mb & ((Y % 0.12) < 0.025) & (x > 4.2) & (x < 5.6), C('#d8d2c2'))
+                for tx in (4.4, 5.4):
+                    W((np.hypot(x - tx, (Y - 0.75) * 4) < 0.3), C('#6a4a32'))
+                    W((np.abs(x - tx) < 0.025) & (Y > 0.35) & (Y < 0.75), C('#2b2b2b'))
             elif kind == 'jewel':
-                c = np.where(((Y < 1.0) & (x > 0.3) & (x < 5.7))[..., None], C('#d7e2e6'), c)
+                W((Y < 1.0) & (x > 0.3) & (x < 5.7), C('#d7e2e6'))
                 sp2 = (Y > 0.7) & (Y < 0.95) & (vnoise(*X.shape, 30, 900, 300 + i) > 0.8)
-                c = np.where((sp2 & (x > 0.3) & (x < 5.7))[..., None], C('#fff1b8'), c)
-                c = np.where(((Y > 1.6) & (Y < 2.6) & (((x % 1.2) > 0.2) & ((x % 1.2) < 1.0)))[..., None], C('#57483a'), c)
-            # glass and frames (a darker, deeper look: the interior falls off toward the top and the sides)
-            c = c * (0.62 + 0.3 * np.exp(-((Y - 1.4) / 1.6) ** 2))[..., None] * (0.85 + 0.15 * np.sin(np.pi * x / 6))[..., None]
-            c = c * 0.9 + 0.1 * C('#cfe0ea')[None, None] * (Y / 3.6)[..., None]
-            fr = (Y < 0.12) | ((Y > 3.45) & (Y < 3.6)) | (np.abs(x - 0.03) < 0.035) | (np.abs(x - 5.97) < 0.035) | (np.abs(x - 2.0) < 0.025) | (np.abs(x - 4.0) < 0.025)
-            c = np.where(fr[..., None], C('#2a2b2d'), c)
-            # the sign band
-            bg, fg = signs[i]
+                W(sp2 & (x > 0.3) & (x < 5.7), C('#fff1b8'))
+                W((Y > 1.6) & (Y < 2.6) & ((x % 1.2) > 0.2) & ((x % 1.2) < 1.0), C('#57483a'))
+                W((Y > 1.9) & (Y < 2.3) & ((x % 1.2) > 0.4) & ((x % 1.2) < 0.8) & (vnoise(*X.shape, 20, 600, 310) > 0.6), C('#f4e2a0'))
+            elif kind == 'shoes':
+                shelves(0.3, 5.7, [0.6 + 0.4 * k for k in range(6)], 0.28, 0.08, 0.13,
+                        [C('#2a2a2a'), C('#e8e4dc'), C('#7a5236'), C('#c23b3b'), C('#3a6ea5')])
+                W((x > 2.0) & (x < 4.0) & (Y > 0.4) & (Y < 0.62), C('#3c3c3c'))
+            elif kind == 'books':
+                shelves(0.3, 5.7, [0.55 + 0.42 * k for k in range(6)], 0.05, 0.18, 0.3, goods, 0.3)
+                table(1.5, 4.5, 0.85, '#8b5a33')
+                for k in range(8):
+                    W((x > 1.6 + 0.36 * k) & (x < 1.9 + 0.36 * k) & (Y > 0.85) & (Y < 0.93 + 0.03 * (k % 3)), goods[k % 8])
+            elif kind == 'optics':
+                for y0 in [0.7 + 0.3 * k for k in range(7)]:
+                    W((Y > y0 - 0.015) & (Y < y0) & (x > 0.3) & (x < 5.7), C('#d0d0d0'))
+                    g = (((x - 0.3) % 0.34) - 0.17); gy = Y - y0 - 0.08
+                    W((x > 0.3) & (x < 5.7) & ((np.hypot(np.abs(g) - 0.065, gy * 1.4) < 0.05) & (np.hypot(np.abs(g) - 0.065, gy * 1.4) > 0.03)), C('#262626'))
+                table(2.0, 4.0, 0.9, '#f4f4f2')
+                W((x > 4.8) & (x < 5.6) & (Y > 1.0) & (Y < 2.6), C('#c9a27a'))       # (a poster)
+            elif kind == 'phones':
+                shelves(0.3, 1.8, [0.8 + 0.32 * k for k in range(6)], 0.12, 0.18, 0.22, goods, 0.1)
+                shelves(4.2, 5.7, [0.8 + 0.32 * k for k in range(6)], 0.12, 0.18, 0.22, goods, 0.1)
+                table(2.1, 3.9, 0.9, '#f4f4f2')
+                for k in range(5):
+                    W((x > 2.2 + 0.34 * k) & (x < 2.38 + 0.34 * k) & (Y > 0.9) & (Y < 1.12), C('#141414'))
+                W((x > 2.2) & (x < 3.8) & (Y > 1.5) & (Y < 2.6), C('#2f6db0'))
+                W((x > 2.75) & (x < 3.25) & (Y > 1.65) & (Y < 2.45), C('#e8e8e8'))
+            elif kind == 'sweets':
+                for y0 in [0.6 + 0.45 * k for k in range(5)]:
+                    W((Y > y0 - 0.03) & (Y < y0) & (x > 0.3) & (x < 5.7), C('#f4f4f2'))
+                    g = ((x - 0.3) % 0.3) - 0.15
+                    k_ = np.floor((x - 0.3) / 0.3).astype(int) % 8
+                    W((x > 0.3) & (x < 5.7) & (np.hypot(g, (Y - y0 - 0.14) * 1.1) < 0.12), np.array(goods)[k_] * 0.8 + 0.2)
+            elif kind == 'cosmetics':
+                W((x > 0.3) & (x < 5.7) & (Y > 0.5) & (Y < 2.8), C('#faf7f2'))
+                shelves(0.4, 5.6, [0.65 + 0.38 * k for k in range(6)], 0.09, 0.12, 0.22, pastel, 0.05)
+                table(2.0, 4.0, 0.95, '#f4f4f2')
+            elif kind == 'toys':
+                k = np.floor((x - 0.3) / 0.38).astype(int); kr = np.floor((Y - 0.55) / 0.42).astype(int)
+                cc = np.array(goods)[(k * 7 + kr * 3 + 5) % 8]
+                bx = (x > 0.3) & (x < 5.7) & (Y > 0.55) & (Y < 2.65) & (((x - 0.3) % 0.38) < 0.33) & (((Y - 0.55) % 0.42) < 0.36)
+                W(bx, cc)
+                W((np.hypot(x - 3.0, (Y - 0.8)) < 0.35), C('#c23b3b'))
+            elif kind == 'bags':
+                for k in range(9):
+                    x0 = 0.4 + 0.6 * k; hh = 0.55 + 0.2 * (k % 3); cc = [C('#2a8f9a'), C('#e8b83a'), C('#6d6d72'), C('#c97b9a'), C('#1d1d1f')][k % 5]
+                    W((x > x0) & (x < x0 + 0.46) & (Y > 0.45) & (Y < 0.45 + hh), cc)
+                    W((x > x0 + 0.18) & (x < x0 + 0.28) & (Y > 0.45 + hh) & (Y < 0.55 + hh), C('#3a3a3a'))
+                shelves(0.3, 5.7, [1.8, 2.3], 0.4, 0.25, 0.35, [C('#7a5236'), C('#1d1d1f'), C('#b23b3b')], 0.1)
+            elif kind == 'watches':
+                for y0 in (1.0, 1.5, 2.0):
+                    W((Y > y0 - 0.02) & (Y < y0 + 0.3) & (x > 0.4) & (x < 5.6), C('#1b1b1b'))
+                    g = ((x - 0.4) % 0.28) - 0.14
+                    W((x > 0.4) & (x < 5.6) & (np.hypot(g, Y - y0 - 0.14) < 0.07), C('#e6dfcc'))
+                W((Y < 0.95) & (x > 0.5) & (x < 5.5), C('#4a3a2c'))
+                W((Y > 0.88) & (Y < 0.95) & (x > 0.5) & (x < 5.5), C('#e8e2d0'))
+            elif kind == 'sport':
+                rails(0.3, 2.4, 1.1, 1.9, 0)
+                shelves(3.6, 5.7, [0.7 + 0.35 * k for k in range(6)], 0.3, 0.08, 0.14, [C('#f2f2f2'), C('#e8631a'), C('#1d1d1f'), C('#2a5ca6')], 0.05)
+                W((x > 2.6) & (x < 3.4) & (Y > 0.9) & (Y < 2.7), C('#d24a2a'))
+                man(3.0, C('#1f1f1f'), C('#3c5a7a'))
+            elif kind == 'food':
+                W((Y < 1.1) & (x > 0.3) & (x < 5.7), C('#c8c1b4'))
+                W((Y > 1.05) & (Y < 1.12) & (x > 0.3) & (x < 5.7), C('#8a8a8a'))
+                for k in range(3):
+                    x0 = 0.6 + 1.7 * k
+                    W((x > x0) & (x < x0 + 1.4) & (Y > 1.9) & (Y < 2.7), C('#1d1b19'))
+                    W((x > x0 + 0.1) & (x < x0 + 1.3) & (Y > 2.2) & (Y < 2.6), [C('#d98b4a'), C('#c84a2a'), C('#e8c46a')][k])
+                    W((x > x0 + 0.1) & (x < x0 + 1.3) & (Y > 1.95) & (Y < 2.15) & ((Y % 0.06) < 0.02), C('#e8e2d0'))
+            elif kind == 'lamps':
+                for k in range(14):
+                    lx_ = 0.5 + 0.38 * k + r.uniform(-0.1, 0.1); ly = r.uniform(1.6, 2.6)
+                    W((np.abs(x - lx_) < 0.008) & (Y > ly) & (Y < 2.95), C('#111111'))
+                    W(np.hypot(x - lx_, (Y - ly) * 1.6) < 0.13, C('#ffd58a'))
+                table(1.0, 5.0, 0.8, '#6b4a33')
+            elif kind == 'gifts':
+                shelves(0.3, 5.7, [0.6 + 0.45 * k for k in range(5)], 0.2, 0.1, 0.3, goods + pastel, 0.15)
+                table(2.0, 4.0, 0.9)
+            # sale posters in some windows, a door (a slot of light), the glass's sheen; deeper toward the top
+            if i % 4 == 1:
+                W((x > 0.5) & (x < 1.3) & (Y > 1.2) & (Y < 2.2), C('#c4231e'))
+            c = c * (0.8 + 0.3 * np.exp(-((Y - 1.4) / 1.6) ** 2))[..., None] * (0.9 + 0.12 * np.sin(np.pi * x / 6))[..., None]   # (bright: the game lights them at 0.4)
+            c = c * 0.92 + 0.08 * C('#cfe0ea')[None, None] * (Y / 3.3)[..., None]
+            # the shutter box (aluminium, a slot) and the sign band
+            sh_ = (Y >= DISP_H) & (Y < 3.6)
+            W(sh_, C('#9fa3a6') * (1 + 0.05 * np.sin(Y * 160))[..., None]); W(sh_ & (Y < 3.33), C('#3a3c3e'))
             sb = Y >= 3.6
-            c = np.where(sb[..., None], C(bg) * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None], c)
-            c = np.where((sb & ((Y > 4.36) | (Y < 3.63)))[..., None], C(bg) * 0.7, c)
-            col = np.where(sel[..., None], c, col)
-        # the words, pasted into the sign bands (pixels)
-        r0, n, h = S.rows['row%d' % row]
-        pxm = S.W / 18.0
-        for m in range(3):
-            i = row * 3 + m; bg, fg = signs[i]
-            tx0 = int((6 * m + 0.9) * pxm); tw = int(4.2 * pxm)
-            ty0 = int((4.4 - 4.3) / 4.4 * n); th = int(0.6 / 4.4 * n)
-            if i in (2, 6):        # (two abstract marks: a ring and a stack of bars)
-                yy, xx = np.mgrid[0:th, 0:tw]
-                mk = (np.abs(np.hypot(xx - th * 0.6, yy - th / 2) - th * 0.35) < th * 0.09)
-                mk |= ((xx > th * 1.3) & (xx < tw * 0.9) & ((yy // max(1, th // 5)) % 2 == 0) & (yy > th * 0.15) & (yy < th * 0.85))
-                mk = mk.astype(np.float32)
+            if style == 'box':
+                W(sb, C('#ece6da'))
+                W(sb & (x > 0.5) & (x < 5.5) & (Y > 3.7) & (Y < 4.3), C(sbg))
+                W(sb & (x > 0.5) & (x < 5.5) & (((Y > 3.7) & (Y < 3.73)) | ((Y > 4.27) & (Y < 4.3))), C(sbg) * 0.7)
+            elif style == 'neon':
+                W(sb, C(sbg) * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None])
             else:
-                mk = text_mask(WORDS[i], tw, th)
+                W(sb, C(sbg) * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None])
+            W(sb & ((Y > 4.36) | (Y < 3.63)), C('#cfc8ba'))
+            col = np.where(sel[..., None], c, col)
+        # the names and the small lines, pasted into the sign bands (pixels)
+        r0, n, h = S.rows['row%d' % row]
+        pxm = S.W / 18.0; pym = n / SHOP_H
+        def paste_px(x0m, ytopm, wm, hm, mk, fg):
+            tx0 = int(x0m * pxm); ty0 = int((SHOP_H - ytopm) * pym)
+            th, tw = mk.shape
             seg = col[ty0:ty0 + th, tx0:tx0 + tw]
             col[ty0:ty0 + th, tx0:tx0 + tw] = seg * (1 - mk[..., None]) + C(fg) * mk[..., None]
-        rowsall.append(col)
+        for m in range(3):
+            i = row * 3 + m
+            kind, wallc, style, sbg, sfg, name, sub_ = SHOPS[i]
+            if style == 'box':
+                mk = text_mask(name, int(3.8 * pxm), int(0.36 * pym)); paste_px(6 * m + 1.1, 4.19, 3.8, 0.36, mk, sfg)
+            else:
+                mk = text_mask(name, int(4.4 * pxm), int(0.44 * pym)); paste_px(6 * m + 0.8, 4.3, 4.4, 0.44, mk, sfg)
+                mk = text_mask(sub_, int(1.6 * pxm), int(0.13 * pym)); paste_px(6 * m + 2.2, 3.84, 1.6, 0.13, mk, sfg)
+            if i % 4 == 1:            # (the sale poster's sign)
+                mk = text_mask('%50', int(0.7 * pxm), int(0.3 * pym), True); paste_px(6 * m + 0.55, 2.0, 0.7, 0.3, mk, '#ffffff')
+                mk = text_mask('מבצע', int(0.7 * pxm), int(0.2 * pym)); paste_px(6 * m + 0.55, 1.6, 0.7, 0.2, mk, '#ffffff')
         S.put('row%d' % row, col, col)
     # decals (pixel boxes in the top strip; the uv rects recorded)
-    r0, n, h = S.rows['decals']
-    col = np.zeros((n, S.W, 3), np.float32) + C('#888888'); DEC = {}
-    def box(name, x0, y0, w, h_, fill):
-        col[y0:y0 + h_, x0:x0 + w] = fill
-        DEC[name] = ((x0 + 1) / S.W, 1 - (r0 + y0 + h_ - 1) / S.H, (x0 + w - 1) / S.W, 1 - (r0 + y0 + 1) / S.H)
-        return col[y0:y0 + h_, x0:x0 + w]
+    DEC = {}
+    def strip_painter(strip, bgc):
+        r0, n, h = S.rows[strip]
+        col = np.zeros((n, S.W, 3), np.float32) + C(bgc)
+        def box(name, x0, y0, w, h_, fill):
+            col[y0:y0 + h_, x0:x0 + w] = fill
+            DEC[name] = ((x0 + 1) / S.W, 1 - (r0 + y0 + h_ - 1) / S.H, (x0 + w - 1) / S.W, 1 - (r0 + y0 + 1) / S.H)
+            return col[y0:y0 + h_, x0:x0 + w]
+        return col, box
     def paste(region, mk, fg, x0=0, y0=0):
+        mk = mk[:max(0, region.shape[0] - y0), :max(0, region.shape[1] - x0)]
         h_, w_ = mk.shape
         region[y0:y0 + h_, x0:x0 + w_] = region[y0:y0 + h_, x0:x0 + w_] * (1 - mk[..., None]) + C(fg) * mk[..., None]
+    col, box = strip_painter('decals', '#888888')
     def gate(name, num, bld, x0):
         g = box(name, x0, 10, 300, 300, C('#6c1b24'))
         paste(g, text_mask('שער', 140, 60), '#f5f1ea', 80, 30)
@@ -585,7 +715,87 @@ def make_shops():
     for k in range(4):
         b = box('lvl%d' % k, 940 + 230 * k, 170, 220, 220, C('#6c1b24'))
         paste(b, text_mask('A' + str(k), 170, 150, True), '#f5f1ea', 25, 35)
+    # the ATM's face and the bin's label (small, in the decal strip's spare corner)
+    b = box('atm', 1870, 10, 160, 250, C('#2a3a4c'))
+    b[20:110, 20:140] = C('#9fd0f0') * 0.9; b[30:50, 30:130] = C('#ffffff')
+    b[130:220, 30:130] = C('#c9ccd0'); b[140:210:18, 30:130] = C('#5a5d60')
+    paste(b, text_mask('כספומט', 120, 30), '#ffffff', 20, 222)
     S.put('decals', col, col)
+    # the ads: the screens (landscape), the totems (portrait), the LED band, the banner, the directory map
+    col, box = strip_painter('ads', '#101010')
+    rr = np.random.default_rng(77)
+    def ad(name, x0, y0, w, h_, bg0, bg1, word, fg, prod, k):
+        b = box(name, x0, y0, w, h_, 0)
+        yy, xx = np.mgrid[0:h_, 0:w] / np.array([max(1, h_ - 1), max(1, w - 1)])[:, None, None]
+        b[:] = C(bg0)[None, None] * (1 - xx[..., None]) + C(bg1)[None, None] * xx[..., None]
+        # a product: a phone, a bottle, a shoe, a cup, a figure (abstract shapes)
+        cx, cy = (0.28 if w > h_ else 0.5) * w, (0.5 if w > h_ else 0.62) * h_
+        Yp, Xp = np.mgrid[0:h_, 0:w]
+        s_ = min(w, h_)
+        if prod == 'phone':
+            m_ = (np.abs(Xp - cx) < s_ * 0.16) & (np.abs(Yp - cy) < s_ * 0.32)
+            b[m_] = C('#1c1c1e'); b[(np.abs(Xp - cx) < s_ * 0.13) & (np.abs(Yp - cy) < s_ * 0.28)] = C('#7fb7e6')
+        elif prod == 'bottle':
+            b[(np.abs(Xp - cx) < s_ * 0.12) & (Yp > cy - s_ * 0.15) & (Yp < cy + s_ * 0.3)] = C('#e9b04a')
+            b[(np.abs(Xp - cx) < s_ * 0.05) & (Yp > cy - s_ * 0.3) & (Yp < cy - s_ * 0.15)] = C('#c9c9c9')
+        elif prod == 'shoe':
+            b[((Xp - cx) / (s_ * 0.3)) ** 2 + ((Yp - cy) / (s_ * 0.12)) ** 2 < 1] = C('#f2f2f2')
+            b[(Yp > cy + s_ * 0.06) & (Yp < cy + s_ * 0.12) & (np.abs(Xp - cx) < s_ * 0.3)] = C('#e8631a')
+        elif prod == 'cup':
+            b[(np.abs(Xp - cx) < s_ * 0.14 - (Yp - cy) * 0.1) & (np.abs(Yp - cy) < s_ * 0.2)] = C('#f4efe6')
+            b[(np.abs(Xp - cx) < s_ * 0.15) & (np.abs(Yp - cy + s_ * 0.2) < s_ * 0.03)] = C('#5b3a26')
+        else:
+            b[np.hypot(Xp - cx, Yp - (cy - s_ * 0.22)) < s_ * 0.1] = C('#e0b48f')
+            b[(np.abs(Xp - cx) < s_ * 0.15) & (Yp > cy - s_ * 0.11) & (Yp < cy + s_ * 0.35)] = C(fg)
+        if w > h_:
+            paste(b, text_mask(word, int(w * 0.5), int(h_ * 0.3)), fg, int(w * 0.46), int(h_ * 0.2))
+            paste(b, text_mask('קומה ' + str(k), int(w * 0.3), int(h_ * 0.14)), '#ffffff', int(w * 0.56), int(h_ * 0.62))
+        else:
+            paste(b, text_mask(word, int(w * 0.8), int(h_ * 0.14)), fg, int(w * 0.1), int(h_ * 0.08))
+            paste(b, text_mask('קומה ' + str(k), int(w * 0.5), int(h_ * 0.07)), '#ffffff', int(w * 0.25), int(h_ * 0.25))
+        b[:3] = b[-3:] = 0.05; b[:, :3] = b[:, -3:] = 0.05
+        return b
+    ads = [('ad0', '#e8e3d6', '#c9d6e6', 'חדש', '#1d4f9c', 'phone', 1), ('ad1', '#2b1d3f', '#7a2d5a', 'מבצע', '#ffd25a', 'bottle', 2),
+           ('ad2', '#f2b33d', '#e2662a', 'קיץ', '#ffffff', 'shoe', 0), ('ad3', '#1f4b3c', '#3c7d5a', 'קפה', '#f2e9d0', 'cup', 2),
+           ('ad4', '#0f2d52', '#2a6ab0', 'אופנה', '#ffffff', 'fig', 3), ('ad5', '#f4f1ea', '#e6d2c0', 'בשמים', '#7a1f2b', 'bottle', 1)]
+    for k, (nm, a0, a1, wd, fg, pr, fl) in enumerate(ads):
+        ad(nm, 10 + 250 * k, 10, 240, 135, a0, a1, wd, fg, pr, fl)
+    for k, (nm, a0, a1, wd, fg, pr, fl) in enumerate([('tot0', '#1d4f9c', '#0f2d52', 'מבצע', '#ffffff', 'phone', 1),
+                                                       ('tot1', '#f2b33d', '#c84a2a', 'חדש', '#ffffff', 'fig', 2)]):
+        ad(nm, 1510 + 130 * k, 10, 120, 210, a0, a1, wd, fg, pr, fl)
+    # the LED band round the balconies: three ads in a row, 8 m by 0.9 m
+    b = box('led', 10, 160, 1260, 140, 0)
+    for k in range(3):
+        sub_b = b[:, k * 420:(k + 1) * 420]
+        sub_b[:] = C(['#f4f4f0', '#141414', '#e8e3d6'][k])
+        Yp, Xp = np.mgrid[0:140, 0:420]
+        sub_b[(np.abs(Xp - 90) < 26) & (np.abs(Yp - 70) < 52)] = C('#1c1c1e')
+        sub_b[(np.abs(Xp - 90) < 21) & (np.abs(Yp - 70) < 46)] = C(['#7fb7e6', '#e85a3a', '#5aa86a'][k])
+        sub_b[(np.abs(Xp - 300) < 34) & (np.abs(Yp - 46) < 26)] = C('#e2542a')
+        paste(sub_b, text_mask('חדש בקניון', 220, 34), '#ffffff' if k == 1 else '#202020', 190, 80)
+        paste(sub_b, text_mask('A', 40, 40, True), '#ffffff', 280, 26)
+    b[:3] = b[-3:] = 0.03
+    # the banner (a freestanding display wall, 3 x 4.5 m)
+    b = box('banner', 1290, 230, 210, 310, 0)
+    Yp, Xp = np.mgrid[0:310, 0:210]
+    b[:] = C('#1e4f9e') * (0.85 + 0.25 * (Yp / 310))[..., None]
+    b[np.hypot(Xp - 70, Yp - 90) < 56] = C('#f4f4f0')
+    b[np.hypot(Xp - 92, Yp - 110) < 18] = C('#d22f2a')
+    b[(np.abs(Xp - 160) < 36) & (np.abs(Yp - 120) < 70)] = C('#e9ecef')
+    b[(np.abs(Xp - 160) < 30) & (np.abs(Yp - 120) < 62)] = C('#9aa3ad')
+    b[(Yp > 265)] = C('#eceae4')
+    paste(b, text_mask('מחזירים', 110, 26), '#ffffff', 20, 160)
+    paste(b, text_mask('ומחדשים', 110, 26), '#d22f2a', 20, 190)
+    paste(b, text_mask('סלולר', 120, 34), '#1e4f9e', 60, 272)
+    # the directory map (a totem's face): coloured plots, the atrium, a "you are here" dot, the title
+    b = box('dir', 1510, 230, 120, 210, C('#f4f2ec'))
+    pr_ = np.random.default_rng(31)
+    for k in range(18):
+        x0 = pr_.integers(8, 90); y0 = pr_.integers(50, 180); b[y0:y0 + 18, x0:x0 + 22] = np.array(goods)[k % 8] * 0.7 + 0.25
+    b[60:190, 52:66] = C('#d8d2c4'); b[118:126, 54:64] = C('#d22f2a')
+    b[:40] = C('#6c1b24'); paste(b[:40], text_mask('מפת המרכז', 100, 28), '#ffffff', 10, 6)
+    # the screens' black bezels for the stairs' signs: plain
+    S.put('ads', col, col)
     return S, DEC
 
 
@@ -734,6 +944,7 @@ def make_materials():
     pc, pa = tex_plants()
     MAT['plant'] = tex_mat('dz_plants', save_img('dz_plants', pc, alpha=pa), 0.75, clip=True, double=True)
     MAT['glass'] = glass_mat('dz_Glass', (0.72, 0.82, 0.85), 0.22)
+    MAT['sglass'] = glass_mat('dz_ShopGlass', (0.35, 0.42, 0.45), 0.07)
     MAT['sky'] = glass_mat('dz_SkylightGlass', None, 0.6, 0.4, img=save_img('dz_skylight', tex_sky()))
     log('materials', len(MAT))
 
@@ -771,7 +982,7 @@ class MB:
             bm = bmesh.new(); bm.from_mesh(me)
             bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-3)
             bm.to_mesh(me); bm.free()
-            if mat not in ('plant', 'glass', 'sky'):
+            if mat not in ('plant', 'glass', 'sglass', 'sky'):
                 me.polygons.foreach_set('use_smooth', [True] * len(me.polygons))
                 try:
                     me.set_sharp_from_angle(angle=math.radians(32))
@@ -962,7 +1173,7 @@ def facade_bands(kind, arcade):
 
 def ground_band(s_mid, shopfront):
     if shopfront:
-        return [(0.0, 0.12, 'fac', 'fascia', True), (0.12, 4.52, 'shop', 'row%d' % (int(s_mid / 18) % 3), True),
+        return [(0.0, 0.12, 'fac', 'fascia', True), (0.12, 4.52, 'shop', 'row%d' % (int(s_mid / 18) % 6), True),
                 (4.52, 5.0, 'int', 'shopbase', True)]
     return [(0.0, 5.0, 'fac', 'stone', False)]
 
@@ -1216,6 +1427,84 @@ def make_frame(A):
     return Frame(cl, chain)
 
 
+FOOT_X = []           # (extra footprints in the atrium: the core, stairs, kiosks, columns: (poly, h))
+
+
+def frect(F, s0, s1, t0, t1, h):
+    FOOT_X.append(([F.p(s0, t0), F.p(s1, t0), F.p(s1, t1), F.p(s0, t1)], h))
+
+
+def obox(c, d, a, b):
+    """the corners of a box footprint: centre c (x, z), its long axis along d, a along by b across"""
+    n = (-d[1], d[0])
+    return [add(add(c, mul(d, sa * a / 2)), mul(n, sb * b / 2)) for sa, sb in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+
+
+def shopfronts(F, t, L_, k, S0, S1):
+    """a row of 6 m shops on one side of one level: the sign band and the shutter box on the face (t), the lit
+    display set back 0.9 m behind a glass front with mullions, pilasters between the shops; each shop one of the
+    18 modules, neighbours never the same; the ground floor's openings with chamfered corners (photos)"""
+    p = F.p; sg = 1 if t > 0 else -1
+    tr, tg = t + sg * 0.9, t + sg * 0.3
+    n = int(round((S1 - S0) / 6))
+    order = list(np.random.default_rng(100 + k * 2 + (t > 0)).permutation(18))
+    v0r = {}
+    for j in range(n):
+        mod = int(order[j % 18]); row, m = mod // 3, mod % 3
+        v0, v1 = VR('shop', 'row%d' % row)
+        V = lambda Y: v0 + (v1 - v0) * Y / SHOP_H
+        sa, sb = S0 + 6 * j, S0 + 6 * j + 6
+        for q in range(4):
+            a, b = sa + 1.5 * q, sa + 1.5 * (q + 1)
+            C_, T_, N_ = F.at((a + b) / 2); want = (-N_[0] * sg, 0, -N_[1] * sg)
+            ua, ub = (6 * m + 1.5 * q) / 18, (6 * m + 1.5 * (q + 1)) / 18
+            if dot(onorm(p(a, t), p(b, t)), (want[0], want[2])) < 0:      # (seen from the other side: read the module the other way)
+                ua, ub = (6 * m + 6 - 1.5 * q) / 18, (6 * m + 6 - 1.5 * (q + 1)) / 18
+            for tt, y0, y1, Y0, Y1 in ((t, L_ + DISP_H, L_ + SHOP_H, DISP_H, SHOP_H), (tr, L_, L_ + DISP_H, 0.0, DISP_H)):
+                pa, pb = p(a, tt), p(b, tt)
+                M.add('shop', [(pa[0], y0, pa[1]), (pb[0], y0, pb[1]), (pb[0], y1, pb[1]), (pa[0], y1, pa[1])],
+                      [(ua, V(Y0)), (ub, V(Y0)), (ub, V(Y1)), (ua, V(Y1))], want)
+            # the recess: floor and soffit
+            vt0, vt1 = VR('int', 'tiles'); vw0, vw1 = VR('int', 'white')
+            for y, mat_, up, vv in ((L_ + 0.005, 'int', True, (vt0, vt0 + 0.9 / 4.5 * (vt1 - vt0))), (L_ + DISP_H, 'int', False, (vw0, vw1))):
+                pts = [p(a, t), p(b, t), p(b, tr), p(a, tr)]
+                M.add(mat_, [(q_[0], y, q_[1]) for q_ in pts], [(a / 6, vv[0]), (b / 6, vv[0]), (b / 6, vv[1]), (a / 6, vv[1])], (0, 1 if up else -1, 0))
+        # the glass (the middle third left open on some shops: the entrance)
+        closed = (mod % 3) != 1
+        for g0, g1 in ((0.25, 2.0), (2.0, 4.0), (4.0, 5.75)):
+            if g0 == 2.0 and not closed:
+                continue
+            pa, pb = p(sa + g0, tg), p(sa + g1, tg)
+            M.add('sglass', [(pa[0], L_ + 0.02, pa[1]), (pb[0], L_ + 0.02, pb[1]), (pb[0], L_ + DISP_H - 0.02, pb[1]), (pa[0], L_ + DISP_H - 0.02, pa[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        fk = 'paint_black' if mod % 2 else 'alu'
+        C_, T_, N_ = F.at(sa + 3); d = (T_[0], T_[1])
+        for g in (2.0, 4.0):
+            c = p(sa + g, tg); PR.box('shopfr', (c[0], L_, c[1]), d, (0.07, 0.07, DISP_H), fk)
+        for g0, g1 in ((0.25, 2.0), (2.0, 4.0), (4.0, 5.75)):
+            c = p(sa + (g0 + g1) / 2, tg)
+            PR.box('shopfr', (c[0], L_ + DISP_H - 0.1, c[1]), d, (g1 - g0, 0.08, 0.1), fk)
+            if g0 != 2.0 or closed:
+                PR.box('shopfr', (c[0], L_, c[1]), d, (g1 - g0, 0.08, 0.12), fk)
+    # the pilasters between the shops; the ground floor's chamfered openings
+    pm = 'grey' if k == 0 else 'white'
+    for j in range(n + 1):
+        s_ = S0 + 6 * j
+        C_, T_, N_ = F.at(s_); want = (-N_[0] * sg, 0, -N_[1] * sg)
+        a0, a1 = max(S0, s_ - 0.25), min(S1, s_ + 0.25)
+        wall(p(a0, t), p(a1, t), L_, L_ + DISP_H, 'int', pm, 0, 0.5, want=want)
+        for a_, dd in ((a0, -1), (a1, 1)):
+            if S0 < a_ < S1:
+                wall(p(a_, t), p(a_, tr), L_, L_ + DISP_H, 'int', pm, 0, 0.9, want=(T_[0] * dd, 0, T_[1] * dd))
+        if k == 0:
+            vg0, vg1 = VR('int', 'grey')
+            for a_, dd in ((a1, 1), (a0, -1)):
+                if not (S0 <= a_ + dd * 0.7 <= S1):
+                    continue
+                P3 = [p(a_, t), p(a_ + dd * 0.7, t), p(a_, t)]
+                pts = [(P3[0][0], L_ + DISP_H, P3[0][1]), (P3[1][0], L_ + DISP_H, P3[1][1]), (P3[2][0], L_ + DISP_H - 0.7, P3[2][1])]
+                M.add('int', pts, [(0, vg1), (0.12, vg1), (0, vg1 - 0.7 / 2 * (vg1 - vg0))], want)
+
+
 def build_atrium(A, F):
     tc = centroid(TW_RAW); tr = max(ln(sub(p, tc)) for p in TW_RAW)
     best = (0, 0, -1); cur = None
@@ -1255,7 +1544,7 @@ def build_atrium(A, F):
             if k == 3 and t > 0:
                 side_wall(VW, L_ - 0.6, L_ + 3.4, 'int', 'octframe'); side_wall(VW, L_ + 3.4, TOP, 'int', 'plaster', False)
                 continue
-            side_wall(t, L_, L_ + 4.4, 'shop', 'row%d' % ((k + (t > 0)) % 3))
+            shopfronts(F, t, L_, k, S0, S1)
             top = LEV[k + 1] - 0.6 if k < 3 else TOP
             if k < 3:
                 side_wall(t, L_ + 4.4, top, 'int', 'fascia')
@@ -1422,11 +1711,9 @@ def atrium_fit_out(A, F, ss):
                     pc = p((a + b) / 2, sg * (VW - 0.02))
                     PR.cyl('ext', (pc[0], y - 0.3, pc[1]), 0.24, 0.03, 'paint_maroon', axis=(-N_[0] * sg, -N_[1] * sg))
                     decal((pc[0] - N_[0] * sg * 0.02, y - 0.3, pc[1] - N_[1] * sg * 0.02), (T_[0] * -sg, T_[1] * -sg), (-N_[0] * sg, -N_[1] * sg), 0.3, 0.3, 'lvl%d' % k)
-    # --- kiosks and benches on the ground floor
-    for f, t in ((0.1, -1.5), (0.55, 0.0), (0.92, -1.0)):
+    # --- a phone-accessory kiosk at the SE end (the others in atrium_details)
+    for f, t in ((0.92, -1.0),):
         s_ = S0 + Lat * f
-        if abs(s_ - sc) < 6 or (sc + 2 < s_ < sc + 14):
-            s_ += 8
         c = p(s_, t); C_, T_, N_ = F.at(s_); d = (T_[0], T_[1])
         PR.box('kiosk', (c[0], LEV[0], c[1]), d, (3.2, 1.8, 1.0), 'paint_white', bevel=0.05)
         PR.box('kiosk', (c[0], LEV[0] + 1.0, c[1]), d, (3.3, 1.9, 0.06), 'glass_dark')
@@ -1435,15 +1722,258 @@ def atrium_fit_out(A, F, ss):
         for sx in (-1.5, 1.5):
             q = add(c, mul(d, sx))
             PR.box('kiosk', (q[0], LEV[0] + 1.0, q[1]), d, (0.06, 0.06, 1.4), 'steel')
-    for f in (0.2, 0.42, 0.7, 0.82):
-        s_ = S0 + Lat * f; c = p(s_, 2.5 if f < 0.5 else -3.5); C_, T_, N_ = F.at(s_); d = (T_[0], T_[1])
-        PR.box('kiosk', (c[0], LEV[0], c[1]), d, (1.8, 0.7, 0.42), 'wood', bevel=0.03)
-        q = p(s_ + 2.5, 2.5 if f < 0.5 else -3.5)
-        PR.box('kiosk', (q[0], LEV[0], q[1]), d, (1.2, 1.2, 0.5), 'paint_white', bevel=0.03)
-        card(q, d, LEV[0] + 0.45, LEV[0] + 1.6, 1.3, 'leaf')
-        card(q, (N_[0], N_[1]), LEV[0] + 0.45, LEV[0] + 1.6, 1.3, 'leaf')
+        FOOT_X.append((obox(c, d, 3.4, 2.0), 2.5))
     F.sc = sc
     return sc
+
+
+def atrium_details(A, F, ss):
+    """photo details: the gallery columns, the white kiosk under a black truss with spotlights, the round balconies
+    wrapped in LED screens, a glass lift, kiosks (jewellery, a sweets cart), picnic tables, benches, bins, ATMs, a
+    directory, screens under the galleries, a banner wall, an egg chair, pendant lamps, globe lamps, the upper
+    wall's niches, long vines; footprints for what stands on the ground floor"""
+    S0, S1 = F.S0, F.S1; p = F.p; sc = F.sc; run = 8.66; Y0 = LEV[0]
+    def fr(s_):
+        C_, T_, N_ = F.at(s_); return (T_[0], T_[1]), (N_[0], N_[1])
+    def sqcol(s_, t, w, y0, y1, strip, h_foot=None):
+        q = outward_ring([p(s_ - w / 2, t - w / 2), p(s_ + w / 2, t - w / 2), p(s_ + w / 2, t + w / 2), p(s_ - w / 2, t + w / 2)])
+        wall_run(q, True, [(y0, y1, 'int', strip, False)])
+        if h_foot:
+            FOOT_X.append((q, h_foot))
+    # --- the core, the lowest flight, the first escalator: solid on the ground floor
+    frect(F, sc - 2.5, sc + 2.5, 1.5, VW, 21.0)
+    frect(F, sc + 2.5, sc + 2.5 + run, -4.6, -1.4, 5.0)
+    se = sc + 2.5 + run + 6.0
+    frect(F, se - 1.2, se + run + 1.2, 1.5, 4.4, 5.0)
+    # --- columns on the void's edge (photos: square, grey low down, white up the galleries), every 12 m
+    for s_ in np.arange(S0 + 6, S1 - 3, 12.0):
+        for sg in (-1, 1):
+            if sg > 0 and abs(s_ - sc) < 4:
+                continue
+            if sg < 0 and abs(s_ - sc) < 4:
+                continue
+            t = sg * (VW + 0.35)
+            sqcol(s_, t, 0.7, Y0, LEV[1] - 0.6, 'grey', 5.0)
+            top = 20.8 if sg < 0 else LEV[3] - 0.6
+            sqcol(s_, t, 0.7, LEV[1], top, 'white')
+            sqcol(s_, t, 0.7, LEV[2], LEV[2], 'white')
+            if rng.random() < 0.6:
+                d, nn = fr(s_)
+                c = p(s_, t - sg * 0.37)
+                card(c, d, LEV[1] + 0.5, LEV[3] + 1.0, 0.9, 'vine')
+    # --- the white kiosk under the black truss (photo u02), its white pylon; spotlights under the truss
+    ks, kt = sc - 7.0, 2.4
+    d, nn = fr(ks)
+    c = p(ks, kt)
+    PR.box('kiosk', (c[0], Y0, c[1]), d, (3.4, 1.8, 1.05), 'paint_white', bevel=0.03)
+    q = p(ks - 1.2, kt + 0.2); PR.box('kiosk', (q[0], Y0, q[1]), d, (1.0, 1.4, 2.1), 'paint_white', bevel=0.03)
+    q = p(ks + 0.6, kt - 0.3); PR.box('kiosk', (q[0], Y0 + 1.05, q[1]), d, (1.6, 1.0, 0.45), 'paint_white', bevel=0.02)
+    PR.box('kiosk', (q[0], Y0 + 1.5, q[1]), d, (1.6, 1.0, 0.03), 'plastic_black')
+    q = p(ks + 2.4, kt - 1.3); PR.cyl('kiosk', (q[0], Y0, q[1]), 0.2, 0.75, 'plastic_black', segs=10)
+    frect(F, ks - 1.8, ks + 1.8, kt - 1.0, kt + 1.0, 2.1)
+    ps, pt = sc - 11.0, 2.6
+    sqcol(ps, pt, 0.8, Y0, 4.5, 'white', 4.5)
+    cap([p(ps - 0.4, pt - 0.4), p(ps + 0.4, pt - 0.4), p(ps + 0.4, pt + 0.4), p(ps - 0.4, pt + 0.4)], [], 4.5, 'int', True)
+    # the truss: two chords top and bottom on each face, diagonals, from the pylon to the core's face
+    a_s, b_s, ty0, ty1 = ps + 0.4, sc - 2.5, 3.7, 4.2
+    for tt in (pt - 0.2, pt + 0.2):
+        for yy in (ty0, ty1):
+            PR.strut('truss', (p(a_s, tt)[0], yy, p(a_s, tt)[1]), (p(b_s, tt)[0], yy, p(b_s, tt)[1]), 0.05, 'paint_black')
+        nseg = int((b_s - a_s) / 0.5)
+        for k in range(nseg):
+            s0_ = a_s + (b_s - a_s) * k / nseg; s1_ = a_s + (b_s - a_s) * (k + 1) / nseg
+            ya, yb = (ty0, ty1) if k % 2 == 0 else (ty1, ty0)
+            PR.strut('truss', (p(s0_, tt)[0], ya, p(s0_, tt)[1]), (p(s1_, tt)[0], yb, p(s1_, tt)[1]), 0.03, 'paint_black')
+    for k in range(int((b_s - a_s) / 1.0) + 1):
+        s_ = a_s + k * 1.0
+        PR.strut('truss', (p(s_, pt - 0.2)[0], ty0, p(s_, pt - 0.2)[1]), (p(s_, pt + 0.2)[0], ty0, p(s_, pt + 0.2)[1]), 0.03, 'paint_black')
+        if k % 2 == 1:
+            q = p(s_, pt)
+            PR.cyl('truss', (q[0], ty0 - 0.35, q[1]), 0.012, 0.35, 'paint_black', segs=4)
+            PR.cyl('truss', (q[0], ty0 - 0.55, q[1]), 0.08, 0.22, 'paint_white' if k % 4 == 1 else 'paint_black', segs=10)
+            PR.cyl('truss', (q[0], ty0 - 0.56, q[1]), 0.06, 0.01, 'emit_warm', segs=10)
+    # --- round balconies wrapped in LED screens on a white column (photo u04), on the + side between the core and the escalators
+    bs, bt, R = sc + 47.0, VW - 1.3, 2.4
+    for y0_, y1_ in ((Y0, 20.8),):
+        PR.cyl('balc', (p(bs, bt)[0], y0_, p(bs, bt)[1]), 0.45, y1_ - y0_, 'paint_white', segs=16)
+    FOOT_X.append(([p(bs + 0.45 * math.cos(a), bt + 0.45 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 9)[:-1]], 21.0))
+    amin = math.pi - math.asin((VW - bt) / R); amax = 2 * math.pi + math.asin((VW - bt) / R)
+    angs = np.linspace(amin, amax, 22)
+    arc = [p(bs + R * math.cos(a), bt + R * math.sin(a)) for a in angs]
+    cen = p(bs, bt)
+    u0, v0, u1, v1 = DEC['led']
+    for k in (1, 2, 3):
+        L_ = LEV[k]
+        poly = outward_ring(arc)
+        cap(poly, [], L_ + 0.01, 'int', True, uvfn=lambda q: (q[0] / 6, VR('int', 'tiles')[0] + 0.01))
+        vc0, vc1 = VR('int', 'ceiling')
+        cap(poly, [], L_ - 1.0, 'int', False, uvfn=lambda q: (q[0] / 4.5, vc0 + (q[1] % 4.5) / 4.5 * (vc1 - vc0) * 0.98))
+        for i in range(len(arc) - 1):
+            a, b = arc[i], arc[i + 1]
+            mid = lerp(a, b, 0.5); o = nrm(sub(mid, cen)); want = (o[0], 0, o[1])
+            ua, ub = u0 + (u1 - u0) * i / (len(arc) - 1), u0 + (u1 - u0) * (i + 1) / (len(arc) - 1)
+            # (the viewer's right runs along +angle or -angle: keep the text unmirrored)
+            if dot(onorm(a, b), o) < 0:
+                ua, ub = u1 - (ua - u0), u1 - (ub - u0)
+            M.add('shop', [(a[0], L_ - 0.95, a[1]), (b[0], L_ - 0.95, b[1]), (b[0], L_ - 0.12, b[1]), (a[0], L_ - 0.12, a[1])],
+                  [(ua, v0), (ub, v0), (ub, v1), (ua, v1)], want)
+            wall(a, b, L_ - 0.12, L_ + 0.01, 'int', 'white', 0, 0.3, want=want)
+            wall(a, b, L_ - 1.0, L_ - 0.95, 'int', 'white', 0, 0.3, want=want)
+            M.add('glass', [(a[0], L_, a[1]), (b[0], L_, b[1]), (b[0], L_ + 1.05, b[1]), (a[0], L_ + 1.05, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        PR.tube('rails', [(q[0], L_ + 1.08, q[1]) for q in arc], 0.03, 'steel', segs=6)
+        # the level disc on the rail (photo: a maroon "A" disc)
+        q = arc[len(arc) // 2]; o = nrm(sub(q, cen))
+        PR.cyl('ext', (q[0] + o[0] * 0.03, L_ + 0.6, q[1] + o[1] * 0.03), 0.2, 0.03, 'paint_maroon', axis=o)
+        decal((q[0] + o[0] * 0.05, L_ + 0.6, q[1] + o[1] * 0.05), (-o[1], o[0]), o, 0.26, 0.26, 'lvl%d' % k)
+    # --- a glass lift on the - side near the NW end: a steel frame, glass walls, a white cab
+    ls, lt, lw = S1 - 9.0, -(VW - 1.4), 2.2
+    d, nn = fr(ls)
+    corners = [p(ls - lw / 2, lt - lw / 2), p(ls + lw / 2, lt - lw / 2), p(ls + lw / 2, lt + lw / 2), p(ls - lw / 2, lt + lw / 2)]
+    top = LEV[3] + 3.2
+    for c in corners:
+        PR.box('lift', (c[0], Y0, c[1]), d, (0.12, 0.12, top - Y0), 'steel')
+    for i in range(4):
+        a, b = corners[i], corners[(i + 1) % 4]
+        M.add('glass', [(a[0], Y0, a[1]), (b[0], Y0, b[1]), (b[0], top, b[1]), (a[0], top, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        for yy in LEV[1:] + [top - 0.15]:
+            PR.strut('lift', (a[0], yy, a[1]), (b[0], yy, b[1]), 0.1, 'steel')
+    cl = p(ls, lt)
+    PR.box('lift', (cl[0], LEV[1] + 0.3, cl[1]), d, (1.7, 1.7, 2.3), 'paint_white')
+    PR.box('lift', (cl[0], top - 0.15, cl[1]), d, (lw + 0.2, lw + 0.2, 0.3), 'steel')
+    for k in (1, 2, 3):
+        q = p(ls, lt - lw / 2 - 0.45)
+        PR.box('lift', (q[0], LEV[k] - 0.3, q[1]), d, (1.4, 0.9, 0.3), 'paint_white')
+    FOOT_X.append((outward_ring(corners), 20.0))
+    # --- the jewellery kiosk (photos u04, u16): white counters round a white tower, glass cases on top
+    js, jt = sc + 21.0, -0.7
+    d, nn = fr(js); c = p(js, jt)
+    for sx, sy, w_, dp in ((-1.35, 0, 1.3, 2.4), (1.35, 0, 1.3, 2.4), (0, -0.85, 1.4, 0.7), (0, 0.85, 1.4, 0.7)):
+        q = add(c, add(mul(d, sx), mul(nn, sy)))
+        PR.box('kiosk', (q[0], Y0, q[1]), d, (w_, dp, 0.9), 'paint_white', bevel=0.03)
+        PR.box('kiosk', (q[0], Y0 + 0.9, q[1]), d, (w_ - 0.06, dp - 0.06, 0.02), 'paper')
+        ga = obox(q, d, w_ - 0.06, dp - 0.06)
+        for i in range(4):
+            a, b = ga[i], ga[(i + 1) % 4]
+            M.add('glass', [(a[0], Y0 + 0.92, a[1]), (b[0], Y0 + 0.92, b[1]), (b[0], Y0 + 1.25, b[1]), (a[0], Y0 + 1.25, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        M.add('glass', [(v[0], Y0 + 1.25, v[1]) for v in ga], [(0, 0), (1, 0), (1, 1), (0, 1)], (0, 1, 0))
+    PR.box('kiosk', (c[0], Y0, c[1]), d, (0.9, 0.9, 2.4), 'paint_white', bevel=0.02)
+    PR.box('kiosk', (c[0], Y0 + 2.4, c[1]), d, (1.2, 1.2, 0.35), 'wood_light', bevel=0.02)
+    FOOT_X.append((obox(c, d, 4.1, 2.5), 2.4))
+    # --- the sweets cart (photo u16): a white three-wheeled cart, jars on top, a little canopy
+    cs, ct = sc + 12.8, 3.0
+    d, nn = fr(cs); c = p(cs, ct)
+    PR.box('cart', (c[0], Y0 + 0.3, c[1]), d, (1.9, 1.0, 0.75), 'plastic_white', bevel=0.08)
+    PR.box('cart', (c[0], Y0 + 1.05, c[1]), d, (1.95, 1.05, 0.05), 'plastic_red')
+    for sx, sy in ((-0.7, -0.52), (-0.7, 0.52), (0.85, 0)):
+        q = add(c, add(mul(d, sx), mul(nn, sy)))
+        PR.cyl('cart', (q[0], Y0 + 0.28, q[1]), 0.28, 0.1, 'rubber', axis=nn, segs=12)
+    for k in range(6):
+        q = add(c, add(mul(d, -0.65 + 0.26 * k), mul(nn, 0.15 * (k % 2))))
+        PR.get('cart').ball(0.12, ['plastic_red', 'plastic_yellow', 'plastic_teal', 'plastic_orange'][k % 4], at=bw(q[0], Y0 + 1.22, q[1]), sub=1)
+    for sx in (-0.9, 0.9):
+        for sy in (-0.45, 0.45):
+            q = add(c, add(mul(d, sx), mul(nn, sy)))
+            PR.box('cart', (q[0], Y0 + 1.05, q[1]), d, (0.04, 0.04, 1.0), 'steel')
+    PR.box('cart', (c[0], Y0 + 2.05, c[1]), d, (2.0, 1.1, 0.08), 'canvas_stripe_red')
+    FOOT_X.append((obox(c, d, 2.2, 1.2), 2.1))
+    # --- picnic tables (photo u16): wooden tables with their benches
+    for s_, t_ in ((sc + 14.0, -0.6), (sc + 16.6, -0.6), (sc - 18.0, 1.6), (sc + 46.5, -1.0)):
+        d, nn = fr(s_); c = p(s_, t_)
+        PR.box('bench', (c[0], Y0 + 0.72, c[1]), nn, (1.8, 0.85, 0.06), 'wood', bevel=0.01)
+        for sy in (-0.75, 0.75):
+            q = add(c, mul(d, sy)); PR.box('bench', (q[0], Y0 + 0.43, q[1]), nn, (1.8, 0.3, 0.05), 'wood', bevel=0.01)
+        for sx in (-0.7, 0.7):
+            q = add(c, mul(nn, sx)); PR.box('bench', (q[0], Y0, q[1]), nn, (0.06, 1.7, 0.72), 'iron')
+        FOOT_X.append((obox(c, nn, 1.9, 1.9), 0.8))
+    # --- benches by the shopfronts, bins, ATMs, the directory totems
+    for s_, t_ in ((sc - 20.0, -HW + 1.2), (sc + 30.0, -HW + 1.2), (sc + 40.0, HW - 1.2), (sc - 14.0, HW - 1.2)):
+        d, nn = fr(s_); c = p(s_, t_)
+        PR.box('bench', (c[0], Y0 + 0.4, c[1]), d, (2.0, 0.55, 0.07), 'wood', bevel=0.01)
+        for sx in (-0.8, 0.8):
+            q = add(c, mul(d, sx)); PR.box('bench', (q[0], Y0, q[1]), d, (0.08, 0.5, 0.4), 'steel')
+        FOOT_X.append((obox(c, d, 2.1, 0.6), 0.5))
+    for s_, t_ in ((sc + 18.5, -1.9), (sc - 12.5, -3.5), (sc + 35.0, 0.6), (sc + 50.0, -3.0)):
+        c = p(s_, t_)
+        PR.cyl('bench', (c[0], Y0, c[1]), 0.22, 0.85, 'plastic_black', segs=12)
+        PR.cyl('bench', (c[0], Y0 + 0.85, c[1]), 0.24, 0.05, 'steel', segs=12)
+    for k, s_ in enumerate((sc - 20.0, sc - 19.0)):
+        d, nn = fr(s_); t_ = HW - 0.45; c = p(s_ + 2.6, t_)
+        PR.box('kiosk', (c[0], Y0, c[1]), d, (0.85, 0.7, 1.9), 'paint_grey', bevel=0.02)
+        o = (-nn[0], -nn[1])
+        decal((c[0] + o[0] * 0.36, Y0 + 1.3, c[1] + o[1] * 0.36), (-o[1], o[0]) if False else (o[1] * -1, o[0]) , o, 0.5, 0.78, 'atm')
+        FOOT_X.append((obox(c, d, 0.9, 0.75), 1.9))
+    for s_, t_, nm in ((sc - 14.5, 4.6, 'dir'), (sc + 10.0, -2.2, 'tot0'), (sc + 27.0, -1.0, 'tot1')):
+        d, nn = fr(s_); c = p(s_, t_)
+        PR.box('kiosk', (c[0], Y0, c[1]), d, (0.9, 0.3, 2.0), 'paint_black', bevel=0.01)
+        for o in (nn, (-nn[0], -nn[1])):
+            decal((c[0] + o[0] * 0.13, Y0 + 1.08, c[1] + o[1] * 0.13), (o[1], -o[0]), o, 0.78, 1.65, nm)
+        FOOT_X.append((obox(c, d, 1.0, 0.4), 2.0))
+    # --- the banner wall (photo u08: a big printed display box) and an egg chair on a stand
+    bs_, bt_ = sc + 42.0, -0.5
+    d, nn = fr(bs_); c = p(bs_, bt_)
+    PR.box('kiosk', (c[0], Y0, c[1]), d, (3.2, 0.8, 4.6), 'paint_white')
+    for o in (nn, (-nn[0], -nn[1])):
+        decal((c[0] + o[0] * 0.38, Y0 + 2.3, c[1] + o[1] * 0.38), (o[1], -o[0]), o, 3.1, 4.5, 'banner')
+    FOOT_X.append((obox(c, d, 3.3, 0.9), 4.6))
+    es, et = sc + 38.0, 1.0
+    c = p(es, et); d, nn = fr(es)
+    PR.get('chair').ball(0.6, 'rattan', at=bw(c[0], Y0 + 1.15, c[1]), sub=2, scale=(1.0, 1.0, 1.35))
+    PR.box('chair', (c[0], Y0, c[1]), d, (1.2, 1.2, 0.05), 'paint_blue')
+    base = add(c, mul(d, -0.9))
+    PR.tube('chair', [(base[0], Y0, base[1]), (base[0], Y0 + 1.6, base[1]), (base[0] * 0.7 + c[0] * 0.3, Y0 + 2.35, base[1] * 0.7 + c[1] * 0.3), (c[0], Y0 + 2.2, c[1])], 0.04, 'paint_blue', segs=6)
+    FOOT_X.append((obox(c, d, 1.9, 1.3), 2.3))
+    pbx = p(sc + 36.0, HW - 0.5)
+    PR.cyl('chair', (pbx[0], Y0, pbx[1]), 0.24, 1.0, 'plastic_red', segs=12)
+    PR.get('chair').ball(0.24, 'plastic_red', at=bw(pbx[0], Y0 + 1.0, pbx[1]), sub=1, scale=(1, 1, 0.6))
+    # --- screens hung under the galleries' edges (photos u03, u06), both sides
+    for k, s_, sg, nm in ((1, sc + 31.0, 1, 'ad0'), (1, sc - 15.0, 1, 'ad1'), (2, sc + 34.0, -1, 'ad2'), (2, sc - 9.0, -1, 'ad3'),
+                          (2, sc + 53.0, 1, 'ad4'), (1, sc + 46.0, -1, 'ad5'), (3, sc + 30.0, -1, 'ad1'), (1, sc - 4.5 + 30, -1, 'ad3')):
+        d, nn = fr(s_)
+        o = (-nn[0] * sg, -nn[1] * sg)
+        c = p(s_, sg * (VW - 0.08))
+        PR.box('screens', (c[0], LEV[k] - 0.6 - 1.25, c[1]), d, (2.15, 0.08, 1.25), 'plastic_black')
+        decal((c[0] + o[0] * 0.02, LEV[k] - 0.6 - 0.625, c[1] + o[1] * 0.02), (o[1] * -1, o[0]), o, 2.0, 1.12, nm)
+    # --- pendant lamps from the skylight's beams (photos u05, u07), globe lamps on the galleries (photo u02)
+    for i in range(1, len(ss) - 1, 4):
+        for t_ in (-4.0, 2.0):
+            c = p(ss[i] - 0.0, t_)
+            PR.cyl('lamps', (c[0], 17.6, c[1]), 0.008, 3.2, 'paint_black', segs=4)
+            PR.cyl('lamps', (c[0], 17.3, c[1]), 0.28, 0.32, 'paint_grey', segs=12)
+            PR.cyl('lamps', (c[0], 17.29, c[1]), 0.2, 0.02, 'emit_warm', segs=12)
+    for k in (1, 2):
+        for s_ in np.arange(S0 + 9, S1 - 4, 18.0):
+            if abs(s_ - sc) < 4:
+                continue
+            c = p(s_, -(VW + 0.3))
+            PR.cyl('lamps', (c[0], LEV[k] + 0.5, c[1]), 0.04, 2.6, 'iron', segs=6)
+            for sx in (-0.25, 0.25):
+                d, nn = fr(s_); q = add(c, mul(d, sx))
+                PR.get('lamps').ball(0.13, 'emit_warm', at=bw(q[0], LEV[k] + 3.2, q[1]), sub=1)
+            PR.box('lamps', (c[0], LEV[k] + 3.0, c[1]), fr(s_)[0], (0.6, 0.04, 0.04), 'iron')
+    # --- banners hung from the skylight's beams down the middle of the atrium (both faces printed)
+    for k, i in enumerate(range(3, len(ss) - 2, 6)):
+        s_ = ss[i]; d, nn = fr(s_); c = p(s_, -1.0)
+        PR.strut('lamps', (c[0] + d[0] * -0.7, 20.8, c[1] + d[1] * -0.7), (c[0] + d[0] * -0.7, 15.9, c[1] + d[1] * -0.7), 0.01, 'steel')
+        PR.strut('lamps', (c[0] + d[0] * 0.7, 20.8, c[1] + d[1] * 0.7), (c[0] + d[0] * 0.7, 15.9, c[1] + d[1] * 0.7), 0.01, 'steel')
+        PR.box('lamps', (c[0], 15.85, c[1]), d, (1.6, 0.05, 0.05), 'steel')
+        for o in (nn, (-nn[0], -nn[1])):
+            decal((c[0] + o[0] * 0.0, 14.5, c[1] + o[1] * 0.0), (o[1], -o[0]), o, 1.5, 2.6, ['tot0', 'tot1'][(k + (o is nn)) % 2])
+    # --- the upper wall's niches (photos u02, u05, u07): angled white boxes out of the + wall, vines hanging from them
+    for s_ in np.arange(S0 + 9, S1 - 4, 12.0):
+        q = outward_ring([p(s_ - 1.1, VW), p(s_ + 1.1, VW), p(s_ + 0.75, VW - 0.85), p(s_ - 0.75, VW - 0.85)])
+        wall_run(q, True, [(18.6, 20.4, 'int', 'white', False)])
+        cap(q, [], 20.4, 'int', True); cap(q, [], 18.6, 'int', False)
+        d, nn = fr(s_)
+        card(p(s_, VW - 0.5), d, 18.6 - rng.uniform(2.0, 3.5), 18.9, 1.3, 'vine')
+        card(p(s_, VW - 0.4), d, 18.7, 19.4, 1.4, 'bush')
+    # --- long vines from the top galleries' planters (photo u08)
+    for s_ in np.arange(S0 + 4, S1 - 3, 7.0):
+        for sg in (-1, 1):
+            k = 3 if sg < 0 else 2
+            if abs(s_ - sc) < 4 or rng.random() < 0.4:
+                continue
+            d, nn = fr(s_)
+            card(p(s_ + rng.uniform(-1, 1), sg * (VW - 0.1)), d, LEV[k] - rng.uniform(5.0, 8.5), LEV[k] + 0.45, rng.uniform(1.2, 2.0), 'vine')
 
 
 def corridor_and_gate(A, F):
@@ -1637,6 +2167,8 @@ def footprints(A, Bb, F):
     for o in (A, Bb):
         for q in o.pillars:
             emit(q, 5.0)
+    for q, h in FOOT_X:
+        emit(outward_ring(q), h)
     return foot
 
 
@@ -1661,12 +2193,12 @@ def interior_views(F):
     return [
         V('u02', sc - 16, -8.0, 1.6, sc + 2, 1.0, 5.5),
         V('u03', sc + 18, -8.6, LEV[1] + 1.6, sc - 6, -1.0, LEV[1] + 2.0),
-        V('u04', sc - 14, -8.4, LEV[2] + 1.6, sc, 3.0, LEV[2] + 1.0),
-        V('u05', sc + 26, -8.4, LEV[2] + 1.6, sc + 36, 2.0, 22.5),
+        V('u04', sc + 58, 7.2, LEV[2] + 1.6, sc + 34, 3.0, LEV[2] + 1.0),
+        V('u05', sc + 26, -7.0, LEV[2] + 1.6, sc + 40, 3.0, 24.0),
         V('u06', sc + 14, 8.4, LEV[2] + 1.6, sc - 2, -1.0, LEV[2] - 1.5),
-        V('u07', S0 + 6, -8.6, LEV[3] + 1.6, S1 - 20, 2.0, LEV[3] - 1.0),
-        V('u08', sc + 30, 3.0, 1.6, sc + 10, -10.0, 3.5),
-        V('u16', sc + 14, -8.2, LEV[2] + 1.6, sc + 15, 2.0, 0.2, 66),
+        V('u07', sc + 6, -6.2, LEV[3] + 1.6, S1 - 6, 6.0, LEV[3] + 0.5),
+        V('u08', sc + 56, 2.5, 1.6, sc + 28, 7.0, 3.5),
+        V('u16', sc + 14, -7.0, LEV[2] + 1.7, sc + 15, 1.0, 0.0, 66),
     ]
 
 
@@ -1753,6 +2285,7 @@ def main():
     lamp_arms(A, 18.2, 12.0)
     build_bridge(BR1, 4.2, A, Bb); build_bridge(BR2, 5.3, A, Bb)
     sc_ = atrium_fit_out(A, F, ss)
+    atrium_details(A, F, ss)
     # gate 3 (B's south tip, photos: a round sign by the rounded corner shop)
     Sc = cum(Bb.cin); p3, i3 = at_len(Bb.cin, Sc, 10.0); d3 = nrm(sub(Bb.cin[i3], Bb.cin[i3 - 1])); o3 = (-d3[1], d3[0])
     PR.cyl('ext', (p3[0] + o3[0] * 0.02, 3.9, p3[1] + o3[1] * 0.02), 0.5, 0.04, 'paint_maroon', axis=o3, segs=32)
@@ -1789,6 +2322,13 @@ def main():
                 path = os.path.join(TMP, im.name + '.jpg'); im.filepath_raw = path; im.file_format = 'JPEG'
                 im.save(filepath=path, quality=88)
                 ni = bpy.data.images.load(path); ni.colorspace_settings.name = cs; n_.image = ni
+        # the props share the one baked material: join them into one mesh (one draw call)
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in props:
+            o.select_set(True)
+        bpy.context.view_layer.objects.active = props[0]
+        bpy.ops.object.join()
+        props = [props[0]]; props[0].name = 'DZ_props'; props[0].data.name = 'DZ_props'
         bpy.ops.object.select_all(action='DESELECT')
         for o in objs + props:
             o.select_set(True)
