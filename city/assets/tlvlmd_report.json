@@ -1,0 +1,42 @@
+{
+ "LM_jaffaclock": {
+  "triangles": 8136,
+  "size": [
+   5.039,
+   5.039,
+   18.46
+  ]
+ },
+ "LM_fountain": {
+  "triangles": 6368,
+  "size": [
+   17.496,
+   17.496,
+   9.02
+  ]
+ },
+ "Pergola": {
+  "triangles": 1740,
+  "size": [
+   11.8,
+   9.8,
+   4.19
+  ]
+ },
+ "Bench": {
+  "triangles": 996,
+  "size": [
+   2.1,
+   0.738,
+   0.931
+  ]
+ },
+ "Lamp": {
+  "triangles": 208,
+  "size": [
+   0.4,
+   1.2,
+   7.32
+  ]
+ }
+}

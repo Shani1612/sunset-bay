@@ -2145,11 +2145,15 @@ function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
 let TLVKITG=TLV?null:false;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
 if(TLV)gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvkit',e);TLVKITG=false;});
+let TLVLMG=TLV?null:false,TLVLMDG=TLV?null:false;   // (the landmarks, blender/make_tlvlandmarks.py: the towers; the detailed pieces)
+if(TLV){gltfL.load('assets/tlvlm.glb',g=>{TLVLMG=g;},undefined,e=>{console.warn('tlvlm',e);TLVLMG=false;});
+  gltfL.load('assets/tlvlmd.glb',g=>{TLVLMDG=g;},undefined,e=>{console.warn('tlvlmd',e);TLVLMDG=false;});}
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
-  Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();})))
-    .then(([index,roads])=>{TLVD={index,roads};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
+  Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
+      .concat([fetch('assets/tlv/lm.json.txt').then(r=>r.ok?r.json():null).catch(()=>null)]))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm])=>{TLVD={index,roads,lm};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2197,11 +2201,43 @@ function tlvWorld(){
   SOLIDS.length=0;                                     // (the sea's too: the real coast has its own barrier)
   POSTS.clear();LSOL.clear();
   newChunk(true);                                      // (the frame draws once there is a chunk)
+  TLVLMH=TLVD.lm&&TLVD.lm.hide?new Set(TLVD.lm.hide):null;
   TLVS.mat=tlvMat();try{TLVS.kit=tlvKitLoad();}catch(e){console.warn('tlvkit',e);TLVS.kit=null;}
   TLVS.tiles=TLVD.index.tiles.map(t=>({...t,x0:t.i*t.s,z0:t.j*t.s,st:0,near:null,far:null,d:1e9}));
   tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
   try{tlvProps();}catch(e){console.warn('tlv props',e);}
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
+  try{tlvLandmarks();}catch(e){console.warn('tlv landmarks',e);}
+}
+// ---- the landmarks (blender/make_tlvlandmarks.py): the Azrieli towers and the Shalom Meir Tower (assets/tlvlm.glb),
+// the Jaffa Clock Tower and Dizengoff Square's fountain (assets/tlvlmd.glb), all standing where they are (made in
+// the game's metres); the promenade's pergolas, benches and lamps instanced at their places (assets/tlv/lm.json.txt).
+// The OSM buildings they replace are not drawn (TLVLMH) but keep their walls; the ones outside the map's data get
+// their walls here. Their lit windows (an emissive map) turn on with the night (tlvLife)
+let TLVLMH=null;
+function tlvLandmarks(){
+  const L=TLVD.lm;TLVS.lmE=[];
+  const prep=o=>o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.receiveShadow=true;const M=m.material;
+    if(M.map)M.map.anisotropy=MAX_ANISO;if(M.emissiveMap){M.emissive.setRGB(1,1,1);M.emissiveIntensity=0;TLVS.lmE.push(M);}});
+  if(TLVLMG){prep(TLVLMG.scene);scene.add(TLVLMG.scene);}
+  if(TLVLMDG){const T={};
+    for(const o of TLVLMDG.scene.children.slice()){if(/^LM_/.test(o.name)){prep(o);scene.add(o);}else T[o.name]=o;}
+    if(L&&L.places){const by={};for(const p of L.places)(by[p[0]]||(by[p[0]]=[])).push(p);
+      const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),S=new THREE.Vector3(1,1,1),P=new THREE.Vector3();
+      for(const k in by){const o=T[k];if(!o)continue;o.updateMatrixWorld(true);
+        o.traverse(m=>{if(!m.isMesh)return;const I=new THREE.InstancedMesh(m.geometry,m.material,by[k].length);
+          by[k].forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]);P.set(p[1],tlvGroundY(p[1],p[2]),p[2]);M4.compose(P,q,S).multiply(m.matrixWorld);I.setMatrixAt(i,M4);});
+          I.castShadow=k!=='Lamp';I.receiveShadow=true;I.computeBoundingSphere&&I.computeBoundingSphere();scene.add(I);});}}}
+  if(L&&L.foot)for(const k in L.foot)tlvSolid([L.foot[k]],(L.h&&L.h[k])||20,0);
+}
+// a building's walls for the player and the cars (the outline's box for the cars, its rings for walking)
+function tlvSolid(rings,h,base){
+  let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  bldAdd(x0,x1,z0,z1,h);
+  const s={x0,x1,z0,z1,bld:true};for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;if(!BLDG.has(k))BLDG.set(k,[]);BLDG.get(k).push(s);}
+  if(base<2){const B={rings,x0,x1,z0,z1,h};      // (the walls one walks or drives into: those down to the ground)
+    for(let i=Math.floor((x0-4)/32);i<=Math.floor((x1+4)/32);i++)for(let j=Math.floor((z0-4)/32);j<=Math.floor((z1+4)/32);j++){const k=i+'|'+j;
+      if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
 }
 function tlvTileD(t,x,z){const dx=Math.max(t.x0-x,0,x-(t.x0+t.s)),dz=Math.max(t.z0-z,0,z-(t.z0+t.s));return Math.hypot(dx,dz);}
 function tlvTiles(){
@@ -2482,6 +2518,7 @@ function tlvBuildings(t,J){
   for(const b of J.buildings){
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     const y1=b.h,y0=b.roofOnly?b.h-0.3:b.base;if(!(y1>y0))continue;
+    if(TLVLMH&&TLVLMH.has(b.id)){if(first)tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
     const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A];
     const code=(ty,fl)=>ty+8*((fl||0)|(st.stone?16:0)),R0=rings[0],n0=R0.length;
     // which ground-floor walls are shop fronts (on a main street; every wall of a 'retail' building)
@@ -2522,14 +2559,7 @@ function tlvBuildings(t,J){
         if(b.roofOnly||b.base>0.5)tlvTri3(G,P.map(([x,z])=>[x,y0,z]),[0,-1,0],[st.fh,0,7,W],C);}}
     if(!b.roofOnly){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R0){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       t.bs.push({b,st,R0,shop,pilR,y0,y1,yr,cx:(x0+x1)/2,cz:(z0+z1)/2,r:Math.hypot(x1-x0,z1-z0)/2});}
-    if(first&&!b.roofOnly){
-      let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-      bldAdd(x0,x1,z0,z1,b.h);
-      const s={x0,x1,z0,z1,bld:true};for(let i=Math.floor(x0/32);i<=Math.floor(x1/32);i++)for(let j=Math.floor(z0/32);j<=Math.floor(z1/32);j++){const k=i+'|'+j;if(!BLDG.has(k))BLDG.set(k,[]);BLDG.get(k).push(s);}
-      if(b.base<2){const B={rings,x0,x1,z0,z1,h:b.h};      // (the walls one walks or drives into: those down to the ground)
-        for(let i=Math.floor((x0-4)/32);i<=Math.floor((x1+4)/32);i++)for(let j=Math.floor((z0-4)/32);j<=Math.floor((z1+4)/32);j++){const k=i+'|'+j;
-          if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
-    }
+    if(first&&!b.roofOnly)tlvSolid(rings,b.h,b.base);
   }
   const mk=(G,far)=>{if(!G.p.length)return null;const m=new THREE.Mesh(tlvGeo(G),TLVS.mat);m.receiveShadow=true;m.castShadow=!far&&t.d<=400;m.visible=far?t.d>600:t.d<=600;scene.add(m);return m;};
   t.near=mk(A,false);t.far=mk(F,true);t.J=J;
@@ -3479,6 +3509,7 @@ function tlvPeds(){const cx=camera.position.x,cz=camera.position.z,N=MOBILE?40:8
     const q=spawnPed(w.x,w.z);if(!q)break;q.tw=null;tlvPedRun(q,p.e,p.sg,Math.random()<0.5?1:-1,p.S,[]);TLVT.peds.push(q);k++;}
   TLVT.pinit=true;}
 function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
+  if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}

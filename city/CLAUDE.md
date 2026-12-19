@@ -85,6 +85,17 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   footprints 6–9, no towers without data), pulled half way to the median of known blocks within 70 m; fountains and
   monuments get their own small heights. The game styles a building as a tower only above 31 m (`tlvStyle`).
 - The red bike tracks and cycleways are not drawn (taken off at the user's ask).
+- Landmarks from Blender (`blender/make_tlvlandmarks.py`; outlines and heights from Overpass by
+  `tools/tlv/fetch-landmarks.mjs` → `tools/tlv/landmarks.json`):
+  - `assets/tlvlm.glb` (world coordinates): the Azrieli towers with the mall (x≈1660, z≈360, east of the map),
+    Shalom Tower (−421, 1498), and the paved square under the Jaffa clock;
+  - `assets/tlvlmd.glb` (baked atlas): the Jaffa clock tower (−1682, 2513, south of the map), the fire-and-water
+    fountain in Dizengoff Square (9, −21), and the promenade's pergolas, benches and lamps, placed from
+    `assets/tlv/lm.json.txt` (`places`), which also lists the OSM buildings to hide (`hide`) and the collision
+    outlines (`foot`, `h`);
+  - in the game: `tlvLandmarks()` at the end of `tlvWorld`; the windows glow at night (`TLVS.lmE`).
+  - Not done: the ground around Azrieli and Jaffa is outside the map's data (empty); no comparison with real
+    photos (Wikimedia is blocked by the network), only written descriptions.
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.

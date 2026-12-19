@@ -1,0 +1,15 @@
+{
+ "LM_azrieli": 871,
+ "LM_shalom": 38,
+ "LM_jaffasquare": 10,
+ "LM_jaffaclock": 8136,
+ "LM_fountain": 6368,
+ "Pergola": 1740,
+ "Bench": 996,
+ "Lamp": 208,
+ "places": {
+  "Lamp": 75,
+  "Bench": 57,
+  "Pergola": 12
+ }
+}
