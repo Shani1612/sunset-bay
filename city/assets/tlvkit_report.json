@@ -1,0 +1,242 @@
+{
+ "Win": {
+  "triangles": 204,
+  "size": [
+   1.36,
+   0.116,
+   1.462
+  ]
+ },
+ "Win_p": {
+  "triangles": 144,
+  "size": [
+   1.5,
+   0.171,
+   1.68
+  ]
+ },
+ "Louvre_p": {
+  "triangles": 320,
+  "size": [
+   0.5,
+   0.06,
+   1.4
+  ]
+ },
+ "AC": {
+  "triangles": 664,
+  "size": [
+   0.86,
+   0.355,
+   1.229
+  ]
+ },
+ "Laundry": {
+  "triangles": 204,
+  "size": [
+   1.451,
+   0.55,
+   0.556
+  ]
+ },
+ "Drain": {
+  "triangles": 228,
+  "size": [
+   0.13,
+   0.221,
+   3.173
+  ]
+ },
+ "Cornice_p": {
+  "triangles": 28,
+  "size": [
+   1.0,
+   0.26,
+   0.3
+  ]
+ },
+ "BalcRail": {
+  "triangles": 1084,
+  "size": [
+   2.965,
+   0.952,
+   1.045
+  ]
+ },
+ "BalcRail_p": {
+  "triangles": 120,
+  "size": [
+   3.04,
+   1.0,
+   0.19
+  ]
+ },
+ "BalcBauhaus": {
+  "triangles": 1640,
+  "size": [
+   2.896,
+   1.153,
+   1.1
+  ]
+ },
+ "BalcBauhaus_p": {
+  "triangles": 166,
+  "size": [
+   3.06,
+   1.22,
+   1.16
+  ]
+ },
+ "BalcClosed": {
+  "triangles": 312,
+  "size": [
+   2.845,
+   0.185,
+   1.46
+  ]
+ },
+ "BalcClosed_p": {
+  "triangles": 84,
+  "size": [
+   3.0,
+   0.9,
+   2.76
+  ]
+ },
+ "BalcSmall": {
+  "triangles": 1704,
+  "size": [
+   1.564,
+   0.449,
+   0.91
+  ]
+ },
+ "BalcSmall_p": {
+  "triangles": 108,
+  "size": [
+   1.6,
+   0.45,
+   0.12
+  ]
+ },
+ "ShopFront": {
+  "triangles": 456,
+  "size": [
+   2.5,
+   0.355,
+   3.03
+  ]
+ },
+ "AwnA": {
+  "triangles": 208,
+  "size": [
+   2.46,
+   1.418,
+   0.79
+  ]
+ },
+ "AwnB": {
+  "triangles": 208,
+  "size": [
+   2.46,
+   1.418,
+   0.79
+  ]
+ },
+ "AwnC": {
+  "triangles": 208,
+  "size": [
+   2.46,
+   1.418,
+   0.79
+  ]
+ },
+ "Entrance": {
+  "triangles": 288,
+  "size": [
+   2.3,
+   0.68,
+   2.67
+  ]
+ },
+ "Entrance_p": {
+  "triangles": 120,
+  "size": [
+   2.44,
+   1.2,
+   0.17
+  ]
+ },
+ "ColRound_p": {
+  "triangles": 120,
+  "size": [
+   0.46,
+   0.46,
+   3.0
+  ]
+ },
+ "ColSq_p": {
+  "triangles": 108,
+  "size": [
+   0.36,
+   0.36,
+   3.0
+  ]
+ },
+ "Heater": {
+  "triangles": 508,
+  "size": [
+   2.095,
+   1.988,
+   1.8
+  ]
+ },
+ "Tank": {
+  "triangles": 496,
+  "size": [
+   1.332,
+   1.12,
+   1.28
+  ]
+ },
+ "Condenser": {
+  "triangles": 376,
+  "size": [
+   0.88,
+   0.4,
+   0.76
+  ]
+ },
+ "Antenna": {
+  "triangles": 364,
+  "size": [
+   1.507,
+   1.738,
+   3.0
+  ]
+ },
+ "Dish": {
+  "triangles": 318,
+  "size": [
+   0.8,
+   0.751,
+   1.521
+  ]
+ },
+ "Pergola": {
+  "triangles": 368,
+  "size": [
+   3.3,
+   3.3,
+   2.7
+  ]
+ },
+ "StairDoor": {
+  "triangles": 96,
+  "size": [
+   1.3,
+   0.61,
+   2.38
+  ]
+ }
+}
