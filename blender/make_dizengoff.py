@@ -768,6 +768,15 @@ def make_shops():
     b[20:110, 20:140] = C('#9fd0f0') * 0.9; b[30:50, 30:130] = C('#ffffff')
     b[130:220, 30:130] = C('#c9ccd0'); b[140:210:18, 30:130] = C('#5a5d60')
     paste(b, text_mask('כספומט', 120, 30), '#ffffff', 20, 222)
+    # the main entrance's sign: Hebrew large, English under it, a door arrow (generic)
+    b = box('entrance', 10, 400, 1000, 140, C('#6c1b24'))
+    b[:5] = b[-5:] = C('#e9d9b0'); b[:, :5] = b[:, -5:] = C('#e9d9b0')
+    paste(b, text_mask('כניסה', 430, 78), '#f5f1ea', 470, 10)
+    paste(b, text_mask('ENTRANCE', 300, 34, True), '#e9d9b0', 535, 94)
+    Yp, Xp = np.mgrid[0:140, 0:1000]
+    b[(np.abs(Yp - 70) < 7) & (Xp > 120) & (Xp < 300)] = C('#f5f1ea')
+    b[(Xp >= 300) & (Xp < 350) & (np.abs(Yp - 70) < (350 - Xp) * 0.9)] = C('#f5f1ea')
+    b[(Xp >= 60) & (Xp < 72) & (Yp > 25) & (Yp < 115)] = C('#f5f1ea')
     S.put('decals', col, col)
     # the ads: the screens (landscape), the totems (portrait), the LED band, the banner, the directory map
     col, box = strip_painter('ads', '#101010')
@@ -1619,6 +1628,9 @@ SHOPLIST = []           # (every enterable shop: its level, side, place, depth, 
 SPOTS = []              # ({x, y, z, yaw, kind}: where people stand, sit, serve)
 SHOPIN_OBJS = []        # (the shops' fit-outs: SHOPIN_<n>)
 SHOP_DEPTH = {}         # ((side, j) -> depth)
+ENT = dict(sg=-1, slots=(6, 7), w=8.0, h=3.6)     # (the main entrance: on the street side (-), in place of two shops)
+ENTRANCES = []
+SLOT = [0]
 
 
 def yaw_to(f):
@@ -1646,7 +1658,10 @@ def plan_shops(A, F):
             order = list(np.random.default_rng(100 + k * 2 + (sg > 0)).permutation(18))
             for j in range(n):
                 ti = int(order[j % 18])
-                SHOPLIST.append(dict(n=len(SHOPLIST), k=k, L=L_, sg=sg, j=j, sa=S0 + 6 * j, sb=S0 + 6 * j + 6,
+                slot = SLOT[0]; SLOT[0] += 1          # (the numbers stay those of every slot: other files use them)
+                if k == 0 and sg == ENT['sg'] and j in ENT['slots']:
+                    continue                        # (the main entrance from Dizengoff St)
+                SHOPLIST.append(dict(n=slot, k=k, L=L_, sg=sg, j=j, sa=S0 + 6 * j, sb=S0 + 6 * j + 6,
                                      D=SHOP_DEPTH[(sg, j)], ti=ti, type=SHOPS[ti][0]))
 
 
@@ -2115,6 +2130,8 @@ def shopfronts(F, t, L_, k, S0, S1):
     n = int(round((S1 - S0) / 6))
     for j in range(n + 1):
         s_ = S0 + 6 * j
+        if k == 0 and sg == ENT['sg'] and j == ENT['slots'][1]:
+            continue
         C_, T_, N_ = F.at(s_); want = (-N_[0] * sg, 0, -N_[1] * sg)
         a0, a1 = max(S0, s_ - 0.25), min(S1, s_ + 0.25)
         wall(p(a0, t), p(a1, t), L_, L_ + DISP_H, 'int', pm, 0, 0.5, want=want)
@@ -2630,6 +2647,102 @@ def atrium_details(A, F, ss):
             card(p(s_ + rng.uniform(-1, 1), sg * (VW - 0.1)), d, LEV[k] - rng.uniform(5.0, 8.5), LEV[k] + 0.45, rng.uniform(1.2, 2.0), 'vine')
 
 
+def build_entrance(A, F):
+    """the main entrance from Dizengoff St (photos: the street side's doors): a passage 8 m wide and 3.6 m high
+    through two shop slots on the street side of the ground floor, from the atrium to the arcade; glass doors standing
+    open (sliding leaves stacked behind the fixed panes), the sidewalk's pavers carried in, a lintel with a lit sign
+    (Hebrew and English) on both faces, a canopy over the sidewalk with the sign on its edge"""
+    p = F.p; sg = ENT['sg']; sE = F.S0 + 6 * ENT['slots'][1]; hw = ENT['w'] / 2; H = ENT['h']; Y0 = LEV[0]
+    def t_out(s_):
+        t = HW
+        while pip(p(s_, sg * t), A.G) and t < HW + 30:
+            t += 0.05
+        return t
+    ss_ = [sE - hw + k for k in range(int(ENT['w']) + 1)]
+    to = {s_: t_out(s_) for s_ in ss_}
+    E0, E1 = p(sE - hw, sg * to[ss_[0]]), p(sE + hw, sg * to[ss_[-1]])
+    Ec = lerp(E0, E1, 0.5); length = max(to.values()) - HW
+    # the opening in the ground floor's outer wall (cut points in the arcade's inner line)
+    Sc = cum(A.cin)
+    def arc_at(q):
+        return min(np.arange(0, Sc[-1], 0.05), key=lambda a: ln(sub(at_len(A.cin, Sc, a)[0], q)))
+    ga, gb = sorted((arc_at(E0), arc_at(E1)))
+    rest = A.G[len(A.cin) + 1:]
+    A.cin = insert_cuts(A.cin, [ga, gb]); A.G = [A.G[0]] + A.cin + rest
+    e0 = ln(sub(A.cin[0], A.G[0]))
+    A.openings.append((e0 + ga, e0 + gb, 'gate'))
+    # outward: from the opening to the arcade's outer line
+    Co = cum(A.cout)
+    CO = min((at_len(A.cout, Co, a)[0] for a in np.arange(0, Co[-1], 0.1)), key=lambda q: ln(sub(q, Ec)))
+    out = nrm(sub(CO, Ec)); d = nrm(sub(E1, E0)); C_, T_, N_ = F.at(sE)
+    into = (N_[0] * -sg, N_[1] * -sg)                 # (toward the atrium)
+    mode(True)
+    # the floor (the sidewalk's pavers, carried in), the ceiling, the side walls
+    vc0, vc1 = VR('int', 'ceiling', 4.5, False)
+    for a, b in zip(ss_[:-1], ss_[1:]):
+        q = [p(a, sg * HW), p(b, sg * HW), p(b, sg * (to[b] + 0.05)), p(a, sg * (to[a] + 0.05))]
+        M.add('pave', [(v[0], Y0, v[1]) for v in q], [(v[0] / 4, -v[1] / 4) for v in q], (0, 1, 0))
+        M.add('int', [(v[0], H, v[1]) for v in q], [(0, vc0), (1, vc0), (1, vc0 + (vc1 - vc0) * 0.9), (0, vc0 + (vc1 - vc0) * 0.9)], (0, -1, 0))
+    for s_, dd in ((sE - hw, 1), (sE + hw, -1)):
+        wall(p(s_, sg * HW), p(s_, sg * to[s_]), Y0, H, 'int', 'white', 0, length, want=(T_[0] * dd, 0, T_[1] * dd))
+        FOOT_X.append(([p(s_ - 0.25 * dd, sg * (HW - 0.02)), p(s_, sg * (HW - 0.02)), p(s_, sg * (to[s_] + 0.3)), p(s_ - 0.25 * dd, sg * (to[s_] + 0.3))], TOP, 0.0))
+    # the atrium's face: the lintel with the sign, the two short walls left of the slots
+    want_in = (into[0], 0, into[1])
+    wall(p(sE - hw, sg * HW), p(sE + hw, sg * HW), H, SHOP_H, 'int', 'white', 0, ENT['w'], want=want_in)
+    for a, b in ((sE - 6 + 0.25, sE - hw), (sE + hw, sE + 6 - 0.25)):
+        wall(p(a, sg * (HW + 0.02)), p(b, sg * (HW + 0.02)), Y0, SHOP_H, 'int', 'grey', 0, b - a, want=want_in)
+    c = p(sE, sg * HW)
+    decal((c[0], (H + SHOP_H) / 2, c[1]), d, into, 4.6, 0.64, 'entrance')
+    # the doors, standing open: fixed panes at the ends, the sliding leaves stacked behind them; a header, mullions
+    D0, D1 = add(E0, mul(into, 0.45)), add(E1, mul(into, 0.45))
+    for a, b, off in ((D0, add(D0, mul(d, 1.3)), 0.0), (sub(D1, mul(d, 1.3)), D1, 0.0),
+                      (add(D0, mul(d, 0.05)), add(D0, mul(d, 1.45)), 0.14), (sub(D1, mul(d, 1.45)), sub(D1, mul(d, 0.05)), 0.14)):
+        a2, b2 = add(a, mul(into, off)), add(b, mul(into, off))
+        M.add('glass', [(a2[0], Y0 + 0.02, a2[1]), (b2[0], Y0 + 0.02, b2[1]), (b2[0], 2.9, b2[1]), (a2[0], 2.9, a2[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+        for q in (a2, b2):
+            PR.box('shopfr', (q[0], Y0, q[1]), d, (0.06, 0.06, 2.9), 'alu')
+        FOOT_X.append(([a, b, add(b, mul(into, 0.25)), add(a, mul(into, 0.25))], H, 0.0))
+    M.add('glass', [(D0[0], 2.9, D0[1]), (D1[0], 2.9, D1[1]), (D1[0], H - 0.02, D1[1]), (D0[0], H - 0.02, D0[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
+    Dc = lerp(D0, D1, 0.5)
+    PR.box('shopfr', (Dc[0], 2.88, Dc[1]), d, (ENT['w'], 0.16, 0.12), 'alu')
+    PR.box('shopfr', (Dc[0], Y0, Dc[1]), d, (ENT['w'] - 2.8, 0.2, 0.012), 'steel')        # (the threshold, flush)
+    mode(False)
+    # the street's face: the lintel over the opening with the sign; the canopy over the sidewalk, its sign on the edge
+    want_out = (out[0], 0, out[1])
+    wall(E0, E1, H, ARC_H, 'fac', 'fascia', 0, ENT['w'], want=want_out)
+    decal((Ec[0], (H + ARC_H) / 2 - 0.05, Ec[1]), d, out, 4.6, 0.64, 'entrance')
+    dist = ln(sub(CO, Ec))
+    K0 = add(CO, mul(out, 0.05)); Kc = add(CO, mul(out, 1.3)); Kf = add(CO, mul(out, 2.55))
+    PR.box('ext', (Kc[0], 4.55, Kc[1]), d, (ENT['w'] + 1.4, 2.5, 0.16), 'paint_white')
+    PR.box('ext', (Kf[0], 4.3, Kf[1]), d, (ENT['w'] + 1.4, 0.1, 0.48), 'paint_maroon')
+    decal((Kf[0] + out[0] * 0.03, 4.54, Kf[1] + out[1] * 0.03), d, out, 3.4, 0.47, 'entrance')
+    for sx in (-1, 1):
+        a = add(K0, mul(d, sx * (hw + 0.2))); b = add(Kf, mul(d, sx * (hw + 0.2)))
+        PR.strut('ext', (a[0], 6.6, a[1]), (b[0], 4.7, b[1]), 0.04, 'steel')
+    # the data: the door, the sidewalk outside, the atrium inside; the walkable passage and apron (for the graph)
+    F.ent = dict(s=sE, sg=sg, len=length, Ec=Ec, out=out, d=d)
+    o_pt = add(CO, mul(out, 2.0)); i_pt = p(sE, sg * (HW - 1.5))
+    ENTRANCES.append(dict(name='main', x=round(Dc[0], 2), z=round(Dc[1], 2), yaw=yaw_to(out),
+                          out=[round(o_pt[0], 2), round(o_pt[1], 2)], **{'in': [round(i_pt[0], 2), round(i_pt[1], 2)]}))
+    F.ent_rings = [[p(s_, sg * (HW - 0.1)) for s_ in ss_] + [p(s_, sg * (to[s_] + 0.1)) for s_ in ss_[::-1]],
+                   [add(E0, mul(d, -1.0)), add(E1, mul(d, 1.0)), add(add(E1, mul(d, 1.0)), mul(out, dist + 3.0)), add(add(E0, mul(d, -1.0)), mul(out, dist + 3.0))]]
+    F.ent_nodes = [i_pt, p(sE, sg * (HW + 1.2)), p(sE, sg * (HW + length / 2)), add(Dc, mul(into, 0.9)), add(Ec, mul(out, 1.2)),
+                   add(Ec, mul(out, dist - 0.4)), o_pt]
+    log('entrance', dict(s=sE, len=round(length, 2), door=[round(Dc[0], 2), round(Dc[1], 2)], out=ENTRANCES[-1]['out']))
+    # gate 5's corridor (second entrance): its floor and the apron outside for the graph
+    PL, PR_ = add(A.gc, mul(A.gd, -3.0)), add(A.gc, mul(A.gd, 3.0))
+    Qm = F.p(F.S1, 0.0); go = A.gout
+    F.ent_rings.append(list(A.corr))
+    q0, q1, q2, q3 = A.corr                       # (the corridor carried out past the gate's rounded corner, for the collision)
+    A.corr_ext = [add(q0, mul(go, 3.0)), add(q1, mul(go, 3.0)), q2, q3]
+    F.ent_rings.append([add(PL, mul(A.gd, -1.0)), add(PR_, mul(A.gd, 1.0)), add(add(PR_, mul(A.gd, 1.0)), mul(go, 4.5)), add(add(PL, mul(A.gd, -1.0)), mul(go, 4.5))])
+    n_ = max(2, int(ln(sub(A.gc, Qm)) / 3.0))
+    F.ent_nodes += [lerp(Qm, A.gc, k / n_) for k in range(n_ + 1)] + [add(A.gc, mul(go, 1.2)), A.gate_out]
+    gi = F.p(F.S1 - 1.5, 0.0)
+    ENTRANCES.append(dict(name='gate5', x=round(A.gc[0], 2), z=round(A.gc[1], 2), yaw=yaw_to(go),
+                          out=[round(A.gate_out[0], 2), round(A.gate_out[1], 2)], **{'in': [round(gi[0], 2), round(gi[1], 2)]}))
+
+
 def corridor_and_gate(A, F):
     """the entrance corridor from gate 5 (A's east corner, photos) through to the atrium's SE end"""
     S1 = F.S1
@@ -2804,7 +2917,7 @@ def footprints(A, Bb, F):
         P = clip_convex(A.G, c)
         if len(P) < 3 or abs(area2(P)) < 0.5:
             return
-        for q in subtract_convex(P, A.corr):
+        for q in subtract_convex(P, getattr(A, 'corr_ext', A.corr)):
             emit(q, h if h is not None else (70 if pip(centroid(q), T) else TOP), y0)
     # A: cells in the atrium's frame, 6 m along by 7 m across; the atrium's band left out; the corridor cut out
     s_lo = F.S0 - 6 * int((F.S0 - 0) / 6)
@@ -2816,6 +2929,17 @@ def footprints(A, Bb, F):
             for sg in (-1, 1):
                 te = HW + 0.3 + SHOP_DEPTH[(sg, j)] + 0.4
                 ts = [te + 7 * k for k in range(0, 18)]
+                if sg == ENT['sg'] and j in ENT['slots'] and hasattr(F, 'ent'):
+                    # (the entrance: solid either side of the passage, over it from its ceiling)
+                    sE = F.ent['s']; hw = ENT['w'] / 2
+                    ts2 = [HW + 7 * k for k in range(0, 18)]
+                    for a_s, b_s, y0_ in ((s0, max(s0, sE - hw), 0.0), (max(s0, sE - hw), min(s1, sE + hw), ENT['h']), (min(s1, sE + hw), s1, 0.0)):
+                        if b_s - a_s > 0.05:
+                            for a, b in zip(ts2[:-1], ts2[1:]):        # (the ground floor's storey)
+                                cell(a_s, b_s, sg * a, sg * b, LEV[1] - 0.1, y0_)
+                            for a, b in zip(ts[:-1], ts[1:]):          # (behind the shops above)
+                                cell(a_s, b_s, sg * a, sg * b, None, LEV[1] - 0.6)
+                    continue
                 for a, b in zip(ts[:-1], ts[1:]):
                     cell(s0, s1, sg * a, sg * b)
                 if sg > 0:                       # (no shops on the + side's top level: solid behind the octagon wall)
@@ -2863,6 +2987,7 @@ def walk_data(A, F, foot):
         lev.append((sh['L'], [p(sh['sa'] + 0.25, sg * (HW - 0.05)), p(sh['sb'] - 0.25, sg * (HW - 0.05)),
                              p(sh['sb'] - 0.25, sg * (HW + 0.3 + sh['D'])), p(sh['sa'] + 0.25, sg * (HW + 0.3 + sh['D']))]))
     lev += [(y, list(r)) for y, r in LEVELS]
+    lev += [(LEV[0], list(r)) for r in getattr(F, 'ent_rings', [])]
     FP = [(np.array(f[0]), f[1], f[2]) for f in foot]
     bb = np.array([(q[:, 0].min(), q[:, 1].min(), q[:, 0].max(), q[:, 1].max()) for q, _, _ in FP])
     LB = [(y, r, (min(v[0] for v in r), min(v[1] for v in r), max(v[0] for v in r), max(v[1] for v in r))) for y, r in lev]
@@ -2897,6 +3022,9 @@ def walk_data(A, F, foot):
                     continue
                 for t_ in (VW + 1.6, VW + 3.3):
                     node(p(s_, sg * t_), LEV[k])
+    # the entrances: the main entrance's passage, gate 5's corridor, out to the sidewalk
+    for q in getattr(F, 'ent_nodes', []):
+        node(q, LEV[0], 'ent', force=True)
     # the landings, the balconies
     for y, r in LEVELS:
         c = centroid(outward_ring(r))
@@ -2931,7 +3059,7 @@ def walk_data(A, F, foot):
             if abs(P_[i, 1] - P_[j, 1]) > 0.05:
                 continue
             dd = math.hypot(P_[i, 0] - P_[j, 0], P_[i, 2] - P_[j, 2])
-            lim = 4.4 if (kind[i] in ('n',) and kind[j] in ('n',)) else 7.5
+            lim = 4.4 if (kind[i] in ('n',) and kind[j] in ('n',)) else (5.0 if 'ent' in (kind[i], kind[j]) else 7.5)
             if kind[i] == 'shop' or kind[j] == 'shop':
                 continue
             if dd <= lim and clear(i, j):
@@ -3091,6 +3219,8 @@ def light_rig(F, ss):
             if k == 3 and sg > 0:
                 continue
             for j in range(int(round((S1 - S0) / 6))):
+                if k == 0 and sg == ENT['sg'] and j in ENT['slots']:
+                    continue
                 sm = S0 + 6 * j + 3; rz, T_, N_ = tang(sm)
                 c = p(sm, sg * (HW + 0.45))
                 o_ = (-N_[0] * sg, -N_[1] * sg)                       # (out of the shop, into the atrium)
@@ -3103,6 +3233,11 @@ def light_rig(F, ss):
         sm = (sh['sa'] + sh['sb']) / 2; rz, T_, N_ = tang(sm); D = sh['D']
         c = p(sm, sh['sg'] * (HW + 0.3 + D / 2))
         area('BK_shopin', (c[0], sh['L'] + DISP_H - 0.08, c[1]), rz, 4.8, D - 0.8, 45.0 * 4.8 * (D - 0.8) * LIGHT_K['shopin'], WARM)
+    # the main entrance's passage
+    if hasattr(F, 'ent'):
+        e = F.ent; rz, T_, N_ = tang(e['s'])
+        c = p(e['s'], e['sg'] * (HW + e['len'] / 2))
+        area('BK_ent', (c[0], ENT['h'] - 0.08, c[1]), rz, ENT['w'] - 1.0, e['len'] - 1.0, 45.0 * (ENT['w'] - 1) * (e['len'] - 1), WARM)
     # the corridor to gate 5
     if hasattr(F, 'corr_c'):
         area('BK_corr', (F.corr_c[0], 4.9, F.corr_c[1]), 0, 4.0, 12.0, 900 * LIGHT_K['strip'], WARM)
@@ -3375,6 +3510,12 @@ def shop_views(F):
     sg = sh['sg']; sm = (sh['sa'] + sh['sb']) / 2
     a = F.p(sm - 5.0, sg * (VW + 1.4)); b = F.p(sm + 1.0, sg * (HW + 3.0))
     out.append(('in4', (round(a[0], 2), sh['L'] + 1.6, round(a[1], 2)), (round(b[0], 2), sh['L'] + 1.4, round(b[1], 2)), 66))
+    if hasattr(F, 'ent'):          # (the main entrance seen from the atrium; gate 5's corridor from the atrium's end)
+        e = F.ent
+        a = F.p(e['s'] - 7.0, -1.5 * e['sg']); b = F.p(e['s'], e['sg'] * (HW + 4.0))
+        out.append(('ent1', (round(a[0], 2), 1.6, round(a[1], 2)), (round(b[0], 2), 2.0, round(b[1], 2)), 64))
+        a = F.p(F.S1 - 2.5, 2.0); b = F.corr_c
+        out.append(('ent3', (round(a[0], 2), 1.6, round(a[1], 2)), (round(b[0], 2), 1.8, round(b[1], 2)), 64))
     return out
 
 
@@ -3447,6 +3588,9 @@ def main():
     # the gate's opening on A's ground ring: G = [cout0] + cin + ...; cin's arclength starts after the end wall
     e0 = ln(sub(A.cin[0], A.G[0]))
     A.openings.append((e0 + A.gate[0], e0 + A.gate[1], 'gate'))
+    build_entrance(A, F)
+    e = F.ent; pos = add(add(e['Ec'], mul(e['out'], 4.0 + ARC_D + 3.0)), mul(e['d'], 5.0))
+    EXT_VIEWS.append(('ent2', (round(pos[0], 2), 1.6, round(pos[1], 2)), (round(e['Ec'][0], 2), 2.6, round(e['Ec'][1], 2)), 62))
     ramp_portal(A, lerp(A_RAW[5], A_RAW[6], 0.5))
     ramp_portal(Bb, lerp(B_RAW[12], B_RAW[11], 0.3))
     for o, k in ((A, 'A'), (Bb, 'B')):
@@ -3493,7 +3637,8 @@ def main():
     dz = {'attribution': '© OpenStreetMap contributors (ODbL)', 'hide': HIDE, 'foot': [f[0] for f in foot],
           'h': [f[1] for f in foot], 'y0': [f[2] for f in foot], 'gate': [round(gate[0], 2), round(gate[1], 2)],
           'atrium': [round(F.p((F.S0 + F.S1) / 2, -2.0)[0], 2), LEV[0], round(F.p((F.S0 + F.S1) / 2, -2.0)[1], 2)], 'inst': INST,
-          'levels': levels, 'ramps': RAMPS, 'shops': shops, 'walk': walk, 'spots': spots}
+          'levels': levels, 'ramps': RAMPS, 'shops': shops, 'walk': walk, 'spots': spots,
+          'entrances': ENTRANCES}
     os.makedirs(os.path.join(OUT, 'tlv'), exist_ok=True)
     json.dump(dz, open(os.path.join(OUT, 'tlv', 'dz.json.txt'), 'w'), separators=(',', ':'))
     log('footprints', len(foot))

@@ -1,6 +1,6 @@
 {
  "DZ_fac": {
-  "triangles": 15376,
+  "triangles": 15378,
   "material": "dz_facade_Lit"
  },
  "DZ_glass": {
@@ -8,11 +8,11 @@
   "material": "dz_Glass"
  },
  "DZ_int": {
-  "triangles": 718,
+  "triangles": 720,
   "material": "dz_interior_Lit"
  },
  "DZ_shop": {
-  "triangles": 264,
+  "triangles": 270,
   "material": "dz_shops_Lit"
  },
  "DZ_pave": {
@@ -24,7 +24,7 @@
   "material": "dz_roof"
  },
  "DZ_props": {
-  "triangles": 16180,
+  "triangles": 16228,
   "material": "DizengoffProps"
  },
  "DZ_shop_A0_0": {
@@ -32,7 +32,7 @@
   "material": "dz_shop_Bake"
  },
  "DZ_shop_A0_1": {
-  "triangles": 586,
+  "triangles": 638,
   "material": "dz_shop_Bake"
  },
  "DZ_shop_A0_2": {
@@ -164,7 +164,7 @@
   "material": "dz_int_Bake"
  },
  "DZ_int_A0_1": {
-  "triangles": 3964,
+  "triangles": 3862,
   "material": "dz_int_Bake"
  },
  "DZ_int_A0_2": {
@@ -228,7 +228,7 @@
   "material": "dz_Glass"
  },
  "DZ_glass_A0_1": {
-  "triangles": 88,
+  "triangles": 90,
   "material": "dz_Glass"
  },
  "DZ_glass_A0_2": {
@@ -293,14 +293,6 @@
  },
  "SHOPIN_5": {
   "triangles": 232,
-  "material": "dz_shopin_Bake"
- },
- "SHOPIN_6": {
-  "triangles": 394,
-  "material": "dz_shopin_Bake"
- },
- "SHOPIN_7": {
-  "triangles": 98,
   "material": "dz_shopin_Bake"
  },
  "SHOPIN_8": {
@@ -687,14 +679,6 @@
   "triangles": 2,
   "material": "dz_shopfar_Bake"
  },
- "SHOPFAR_6": {
-  "triangles": 2,
-  "material": "dz_shopfar_Bake"
- },
- "SHOPFAR_7": {
-  "triangles": 2,
-  "material": "dz_shopfar_Bake"
- },
  "SHOPFAR_8": {
   "triangles": 2,
   "material": "dz_shopfar_Bake"
@@ -1056,7 +1040,7 @@
   "material": "dz_shopfar_Bake"
  },
  "DZ_signs": {
-  "triangles": 1006,
+  "triangles": 992,
   "material": "dz_signs_Bake"
  },
  "INST_vine2": {
@@ -1080,10 +1064,10 @@
   "material": "dz_plant_Bake"
  },
  "_total": {
-  "triangles": 90897,
+  "triangles": 90397,
   "materials": 15,
-  "meshes": 270,
-  "bytes": 14515472,
-  "footprints": 1905
+  "meshes": 266,
+  "bytes": 14466800,
+  "footprints": 1885
  }
 }
