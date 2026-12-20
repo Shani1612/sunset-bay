@@ -2275,7 +2275,7 @@ function tlvLandmarks(){
     // (the 98 fit-outs are only ~16k triangles in all, on one material: merged by level and 60 m cell into a few
     // meshes, always there (frustum culled), so the far pictures SHOPFAR_n aren't needed at all)
     DZG.scene.updateMatrixWorld(true);const grp={},S3=DZ3G&&TLVD.dz3&&TLVD.dz3.shops||[],s3skip=new Set(S3.map(o=>String(o.n)));
-    for(const id in base){const m=base[id];if(!m.isMesh)continue;if(s3skip.has(id)){m.parent.remove(m);continue;}const g=m.geometry.clone();g.applyMatrix4(m.matrixWorld);if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
+    for(const id in base){const m=base[id];if(!m.isMesh)continue;if(s3skip.has(id)){m.parent.remove(m);continue;}const g=dzFlat(m.geometry);g.applyMatrix4(m.matrixWorld);if(!g.index)g.setIndex([...Array(g.attributes.position.count).keys()]);
       g.computeBoundingBox();const c=new THREE.Vector3();g.boundingBox.getCenter(c);const k=Math.round(c.y/3)+'|'+Math.floor(c.x/60)+'|'+Math.floor(c.z/60);
       (grp[k]||(grp[k]={g:[],M:m.material})).g.push(g);m.parent.remove(m);}
     for(const id in far)if(far[id].parent)far[id].parent.remove(far[id]);
@@ -2348,6 +2348,12 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
   const D=TLVD.dz;if(D.spots)for(const o of S3)for(const p of (o.spots||[]))D.spots.push({x:p.x,y:o.y||0.12,z:p.z,yaw:p.yaw||0,kind:p.kind==='browse'?'window':p.kind});}
 // (the detailed shop the point is in, at that height)
 function tlvShop3At(x,z,y){if(!TLV||!TLVS.s3)return null;for(const R of TLVS.s3)if(Math.abs(y-R.y-1.4)<2.2&&tlvInPolyXZ(x,z,R.o.rect))return R;return null;}
+// (a geometry with plain float attributes: the published page's models have interleaved and quantized ones, which
+// mergeGeos can't take)
+function dzFlat(G){const g=new THREE.BufferGeometry(),get=['getX','getY','getZ','getW'];
+  for(const k in G.attributes){const A=G.attributes[k],n=A.count,s=A.itemSize,f=new Float32Array(n*s);
+    for(let i=0;i<n;i++)for(let c=0;c<s;c++)f[i*s+c]=A[get[c]](i);g.setAttribute(k,new THREE.BufferAttribute(f,s));}
+  if(G.index)g.setIndex(Array.from(G.index.array));return g;}
 // a building's walls for the player and the cars (the outline's box for the cars, its rings for walking)
 function tlvSolid(rings,h,base,y0){   // (y0: the floor it stands on, for the mall's upper levels)
   let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of rings[0]){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}

@@ -7,7 +7,7 @@ const SP = process.argv[2], OUT = SP + '/' + (process.argv[3] || 'tlv'), VIEWS =
   require('fs').mkdirSync(OUT, { recursive: true });
   const browser = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
   const { page, errors } = await open(browser, +(process.env.W || 768), +(process.env.H || 432));
-  await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + '/city/?city=tlv' + (process.env.Q ? '&' + process.env.Q : ''), { waitUntil: 'load' });
+  await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + (process.env.PORT==='8766'?'/?city=tlv':'/city/?city=tlv') + (process.env.Q ? '&' + process.env.Q : ''), { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 300000 });
   await page.evaluate(() => { const g = window.__city; g.start(); g.setQuality(0, false); document.getElementById('help').hidden = true; });
   let r;
