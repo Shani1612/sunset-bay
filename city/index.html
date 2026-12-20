@@ -2292,12 +2292,12 @@ function tlvLandmarks(){
         const I=new THREE.InstancedMesh(G,m.material,Lc.length),M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),P=new THREE.Vector3(),S=new THREE.Vector3();
         Lc.forEach((p,i)=>{q.setFromAxisAngle(Y,p[3]||0);P.set(p[0]-cx,p[1]-cy,p[2]-cz);S.setScalar(p[4]||1);M4.compose(P,q,S);I.setMatrixAt(i,M4);});
         I.position.set(cx,cy,cz);I.castShadow=false;I.receiveShadow=!m.material.isMeshBasicMaterial;I.name='DZI_'+k;scene.add(I);}}
-    // (the mall's inside: the shops' middles' hull, 8 m out; with the camera in it the city outside isn't drawn, tlvMallCull)
-    if(DZ.shops&&DZ.shops.length>2){const pts=DZ.shops.map(s=>[s.x,s.z]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
+    // (the mall's inside: the hull of rings round the shops' middles (0.85 of a shop's depth); with the camera in it the city outside isn't drawn, tlvMallCull)
+    if(DZ.shops&&DZ.shops.length>2){const pts=DZ.shops.flatMap(s=>[0,1,2,3,4,5,6,7,8,9,10,11].map(k=>[s.x+Math.cos(k*0.5236)*(s.depth||8)*0.85,s.z+Math.sin(k*0.5236)*(s.depth||8)*0.85])).sort((a,b)=>a[0]-b[0]||a[1]-b[1]),cr=(o,a,b)=>(a[0]-o[0])*(b[1]-o[1])-(a[1]-o[1])*(b[0]-o[0]);
       const lo=[],hi=[];for(const p of pts){while(lo.length>1&&cr(lo[lo.length-2],lo[lo.length-1],p)<=0)lo.pop();lo.push(p);}
       for(let i=pts.length-1;i>=0;i--){const p=pts[i];while(hi.length>1&&cr(hi[hi.length-2],hi[hi.length-1],p)<=0)hi.pop();hi.push(p);}
       const H=lo.slice(0,-1).concat(hi.slice(0,-1));let mx=0,mz=0;for(const p of H){mx+=p[0];mz+=p[1];}mx/=H.length;mz/=H.length;
-      TLVS.dzHull=H.map(([x,z])=>{const d=Math.hypot(x-mx,z-mz)||1;return [x+(x-mx)/d*8,z+(z-mz)/d*8];});}
+      TLVS.dzHull=H;}
     scene.add(DZG.scene);
     // (in the three detailed shops the old fit-out's footprints go: those whose middle is 0.3 m or more inside the room)
     const s3in=(x,z)=>S3.some(o=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%o.rect.length],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>0.3;}));
