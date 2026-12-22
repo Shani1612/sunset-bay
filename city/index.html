@@ -2511,8 +2511,8 @@ const TILL_DEF={
   105:{c:[0.45,6.94],to:'+v',top:1.0,s:[0.45,7.45],q:[0.45,6.14],clr:[0.06,0.95,6.56,7.16],more:[[0.1,5.3]]},
   106:{c:[1.9,4.89],to:'+v',top:0.93,s:[1.9,5.4],q:[1.9,4.04],clr:[1.52,2.32,4.35,5.11],more:[[1.35,3.2]]},
   14:{c:[-1.25,7.7],to:'-u',top:1.02,s:[-1.76,7.7],q:[-0.46,7.7],clr:[-1.47,-0.87,7.3,8.25],more:[[-0.3,6.8],[-0.2,5.9]],kind:'cafe'},
-  19:{c:[-1.36,9.27],to:'+v',top:1.01,s:[-1.36,9.78],q:[-1.36,8.46],clr:[-1.935,-0.98,8.9,9.5],more:[[-0.5,8.2],[0.2,7.6]],kind:'clothes'},
-  20:{c:[0.15,9.52],to:'+v',top:1.09,s:[0.15,10.03],q:[0.15,8.68],clr:[-0.14,0.8,9.16,9.76],more:[[0.15,7.8],[0.15,7.0]],kind:'phones'}};
+  19:{c:[-1.36,9.27],to:'+v',top:1.01,s:[-1.36,9.78],q:[-1.36,8.4],clr:[-1.935,-0.98,8.9,9.5],more:[[-0.5,8.2],[0.2,7.6]],kind:'clothes'},
+  20:{c:[0.15,9.52],to:'+v',top:1.09,s:[0.15,10.03],q:[0.15,8.6],clr:[-0.14,0.8,9.16,9.76],more:[[0.15,7.8],[0.15,7.0]],kind:'phones'}};
 const TILL_GOODS={kiosk:[['במבה גדולה',8],['מים מינרליים',6],['מסטיק מנטה',5],['שוקולד',9],['גרעינים',14],['קולה קרה',10]],juice:[['תפוזים סחוט',12],['גזר תפוז',16],['רימונים',22],['לימונענע',14],['שייק בננה',20]],
   falafel:[['פלאפל בפיתה',20],['שווארמה בלאפה',46],['צ׳יפס',15],['לימונדה',10],['חומוס צלחת',32]],bakery:[['בורקס גבינה',9],['רוגלך 100 גר׳',12],['חלה',14],['לחם שאור',26],['עוגיות',18]],
   bikes:[['פנימית 20 אינץ׳',35],['קסדה',149],['מנעול',89],['תיקון פנצ׳ר',50],['פעמון',25]],flowers:[['זר ורדים',89],['חמניות',45],['עציץ',39],['סרט ועטיפה',12],['אגרטל',55]],
@@ -2558,6 +2558,9 @@ function tillClear(T){const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T
 function tillBuild(T){const G=TILLS.G,g=T.g=new THREE.Group();g.name='TILL_'+T.n;g.position.set(T.x,T.y,T.z);g.quaternion.copy(T.q);
   for(const k of ['body','keys','drawer','screen','rcpt','prop']){const s=G['T'+T.n+'_'+k];if(!s)continue;const m=T[k]=new THREE.Mesh(k==='keys'?s.geometry.clone():s.geometry,TILLS.mat);m.castShadow=false;m.receiveShadow=!MOBILE&&k!=='screen';g.add(m);}
   T.K=JSON.parse(G['T'+T.n+'_body'].userData.json);
+  // (a leather change tray where the baked light still has the old card machine's shadow)
+  const tr={14:[-0.31,-0.2,0.155,0.115,0.05],20:[-0.43,-0.165,0.105,0.165,0.2]}[T.n];
+  if(tr){const m=new THREE.Mesh(new THREE.BoxGeometry(tr[2],0.012,tr[3]),new THREE.MeshStandardMaterial({color:0x3a241a,roughness:0.62,metalness:0}));m.position.set(tr[0],0.006,tr[1]);m.rotation.y=-tr[4];g.add(m);}
   const c=T.cv=document.createElement('canvas');c.width=c.height=384;T.tex=new THREE.CanvasTexture(c);T.tex.flipY=false;T.tex.encoding=THREE.sRGBEncoding;T.tex.generateMipmaps=false;T.tex.minFilter=THREE.LinearFilter;
   T.screen.material=new THREE.MeshBasicMaterial({map:T.tex,color:0xf2f2f2});
   {const A=T.keys.geometry.attributes.position,N=A.count,ki=T.ki=new Uint8Array(N);T.ky=new Float32Array(N);for(let i=0;i<N;i++){let b=0,bd=9;T.K.keys.forEach((k,j)=>{const d=Math.abs(A.getX(i)-k[0])+Math.abs(A.getZ(i)-k[2])*0.9;if(d<bd){bd=d;b=j;}});ki[i]=b;T.ky[i]=A.getY(i);}}
@@ -2694,12 +2697,14 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
       _tG.sub(_tO.applyQuaternion(H.o));if(g.type)_tG.y+=0.003*Math.sin(t*3.1+r.ph)}
     else _tG.copy(cw);
     // (over the counter's edge, not through it: up before in, out before down)
-    const e=s>0?T.edge+0.09:-T.front+0.1,z=H.p.z*s,gz=_tG.z*s,lim=0.035;
-    if(gz<e&&H.p.y<lim&&z>e-0.03){_tG.z=s*Math.max(gz,e+0.015);_tG.y=Math.max(_tG.y,lim+0.07);}
+    const e=s>0?T.edge+(g?0.09:0.05):-T.front+(g?0.1:0.05),z=H.p.z*s,gz=_tG.z*s,lim=0.035;
+    if(!g){if(z<e&&_tG.y<lim){_tG.y=lim+0.05;_tG.z=s*(e+0.05);}else if(gz<e)_tG.z=s*(e+0.004);}      // (home: back off the counter, then straight down beside it)
+    else if(gz<e&&H.p.y<lim&&z>e-0.03){_tG.z=s*Math.max(gz,e+0.015);_tG.y=Math.max(_tG.y,lim+0.07);}
     else if(gz>=e-0.02&&_tG.y<lim&&z<e){_tG.y=lim+0.05;_tG.z=s*(e+0.05);}
     tSpr(H.p,H.v,_tG,om,dt);
     if(H.p.z*s<e-0.03&&H.p.z*s>-0.35&&H.p.y<lim-0.01&&!(g&&g.low)){H.p.y=lim-0.01;if(H.v.y<0)H.v.y=0;}
-    const wt=g?1:H.p.distanceTo(cw)<0.07?0:1;H.w+=(wt-H.w)*E(0,g?9:5);if(H.w<0.002)H.w=0;
+    const wt=g?1:H.p.distanceTo(cw)<0.07||(z>=e-0.01&&Math.abs(H.p.y-cw.y)<0.06&&H.p.distanceTo(cw)<0.2)?0:1;H.w+=(wt-H.w)*E(0,g?9:5);if(H.w<0.002)H.w=0;
+    H.ht+=dt;H.h=H.ht<0.035?H.ht/0.035:H.ht<0.075?1:Math.exp(-(H.ht-0.075)/0.04);if(H.h<0.003)H.h=0;
     const w=H.w,W=_tW.copy(H.p);if(g&&g.type){W.y-=0.012*H.h;W.z-=0.004*s*H.h;}W.applyMatrix4(T.M);          // (a strike comes from the wrist too)
     if(w>0){ikArm(p,sd,W.x,W.y,W.z,w,rx*S*0.62-fx*0.3,-1,rz*S*0.62-fz*0.3);
       // (the hand turned as it should be, a good part of the turn about the arm made in the forearm)
@@ -2708,7 +2713,6 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
       let a=2*Math.atan2(dq.x*_rb.x+dq.y*_rb.y+dq.z*_rb.z,dq.w);a=Math.atan2(Math.sin(a),Math.cos(a));jsTurn(la,_rb.x,_rb.y,_rb.z,a*0.55*w);
       h.getWorldQuaternion(_tQ2);_tQ2.slerp(_tQ,w);h.parent.getWorldQuaternion(_rq2).invert();h.quaternion.copy(_rq2.multiply(_tQ2));h.updateWorldMatrix(false,true);}
     // ---- the fingers: curled as asked, the striking one dipped
-    H.ht+=dt;H.h=H.ht<0.035?H.ht/0.035:H.ht<0.075?1:Math.exp(-(H.ht-0.075)/0.04);if(H.h<0.003)H.h=0;
     if(!(g&&g.type&&w>0.6&&tillFingers(T,p,R,r,H,g,sd,t,dt))){H.fs&&H.fs.fill(0);
       for(let k=0;k<4;k++){const c=H.c[k]+0.02*Math.sin(t*1.3+k*1.7+r.ph);fingerSet(p,R,sd,k,c);if(H.fc)H.fc[k]=0.42;}
       gripSet(p,R,'thumb01_'+sd,-0.5*H.c[4]);gripSet(p,R,'thumb02_'+sd,-0.32*H.c[4]);gripSet(p,R,'thumb03_'+sd,-0.25*H.c[4]);h.updateWorldMatrix(true,true);}
@@ -4157,8 +4161,11 @@ function tlvMallPeds(){const D=TLVD.dz,N=D.walk.nodes;if(!N.length||!DZG)return;
   const near=Math.hypot(camera.position.x-DZM.c[0],camera.position.z-DZM.c[1])<160,want=near?(MOBILE?30:50):0;
   DZM.peds=DZM.peds.filter(q=>peds.includes(q));
   while(DZM.peds.length>want){const q=DZM.peds.pop();if(q.spot)DZM.used.delete(q.spot);removePed(q);}
+  // (an assistant at the counters nearest the camera, a third of the people at most: the rest walk about)
+  let nK=0;for(const q of DZM.peds)if(q.spot&&q.spot.kind==='counter')nK++;
   for(let k=0;DZM.peds.length<want&&k<10;k++){
-    const keep=DZM.sp.find(s=>s.kind==='counter'&&!DZM.used.has(s));
+    let keep=null,kd=1e9;if(nK<want*0.3)for(const s of DZM.sp)if(s.kind==='counter'&&!DZM.used.has(s)){const d=Math.hypot(s.x-camera.position.x,s.z-camera.position.z)+Math.abs(s.y-camera.position.y)*3;if(d<kd){kd=d;keep=s;}}
+    if(keep)nK++;
     const i=keep?keep.ni:Math.floor(Math.random()*N.length),n=N[i],q=spawnPed(keep?keep.x:n[0],keep?keep.z:n[2],true);if(!q)break;
     q.mall=true;q.mi=i;q.y=keep?keep.y:n[1];q.spd=rand(0.9,1.4);DZM.peds.push(q);
     if(keep){DZM.used.add(keep);q.spot=keep;stopStill(q,'Idle',1e9,keep.yaw);}else mallNext(q);}}
