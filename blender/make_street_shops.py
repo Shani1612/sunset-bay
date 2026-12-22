@@ -335,10 +335,10 @@ def st_facade(sb, sign_bg, sign_fg, font=None, neon=None, awning=None, awn_proj=
     sb.add('board_trim_out', p_box(W + 0.5, 0.14, 0.05), M_at(0, -0.06, z1 - 0.01), grain=0)
     sb.add('board_trim_out', p_box(W + 0.5, 0.14, 0.04), M_at(0, -0.06, z0 - 0.02), grain=0)
     he = SITES[sb.n]['he']; f = font or F_SIGN
-    t = text_part(heb(he), 0.46, f, 0.03)
+    t = text_part(heb(he), 0.62, f, 0.035)
     xs = [v[0] for v in t.V]; wt = max(xs) - min(xs)
     sc = min(1.0, (W - 0.6) / max(0.1, wt))
-    sb.add('letters', t, M_at(0, -0.102, z0 + (z1 - z0 - 0.46 * sc) / 2 + 0.04, s=sc), uv='tri', scale=1.0, bevel=False)
+    sb.add('letters', t, M_at(0, -0.102, z0 + (z1 - z0 - 0.62 * sc) / 2 + 0.03, s=sc), uv='tri', scale=1.0, bevel=False)
     if extra_text:
         for txt, x, size in extra_text:
             tp = text_part(txt, size, F_SIGN, 0.01)
@@ -622,7 +622,7 @@ def st_lights(sb):
     ob = bpy.data.objects.new('L_sky_%d' % sb.n, ld); bpy.context.scene.collection.objects.link(ob); ob.visible_camera = False
     ob.matrix_world = Matrix.Translation(M @ Vector((0, -3.0, 1.8))) @ (R3 @ Euler_to_mat(face_rot((0, 1, -0.15)))).to_4x4()
     out.append(ob)
-    ld = bpy.data.lights.new('sun', 'SUN'); ld.energy = 3.2; ld.angle = math.radians(1.5); ld.color = (1.0, 0.95, 0.86)
+    ld = bpy.data.lights.new('sun', 'SUN'); ld.energy = 2.3; ld.angle = math.radians(1.5); ld.color = (1.0, 0.95, 0.86)
     ob = bpy.data.objects.new('L_sun_%d' % sb.n, ld); bpy.context.scene.collection.objects.link(ob)
     d = (R3 @ Vector((0.45, 0.55, -0.7))).normalized()          # (the sun's rays, in the shop's frame: in, down, a little across)
     ob.rotation_euler = (-d).to_track_quat('Z', 'Y').to_euler()
@@ -647,7 +647,7 @@ def street_backdrop(sb):
         if emis:
             b.inputs['Emission Color'].default_value = (c[0], c[1], c[2], 1); b.inputs['Emission Strength'].default_value = 0.6
         return m
-    mf, ms, mr, mx = mat('bd_wall', '#e4d9c4'), mat('bd_walk', '#b9b4aa'), mat('bd_road', '#3a3a3c'), mat('bd_far', '#c9c0b0', True)
+    mf, ms, mr, mx = mat('bd_wall', '#b9ae9a'), mat('bd_walk', '#b9b4aa'), mat('bd_road', '#3a3a3c'), mat('bd_far', '#c9c0b0', True)
     hw = W / 2 + 0.22; zt = CZ + 0.5
     polys = [(mf, ((-14, 0, -0.15), (-hw, 0, -0.15), (-hw, 0, 14), (-14, 0, 14))), (mf, ((hw, 0, -0.15), (14, 0, -0.15), (14, 0, 14), (hw, 0, 14))),
              (mf, ((-hw, 0, zt), (hw, 0, zt), (hw, 0, 14), (-hw, 0, 14))),
@@ -669,7 +669,7 @@ def views(sb):
     W, D = sb.P.W, sb.P.D; du = getattr(sb, 'door_u', 0.0)
     return {
         'door': ((du * 0.6, V0 + 0.35, 1.6 + FZ), (-du * 0.3, D - 1.2, 1.2)),
-        'back': ((-W / 2 + 0.75, D - 0.55, 1.6 + FZ), (W / 2 - 1.2, 0.3, 1.1)),
+        'back': getattr(sb, 'view_back', None) or ((-W / 2 + 0.75, D - 0.55, 1.6 + FZ), (W / 2 - 1.2, 0.3, 1.1)),
         'street': ((W / 2 + 1.6, -min(4.2, SITES[sb.n]['side'] - 0.4), 1.6), (-0.4, 1.2, 1.55)),
     }
 
@@ -740,7 +740,9 @@ def shop_record(sb):
 FITOUT = {}
 
 from street_shops_fit import register          # (the fit-outs live in their own file: blender/street_shops_fit.py)
+import street_shops_r2
 register(sys.modules[__name__])
+street_shops_r2.register(sys.modules[__name__])   # (round 2: blender/street_shops_r2.py)
 
 
 def main():

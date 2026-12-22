@@ -2393,9 +2393,97 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.
       M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';M.needsUpdate=true;}
     R.lmOk=1;},undefined,()=>{R.lmOk=1;});      // (no lightmap yet: the live lights, as it is)
   scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
-function tlvStreetOut(S){scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
+function tlvStreetOut(S){if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
   if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
-function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;}
+function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();}
+// the street shops' people (while the player is within 45 m of a loaded shop): a seller at its counter, up to two
+// customers (one on a phone) who come along the sidewalk, go in, look round, queue at the till, pay and leave
+// with a bag, and people on the shop's outside seats. Inside, they walk a 0.25 m grid of the room's free floor
+// (round the furniture); they step aside for the player
+const STP_KIND={kiosk:'bag',juice:'paper',falafel:'paper',bakery:'paper',bikes:'bag',flowers:'paper'};
+function stGrid(S){const o=S.o,st=0.25,y=o.y;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of o.rect){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}
+  const obs=(o.walls||[]).concat(o.solids||[]).filter(w=>w.y0<y+1.6&&w.y0+w.h>y+0.1);
+  const dS=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1e-9,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L2,0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};
+  const clear=(x,z)=>obs.every(w=>{if(tlvInPolyXZ(x,z,w.ring))return false;for(let k=0;k<w.ring.length;k++)if(dS(x,z,w.ring[k],w.ring[(k+1)%w.ring.length])<0.32)return false;return true;});
+  const nx=Math.ceil((x1-x0)/st),nz=Math.ceil((z1-z0)/st),F=new Uint8Array(nx*nz);
+  for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){const x=x0+(i+0.5)*st,z=z0+(j+0.5)*st;F[i*nz+j]=S.R.inner(x,z,0.3)&&clear(x,z)?1:0;}
+  return {x0,z0,st,nx,nz,F,clear};}
+function stCell(G,x,z){const i=Math.floor((x-G.x0)/G.st),j=Math.floor((z-G.z0)/G.st);let b=-1,bd=1e9;
+  for(let a=-4;a<=4;a++)for(let c=-4;c<=4;c++){const ii=i+a,jj=j+c;if(ii<0||jj<0||ii>=G.nx||jj>=G.nz||!G.F[ii*G.nz+jj])continue;const d=a*a+c*c;if(d<bd){bd=d;b=ii*G.nz+jj;}}return b;}
+// the way through the room from (ax,az) to (bx,bz): cells, thinned to the turns
+function stRoute(S,ax,az,bx,bz){const G=S.G,a=stCell(G,ax,az),b=stCell(G,bx,bz),y=S.o.y+0.03;if(a<0||b<0)return [{x:bx,y,z:bz}];
+  const prev=new Int32Array(G.F.length).fill(-2),Q=[a];prev[a]=-1;
+  while(Q.length){const c=Q.shift();if(c===b)break;const i=(c/G.nz)|0,j=c%G.nz;
+    for(const [di,dj] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ii=i+di,jj=j+dj;if(ii<0||jj<0||ii>=G.nx||jj>=G.nz)continue;const k=ii*G.nz+jj;
+      if(!G.F[k]||prev[k]!==-2)continue;if(di&&dj&&(!G.F[i*G.nz+jj]||!G.F[ii*G.nz+j]))continue;prev[k]=c;Q.push(k);}}
+  if(prev[b]===-2)return [{x:bx,y,z:bz}];
+  const C=[];for(let c=b;c>=0;c=prev[c])C.unshift(c);
+  const P=C.map(c=>({x:G.x0+(((c/G.nz)|0)+0.5)*G.st,y,z:G.z0+(c%G.nz+0.5)*G.st}));
+  const out=[];for(let k=1;k<P.length-1;k++){const a=P[k-1],m=P[k],n=P[k+1];if(Math.abs((m.x-a.x)*(n.z-m.z)-(m.z-a.z)*(n.x-m.x))>1e-4)out.push(m);}
+  out.push({x:bx,y,z:bz});return out;}
+function stLocal(o,u,v){return [o.o[0]-o.f[1]*u+o.f[0]*v,o.o[1]+o.f[0]*u+o.f[1]*v];}
+function stUV(o,x,z){const dx=x-o.o[0],dz=z-o.o[1];return [-dx*o.f[1]+dz*o.f[0],dx*o.f[0]+dz*o.f[1]];}
+function stDrop(S){for(const q of S.pp||[]){if(q.carry||q.hold)shopperDrop(q);removePed(q);}S.pp=[];S.used=new Set();S.seller=null;}
+function stPeople(dt){
+  for(const S of TLVST.shops){
+    const near=S.root&&Math.hypot(S.x-player.x,S.z-player.z)<45;
+    if(!near){if(S.pp&&S.pp.length)stDrop(S);continue;}
+    if(!S.G)S.G=stGrid(S);if(!S.pp){S.pp=[];S.used=new Set();}
+    S.pp=S.pp.filter(q=>peds.includes(q));const o=S.o,sp=o.spots||[],y=o.y+0.03;
+    // (the seller)
+    if(!S.seller||!S.pp.includes(S.seller)){const c=sp.find(s=>s.kind==='counter');
+      if(c){const q=spawnPed(c.x,c.z,true);if(q){q.y=y;q.st=S;q.stRole='seller';stopStill(q,'Idle',1e9,c.yaw);S.pp.push(q);S.seller=q;}}}
+    // (people on the outside seats: half of them, kept)
+    const seats=sp.filter(s=>s.kind==='seat'),nSit=S.pp.filter(q=>q.stRole==='sit').length;
+    if(nSit<Math.min(2,Math.ceil(seats.length/3))&&!MOBILE||nSit<1&&seats.length){const s=seats.find(s=>!S.used.has(s));
+      if(s){const q=spawnPed(s.x,s.z,true);if(q){const si=seatInfo(q);q.x=s.x+Math.sin(s.yaw)*si.y;q.z=s.z+Math.cos(s.yaw)*si.y;q.y=s.y;q.st=S;q.stRole='sit';q.spot=s;S.used.add(s);
+        stopStill(q,Math.random()<0.35?'SitPhone':'Sit',rand(40,120),s.yaw);q.task.done=()=>{S.used.delete(s);stLeave(S,q,[]);};S.pp.push(q);}}}
+    // (customers: come along the sidewalk)
+    const nC=S.pp.filter(q=>q.stRole==='cust').length;
+    if(nC<(MOBILE?1:2)&&(S.nextC||0)<clock){S.nextC=clock+rand(4,10);
+      const side=Math.random()<0.5?-1:1,a=stLocal(o,side*rand(9,13),-1.9),q=spawnPed(a[0],a[1],true);
+      if(q){q.y=y;q.st=S;q.stRole='cust';q.spd=rand(1.0,1.35);S.pp.push(q);stIn(S,q);}}
+  }}
+function stWalk(q,P,after){q.mode='path';q.path=P;q.after=after;q.task=null;q.base=null;}
+// in from the sidewalk: to the door, through it, then a look round (if the shop has places to look) and the queue
+function stIn(S,q){const o=S.o,y=o.y+0.03,dm={x:(o.door.a[0]+o.door.b[0])/2,y,z:(o.door.a[1]+o.door.b[1])/2},sp=o.spots||[];
+  const qs=sp.filter(s=>s.kind==='queue');
+  const outQ=qs.length&&!tlvInPolyXZ(qs[0].x,qs[0].z,o.rect);      // (the juice bar: its queue is on the sidewalk, at the open counter)
+  const P=[{x:o.outside[0],y,z:o.outside[1]}];
+  if(outQ){stWalk(q,P,()=>stQueue(S,q,qs,true));return;}
+  P.push(dm,{x:o.inside[0],y,z:o.inside[1]});
+  const br=sp.filter(s=>s.kind==='browse'&&!S.used.has(s));
+  stWalk(q,P,()=>{
+    if(br.length&&Math.random()<0.8){const s=pick(br);S.used.add(s);
+      stWalk(q,stRoute(S,q.x,q.z,s.x,s.z),()=>{stopStill(q,Math.random()<0.2?'Phone':'Look',rand(4,9),s.yaw);q.task.done=()=>{S.used.delete(s);stQueue(S,q,qs,false);};});}
+    else stQueue(S,q,qs,false);});}
+// the queue: the first free place from the till back; they move up as the one ahead goes, and pay at the front
+function stQueue(S,q,qs,out){
+  if(!qs.length){stPay(S,q,out);return;}
+  let k=qs.findIndex(s=>!S.used.has(s));if(k<0)k=qs.length-1;const s=qs[k];S.used.add(s);q.qk=k;q.spot=s;
+  const go=out?[{x:s.x,y:S.o.y+0.03,z:s.z}]:stRoute(S,q.x,q.z,s.x,s.z);
+  stWalk(q,go,()=>stWaitQ(S,q,qs,out));}
+function stWaitQ(S,q,qs,out){
+  if(q.qk===0){stPay(S,q,out);return;}
+  const ahead=qs[q.qk-1];
+  if(!S.used.has(ahead)){S.used.delete(qs[q.qk]);S.used.add(ahead);q.qk--;q.spot=ahead;stWalk(q,[{x:ahead.x,y:S.o.y+0.03,z:ahead.z}],()=>stWaitQ(S,q,qs,out));return;}
+  stopStill(q,'Idle',1.0,q.spot.yaw);q.task.done=()=>stWaitQ(S,q,qs,out);}
+function stPay(S,q,out){const yaw=q.spot?q.spot.yaw:q.a;stopStill(q,'Talk',rand(4,7),yaw);
+  if(S.seller&&S.seller.mode==='still')S.seller.base='Talk';
+  q.task.done=()=>{if(S.seller&&S.seller.mode==='still')S.seller.base='Idle';
+    if(q.spot)S.used.delete(q.spot);q.spot=null;shopperCarry(q,STP_KIND[S.o.kind]||'bag');
+    const o=S.o,y=o.y+0.03,dm={x:(o.door.a[0]+o.door.b[0])/2,y,z:(o.door.a[1]+o.door.b[1])/2};
+    stLeave(S,q,out?[]:stRoute(S,q.x,q.z,o.inside[0],o.inside[1]).concat([dm]));};}
+function stLeave(S,q,P){const o=S.o,y=o.y+0.03,side=Math.random()<0.5?-1:1,a=stLocal(o,side*rand(10,14),-1.9),b=stLocal(o,side*2.5,-1.9);
+  q.stRole='gone';stWalk(q,P.concat([{x:o.outside[0],y,z:o.outside[1]},{x:b[0],y,z:b[1]},{x:a[0],y,z:a[1]}]),()=>{if(q.carry||q.hold)shopperDrop(q);removePed(q);});}
+// (every frame: a walker the player comes close to steps aside, onto free floor; a still one turns to look)
+function stAvoid(){for(const S of TLVST.shops){if(!S.pp||!S.pp.length)continue;
+  for(const q of S.pp){if(q.mode!=='path')continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz);if(d>0.95||d<1e-3)continue;
+    const w=q.path[0];if(!w)continue;let tx=w.x-q.x,tz=w.z-q.z;const L=Math.hypot(tx,tz)||1;tx/=L;tz/=L;
+    let sx=-tz,sz=tx;if(sx*dx+sz*dz<0){sx=-sx;sz=-sz;}const k=(0.95-d)*0.12,nx=q.x+sx*k,nz=q.z+sz*k;
+    const uv=stUV(S.o,nx,nz),inside=tlvInPolyXZ(nx,nz,S.o.rect);
+    if(inside?S.G.clear(nx,nz)&&S.R.inner(nx,nz,0.25):uv[1]<-0.25)q.x=nx,q.z=nz;}}}
+
 // (the detailed shop the point is in, at that height)
 function tlvShop3At(x,z,y){if(!TLV||!TLVS.s3)return null;for(const R of TLVS.s3)if(Math.abs(y-R.y-1.4)<2.2&&tlvInPolyXZ(x,z,R.o.rect))return R;return null;}
 // (a geometry with plain float attributes: the published page's models have interleaved and quantized ones, which
@@ -14587,7 +14675,7 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{tlvGroundY,cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+window.__city={stDbg:()=>TLVST.shops.filter(S=>S.pp&&S.pp.length).map(S=>({n:S.o.n,pp:S.pp.map(q=>[q.stRole,q.mode,q.base,+q.x.toFixed(1),+q.z.toFixed(1),q.carry?q.carry.userData.kind:0])})),get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{tlvGroundY,cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,drawFrame,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
