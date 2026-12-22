@@ -2518,7 +2518,7 @@ const TILL_GOODS={kiosk:[['במבה גדולה',8],['מים מינרליים',6]
   bikes:[['פנימית 20 אינץ׳',35],['קסדה',149],['מנעול',89],['תיקון פנצ׳ר',50],['פעמון',25]],flowers:[['זר ורדים',89],['חמניות',45],['עציץ',39],['סרט ועטיפה',12],['אגרטל',55]],
   cafe:[['הפוך גדול',15],['אספרסו',9],['קרואסון',14],['קפה קר',18],['עוגת גבינה',34]],clothes:[['חולצת פשתן',129],['ג׳ינס',219],['גרביים',25],['כובע',69],['צעיף',79]],phones:[['כיסוי',59],['מגן מסך',49],['מטען מהיר',89],['אוזניות',199],['כבל',39]]};
 const TILLS={list:null,G:null,busy:false,mat:null,S:[],on:true,force:null};
-const _tM=new THREE.Matrix4(),_tQ=new THREE.Quaternion(),_tQ2=new THREE.Quaternion(),_tQ3=new THREE.Quaternion(),_tX=new THREE.Vector3(),_tA=new THREE.Vector3(),_tN=new THREE.Vector3(),
+const _tM=new THREE.Matrix4(),_tT=new THREE.Vector3(),_tM2=new THREE.Matrix4(),_tQ=new THREE.Quaternion(),_tQ2=new THREE.Quaternion(),_tQ3=new THREE.Quaternion(),_tX=new THREE.Vector3(),_tA=new THREE.Vector3(),_tN=new THREE.Vector3(),
   _tG=new THREE.Vector3(),_tW=new THREE.Vector3(),_tV=new THREE.Vector3(),_tC=new THREE.Vector3(),_tO=new THREE.Vector3(),_tH=new THREE.Vector3();
 const TILL_SW=['#1b1c1f','#33363b','#7d8288','#b9bec4','#f1f2f1','#efe5cf','#aab0b5','#c39a4c','#c22a26','#e8792b','#f1c232','#3c9a56','#2f62c4','#7fbbe6','#ef8fb0','#9a6a3f',
   '#9fdcc0','#f6e27a','#f3937f','#c79f6c','#fbfaf5','#7fae8d','#d9c27a','#b5703f','#58ff7a','#22365f','#7a4fa0','#cfe3ea','#e0ac86','#2f8f93','#7f8a45','#141414'];
@@ -2592,7 +2592,7 @@ function tillSnd(T,k){if(!AC)return;const d=Math.hypot(T.x-player.x,T.z-player.z
   else if(k==='tear')ns('crash',2.6,0.3,4200,0,'highpass');
   else if(k==='bag')ns('crash',1.1,0.16,3300);}
 // ---- a person's hands at a till (the seller s=1, the customer s=-1): each hand's wrist on a spring in the till's frame
-const TG={rest:[0.24,0.3,0.36,0.42,0.3],type:[0.5,0.56,0.6,0.66,0.35],flat:[0.06,0.05,0.07,0.1,0.12],point:[0.16,1.0,1.15,1.25,0.7],pinch:[0.72,0.8,0.95,1.05,0.95],grab:[1.15,1.2,1.25,1.3,1.0],open:[0.2,0.22,0.28,0.34,0.15],hold:[0.5,0.55,0.6,0.7,0.6]};
+const TG={rest:[0.36,0.43,0.5,0.57,0.3],type:[0.6,0.64,0.62,0.5,0.35],flat:[0.08,0.06,0.08,0.12,0.12],point:[0.2,1.15,1.25,1.3,0.7],pinch:[0.75,0.85,1.0,1.1,0.95],grab:[1.25,1.3,1.35,1.4,1.0],open:[0.2,0.24,0.3,0.36,0.15],hold:[0.6,0.66,0.72,0.8,0.6]};
 const TF=['index','middle','ring','pinky'];
 function tillRig(q,T,s){if(q.trig&&q.trig.T===T)return q.trig;
   const mk=()=>({p:new THREE.Vector3(),v:new THREE.Vector3(),o:new THREE.Quaternion(),c:TG.rest.slice(),w:0,g:null,tip:null,h:0,hf:0,ht:9,it:null,on:false});
@@ -2603,7 +2603,45 @@ const tgSide=sd=>sd==='R'?1:-1;
 function tgDown(sd,o){return Object.assign({r:'palm',f:[-0.22*tgSide(sd),-0.12,1],a:[-tgSide(sd),0,0.05],c:TG.rest,om:7.5},o);}
 function tgSideways(sd,o){return Object.assign({r:'palm',f:[-0.25*tgSide(sd),0.05,1],a:[-0.35*tgSide(sd),0.94,0],c:TG.hold,om:7.5},o);}
 function tgUp(sd,o){return Object.assign({r:'palm',f:[-0.3*tgSide(sd),0.12,1],a:[tgSide(sd),0.25,0],c:TG.open,om:6.5},o);}
-function tgType(T,sd,k,f){const K=T.K.keys[k];return {p:[K[0],K[1]+0.016,K[2]],r:'tip',tf:f,f:[-0.3*tgSide(sd),-0.34,1],a:[-tgSide(sd),-0.1*0,-0.2],c:TG.type,om:19,type:1};}
+// (each finger's own columns: the left hand 0-4, little finger to index, the right 6-10)
+const TKF={L:[3,2,1,0,0],R:[0,0,1,2,3]};
+function tkFinger(sd,k){const c=k%11;return sd==='L'?TKF.L[clamp(c,0,4)]:TKF.R[clamp(c-6,0,4)];}
+function tgType(T,sd,k,f){const K=T.K.keys[k];return {k,p:[K[0],K[1]+0.016,K[2]],r:'tip',tf:f,f:[-0.24*tgSide(sd),-0.16,1],a:[-tgSide(sd),0,-0.24],c:TG.type,om:16,type:1};}
+// a fingertip's ball in the world: its middle (-> out), returns its radius
+function tipBall(p,sd,k,out){const b=jsBone(p,TF[k]+'03_'+sd),u=b.userData;if(!u.tip)return -1;out.set(u.tip[0],u.tip[1],u.tip[2]).applyMatrix4(b.matrixWorld);return u.tipR*(p.fsc||(p.fsc=_rb.setFromMatrixScale(b.matrixWorld).x));}
+function fingerSet(p,R,sd,k,c){gripSet(p,R,TF[k]+'01_'+sd,-c*0.72);gripSet(p,R,TF[k]+'02_'+sd,-c);gripSet(p,R,TF[k]+'03_'+sd,-c*0.66);}
+// (typing: struck from the knuckle, the two joints past it hardly changing)
+function typeSet(p,R,sd,k,a){gripSet(p,R,TF[k]+'01_'+sd,-a);gripSet(p,R,TF[k]+'02_'+sd,-0.56+0.18*(a-0.42));gripSet(p,R,TF[k]+'03_'+sd,-0.36);}
+// the typing hand: every finger bent on its own so its tip is over a key's top, the striking one down on its key.
+// (n: the keyboard's up; the curl found by a few secant steps from last frame's, the sideways turn from the miss)
+function tillFingers(T,p,R,r,H,g,sd,t,dt){const K=T.K.keys,h=jsBone(p,'hand_'+sd),I=_tM2.copy(T.M).invert();
+  if(!H.fc){H.fc=[0.42,0.42,0.42,0.42];H.fs=[0,0,0,0];H.fh=[0.02,0.02,0.02,0.02];H.fk=[-1,-1,-1,-1];}
+  const e=1-Math.exp(-22*dt),gt=t-(g.t0===undefined?t:g.t0);
+  _ra.setFromMatrixPosition(jsBone(p,'index01_'+sd).matrixWorld);_rc.setFromMatrixPosition(jsBone(p,'pinky01_'+sd).matrixWorld);
+  for(let k=0;k<4;k++){const hit=k===g.tf,b1=jsBone(p,TF[k]+'01_'+sd);
+    // (over which key: the one it strikes, or the nearest under it)
+    let q=hit?g.k:H.fk[k];
+    typeSet(p,R,sd,k,H.fc[k]);b1.updateWorldMatrix(false,true);
+    let rad=tipBall(p,sd,k,_tT);if(rad<0)return false;_tT.applyMatrix4(I);
+    if(!hit){let bd=1e9;for(let i=0;i<K.length;i++){const d=(K[i][0]-_tT.x)**2+(K[i][2]-_tT.z)**2-(i===q?6e-5:0);if(d<bd){bd=d;q=i;}}}
+    H.fk[k]=q;const Q=K[q],hs=k===H.hf?H.h:0;
+    const lift=hit?0.009+0.01*Math.sin(clamp(gt/(g.dur||0.18),0,1)*Math.PI):0.008+0.003*Math.sin(t*2.1+k*1.9+r.ph);
+    H.fh[k]+=(lift-H.fh[k])*e;const want=Q[1]+rad+(hs>0?H.fh[k]*(1-hs)-0.0035*hs:H.fh[k]);
+    // (sideways: about the hand's back, as far as a finger goes)
+    const yw=clamp((hit?1:0.35)*(Q[0]-_tT.x),-0.02,0.02)*r.s/0.075;H.fs[k]+=(clamp(yw,-0.24,0.24)-H.fs[k])*(1-Math.exp(-(hit?26:9)*dt));
+    let c=H.fc[k],c0=0,y0=0;for(let i=0;i<4;i++){typeSet(p,R,sd,k,c);b1.updateWorldMatrix(false,false);_tN.set(0,1,0);jsTurn(b1,0,1,0,-H.fs[k]);b1.updateWorldMatrix(false,true);tipBall(p,sd,k,_tT);_tT.applyMatrix4(I);
+      const y=_tT.y-want;if(Math.abs(y)<4e-4||i===3)break;let s=i&&Math.abs(c-c0)>1e-4?(y-y0)/(c-c0):-0.075;if(s>-0.02)s=-0.06;c0=c;y0=y;c=clamp(c-y/s,-0.35,1.15);}
+    H.fc[k]=c;H.c[k]=0.5;
+    if(hs>0.9&&H.hm!==H.ht0){H.hm=H.ht0;(T.miss||(T.miss=[])).push([sd,k,q,+((_tT.x-Q[0])*1000).toFixed(1),+((_tT.y-rad-Q[1])*1000).toFixed(1),+((_tT.z-Q[2])*1000).toFixed(1),+c.toFixed(2)]);if(T.miss.length>60)T.miss.shift();}}
+  // (the thumb: by the space under the hand)
+  gripSet(p,R,'thumb01_'+sd,-0.18);gripSet(p,R,'thumb02_'+sd,-0.14);gripSet(p,R,'thumb03_'+sd,-0.12);h.updateWorldMatrix(true,true);return true;}
+// where a fingertip is from the wrist, in the hand's frame, with the typing curl (once a person)
+function tipNominal(p,R,sd,k,G){const N=p.tipN||(p.tipN={}),K=sd+k+(G===TG.type?'':'p'),a=N[K];if(a)return a;const h=jsBone(p,'hand_'+sd),B=jsBone(p,TF[k]+'01_'+sd);
+  if(!handBasis(p,sd,_rq0))return null;_rq0.invert();_rc.setFromMatrixPosition(h.matrixWorld);const at=c=>{(G===TG.type?typeSet:fingerSet)(p,R,sd,k,G===TG.type?0.42:c);B.updateWorldMatrix(false,true);if(tipBall(p,sd,k,_tT)<0)return false;_tT.sub(_rc).applyQuaternion(_rq0);return true;};
+  if(!at(G[k]))return null;
+  return N[K]=_tT.clone();}
+
+
 function tgHold(T,H,n){if(H.it===n)return;if(H.it&&T.items[H.it])T.items[H.it].visible=false;H.it=n;}
 function tillItem(T,n){let m=T.items[n];if(m)return m;
   if(n==='bag'){m=new THREE.Mesh(shopperGeo(STP_KIND[T.S.o.kind]||'bag'),shopperAtlas());m.scale.setScalar(0.72);}
@@ -2652,8 +2690,8 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
       _tM.makeBasis(_tX,_tA,_tN);_tQ.setFromRotationMatrix(_tM);}
     H.o.slerp(_tQ,E(0,Math.min(16,om*1.15)));
     if(g){if(g.t0===undefined)g.t0=t;const P=g.fn?g.fn(t-g.t0):g.p;_tG.set(P[0],P[1],P[2]);
-      if(g.r==='palm')_tO.set(0.085,0,-S*0.022);else if(g.r==='tip')_tO.copy(H.tip&&H.tip[g.tf]||_tO.set(0.17,0.02,S*0.0));else _tO.set(0,0,0);
-      _tG.sub(_tO.applyQuaternion(H.o));if(g.type)_tG.y+=0.004*Math.sin(t*3.1+r.ph)-0.005*H.h;}
+      if(g.r==='palm')_tO.set(0.085,0,-S*0.022);else if(g.r==='tip')_tO.copy(tipNominal(p,R,sd,g.tf,g.c)||_tO.set(0.15,0,0));else _tO.set(0,0,0);
+      _tG.sub(_tO.applyQuaternion(H.o));if(g.type)_tG.y+=0.003*Math.sin(t*3.1+r.ph)}
     else _tG.copy(cw);
     // (over the counter's edge, not through it: up before in, out before down)
     const e=s>0?T.edge+0.09:-T.front+0.1,z=H.p.z*s,gz=_tG.z*s,lim=0.035;
@@ -2662,7 +2700,7 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
     tSpr(H.p,H.v,_tG,om,dt);
     if(H.p.z*s<e-0.03&&H.p.z*s>-0.35&&H.p.y<lim-0.01&&!(g&&g.low)){H.p.y=lim-0.01;if(H.v.y<0)H.v.y=0;}
     const wt=g?1:H.p.distanceTo(cw)<0.07?0:1;H.w+=(wt-H.w)*E(0,g?9:5);if(H.w<0.002)H.w=0;
-    const w=H.w,W=_tW.copy(H.p).applyMatrix4(T.M);
+    const w=H.w,W=_tW.copy(H.p);if(g&&g.type){W.y-=0.012*H.h;W.z-=0.004*s*H.h;}W.applyMatrix4(T.M);          // (a strike comes from the wrist too)
     if(w>0){ikArm(p,sd,W.x,W.y,W.z,w,rx*S*0.62-fx*0.3,-1,rz*S*0.62-fz*0.3);
       // (the hand turned as it should be, a good part of the turn about the arm made in the forearm)
       _tQ.copy(T.q).multiply(H.o).multiply(_tQ2.copy(p.hbl[sd]).invert());
@@ -2670,12 +2708,10 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
       let a=2*Math.atan2(dq.x*_rb.x+dq.y*_rb.y+dq.z*_rb.z,dq.w);a=Math.atan2(Math.sin(a),Math.cos(a));jsTurn(la,_rb.x,_rb.y,_rb.z,a*0.55*w);
       h.getWorldQuaternion(_tQ2);_tQ2.slerp(_tQ,w);h.parent.getWorldQuaternion(_rq2).invert();h.quaternion.copy(_rq2.multiply(_tQ2));h.updateWorldMatrix(false,true);}
     // ---- the fingers: curled as asked, the striking one dipped
-    H.ht+=dt;H.h=H.ht<0.045?H.ht/0.045:Math.exp(-(H.ht-0.045)/0.05);if(H.h<0.003)H.h=0;
-    for(let k=0;k<4;k++){const c=H.c[k]+0.02*Math.sin(t*1.3+k*1.7+r.ph),d=k===H.hf?0.24*H.h:g&&g.type?-0.03*H.h:0;gripSet(p,R,TF[k]+'01_'+sd,-(c*0.72+d));gripSet(p,R,TF[k]+'02_'+sd,-c);gripSet(p,R,TF[k]+'03_'+sd,-c*0.66);}
-    gripSet(p,R,'thumb01_'+sd,-0.5*H.c[4]);gripSet(p,R,'thumb02_'+sd,-0.32*H.c[4]);gripSet(p,R,'thumb03_'+sd,-0.25*H.c[4]);h.updateWorldMatrix(true,true);
-    // (where the fingertips are in the hand, for the keys)
-    if(H.h===0||!H.tip){if(!H.tip)H.tip=[0,1,2,3].map(()=>new THREE.Vector3(0.17,0,0));_tQ.copy(T.q).multiply(H.o).invert();_ra.setFromMatrixPosition(h.matrixWorld);
-      if(w>0.98)for(let k=0;k<4;k++){const b2=jsBone(p,TF[k]+'02_'+sd),b3=jsBone(p,TF[k]+'03_'+sd);_rb.setFromMatrixPosition(b2.matrixWorld);_rc.setFromMatrixPosition(b3.matrixWorld);H.tip[k].copy(_rc).addScaledVector(_rb.subVectors(_rc,_rb),0.85).sub(_ra).applyQuaternion(_tQ);}}
+    H.ht+=dt;H.h=H.ht<0.035?H.ht/0.035:H.ht<0.075?1:Math.exp(-(H.ht-0.075)/0.04);if(H.h<0.003)H.h=0;
+    if(!(g&&g.type&&w>0.6&&tillFingers(T,p,R,r,H,g,sd,t,dt))){H.fs&&H.fs.fill(0);
+      for(let k=0;k<4;k++){const c=H.c[k]+0.02*Math.sin(t*1.3+k*1.7+r.ph);fingerSet(p,R,sd,k,c);if(H.fc)H.fc[k]=0.42;}
+      gripSet(p,R,'thumb01_'+sd,-0.5*H.c[4]);gripSet(p,R,'thumb02_'+sd,-0.32*H.c[4]);gripSet(p,R,'thumb03_'+sd,-0.25*H.c[4]);h.updateWorldMatrix(true,true);}
     if(H.it){const m=tillItem(T,H.it);
       if(H.it==='bag'){m.position.set(0.075,0,-S*0.03).applyQuaternion(H.o).add(H.p).applyMatrix4(T.M);m.position.y+=0.075;m.rotation.set(0,q.a+0.05*Math.sin(t*2.2)*H.v.length(),0);m.visible=true;}
       else{robHold(m,p,sd,H.it==='cloth'?0.004:H.it==='coins'?0.004:0.002);m.visible=true;}m.userData.at=clock;}}
@@ -2683,13 +2719,13 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
 // ---- the steps: a list of [time, what], run as their time comes
 function tSeq(r){return {t:0,E:[],end:0};}
 function tRun(Q,dt){Q.t+=dt;while(Q.E.length&&Q.E[0][0]<=Q.t)Q.E.shift()[1]();return Q.t>=Q.end;}
-function tHit(T,H,f,k,snd){H.ht=0;H.hf=f;T.hit.set(k,0);tillSnd(T,snd||'key');}
+function tHit(T,H,f,k,snd){H.ht=0;H.ht0=(H.ht0||0)+1;H.hf=f;T.hit.set(k,0);tillSnd(T,snd||'key');}
 function tillKeys(T,a,at,t,n,done){                    // (a burst of n keys from t, the two hands in turn; the last one 'enter'. returns its end)
   const free=()=>{let sd='R',last={L:-1,R:-1},prevF={L:0,R:0};return (i)=>{sd=Math.random()<0.74?(sd==='R'?'L':'R'):sd;let k;do{k=sd==='L'?Math.floor(Math.random()*4)*11+Math.floor(Math.random()*5):[7,8,9,18,19,20,29,30,31,40][Math.floor(Math.random()*10)];}while(k===last[sd]&&Math.random()<0.8);
-      const c=k%11,f=sd==='L'?2-clamp(Math.floor(c/1.7),0,2):clamp(c-7,0,2);last[sd]=k;return {sd,k,f};};}
-  const nx=free();
-  for(let i=0;i<n;i++){const e=i===n-1,K=e?{sd:'R',k:43,f:2}:nx(i),gap=e?rand(0.26,0.36):rand(0.13,0.23)*(Math.random()<0.15?1.7:1),t0=t;t+=gap;
-    at(t0,()=>{const H=a.H[K.sd],o=a.H[K.sd==='L'?'R':'L'];H.g=tgType(T,K.sd,K.k,K.f);});
+      const f=tkFinger(sd,k);last[sd]=k;return {sd,k,f};};}
+  const nx=free(),lh={L:t-1,R:t-1};    // (each hand off to its next key as soon as its last is let go)
+  for(let i=0;i<n;i++){const e=i===n-1,K=e?{sd:'R',k:43,f:3}:nx(i),gap=Math.max(e?rand(0.26,0.36):rand(0.13,0.23)*(Math.random()<0.15?1.7:1),lh[K.sd]+0.25-t),t0=Math.max(t-0.16,lh[K.sd]+0.085);t+=gap;lh[K.sd]=t;
+    const t1=t;at(t0,()=>{const H=a.H[K.sd],o=a.H[K.sd==='L'?'R':'L'];H.g=tgType(T,K.sd,K.k,K.f);H.g.dur=t1-t0;H.g.om=clamp(5.6/(t1-t0),16,42);});
     at(t,()=>{tHit(T,a.H[K.sd],K.f,K.k,e?'enter':'key');if(e)done&&done();else{T.cur=(T.cur.length>6?'':T.cur)+(Math.floor(Math.random()*10));T.dirty=true;}});}
   return t+0.1;}
 function tHome(T,a){a.H.L.g=tgType(T,'L',24,1);a.H.L.g.om=9;a.H.R.g=tgType(T,'R',30,1);a.H.R.g.om=9;for(const s of 'LR')a.H[s].g.p[1]+=0.012;}
@@ -2705,7 +2741,7 @@ function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.tri
     at(t,()=>{a.look=Math.random()<0.6?kb:scr;});if(i%2)at(t,()=>{b.look={p:[0,0.05,-0.1]};});else at(t+0.4,()=>{b.look={q:a.q};});
     t=tillKeys(T,a,at,t,3+Math.floor(rand(0,4)),()=>{T.rows.push(it);T.tot+=it[1];T.cur='';T.dirty=true;a.look=scr;});
     if(i<items.length-1){const w=rand(0.35,0.95);if(w>0.55)at(t+0.1,()=>{a.look={q:c};});t+=w;}});
-  t+=0.25;at(t,()=>{const H=a.H.R;H.g=tgType(T,'R',cash?32:21,1);a.look=kb;});t+=0.26;at(t,()=>{tHit(T,a.H.R,1,cash?32:21,'enter');T.mode='total';T.dirty=true;});
+  t+=0.25;at(t,()=>{const H=a.H.R;H.g=tgType(T,'R',cash?32:21,3);H.g.om=22;a.look=kb;});t+=0.28;at(t,()=>{tHit(T,a.H.R,3,cash?32:21,'enter');T.mode='total';T.dirty=true;});
   // (the total said, an open hand to the card machine or to them)
   t+=0.22;at(t,()=>{a.look={q:c,om:6};a.H.L.g=tgUp('L',{p:[-0.27,0.15,-0.02],om:6});b.look={q:a.q};});at(t+0.55,()=>{b.nod=0;});
   at(t+0.35,()=>{const H=b.H.R;tgHold(T,H,cash?'note':'card');H.g=tgSideways('R',{p:[TX1[0],TX1[1],TX1[2]-0.06],c:TG.pinch,f:[0.05,0,1],a:[-1,0.35,0],om:5.5});b.look={p:TX1};});
@@ -10894,6 +10930,11 @@ function npcTemplate(id,info,G){
   const T={id,info,G,clips:{},female:info.sex==='female',vWalk:info.walk.metres/info.walk.seconds,vRun:info.run.metres/info.walk.seconds,fit:shoeFit(info)};
   T.vRun=info.run.metres/info.run.seconds;
   for(const c of G.animations)T.clips[c.name]=c;
+  // (the fingers: they lie as in Idle, set once; only the clips that close a hand keep their 30 bones' tracks, 90 of 160.
+  // At a till near the camera the pose bends them)
+  const FT=/^(thumb|index|middle|ring|pinky)0\d_[LR]\./;
+  if(T.clips.Idle)for(const t of T.clips.Idle.tracks)if(FT.test(t.name)&&/quaternion$/.test(t.name)){const b=G.scene.getObjectByName(t.name.split('.')[0]);if(b)b.quaternion.fromArray(t.values,0);}
+  for(const n in T.clips)if(!/^(Jab|Cross|Guard|Phone|SitPhone)$/.test(n)){const c=T.clips[n];c.tracks=c.tracks.filter(t=>!FT.test(t.name));}
   for(const n of ['Idle','Walk','Run','Drive','Lie'])if(!T.clips[n])throw new Error('missing animation '+n);
   const hair=new THREE.Color(info.hair[0],info.hair[1],info.hair[2]),seen=new Set();
   G.scene.traverse(o=>{
@@ -13687,15 +13728,23 @@ function robArm(m,sd,dx,dy,dz,w,bend){const u=jsBone(m,'upperarm_'+sd),l=jsBone(
 // brought over onto the index finger; then the thing put with its held end between the thumb's tip and the index
 // finger's middle, flat between them, its length out of the hand
 const _rw=new THREE.Vector3(),_rg={a:new THREE.Vector3(),b:new THREE.Vector3(),c:new THREE.Vector3(),d:new THREE.Vector3(),M:new THREE.Matrix4()},_rx=new THREE.Vector3(1,0,0);
-const GRIP=[['index',0.12,0.16],['middle',0.16,0.2],['ring',0.22,0.26],['pinky',0.28,0.32]];
+const GRIP=[['index',0.3,0.26],['middle',0.34,0.3],['ring',0.4,0.36],['pinky',0.46,0.42]];
 // the fingers' bones as bound (straight, from the skin's bind pose), each in its parent's frame: a hand posed from
 // them looks the same whatever the clip had the fingers doing
 const _gfa=new THREE.Matrix4(),_gfb=new THREE.Matrix4();
 function fingerRest(m){if(m.frest)return m.frest;const R=m.frest={};let sk=null;m.g.traverse(o=>{if(!sk&&o.isSkinnedMesh)sk=o.skeleton;});
   if(sk)sk.bones.forEach((b,i)=>{if(!/^(thumb|index|middle|ring|pinky)0/.test(b.name))return;const j=sk.bones.indexOf(b.parent);if(j<0)return;
     _gfa.copy(sk.boneInverses[j]);_gfb.copy(sk.boneInverses[i]).invert();_gfa.multiply(_gfb);const q=new THREE.Quaternion();_gfa.decompose(_rw,q,_ra);R[b.name]=q;});
+  // (how far each finger joint is already closed in the bind pose, 20-50 degrees at the knuckle: a finger closes by turning
+  // about its bone's +x, and gripSet's angles are from a straight finger)
+  if(sk){const at=n=>{const i=sk.bones.findIndex(b=>b.name===n);return i<0?null:new THREE.Vector3().setFromMatrixPosition(_gfa.copy(sk.boneInverses[i]).invert());},X=new THREE.Vector3();R.flex={};
+    for(const s of 'LR'){const h=at('hand_'+s),M=at('middle01_'+s);if(!h||!M)continue;const pa=M.clone().sub(h).normalize();
+      for(const f of TF){let u=pa;const J=['01','02','03'].map(j=>at(f+j+'_'+s));if(!J[2])continue;
+        for(let k=0;k<3;k++){const n=f+'0'+(k+1)+'_'+s,i=sk.bones.findIndex(b=>b.name===n);X.setFromMatrixColumn(_gfa.copy(sk.boneInverses[i]).invert(),0).normalize();
+          const v=k<2?J[k+1].clone().sub(J[k]).normalize():null;if(!v){R.flex[n]=0.1;continue;}
+          const a=u.clone().addScaledVector(X,-u.dot(X)).normalize(),b=v.clone().addScaledVector(X,-v.dot(X)).normalize();R.flex[n]=Math.atan2(_rw.crossVectors(a,b).dot(X),a.dot(b));u=v;}}}}
   return R;}
-function gripSet(m,R,n,a){const b=jsBone(m,n),q=R[n];if(!b)return;if(q)b.quaternion.copy(q);b.rotateOnAxis(_rx,a);}
+function gripSet(m,R,n,a){const b=jsBone(m,n),q=R[n];if(!b)return;if(q)b.quaternion.copy(q);const f=R.flex&&R.flex[n];b.rotateOnAxis(_rx,f===undefined?a:-a-f);}    // (a: minus the bend from straight; the thumb's from its rest)
 function robGrip(m,sd,w){if(w<=0.001)return false;const h=jsBone(m,'hand_'+sd);if(!h)return false;const R=fingerRest(m);
   for(const [f,k0,k] of GRIP)for(const j of ['01','02','03'])gripSet(m,R,f+j+'_'+sd,-(j==='01'?k0:k)*w);
   gripSet(m,R,'thumb01_'+sd,-THB[0]*w);gripSet(m,R,'thumb02_'+sd,-THB[1]*w);gripSet(m,R,'thumb03_'+sd,-THB[2]*w);
@@ -13703,7 +13752,7 @@ function robGrip(m,sd,w){if(w<=0.001)return false;const h=jsBone(m,'hand_'+sd);i
 const THB=[0.5,0.3,0.2];
 // (a bone the clip didn't set again since it was bent last (still as left): back to as it was before, then bent: a
 // clip without the fingers' tracks never adds the bends up)
-function gripBend(b,a){if(!b)return;const u=b.userData;if(u.gq&&b.quaternion.equals(u.gq))b.quaternion.copy(u.g0);
+function gripBend(b,a){if(!b)return;const u=b.userData;if(u.gq&&b.quaternion.equals(u.gq))b.quaternion.copy(u.g0);if(b.name[0]!=='t')a*=-0.8;
   (u.g0||(u.g0=new THREE.Quaternion())).copy(b.quaternion);b.rotateOnAxis(_rx,a);(u.gq||(u.gq=new THREE.Quaternion())).copy(b.quaternion);}
 // the money laid flat on the curled fingers' inner side, its length along them (its held end over the palm, the far end
 // out past the fingertips) and the thumb over it: its plane the palm's, moved off it (towards the thumb) till it

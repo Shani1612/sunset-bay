@@ -13,7 +13,7 @@ const { chromium } = require('playwright'), http = require('http'), { open } = r
     try {
       if (q.url === '/eval') o = JSON.stringify(await page.evaluate(s => { const g = window.__city; return eval(s); }, s));
       else if (q.url === '/shot') { await page.screenshot({ path: s, timeout: 240000 }); o = 'ok'; }
-      else if (q.url === '/def') { o = await page.evaluate(s => { const F = s.split(/\n(?=function )/).filter(x => /^function /.test(x)); for (const x of F) { const n = /^function (\w+)/.exec(x)[1]; window.__city.dev(n + '=' + x.replace(/\n(const|\/\/)[\s\S]*$/, '')); } return F.length; }, s) + ''; }
+      else if (q.url === '/def') { o = await page.evaluate(s => { const F = s.split(/\n(?=function )/).filter(x => /^function /.test(x)); for (const x of F) { const n = /^function (\w+)/.exec(x)[1]; let w = ''; try { window.__city.dev(n); } catch (e) { w = 'window.'; } window.__city.dev(w + n + '=' + x.replace(/\n(const|\/\/)[\s\S]*$/, '')); } return F.length; }, s) + ''; }
       else if (q.url === '/errors') o = JSON.stringify(errors.slice(-12));
       else if (q.url === '/quit') { r.end('bye'); await b.close(); process.exit(0); }
     } catch (e) { o = 'ERR ' + e.message.slice(0, 600); }

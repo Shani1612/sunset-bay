@@ -4,7 +4,7 @@ import bpy, sys, os, math
 from mathutils import Matrix, Vector, Quaternion
 A = sys.argv[1:]; A = A[A.index('--') + 1:] if '--' in A else A; out, ids = A[0], A[1:]
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'city', 'assets')
-POSES = [(0, 0, 0, 0), (.6,) * 4, (1.25,) * 4, (.15, 1.2, 1.2, 1.2)]
+POSES = [(0, 0, 0, 0), (.5,) * 4, (1.05,) * 4, (.05, 1.05, 1.05, 1.05)]
 bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 12; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 2
 w = bpy.data.worlds.new('w'); sc.world = w; w.color = (.55, .55, .58); w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.7, .72, .75, 1)
@@ -19,7 +19,7 @@ for row, id_ in enumerate(ids):
         for b in arm.pose.bones: b.matrix_basis = Matrix()
         for k, fn in enumerate(('index', 'middle', 'ring', 'pinky')):
             for j, m in (('01', .72), ('02', 1), ('03', .66)):
-                b = arm.pose.bones[fn + j + '_R']; b.rotation_mode = 'QUATERNION'; b.rotation_quaternion = Quaternion((1, 0, 0), -pose[k] * m)
+                b = arm.pose.bones[fn + j + '_R']; b.rotation_mode = 'QUATERNION'; b.rotation_quaternion = Quaternion((1, 0, 0), pose[k] * m)
         if max(pose) > .5:
             for j, a in (('01', .5), ('02', .3), ('03', .2)): b = arm.pose.bones['thumb' + j + '_R']; b.rotation_mode = 'QUATERNION'; b.rotation_quaternion = Quaternion((1, 0, 0), -a)
         bpy.context.view_layer.update(); pb = arm.pose.bones; W = arm.matrix_world

@@ -118,7 +118,7 @@ def main(f):
             tip = np.percentile((P[own] - J3[2]) @ ax, 99) if own.sum() > 5 else L2 * .9; tip = float(np.clip(tip, .8 * L2, 1.25 * L2))
             J4 = J3 + [J3[2] + ax * tip]; D = []
             for k in range(3):
-                a = nz(J4[k + 1] - J4[k]); x = B[b[k]][:3, 0]; d = np.cross(x, a); d = nz(d - a * (d @ a)); D.append(d)      # (they curl about their own -x: this is the back)
+                a = nz(J4[k + 1] - J4[k]); x = B[b[k]][:3, 0]; d = -np.cross(x, a); d = nz(d - a * (d @ a)); D.append(d)      # (they close by turning about their own +x, as in the clips: this is the back)
             FJ.append((b, J4, D))
         K = np.array([q[1][0] for q in FJ]); sp = np.linalg.norm(np.diff(K, axis=0), axis=1); s0 = float(np.median(sp))
         # (the knuckles' real width: across the skin at them; a finger's share of it)
@@ -160,7 +160,11 @@ def main(f):
         fv = np.where(s4 > .5)[0]; nuv = cen
         if img is not None and len(fv): C = col(UV[fv]); lum = C @ [.3, .59, .11]; nuv = UV[fv[np.argsort(lum)[int(len(lum) * .93)]]]
         for k, (b, J4, D) in enumerate(FJ):
-            r0 = s0 * [.475, .485, .46, .40][k]; Q, F, w4, nail, ts = finger((J4, D), r0, True); o = base + sum(len(x) for x in aP)
+            r0 = s0 * [.475, .485, .46, .40][k]; Q, F, w4, nail, ts = finger((J4, D), r0, True)
+            # (for the game: the ball of the fingertip, in the last bone's own frame, and its radius)
+            rb = r0 * .74 * .93; cb = np.linalg.inv(B[b[2]]) @ np.append(J4[3] - nz(J4[3] - J4[2]) * rb, 1); nn = j['nodes'][sk['joints'][b[2]]]
+            nn.setdefault('extras', {}).update(tip=[round(float(x), 5) for x in cb[:3]], tipR=round(rb, 5))
+            o = base + sum(len(x) for x in aP)
             # (faces out: the winding the old mesh has)
             fn = np.zeros_like(Q); cr = np.cross(Q[F[:, 1]] - Q[F[:, 0]], Q[F[:, 2]] - Q[F[:, 0]]); ctr = np.zeros_like(Q)
             mid = Q[F].mean(1); axp = np.array([J4[0] + nz(J4[3] - J4[0]) * ((m - J4[0]) @ nz(J4[3] - J4[0])) for m in mid])
