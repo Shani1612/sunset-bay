@@ -3721,7 +3721,19 @@ function tlvMallCull(){_mallHid.length=0;
   for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||o===DZG.scene||/^DZ/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints))continue;
     if((o.isGroup||o.type==='Object3D'||o.isSkinnedMesh)&&tlvInPolyXZ(o.position.x,o.position.z,H))continue;
     o.visible=false;_mallHid.push(o);}}
-function drawFrame(){if(TLV&&TLVS.dzHull)tlvMallCull();const c=ppRender(scene,camera);for(const o of _mallHid)o.visible=true;_mallHid.length=0;return c;}
+// inside the mall the sun doesn't reach the player and the shoppers: for the frame the sun fades out and the sky light
+// turns to the mall's warm light (by the doors, part way); put back after the frame
+const _mallL={k:0,hc:new THREE.Color(),hg:new THREE.Color(),wc:lc('#ffe4c4'),wg:lc('#b49a80')};
+function tlvMallLight(){const H=TLVS.dzHull,x=player.x,z=player.z,y=player.y||0;let t=0;
+  if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
+  _mallL.k+=(t-_mallL.k)*0.15;return _mallL.k;}
+function drawFrame(){let k=0,si=0,hi=0;
+  if(TLV&&TLVS.dzHull){tlvMallCull();k=tlvMallLight();
+    if(k>0.001){si=sun.intensity;hi=hemi.intensity;_mallL.hc.copy(hemi.color);_mallL.hg.copy(hemi.groundColor);
+      sun.intensity=si*(1-0.95*k);hemi.color.lerp(_mallL.wc,k);hemi.groundColor.lerp(_mallL.wg,k);hemi.intensity=hi+(1.1-hi)*k;}}
+  const c=ppRender(scene,camera);for(const o of _mallHid)o.visible=true;_mallHid.length=0;
+  if(k>0.001){sun.intensity=si;hemi.intensity=hi;hemi.color.copy(_mallL.hc);hemi.groundColor.copy(_mallL.hg);}
+  return c;}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
 function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const R=[1100,950,800,650,500][Math.max(0,QI)]*(MOBILE?0.7:1),v=Math.hypot(c.x-x,c.z-z)<R;for(const m of c.m)m.visible=v;}}
