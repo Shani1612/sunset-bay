@@ -51,6 +51,20 @@ for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'playe
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
+# the street shops (TLVST): base64 too, each fetched when the player comes near, not through the manager
+a = "TLVST.L.load(S.o.glb,"
+assert s.count(a) == 1, a
+s = s.replace(a, "loadB64st(S.o.glb,")
+anchor = "const TLVST={"
+assert s.count(anchor) == 1
+s = s.replace(anchor, """function loadB64st(url,onLoad,onProgress,onError){
+  const bad=onError||console.error;
+  fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
+    const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
+    TLVST.L.parse(b.buffer,'assets/st/',onLoad,bad);
+  }).catch(bad);
+}
+""" + anchor, 1)
 # the people: base64 too, but not through the loading manager (they come after the city is built)
 anchor = "const npcL=new THREE.GLTFLoader();"
 assert s.count(anchor) == 1
