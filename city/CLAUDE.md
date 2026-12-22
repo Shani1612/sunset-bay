@@ -123,6 +123,19 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - Where: Dizengoff Street between King George and Tchernichovsky, about (60–200, 200–370), south-east of
   Dizengoff Square.
 
+## Tills, sellers and fingers
+- `blender/make_tills.py` → `city/assets/tills.glb`: nine tills (street shops 101-106, mall shops 14, 19, 20) and the
+  hand props. In the game: `TILL_DEF` ... `tillFrame` (the till, screen and sounds; `tillServe` a customer, `tillIdle`).
+- `blender/fix_hands.py` rebuilt the fingers of `player.glb` and `npc/*.glb` (LOD0): separate, 3 bones each, cleanly
+  weighted; `extras.tip`/`tipR` on the last bones is the fingertip's ball. Run it on models without `asset.extras.hands`;
+  look at the result with `blender/hand_check.py`. After importing new people, run it again.
+- Fingers close about their bone's +x. `gripSet` takes minus the bend from a straight finger (`fingerRest().flex` is the
+  bind pose's own bend). `tillFingers` puts every fingertip on a real key (`T.miss` logs the error in mm, under 10).
+- People's clips have no finger tracks (except Jab, Cross, Guard, Phone, SitPhone); only the nearest 2 sellers within
+  13 m are posed.
+- `tools/test/live.js` keeps one game page open for `curl` tests (`/eval`, `/shot`, `/def`, `/errors`, `/quit`); one
+  instance only (10 GB).
+
 ## City bus
 `blender/make_bus.py` → `city/assets/bus.glb` (12 × 2.55 m). `tlvTraffic` puts up to 5 buses (2 on a phone) on
 primary, secondary and tertiary streets.
