@@ -16,6 +16,7 @@ Done up to v48: the airport and flyable plane (S4, v32–v40), weather and post-
 gravel roads' junctions (v50), the highway exits and the H2/H6 interchange (v51–v55), and v56: phone
 performance, rideable jet skis and night fireworks, and v57: robberies (shops, a cash van, pickpockets, hideouts), with a cash register modelled in Blender whose drawer opens in a hold-up (v57e), and bigger, more detailed shops (10 m deep rooms) with the hands posed from the bind pose (v57g). v58: supermarkets, shoppers who go in and buy, shelves taller than people with wide aisles, 13 m deep rooms, and streets 21 m wide (`ROAD=10.5`).
 v64: the user's own people, officers and player (`blender/import_user_people.py`).
+Then a modular people system and a new player (`blender/people/`, notes in `city/CLAUDE.md`).
 Tel Aviv (`?city=tlv`, notes in `city/CLAUDE.md`): real scale, then Dizengoff Center from the user's photos
 (`blender/make_dizengoff.py`) and a city bus (`blender/make_bus.py`).
 Each one has a section in `README.md`. No stage is planned next; ask the user.

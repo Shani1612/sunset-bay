@@ -123,6 +123,25 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - Where: Dizengoff Street between King George and Tchernichovsky, about (60–200, 200–370), south-east of
   Dizengoff Square.
 
+## The people: a modular system (`blender/people/`)
+- One base body per sex on the game's skeleton. Each person is a mix of top, bottom, shoes, hair, beard, hat, bag and
+  glasses, drawn from a 24-bit seed (`ppLook`, always the same person for the same seed; multiplayer sends only the seed).
+  `ppMerge` joins the parts into one geometry per LOD and drops the skin under the clothes.
+- In the game: `PPL`, `PPC` (dyes), `PPW` (how often each part is worn), `ppMat` (6 shared materials, one cloth atlas),
+  `ppNPC`, `ppCrowdGeo`/`drawCrowd` (the far crowd, instanced). A phone loads the `pp_*_s.jpg` textures.
+- Files: `assets/people/{M,F}.glb` (skeletons and clips), `parts.bin` (all the parts), `assets/tex/pp_*.jpg`. The police
+  keep their own models (`assets/npc/p_pol*.glb`); `f_u*`/`m_u*` are no longer loaded (their list for `rigs.py` is
+  `user_people.json`).
+- Sources, all CC0: MakeHuman's data and MPFB2 (`fetch.sh`), Poly Haven's fabrics (`fabrics.py`).
+- Build, with `PEOPLE_WORK` a scratch folder and the test game closed (memory):
+  - people: `fetch.sh` → `bodies.py` → `wardrobe.py M|F` → `atlas.py` → `rigs.py M|F` (copy `out/{M,F}.glb` to
+    `assets/people/`) → `pack.py` → `arms.py` on `M.glb` and `F.glb` (last: `pack.py` copies them again);
+  - the player: `build.py` → `tex.py` → `hair.py` → `exp.py` → `slim.py` → `arms.py city/assets/player.glb`. `exp.py`
+    takes the clips from the older `player.glb` (commit `cd0f86e`), saved as `$PEOPLE_WORK/player_src.glb`.
+- `relax.py`: the resting fingers. `arms.py`: the arms' rest by the body; it runs once per file.
+- Known: some women's faces are a little masculine, and the bob hair is heavy and covers an eye.
+- The artifact holds at most 256 MB a version and is close to it: take unused files out before adding big ones.
+
 ## Tills, sellers and fingers
 - `blender/make_tills.py` → `city/assets/tills.glb`: nine tills (street shops 101-106, mall shops 14, 19, 20) and the
   hand props. In the game: `TILL_DEF` ... `tillFrame` (the till, screen and sounds; `tillServe` a customer, `tillIdle`).
