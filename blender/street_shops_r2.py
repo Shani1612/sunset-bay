@@ -33,7 +33,7 @@ def _wrap_b(n, fb):
 
 
 # (the walls that came out too blotchy or too heavy in round 1)
-WALLFIX = {102: ('plaster2', '#fbeccb'), 104: ('plaster2', '#f1e4cc'), 106: ('plaster2', '#e4ecd8')}
+WALLFIX = {104: ('plaster2', '#f1e4cc'), 106: ('plaster2', '#e4ecd8')}
 
 
 def aframe(sb, u, v, lines, rz=10, bg='#1e2a22', fg='#f4f1e8'):
@@ -69,8 +69,6 @@ def common_extras(sb):
         sb.add('steel_out', p_box(0.03, 0.35, 0.03), M_at(xx, -0.18, z - 0.03), bevel=False)
     sb.add('items_out', p_tube([(x + 0.32, -0.12, z), (x + 0.32, -0.12, z - 0.35), (W / 2 * (1 if x > 0 else -1) + (0.02 if x > 0 else -0.02), -0.12, z - 0.5)], 0.016, 6),
            cell='plastic_white', bevel=False)
-    # a card on the door's glass
-    hand_sign(sb, M_at(du, V0 - 0.002, 0), 0, 0, 1.45, 0.26, 0.17, [('פתוח', 0.5)], bg='#f7f3e8', fg='#c81d25', key='signs_out', font=F_DISP)
     # a wall clock over the back wall
     D = sb.P.D
     sb.add('items', p_cyl(0.16, 0.035, 24), M_at(sb.P.W / 2 - 0.9, D - 0.02, 2.35, rx=90), cell='plastic_white', bevel=False)
@@ -91,15 +89,7 @@ def x101(sb):
 
 
 def x102(sb):
-    poster(sb, 'b', 0.0, 2.15, 0.9, 0.55, [('תפוזים 12', 0.34), 'גזר 14', 'רימונים 20'], bg='#2b2b2b', fg='#f6efe0')
-    poster(sb, 'l', 2.0, 2.2, 0.5, 0.36, [('שייק', 0.4), 'בננה-תמר'], bg='#ffd23f', fg='#1f7a4a')
-    poster(sb, 'r', 1.0, 2.3, 0.5, 0.35, ['הכל טבעי!', ('בלי סוכר', 0.24)], bg='#ffffff', fg='#e85d04')
-    aframe(sb, 1.85, -1.2, [('מיץ סחוט', 0.34), 'טרי', 'כוס 12 ש"ח'], rz=6, bg='#244c35')
-    # oranges in a crate on a stack of crates by the jamb
-    for k in range(2):
-        crate(sb, M_at(2.7, -0.4, k * 0.3), 0.55, 0.38, 0.29, 'crate_green', key='items_out')
-    fruit_pile(sb, M_at(2.7, -0.4, 0.0), 0.5, 0.33, 0.6, 0.04, ['orange', 'orange', 'lemon'], seed=7, key='items_out')
-    sb.solid([(2.4, -0.62), (3.0, -0.62), (3.0, -0.18), (2.4, -0.18)], 0.75, 'crates')
+    pass                 # (all of it is in street_juice.py)
 
 
 def x103(sb):
@@ -108,7 +98,7 @@ def x103(sb):
     poster(sb, 'r', 2.4, 2.05, 0.95, 0.6, [('פלאפל 15', 0.32), 'שווארמה 32', 'צ\'יפס 10'], bg='#f2b705', fg='#1a1a1a', font=F_SIGN)
     poster(sb, 'r', 4.6, 2.2, 0.5, 0.36, [('עמבה', 0.4), 'חריף?'], bg='#ffffff', fg='#d62828')
     poster(sb, 'b', 1.6, 2.15, 0.46, 0.33, [('כשר', 0.42)], bg='#ffffff', fg='#1f4e8c', font=F_SIGN)
-    aframe(sb, 1.9, -1.35, [('פלאפל', 0.36), 'בפיתה 15', 'שווארמה 32'], rz=-6, bg='#b51c1c', fg='#fff6d0')
+    aframe(sb, 0.75, -1.35, [('פלאפל', 0.36), 'בפיתה 15', 'שווארמה 32'], rz=-6, bg='#b51c1c', fg='#fff6d0')
     # napkins and a sauce bottle on each outside table
     for u in (-2.15, -0.9):
         for dx, c in ((0.08, 'tagw'), (-0.06, 'plastic_red')):
@@ -122,7 +112,7 @@ def x104(sb):
     poster(sb, 'r', 2.3, 2.1, 0.55, 0.4, [('רוגלך', 0.38), '35 לקילו'], bg='#f6e7c8', fg='#4a2e1a')
     poster(sb, 'l', 5.8, 2.3, 0.5, 0.36, [('הזמנות', 0.36), 'לאירועים'], bg='#ffffff', fg='#6e4226')
     # a little table out front with a basket of pretzels (bagele)
-    Mt = M_at(-2.45, -0.55, 0)
+    Mt = M_at(-0.62, -0.42, 0)
     sb.add('wood_out', p_box(0.6, 0.4, 0.03), Mt @ M_at(0, 0, 0.8), grain=0)
     for x in (-0.26, 0.26):
         for y in (-0.16, 0.16):
@@ -133,7 +123,7 @@ def x104(sb):
         a = k / 7 * 2 * math.pi
         sb.add('items_out', p_tube([(0.1 * math.cos(a + t), 0.1 * math.sin(a + t), 0.0) for t in np.linspace(0, 6.0, 14)], 0.022, 6),
                Mt @ M_at(0.06 * math.cos(a), 0.06 * math.sin(a), 0.9 + 0.02 * k, rz=rg.random() * 360, rx=rg.normal() * 15), cell='challah', bevel=False)
-    sb.solid([(-2.8, -0.8), (-2.1, -0.8), (-2.1, -0.3), (-2.8, -0.3)], 0.9, 'table')
+    sb.solid([(-0.92, -0.64), (-0.32, -0.64), (-0.32, -0.2), (-0.92, -0.2)], 0.9, 'table')
 
 
 def x105(sb):

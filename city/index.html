@@ -2357,7 +2357,6 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
     if(R)R.mats.add(M);
     M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';
     if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
-    if(/ceiling$/i.test(M.name))ceilFix(m);
     for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
       const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.half=1;T.needsUpdate=true;}}});
   for(const R of TLVS.s3){const o=R.o;if(!o.lm)continue;
@@ -2394,16 +2393,16 @@ function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
     TLVST.boxes.push({o:o.o,f,W:o.W,D:o.D});
     TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,0);
     TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});}
+// the shops' loader: a picture that several shops use (tex/<name>.jpg beside the .glb) is loaded once and kept (SHTEX)
+const SHTEX={};
+function stLoader(){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);
+  TLVST.L.register(P=>({name:'SB_shared_textures',loadTexture(i){const T=P.json.textures[i],I=P.json.images[T.source];if(!I.uri||I.uri.startsWith('data:'))return null;const u='assets/st/'+I.uri;
+    return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
 function tlvStreetNear(){const cx=player.x,cz=player.z;
   for(const S of TLVST.shops){const d=Math.hypot(S.x-cx,S.z-cz);
-    if(!S.root&&!S.busy&&d<90){S.busy=true;if(!TLVST.L){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);}TLVST.L.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
+    if(!S.root&&!S.busy&&d<90){S.busy=true;if(!TLVST.L)stLoader();TLVST.L.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
     else if(S.root&&d>140)tlvStreetOut(S);}}
-function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k])M[k].dispose();M.dispose();}});}
-// (a room's ceiling is one four-cornered sheet. In four of the shops its two triangles came out with no area, so the sky
-// showed: put together again from its corners, in order round its middle, facing down)
-function ceilFix(m){const G=m.geometry,P=G.attributes.position,I=G.index;if(!P||P.count!==4||!I)return;m.updateWorldMatrix(true,false);
-  const V=[0,1,2,3].map(k=>({k,v:new THREE.Vector3().fromBufferAttribute(P,k).applyMatrix4(m.matrixWorld)})),x=V.reduce((a,q)=>a+q.v.x/4,0),z=V.reduce((a,q)=>a+q.v.z/4,0);
-  V.sort((a,b)=>Math.atan2(a.v.z-z,a.v.x-x)-Math.atan2(b.v.z-z,b.v.x-x));const o=V.map(q=>q.k);G.setIndex([o[0],o[1],o[2],o[0],o[2],o[3]]);}
+function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k]&&!M[k].shared)M[k].dispose();M.dispose();}});}
 function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
     inner:(x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;})};
   root.name='ST_'+o.n;
@@ -2411,7 +2410,6 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.
     if(spin)S.spin=/_spin/i.test(m.name)?m:m.parent;
     m.castShadow=out&&!MOBILE;m.receiveShadow=out;
     if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
-    if(/ceiling$/i.test(M.name))ceilFix(m);
     for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
       const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.half=1;T.needsUpdate=true;}}
     if(spin){M.emissive=new THREE.Color(0.35,0.12,0.03);}
@@ -2423,7 +2421,7 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.
   scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
 function tlvStreetOut(S){if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
   if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
-function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);}
+function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);stDoors(dt);}
 // the street shops' people (while the player is within 45 m of a loaded shop): a seller at its counter, up to two
 // customers (one on a phone) who come along the sidewalk, go in, look round, queue at the till, pay and leave
 // with a bag, and people on the shop's outside seats. Inside, they walk a 0.25 m grid of the room's free floor
@@ -2526,6 +2524,69 @@ function stAvoid(){for(const S of TLVST.shops.concat(TLVST.mall||[])){if(!S.pp||
     const uv=stUV(S.o,nx,nz),inside=tlvInPolyXZ(nx,nz,S.o.rect);
     if(inside?S.G.clear(nx,nz)&&S.R.inner(nx,nz,0.25):uv[1]<-0.25)q.x=nx,q.z=nz;}}}
 
+// ---- the doors (blender/make_doors.py → doors.glb): a pair of leaves in each shop's doorway. Hinged leaves open into the
+// shop about the frame's inner edge, the phone shop's slide aside; they open for the player and for the shop's own
+// people, and shut behind them. Shut, the doorway is a wall (tlvCollide). Over each front a metal shutter in its box:
+// stLock(S,true) lets it down and keeps the door shut
+const DOORS={G:null,busy:false,list:[]};
+const S3G_ALPHA=`#ifdef GLASSFX
+{vec3 gs=reflectedLight.directSpecular+reflectedLight.indirectSpecular;float ga=diffuseColor.a,go=min(1.0,ga+max(gs.r,max(gs.g,gs.b))*(1.0-ga));
+gl_FragColor=vec4(((outgoingLight-gs)*ga+gs)/max(go,1e-3),go);}
+#endif
+#include <tonemapping_fragment>`;
+// (a pane: what it reflects stays as bright however clear the glass is)
+function glassFx(M,inn){M.transparent=true;M.depthWrite=false;M.roughness=0.04;M.metalness=0;M.envMapIntensity=2.4;M.defines=Object.assign({},M.defines,{GLASSFX:''});
+  M.onBeforeCompile=sh=>{if(inn)sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);sh.fragmentShader=sh.fragmentShader.replace('#include <tonemapping_fragment>',S3G_ALPHA);};
+  M.customProgramCacheKey=()=>'glassfx'+(inn?1:0);M.needsUpdate=true;}
+function doorBuild(S){const o=S.o,n=o.n,K=DOORS.G,F=K['D'+n+'_fix'];if(!F)return null;const X=F.userData,a=o.door.a,b=o.door.b,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
+  let fx=-(b[1]-a[1]),fz=b[0]-a[0];const L=Math.hypot(fx,fz)||1;fx/=L;fz/=L;if((o.inside[0]-mx)*fx+(o.inside[1]-mz)*fz<0){fx=-fx;fz=-fz;}
+  const g=new THREE.Group();g.name=S.mall?'DZ_door'+n:'DOOR_'+n;g.position.set(mx,o.y,mz);g.rotation.y=Math.atan2(-fx,-fz);
+  const D={S,n,X,g,mx,mz,fx,fz,hw:X.w/2,t:0,want:false,lock:false,drop:0,sw:0,sv:0,glass:[],cube:null};
+  const put=(k,p)=>{const m=K['D'+n+'_'+k];if(!m)return null;const c=m.clone();c.traverse(q=>{if(!q.isMesh)return;const nm=q.material.name;q.castShadow=!MOBILE&&!/Glass|decal/i.test(nm);q.receiveShadow=true;q.renderOrder=/decal/.test(nm)?2:/Glass/.test(nm)?1:0;
+      if(/Glass/.test(nm)){q.material=D.gm||(D.gm=q.material.clone());}});(p||g).add(c);return c;};
+  put('fix');D.L=put('L');D.R=put('R');D.cur=put('curtain');
+  if(D.gm)glassFx(D.gm);
+  if(D.L){D.L.position.set(-X.px,0,X.pz);D.R.position.set(X.px,0,X.pz);D.sg=put('open',D.R);if(D.sg)D.sg.position.set(X.hx,X.hy,X.hz);
+    const P=(u,v)=>[mx-fz*u+fx*v,mz+fx*u+fz*v],r=[P(-D.hw,-0.05),P(D.hw,-0.05),P(D.hw,0.06),P(-D.hw,0.06)];
+    const B={rings:[r],x0:Math.min(...r.map(p=>p[0])),x1:Math.max(...r.map(p=>p[0])),z0:Math.min(...r.map(p=>p[1])),z1:Math.max(...r.map(p=>p[1])),h:o.y+2.6,y0:o.y,off:false};D.B=B;
+    for(let i=Math.floor((B.x0-1)/32);i<=Math.floor((B.x1+1)/32);i++)for(let j=Math.floor((B.z0-1)/32);j<=Math.floor((B.z1+1)/32);j++){const k=i+'|'+j;if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
+  if(D.cur){D.cur.position.set(0,X.cy-0.12,X.cz);D.cur.visible=false;D.cur.traverse(q=>{if(q.isMesh&&/curtain/.test(q.material.name)){q.material=q.material.clone();for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(q.material[k]){const T=q.material[k]=q.material[k].clone();T.wrapS=T.wrapT=THREE.RepeatWrapping;T.needsUpdate=true;}D.cm=q.material;}});}
+  g.updateMatrixWorld(true);scene.add(g);doorPose(D);DOORS.list.push(D);S.door=D;return D;}
+function doorPose(D){const X=D.X,e=D.t*D.t*(3-2*D.t);
+  if(D.L){if(X.kind==='slide'){D.L.position.x=-X.px-X.go*e;D.R.position.x=X.px+X.go*e;}
+    else{D.R.rotation.y=-Math.PI/2*e;const q=clamp(D.t*1.12-0.12,0,1);D.L.rotation.y=Math.PI/2*q*q*(3-2*q);}
+    if(D.sg){D.sg.rotation.x=D.sw;D.sg.rotation.y=D.lock?Math.PI:0;}D.B.off=D.t>0.55;}
+  if(D.cur){const h=D.drop*(X.cy-0.14);D.cur.visible=D.drop>0.01;if(D.cur.visible){D.cur.scale.y=h;if(D.cm)for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(D.cm[k]){D.cm[k].repeat.y=h;D.cm[k].offset.y=-h;}}}}
+function stLock(S,on,now){const D=S.door;if(!D)return;D.lock=on;if(now){D.drop=on?1:0;if(on)D.t=0;doorPose(D);}}
+function stDoors(dt){
+  if(!DOORS.G){if(!DOORS.busy&&TLVST.mall&&TLVST.shops.concat(TLVST.mall).some(S=>Math.hypot(S.x-player.x,S.z-player.z)<95)){DOORS.busy=true;if(!TLVST.L)stLoader();
+      TLVST.L.load('assets/doors.glb',g=>{const G={};for(const c of (g.scene||g.scenes[0]).children.slice())G[c.name]=c;
+        g.scene.traverse(m=>{if(!m.isMesh)return;const M=m.material;for(const k of ['map','normalMap','roughnessMap'])if(M[k])M[k].anisotropy=MAX_ANISO;
+          if(/pal$/.test(M.name))for(const k of ['map','roughnessMap','metalnessMap'])if(M[k]){M[k].minFilter=M[k].magFilter=THREE.NearestFilter;M[k].generateMipmaps=false;M[k].needsUpdate=true;}
+          if(/decal/.test(M.name)){M.transparent=true;M.depthWrite=false;M.alphaTest=0;}});DOORS.G=G;},undefined,e=>{console.warn('doors',e);});}
+    return;}
+  const cx=camera.position.x,cz=camera.position.z,px=player.x,pz=player.z,py=player.y||0;let shot=false;
+  for(const S of TLVST.shops.concat(TLVST.mall||[])){const d=Math.min(Math.hypot(S.x-cx,S.z-cz),Math.hypot(S.x-px,S.z-pz));let D=S.door;
+    const on=!!S.root&&d<(S.mall?40:85);if(!D){if(on&&d<80&&!S.noDoor){D=doorBuild(S);if(!D)S.noDoor=true;}if(!D)continue;}
+    D.g.visible=on;if(!on||d>50)continue;
+    // (what the panes reflect: the street in front, taken once a shop, again when day turns to night)
+    if(!shot&&d<28&&(!D.cube||Math.abs(D.cn-NIGHT.n)>0.35)){shot=true;D.cn=NIGHT.n;const rt=D.cube||new THREE.WebGLCubeRenderTarget(MOBILE?64:128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,encoding:THREE.LinearEncoding}),cc=new THREE.CubeCamera(0.3,220,rt);
+      cc.position.set(D.mx-D.fx*1.5,S.o.y+1.5,D.mz-D.fz*1.5);scene.add(cc);cc.update(renderer,scene);scene.remove(cc);D.cube=rt;if(D.gm){D.gm.envMap=rt.texture;D.gm.needsUpdate=true;}D.fg=null;}
+    if(D.cube&&!S.mall&&S.R&&D.fg!==S.R){D.fg=S.R;for(const M of S.R.mats)if(/_frontGlass$/i.test(M.name)){M.envMap=D.cube.texture;M.own=1;glassFx(M,true);}}
+    if(D.L){const loc=(x,z)=>{const dx=x-D.mx,dz=z-D.mz;return [-dx*D.fz+dz*D.fx,dx*D.fx+dz*D.fz];};
+      let w=false,inn=false;const q=loc(px,pz);if(Math.abs(py-S.o.y)<1.5&&Math.abs(q[0])<D.hw+0.75&&Math.abs(q[1])<1.9){w=true;inn=q[1]>0;}
+      if(!w||D.lock)for(const p of S.pp||[]){if(p.mode!=='path'&&p!==S.wait)continue;const k=loc(p.x,p.z);if(Math.abs(k[0])<D.hw+0.35&&Math.abs(k[1])<1.55){w=true;if(k[1]>-0.3||p.stRole==="gone")inn=true;break;}}
+      if(D.lock&&!inn)w=false;D.want=w;
+      const t0=D.t;D.t=clamp(D.t+(w?dt/0.7:-dt/(D.X.kind==='slide'?0.9:1.5)),0,1);
+      if(w&&t0===0&&d<14)doorSnd(D,1);if(!w&&D.t===0&&t0>0&&d<14)doorSnd(D,0);
+      const v=(D.t-t0)/Math.max(dt,1e-3);D.sv+=(-D.sw*60-D.sv*2.4+(v-(D.pv||0))*0.9)*Math.min(dt,0.04);D.pv=v;D.sw=clamp(D.sw+D.sv*Math.min(dt,0.04),-0.5,0.5);}
+    const dr=D.lock?1:0;if(D.drop!==dr&&D.t===0)D.drop=clamp(D.drop+Math.sign(dr-D.drop)*dt/5,0,1);if(D.drop>0.02&&D.L&&!D.lock)D.t=0;
+    doorPose(D);}}
+// (a latch and a bell over the old wooden doors; a soft hum for the sliding one)
+function doorSnd(D,op){try{if(typeof AC==='undefined'||!AC||AC.state!=='running')return;const t=AC.currentTime,out=AC.createGain();out.gain.value=0.05;out.connect(AC.destination);
+  const bl=(f,at,len,k,ty)=>{const s=AC.createOscillator(),g=AC.createGain();s.type=ty||'sine';s.frequency.value=f;g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(k,t+at+0.006);g.gain.exponentialRampToValueAtTime(0.0008,t+at+len);s.connect(g);g.connect(out);s.start(t+at);s.stop(t+at+len+0.02);};
+  if(D.X.kind==='wood'&&op){for(const [f,a] of [[2093,0.12],[2637,0.2],[2093,0.33]])bl(f,a,0.7,0.5);}else if(D.X.kind==='slide')bl(110,0,0.6,0.25,'triangle');
+  bl(op?180:120,0,0.09,0.9,'square');}catch(e){}}
 // ---- the tills (blender/make_tills.py → tills.glb): one in each of the nine shops one walks into. The seller stands
 // behind it (S.seller); a customer at its front place is served (tillServe): the goods keyed in with both hands, a
 // card or a note taken, the drawer, the receipt, the bag held out. With nobody there the seller does small things
@@ -2584,8 +2645,9 @@ function tillClear(T){const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T
   T.S.root.traverse(m=>{if(!m.isMesh||!m.geometry.index)return;if(T.S.mall){let p=m,k=0;while(p){const r=/^S3_(\d+)/.exec(p.name||'');if(r){k=+r[1];break;}p=p.parent;}if(k!==T.n)return;}
     const g=m.geometry,A=g.attributes.position,I=g.index,N=A.count,inn=new Uint8Array(N),sc=A.normalized?(A.array instanceof Int16Array?1/32767:A.array instanceof Uint16Array?1/65535:A.array instanceof Int8Array?1/127:1/255):1;let any=0;
     for(let i=0;i<N;i++){_tV.set(A.getX(i)*sc,A.getY(i)*sc,A.getZ(i)*sc).applyMatrix4(m.matrixWorld);if(_tV.y<y0||_tV.y>y1)continue;const uv=stUV(o,_tV.x,_tV.z);if(uv[0]>c[0]&&uv[0]<c[1]&&uv[1]>c[2]&&uv[1]<c[3]){inn[i]=1;any=1;}}
-    if(!any)return;const a=I.array;let ch=0;for(let i=0;i<a.length;i+=3)if(inn[a[i]]&&inn[a[i+1]]&&inn[a[i+2]]){a[i+1]=a[i+2]=a[i];ch++;}
-    if(ch){I.needsUpdate=true;n+=ch;}});T.cleared=n;}
+    if(!any)return;const I2=I.clone(),a=I2.array;let ch=0;for(let i=0;i<a.length;i+=3)if(inn[a[i]]&&inn[a[i+1]]&&inn[a[i+2]]){a[i+1]=a[i+2]=a[i];ch++;}
+    if(ch){g.setIndex(I2);n+=ch;}});       // (its own index: the file's one-quad pieces, ceilings and signs, share theirs)
+T.cleared=n;}
 function tillBuild(T){const G=TILLS.G,g=T.g=new THREE.Group();g.name='TILL_'+T.n;g.position.set(T.x,T.y,T.z);g.quaternion.copy(T.q);
   for(const k of ['body','keys','drawer','screen','rcpt','prop']){const s=G['T'+T.n+'_'+k];if(!s)continue;const m=T[k]=new THREE.Mesh(k==='keys'?s.geometry.clone():s.geometry,TILLS.mat);m.castShadow=false;m.receiveShadow=!MOBILE&&k!=='screen';g.add(m);}
   T.K=JSON.parse(G['T'+T.n+'_body'].userData.json);
@@ -2963,7 +3025,7 @@ function tillIdle(T,kind){const a=T.a,Q=a.I=tSeq(),E=Q.E,at=(t,f)=>E.push([t,f])
   E.sort((x,y)=>x[0]-y[0]);}
 // ---- every frame
 function tillFrame(dt){if(!TILLS.list){if(!TLVST.shops.length&&!(TLVS.s3||[]).length)return;tillSetup();}
-  if(!TILLS.G){if(!TILLS.busy&&TILLS.list.some(T=>Math.hypot(T.x-player.x,T.z-player.z)<95)){TILLS.busy=true;if(!TLVST.L){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);}
+  if(!TILLS.G){if(!TILLS.busy&&TILLS.list.some(T=>Math.hypot(T.x-player.x,T.z-player.z)<95)){TILLS.busy=true;if(!TLVST.L)stLoader();
       TLVST.L.load('assets/tills.glb',g=>{const G={};g.scene.traverse(m=>{if(m.isMesh)G[m.name]=m;});TILLS.mat=new THREE.MeshStandardMaterial({map:tillAtlas(),roughness:0.48,metalness:0.08});TILLS.G=G;},undefined,e=>{console.warn('tills',e);});}
     return;}
   const cx=camera.position.x,cz=camera.position.z;let n1=null,n2=null;
@@ -4067,8 +4129,9 @@ function tlvProps(){
   const at=(e,s)=>{const P=e.P;let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
     if(acc+L>=s||i===P.length-1){const t=L?clamp((s-acc)/L,0,1):0,ux=(b[0]-a[0])/(L||1),uz=(b[1]-a[1])/(L||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,ux,uz];}acc+=L;}};
   const thin=MOBILE?2:1;
+  const STF=TLVD.st&&TLVD.st.shops||[];            // (nor right before a street shop's window)
   const DZE=TLVD.dz&&DZG&&TLVD.dz.entrances||[];   // (no street tree in front of the mall's doors)
-  const tree=(x,y,z,big)=>{if(DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
+  const tree=(x,y,z,big)=>{if(DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
   for(const e of E){if(!e.T||e.br)continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
     const free=s=>s>S0+8&&s<S1-8&&!cs.some(c=>Math.abs(c-s)<3.5);
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
@@ -4358,7 +4421,7 @@ function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
   if(TLVS.s3)for(const R of TLVS.s3)if(!R.cube&&R.lmOk&&Math.hypot(R.x-cx,R.z-cz)<40){
     const rt=new THREE.WebGLCubeRenderTarget(MOBILE?64:128,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(0.1,60,rt);
     cc.position.set(R.x,R.y+1.5,R.z);scene.add(cc);cc.update(renderer,scene);scene.remove(cc);R.cube=rt;
-    for(const M of R.mats){M.envMap=rt.texture;M.envMapIntensity=/Glass/i.test(M.name)?1.2:0.8;M.needsUpdate=true;}break;}
+    for(const M of R.mats){if(M.own)continue;M.envMap=rt.texture;M.envMapIntensity=/Glass/i.test(M.name)?1.2:0.8;M.needsUpdate=true;}break;}
   if(TLVS.dzFloor.length&&!TLVS.dzCube&&Math.hypot(TLVD.dz.atrium?TLVD.dz.atrium[0]-cx:0,TLVD.dz.atrium?TLVD.dz.atrium[2]-cz:0)<150){
     const at=TLVD.dz.atrium||(()=>{const b=new THREE.Box3();DZG.scene.traverse(m=>{if(m.isMesh&&TLVS.dzFloor.includes(m.material))b.expandByObject(m);});const c=new THREE.Vector3();b.getCenter(c);return [c.x,b.min.y,c.z];})();
     const rt=new THREE.WebGLCubeRenderTarget(MOBILE?128:256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter}),cc=new THREE.CubeCamera(0.5,400,rt);
@@ -4435,7 +4498,7 @@ function tlvMapLayer(m,S){
 // a circle against the buildings' walls: inside one, out by the nearest wall; else pushed off the walls it touches
 function tlvCollide(o,r){
   const l=TLVS.poly.get(Math.floor(o.x/32)+'|'+Math.floor(o.z/32));if(!l)return null;let hit=null;const oy=o.y||0;
-  for(const B of l){if(o.x<B.x0-r||o.x>B.x1+r||o.z<B.z0-r||o.z>B.z1+r||oy>B.h||oy+1.6<B.y0)continue;
+  for(const B of l){if(B.off||o.x<B.x0-r||o.x>B.x1+r||o.z<B.z0-r||o.z>B.z1+r||oy>B.h||oy+1.6<B.y0)continue;
     if(tlvInside(B,o.x,o.z)){let bd=1e9,bx=0,bz=0,nx=0,nz=0;
       for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
         const t=clamp(((o.x-a[0])*dx+(o.z-a[1])*dz)/L2,0,1),qx=a[0]+t*dx,qz=a[1]+t*dz,d=Math.hypot(o.x-qx,o.z-qz),L=Math.sqrt(L2);
@@ -4448,7 +4511,7 @@ function tlvCollide(o,r){
 // a car's box against the buildings: its corners inside a building, a building's corner inside it (the deepest)
 function tlvCarHit(A,y){
   const l=TLVS.poly.get(Math.floor(A.x/32)+'|'+Math.floor(A.z/32));if(!l)return null;let best=null;const rr=A.hl+A.hw;
-  for(const B of l){if(A.x<B.x0-rr||A.x>B.x1+rr||A.z<B.z0-rr||A.z>B.z1+rr||y>B.h)continue;
+  for(const B of l){if(B.off||A.x<B.x0-rr||A.x>B.x1+rr||A.z<B.z0-rr||A.z>B.z1+rr||y>B.h)continue;
     for(const sf of [-1,1])for(const sl of [-1,1]){const px=A.x+A.f.x*A.hl*sf+A.l.x*A.hw*sl,pz=A.z+A.f.z*A.hl*sf+A.l.z*A.hw*sl;
       if(!tlvInside(B,px,pz))continue;let bd=1e9,nx=0,nz=0;
       for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;

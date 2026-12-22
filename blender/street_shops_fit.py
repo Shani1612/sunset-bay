@@ -173,7 +173,7 @@ def fill_fridge(sb, rg):
 def kiosk(sb):
     n = 101; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(101)
     st_shell(sb, 'floor', 'wall', 'ceiling')
-    st_front(sb, 1.75, 1.4, 'black')
+    st_front(sb, 1.75, 1.4)
     st_facade(sb, '#c8102e', '#fff7e6', font=F_DISP,
               neon=[('פתוח', -2.0, 1.85, 0.26, 'neon_pink'), ('24/7', -0.6, 1.95, 0.22, 'neon_blue')])
     # left wall: snacks floor to ceiling
@@ -329,7 +329,7 @@ def banana_bunch(sb, M, x, y, z, seed, key='items'):
 def juice(sb):
     n = 102; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(102)
     st_shell(sb, 'floor', 'wall', 'ceiling', wall_b='wtiles')
-    st_front(sb, 1.65, 1.3, 'black', open_span=(-2.95, -0.55), ledge='wood')
+    st_front(sb, 1.65, 1.3, open_span=(-2.95, -0.55), ledge='wood')
     st_facade(sb, '#1f7a4a', '#fff3c4', font=F_DISP, awning=['#1f7a4a', '#f4f1e4'], awn_proj=1.35)
     # the work counter behind the open counter: the press, blenders, jugs, cups, cut fruit
     counter_box(sb, -2.95, -0.55, 0.5, 1.1, 1.0, body='wtiles', top='wood')
@@ -444,7 +444,7 @@ def gastro_pans(sb, u0, u1, v0, v1, z, cells, rg):
 def falafel(sb):
     n = 103; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(103)
     st_shell(sb, 'floor', 'wall', 'ceiling')
-    st_front(sb, 2.25, 1.4, 'black')
+    st_front(sb, 2.25, 1.4)
     st_facade(sb, '#f2b705', '#1a1a1a', font=F_DISP, awning=['#d62828', '#f6f2e6'], awn_proj=1.4)
     # the stainless counter down the left side and its return across the back: salads under a glass guard
     cu0, cu1 = -2.35, -1.65; cv0, cv1 = 1.0, 5.8
@@ -577,7 +577,7 @@ def tray_of(sb, M, x, y, z, w, d, kind, rg, step=0.11, key='items'):
 def bakery(sb):
     n = 104; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(104)
     st_shell(sb, 'floor', 'wall', 'ceiling', wall_b='brick')
-    st_front(sb, -1.8, 1.4, 'black')
+    st_front(sb, -1.8, 1.4)
     st_facade(sb, '#4a2e1a', '#f6e7c8', font=F_DISP, awning=['#6e4226', '#efe2c8'], awn_proj=1.2)
     # the vitrine: a curved glass case across the shop, three tiers of pastries, lit inside
     u0, u1, v0, v1 = -0.9, W / 2 - 0.05, 3.4, 4.2
@@ -668,11 +668,11 @@ def bakery(sb):
         sb.add('wood_out', p_box(0.05, 0.32, 0.42), Mo @ M_at(x, 0, 0))
     sb.solid([(1.0, -0.62), (2.4, -0.62), (2.4, -0.22), (1.0, -0.22)], 0.45, 'bench')
     sb.spot(1.4, -0.42, 0, -1, 'seat'); sb.spot(2.0, -0.42, 0, -1, 'seat')
-    Ma = M_at(-0.4, -0.75, 0, rz=12)
+    Ma = M_at(0.3, -0.8, 0, rz=12)
     for s_ in (-1, 1):
         sb.add('wood_out', p_box(0.6, 0.03, 0.95), Ma @ M_at(0, s_ * 0.12, 0, rx=s_ * 8))
     hand_sign(sb, Ma, 0, -0.16, 0.22, 0.5, 0.62, [('בורקס', 0.36), 'חם מהתנור!', 'חלות לשבת'], bg='#1e2a22', fg='#f4f1e8', key='signs_out', tilt=8)
-    sb.solid([(-0.75, -0.95), (-0.05, -0.95), (-0.05, -0.55), (-0.75, -0.55)], 0.95, 'aframe')
+    sb.solid([(-0.05, -1.0), (0.65, -1.0), (0.65, -0.6), (-0.05, -0.6)], 0.95, 'aframe')
     # people
     sb.spot(1.0, 4.75, 0, -1, 'counter'); sb.spot(-1.9, 5.0, 0, -1, 'counter')
     for k, (u, v) in enumerate(((0.4, 2.95), (-0.2, 2.4), (-0.7, 1.8))):
@@ -754,7 +754,7 @@ def scooter(sb, M, cell='frame_black', key='items'):
 def bikes(sb):
     n = 105; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(105)
     st_shell(sb, 'floor', 'wall', 'ceiling', wall_l='brick')
-    st_front(sb, 0.0, 1.8, 'black')
+    st_front(sb, 0.0, 1.8)
     st_facade(sb, '#141414', '#3fd0c0', font=F_SIGN)
     cols = ['frame_red', 'frame_teal', 'frame_yellow', 'frame_black', 'frame_white', 'frame_blue']
     # the left wall: five bikes hung by the front wheel; three e-scooters standing below
@@ -828,12 +828,12 @@ def bikes(sb):
     tube_light(sb, -1.3, 0.8, D - 0.8, 26.0, 4000); tube_light(sb, 1.1, 0.8, D - 0.8, 26.0, 4000)
     downlight(sb, su, sv, 55.0, cz=CZ - 0.05)
     # outside: two scooters and a bike in a stand by the glass
-    scooter(sb, M_at(-2.35, -0.45, FZ, rz=0), 'frame_teal', key='items_out')
-    scooter(sb, M_at(2.4, -0.45, FZ, rz=180), 'frame_black', key='items_out')
-    bike(sb, M_at(-1.2, -0.42, FZ, rz=0), 'frame_red', 'city', key='items_out')
-    sb.add('steel_out', p_tube([(-1.62, -0.42, FZ), (-1.62, -0.42, FZ + 0.45), (-1.62, -0.42, FZ)], 0.02, 6), bevel=False)
-    sb.solid([(-2.85, -0.7), (-0.6, -0.7), (-0.6, -0.15), (-2.85, -0.15)], 1.1, 'bikes')
-    sb.solid([(1.9, -0.6), (2.9, -0.6), (2.9, -0.25), (1.9, -0.25)], 1.1, 'scooter')
+    scooter(sb, M_at(1.62, -0.42, FZ, rz=0), 'frame_teal', key='items_out')
+    scooter(sb, M_at(2.62, -0.45, FZ, rz=176), 'frame_black', key='items_out')
+    bike(sb, M_at(-2.0, -0.42, FZ, rz=0), 'frame_red', 'city', key='items_out')
+    sb.add('steel_out', p_tube([(-2.42, -0.42, FZ), (-2.42, -0.42, FZ + 0.45), (-2.42, -0.42, FZ)], 0.02, 6), bevel=False)
+    sb.solid([(-2.9, -0.7), (-1.1, -0.7), (-1.1, -0.15), (-2.9, -0.15)], 1.1, 'bikes')
+    sb.solid([(1.1, -0.6), (3.1, -0.6), (3.1, -0.25), (1.1, -0.25)], 1.1, 'scooter')
     # people
     sb.spot(0.1, D - 0.5, 0, -1, 'counter'); sb.spot(su, sv + 0.85, 0, -1, 'counter')
     for k, (u, v) in enumerate(((0.1, D - 2.05), (0.0, D - 2.8))):
@@ -867,7 +867,7 @@ def bucket_of(sb, M, x, y, z, rg, key='items', leaves='leaves', r=0.14, h=0.3):
 def flowers(sb):
     n = 106; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(106)
     st_shell(sb, 'floor', 'wall', 'ceiling')
-    st_front(sb, 1.8, 1.4, 'black')
+    st_front(sb, 1.8, 1.4)
     st_facade(sb, '#2f4f3a', '#f3ead2', font=F_DISP, awning=['#2f6f4a', '#f1ecdc'], awn_proj=1.3)
     # the flower fridge on the back wall: buckets on two levels behind glass doors
     def fb(Mw, x0, L, z, depth):
@@ -942,10 +942,12 @@ def flowers(sb):
     for u in (0.75, 2.85):
         sb.add('items_out', p_lathe([(0, 0), (0.2, 0), (0.24, 0.45), (0.23, 0.45), (0.19, 0.02)], 16), M_at(u, -0.35, FZ), cell='terracotta', bevel=False)
         sb.add('items_out', p_tube([(u, -0.35, FZ + 0.4), (u + 0.03, -0.35, FZ + 1.2)], 0.025, 6), cell='wood_dark', bevel=False)
-        for k in range(26):
-            a = rg.random() * 2 * math.pi; rr = 0.25 * math.sqrt(rg.random())
-            sb.add('leaves_out', leaf_part(0.1, 0.03, droop=0.2), M_at(u + math.cos(a) * rr, -0.35 + math.sin(a) * rr, FZ + 1.15 + rg.random() * 0.45, rz=math.degrees(a), ry=-20),
-                   cell='eucalyptus', bevel=False)
+        # the crown: a clipped ball of leaves lying like scales on two shells, each a little lifted
+        for k in range(420):
+            d_ = Vector((rg.normal(), rg.normal(), rg.normal())).normalized(); r_ = (0.30 if k < 280 else 0.23) + 0.03 * rg.random()
+            nn = (d_ + 0.45 * Vector((rg.normal(), rg.normal(), rg.normal()))).normalized(); t_ = nn.cross(Vector((rg.normal(), rg.normal(), rg.normal()))).normalized(); q_ = nn.cross(t_)
+            Mk = Matrix(((t_.x, q_.x, nn.x, u + d_.x * r_), (t_.y, q_.y, nn.y, -0.35 + d_.y * r_), (t_.z, q_.z, nn.z, FZ + 1.42 + d_.z * r_), (0, 0, 0, 1)))
+            sb.add('leaves_out', leaf_part(0.085 + 0.03 * rg.random(), 0.05, droop=0.25, nt=2, ns=2), Mk, cell='foliage' if k % 3 else 'leaf_dark', bevel=False)
         sb.solid_disc(u, -0.35, 0.27, 1.5, 'tree')
     # people
     sb.spot(1.35, 5.65, 0, -1, 'counter')

@@ -33,8 +33,8 @@ RENDERS = os.path.abspath(arg('--renders')) if arg('--renders') else None
 QUICK = '--quick' in ARGS
 NOBAKE = '--nobake' in ARGS
 ONLY = [int(x) for x in arg('--only', '14,19,20').split(',')]
-LM_SIZE = 512 if QUICK else 2048
-LM_SAMPLES = int(arg('--samples', 32 if QUICK else 320))
+LM_SIZE = int(arg('--lm', 512 if QUICK else 2048))
+LM_SAMPLES = int(arg('--samples', 32 if QUICK else 64))
 R_SAMPLES = int(arg('--rsamples', 48 if QUICK else 160))
 CACHE = os.environ.get('SB_TEXCACHE', os.path.join(os.path.expanduser('~'), '.cache', 'sunset-bay', 'dz_shops3'))
 TMP = tempfile.mkdtemp(prefix='dz3_')
@@ -843,8 +843,9 @@ for _f in (FONT_B, FONT_R):
 
 
 def heb(s):
-    """Hebrew in visual order (Blender lays text out left to right)"""
-    return s[::-1]
+    """Hebrew in visual order (Blender lays text out left to right); numbers stay as they read"""
+    import re
+    return re.sub(r'\d[\d/.,:%]*\d%?|\d%', lambda m: m.group(0)[::-1], s[::-1].translate(str.maketrans('()', ')('))) if s else s
 
 
 def quad(a, b, c, d, uvs=None):
@@ -2430,7 +2431,7 @@ def bake_lightmap(sb, path):
     me.uv_layers.active = me.uv_layers['UVMap']
     a = img_pixels(img).copy()
     rgb = a[..., :3]; cov = a[..., 3] > 0.5
-    rgb = denoise(rgb, cov)
+    dn = oidn(rgb, cov); rgb = dn if dn is not None else denoise(rgb, cov)
     v = np.clip(rgb / 2.0, 0, 1)
     v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)
     img_save(v, path, False, 90)          # (the values are already sRGB-encoded: save them as they are)
@@ -2438,6 +2439,35 @@ def bake_lightmap(sb, path):
         m.node_tree.nodes.remove(nd)
     log('lightmap', path, 'mean irradiance %.3f, >2: %.4f' % (float(rgb[cov].mean()), float((rgb[cov] > 2).mean())))
     sb.lm_img = (img, rgb)
+
+
+def oidn(rgb, cov):
+    """the lightmap cleaned by Open Image Denoise (Blender's own copy of the library, its HDR filter), the empty texels first filled from
+    their neighbours; None when that fails"""
+    try:
+        a = rgb.copy(); c = cov.copy()
+        for _ in range(10):                      # (spread each island a few texels, so its edge isn't mixed with black)
+            if c.all(): break
+            acc = np.zeros_like(a); w = np.zeros(c.shape, np.float32)
+            for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)):
+                k = np.roll(c, (dy, dx), (0, 1)); acc += np.roll(a, (dy, dx), (0, 1)) * k[..., None]; w += k
+            n = (~c) & (w > 0); a[n] = acc[n] / w[n][:, None]; c |= n
+        import ctypes as ct
+        H, W = c.shape; L = ct.CDLL(next(q for q in (os.path.join(d, 'bpy', 'lib', 'libOpenImageDenoise.so.2') for d in sys.path) if os.path.exists(q))); V = ct.c_void_p; Z = ct.c_size_t
+        for f, r, q in (('oidnNewDevice', V, [ct.c_int]), ('oidnCommitDevice', None, [V]), ('oidnNewBuffer', V, [V, Z]), ('oidnWriteBuffer', None, [V, Z, Z, V]), ('oidnReadBuffer', None, [V, Z, Z, V]),
+                        ('oidnNewFilter', V, [V, ct.c_char_p]), ('oidnSetFilterImage', None, [V, ct.c_char_p, V, ct.c_int, Z, Z, Z, Z, Z]), ('oidnSetFilterBool', None, [V, ct.c_char_p, ct.c_bool]), ('oidnCommitFilter', None, [V]), ('oidnExecuteFilter', None, [V]),
+                        ('oidnGetDeviceError', ct.c_int, [V, ct.POINTER(ct.c_char_p)])):
+            getattr(L, f).restype = r; getattr(L, f).argtypes = q
+        a = np.ascontiguousarray(a, np.float32); out = np.empty_like(a); dv = L.oidnNewDevice(1); L.oidnCommitDevice(dv); n = a.nbytes; bi, bo = L.oidnNewBuffer(dv, n), L.oidnNewBuffer(dv, n)
+        L.oidnWriteBuffer(bi, 0, n, a.ctypes.data); fl = L.oidnNewFilter(dv, b'RT'); L.oidnSetFilterBool(fl, b'hdr', True)
+        L.oidnSetFilterImage(fl, b'color', bi, 3, W, H, 0, 0, 0); L.oidnSetFilterImage(fl, b'output', bo, 3, W, H, 0, 0, 0); L.oidnCommitFilter(fl); L.oidnExecuteFilter(fl)
+        er = ct.c_char_p(); code = L.oidnGetDeviceError(dv, ct.byref(er))
+        if code: raise RuntimeError(er.value)
+        L.oidnReadBuffer(bo, 0, n, out.ctypes.data)
+        e = float(np.abs(out[cov] - rgb[cov]).mean() / max(1e-6, rgb[cov].mean())); log('oidn: mean change %.3f, mean %.3f -> %.3f' % (e, rgb[cov].mean(), out[cov].mean()))
+        return out if 1e-5 < e < 1.0 and abs(out[cov].mean() / rgb[cov].mean() - 1) < 0.1 else None
+    except Exception as ex:
+        log('oidn failed:', ex); return None
 
 
 def denoise(rgb, cov, it=2):

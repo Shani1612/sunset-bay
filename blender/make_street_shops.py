@@ -93,7 +93,7 @@ TEXSRC.update({
     'brick': ('ph', 'brick_wall_02', '1k', 2.0),
     'plywood': ('ph', 'plywood', '1k', 1.2),
     'woodt': ('ph', 'wood_table_worn', '1k', 1.5),
-    'concfl': ('ph', 'concrete_floor_painted', '1k', 2.0),
+    'concfl': ('ph', 'concrete_floor_worn_001', '1k', 2.0),
     'stonet': ('ph', 'stone_tiles_02', '1k', 2.0),
     'shutter': ('ph', 'painted_metal_shutter', '1k', 1.5),
     'facade': ('ph', 'concrete_tile_facade', '1k', 2.0),
@@ -128,6 +128,37 @@ def gen_pegboard():
     ps = [os.path.join(S.TMP, 'peg_%s.jpg' % m) for m in ('col', 'nor', 'arm')]
     img_save(col, ps[0], True); img_save(height_to_normal(-hole.astype(np.float32) * 2, 1.0), ps[1], False); img_save(arm, ps[2], False)
     GEN['pegboard'] = tuple(ps)
+
+
+def gen_cement(key, pal, kind=0, size=0.8, seed=1):
+    """painted cement tiles (20 cm), as in Tel Aviv's old flats and shops: a motif in four colours that joins across tiles,
+    worn and faded, chipped edges, thin dark joints. 4 x 4 tiles a texture (0.8 m)"""
+    if key in GEN:
+        return
+    from PIL import Image
+    N = 1024; T = N // 4; rg = np.random.default_rng(seed); y, x = np.mgrid[0:T, 0:T] / (T - 1) * 2 - 1; ax, ay = np.abs(x), np.abs(y); r = np.hypot(x, y); a = np.arctan2(y, x); q = np.hypot(1 - ax, 1 - ay)
+    C = [hexc(c) for c in pal]; t = np.zeros((T, T, 3), np.float32) + C[0]
+    def put(m, c): t[m] = C[c]
+    if kind == 0:        # an eight-petalled flower, quarter circles in the corners
+        put(q < 0.62, 1); put(q < 0.50, 0); put(q < 0.40, 2); put(q < 0.16, 3); put(r < 0.66 * (0.62 + 0.38 * np.abs(np.cos(4 * a))), 3); put(r < 0.56 * (0.58 + 0.42 * np.abs(np.cos(4 * a))), 1); put(r < 0.20, 2); put(r < 0.09, 0)
+    elif kind == 1:      # a star of lozenges and a band round the tile
+        put(np.maximum(ax, ay) > 0.84, 1); put(ax + ay < 0.80, 2); put(np.maximum(ax, ay) < 0.42, 1); put(ax + ay < 0.42, 3); put((ax + ay > 1.42) & (np.maximum(ax, ay) < 0.84), 3)
+    elif kind == 2:      # interlaced circles
+        put(np.abs(q - 1.0) < 0.10, 1); put(np.abs(r - 0.62) < 0.05, 2); put(q < 0.30, 3); put(r < 0.30, 2); put(r < 0.17 * (1 + 0.5 * np.cos(4 * a)), 0)
+    else:                # plain tiles in two colours, set as a chequerboard
+        pass
+    col = np.zeros((N, N, 3), np.float32); hgt = np.zeros((N, N), np.float32); ro = np.zeros((N, N), np.float32)
+    for i in range(4):
+        for j in range(4):
+            b = t if kind < 3 else np.zeros((T, T, 3), np.float32) + C[(i + j) % 2]
+            k = np.rot90(b, int(rg.integers(0, 4))) if kind < 3 else b
+            col[i * T:(i + 1) * T, j * T:(j + 1) * T] = k * (0.93 + 0.12 * rg.random()); ro[i * T:(i + 1) * T, j * T:(j + 1) * T] = 0.03 * rg.random()
+    Y, X = np.mgrid[0:N, 0:N]; e = np.minimum(np.minimum(X % T, T - 1 - X % T), np.minimum(Y % T, T - 1 - Y % T)); n1 = vnoise(N, N, 9, 9, seed); n2 = vnoise(N, N, 70, 70, seed + 1); n3 = vnoise(N, N, 260, 260, seed + 2)
+    wear = np.clip((n1 * 0.7 + n2 * 0.5 - 0.62) * 2.2, 0, 1)[..., None]; g = col.mean(-1, keepdims=True); col = col * (1 - 0.45 * wear) + (g * 0.5 + 0.38) * 0.45 * wear
+    col *= (0.92 + 0.10 * n3 + 0.05 * n2)[..., None]; j_ = np.clip((2.6 + 2.2 * (n2 > 0.72) - e) / 1.6, 0, 1)[..., None]; col = col * (1 - j_) + np.array([0.27, 0.25, 0.22]) * j_
+    arm = np.ones((N, N, 3), np.float32); arm[..., 1] = np.clip(0.40 + ro + 0.22 * n1 + 0.10 * n3 + 0.3 * j_[..., 0], 0, 1); arm[..., 2] = 0
+    ps = [os.path.join(S.TMP, key + '_%s.jpg' % m) for m in ('col', 'nor', 'arm')]; img_save(np.clip(col, 0, 1), ps[0], True, 88); img_save(height_to_normal(-j_[..., 0] * 1.5 + n3 * 0.15, 1.0), ps[1], False); img_save(arm, ps[2], False)
+    GEN[key] = tuple(ps); S.TEXSIZE[key] = size
 
 
 # ================================================================ the small-items atlas: 16 x 16 cells of 128 px
@@ -276,7 +307,7 @@ def st_shell(sb, floor, wall, ceil, skirting=None, wall_f=None, **kw):
 GT = 2.62          # (the glass's top, local z; the sign board above it on the street side)
 
 
-def st_front(sb, door_u, door_w, frame='black', open_span=None, ledge='marble', glass='front'):
+def st_front(sb, door_u, door_w, frame='frame', open_span=None, ledge='marble', glass='front'):
     """the glass front at v = V0 + 0.04: panes with mullions (at most 1.5 m apart), a doorway (door_u, door_w) with a
     transom, a steel threshold; open_span (u0, u1): a serving counter open to the sidewalk (a knee wall 1.0 high with a
     deep ledge, a rolled-up shutter's box over it) instead of glass. Collision: the panes and the knee wall"""
@@ -293,8 +324,9 @@ def st_front(sb, door_u, door_w, frame='black', open_span=None, ledge='marble', 
     for a, b in ((uL, d0), (d1, uR)):
         if b - a < 0.05:
             continue
-        if open_span and open_span[0] < b and open_span[1] > a:
-            o0, o1 = max(a, open_span[0]), min(b, open_span[1])
+        osp = next((q for q in (open_span if isinstance(open_span, list) else [open_span] if open_span else []) if q[0] < b and q[1] > a), None)
+        if osp:
+            o0, o1 = max(a, osp[0]), min(b, osp[1])
             if o0 - a > 0.05:
                 segs.append((a, o0, 'g'))
             segs.append((o0, o1, 'o'))
@@ -313,7 +345,6 @@ def st_front(sb, door_u, door_w, frame='black', open_span=None, ledge='marble', 
         else:            # (the open counter: a tiled knee wall, a stone ledge 0.45 deep standing out, the shutter box)
             sb.add('kneewall', p_box(b - a, 0.2, 0.98), M_at((a + b) / 2, gv - 0.02, FZ), grain=0)
             sb.add(ledge, p_box(b - a + 0.04, 0.5, 0.04), M_at((a + b) / 2, gv - 0.08, FZ + 0.98), grain=0)
-            sb.add('shutter', p_box(b - a, 0.28, 0.32), M_at((a + b) / 2, gv - 0.1, GT - 0.32), grain=0)
             wall(a, b, 1.05)
     for u in sorted(set([uL + 0.025, uR - 0.025] + [x for a, b, _ in segs for x in (a, b)])):
         post(u, FZ, GT)
@@ -329,7 +360,9 @@ def st_facade(sb, sign_bg, sign_fg, font=None, neon=None, awning=None, awn_proj=
     W = sb.P.W; P = sb.P
     for s_ in (-1, 1):
         sb.add('jamb_out', p_box(0.24, V0 + 0.18, CZ + 0.55), M_at(s_ * (W / 2 + 0.1), (V0 + 0.18) / 2 - 0.12, -0.15), grain=2)
-    sb.add('slab_out', p_box(W + 0.44, V0 + 1.1, 0.15 + FZ - 0.006), M_at(0, (V0 - 1.0) / 2 + 0.05, -0.15), grain=0)
+    # (the step up to the shop: cast concrete, a stone nosing along its edge)
+    sb.add('slab_out', p_box(W + 0.40, V0 + 1.06, 0.15 + FZ - 0.010), M_at(0, (V0 - 1.0) / 2 + 0.07, -0.15), grain=0)
+    sb.add('nose_out', S.p_rbox(W + 0.46, 0.27, 0.035, 0.012, 2), M_at(0, -0.90, FZ - 0.006 - 0.035), grain=0, bevel=False)
     z0, z1 = GT, CZ + 0.5
     sb.add('board_out', p_box(W + 0.44, 0.1, z1 - z0), M_at(0, -0.05, z0), grain=0)
     sb.add('board_trim_out', p_box(W + 0.5, 0.14, 0.05), M_at(0, -0.06, z1 - 0.01), grain=0)
@@ -366,6 +399,10 @@ def st_facade(sb, sign_bg, sign_fg, font=None, neon=None, awning=None, awn_proj=
             sb.add('items', p_box(max(xs) - min(xs) + 0.12, 0.01, size * 1.35), M_at(x + (max(xs) + min(xs)) / 2, V0 + 0.14, z - size * 0.18), cell='neon_back', bevel=False)
 
 
+# the shop fronts' frames: anodised aluminium, powder-coated colours, painted wood (the same in make_doors.py)
+FRAME = {101: '#b9bdc2', 102: '#3d6b52', 103: '#e4e0d6', 104: '#4a6b62', 105: '#4a4d52', 106: '#7f9aa8'}
+
+
 def common_mats(n, wall_tex='stucco', wall_col='#f3eee6', floor=('terrazzo', '#ffffff'), ceil_col='#f4f1ec', board='#1c1c1c',
                 letters='#ffffff', front_tint='#dbe7ea'):
     mdef(n, 'floor', floor[0], floor[1], 1.0)
@@ -373,6 +410,7 @@ def common_mats(n, wall_tex='stucco', wall_col='#f3eee6', floor=('terrazzo', '#f
     mdef(n, 'ceiling', 'plaster', ceil_col, 0.3)
     mdef(n, 'black', 'metal', '#2a2a2a', 0.4)
     mdef(n, 'steel', 'metal', '#c8c8c8', 0.4)
+    mdef(n, 'frame', 'metal', FRAME.get(n, '#2a2a2a'), 0.3)      # (the shop front's own frame; the door leaves match: make_doors.py)
     mdef(n, 'brass', 'metal', '#d4ad6e', 0.4)
     mdef(n, 'items', 'items', '#ffffff', 0.5)
     mdef(n, 'leaves', 'items', '#ffffff', 0.6, double=True)
@@ -385,7 +423,8 @@ def common_mats(n, wall_tex='stucco', wall_col='#f3eee6', floor=('terrazzo', '#f
     mdef(n, 'marble', 'marble', '#ffffff', 0.6)
     # (outside: lit by the game's sun and sky, not by the lightmap)
     mdef(n, 'jamb_out', 'facade', '#e9e2d4', 0.8, lm=False)
-    mdef(n, 'slab_out', 'pavers', '#d8d4cc', 0.8, lm=False)
+    mdef(n, 'slab_out', 'concfl', '#d9d5cc', 0.8, lm=False)
+    mdef(n, 'nose_out', 'terrazzo', '#cfc9bd', 0.6, lm=False)
     mdef(n, 'board_out', 'metal', board, 0.3, lm=False)
     mdef(n, 'board_trim_out', 'metal', '#d8d8d8', 0.3, lm=False)
     mdef(n, 'steel_out', 'metal', '#b8b8b8', 0.4, lm=False)
@@ -466,33 +505,77 @@ def price_tag(sb, M, x, y, z, cell='tagw', w=0.12, h=0.08, rz=0.0, key='items', 
     sb.add(key, p_cyl(0.002, 0.08, 4), M @ M_at(x, y + 0.002, z - 0.08), cell='plastic_black', bevel=False)
 
 
-def hand_sign(sb, M, x, y, z, w, h, lines, bg='#c8a46a', fg='#1a1a1a', key='signs', rz=0.0, tilt=0.0, font=None, name=None):
-    """a hand-lettered sign: card or chalkboard (lines: Hebrew text, drawn by Cycles into its own little texture)"""
-    nm = name or 'sign_%d_%d' % (sb.n, len(getattr(sb, 'signs', [])))
-    sb.signs = getattr(sb, 'signs', []) + [nm]
-    items = []; k = len(lines)
-    for i, ln_ in enumerate(lines):
-        txt, size = (ln_ if isinstance(ln_, tuple) else (ln_, 0.28))
-        items.append((heb(txt) if any('\u0590' <= ch <= '\u05ff' for ch in txt) else txt, 0.5, 1 - (i + 0.85) / (k + 0.15), size / k * 1.6, fg, 'CENTER'))
-    W_, H_ = 512, max(128, int(512 * h / w))
-    p = render_text_tex_f(items, W_, H_, bg, nm + '.jpg', font or F_HAND)
-    GEN[nm] = (p, os.path.join(S.CACHE, 'plaster_nor.jpg'), os.path.join(S.CACHE, 'plaster_arm.jpg'))
-    mdef(sb.n, nm, nm, '#ffffff', 0.15, lm=not key.endswith('_out'))
-    q = quad((-w / 2, -0.004, 0), (w / 2, -0.004, 0), (w / 2, -0.004, h), (-w / 2, -0.004, h), [(0, 0), (1, 0), (1, 1), (0, 1)])
-    sb.add(nm, q, M @ M_at(x, y, z, rz=rz, rx=tilt), bevel=False)
-    sb.add('items' if not key.endswith('_out') else 'items_out', p_box(w + 0.02, 0.008, h + 0.02), M @ M_at(x, y + 0.001, z - 0.01, rz=rz, rx=tilt),
-           cell='cardboard' if bg != '#1e2a22' else 'wood_dark', bevel=False)
+class SignAtlas:
+    """a shop's hand-written signs in one texture (one draw call for all of them); its picture written by save()"""
+    SIZE = 2048
+
+    def __init__(self, n):
+        from PIL import Image
+        self.n = n; self.im = Image.new('RGB', (self.SIZE, self.SIZE), (230, 224, 208)); self.x = self.y = self.h = 0; self.used = 0
+
+    def cell(self, w, h):
+        """a place of w x h metres: 1000 px a metre for the small cards, fewer for the big boards"""
+        k = min(720.0, 600.0 / max(w, h)); W, H = max(48, int(w * k)), max(32, int(h * k))
+        if self.x + W + 4 > self.SIZE:
+            self.x = 0; self.y += self.h + 4; self.h = 0
+        if self.y + H > self.SIZE:
+            raise RuntimeError('sign atlas full')
+        r = (self.x, self.y, W, H); self.x += W + 4; self.h = max(self.h, H); self.used = max(self.used, self.y + H); return r
+
+    def uv(self, r):
+        x, y, w, h = r; N = self.SIZE; e = 0.5
+        return [((x + e) / N, 1 - (y + h - e) / N), ((x + w - e) / N, 1 - (y + h - e) / N), ((x + w - e) / N, 1 - (y + e) / N), ((x + e) / N, 1 - (y + e) / N)]
+
+    def save(self, path):
+        self.im.save(path, quality=88)
 
 
-def render_text_tex_f(items, W, H, bg, name, font):
-    """render_text_tex with a chosen font (Amatic SC for hand lettering)"""
-    old_b, old_r = S.FONT_B, S.FONT_R
-    S.FONT_B = S.FONT_R = font
-    try:
-        p = render_text_tex(items, W, H, bg, os.path.join(S.TMP, name))
-    finally:
-        S.FONT_B, S.FONT_R = old_b, old_r
-    return p
+def draw_sign(im, r, lines, bg, fg, font, seed=0):
+    """hand lettering: chalk on a dark board (smudges, a grain) or a marker on card (a little crooked)"""
+    from PIL import Image, ImageDraw, ImageFont, ImageFilter
+    x0, y0, W, H = r; rg = np.random.default_rng(seed + W * 7 + H); b = S.hexc(bg); dark = sum(b) < 1.1
+    ss = 2; a = np.zeros((H, W, 3), np.float32) + np.array(b)
+    nz = lambda c, k: np.asarray(Image.fromarray((rg.random((max(2, H // c), max(2, W // c))) * 255).astype(np.uint8)).resize((W, H), Image.BICUBIC), np.float32)[..., None] / 255 * k
+    a = a + nz(40, 0.10) + nz(3, 0.05) - 0.06 if dark else a * (0.90 + nz(30, 0.12) + nz(2, 0.05))
+    L = Image.new('L', (W * ss, H * ss), 0); d = ImageDraw.Draw(L); k = len(lines); tot = sum((l[1] if isinstance(l, tuple) else 0.28) for l in lines)
+    y = 0.05
+    for i, l in enumerate(lines):
+        t, z = l if isinstance(l, tuple) else (l, 0.28)
+        hh = 0.9 * z / tot; px = int(hh * H * ss * (1.18 if font == F_HAND else 0.86))
+        for _ in range(12):
+            f = ImageFont.truetype(font, max(8, px)); bb = d.textbbox((0, 0), t, font=f, anchor='lt'); w_ = bb[2] - bb[0]
+            if w_ <= W * ss * 0.9: break
+            px = int(px * 0.92)
+        T = Image.new('L', L.size, 0); td = ImageDraw.Draw(T)
+        td.text((W * ss / 2 + rg.normal() * W * 0.012 * ss, (y + hh / 2) * H * ss), t, font=f, fill=255, anchor='mm', stroke_width=int(px / 34) if font == F_HAND else 0)
+        T = T.rotate(rg.normal() * 1.1, center=(W * ss / 2, (y + hh / 2) * H * ss), resample=Image.BICUBIC); L = Image.fromarray(np.maximum(np.asarray(L), np.asarray(T))); d = ImageDraw.Draw(L); y += hh
+    m = np.asarray(L.resize((W, H), Image.LANCZOS), np.float32)[..., None] / 255
+    if dark:
+        m = m * np.clip(0.62 + nz(2, 0.6), 0, 1); sm = np.asarray(L.resize((W, H)).filter(ImageFilter.GaussianBlur(max(2, H / 40))), np.float32)[..., None] / 255; a = a + sm * 0.05
+    a = a * (1 - m) + np.array(S.hexc(fg)) * m
+    im.paste(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.uint8)), (x0, y0))
+
+
+def hand_sign(sb, M, x, y, z, w, h, lines, bg='#c8a46a', fg='#1a1a1a', key='signs', rz=0.0, tilt=0.0, font=None, name=None, back=True):
+    """a hand-lettered sign: card or chalkboard, w x h m, in the shop's own atlas (material 'signs' or 'signs_out')"""
+    if not hasattr(sb, 'sig'):
+        sb.sig = SignAtlas(sb.n); sb.nsig = 0
+    sb.nsig += 1; r = sb.sig.cell(w, h); draw_sign(sb.sig.im, r, lines, bg, fg, font or F_HAND, sb.nsig)
+    q = quad((-w / 2, -0.004, 0), (w / 2, -0.004, 0), (w / 2, -0.004, h), (-w / 2, -0.004, h), sb.sig.uv(r))
+    out = key.endswith('_out')
+    sb.add('signs_out' if out else 'signs', q, M @ M_at(x, y, z, rz=rz, rx=tilt), bevel=False)
+    if back:
+        sb.add('items_out' if out else 'items', p_box(w + 0.02, 0.008, h + 0.02), M @ M_at(x, y, z, rz=rz, rx=tilt) @ M_at(0, 0.007, -0.01),
+               cell='cardboard' if bg != '#1e2a22' else 'wood_dark', bevel=False)
+
+
+def sign_finish(sb):
+    if not hasattr(sb, 'sig'):
+        return
+    p = os.path.join(S.TMP, 'signs_%d.jpg' % sb.n); sb.sig.save(p)
+    log('  signs', sb.nsig, 'atlas rows used', sb.sig.used)
+    GEN['signs_%d' % sb.n] = (p, os.path.join(S.CACHE, 'plaster_nor.jpg'), os.path.join(S.CACHE, 'plaster_arm.jpg'))
+    mdef(sb.n, 'signs', 'signs_%d' % sb.n, '#ffffff', 0.12); mdef(sb.n, 'signs_out', 'signs_%d' % sb.n, '#ffffff', 0.12, lm=False)
 
 
 def plastic_chair(sb, u, v, face, cell='chair_white', key='items_out', spot=True):
@@ -602,10 +685,55 @@ def till(sb, u, v, yaw):
 TEMP_COL = {2700: (1.0, 0.68, 0.40), 3000: S.WARM, 4000: (1.0, 0.86, 0.72), 5000: (0.92, 0.95, 1.0)}
 
 
+def fruit_lm_uvs(ob):
+    """lightmap places for a room with hundreds of fruit: each fruit is one little round patch (its surface unrolled about
+    straight up), all of them in a band along the map's bottom; the rest of the room is unwrapped as usual above it"""
+    me = ob.data; n = len(me.polygons); mi = np.empty(n, np.int32); me.polygons.foreach_get('material_index', mi)
+    isf = np.isin(mi, [i for i, m in enumerate(me.materials) if m and m.name.endswith('_fruit')])
+    ls = np.empty(n, np.int32); lt = np.empty(n, np.int32); me.polygons.foreach_get('loop_start', ls); me.polygons.foreach_get('loop_total', lt)
+    lv = np.empty(len(me.loops), np.int32); me.loops.foreach_get('vertex_index', lv); co = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get('co', co); co = co.reshape(-1, 3)
+    par = np.arange(len(co))
+    def find(a):
+        while par[a] != a:
+            par[a] = par[par[a]]; a = par[a]
+        return a
+    F = np.nonzero(isf)[0]
+    for f in F:                                                  # (each connected piece is one fruit)
+        a = find(lv[ls[f]])
+        for q in range(1, lt[f]):
+            par[find(lv[ls[f] + q])] = a
+    root = {}; lab = {}
+    for f in F:
+        r_ = find(lv[ls[f]]); lab[f] = root.setdefault(r_, len(root))
+    N = len(root); cols = 72; rows = -(-N // cols); cell = 1.0 / cols; band = rows * cell
+    vs = [set() for _ in range(N)]
+    for f, k in lab.items():
+        vs[k].update(int(x) for x in lv[ls[f]:ls[f] + lt[f]])
+    c = np.array([(co[list(q)].max(0) + co[list(q)].min(0)) / 2 for q in vs]); e = np.array([np.maximum((co[list(q)].max(0) - co[list(q)].min(0)) / 2, 1e-4) for q in vs])
+    for i, p in enumerate(me.polygons):
+        p.hide = bool(isf[i])
+    lm_uvs(ob, S.LM_SIZE)                                        # (hidden faces are left out of the unwrap)
+    uv = me.uv_layers['UVMap_LM']; a = np.empty(len(me.loops) * 2, np.float32); uv.uv.foreach_get('vector', a); a = a.reshape(-1, 2); a[:, 1] = band + a[:, 1] * (1 - band)
+    for f, k in lab.items():
+        L = slice(ls[f], ls[f] + lt[f]); d = (co[lv[L]] - c[k]) / e[k]; d /= np.maximum(1e-6, np.linalg.norm(d, axis=1, keepdims=True))
+        th = np.arccos(np.clip(d[:, 2], -1, 1)) / math.pi; h = np.maximum(1e-6, np.hypot(d[:, 0], d[:, 1])); r_ = 0.46 * np.power(th, 0.85)
+        a[L, 0] = (k % cols + 0.5 + r_ * d[:, 0] / h) * cell; a[L, 1] = (k // cols + 0.5 + r_ * d[:, 1] / h) * cell
+        t_ = float(th.mean()); m = d.mean(0); az = np.arctan2(d[:, 1], d[:, 0]); az = np.abs((az - math.atan2(m[1], m[0]) + math.pi) % (2 * math.pi) - math.pi)
+        if th.max() > 0.62 and (t_ > 0.8 or az.max() > 0.9):      # (a face round the underside: its patch would lie across the whole place, so it takes one spot of the rim)
+            q = 0.46 * min(0.93, t_) ** 0.85; hm = max(1e-6, math.hypot(m[0], m[1])); a[L, 0] = (k % cols + 0.5 + q * m[0] / hm) * cell; a[L, 1] = (k // cols + 0.5 + q * m[1] / hm) * cell
+    uv.uv.foreach_set('vector', a.ravel())
+    for p in me.polygons:
+        p.hide = False
+    log('  fruit in the lightmap:', N, 'band %.3f' % band)
+
+
+GAIN = {102: 2.8, 104: 1.8, 106: 2.2}      # (these two came out dim: more light from their own lamps)
+
+
 def st_lights(sb):
     M = sb.P.M; R3 = M.to_3x3(); out = []
     for L in sb.lights:
-        ld = bpy.data.lights.new('L', L['kind']); ld.energy = L['power']
+        ld = bpy.data.lights.new('L', L['kind']); ld.energy = L['power'] * GAIN.get(sb.n, 1.0)
         ld.color = TEMP_COL[min(TEMP_COL, key=lambda t: abs(t - L['temp']))]
         if L['kind'] in ('POINT', 'SPOT'):
             ld.shadow_soft_size = L['size']
@@ -677,7 +805,7 @@ def views(sb):
 def build_objects(sb, root):
     """the accumulators -> objects: ST_<n>_room (lightmapped), _glass, _lit, _out (lit by the game), _spin (the
     shawarma's spit, its origin on its axis); world coordinates"""
-    n = sb.n; M = sb.P.M
+    n = sb.n; M = sb.P.M; sign_finish(sb)
     mats = {k: S.build_material(n, k) for k in {k for k, b in sb.acc}}
     sb.mats = mats
     groups = {'room': [], 'glass': [], 'lit': [], 'out': [], 'spin': []}
@@ -699,7 +827,7 @@ def build_objects(sb, root):
         p = M @ Vector(sb.spin_axis); ob = out['spin']
         ob.data.transform(Matrix.Translation(-p)); ob.location = p
     if 'room' in out:
-        lm_uvs(out['room'], S.LM_SIZE)
+        fruit_lm_uvs(out['room']) if any(m and m.name.endswith('_fruit') for m in out['room'].data.materials) else lm_uvs(out['room'], S.LM_SIZE)
     for g in ('glass', 'lit', 'out', 'spin'):
         if g in out:
             out[g].data.uv_layers.new(name='UVMap_LM'); out[g].data.uv_layers['UVMap'].active_render = True
@@ -742,6 +870,8 @@ FITOUT = {}
 from street_shops_fit import register          # (the fit-outs live in their own file: blender/street_shops_fit.py)
 import street_shops_r2
 register(sys.modules[__name__])
+import share_tex, street_juice
+street_juice.register(sys.modules[__name__])      # (the juice stall: blender/street_juice.py)
 street_shops_r2.register(sys.modules[__name__])   # (round 2: blender/street_shops_r2.py)
 
 
@@ -774,7 +904,7 @@ def main():
         if '--noexport' not in ARGS:
             for o in sb.lightobs:
                 bpy.data.objects.remove(o)
-            export(root, os.path.join(OUT, 'st_%d.glb' % n))
+            export(root, os.path.join(OUT, 'st_%d.glb' % n)); share_tex.share(os.path.join(OUT, 'st_%d.glb' % n))
         old[n] = shop_record(sb)
         log('  tris', {g: tris(o) for g, o in sb.objs.items()}, 'total', sum(tris(o) for o in sb.objs.values()))
     rec = dict(note='Six street shops on Dizengoff Street (blender/make_street_shops.py). Each in the ground floor of its '
