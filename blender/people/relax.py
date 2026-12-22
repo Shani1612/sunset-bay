@@ -16,6 +16,11 @@ def relaxed(J,ix,extra=0):
                     b=lambda u:math.degrees(math.atan2(u[2],u[1]));have=b(v)-b(p) if i>1 else 0
                     have=max(-15,min(35,have))
                 O[n]=qm(Q(n),ax((1,0,0),w[i-1]+extra-have))
+        # the fingers side by side, not spread
+        u=lambda v:[x/math.sqrt(sum(y*y for y in v)) for x in v];dt=lambda a,b:sum(x*y for x,y in zip(a,b));A_=u([y-x for x,y in zip(T('index01_'+g),T('pinky01_'+g))]);md=u(rot(O['middle01_'+g],T('middle02_'+g)))
+        for f,k in(('index',.75),('ring',.75),('pinky',.7)):
+            n=f+'01_'+g;d=u(rot(O[n],T(f+'02_'+g)));t=(dt(d,A_)-dt(md,A_))*k;e=u([x-t*y for x,y in zip(d,A_)]);c=[d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]]
+            if sum(x*x for x in c)>1e-8:O[n]=qm(ax(u(c),math.degrees(math.acos(max(-1,min(1,dt(d,e)))))),O[n])
         # the thumb: from standing off the palm to lying along the hand
         d=rot(Q('thumb01_'+g),T('thumb02_'+g));e=rot(Q('index01_'+g),T('index02_'+g));u=lambda v:[x/math.sqrt(sum(y*y for y in v)) for x in v];d,e=u(d),u(e)
         c=[d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]];an=math.degrees(math.acos(max(-1,min(1,sum(x*y for x,y in zip(d,e))))));O['thumb01_'+g]=qm(ax(u(c),max(0,an-THUMB)),O['thumb01_'+g])
