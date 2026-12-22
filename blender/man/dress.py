@@ -20,11 +20,11 @@ def prep(n):
         for _ in range(4):nb|=(A@nb.astype(float))>0
         nb&=~on
         for _ in range(12):x[nb]=(x*.4+(A@x)*.6)[nb]
-    k=5 if n=='shirt' else 4
+    k=3 if n=='shirt' else 3
     if n=='shirt':       # (the sleeves' small crumples eased more than the body's folds)
         q=st(np.abs(v0[:,0]),.20,.27)
     else:q=np.zeros(N)
-    for i in range(k+10):
+    for i in range(k+7):
         a=(.5 if i<k else .5*q)*np.ones(N);d=(A@v-v);d[on]=0;v+=d*np.asarray(a)[:,None];d=(A@v-v);d[on]=0;v-=d*(np.asarray(a)*(.92 if i<k else .55))[:,None]
     S=np.load(W+'/skin.npz');w=np.zeros((len(S['v']),len(NM)));np.put_along_axis(w,S['i'].astype(int),S['w'],1);ar=[i for i,k_ in enumerate(NM) if any(t in k_ for t in('hand','thumb','index','middle','ring','pinky'))];ok=w[:,ar].sum(1)<.01;ok&=S['v'][:,1]<1.66
     if n=='jeans':ok&=np.abs(S['v'][:,0])<.32;ok&=~((S['v'][:,1]<.12)&(S['v'][:,2]>.09))

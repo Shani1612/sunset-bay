@@ -55,24 +55,42 @@ def weights(v,f):
     w[(s>=1)&c]=0;w[(s>=1)&c,hd]=1;i=np.argsort(-w,1)[:,:4];k=np.take_along_axis(w,i,1);k/=k.sum(1,keepdims=True);return i,k
 def uvs(v,f,nf):
     """the face laid out flat as one piece (the biggest); the rest in pieces by direction"""
-    o=new('u',v,f);m=o.data;m.uv_layers.new(name='UVMap');c=v[f].mean(1);hd=(np.abs(c[:,0])>.40)&(c[:,1]>1.0)&(c[:,1]<1.3);print('hands',hd.sum());vis=(c[:,1]>1.50)|(np.abs(c[:,0])>.30)&(c[:,1]>.95);ax=np.abs(c[:,0]);hand=(ax>.50)&(c[:,1]<1.22)&(c[:,1]>.95)
+    o=new('u',v,f);m=o.data;m.uv_layers.new(name='UVMap');c=v[f].mean(1);hd=(np.abs(c[:,0])>.40)&(c[:,1]>1.0)&(c[:,1]<1.3);print('hands',hd.sum());from dress import keep;vis=keep(dict(v=v,f=f));ax=np.abs(c[:,0]);hand=(ax>.50)&(c[:,1]<1.22)&(c[:,1]>.95)
     bpy.ops.object.select_all(action='DESELECT');o.select_set(True);bpy.context.view_layer.objects.active=o
     def sel(q):m.polygons.foreach_set('select',q);m.update()
     isf=np.zeros(len(f),bool);isf[:nf]=1;import bmesh
-    parts=[(isf,'f'),(~isf&(c[:,1]>1.585),'n'),(~isf&(c[:,1]<=1.585)&vis,'a'),(~isf&(c[:,1]<=1.585)&~vis,'b')];bpy.context.scene.tool_settings.use_uv_select_sync=False
+    parts=[(isf,'f'),(~isf&(c[:,1]>1.585)&vis,'n'),(~isf&(c[:,1]<=1.585)&vis,'a'),(~isf&~vis,'b')];bpy.context.scene.tool_settings.use_uv_select_sync=False
     for q,k in parts:
         bpy.ops.object.mode_set(mode='OBJECT');m.vertices.foreach_set('select',np.zeros(len(m.vertices),bool));m.edges.foreach_set('select',np.zeros(len(m.edges),bool));sel(q);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_mode(type='FACE')
-        if k=='f':bpy.ops.uv.unwrap(method='ANGLE_BASED',margin=.0)
+        if k=='a':
+            # (each arm in two halves, the back and the palm's side, cut where they meet; no slivers)
+            bpy.ops.object.mode_set(mode='OBJECT');nn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-12;lab=np.zeros(len(f),int)
+            for s,sg in(('_L',1),('_R',-1)):
+                w=J('hand'+s);k1,k2=J('index01'+s),J('pinky01'+s);o_=unit(np.cross(k1-w,k2-w));o_*=-np.sign(o_@(J('middle03'+s)-J('middle01'+s)));m_=np.sign(c[:,0])==sg;lab[m_]=(nn[m_]@o_>0)
+            m.calc_loop_triangles();E={}
+            for i,t in enumerate(f):
+                for a_ in range(3):E.setdefault(tuple(sorted((int(t[a_]),int(t[(a_+1)%3])))),[]).append(i)
+            pr=np.array([x for x in E.values() if len(x)==2])
+            for _ in range(14):
+                sm=lab*1.0;ct=np.ones(len(f));np.add.at(sm,pr[:,0],lab[pr[:,1]]);np.add.at(ct,pr[:,0],1);np.add.at(sm,pr[:,1],lab[pr[:,0]]);np.add.at(ct,pr[:,1],1);r_=sm/ct;lab=np.where(np.abs(r_-.5)<.01,lab,r_>.5).astype(int)
+            for e in m.edges:
+                t=E[tuple(sorted(e.key))];e.use_seam=bool(len(t)==2 and lab[t[0]]!=lab[t[1]])
+            bpy.ops.object.mode_set(mode='EDIT');bpy.ops.uv.unwrap(method='ANGLE_BASED',margin=.0)
+        elif k=='f':bpy.ops.uv.unwrap(method='ANGLE_BASED',margin=.0)
         else:bpy.ops.uv.smart_project(angle_limit=np.radians(72 if k!='a' else 80),island_margin=.0,area_weight=.6)
     bpy.ops.object.mode_set(mode='OBJECT');u=np.empty(len(m.loops)*2);m.uv_layers[0].data.foreach_get('uv',u);u=u.reshape(-1,3,2)
     # one density for each part (px of a 2048 texture a millimetre), then packed
-    den=[2.9,1.45,1.35,.18];P=v[f]
+    den=[3.0,1.7,1.8,.01];P=v[f]
     for (q,k),d in zip(parts,den):
         a3=np.linalg.norm(np.cross(P[q][:,1]-P[q][:,0],P[q][:,2]-P[q][:,0]),axis=1).sum()/2;e=u[q];a2=np.abs(c2(e)).sum()/2;s=d*1000/2048*np.sqrt(a3/a2);u[q]=u[q]*s
         if k=='n':          # (the scalp under the hair needs less)
             pass
-    m.uv_layers[0].data.foreach_set('uv',u.ravel());bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.pack_islands(rotate=True,scale=True,margin=.0022,shape_method='CONCAVE');bpy.ops.object.mode_set(mode='OBJECT')
-    m.uv_layers[0].data.foreach_get('uv',(z:=np.empty(len(m.loops)*2)));u=z.reshape(-1,3,2);q=isf;a3=np.linalg.norm(np.cross(P[q][:,1]-P[q][:,0],P[q][:,2]-P[q][:,0]),axis=1).sum()/2;e=u[q];a2=np.abs(c2(e)).sum()/2;print('face texels a mm at 2048:',round(2048*np.sqrt(a2/a3)/1000,2),'used',round(np.abs(c2(u)).sum()/2,2));return u
+    m.uv_layers[0].data.foreach_set('uv',u.ravel());
+    # (only what is seen is laid out; the rest has no place in the picture)
+    out=~isf&~vis;bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='DESELECT');bpy.ops.object.mode_set(mode='OBJECT');sel(~out);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.uv.select_all(action='SELECT');bpy.ops.uv.pack_islands(rotate=True,scale=True,margin=.0022,shape_method='CONCAVE');bpy.ops.object.mode_set(mode='OBJECT')
+    m.uv_layers[0].data.foreach_get('uv',(z:=np.empty(len(m.loops)*2)));u=z.reshape(-1,3,2);u[out]=-1;q=isf;a3=np.linalg.norm(np.cross(P[q][:,1]-P[q][:,0],P[q][:,2]-P[q][:,0]),axis=1).sum()/2;e=u[q];a2=np.abs(c2(e)).sum()/2;print('face texels a mm at 2048:',round(2048*np.sqrt(a2/a3)/1000,2),'used',round(np.abs(c2(u)).sum()/2,2));return u
 if __name__=='__main__':
-    t=time.time();bpy.ops.wm.read_factory_settings(use_empty=True);K,face=heavy() if "-l" not in sys.argv else light();print('heavy',round(time.time()-t,1));v,f=low(K,face,24000);i,w=weights(v,f);print('weights',round(time.time()-t,1));u=uvs(v,f,len(face[1]))
+    t=time.time();bpy.ops.wm.read_factory_settings(use_empty=True)
+    if '-u' in sys.argv:Z=dict(np.load(W+'/skin.npz'));Z['uv']=uvs(Z['v'],Z['f'],int(Z['nface']));np.savez(W+'/skin.npz',**Z);sys.exit()       # (only the uvs again)
+    K,face=heavy() if "-l" not in sys.argv else light();print('heavy',round(time.time()-t,1));v,f=low(K,face,24000);i,w=weights(v,f);print('weights',round(time.time()-t,1));u=uvs(v,f,len(face[1]))
     sh=face[2];np.savez(W+'/skin.npz',v=v,f=f,uv=u,i=i,w=w,nface=len(face[1]),nfv=len(face[0]),names=np.array(body.NAMES),**{'S_'+k:x for k,x in sh.items()});print(round(time.time()-t,1),'s')

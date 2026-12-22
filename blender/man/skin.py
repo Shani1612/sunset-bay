@@ -31,22 +31,31 @@ def lips(p,poly):
     ins=mp.Path(poly).contains_points(q);L=np.r_[poly,poly[:1]];d=np.full(len(q),9.);near=(np.abs(q[:,0])<3.6)&(q[:,1]<-2)&(q[:,1]>-6.6)
     for a,b in zip(L[:-1],L[1:]):e=b-a;t=np.clip((q[near]-a)@e/max(e@e,1e-9),0,1);d[near]=np.minimum(d[near],np.linalg.norm(q[near]-a-t[:,None]*e,axis=1))
     return (np.where(ins,d,-d)*1.).reshape(p.shape[:-1])
+def _run(R):return _go(R)
 def bake(Z,S):
     """each texel's place, the clay's normal there and how hollow it is"""
     import bpy;from mathutils.bvhtree import BVHTree as B;v,f,uv=Z['v'],Z['f'],Z['uv'];n=F.normals(v,f);P,ix=raster(uv,f,np.c_[v,n],S);H=np.load(W+'/high.npz');T={}
     for k in 'hab':
         vv,ff=H[k+'v'],H[k+'f'];nn=F.normals(vv,ff)
         T[k]=(B.FromPolygons(vv.tolist(),ff.tolist()),vv,ff,nn)
-    m=ix>=0;p=P[m][:,:3];nl=P[m][:,3:];nl/=np.linalg.norm(nl,axis=1,keepdims=True);out=nl.copy();pos=p.copy();ax=np.abs(p[:,0]);hd=(p[:,1]>1.61)&(ax<.112);ha=(ax>.385)&(p[:,1]>1.01)&(p[:,1]<1.34)
+    m=ix>=0;from dress import keep;far_=~keep(Z)[ix[m]];p=P[m][:,:3];nl=P[m][:,3:];nl/=np.linalg.norm(nl,axis=1,keepdims=True);out=nl.copy();pos=p.copy();ax=np.abs(p[:,0]);hd=(p[:,1]>1.61)&(ax<.112);ha=(ax>.385)&(p[:,1]>1.01)&(p[:,1]<1.34)
     for k,q in (('h',hd),('a',ha),('b',~hd&~ha)):
-        t,vv,ff,nn=T[k];I=np.nonzero(q)[0];s=np.where(p[I,0]<0,-1,1) if k=='a' else np.ones(len(I));r=p[I]*np.c_[s,np.ones(len(I)),np.ones(len(I))];h=nl[I]*np.c_[s,np.ones(len(I)),np.ones(len(I))]
-        for i,(a,b) in enumerate(zip(r.tolist(),h.tolist())):
+        t,vv,ff,nn=T[k];I=np.nonzero(q&~far_)[0];s=np.where(p[I,0]<0,-1,1) if k=='a' else np.ones(len(I));r=p[I]*np.c_[s,np.ones(len(I)),np.ones(len(I))];h=nl[I]*np.c_[s,np.ones(len(I)),np.ones(len(I))]
+        def go(R):
+          O=[]
+          for i in R:
+            a,b=r[i].tolist(),h[i].tolist()
             c,_,j,d=t.ray_cast([a[0]+b[0]*.006,a[1]+b[1]*.006,a[2]+b[2]*.006],[-b[0],-b[1],-b[2]],.014)
             if j is None:c,_,j,d=t.find_nearest(a)
             x=ff[j];A,B_,C=vv[x[0]],vv[x[1]],vv[x[2]];e0,e1,e2=B_-A,C-A,np.array(c)-A;d00,d01,d11,d20,d21=e0@e0,e0@e1,e1@e1,e2@e0,e2@e1;D=d00*d11-d01*d01
             if abs(D)<1e-22:continue
             u=(d11*d20-d01*d21)/D;w=(d00*d21-d01*d20)/D;N=nn[x[0]]*(1-u-w)+nn[x[1]]*u+nn[x[2]]*w;N=N/np.linalg.norm(N)
-            if N@np.array(b)>.05:out[I[i]]=N*[s[i],1,1];pos[I[i]]=np.array(c)*[s[i],1,1]
+            if N@np.array(b)>.05:O.append((i,*(N*[s[i],1,1]),*(np.array(c)*[s[i],1,1])))
+          return np.array(O)
+        import multiprocessing as mp;global _go;_go=go
+        with mp.get_context('fork').Pool(4) as Q:
+            for O in Q.map(_run,np.array_split(np.arange(len(I)),16)):
+                if len(O):j=I[O[:,0].astype(int)];out[j]=O[:,1:4];pos[j]=O[:,4:]
     np.savez(W+'/bake.npz',m=m,ix=ix,p=pos.astype(np.float32),n=out.astype(np.float32),nl=nl.astype(np.float32));return
 def up(a,S):return cv2.resize(a,(S,S),interpolation=cv2.INTER_LINEAR)
 def strokes(im,Z,pts,tri,bar,dr,ln,al,S,col=1.,th=1):
@@ -97,7 +106,7 @@ def paint(S=2048):
         E=F.EYE*[s,1,1];d=np.linalg.norm(p-E,axis=2);k=(sst(-d,-(F.ER+.15),-(F.ER+.08))*(d<2)*(z>2)*head);c=c*(1-k[...,None]*.75)+np.array([.70,.42,.37])*k[...,None]*.75
         ring=vf[F.EL_ if s>0 else F.ER_];o=np.r_[8:16,0:1] if 0 else None;up_=ring[[8]+list(range(9,16))+[0]];dd=cKDTree(np.concatenate([np.linspace(a,b,24) for a,b in zip(up_[:-1],up_[1:])])).query(np.where((head&(z>1.5))[...,None],p,99).reshape(-1,3))[0].reshape(S,S);c*=1-(g(dd,.085)*.55)[...,None]
     # the lips: their colour fades out over their edge; upright lines
-    ln=noise(np.stack([p[...,0]*1.,y*.18,z*.2],-1),.13,51)*.6+noise(np.stack([p[...,0],y*.25,z*.2],-1),.055,52)*.4;up_l=sst(y,-4.4,-4.1);lc=np.array([.660,.375,.345])*(1-.10*up_l[...,None])*(1+.085*ln[...,None]+.05*b2[...,None]);inn=sst(lp,.35,.9)*.12;c=c*(1-lip[...,None]*.82)+lc*(1-inn[...,None])*lip[...,None]*.82
+    ln=noise(np.stack([p[...,0]*1.,y*.18,z*.2],-1),.13,51)*.6+noise(np.stack([p[...,0],y*.25,z*.2],-1),.055,52)*.4;up_l=sst(y,-4.4,-4.1);lc=np.array([.665,.425,.375])*(1-.10*up_l[...,None])*(1+.085*ln[...,None]+.05*b2[...,None]);inn=sst(lp,.35,.9)*.12;c=c*(1-lip[...,None]*.72)+lc*(1-inn[...,None])*lip[...,None]*.72
     inside=head&(z<4.55)&(x<2.4)&(np.abs(y+4.27)<1.5)&(z>.5)&(N[...,2]<.35)&(lp>-.1);c=np.where(inside[...,None],np.array([.42,.17,.16]),c)
     # hollows: nostrils, the ear's bowl, folds (what light doesn't reach)
     nst=(np.hypot((x-.80)/.44,(y+1.62)/.36)<1)&(z>4.6)&(z<6.4)&(N[...,1]<.2);nst=cv2.GaussianBlur((nst&head).astype(np.float32),(0,0),3.2);c*=1-.62*nst[...,None]*[.9,1,1]
@@ -112,6 +121,11 @@ def paint(S=2048):
         x_,y_=np.abs(q[:,0]),q[:,1];yc=np.interp(x_,[1.35,2.2,3.2,4.2,5.05],[4.33,4.62,4.86,4.80,4.32]);w=np.interp(x_,[1.2,1.7,2.6,3.6,4.6,5.1],[.22,.40,.40,.33,.20,.06]);return g((y_-yc)/w,1.)*sst(x_,1.15,1.6)*(1-sst(x_,4.8,5.2))*(q[:,2]>.5)
     k,b,q=sample(Z,brow,3600);n=len(k);xx=np.clip((np.abs(q[:,0])-1.2)/3.8,0,1);dr=np.c_[np.sign(q[:,0])*(.25+1.1*xx),1.0-1.55*xx,np.zeros(n)]+rng.normal(0,.13,(n,3));strokes(H,Z,q,k,b,dr*F.FS,rng.uniform(.35,.65,n)*(1-.25*xx),rng.uniform(.22,.55,n),S)
     c=c*(1-H[...,None]*.80)+np.array([.10,.072,.058])*H[...,None]*.80
+    # the forearms' hairs, lying outward and down
+    el,wr=J['lowerarm_L'],J['hand_L'];ax_=unit(wr-el)
+    def arm(q):
+        w=F.world(q);w=w*np.c_[np.sign(w[:,0]),np.ones(len(w)),np.ones(len(w))];t=((w-el)@ax_)/np.linalg.norm(wr-el);return sst(t,-.12,.25)*(1-sst(t,1.0,1.12))*(w[:,0]>.3)*(.35+.65*sst(noise(q.astype(np.float32),2.2,81),-.4,.5))
+    H[:]=0;k,b,q=sample(Z,arm,5200);n=len(k);dr=ax_*np.c_[np.sign(q[:,0]),np.ones(n),np.ones(n)]+np.array([0,-.35,.0])+rng.normal(0,.30,(n,3));strokes(H,Z,q,k,b,dr*F.FS,rng.uniform(.5,1.1,n),rng.uniform(.10,.34,n),S);c=c*(1-H[...,None]*.7)+np.array([.17,.12,.09])*H[...,None]*.7
     # nails
     nail=np.zeros((S,S),np.float32);fg=('index','middle','ring','pinky','thumb')
     for s in('_L','_R'):
@@ -142,5 +156,5 @@ def paint(S=2048):
     c2,_=grow(c.astype(np.float32),M,5);save('skin_d',np.where((M|(c2!=0).any(-1))[...,None],c2,mean));save('skin_n',tn*.5+.5);save('skin_r',ro);print('painted',round(time.time()-t,1),'s')
 if __name__=='__main__':
     t=time.time()
-    if 'p' not in sys.argv:bake(np.load(W+'/skin.npz'),1024);print('baked',round(time.time()-t,1),'s')
+    if 'p' not in sys.argv:bake(np.load(W+'/skin.npz'),2048);print('baked',round(time.time()-t,1),'s')
     paint()

@@ -39,12 +39,12 @@ def field(n,K):
         sh,el=J['upperarm_L'],J['lowerarm_L'];S=[[t]+list(cm(r))+[0,0] for t,r in((0,(18.6,18.6,12.6,14.9)),(.35,(18.7,18.7,12.4,14.6)),(.7,(18.4,18.4,11.6,13.8)),(1.,(16.4,16.4,10.2,11.4)))]
         x=[loft([V(0,.80,.0),V(0,1.46,-.006)],S,n=2.5)]
         for s in(1,-1):
-            q=[1,1,1] if s>0 else [-1,1,1];ax=el-sh;x.append(cone((sh+ax*.25+V(0,-.012,0))*q,(sh+ax*.95+V(0,-.012,0))*q,cm(7.5),cm(7.9)))
+            q=[1,1,1] if s>0 else [-1,1,1];ax=el-sh;x.append(cone((sh+ax*.25+V(0,-.012,0))*q,(sh+ax*.95+V(0,-.012,0))*q,cm(6.7),cm(7.4)))
         A,no=NECK();pe=sh+(el-sh)*.92;cap=lambda p:np.maximum.reduce([.87-p[:,1],np.where(np.abs(p[:,0])<.13,(p-A)@no-.04,-1),np.where(np.abs(p[:,0])>.24,(p*np.c_[np.sign(p[:,0]),np.ones((len(p),2))]-pe)@unit(el-sh),-1)])
-        return Off(K,lambda p:cm(.75)+0*p[:,0],x,.022,cap),((-.47,.82,-.22),(.47,1.72,.24))
+        return Off(K,lambda p:cm(.62)-cm(.25)*st(np.abs(p[:,0]),.16,.22),x,.018,cap),((-.47,.82,-.22),(.47,1.72,.24))
     x=[]
     for s in(1,-1):
-        q=np.array([s,1,1]);h,k,a=J['thigh_L']*q,J['calf_L']*q,J['foot_L']*q;x+=[cone(h+V(s*.002,-.06,-.004),k+V(0,.03,-.012),cm(8.9),cm(7.6)),cone(k+V(0,.03,-.012),a+V(0,-.10,.012),cm(7.6),cm(8.8))]
+        q=np.array([s,1,1]);h,k,a=J['thigh_L']*q,J['calf_L']*q,J['foot_L']*q;x+=[cone(h+V(s*.002,-.06,-.004),k+V(0,.03,-.012),cm(8.7),cm(7.1)),cone(k+V(0,.03,-.012),a+V(0,-.10,.012),cm(7.1),cm(7.7))]
     return Off(K,lambda p:cm(.55)+cm(.55)*st(-p[:,1],-.98,-.80)-.3*st(-p[:,1],-.20,-.13),x,.02,lambda p:np.maximum(-.02-p[:,1],p[:,1]-1.10)),((-.40,-.06,-.22),(.40,1.15,.24))
 def garment(n,K,faces):
     import bmesh
@@ -151,7 +151,7 @@ def main(n):
     if n=='jeans':      # (shoes for the hems to rest on)
         for s in(1,-1):
             f=J['foot_L']*V(s,1,1)
-    c=o.modifiers.new('cl','CLOTH');S_=c.settings;S_.quality=7;S_.mass=.18 if n=='shirt' else .4;k={'shirt':(16,16,7,.8),'jeans':(30,30,12,5.)}[n];S_.tension_stiffness=k[0];S_.compression_stiffness=k[1];S_.shear_stiffness=k[2];S_.bending_stiffness=k[3];S_.tension_damping=S_.compression_damping=8;S_.shear_damping=6;S_.bending_damping=.6;S_.air_damping=2.5
+    c=o.modifiers.new('cl','CLOTH');S_=c.settings;S_.quality=7;S_.mass=.18 if n=='shirt' else .4;k={'shirt':(16,16,7,.45),'jeans':(30,30,12,5.)}[n];S_.tension_stiffness=k[0];S_.compression_stiffness=k[1];S_.shear_stiffness=k[2];S_.bending_stiffness=k[3];S_.tension_damping=S_.compression_damping=8;S_.shear_damping=6;S_.bending_damping=.6;S_.air_damping=2.5
     C=c.collision_settings;C.distance_min=.0028;C.collision_quality=3;C.use_self_collision=True;C.self_distance_min=.0035
     g=o.vertex_groups.new(name='pin')
     if n=='jeans':

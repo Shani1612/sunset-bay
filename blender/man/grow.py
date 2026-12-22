@@ -18,7 +18,7 @@ def dome(R,a0,a1,nr_,ns,fn=lambda t:0.):
 def eyes():
     ER=F.ER-.02;ti=np.arcsin(.60/ER);v,f,uv=dome(ER,0,np.radians(112),18,28,lambda t:-.13*(1-(t/ti)**2)**.6 if t<ti else 0);n=v/np.linalg.norm(v,axis=1,keepdims=True)
     for k,s in(('L',1),('R',-1)):
-        a=np.radians(2.2)*s;R=np.array([[np.cos(a),0,np.sin(a)],[0,1,0],[-np.sin(a),0,np.cos(a)]]);save('eye'+k,v@R.T+F.EYE*[s,1,1],f,uv,n@R.T)
+        a=np.radians(-1.2)*s;R=np.array([[np.cos(a),0,np.sin(a)],[0,1,0],[-np.sin(a),0,np.cos(a)]]);save('eye'+k,v@R.T+F.EYE*[s,1,1],f,uv,n@R.T)
         c,cf,cu=dome(ER,0,ti*1.18,10,24,lambda t:.012+.075*(1-(t/(ti*1.18))**2)**1.0);cn=F.normals(c,cf);save('cornea'+k,c@R.T+F.EYE*[s,1,1],cf,cu,cn@R.T)
     # the eye's picture: iris fibres, the dark ring, the white's veins and its shade under the upper lid
     S=512;yy,xx=np.mgrid[0:S,0:S];x,y=(xx+.5)/S-.5,.5-(yy+.5)/S;r=np.hypot(x,y)*2*115/np.degrees(ti);th=np.arctan2(y,x);P=lambda a,b,sd,q=1.:SK.noise(np.stack([np.cos(th)*a,np.sin(th)*a,r*b],-1).astype(np.float32),q,sd)
