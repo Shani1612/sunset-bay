@@ -2164,8 +2164,8 @@ if(TLV)gltfL.load('assets/dz_shops3.glb',g=>{DZ3G=g;},undefined,e=>{console.warn
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3])=>{TLVD={index,roads,lm,dz,dz3};}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+      .concat(['lm','dz','dz_shops3','street_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st])=>{TLVD={index,roads,lm,dz,dz3,st};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -2223,6 +2223,7 @@ function tlvWorld(){
   try{tlvProps();}catch(e){console.warn('tlv props',e);}
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
   try{tlvLandmarks();}catch(e){console.warn('tlv landmarks',e);}
+  try{tlvStreetShops();}catch(e){console.warn('tlv street shops',e);}
 }
 // ---- the landmarks (blender/make_tlvlandmarks.py): the Azrieli towers and the Shalom Meir Tower (assets/tlvlm.glb),
 // the Jaffa Clock Tower and Dizengoff Square's fountain (assets/tlvlmd.glb), all standing where they are (made in
@@ -2343,6 +2344,58 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
   scene.add(root);
   // (their people's places: the café's seats, the counters, the rails and tables to look at)
   const D=TLVD.dz;if(D.spots)for(const o of S3)for(const p of (o.spots||[]))D.spots.push({x:p.x,y:o.y||0.12,z:p.z,yaw:p.yaw||0,kind:p.kind==='browse'?'window':p.kind});}
+// ---- six street shops on Dizengoff Street (blender/make_street_shops.py, TLVD.st): each in the ground floor of an OSM
+// building (its 'host': the shop is cut out of the host's collision outline, and the host's wall is not drawn in
+// the opening while the shop is in); walls, furniture and floors are in from the start (cheap), the models (a glb and
+// a lightmap each) only within 90 m, let go past 140 m. Lit like the mall's detailed shops: their lightmaps and a
+// cube map of the room; what stands outside (the sign, awning, crates, chairs) by the game's own sun
+const TLVST={hosts:new Map(),shops:[],U:{value:Array.from({length:12},()=>new THREE.Vector4())},boxes:[]};
+function tlvStreetInit(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
+  for(const o of D.shops){if(!TLVST.hosts.has(o.host))TLVST.hosts.set(o.host,[]);TLVST.hosts.get(o.host).push(o.cut);}}
+// (the outline with the cuts: each cut's four points (two on the wall line, two inside) set into the wall it lies on)
+function tlvNotch(rings,cuts){let R=rings[0].slice();
+  for(const c of cuts){const a=c[0],d=c[3];let bk=-1,bd=1e9;
+    for(let k=0;k<R.length;k++){const p=R[k],q=R[(k+1)%R.length],dx=q[0]-p[0],dz=q[1]-p[1],L2=dx*dx+dz*dz||1;
+      const dd=[a,d].reduce((s,m)=>{const t=clamp(((m[0]-p[0])*dx+(m[1]-p[1])*dz)/L2,0,1);return s+Math.hypot(p[0]+t*dx-m[0],p[1]+t*dz-m[1]);},0);if(dd<bd){bd=dd;bk=k;}}
+    if(bd>1.5)continue;const p=R[bk],q=R[(bk+1)%R.length],ex=q[0]-p[0],ez=q[1]-p[1];
+    const ins=((a[0]-p[0])*ex+(a[1]-p[1])*ez)<((d[0]-p[0])*ex+(d[1]-p[1])*ez)?[c[0],c[1],c[2],c[3]]:[c[3],c[2],c[1],c[0]];
+    R.splice(bk+1,0,...ins.map(m=>[m[0],m[1]]));}
+  return [R].concat(rings.slice(1));}
+function tlvStBox(x,z){for(const B of TLVST.boxes){const dx=x-B.o[0],dz=z-B.o[1],v=dx*B.f[0]+dz*B.f[1],u=-dx*B.f[1]+dz*B.f[0];
+  if(Math.abs(u)<B.W/2+0.8&&v>-1.5&&v<B.D)return true;}return false;}
+function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
+  D.shops.forEach((o,i)=>{for(const w of (o.walls||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
+    for(const w of (o.solids||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
+    const f=o.f,P=(u,v)=>[o.o[0]-f[1]*u+f[0]*v,o.o[1]+f[0]*u+f[1]*v];
+    tlvGyAdd(o.rect,o.y+0.024);tlvGyAdd([P(-o.W/2-0.22,-1.0),P(o.W/2+0.22,-1.0),P(o.W/2+0.22,0.2),P(-o.W/2-0.22,0.2)],o.y+0.018);
+    let x=0,z=0;for(const p of o.rect){x+=p[0]/4;z+=p[1]/4;}
+    TLVST.boxes.push({o:o.o,f,W:o.W,D:o.D});
+    TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,0);
+    TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});}
+function tlvStreetNear(){const cx=player.x,cz=player.z;
+  for(const S of TLVST.shops){const d=Math.hypot(S.x-cx,S.z-cz);
+    if(!S.root&&!S.busy&&d<90){S.busy=true;gltfL.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
+    else if(S.root&&d>140)tlvStreetOut(S);}}
+function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k])M[k].dispose();M.dispose();}});}
+function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
+    inner:(x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;})};
+  root.name='ST_'+o.n;
+  root.traverse(m=>{if(!m.isMesh)return;const M=m.material,nm=m.name+'|'+((m.parent||{}).name||''),spin=/_spin/i.test(nm),out=spin||/_out$/i.test(M.name)||/_out/i.test(nm);
+    if(spin)S.spin=/_spin/i.test(m.name)?m:m.parent;
+    m.castShadow=out&&!MOBILE;m.receiveShadow=out;
+    if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
+    for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
+      const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.userData.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.userData.half=1;T.needsUpdate=true;}}
+    if(spin){M.emissive=new THREE.Color(0.35,0.12,0.03);}
+    if(!out)mats.add(M);});
+  new THREE.TextureLoader().load(o.lm,t=>{if(S.root!==root){t.dispose();return;}t.encoding=THREE.sRGBEncoding;t.flipY=false;
+    for(const M of mats){if(o.mats&&o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;}
+      M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';M.needsUpdate=true;}
+    R.lmOk=1;},undefined,()=>{R.lmOk=1;});      // (no lightmap yet: the live lights, as it is)
+  scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
+function tlvStreetOut(S){scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
+  if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
+function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;}
 // (the detailed shop the point is in, at that height)
 function tlvShop3At(x,z,y){if(!TLV||!TLVS.s3)return null;for(const R of TLVS.s3)if(Math.abs(y-R.y-1.4)<2.2&&tlvInPolyXZ(x,z,R.o.rect))return R;return null;}
 // (a geometry with plain float attributes: the published page's models have interleaved and quantized ones, which
@@ -2444,10 +2497,10 @@ function tlvMat(){
   const m=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.9,metalness:0,vertexColors:true});
   m.extensions={derivatives:true};
   m.onBeforeCompile=s=>{
-    s.uniforms.tlvPA={value:TEX.tlvplaster.albedo};s.uniforms.tlvPN={value:TEX.tlvplaster.normal};s.uniforms.tlvNt=NIGHT.U;
+    s.uniforms.tlvPA={value:TEX.tlvplaster.albedo};s.uniforms.tlvPN={value:TEX.tlvplaster.normal};s.uniforms.tlvNt=NIGHT.U;s.uniforms.tlvSB=TLVST.U;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 sty;attribute vec2 fuv;varying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvSty=sty;vF=fuv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;vWn=normal;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;uniform sampler2D tlvPA;uniform sampler2D tlvPN;uniform float tlvNt;\n'+
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;uniform sampler2D tlvPA;uniform sampler2D tlvPN;uniform float tlvNt;uniform vec4 tlvSB[12];\n'+
 `float tlvR(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float tlvN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(tlvR(vec3(i,1.)),tlvR(vec3(i+vec2(1.,0.),1.)),f.x),mix(tlvR(vec3(i+vec2(0.,1.),1.)),tlvR(vec3(i+1.,1.)),f.x),f.y);}
@@ -2463,6 +2516,8 @@ vec3 tlvRoom(float px,float py,float fh,float vu,float vv,float vn,float D,vec3 
   return c*(1.-.45*clamp(t/D,0.,1.));
 }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
+for(int i=0;i<6;i++){vec4 a=tlvSB[2*i],b=tlvSB[2*i+1];if(b.w<.5)continue;vec2 d=vWp.xz-a.xy;float sv=dot(d,a.zw),su=dot(d,vec2(-a.w,a.z));
+  if(abs(su)<b.x&&sv>-.6&&sv<b.y&&vWp.y<b.z)discard;}   // (a street shop's opening in its host's wall)
 float tGl=0.,tWl=0.;vec3 tEm=vec3(0.),Uw=vec3(1.,0.,0.);{
   float fh=vSty.x,L=vSty.y,cz=floor(vSty.z+.5),cw=floor(vSty.w+.5);
   float H=floor(cw/128.)*.1,sd=mod(cw,128.)/128.,ty=mod(cz,8.),fl=floor(cz/8.);
@@ -2642,13 +2697,14 @@ function tlvBuildings(t,J){
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     const y1=b.h,y0=b.roofOnly?b.h-0.3:b.base;if(!(y1>y0))continue;
     if(TLVLMH&&TLVLMH.has(b.id)){if(first&&!(TLVDZH&&TLVDZH.has(b.id)))tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
-    const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A];
+    const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A],stH=TLVST.hosts.get(b.id);
+    if(stH){st.pil=false;st.shops=false;}      // (a street shop's host: its own front instead of shops, no pilotis)
     const code=(ty,fl)=>ty+8*((fl||0)|(st.stone?16:0)),R0=rings[0],n0=R0.length;
     // which ground-floor walls are shop fronts (on a main street; every wall of a 'retail' building)
     const shop=new Array(n0).fill(false);let anyShop=false;
     if(st.shops)for(let k=0;k<n0;k++){const [ax,az]=R0[k],[cx,cz]=R0[(k+1)%n0],L=Math.hypot(cx-ax,cz-az);if(L<3)continue;
       if(st.shopAll||tlvMainNear((ax+cx)/2,(az+cz)/2,(cz-az)/L,-(cx-ax)/L)){shop[k]=true;anyShop=true;}}
-    const arc=anyShop&&st.type===0&&st.floors>=3&&!b.part&&tlvH(b.id+'arc')<0.45;     // (an arcade: the shops behind columns)
+    const arc=!stH&&anyShop&&st.type===0&&st.floors>=3&&!b.part&&tlvH(b.id+'arc')<0.45;     // (an arcade: the shops behind columns)
     const pilR=(st.pil&&!anyShop)||arc?tlvInset(R0,arc?2.2:1.4):null,yg=y0+st.fh,rb=st.rib?4:0;
     if(!b.roofOnly)rings.forEach((R,ri)=>{
       for(let k=0;k<R.length;k++){const [ax,az]=R[k],[cx,cz]=R[(k+1)%R.length],dx=cx-ax,dz=cz-az,L=Math.hypot(dx,dz);if(L<1e-3)continue;
@@ -2682,7 +2738,7 @@ function tlvBuildings(t,J){
         if(b.roofOnly||b.base>0.5)tlvTri3(G,P.map(([x,z])=>[x,y0,z]),[0,-1,0],[st.fh,0,7,W],C);}}
     if(!b.roofOnly){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R0){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       t.bs.push({b,st,R0,shop,pilR,y0,y1,yr,cx:(x0+x1)/2,cz:(z0+z1)/2,r:Math.hypot(x1-x0,z1-z0)/2});}
-    if(first&&!b.roofOnly)tlvSolid(rings,b.h,b.base);
+    if(first&&!b.roofOnly)tlvSolid(stH?tlvNotch(rings,stH):rings,b.h,b.base);
   }
   const mk=(G,far)=>{if(!G.p.length)return null;const m=new THREE.Mesh(tlvGeo(G),TLVS.mat);m.receiveShadow=true;m.castShadow=!far&&t.d<=400;m.visible=far?t.d>600:t.d<=600;scene.add(m);return m;};
   t.near=mk(A,false);t.far=mk(F,true);t.J=J;
@@ -2721,7 +2777,7 @@ function tlvDetail(t,ms){
   const over=()=>q.full||(q.full=D.p.length>cap);
   const AC=new THREE.Color(0xe9e9e4),tk=new THREE.Color(0xdcdcd8),WR=MOBILE?35:65;
   // (a kit piece: at (x, y, z) on a wall facing out (nx, nz), stretched sx along it and hs up; c the plaster's tint)
-  const put=(n,x,y,z,nx,nz,sx,hs,c)=>{KL.push(n,x,y,z,nz,-nx,sx||1,hs||1,c?c.r:1,c?c.g:1,c?c.b:1);};
+  const put=(n,x,y,z,nx,nz,sx,hs,c)=>{if(y<4.4&&tlvStBox(x,z))return;KL.push(n,x,y,z,nz,-nx,sx||1,hs||1,c?c.r:1,c?c.g:1,c?c.b:1);};
   while(q.i<t.bs.length){if(performance.now()-t0>ms)return false;const o=t.bs[q.i++];const od=Math.hypot(o.cx-q.c[0],o.cz-q.c[1])-o.r;if(od>q.R)continue;const {b,st,R0,shop,pilR,y0,y1}=o,C=st.tint,W=st.W,P7=[st.fh,0,7,W],n0=R0.length;
     let seed=Math.floor(st.sd*1e6)+7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
     const sdq=Math.floor(st.sd*128)/128,lc=new THREE.Color(...(sdq<.45?[.55,.5,.43]:sdq<.6?[.36,.45,.38]:sdq<.8?[.8,.79,.75]:[.47,.36,.28]));
@@ -3645,6 +3701,7 @@ function tlvLife(dt){TLVT.t-=dt;if(TLVT.t>0)return;TLVT.t=0.5;
   if(TLVS.lmE)for(const M of TLVS.lmE)M.emissiveIntensity=Math.max(0,NIGHT.n)*1.3;   // (the landmarks' lit windows, at night)
   if(TLVS.lmF)for(const M of TLVS.lmF)M.emissiveIntensity=Math.max(0,NIGHT.n)*0.45;
   if(TLVS.dzShop)tlvDzNear();
+  if(TLVST.shops.length)tlvStreetNear();
   if(TLVD.dz&&TLVD.dz.walk)try{tlvMallPeds();}catch(e){if(!DZM.err){DZM.err=1;console.warn('mall peds',e);}}
   if(TLVS.dzL)for(const M of TLVS.dzL)M.emissiveIntensity=M.userData.dzBase+Math.max(0,NIGHT.n)*(1-M.userData.dzBase);   // (Dizengoff Center's shops and lamps)  // (the clock tower and fountain floodlit)
   try{tlvTraffic();tlvParkedCars();tlvPeds();}catch(e){if(!TLVT.err){TLVT.err=1;console.warn('tlv life',e);}}}
@@ -3726,6 +3783,7 @@ function tlvMallCull(){_mallHid.length=0;
 const _mallL={k:0,hc:new THREE.Color(),hg:new THREE.Color(),wc:lc('#ffe4c4'),wg:lc('#b49a80')};
 function tlvMallLight(){const H=TLVS.dzHull,x=player.x,z=player.z,y=player.y||0;let t=0;
   if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
+  if(!t&&y<4)for(const S of TLVST.shops)if(S.root&&tlvInPolyXZ(x,z,S.o.rect)){const d=S.o.door,mx=(d.a[0]+d.b[0])/2,mz=(d.a[1]+d.b[1])/2;t=Math.min(1,Math.max(0,(Math.hypot(mx-x,mz-z)-0.4)/2.2));break;}
   _mallL.k+=(t-_mallL.k)*0.15;return _mallL.k;}
 function drawFrame(){let k=0,si=0,hi=0;
   if(TLV&&TLVS.dzHull){tlvMallCull();k=tlvMallLight();
@@ -14468,7 +14526,7 @@ function update(dt){
   }
   if(!TLV)updateTrucks(dt);
   if(FLY)flyStep(dt);else if(JSR)jsStep(dt);else if(!RIDE)updatePlayer(dt);if(MP.on)mpFrame(dt);
-  if(!TLV){if(!MP.guest)updateParking(dt);updatePolice(dt);robStep(dt);updateTrains(dt);updatePlanes(dt);}else tlvLife(dt);   // (Tel Aviv: none of these yet)
+  if(!TLV){if(!MP.guest)updateParking(dt);updatePolice(dt);robStep(dt);updateTrains(dt);updatePlanes(dt);}else{tlvLife(dt);tlvStreetFrame(dt);}   // (Tel Aviv: none of these yet)
   for(let i=peds.length-1;i>=0;i--){const q=peds[i];let qd=dt;
     if((q.x-_cx)*(q.x-_cx)+(q.z-_cz)*(q.z-_cz)>62500){q.dtAcc=(q.dtAcc||0)+dt;if((i&3)!==_fr)continue;qd=q.dtAcc;}
     q.dtAcc=0;updatePed(q,qd);}
@@ -14529,7 +14587,7 @@ function startGame(){
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
-window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
+window.__city={get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{tlvGroundY,cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,get planeLight(){return APF.light;},WASH,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,NODES,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},
   get job(){return job;},hw:{shopPath,counterFront,SHOPPER,startShopper,shopTargets,shopXZ,shopRD,updateShoppers,ROB,robKey,robTill,robTillDrop,robTarget,robRam,robStep,robVanRelease,busted,crime,WANTED,clearWanted,JSK,JSP,FW,fwLaunch,fwBurst,slipAt,slipNear,get JSR(){return JSR;},enterJetSki,leaveJetSki,jsNear,canLeaveJetSki,BWL,SLIPS,XR,PP,ppRender,drawFrame,nightFrame,FARSH,SUNFAR,BOUNCE,farShadow,NIGHT,WX,SKY,RAIN,ENVS,BOLT,WIND,WETU,wxToggle,wxSet,wxBolt,nightToggle,applySky,rainOcc,drawTrucks,gseDraw,APX,apxDraw,gseX,apxHit,HELI,heliStep,apGearStep,APGEAR,drawPlanes,updatePlanes,terrNatural,terrH,railSV,alAt,RAIL,farmRoad,countryY,MOB_STATS,RSZ,RSL,RW,RS_LED,RS_CARS,inBay,AP,AP_STATE,APF,apStep,GSE,gseStep,get FLY(){return FLY;},keys,touch,planeNear,enterPlane,leavePlane,flyStep,useKey,BLDH,apIn,apPaved,XTRA,TURB,TL,LODSETS,landY,polyAt,plazaPaved,ICS,icD,countryY,hardAt,fieldAt,hwExitAhead,get HWramps(){return HW.ramps;},get HWpaths(){return HW.paths;},get HWstreet(){return HW.street;},terrRaw,terrNatural,riverQ,get FARLAND(){return FARLAND;},PROM1,SHORE,PARK_Z,SKY_SPOTS,H6,RAIL,railSV,alAt,alPt,alSV,linesNear,postsNear,countryY,HWBR,hwAt,hwPt,hwSV,TRUCKS,terrH,RIVER,DUCKS,riverAt,PLAZAS,FARM,fieldAt,fieldCell,farmRoad,GRASS,plazaPt,HWA,get S0(){return HW_S0;},get S1(){return HW_S1;}},get money(){return money;},cancelJob(){if(job)endJob(false,'');jobCool=0;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,Xs,Zs,groundY,get skid(){return SKID;},
   setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},
   freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
