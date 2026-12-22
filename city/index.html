@@ -2268,7 +2268,7 @@ function tlvLandmarks(){
       if(MOBILE)for(const k of ['map','normalMap','roughnessMap','metalnessMap']){const T=M[k],I=T&&T.image;if(!I||!(I.width>1024)||T.userData.half)continue;
         const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.userData.half=1;T.needsUpdate=true;}
       // (the mall's shops and atrium are lit inside, so they glow bright by day too; the outside facade less)
-      if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shops/i.test(n)?0.5:/interior/i.test(n)?0.85:0.4;if(/shops/i.test(n)){M.color.setScalar(0.32);M.roughness=0.12;}M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
+      if(/Lit/.test(n)&&M.emissive){if(!M.emissiveMap&&M.map)M.emissiveMap=M.map;M.emissive.setRGB(1,0.93,0.8);M.userData.dzBase=/shops/i.test(n)?0.5:/interior/i.test(n)?0.85:0.4;if(/shops/i.test(n)){M.color.setScalar(0.32);M.roughness=0.55;M.envMapIntensity=0.2;}M.emissiveIntensity=M.userData.dzBase;TLVS.dzL.push(M);}});
     // (the 98 fit-outs are only ~16k triangles in all, on one material: merged by level and 60 m cell into a few
     // meshes, always there (frustum culled), so the far pictures SHOPFAR_n aren't needed at all)
     DZG.scene.updateMatrixWorld(true);const grp={},S3=DZ3G&&TLVD.dz3&&TLVD.dz3.shops||[],s3skip=new Set(S3.map(o=>String(o.n)));
