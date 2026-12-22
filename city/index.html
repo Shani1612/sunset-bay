@@ -2443,7 +2443,7 @@ function stPeople(dt){
     if(nC<(MOBILE?1:2)&&(S.nextC||0)<clock){S.nextC=clock+rand(4,10);
       if(S.mall){mallToShop(S);continue;}
       const side=Math.random()<0.5?-1:1,a=stLocal(o,side*rand(9,13),-1.9),q=spawnPed(a[0],a[1],true);
-      if(q){q.y=y;q.st=S;q.stRole='cust';q.spd=rand(1.0,1.35);S.pp.push(q);stIn(S,q);}}
+      if(q){q.y=y;if(S.seller)for(let k=0;k<6&&q.look.tid===S.seller.look.tid;k++)pickType(q);q.st=S;q.stRole='cust';q.spd=rand(1.0,1.35);S.pp.push(q);stIn(S,q);}}
   }}
 // (the mall's shops: one of the people walking by, sent in at the end of the stretch they're on)
 function mallToShop(S){const o=S.o;let b=null,bd=26;for(const q of DZM.peds){if(q.want||q.spot||q.mode!=='path'||q.st||Math.abs((q.y||0)-o.y)>0.6)continue;const d=Math.hypot(q.x-o.outside[0],q.z-o.outside[1]);if(d<bd){bd=d;b=q;}}
@@ -2542,14 +2542,14 @@ function tillSetup(){                                  // (the shops known: a ti
   TILLS.list=[];
   for(const S of all){const n=S.o.n,D=TILL_DEF[n];if(!D)continue;const o=S.o,d=D.to==='+v'?o.f:[o.f[1],-o.f[0]],th=Math.atan2(d[0],d[1]),p=stLocal(o,D.c[0],D.c[1]),y=o.y+0.024+D.top;
     const T={n,D,S,th,d,x:p[0],y,z:p[1],q:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),th),M:new THREE.Matrix4(),near:false,g:null,mode:'idle',rows:[],cur:'',tot:0,dirty:true,
-      dr:{s:0,to:0},pr:{s:0,to:0},hit:new Map(),items:{},prop:{x:0.3,z:0.12,r:0},vis:false};
+      dr:{s:0,to:0},pr:{s:0,to:0},hit:new Map(),items:{},ps:{x:0.3,z:0.12,r:0}};
     T.M.compose(new THREE.Vector3(T.x,y,T.z),T.q,new THREE.Vector3(1,1,1));T.edge=0.23;T.front=-(D.to==='+v'?Math.max(0.2,D.c[1]-0.0-({101:4.83,102:0.48,103:5.8,104:3.98,105:6.53,106:4.33,19:8.9,20:9.07}[n])):0.37);
     const P=(a,k)=>{const w=stLocal(o,a[0],a[1]);return {x:w[0],y:o.y+0.03,z:w[1],yaw:Math.atan2(k*d[0],k*d[1]),kind:k>0?'queue':'counter'};};
     const old=(o.spots||[]).filter(s=>s.kind==='queue').slice(1),q0=[P(D.q,1)],more=D.more?D.more.map(a=>P(a,1)):old;
     o.spots=(o.spots||[]).filter(s=>s.kind!=='queue'&&s.kind!=='counter').concat([P(D.s,-1)],q0,more);
     S.till=T;TILLS.list.push(T);}}
 // what stood at the till's place in the shop's own mesh: its triangles taken out
-function tillClear(T){const o=T.S.o,c=T.D.clr,y0=T.y+0.004,y1=T.y+0.62;let n=0;T.S.root.updateWorldMatrix(true,true);
+function tillClear(T){const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T.S.root.updateWorldMatrix(true,true);
   T.S.root.traverse(m=>{if(!m.isMesh||!m.geometry.index)return;if(T.S.mall){let p=m,k=0;while(p){const r=/^S3_(\d+)/.exec(p.name||'');if(r){k=+r[1];break;}p=p.parent;}if(k!==T.n)return;}
     const g=m.geometry,A=g.attributes.position,I=g.index,N=A.count,inn=new Uint8Array(N),sc=A.normalized?(A.array instanceof Int16Array?1/32767:A.array instanceof Uint16Array?1/65535:A.array instanceof Int8Array?1/127:1/255):1;let any=0;
     for(let i=0;i<N;i++){_tV.set(A.getX(i)*sc,A.getY(i)*sc,A.getZ(i)*sc).applyMatrix4(m.matrixWorld);if(_tV.y<y0||_tV.y>y1)continue;const uv=stUV(o,_tV.x,_tV.z);if(uv[0]>c[0]&&uv[0]<c[1]&&uv[1]>c[2]&&uv[1]<c[3]){inn[i]=1;any=1;}}
@@ -2623,12 +2623,13 @@ function tillPose(q,p){const T=q.till,r=q.trig;if(!T||!r||!T.g)return;const dt=c
   // ---- the body: breath, a slow sway, leaning into a reach, the shoulders with the arms
   const br=Math.sin(t*1.55+r.ph),sw=Math.sin(t*0.43+r.ph2)+0.5*Math.sin(t*0.91+r.ph);
   let need=0,tw=0;for(const sd of ['L','R']){const H=r.H[sd],u=jsBone(p,'upperarm_'+sd);if(!H.g||!u||!H.on)continue;u.updateWorldMatrix(true,false);_tV.setFromMatrixPosition(u.matrixWorld);_tW.copy(H.p).applyMatrix4(T.M);
-    const d=_tV.distanceTo(_tW),n=clamp((d+r.lean*0.42-0.43)*1.9,0,0.4);need=Math.max(need,n);tw+=tgSide(sd)*clamp((d-0.4)*0.9,0,0.22);}
+    const d=_tV.distanceTo(_tW),al=p.al||(p.al=_tV.distanceTo(_ra.setFromMatrixPosition(jsBone(p,'lowerarm_'+sd).matrixWorld))+_ra.distanceTo(_rb.setFromMatrixPosition(jsBone(p,'hand_'+sd).matrixWorld)));
+    H.rf=clamp((d-al*0.86)*4.5,0,0.42);need=Math.max(need,clamp((d-al*0.9)*2.7,0,0.62));tw+=tgSide(sd)*clamp((d-al*0.82)*1.2,0,0.3);}
   r.lean+=(Math.max(need,r.lb)-r.lean)*E(0,4.5);r.tw+=(tw+r.gy*0.16-r.tw)*E(0,4);
   jsTurn(jsBone(p,'spine01'),fx,0,fz,0.014*sw);jsTurn(jsBone(p,'spine01'),fz,0,-fx,r.lean*0.45);
   jsTurn(jsBone(p,'spine02'),fz,0,-fx,r.lean*0.4);jsTurn(jsBone(p,'spine02'),0,1,0,r.tw*0.5);jsTurn(jsBone(p,'spine03'),0,1,0,r.tw*0.5);
   jsTurn(jsBone(p,'spine03'),fz,0,-fx,r.lean*0.2-0.013*br);
-  for(const sd of ['L','R'])jsTurn(jsBone(p,'clavicle_'+sd),fx,0,fz,tgSide(sd)*-0.018*(br+1));
+  for(const sd of ['L','R']){const H=r.H[sd];H.sh=(H.sh||0)+((H.g?H.rf||0:0)-(H.sh||0))*E(0,5);jsTurn(jsBone(p,'clavicle_'+sd),fx,0,fz,tgSide(sd)*-0.018*(br+1));if(H.sh>0.002)jsTurn(jsBone(p,'clavicle_'+sd),0,1,0,tgSide(sd)*H.sh);}
   // ---- the head: turned to what they look at, with a little life of its own
   const hd=jsBone(p,'head');hd.updateWorldMatrix(true,false);_tH.setFromMatrixPosition(hd.matrixWorld);r.hy=_tH.y+0.08;r.hx=_tH.x;r.hz=_tH.z;
   let gy=0,gp=0.03;const L=r.look;if(L){if(L.q){const h=L.q.trig&&L.q.trig.hy&&clock-L.q.trig.tc<0.3?L.q.trig:null;_tG.set(h?h.hx:L.q.x,h?h.hy:(L.q.y||0)+1.58,h?h.hz:L.q.z);}else if(L.w)_tG.set(L.w[0],L.w[1],L.w[2]);else _tG.set(L.p[0],L.p[1],L.p[2]).applyMatrix4(T.M);
@@ -2692,10 +2693,11 @@ function tillKeys(T,a,at,t,n,done){                    // (a burst of n keys fro
     at(t,()=>{tHit(T,a.H[K.sd],K.f,K.k,e?'enter':'key');if(e)done&&done();else{T.cur=(T.cur.length>6?'':T.cur)+(Math.floor(Math.random()*10));T.dirty=true;}});}
   return t+0.1;}
 function tHome(T,a){a.H.L.g=tgType(T,'L',24,1);a.H.L.g.om=9;a.H.R.g=tgType(T,'R',30,1);a.H.R.g.om=9;for(const s of 'LR')a.H[s].g.p[1]+=0.012;}
-const TX1=[-0.31,0.2,-0.21],TX2=[-0.33,0.3,-0.2];
 // ---- one customer served
-function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.trig=null;const b=tillRig(c,T,-1),Q=T.Q=tSeq(),E=Q.E,at=(t,f)=>E.push([t,f]),cash=T.force?T.force==='cash':Math.random()<0.42;T.end=end;T.dt=0;
+function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.trig=null;const b=tillRig(c,T,-1),Q=T.Q=tSeq(),E=Q.E,at=(t,f)=>E.push([t,f]),cash=TILLS.force?TILLS.force==='cash':Math.random()<0.42;T.end=end;T.dt=0;
   T.rows=[];T.tot=0;T.cur='';T.cash=cash;
+  // (the hands meet half way between the two of them, beside the screen)
+  const lz=q=>(q.x-T.x)*T.d[0]+(q.z-T.z)*T.d[1],mz=(lz(a.q)+lz(c))/2,TX1=[-0.3,0.23,mz],TX2=[-0.32,0.31,mz];
   const goods=TILL_GOODS[T.S.o.kind]||TILL_GOODS.kiosk,items=[];for(let i=0,n=T.S.o.kind==='bikes'||T.S.o.kind==='phones'?1+Math.floor(rand(0,2)):1+Math.floor(rand(0,3));i<n;i++)items.push(pick(goods));
   const scr={p:T.K.scr},kb={p:[0,0.12,0.09]};let t=0.05;
   at(t,()=>{a.look={q:c,om:6};b.look={q:a.q,om:6};T.mode='sale';T.dirty=true;});at(t+0.45,()=>{a.nod=0;});at(t+0.8,()=>{b.nod=0;});at(t+0.55,()=>tHome(T,a));t+=1.35;
@@ -2706,15 +2708,15 @@ function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.tri
   t+=0.25;at(t,()=>{const H=a.H.R;H.g=tgType(T,'R',cash?32:21,1);a.look=kb;});t+=0.26;at(t,()=>{tHit(T,a.H.R,1,cash?32:21,'enter');T.mode='total';T.dirty=true;});
   // (the total said, an open hand to the card machine or to them)
   t+=0.22;at(t,()=>{a.look={q:c,om:6};a.H.L.g=tgUp('L',{p:[-0.27,0.15,-0.02],om:6});b.look={q:a.q};});at(t+0.55,()=>{b.nod=0;});
-  at(t+0.35,()=>{const H=b.H.R;tgHold(T,H,cash?'note':'card');H.g=tgSideways('R',{p:[TX1[0],TX1[1],TX1[2]-0.17],c:TG.pinch,f:[0.05,0,1],a:[-1,0.35,0],om:5.5});b.look={p:TX1};});
-  t+=1.15;at(t-0.15,()=>{a.look={p:TX1};});at(t,()=>{a.H.L.g=tgSideways('L',{p:[TX1[0],TX1[1]+0.004,TX1[2]+0.055],c:TG.open,f:[-0.05,-0.05,1],a:[1,0.35,0],om:8});});
-  t+=0.6;at(t-0.12,()=>{a.H.L.g.c=TG.pinch;});at(t,()=>{tgHold(T,a.H.L,cash?'note':'card');tgHold(T,b.H.R,null);b.H.R.g=tgDown('R',{p:[TX1[0]+0.02,0.12,TX1[2]-0.3],om:5});});
+  at(t+0.35,()=>{const H=b.H.R;tgHold(T,H,cash?'note':'card');H.g=tgSideways('R',{p:[TX1[0],TX1[1],TX1[2]-0.06],c:TG.pinch,f:[0.05,0,1],a:[-1,0.35,0],om:5.5});b.look={p:TX1};});
+  t+=1.15;at(t-0.15,()=>{a.look={p:TX1};});at(t,()=>{a.H.L.g=tgSideways('L',{p:[TX1[0],TX1[1]+0.004,TX1[2]+0.05],c:TG.open,f:[-0.05,-0.05,1],a:[1,0.35,0],om:8});});
+  t+=0.6;at(t-0.12,()=>{a.H.L.g.c=TG.pinch;});at(t,()=>{tgHold(T,a.H.L,cash?'note':'card');tgHold(T,b.H.R,null);b.H.R.g=null;});
   if(!cash){
     const m=T.K.card;at(t+0.1,()=>{T.mode='card';T.dirty=true;a.look={p:m};a.H.L.g=tgDown('L',{p:[m[0]+0.02,m[1]+0.085,m[2]+0.11],c:TG.pinch,f:[0.05,-0.3,1],om:7});b.look={p:m};});
     at(t+0.55,()=>{a.H.L.g.p=[m[0]+0.02,m[1]+0.055,m[2]+0.09];});at(t+0.68,()=>tillSnd(T,'beep'));
     at(t+0.75,()=>{a.look=scr;});t+=0.8;t=tillKeys(T,a,(x,f)=>at(x,()=>{const g=a.H.L.g,l=a.H.L;f();if(l.it){l.g=g;if(l.ht===0)l.ht=9;}}),t,3,null);
     t+=0.3;at(t,()=>{T.mode='ok';T.dirty=true;tillSnd(T,'ok');});
-    at(t+0.12,()=>{a.look={q:c};a.H.L.g=tgSideways('L',{p:[TX1[0],TX1[1]+0.01,TX1[2]+0.045],c:TG.pinch,f:[-0.05,0,1],a:[1,0.35,0],om:7});b.H.R.g=tgSideways('R',{p:[TX1[0],TX1[1],TX1[2]-0.16],c:TG.open,f:[0.05,0,1],a:[-1,0.35,0],om:5.5});b.look={p:TX1};});
+    at(t+0.12,()=>{a.look={q:c};a.H.L.g=tgSideways('L',{p:[TX1[0],TX1[1]+0.006,TX1[2]+0.05],c:TG.pinch,f:[-0.05,0,1],a:[1,0.35,0],om:7});b.H.R.g=tgSideways('R',{p:[TX1[0],TX1[1],TX1[2]-0.06],c:TG.open,f:[0.05,0,1],a:[-1,0.35,0],om:5.5});b.look={p:TX1};});
     t+=0.8;at(t-0.1,()=>{b.H.R.g.c=TG.pinch;});at(t,()=>{tgHold(T,b.H.R,'card');tgHold(T,a.H.L,null);a.H.L.g=tgDown('L',{p:[-0.27,0.17,0.12],om:6});b.H.R.g=tgDown('R',{p:[-0.3,0.02,-0.75],c:TG.pinch,om:5});});at(t+0.6,()=>{b.H.R.g=null;});at(t+1.0,()=>{tgHold(T,b.H.R,null);});
   }else{
     at(t+0.05,()=>{a.look={p:[-0.05,0.14,0.2]};a.H.L.g=tgDown('L',{p:[-0.2,0.2,0.18],c:TG.pinch,om:7.5});a.H.R.g=tgType(T,'R',32,1);a.H.R.g.om=12;T.mode='cash';T.dirty=true;});
@@ -2725,7 +2727,7 @@ function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.tri
     at(t+0.28,()=>{a.H.L.g.p=[-0.04,0.075,z+0.115];a.H.L.g.c=TG.pinch;tillSnd(T,'coin');});t+=0.65;at(t,()=>{tgHold(T,a.H.L,'coins');a.H.L.g=tgDown('L',{p:[-0.17,0.19,0.2],c:TG.pinch,om:7});});
     at(t+0.02,()=>{const f=()=>[0.09,0.068,0.215+OPENZ*T.dr.s+(T.dr.to?0.05:0.0)];a.H.R.g=Object.assign(tgDown('R',{c:TG.flat,om:11,f:[-0.15,0.5,0.8]}),{fn:f,low:1});});
     t+=0.42;at(t,()=>{T.dr.to=0;});at(t+0.3,()=>{tillSnd(T,'shut');a.lb=0;});at(t+0.45,()=>{T.mode='ok';T.dirty=true;a.H.R.g=tgDown('R',{p:[0.14,0.17,0.17],om:7});});
-    at(t+0.3,()=>{a.look={q:c};a.H.L.g=tgDown('L',{p:[TX1[0],TX1[1]+0.055,TX1[2]+0.02],c:TG.pinch,om:7});b.H.R.g=tgUp('R',{p:[TX1[0],TX1[1]-0.01,TX1[2]-0.12],om:5.5});b.look={p:TX1};});
+    at(t+0.3,()=>{a.look={q:c};a.H.L.g=tgDown('L',{p:[TX1[0],TX1[1]+0.055,TX1[2]+0.02],c:TG.pinch,om:7});b.H.R.g=tgUp('R',{p:[TX1[0],TX1[1]-0.01,TX1[2]-0.03],om:5.5});b.look={p:TX1};});
     t+=1.15;at(t,()=>{a.H.L.g.c=TG.open;tgHold(T,a.H.L,null);tgHold(T,b.H.R,'coins');b.H.R.g.c=TG.hold;tillSnd(T,'coin');});at(t+0.25,()=>{a.H.L.g=tgDown('L',{p:[-0.27,0.17,0.12],om:6});b.H.R.g=tgDown('R',{p:[-0.3,0.02,-0.75],c:TG.grab,om:5});});at(t+0.85,()=>{b.H.R.g=null;});at(t+1.2,()=>{tgHold(T,b.H.R,null);});
   }
   // the receipt: printed, torn off
@@ -2737,8 +2739,8 @@ function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.tri
   t+=0.62;at(t,()=>{tgHold(T,a.H.L,'bag');a.H.L.g=tgSideways('L',{p:[-0.27,0.31,0.17],c:TG.grab,om:5.8});tillSnd(T,'bag');a.lb=0;});
   t+=0.5;at(t,()=>{a.look={p:[-0.2,0.33,0.12]};a.H.R.g=tgDown('R',{p:[-0.13,0.42,0.17],c:TG.pinch,f:[-0.9,-0.5,0.5],a:[-0.4,0.1,-0.9],om:6.5});});
   t+=0.52;at(t,()=>{tgHold(T,a.H.R,null);a.H.R.g.c=TG.open;});at(t+0.16,()=>{a.H.R.g=tgDown('R',{p:[0.2,0.16,0.2],om:5.5});});
-  at(t+0.12,()=>{a.look={q:c,om:6};a.H.L.g=tgSideways('L',{p:[TX2[0],TX2[1],TX2[2]],c:TG.grab,om:5.2});b.look={p:TX2};});
-  at(t+0.45,()=>{b.H.R.g=tgSideways('R',{p:[TX2[0]+0.01,TX2[1]+0.01,TX2[2]-0.11],c:TG.open,om:5.5});});t+=1.15;at(t-0.12,()=>{b.H.R.g.c=TG.grab;});
+  at(t+0.12,()=>{a.look={q:c,om:6};a.H.L.g=tgSideways('L',{p:[TX2[0],TX2[1],TX2[2]+0.045],c:TG.grab,om:5.2});b.look={p:TX2};});
+  at(t+0.45,()=>{b.H.R.g=tgSideways('R',{p:[TX2[0]+0.005,TX2[1]+0.005,TX2[2]-0.045],c:TG.open,om:5.5});});t+=1.15;at(t-0.12,()=>{b.H.R.g.c=TG.grab;});
   at(t,()=>{tgHold(T,b.H.R,'bag');tgHold(T,a.H.L,null);a.H.L.g.c=TG.open;b.H.R.g=tgSideways('R',{p:[TX2[0]+0.05,0.27,T.front-0.42],c:TG.grab,om:4.6});b.look={q:a.q};tillSnd(T,'bag');});
   at(t+0.2,()=>{a.H.L.g=tgUp('L',{p:[-0.25,0.2,0.08],om:5});a.nod=0;});at(t+0.55,()=>{b.nod=0;});at(t+0.8,()=>{a.H.L.g=null;a.H.R.g=null;});
   t+=1.3;Q.end=t;E.sort((x,y)=>x[0]-y[0]);}
@@ -2755,7 +2757,7 @@ function tillIdle(T,kind){const a=T.a,Q=a.I=tSeq(),E=Q.E,at=(t,f)=>E.push([t,f])
   else if(K==='phone'){const base=[-0.05,0.2,0.27],sw=k=>({r:'tip',tf:0,c:TG.point,f:[-0.75,-0.35,0.6],a:[-0.3,0.65,0.4],om:9,fn:u=>{const c=(u%2.6),d=c<0.18?c/0.18:c<0.5?1:c<0.7?1-(c-0.5)/0.2:0;return [base[0]+0.03,base[1]+0.055+0.03*d,base[2]-0.015+0.012*(1-(c<0.3?1:0))];}});
     at(t,()=>{R.g=null;L.g=tgSideways('L',{p:[-0.3,-0.12,0.44],om:6,c:TG.open});a.look={p:[-0.28,-0.05,0.42]};});at(0.75,()=>{tgHold(T,L,'phone');L.g=tgUp('L',{p:base,c:TG.hold,f:[0.5,0.55,0.75],a:[-0.85,0.1,0.55],om:5.5});a.look={p:[base[0],base[1]+0.04,base[2]-0.02],om:5};a.lb=0.04;});
     at(1.6,()=>{R.g=sw(0);});const n=rand(6,10);at(n*0.55,()=>{a.look=someone();});at(n*0.55+1.1,()=>{a.look={p:[base[0],base[1]+0.04,base[2]-0.02],om:5};});at(n,()=>{R.g=null;a.look=door;});at(n+0.4,()=>{L.g=tgSideways('L',{p:[-0.3,-0.14,0.44],om:6,c:TG.hold});a.lb=0;});at(n+1.1,()=>{tgHold(T,L,null);L.g=null;});Q.end=n+2;}
-  else if(K==='tidy'){const P=T.prop,x=clamp(P.x+rand(-0.05,0.05),0.27,0.34),z=P.z>0.12?rand(0.075,0.1):rand(0.13,0.155),r=rand(-0.5,0.5);
+  else if(K==='tidy'){const P=T.ps,x=clamp(P.x+rand(-0.05,0.05),0.27,0.34),z=P.z>0.12?rand(0.075,0.1):rand(0.13,0.155),r=rand(-0.5,0.5);
     at(t,()=>{a.look={p:[P.x,0.05,P.z]};R.g=tgSideways('R',{p:[P.x+0.055,0.1,P.z+0.03],c:TG.open,om:6,f:[-0.5,-0.15,1]});L.g=tgDown('L',{p:[-0.12,0.015,0.2],c:TG.flat,om:5.5});});
     at(0.7,()=>{R.g.p=[P.x+0.04,0.065,P.z+0.012];R.g.c=TG.hold;});at(1.05,()=>{P.x0=P.x;P.z0=P.z;P.r0=P.r;P.m={t:0,x,z,r};R.g=Object.assign({},R.g,{fn:()=>[P.x+0.04,0.065+(P.y||0),P.z+0.012],om:14});});
     at(2.0,()=>{P.m=null;R.g=tgSideways('R',{p:[P.x+0.07,0.12,P.z+0.06],c:TG.open,om:5.5});a.look={p:[P.x-0.1,0.03,P.z]};});at(2.7,()=>{R.g=null;a.look=someone();});at(3.3,()=>{L.g=null;});Q.end=4.4;}
@@ -2789,16 +2791,16 @@ function tillFrame(dt){if(!TILLS.list){if(!TLVST.shops.length&&!(TLVS.s3||[]).le
     // (its moving parts)
     const D=T.dr;if(D.s!==D.to){D.v=D.to?D.s+dt/0.24:D.s-dt/0.3;D.s=clamp(D.v,0,1);}T.drawer.position.z=OPENZ*(D.to?1-Math.pow(1-D.s,3):D.s*D.s*(3-2*D.s));
     const P=T.pr;P.s=P.to?Math.min(1,P.s+dt/0.8):0;T.rcpt.scale.y=0.012+0.1*Math.floor(P.s*14)/14;
-    const o=T.prop;if(o.m){o.m.t=Math.min(1,o.m.t+dt/0.8);const k=sstep(0,1,o.m.t);o.x=o.x0+(o.m.x-o.x0)*k;o.z=o.z0+(o.m.z-o.z0)*k;o.r=o.r0+(o.m.r-o.r0)*k;o.y=0.03*Math.sin(k*Math.PI);}T.propM=T.g.children[5];if(T.propM){T.propM.position.set(o.x,o.y||0,o.z);T.propM.rotation.y=o.r;}
+    const o=T.ps;if(o.m){o.m.t=Math.min(1,o.m.t+dt/0.8);const k=sstep(0,1,o.m.t);o.x=o.x0+(o.m.x-o.x0)*k;o.z=o.z0+(o.m.z-o.z0)*k;o.r=o.r0+(o.m.r-o.r0)*k;o.y=0.03*Math.sin(k*Math.PI);}T.prop.position.set(o.x,o.y||0,o.z);T.prop.rotation.y=o.r;
     if(T.hit.size){const A=T.keys.geometry.attributes.position,a=A,ds={};for(const [k,v] of T.hit){const u=v+dt;if(u>0.2){T.hit.delete(k);ds[k]=0;}else{T.hit.set(k,u);ds[k]=u<0.04?u/0.04:u<0.09?1:Math.max(0,1-(u-0.09)/0.08);}}
       for(let i=0;i<a.count;i++){const d=ds[T.ki[i]];if(d!==undefined)a.setY(i,T.ky[i]-0.0042*d);}A.needsUpdate=true;}
     if(T.dirty)tillDraw(T);
     for(const k in T.items){const m=T.items[k];if(m.visible&&m.userData.at<clock-0.25)m.visible=false;}}}
 // (for the tests: a till's service set to a moment, held there)
-function tillCheck(){return TILLS.list.filter(T=>T.a&&T.near).map(T=>{const out={n:T.n,t:T.Q?+T.Q.t.toFixed(2):null,cleared:T.cleared};for(const s of 'LR'){const H=T.a.H[s],p=T.S.seller.pm&&T.S.seller.pm.p;if(!p)continue;
+function tillCheck(){return TILLS.list.filter(T=>T.a&&T.near).map(T=>{const out={n:T.n,t:T.Q?+T.Q.t.toFixed(2):null,cleared:T.cleared};for(const [s,r,q,nm] of [['L',T.a,T.S.seller,'L'],['R',T.a,T.S.seller,'R']].concat(T.cust&&T.cust.trig?[['R',T.cust.trig,T.cust,'cust']]:[])){const H=r.H[s],p=q.pm&&q.pm.p;if(!p)continue;
     const u=jsBone(p,'upperarm_'+s),h=jsBone(p,'hand_'+s);u.updateWorldMatrix(true,true);_ra.setFromMatrixPosition(u.matrixWorld);_rb.setFromMatrixPosition(h.matrixWorld);const d=_ra.distanceTo(_rb);_tG.copy(H.p).applyMatrix4(T.M);
-    let tip=null;if(H.g&&H.g.r==='tip'){const b2=jsBone(p,TF[H.g.tf]+'02_'+s),b3=jsBone(p,TF[H.g.tf]+'03_'+s);_ra.setFromMatrixPosition(b2.matrixWorld);_rc.setFromMatrixPosition(b3.matrixWorld);_ra.subVectors(_rc,_ra).multiplyScalar(0.85).add(_rc).applyMatrix4(_tM.copy(T.M).invert());const P=H.g.fn?H.g.fn(T.a.t-H.g.t0):H.g.p;tip=[_ra.x-P[0],_ra.y-P[1],_ra.z-P[2]].map(v=>+(v*1000).toFixed(0));}
-    out[s]={w:+H.w.toFixed(2),p:H.p.toArray().map(v=>+v.toFixed(3)),reach:+d.toFixed(3),miss:+(_rb.distanceTo(_tG)*1000).toFixed(0),tip,it:H.it};}return out;});}
+    let tip=null;if(H.g&&H.g.r==='tip'){const b2=jsBone(p,TF[H.g.tf]+'02_'+s),b3=jsBone(p,TF[H.g.tf]+'03_'+s);_ra.setFromMatrixPosition(b2.matrixWorld);_rc.setFromMatrixPosition(b3.matrixWorld);_ra.subVectors(_rc,_ra).multiplyScalar(0.85).add(_rc).applyMatrix4(_tM.copy(T.M).invert());const P=H.g.fn?H.g.fn(r.t-H.g.t0):H.g.p;tip=[_ra.x-P[0],_ra.y-P[1],_ra.z-P[2]].map(v=>+(v*1000).toFixed(0));}
+    out[nm]={w:+H.w.toFixed(2),p:H.p.toArray().map(v=>+v.toFixed(3)),reach:+d.toFixed(3),miss:+(_rb.distanceTo(_tG)*1000).toFixed(0),tip,it:H.it};}return out;});}
 // (the detailed shop the point is in, at that height)
 function tlvShop3At(x,z,y){if(!TLV||!TLVS.s3)return null;for(const R of TLVS.s3)if(Math.abs(y-R.y-1.4)<2.2&&tlvInPolyXZ(x,z,R.o.rect))return R;return null;}
 // (a geometry with plain float attributes: the published page's models have interleaved and quantized ones, which
