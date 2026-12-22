@@ -8,14 +8,14 @@ def clay(clothed=False):
     ys=[.90,.945,1.00,1.06,1.12,1.18,1.26,1.34,1.42,1.48,1.53,1.57,1.605];a=[6,12.5,15.8,16.6,16.1,15.4,15.5,16.4,17.2,16.6,13.6,9.2,6];bb=[5,8.5,11.6,12.0,10.4,9.4,9.7,10.9,11.8,11.8,10.6,8.8,7.0];bf=[4,7.0,9.8,11.2,11.8,11.9,11.6,11.7,11.9,10.8,8.2,6.0,5.0];y0,y1=ys[0],ys[-1]
     K.add(loft([V(0,y0,-.004),V(0,y1,-.004)],S(*[((y-y0)/(y1-y0),p,p,q,r,0,0) for y,p,q,r in zip(ys,a,bb,bf)]),n=2.35,k=.02))
     # --- the neck: forward, wider at the trapezius, the sterno-mastoids from behind the ear to the notch, the larynx
-    K.add(loft([V(0,1.52,-.022),V(0,1.62,-.002),V(0,1.70,.014),V(0,1.80,.030)],S((0,4.5,4.5,4.0,3.5,0,0),(.33,5.9,5.9,5.9,5.3,0,0),(.62,5.7,5.7,5.8,5.6,0,0),(1,5.6,5.6,6.2,5.0,0,0)),k=.03))
-    K.mirror(cone((.062,1.735,.0),(.012,1.578,.054),cm(1.35),cm(.85),k=.016),cone((.030,1.685,-.034),(.085,1.592,-.028),cm(3.3),cm(3.4),k=.03),cone((.085,1.592,-.028),(.185,1.553,-.008),cm(3.4),cm(2.4),k=.03))
+    K.add(loft([V(0,1.52,-.022),V(0,1.62,-.002),V(0,1.70,.014),V(0,1.80,.030)],S((0,4.2,4.2,3.8,3.3,0,0),(.33,5.15,5.15,5.0,4.7,0,0),(.62,4.95,4.95,4.7,4.9,0,0),(1,4.9,4.9,5.0,4.6,0,0)),k=.03))
+    K.mirror(cone((.062,1.735,.0),(.012,1.578,.054),cm(1.15),cm(.75),k=.018),cone((.026,1.685,-.026),(.080,1.588,-.028),cm(2.7),cm(3.1),k=.035),cone((.085,1.592,-.028),(.185,1.553,-.008),cm(3.4),cm(2.4),k=.03))
     K.add(ell((0,1.652,.060),cm([1.35,1.9,1.35]),k=.022),ell((0,1.583,.064),cm([1.5,1.3,1.0]),k=.018,op='s'))
     # --- chest: pectorals, the breastbone's groove, collar bones, shoulder blades, spine, stomach, hips
     K.mirror(ell((.082,1.452,.082),cm([8.6,6.0,3.2]),frame((.25,1,-.1),(.25,.12,1)),k=.03),ell((.095,1.425,-.085),cm([5.8,8.5,3.6]),k=.05),ell((.13,1.36,-.05),cm([4.6,10,5]),k=.05))
     A=[K.on((x,y,.3),(0,-.12,-1))-V(0,0,cm(z)) for x,y,z in ((.022,1.583,.25),(.06,1.590,.1),(.105,1.592,.15),(.15,1.590,.45),(.186,1.586,.8))]     # (the collar bone: an S from the notch to the shoulder's point)
-    K.mirror(*[cone(p,q,cm(.62),cm(.62),k=.013) for p,q in zip(A[:-1],A[1:])],ell((.09,1.613,.052),cm([3.6,1.2,1.6]),k=.02,op='s'))
-    K.add(cone((0,1.50,.122),(0,1.42,.134),cm(.9),cm(.7),k=.028,op='s'),cone((0,1.45,-.142),(0,1.13,-.112),cm(1.1),cm(1.0),k=.045,op='s'),ell((0,1.155,.075),cm([10.5,9.5,5.4]),k=.05),ell((0,1.137,K.on((0,1.137,.3),(0,0,-1))[2]+.001),cm([.75,.6,.8]),k=.008,op='s'))
+    K.mirror(*[cone(p,q,cm(.60),cm(.60),k=.018) for p,q in zip(A[:-1],A[1:])],ell((.09,1.613,.052),cm([3.6,1.2,1.6]),k=.02,op='s'))
+    K.add(cone((0,1.50,.128),(0,1.42,.140),cm(.9),cm(.7),k=.03,op='s'),cone((0,1.45,-.142),(0,1.13,-.112),cm(1.1),cm(1.0),k=.045,op='s'),ell((0,1.155,.075),cm([10.5,9.5,5.4]),k=.05),ell((0,1.137,K.on((0,1.137,.3),(0,0,-1))[2]+.001),cm([.75,.6,.8]),k=.008,op='s'))
     K.mirror(ell((.122,1.135,.01),cm([4.6,5.2,8.0]),k=.05),ell((.066,.985,-.062),cm([7.6,8.2,6.6]),k=.03))      # (flanks, seat)
     # --- the arm
     sh,el,wr=j('upperarm'),j('lowerarm'),j('hand');ax=unit(el-sh);fx=unit(wr-el);H=M0['hand_L'][:3,:3]
@@ -42,14 +42,14 @@ def clay(clothed=False):
     for i,f in enumerate(('index','middle','ring','pinky')):
         a,b,c=[j(f+f'0{n}') for n in (1,2,3)];e=c+unit(c-b)*cm([1.95,2.05,2.0,1.75][i]);r=kr[i];d0,d1,d2=unit(b-a),unit(c-b),unit(e-c);o=lambda d:unit(pl-d*(pl@d))
         web=hs*cm([.12,.03,-.03,-.12][i])
-        q+=[cone(a+web,b,cm(1.0*r),cm(.88*r),k=.0075),cone(b,c,cm(.86*r),cm(.78*r),k=.004),cone(c,e,cm(.77*r),cm(.62*r),k=.004)]
-        q+=[ell(b-o(unit(d0+d1))*cm(.18),cm([.94*r,.62,.86*r]),frame(d0+d1,-o(unit(d0+d1))),k=.005),ell(c-o(unit(d1+d2))*cm(.12),cm([.83*r,.5,.75*r]),frame(d1+d2,-o(unit(d1+d2))),k=.004)]    # (the joints)
+        q+=[cone(a+web,b,cm(1.06*r),cm(.95*r),k=.009),cone(b,c,cm(.94*r),cm(.86*r),k=.006),cone(c,e,cm(.85*r),cm(.70*r),k=.005)]
+        q+=[ell(b-o(unit(d0+d1))*cm(.18),cm([.97*r,.7,.9*r]),frame(d0+d1,-o(unit(d0+d1))),k=.005),ell(c-o(unit(d1+d2))*cm(.12),cm([.87*r,.55,.79*r]),frame(d1+d2,-o(unit(d1+d2))),k=.004)]    # (the joints)
         q+=[ell(mid(a,b,.55)+o(d0)*cm(.3),cm([.78*r,1.1,.72*r]),frame(d0,o(d0)),k=.005),ell(mid(b,c,.5)+o(d1)*cm(.25),cm([.7*r,.75,.66*r]),frame(d1,o(d1)),k=.004),ell(mid(c,e,.55)+o(d2)*cm(.2),cm([.68*r,.95,.6*r]),frame(d2,o(d2)),k=.005)]   # (pads)
-        q+=[ell(a-pl*cm(.42)-hd*cm(.1),cm([.72,.85,.75])*r,frame(hd,bk),k=.009),cone(a-pl*cm(.95)-hd*cm(.9),wr+hd*cm(1.0)+(a-wr-hd*((a-wr)@hd))*.42-pl*cm(1.42),cm(.24),cm(.16),k=.008)]         # (knuckle, tendon)
+        q+=[ell(a-pl*cm(.42)-hd*cm(.1),cm([.70,.9,.62])*r,frame(hd,bk),k=.009),cone(a-pl*cm(.95)-hd*cm(.9),wr+hd*cm(1.0)+(a-wr-hd*((a-wr)@hd))*.42-pl*cm(1.42),cm(.24),cm(.16),k=.008)]         # (knuckle, tendon)
         # the nail: a plate sunk in the back of the tip
         for bb_,ee in ((b,d0),(c,d1)):
             t=-o(unit(ee+(d1 if ee is d0 else d2)));
-            for s in (-.13,.13):q+=[cone(bb_+t*cm(.80*r)+unit(ee)*cm(s)+hs*cm(-.35),bb_+t*cm(.80*r)+unit(ee)*cm(s)+hs*cm(.35),cm(.035),cm(.035),k=.0016,op='s')]
+            for s in (-.13,.13):q+=[cone(bb_+t*cm(.90*r)+unit(ee)*cm(s)+hs*cm(-.35),bb_+t*cm(.90*r)+unit(ee)*cm(s)+hs*cm(.35),cm(.035),cm(.035),k=.0016,op='s')]
     d1,d2=unit(t2-t1),unit(t3-t2);e=t3+unit(t3-t2)*cm(2.35);tn=unit(np.cross(d2,np.cross(-hs*.55+pl*.8,d2)))     # (the thumb's pad looks across the palm)
     q+=[cone(t2,t3,cm(1.12),cm(.98),k=.006),cone(t3,e,cm(.98),cm(.72),k=.004),ell(t3-tn*cm(.12),cm([1.06,.6,.96]),frame(d2,-tn),k=.005),ell(mid(t3,e,.55)+tn*cm(.25),cm([.9,1.25,.7]),frame(d2,tn),k=.006),ell(t2-tn*cm(.2),cm([1.08,.8,1.02]),frame(d1+d2,-tn),k=.007)]
     K.mirror(*q)

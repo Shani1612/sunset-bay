@@ -18,16 +18,17 @@ def clay():
     K=body.clay();w=F.world;c=cm
     K.add(ell(w((0,5.35,-4.45)),c([7.65,8.35,9.55]),k=.02),ell(w((0,3.2,-8.2)),c([6.3,6.3,5.9]),k=.03))
     K.mirror(cone(w((6.0,.3,-3.0)),w((5.35,-4.55,-2.3)),c(1.2),c(1.1),k=.03),cone(w((5.35,-4.55,-2.3)),w((1.9,-8.1,2.9)),c(1.1),c(1.1),k=.025),ell(w((4.9,2.6,-1.5)),c([2.4,4.2,4.2]),k=.03),cone(w((5.2,-3.4,-3.6)),w((2.6,-6.6,-3.5)),c(2.6),c(3.0),k=.04))
-    K.add(ell(w((0,-3.6,-1.0)),c([5.2,4.6,4.6]),k=.03),ell(w((0,-7.0,-.6)),c([3.6,1.9,3.2]),k=.035),loft([w((0,-9.5,-5.6)),w((0,-2,-6.6)),w((0,2,-7.2))],[[t]+list(c([a,a,b,b,0,0])) for t,a,b in ((0,5.4,4.6),(.6,5.6,4.8),(1,5.2,4.6))],k=.03))
+    K.add(ell(w((0,-3.6,-1.0)),c([5.2,4.6,4.6]),k=.03),ell(w((0,-7.0,-.6)),c([3.6,1.9,3.2]),k=.035),loft([w((0,-9.5,-5.6)),w((0,-2,-6.6)),w((0,2,-7.2))],[[t]+list(c([a,a,b,b,0,0])) for t,a,b in ((0,4.7,4.0),(.6,5.0,4.4),(1,5.0,4.5))],k=.03))
     K.mirror(*ear());return K
 def build(h=.0016,lvl=3):
     """-> the head and body as one surface: verts, faces, and which come from the face's level"""
     K=clay();v,f=K.mesh((-.75,-.012,-.22),(.75,1.92,.48),.0030);v[:,1]=np.maximum(v[:,1],0)
-    vh,fh=K.mesh((-.115,1.60,-.14),(.115,1.92,.20),h);return K,(v,f),(vh,fh)
+    vh,fh=K.mesh((-.115,1.60,-.14),(.115,1.92,.20),h);return K,(trim(v),f),(trim(vh),fh)
 sst=lambda x,a,b:(lambda t:t*t*(3-2*t))(np.clip((x-a)/(b-a),0,1))
 def fit(vh,L0,OV,n):
     """the skull's skin near the face's edge moved on to it"""
     e=L0[OV];t=cKDTree(vh);d,i=t.query(e);D=e-vh[i];T=cKDTree(vh[i]);dd,k=T.query(vh,k=8);w=np.exp(-(dd/.012)**2)+1e-9;m=(D[k]*w[...,None]).sum(1)/w.sum(1)[:,None];fall=np.exp(-(dd[:,0]/.020)**2)*(1-sst(np.abs(vh[:,0])/F.FS,7.5,8.4)*sst(-F.local(vh)[:,2],2.0,3.4));return vh+m*fall[:,None]
+def trim(v):return F.world(F.trim(F.local(v)))
 def boundary(f):
     e={}
     for a,b,c in f:

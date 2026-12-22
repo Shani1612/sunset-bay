@@ -41,6 +41,9 @@ def seg(p,L):
         a,e=L[i],L[i+1]-L[i];t=np.clip((q-a)@e/(e@e),0,1);r=np.linalg.norm(q-a-t[:,None]*e,axis=1);m=r<d;d[m]=r[m];u[m]=(i+t[m])/n
     return d,u
 g=lambda d,w:np.exp(-(d/w)**2)
+def trim(p):
+    """the head narrowed: the cheeks a little, the jaw more (the average face is wider than his); nothing below the neck"""
+    p=np.array(p,float);x,y,z=p.T;a=np.interp(y,[-14,-11,-9,-7,-4.5,-1.5,1.5,4.5,8,12],[0,.35,.75,1.05,1.20,.90,.62,.50,.40,.25]);t=np.clip((np.abs(x)-np.interp(y,[-4.5,.2],[1.6,4.3]))/np.interp(y,[-4.5,.2],[4.6,2.3]),0,1);p[:,0]=x-np.sign(x)*a*t*t*(3-2*t);return p
 def cage():
     v,f=obj();v=v-[0,0,0]
     def push(c,d,r,both=1):
@@ -65,6 +68,7 @@ def cage():
     for i in (61,291):v[i,1]=-4.29
     for i,t in zip(LM,range(20)):
         if t in(0,10):v[i,1]=-4.28
+    v=trim(v)*1.;v[ER_+EL_]=v[ER_+EL_]*1.
     f=np.array([t for t in f if not(all(a in ER_ for a in t) or all(a in EL_ for a in t) or all(a in LI for a in t))])
     return v,f
 def rims(v,f):
