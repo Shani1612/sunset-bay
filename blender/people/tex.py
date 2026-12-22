@@ -18,10 +18,10 @@ def sm(a,b,x):t=np.clip((x-a)/(b-a),0,1);return t*t*(3-2*t)
 def nrm(h,k):
     gy,gx=np.gradient(h);n=np.dstack([-gx*k,gy*k,np.ones_like(h)]);n/=np.linalg.norm(n,axis=2,keepdims=True);return n
 Z=np.load('uv.npz')
-def raster(s):
-    P=np.full((s,s,3),np.nan,np.float32)
+def raster(s,at=None):
+    at=Z['pos'] if at is None else at;P=np.full((s,s,3),np.nan,np.float32)
     uv=Z['uv'].copy();uv[...,1]=1-uv[...,1];uv=uv*s
-    for t,p in zip(uv,Z['pos']):
+    for t,p in zip(uv,at):
         x0,y0=np.floor(t.min(0)-1).astype(int);x1,y1=np.ceil(t.max(0)+1).astype(int);x0,y0=max(x0,0),max(y0,0);x1,y1=min(x1,s-1),min(y1,s-1)
         X,Y=np.meshgrid(np.arange(x0,x1+1)+.5,np.arange(y0,y1+1)+.5);a,b,c=t;d=(b[1]-c[1])*(a[0]-c[0])+(c[0]-b[0])*(a[1]-c[1])
         if abs(d)<1e-9:continue
@@ -29,6 +29,7 @@ def raster(s):
         k=(w0>-.08)&(w1>-.08)&(w2>-.08);P[y0:y1+1,x0:x1+1][k]=(w0[k,None]*p[0]+w1[k,None]*p[1]+w2[k,None]*p[2])
     i=nd.distance_transform_edt(np.isnan(P[...,0]),return_distances=False,return_indices=True);return P[i[0],i[1]]
 P=raster(1024);P=np.dstack([nd.zoom(P[...,k],S/1024,order=1) for k in range(3)]);x,y,z=P[...,0],P[...,1],P[...,2]
+ao=nd.zoom(nd.gaussian_filter(raster(1024,np.repeat(Z['ao'][...,None],3,2))[...,0],2.5),S/1024,order=1)
 eL,eR,lip,nose=Z['eyeL'],Z['eyeR'],Z['lips'],Z['nose'];ec=(eL+eR)/2
 head=sm(lip[2]-.075,lip[2]-.055,z)
 C=json.load(open(os.path.join(SRCD,'look.json')))
@@ -86,8 +87,12 @@ if sc is not None:
     ns=nd.gaussian_filter1d(nz,14,axis=1)*3.2;edge=sm(.30,.72,sc+ns*.45+noise(S,14,11)*.16+noise(S,60,12)*.12)*sm(.02,.16,sc)
     c=c*(1-edge[...,None]*.93)+hc*(.62+ns[...,None]*.35)*edge[...,None]*.93
 else:edge=0
+# the brows, on the skin itself: hairs drawn by atlas.py
+bw=np.asarray(Image.open('atlas/skin_M_m.png').convert('RGB').resize((S,S),Image.BICUBIC))[...,2].astype(np.float32)/255;bw=np.clip(bw*1.15,0,1)*.88
+c=c*(1-bw[...,None])+hc*(.55+ns_b*.2 if (ns_b:=np.clip(noise(S,9,31),-1,1)[...,None]) is not None else 1)*bw[...,None]
+ak=np.clip((ao-.12)/.80,.10,1)[...,None];c*=ak**np.array([.62,.92,1.02],np.float32)
 save(c,'skin.png');n=nrm(h,C['bump']);save(n*.5+.5,'skin_n.png')
-ro=.53+noise(S,40,12)*.03-ntip*.13-fore*.08-lipm*.2+por*.10+beard*.06-cheek*.03+np.asarray(edge)*.2;ro=np.clip(ro,.26,.9)
+ro=.53+noise(S,40,12)*.03-ntip*.13-fore*.08-lipm*.2+por*.10+beard*.06-cheek*.03+np.asarray(edge)*.2;ro=np.clip(ro+(1-ak[...,0])*.18,.26,.92)
 save(np.dstack([np.zeros_like(ro),ro,np.zeros_like(ro)]),'skin_r.png')
 if '--skin' in sys.argv:sys.exit()
 # ---- clothes
@@ -128,11 +133,11 @@ t=np.linspace(0,1,H0)[:,None];b=(.52+.62*t**.7)*(.45+1.1*v);col=hc*b[...,None]*1
 Image.fromarray((np.dstack([np.clip(col,0,1),al])*255).astype(np.uint8)).save('tex/strand.png')
 # eyes: the brown toned to a natural hazel brown, a soft shade under the lids is the light's
 e=im('eyes/materials/brown_eye.png');rgb=e[...,:3];iris=sm(.10,.25,rgb.max(2)-rgb.min(2))*(rgb.max(2)<.62)
-g=rgb.mean(2,keepdims=True);br=g*np.array([1.75,1.15,.66])*1.35;rgb=np.where(nd.gaussian_filter(iris,1.2)[...,None]>.4,br,g+(rgb-g)*.8);rgb=np.where((g>.55),np.clip(rgb*np.array([1.0,.985,.965])*.98,0,1),rgb)
+g=rgb.mean(2,keepdims=True);br=g*np.array([1.75,1.15,.66])*1.35;rgb=np.where(nd.gaussian_filter(iris,1.2)[...,None]>.4,br,g+(rgb-g)*.8);rgb=np.where((g>.55),np.clip(rgb*np.array([1.0,.965,.93])*.80,0,1),rgb)
 save(np.dstack([rgb,e[...,3]]),'eye.png')
 
 b=im('eyebrows/eyebrow012/eyebrow012.png',1024);al=b[...,3]
 al=np.clip(al*1.15+1.5*(al-nd.gaussian_filter(al,7)),0,1);al[al<.02]=0;v=nd.gaussian_filter(R.normal(size=(1024,1024)),(1.5,6))*8
-save(np.dstack([np.ones((1024,1024,1))*(hc*(.62+.22*np.clip(v,-1,1)[...,None])),al]),'brow.png')
-b=im('eyelashes/eyelashes01/eyelashes01.png',1024);al=b[...,3];lo=np.zeros_like(al);lo[int(.52*1024):]=1
+save(np.dstack([np.ones((1024,1024,1))*(hc*(.95+.25*np.clip(v,-1,1)[...,None])),al]),'brow.png')
+b=im('eyelashes/eyelashes01/eyelashes01.png',1024);al=b[...,3];lo=np.zeros_like(al);lo[int(.52*1024):]=1;al=al*(1-lo)      # (the upper lid's only: the lower ones turn to dots from afar)
 al=np.where(lo>0,np.clip(nd.gaussian_filter(al,.8)*1.0-.30,0,1)*.95,np.clip(al*1.0-.05,0,1));save(np.dstack([np.zeros((1024,1024,3))+.035,al]),'lash.png')

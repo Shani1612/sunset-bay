@@ -2,7 +2,7 @@
 # game's clips fit as they are (grafted, not resampled; the hips' height scaled)
 import math,bpy,sys,os,json,struct,numpy as np
 from mathutils import Matrix,Vector,Quaternion
-SRCD=os.path.dirname(os.path.abspath(__file__));HERE=os.environ.get('PEOPLE_WORK',SRCD);SRC=SRCD+'/../../city/assets/player.glb';OUT=HERE+'/out/hum.glb';os.makedirs(HERE+'/out',exist_ok=True)
+SRCD=os.path.dirname(os.path.abspath(__file__));HERE=os.environ.get('PEOPLE_WORK',SRCD);SRC=HERE+'/player_src.glb';OUT=HERE+'/out/hum.glb';os.makedirs(HERE+'/out',exist_ok=True)
 bpy.ops.wm.open_mainfile(filepath=HERE+'/hum2.blend');sc=bpy.context.scene
 pre=set(bpy.data.objects);bpy.ops.import_scene.gltf(filepath=SRC);src=[o for o in bpy.data.objects if o not in pre]
 S=next(o for o in src if o.type=='ARMATURE');SH=max((S.matrix_world.inverted()@o.matrix_world@v.co).z for o in src if o.type=='MESH' and o.name.startswith('LOD0') for v in o.data.vertices)
@@ -14,7 +14,7 @@ for s,g in (('Left','L'),('Right','R')):
     MAP.update({s+'Shoulder':'clavicle_'+g,s+'Arm':'upperarm_'+g,s+'ForeArm':'lowerarm_'+g,s+'Hand':'hand_'+g,s+'UpLeg':'thigh_'+g,s+'Leg':'calf_'+g,s+'Foot':'foot_'+g,s+'ToeBase':'toes_'+g})
     for f in ('Thumb','Index','Middle','Ring','Pinky'):
         for i in (1,2,3):MAP[s+'Hand'+f+str(i)]='%s0%d_%s'%(f.lower(),i,g)
-rig=bpy.data.objects['Rig'];P={o.name[2:]:o for o in bpy.data.objects if o.name.startswith('P_')}
+rig=bpy.data.objects['Rig'];P={o.name[2:]:o for o in bpy.data.objects if o.name.startswith('P_') and o.name!='P_brows'}     # (the brows are on the skin)
 top=max(v.co.z for v in P['skin'].data.vertices);K=SH/top;print('scale',K,'src height',SH)
 bpy.context.view_layer.objects.active=rig
 for b in rig.data.bones:
@@ -74,15 +74,6 @@ out=[]
 for k,o in P.items():
     if len(o.vertex_groups)>1:lim(o)
     o.name='LOD0_'+k;o.data.name=o.name;out.append(o)
-def dec(k,n,r):
-    o=P[k].copy();o.data=P[k].data.copy();sc.collection.objects.link(o);o.name=n+k;o.data.name=o.name
-    if o.data.shape_keys:o.shape_key_clear()
-    if r<1:
-        m=o.modifiers.new('d','DECIMATE');m.ratio=r;bpy.context.view_layer.objects.active=o;o.modifiers.move(len(o.modifiers)-1,0);bpy.ops.object.modifier_apply(modifier='d');lim(o)
-    out.append(o)
-for k,r in (('skin',.35),('cloth',.35),('shoes',.35),('hair',1),('eyes',.4),('brows',1)):dec(k,'LOD1_',r)
-h=bpy.data.objects['LOD1_hair'];import bmesh;bm=bmesh.new();bm.from_mesh(h.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.index%50>=0 and f.index>5200],context='FACES');bm.to_mesh(h.data);bm.free()
-dec('cloth','LOD2_',.12);dec('skin','LOD2_',.05)
 # lighter textures; plain alpha for the export
 for i in bpy.data.images:
     if i.size[0]:
@@ -102,16 +93,27 @@ def acc(i,k=None):
     J['bufferViews'].append({'buffer':0,'byteOffset':len(jb),'byteLength':d.nbytes});jb.extend(d.tobytes());c={kk:vv for kk,vv in a.items() if kk in('componentType','count','type')};c['bufferView']=len(J['bufferViews'])-1
     if a['type']=='SCALAR' or k:c['min']=[float(x) for x in d.min(0)];c['max']=[float(x) for x in d.max(0)]
     J['accessors'].append(c);return len(J['accessors'])-1
+from relax import relaxed
+import re;FT=re.compile(r'^(thumb|index|middle|ring|pinky)0\d_[LR]$');GRIP={'Jab','Cross','Guard','Phone','SitPhone','Drive','DriveL','DriveR'};RX=relaxed(J,ix);RR=relaxed(J,ix,16)
+def put(d,ty):
+    while len(jb)%4:jb.append(0)
+    J['bufferViews'].append({'buffer':0,'byteOffset':len(jb),'byteLength':d.nbytes});jb.extend(d.tobytes());c=dict(componentType=5126,count=len(d),type=ty,bufferView=len(J['bufferViews'])-1)
+    if ty=='SCALAR':c['min']=c['max']=[0.0]
+    J['accessors'].append(c);return len(J['accessors'])-1
+t1=put(np.zeros((1,1),np.float32),'SCALAR');HQ=[{n:put(np.array([q],np.float32),'VEC4') for n,q in x.items()} for x in (RX,RR)]
 J['animations']=[];seen={}
 for a in A['animations']:
     N={'name':a['name'],'channels':[],'samplers':[]}
     for c in a['channels']:
         n=A['nodes'][c['target']['node']]['name'];pt=c['target']['path']
         if n not in ix or not(pt=='rotation' or (n=='pelvis' and pt=='translation')):continue
+        if FT.match(n) and a['name'] not in GRIP:continue
         s=a['samplers'][c['sampler']]
         if s['input'] not in seen:seen[s['input']]=acc(s['input'])
         N['samplers'].append({'input':seen[s['input']],'interpolation':s.get('interpolation','LINEAR'),'output':acc(s['output'],(lambda d:d*ph) if pt=='translation' else None)})
         N['channels'].append({'sampler':len(N['samplers'])-1,'target':{'node':ix[n],'path':pt}})
+    if a['name'] not in GRIP:
+        for n,q in HQ[a['name']=='Run'].items():N['samplers'].append({'input':t1,'interpolation':'LINEAR','output':q});N['channels'].append({'sampler':len(N['samplers'])-1,'target':{'node':ix[n],'path':'rotation'}})
     J['animations'].append(N)
 for n,(t,r) in TIP.items():J['nodes'][ix[n]].setdefault('extras',{}).update(tip=t,tipR=r)
 J['asset'].setdefault('extras',{})['hands']=1

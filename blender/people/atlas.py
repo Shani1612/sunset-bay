@@ -111,9 +111,10 @@ if 'cloth' in do:
         l3=np.where(top[...,None],l3,low[0]);put(ix*K,iy*K,K,l3,np.where(top[...,None],nT,low[1]),np.ones((K,K)),np.where(top,dyeT,low[2]),low[3])
     one=np.ones((K,K),np.float32)
     tile6(0,0,G3(lt),one,nt,(jc,nj,dyeJ,.85))
-    q=G3(lt.copy());dy=one.copy();printon(q,dy,0,.545,.175,.155);tile6(1,0,q,dy,nt,(G3(lp),np_,one-.0,.8))
-    q=G3(lt.copy());dy=one.copy();printon(q,dy,1,.545,.175,.15);tile6(2,0,q,dy,nt,(G3(ls),ns_,1-dw,.92))
-    st=(np.mod(Pt[...,2],.036)<.0125).astype(np.float32);st=nd.gaussian_filter(st,.8)*sm(.012,.02,abs(Pt[...,2]-Pt[mt][:,2].max()));q=G3(lt)*(1-st[...,None])+st[...,None]*np.array([.10,.125,.22])*(lt/.84)[...,None];tile6(3,0,q,1-st,nt,(G3(lo),no,one,.85))
+    q=G3(lt.copy());dy=one.copy();printon(q,dy,0,.18,.175,.155);tile6(1,0,q,dy,nt,(G3(lp),np_,one-.0,.8))
+    q=G3(lt.copy());dy=one.copy();printon(q,dy,1,.18,.175,.15);tile6(2,0,q,dy,nt,(G3(ls),ns_,1-dw,.92))
+    mw_=mt.astype(np.float32);zs=nd.gaussian_filter(Pt[...,2]*mw_,11)/np.maximum(nd.gaussian_filter(mw_,11),1e-4);st=(np.mod(zs,.036)<.0125)     # (level, not following the cloth's folds)
+    st=st.astype(np.float32);st=nd.gaussian_filter(st,.8)*sm(.012,.02,abs(Pt[...,2]-Pt[mt][:,2].max()));q=G3(lt)*(1-st[...,None])+st[...,None]*np.array([.10,.125,.22])*(lt/.84)[...,None];tile6(3,0,q,1-st,nt,(G3(lo),no,one,.85))
     # the polo: a placket with three buttons; the collar's cloth beside; the leggings below
     q=lt.copy();npo=nt.copy();h=np.zeros((K,K),np.float32);front=Pt[...,1]<jp('spine03')[1];zt=Pt[mt][:,2].max();zp=Pt[...,2];zf=Pt[mt&front&(abs(Pt[...,0])<.01)][:,2].max()
     pl=front&(abs(Pt[...,0])<.0165)&(zp>zf-.135);h+=nd.gaussian_filter(pl.astype(np.float32),1.);q*=1-.16*np.abs(nd.gaussian_filter(pl.astype(np.float32),1.4)-.5<.0)*0;ed=nd.gaussian_filter(np.abs(nd.sobel(pl.astype(np.float32),1))+np.abs(nd.sobel(pl.astype(np.float32),0)),.8);q*=1-np.clip(ed,0,1)*.16;q[pl&(abs(Pt[...,0]-.0)<.0012)]*=.72;dyp=one.copy();bt=np.zeros((K,K),np.float32)

@@ -10841,9 +10841,10 @@ const CLOTH_SPRINGS=[
 const clampR=(v,[a,b])=>Math.max(a,Math.min(b,v));
 function sstep(a,b,x){const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-2*t);}
 // (the user's own player model: its hips' height from its rest pose; only its nearest level of detail drawn)
-function heroHip(root){let own=false;root.traverse(o=>{if(o.isMesh&&/^NPC_Own/.test(o.material.name||'')){own=true;if(/^LOD[12]_/.test(o.name))o.visible=false;}});
+function heroHip(root){let own=false;root.traverse(o=>{if(o.isMesh&&/^NPC_Own|^HUM_/.test(o.material.name||'')){own=true;if(/^LOD[12]_/.test(o.name))o.visible=false;}});
   const pel=own&&root.getObjectByName('pelvis');if(!pel)return 1.01;
   root.updateMatrixWorld(true);const r=new THREE.Vector3().setFromMatrixPosition(root.matrixWorld);return new THREE.Vector3().setFromMatrixPosition(pel.matrixWorld).y-r.y;}
+function heroFace(root){const f=[];root.traverse(o=>{if(o.morphTargetDictionary&&o.morphTargetDictionary.blinkL!==undefined)f.push(o);if(o.isMesh&&/cornea/i.test(o.material.name||''))o.castShadow=false;});return f;}
 function makeHero(G){
   peopleReal(G);const root=G.scene,g=new THREE.Group();g.add(root);scene.add(g);
   const done=new Set();
@@ -10859,6 +10860,8 @@ function makeHero(G){
     // hollows (the eyelids under the brow, round the nose), the eyeballs sit in their sockets' shade)
     if(/^MBLab_skin/.test(m.name))m.envMapIntensity=SKIN_SKY;
     if(/^MBlab_human_eyes|^MBLab_Iris|^MBlab_pupil/.test(m.name))m.color.multiplyScalar(EYE_SHADE);
+    if(/^HUM_cornea/.test(m.name)){m.blending=THREE.AdditiveBlending;m.transparent=true;m.color.setRGB(0,0,0);m.roughness=0.06;m.envMapIntensity=0.5;m.depthWrite=false;}    // (only its glint)
+    else if(/^HUM_(Hair|Brows)/.test(m.name)){m.envMapIntensity=0.12;m.roughness=0.74;if(/Brows/.test(m.name)){m.color.setRGB(1.9,1.75,1.6);m.alphaTest=0.32;}}else if(/^HUM_Teeth/.test(m.name)){m.color.multiplyScalar(0.62);m.envMapIntensity=0.3;}
     peopleLook(m,{skin:/^MBLab_skin/.test(m.name),cloth:half>=0,shoe:/^Sneaker_Leather/.test(m.name)?1:/^Sole_Rubber/.test(m.name)?2:0});});
   root.traverse(o=>{if(o.isMesh&&!/eyelash|cornea/i.test(o.material.name))o.layers.enable(6);});      // (the people's shadow map)
   const mixer=new THREE.AnimationMixer(root),A={},w={};
@@ -10870,7 +10873,7 @@ function makeHero(G){
   const press=[];
   root.traverse(o=>{const d=o.morphTargetDictionary;if(!d)return;
     for(const [k,a] of [['ArmsDown',['Idle','Walk']],['ArmsDownRun',['Run']]])if(d[k]!==undefined)press.push([o,d[k],a]);});
-  return {hero:true,g,root,mixer,A,w,cloth,press,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};
+  return {hero:true,g,root,mixer,A,w,cloth,press,face:heroFace(root),ft:0,blink:2,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};
 }
 const _hq=new THREE.Quaternion(),_hq2=new THREE.Quaternion(),_hv=new THREE.Vector3();
 function animHero(h,dt,o){
@@ -10892,6 +10895,11 @@ function animHero(h,dt,o){
   // (Drive and Jump hold the arms away from the body)
   for(const [m,i,a] of h.press){let v=0;for(const n of a)v+=h.w[n]||0;m.morphTargetInfluences[i]=Math.min(1,v);}
   setFlex(h.flex);
+  // the face: a blink every few seconds, the lips and brows while talking or on the phone
+  if(h.face.length){h.ft+=dt;h.blink-=dt;if(h.blink<-0.16)h.blink=1.6+Math.random()*4;
+    const b=h.blink<0?Math.sin(Math.min(1,-h.blink/0.16)*Math.PI):0,tk=Math.min(1,(h.w.Talk||0)+(h.w.Phone||0)*0.7+(h.w.SitPhone||0)*0.7),t=h.ft,sy=Math.max(0,Math.sin(t*11.3)*0.6+Math.sin(t*7.1+1)*0.5)*(Math.sin(t*1.3)>-0.55?1:0);
+    const E={blinkL:b,blinkR:b,jawOpen:tk*sy*0.55,ooh:tk*Math.max(0,Math.sin(t*5.3))*0.35,smile:0.10+tk*0.18,browUp:tk*Math.max(0,Math.sin(t*0.9))*0.5};
+    for(const m of h.face)for(const k in E){const i=m.morphTargetDictionary[k];if(i!==undefined)m.morphTargetInfluences[i]=E[k];}}
   // cloth: springs driven by the body's acceleration in its own frame (forward / sideways)
   const x=h.g.position.x,z=h.g.position.z;h.t+=dt;
   // at the wheel the cloth rests (and getting in or out, a jump in position, is no acceleration)
@@ -10989,7 +10997,7 @@ function fabricMat(pal,morph,T){
 // are joined into one mesh (one draw call) on the shared atlas, without the skin and cloth that other parts cover
 // =====================================================================================================
 const PPC={   // the dyes, by garment
-  top:['#e9e7e1','#e9e7e1','#23252b','#2c3a52','#7d8f86','#b7564a','#d8b25a','#5f7fa0','#8a9a62','#c98a78','#6f6a78','#a8b9c4','#3f5a4c','#c9c2b2','#7a3440'],
+  top:['#f3f1ec','#f3f1ec','#1d1f24','#24344f','#6f9184','#b8412f','#dba63a','#3f78a8','#7f9444','#d0795f','#5e4f7a','#8fb6cc','#2c5a45','#cdbb98','#7a2235','#2f8f96'],
   denim:['#4a6288','#3c5074','#2c3850','#6d87a8','#23262d','#5a5d63','#8fa3b8'],
   cloth:['#b59f7c','#8b7a5e','#4a5140','#2b2f38','#6c6f73','#d3c9b4','#3a4a63','#7a5a44'],
   sweats:['#8b8d92','#2a2c31','#33415a','#5a6256','#6b2f38'],
@@ -11346,7 +11354,7 @@ function drawCrowd(){
     S.geo.attributes.aRow.array[i]=r.start+Math.min(r.n-1,Math.max(0,Math.floor(t*r.n)));
     const L=q.look,c=L.lin||(L.lin=[L.shirt,L.pants,L.shoes].map(h=>{_cc.set(h).convertSRGBToLinear();return [_cc.r,_cc.g,_cc.b];}));
     S.geo.attributes.aShirt.array.set(c[0],i*3);S.geo.attributes.aPants.array.set(c[1],i*3);S.geo.attributes.aShoes.array.set(c[2],i*3);
-    if(PQ){const k=PQ.skin==='d'?[0.16,0.08,0.05]:[0.46,0.26,0.18];S.geo.attributes.aSkin.array.set(PQ.cs||(PQ.cs=k.map((x,j)=>x*PQ.tone[j])),i*3);S.geo.attributes.aHair.array.set(PQ.bald?PQ.cs:PQ.hc,i*3);}
+    if(PQ){const k=PQ.skin==='d'?[0.16,0.08,0.05]:[0.46,0.26,0.18];S.geo.attributes.aSkin.array.set(PQ.cs||(PQ.cs=k.map((x,j)=>x*PQ.tone[j])),i*3);S.geo.attributes.aHair.array.set(PQ.ch||(PQ.ch=PQ.parts.includes('cap')||PQ.parts.includes('bucket')?PQ.lin.hat:PQ.bald?PQ.cs:PQ.hc.map(x=>x*0.55)),i*3);}
   }
   for(const id in CROWD)for(const S of CROWD[id].sets){S.mesh.count=S.n;const u=S.mesh.instanceMatrix;u.updateRange.offset=0;u.updateRange.count=S.n*16;u.needsUpdate=true;
     for(const k of ['aRow'].concat(CROWD[id].TK)){const a=S.geo.attributes[k];a.updateRange.offset=0;a.updateRange.count=k==='aRow'?S.n:S.n*3;a.needsUpdate=true;}}
@@ -14990,7 +14998,7 @@ function mpHero(){const G=PLAYERGLB;if(!G||!THREE.SkeletonUtils)return null;
   for(const c of G.animations){const a=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='Idle'?1:0);A[c.name]=a;w[c.name]=c.name==='Idle'?1:0;if(ONE_SHOT.includes(c.name))a.timeScale=0;}
   const cloth=CLOTH_SPRINGS.map(c=>({...c,b:root.getObjectByName(c.n),pp:0,pv:0,rr:0,rv:0})).filter(c=>c.b),press=[];
   root.traverse(o=>{const d=o.morphTargetDictionary;if(!d)return;for(const [k,a] of [['ArmsDown',['Idle','Walk']],['ArmsDownRun',['Run']]])if(d[k]!==undefined)press.push([o,d[k],a]);});
-  return {hero:true,g,root,mixer,A,w,cloth,press,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};}
+  return {hero:true,g,root,mixer,A,w,cloth,press,face:heroFace(root),ft:0,blink:2,hip:heroHip(root),last:null,vx:0,vz:0,ax:0,az:0,t:0,flex:flexRig(root)};}
 function mpName(A){if(!A)return '';if(A.nm)return A.nm;if(A.prof)return A.prof;const k=[...MP.av.keys()].indexOf(A.peer);return 'שחקן '+(k+2);}
 async function mpProfile(A){if(A.profAsked||!MP.user||!A.by)return;A.profAsked=true;
   try{const ps=await MP.user.profiles([A.by]);const p=ps&&ps[A.by];if(p&&p.name){A.prof=String(p.name).slice(0,20);A.labelKey=null;}}catch(e){}}
