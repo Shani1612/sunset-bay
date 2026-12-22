@@ -2374,7 +2374,7 @@ function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
     TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});}
 function tlvStreetNear(){const cx=player.x,cz=player.z;
   for(const S of TLVST.shops){const d=Math.hypot(S.x-cx,S.z-cz);
-    if(!S.root&&!S.busy&&d<90){S.busy=true;gltfL.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
+    if(!S.root&&!S.busy&&d<90){S.busy=true;if(!TLVST.L){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);}TLVST.L.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
     else if(S.root&&d>140)tlvStreetOut(S);}}
 function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k])M[k].dispose();M.dispose();}});}
 function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
