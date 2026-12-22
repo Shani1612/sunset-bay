@@ -166,10 +166,7 @@ body.touch #mpLog{bottom:300px}
   <div id="bar"><i></i></div>
   <div id="status">טוען את העיר…</div>
   <div class="tlvAttr" hidden>מפה: © OpenStreetMap contributors (ODbL)</div>
-  <div id="cityPick" role="group" aria-label="בחירת עיר">
-    <button id="cityBay" type="button">מפרץ השקיעה</button>
-    <button id="cityTlv" type="button">תל אביב</button>
-  </div>
+
   <input id="mpName" maxlength="20" autocomplete="off" placeholder="השם שלך מעל הראש (לא חובה)">
   <div id="mpModes" role="group" aria-label="בחירת חדר">
     <button id="mpSolo" type="button" aria-pressed="true" class="active">שחק לבד</button>
@@ -221,7 +218,7 @@ const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOK
 const CITY_TONE=LOOKQ.get('tone')||'aces';
 // (?city=tlv: Tel Aviv 1:1 from OpenStreetMap, tools/tlv/build.mjs's city/assets/tlv; without it nothing changes)
 // (Tel Aviv: ?city=tlv, or chosen on the start screen: kept for this tab, the page loaded again)
-const TLV=LOOKQ.get('city')==='tlv'||(!LOOKQ.has('city')&&(()=>{try{return sessionStorage.getItem('sb-city')==='tlv';}catch(e){return false;}})());
+const TLV=true;      // (the game is Tel Aviv only; the old bay city is no longer offered)
 {const pickCity=v=>{if(v===TLV)return;try{if(v)sessionStorage.setItem('sb-city','tlv');else sessionStorage.removeItem('sb-city');}catch(e){}
     if(LOOKQ.has('city')){const u=new URL(location.href);if(v)u.searchParams.set('city','tlv');else u.searchParams.delete('city');location.href=u.href;}else location.reload();};
   const b=document.getElementById('cityBay'),t=document.getElementById('cityTlv');
