@@ -139,7 +139,10 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   - the player: `build.py` → `tex.py` → `hair.py` → `exp.py` → `slim.py` → `arms.py city/assets/player.glb`. `exp.py`
     takes the clips from the older `player.glb` (commit `cd0f86e`), saved as `$PEOPLE_WORK/player_src.glb`.
 - `relax.py`: the resting fingers. `arms.py`: the arms' rest by the body; it runs once per file.
-- Known: some women's faces are a little masculine, and the bob hair is heavy and covers an eye.
+- Faces: `FACE` in `bodies.py` holds each sex's base features (lids, nose, chin, lips), and `fa`/`fb`/`fc` the variety
+  (the women have their own `fa` and `fb`). After changing them: `bodies.py`, `wardrobe.py`, `atlas.py skin`, `pack.py`,
+  then `git checkout` the two GLBs (`pack.py` overwrites them, and the head doesn't change them).
+- Known: `bob02`'s fringe still covers part of an eye (now rare), and the hair's front edge is a cut line up close.
 - The artifact holds at most 256 MB a version and is close to it: take unused files out before adding big ones.
 
 ## Tills, sellers and fingers
