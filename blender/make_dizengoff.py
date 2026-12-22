@@ -441,7 +441,7 @@ def make_interior():
     c[np.abs(Y - 0.3) < 0.02] *= 0.8; c[Y < 0.12] *= 0.75
     led = (Y > 0.03) & (Y < 0.09)                       # (the slab edge's light strip, photos)
     c[led] = C('#fff3dc'); S.put('fascia', c, np.where(led[..., None], C('#ffe9c4'), 0))
-    X, Y = S.grid('ceiling'); c = concrete(X, Y, '#e9ddc4', 130, 0.05)
+    X, Y = S.grid('ceiling'); c = concrete(X, Y, '#f1eee8', 130, 0.04)
     c[((X % 0.6) < 0.015) | ((Y % 0.6) < 0.015)] *= 0.85
     d = np.hypot((X % 1.8) - 0.9, (Y % 1.8) - 0.9)
     strip = (np.abs(Y - 2.7) < 0.07)                         # (a white light strip along the gallery, photos)
@@ -699,9 +699,10 @@ def make_shops():
                 W((x > 0.5) & (x < 1.3) & (Y > 1.2) & (Y < 2.2), C('#c4231e'))
             c = c * (0.8 + 0.3 * np.exp(-((Y - 1.4) / 1.6) ** 2))[..., None] * (0.9 + 0.12 * np.sin(np.pi * x / 6))[..., None]   # (bright: the game lights them at 0.4)
             c = c * 0.92 + 0.08 * C('#cfe0ea')[None, None] * (Y / 3.3)[..., None]
-            c = c * 0.72                                                          # (seen through the glass)
+            c = c * 0.5                                                           # (seen through the glass)
             refl = np.clip(np.sin((x * 0.9 + Y * 0.6) * 2.1 + i) * 0.5 + 0.5, 0, 1) ** 6
-            c = c + (C('#c9d6de') * 0.16)[None, None] * refl[..., None]
+            c = c + (C('#c9d6de') * 0.22)[None, None] * refl[..., None]
+            c = np.where((Y < DISP_H)[..., None] & (np.hypot((x % 1.5) - 0.75, (Y - 2.85) * 3) < 0.09)[..., None], C('#fff1d6'), c)
             mul_ = ((x % 2.0) < 0.07) | (x > 5.93) | (Y < 0.14) | ((Y > 2.9) & (Y < 3.0))
             W(mul_ & (Y < DISP_H), C('#1c1d1f'))
             W((Y < 0.1), C('#2a2a2b'))
@@ -871,8 +872,8 @@ def tex_floor():
     NX, NY = 1024, 2048
     X, Y = np.meshgrid((np.arange(NX) + 0.5) / NX * 10, (np.arange(NY) + 0.5) / NY * 2 * HW - HW)
     T = np.abs(Y)
-    bands = [(0.0, 1.7, '#8a4a3a'), (1.7, 3.5, '#d3c3a8'), (3.5, 5.6, '#8a4a3a'), (5.6, 7.4, '#4a4442'),
-             (7.4, 9.3, '#8a4a3a'), (9.3, 99, '#b8ab98')]
+    bands = [(0.0, 1.7, '#7d4536'), (1.7, 3.5, '#cbbca4'), (3.5, 5.6, '#7d4536'), (5.6, 7.4, '#3e3a38'),
+             (7.4, 9.3, '#cbbca4'), (9.3, 99, '#c2b6a4')]
     c = np.zeros(X.shape + (3,), np.float32)
     for t0, t1, h in bands:
         c = np.where(((T >= t0) & (T < t1))[..., None], C(h), c)
@@ -898,7 +899,7 @@ def tex_pavers(N=1024):
     row = np.floor(Y / 0.4).astype(int); xo = X + (row % 2) * 0.25
     ix = np.floor(xo / 0.5).astype(int) % 8
     sh = np.random.default_rng(600).uniform(-0.07, 0.07, (10, 8)).astype(np.float32)
-    c = C('#7d7064')[None, None] * (1 + sh[row % 10, ix] + 0.08 * (fbm(N, N, 4, 4, 3, 601) - 0.5) + 0.06 * (vnoise(N, N, 160, 160, 602) - 0.5))[..., None]
+    c = C('#6e6258')[None, None] * (1 + sh[row % 10, ix] + 0.08 * (fbm(N, N, 4, 4, 3, 601) - 0.5) + 0.06 * (vnoise(N, N, 160, 160, 602) - 0.5))[..., None]
     j = ((xo % 0.5) < 0.012) | ((Y % 0.4) < 0.012)
     c[j] *= 0.62
     return c
