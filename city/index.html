@@ -11017,9 +11017,14 @@ const PPW={
 function ppRng(a){a=(a^0x5bd1e995)>>>0;return ()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;};}
 const ppLin=h=>{const c=new THREE.Color(h).convertSRGBToLinear();return [c.r,c.g,c.b];};
 // a look's choices (kept on it): always the same for the same seed and sex
+// (the user's choice: only these ten people, five women and five men; any other seed becomes one of them, and everyone
+//  with the same seed shares one look and its joined geometry)
+const PP_TEN={F:[11,23,45,67,89],M:[12,34,56,78,91]},PP_LOOKS={};
 function ppLook(L,sex){
   if(L.pp&&L.pp.sex===sex)return L.pp;
   if(L.seed===undefined)L.seed=Math.floor(Math.random()*0xffffff);
+  if(!PP_TEN[sex].includes(L.seed))L.seed=PP_TEN[sex][L.seed%PP_TEN[sex].length];
+  const kept=PP_LOOKS[sex+L.seed];if(kept){[L.shirt,L.pants,L.shoes]=kept.dye;L.lin=null;return L.pp=kept;}
   const r=ppRng(L.seed*2+(sex==='F'?1:0)),P=a=>a[Math.floor(r()*a.length)],W=o=>{let s=0;for(const k in o)s+=o[k];s*=r();for(const k in o)if((s-=o[k])<0)return k;return Object.keys(o)[0];};
   const old=r()<0.15,dark=!old&&r()<0.2,skin=old?'o':dark?'d':'l',sh={},body=r(),bw=r();
   if(body<0.3)sh.slim=0.3+bw*0.7;else if(body<0.62)sh.heavy=bw*(r()<0.3?1:0.6);else if(body<0.85)sh.musc=bw*0.8;
@@ -11036,7 +11041,7 @@ function ppLook(L,sex){
     shoes:shoe==='sneakers'?P(PPC.sneak):shoe==='leather'?P(PPC.leather):P(PPC.sandal),bag:P(PPC.bag),hat:P(PPC.hat),glasses:gl==='shades'?P(['#141416','#3a2418','#141416']):P(['#141416','#5a3a22','#8a8a8e','#9a7a3c'])};
   const eye=P(['#4a2c16','#4a2c16','#5c3a1c','#6a5a34','#5d7a86','#5f7350','#3a2414']),lin={};for(const k in C)lin[k]=ppLin(C[k]);
   L.shirt=C.top;L.pants=C.bottom;L.shoes=C.shoes;L.lin=null;
-  return L.pp={sex,skin,sh,parts:['body','eyes','lashes',top,bot,shoe,hair==='none'?null:hair,beard,hat,gl,bag].filter(Boolean),bald:hair==='none',lin,tone,hc,eye:ppLin(eye).map(x=>Math.min(1.5,x*4.8)),stub,h:clamp(1+(r()+r()+r()-1.5)*0.075,0.92,1.08),
+  return L.pp=PP_LOOKS[sex+L.seed]={sex,skin,sh,dye:[C.top,C.bottom,C.shoes],parts:['body','eyes','lashes',top,bot,shoe,hair==='none'?null:hair,beard,hat,gl,bag].filter(Boolean),bald:hair==='none',lin,tone,hc,eye:ppLin(eye).map(x=>Math.min(1.5,x*4.8)),stub,h:clamp(1+(r()+r()+r()-1.5)*0.075,0.92,1.08),
     crowd:sex==='F'?(/skirt|flared/.test(bot)?'_b':light?'_c':'_a'):(light?'_b':/shirt|check|floral|sweat/.test(top)?'_c':'_a'),g:[null,null],use:0};
 }
 const ppArr=(K,o,n)=>new K(PPL.b,o,n);
@@ -11219,7 +11224,10 @@ function clipDur(p,n){const a=p&&p.A&&p.A[n];if(a)return a.getClip().duration;co
 const PED_POOL=MOBILE?16:48,PMODELS=[];
 let NPC_NEAR=MOBILE?24:36;
 function lookFor(q){
-  const female=Math.random()<0.48;q.look={tid:null,female,seed:Math.floor(Math.random()*0xffffff),shirt:pick(TOPS),pants:pick(PANTS),shoes:pick(SHOES)};
+  // (of the ten, the one whose nearest double is furthest away, so doubles don't walk side by side)
+  const near={};for(const o of peds){const L=o.look;if(!L||o===q)continue;const k=(L.female?'F':'M')+L.seed,d=(o.x-q.x)**2+(o.z-q.z)**2;if(!(near[k]<d))near[k]=d;}
+  let best=null,bd=-1;for(const x of ['F','M'])for(const n of PP_TEN[x]){const d=(near[x+n]===undefined?1e9:near[x+n])*(0.7+Math.random()*0.6);if(d>bd){bd=d;best=[x,n];}}
+  const female=best[0]==='F';q.look={tid:null,female,seed:best[1],shirt:pick(TOPS),pants:pick(PANTS),shoes:pick(SHOES)};
   if(NPC_IDS.length)pickType(q);
 }
 // (the police's own bodies, p_*: officers only)

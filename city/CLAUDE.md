@@ -139,6 +139,8 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   - the player: `build.py` → `tex.py` → `hair.py` → `exp.py` → `slim.py` → `arms.py city/assets/player.glb`. `exp.py`
     takes the clips from the older `player.glb` (commit `cd0f86e`), saved as `$PEOPLE_WORK/player_src.glb`.
 - `relax.py`: the resting fingers. `arms.py`: the arms' rest by the body; it runs once per file.
+- Only ten people walk the city (the user's choice): `PP_TEN` lists their seeds, and `ppLook` turns any other seed into
+  one of them. Changing `PPW`, `PPC` or the order of `ppLook`'s draws changes how these ten look. The police stay apart.
 - Faces: `FACE` in `bodies.py` holds each sex's base features (lids, nose, chin, lips), and `fa`/`fb`/`fc` the variety
   (the women have their own `fa` and `fb`). After changing them: `bodies.py`, `wardrobe.py`, `atlas.py skin`, `pack.py`,
   then `git checkout` the two GLBs (`pack.py` overwrites them, and the head doesn't change them).
