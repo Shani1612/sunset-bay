@@ -3,9 +3,10 @@ import sys,time,cv2,json,struct;from sdf import *
 import body,face as F,skin as SK
 from cloth import clip,world,RW,PAR,NM,J
 from dress import keep,SOCK
+import pose
 from scipy.spatial.transform import Rotation as Ro
 from scipy.spatial import cKDTree
-A=ROOT+'/city/assets';SH=['Blink_L','Blink_R','Smile','A','O','E','M','Brows']
+A=ROOT+'/city/assets';ARM=4.5;SH=['Blink_L','Blink_R','Smile','A','O','E','M','Brows']
 def corner(v,n,uv,i,w,S):
     """per-corner uv -> points (one for each place + uv + normal)"""
     f=v[1];k=f.ravel();u=uv.reshape(-1,2) if uv.ndim==3 else uv[k];q=np.c_[k,np.round(u*40000)].astype(np.int64);_,a,b=np.unique(q,axis=0,return_index=True,return_inverse=True);k=k[a];return dict(v=v[0][k],n=n[k],uv=u[a],i=i[k],w=w[k],f=b.reshape(-1,3),S={s:x[k] for s,x in S.items()})
@@ -57,6 +58,7 @@ def main():
     e1=join([thin(P['eyeL'],140),thin(P['eyeR'],140)]);L1=dict(Skin=thin(P['skin'],3600),Eyes=e1,Hair=cards(P['hair'],3,1.35),Cloth=join([thin(P['shirt'],1700),thin(P['jeans'],1700)]),Shoes=thin(P['shoes'],900))
     # far away: one piece, coloured at its points; the hair a cap grown from the scalp
     sk=thin(P['skin'],1100);cl=join([thin(P['shirt'],600),thin(P['jeans'],600)]);sh=thin(P['shoes'],260);e=F.local(sk['v']);sc=SK.sst(SK.scalp(e),-.4,.6)*(sk['v'][:,1]>1.6);sk['v']=sk['v']+sk['n']*(sc*cm(1.9))[:,None];bd=SK.beard(e)*(sk['v'][:,1]>1.55);C=bakecol(sk,'skin_d');C=C*(1-sc[:,None])+np.array([.095,.070,.052])*sc[:,None];C=C*(1-bd[:,None]*.45)+np.array([.16,.12,.10])*bd[:,None]*.45;C=np.where((sk['v'][:,1]<SOCK)[:,None],.18,C);far=join([sk,cl,sh]);far['c']=np.r_[C,bakecol(cl,'cloth_d'),bakecol(sh,'shoes_d')]**2.2;L2=dict(Far=far)
+    pose.refit([p for L in(L0,L1,L2) for p in L.values()])
     # --- the file
     src=open(A+'/people/M.glb','rb').read();n=struct.unpack('<I',src[12:16])[0];G=json.loads(src[20:20+n]);SB=src[28+n:];B=bytearray();acc=[];bv=[]
     CT={5126:'<f4',5123:'<u2',5121:'u1',5125:'<u4'};NC={'SCALAR':1,'VEC2':2,'VEC3':3,'VEC4':4,'MAT4':16}
@@ -68,6 +70,8 @@ def main():
         acc.append(a);return len(acc)-1
     nodes=[dict(x) for x in G['nodes']];nm={x['name']:i for i,x in enumerate(nodes)};
     for x in nodes:x.pop('mesh',None);x.pop('skin',None)
+    for k in NM:
+        if PAR[k]:nodes[nm[k]]['translation']=(np.linalg.inv(RW[PAR[k]])@np.r_[RW[k][:3,3],1])[:3].tolist()
     jn=[nm[k] for k in NM];ibm=put(np.stack([np.linalg.inv(RW[k]).T.ravel() for k in NM]),'MAT4',5126);meshes=[];mats=[];rep={}
     rig=nm['Rig'];nodes[rig]['children']=[c for c in nodes[rig]['children'] if c!=nm['LOD0_body']]
     for lv,L in enumerate((L0,L1,L2)):
@@ -91,6 +95,13 @@ def main():
     hip=RW['pelvis'][1,3];Rr=np.linalg.inv(RW[PAR['pelvis']])
     for name,cn in(('Idle','Idle2'),('Idle2','Idle0'),('Walk','Walk0'),('Talk','Talk0'),('Look','Look0')):
         nn,q,p,t_=clip(cn);q=q.astype(float);ix={k:i for i,k in enumerate(nn)}
+        # (standing: re-posed; else the arms hang a little nearer to the body, turned about the way he faces, in the collar bone's frame)
+        if name!='Walk':q,p=pose.stand(name,nn,q,p.astype(float),t_)
+        else:
+            for s_,sg in(('_L',-1),('_R',1)):
+                for a in range(len(q)):
+                    M=world(nn,q[a],p[a]);cR=(M[NM.index('clavicle'+s_)]@RW['clavicle'+s_])[:3,:3];cR=cR/np.linalg.norm(cR,axis=0);sp_=M[NM.index('spine03')][:3,:3];fw_=sp_@V(0,0,1);T_=Ro.from_rotvec(cR.T@fw_/np.linalg.norm(fw_)*np.radians(ARM*sg));q[a,ix['upperarm'+s_]]=(T_*Ro.from_quat(q[a,ix['upperarm'+s_]])).as_quat()
+            s=pose.FK(nn,q,p);pose.fingers(s,.95);q=s.q(q)
         # the loop closed: the last frames eased on to the first; the feet's lowest point on the ground
         m=len(t_);e=int(min(m*.25,14));
         for a in range(e):
@@ -111,7 +122,7 @@ def main():
             if k!='root' and k in ix:tr.append((k,'rotation',t_.astype(np.float32),q[:,ix[k]]))
         anim(name,tr)
     for a in G['animations']:
-        if a['name'] in('Run','Drive','Lie'):anim(a['name'],[(G['nodes'][c['target']['node']]['name'],c['target']['path'],rd(a['samplers'][c['sampler']]['input']).ravel().copy(),rd(a['samplers'][c['sampler']]['output']).copy()) for c in a['channels'] if c['target']['path'] in('rotation','translation')])
+        if a['name'] in('Run','Drive','Lie'):anim(a['name'],[(G['nodes'][c['target']['node']]['name'],c['target']['path'],rd(a['samplers'][c['sampler']]['input']).ravel().copy(),rd(a['samplers'][c['sampler']]['output']).copy()) for c in a['channels'] if c['target']['path']=='rotation' or G['nodes'][c['target']['node']]['name']=='pelvis' and c['target']['path']=='translation'])
     g=dict(asset=dict(version='2.0',generator='blender/man'),scene=0,scenes=[dict(name='Scene',nodes=G['scenes'][0]['nodes'])],nodes=nodes,meshes=meshes,materials=mats,skins=[dict(joints=jn,inverseBindMatrices=ibm,skeleton=nm['root'])],animations=an,accessors=acc,bufferViews=bv,buffers=[dict(byteLength=len(B))]);j=json.dumps(g,separators=(',',':')).encode();j+=b' '*(-len(j)%4);B.extend(b'\0'*(-len(B)%4));open(A+'/man.glb','wb').write(struct.pack('<III',0x46546C67,2,28+len(j)+len(B))+struct.pack('<II',len(j),0x4E4F534A)+j+struct.pack('<II',len(B),0x004E4942)+bytes(B))
     for lv,r in rep.items():print('LOD',lv,r,sum(r.values()))
     print(info,'glb MB',round(os.path.getsize(A+'/man.glb')/1e6,1),round(time.time()-t,1),'s')

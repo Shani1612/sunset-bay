@@ -147,11 +147,11 @@ def main(n):
     except AttributeError:fcs=[c for l in act.layers for st in l.strips for bag in st.channelbags for c in bag.fcurves]
     for c in fcs:
         for kp in c.keyframe_points:kp.interpolation='LINEAR'
-    cm_=b.modifiers.new('c','COLLISION');b.collision.thickness_outer=.0025;b.collision.thickness_inner=.02;b.collision.cloth_friction=9 if n=='shirt' else 5;b.collision.damping=.3
+    cm_=b.modifiers.new('c','COLLISION');b.collision.thickness_outer=.0025;b.collision.thickness_inner=.02;b.collision.cloth_friction=1.5 if n=='shirt' else 2;b.collision.damping=.3
     if n=='jeans':      # (shoes for the hems to rest on)
         for s in(1,-1):
             f=J['foot_L']*V(s,1,1)
-    c=o.modifiers.new('cl','CLOTH');S_=c.settings;S_.quality=7;S_.mass=.18 if n=='shirt' else .4;k={'shirt':(16,16,7,.45),'jeans':(30,30,12,5.)}[n];S_.tension_stiffness=k[0];S_.compression_stiffness=k[1];S_.shear_stiffness=k[2];S_.bending_stiffness=k[3];S_.tension_damping=S_.compression_damping=8;S_.shear_damping=6;S_.bending_damping=.6;S_.air_damping=2.5
+    c=o.modifiers.new('cl','CLOTH');S_=c.settings;S_.quality=7;S_.mass=.18 if n=='shirt' else .4;k={'shirt':(16,16,7,.45),'jeans':(30,30,12,5.)}[n];S_.tension_stiffness=k[0];S_.compression_stiffness=k[1];S_.shear_stiffness=k[2];S_.bending_stiffness=k[3];S_.tension_damping=S_.compression_damping=8;S_.shear_damping=6;S_.bending_damping=.6;S_.air_damping=1.5
     C=c.collision_settings;C.distance_min=.0028;C.collision_quality=3;C.use_self_collision=True;C.self_distance_min=.0035
     g=o.vertex_groups.new(name='pin')
     if n=='jeans':
@@ -159,7 +159,7 @@ def main(n):
         # (the waistband moves with the hips)
         o.shape_key_add(name='b');x,_=skin(Ms[-1][[NM.index('pelvis')]],v,np.zeros((len(v),1),int),np.ones((len(v),1)));s=o.shape_key_add(name='h');s.data.foreach_set('co',x.ravel());s.value=0;s.keyframe_insert('value',frame=4);s.value=1;s.keyframe_insert('value',frame=52);S_.use_dynamic_mesh=False
         o.modifiers.move(0,0)
-    end=84;sc.frame_start=1;sc.frame_end=end;c.point_cache.frame_start=1;c.point_cache.frame_end=end;sc.gravity=(0,-9.81,0)
+    end=92;sc.frame_start=1;sc.frame_end=end;c.point_cache.frame_start=1;c.point_cache.frame_end=end;sc.gravity=(0,-9.81,0)
     for fr in range(1,end+1):
         sc.frame_set(fr)
         if fr in(5,30):print(fr,round(time.time()-t,1),flush=True)

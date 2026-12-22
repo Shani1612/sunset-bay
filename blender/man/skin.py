@@ -92,7 +92,7 @@ def paint(S=2048):
     for s,sg in(('_L',1),('_R',-1)):
         k=[J[f+'01'+s] for f in('index','pinky')];w=J['hand'+s];n_=unit(np.cross(k[0]-w,k[1]-w))*sg;pb=J['middle03'+s]-J['middle01'+s];n_=n_*-np.sign(n_@pb);q=np.sign(P[...,0])==sg;back=np.where(q,(N*n_).sum(-1),back)
     red+=hand*(g(dk,.011)*.42*sst(back,0,.6)+sst(-back,.0,.6)*.30);red=np.clip(red*(1+.5*b2+.3*b1),0,1.3)
-    c*=1+(.045*b1+.05*b2+.045*b3)[...,None]*[.8,1.,1.15];c=c*(1-red[...,None]*[.035,.235,.235])
+    c*=1+(.055*b1+.075*b2+.075*b3)[...,None]*[.8,1.,1.15];c=c*(1-red[...,None]*[.035,.235,.235])
     pale=hand*sst(-back,.1,.7)*.10;c+=pale[...,None]*[.5,.45,.4]
     sun=head|((wx>.33)&(P[...,1]>.9)&(P[...,1]<1.5));c*=np.where(sun,1,1.05)[...,None];c*=(1-.045*g(y-6.3,2.5)*(z>1)*head)[...,None]*1.
     # freckles, moles, small veins on the back of the hands and forearms
@@ -112,7 +112,7 @@ def paint(S=2048):
     nst=(np.hypot((x-.80)/.44,(y+1.62)/.36)<1)&(z>4.6)&(z<6.4)&(N[...,1]<.2);nst=cv2.GaussianBlur((nst&head).astype(np.float32),(0,0),3.2);c*=1-.62*nst[...,None]*[.9,1,1]
     cv=np.clip((cv2.GaussianBlur(N,(0,0),14)*N).sum(2),0,1);
     # --- hairs: scalp shade, brows, stubble
-    sc=sst(scalp(p),-.35,.5)*head;hf=noise(p,.10,61)*.5+.5;c=c*(1-sc[...,None]*(.50+.22*hf[...,None]))+np.array([.115,.085,.07])*sc[...,None]*(.50+.22*hf[...,None])
+    sc=sst(scalp(p),-.35,.5)*head;hf=noise(p,.10,61)*.5+.5;c=c*(1-sc[...,None]*(.74+.16*hf[...,None]))+np.array([.135,.095,.072])*sc[...,None]*(.74+.16*hf[...,None])
     bd=np.where(head,beard(p),0)*(1-lip);c=c*(1-bd[...,None]*.34)+np.array([.36,.31,.29])*bd[...,None]*.34
     H=np.zeros((S,S),np.float32)
     def dens(q):return beard(q)*(lips(np.where((q[:,2]>2)[:,None],q,50),vf[F.LO][:,:2])<-.02)*(F.world(q)[:,1]>1.57)
@@ -140,7 +140,7 @@ def paint(S=2048):
     q=Pv[u.random(len(Pv))<.075];d,_=cKDTree(q).query(Pv,workers=-1);k[vv]=d*1000             # (mm to the nearest pore: about one in 0.35 mm of texture)
     q2=Pv[u.random(len(Pv))<.022];d,_=cKDTree(q2).query(Pv,workers=-1);k2=np.zeros((S,S),np.float32);k2[vv]=d*1000
     po=.55+.75*g(np.hypot(x-2.6,y+.6),2.4)*(z>2)+.7*g(np.hypot(x,y+.4),1.6)*(z>4)+.25*g(y-6,2)*(z>2);po=np.where(head,po,.45)*(1-lip)*(1-nail)
-    h=-(np.exp(-(k/.20)**2)*.022+np.exp(-(k2/.26)**2)*.05*(po>.6))*po+.020*noise(p,.085,71)*po+.012*noise(p,.04,72)
+    h=-(np.exp(-(k/.20)**2)*.034+np.exp(-(k2/.28)**2)*.085*(po>.6))*po+.020*noise(p,.085,71)*po+.012*noise(p,.04,72)
     fo=np.where(hand,1-np.abs(noise(p*[1,1,1],.16,73))/.25,0);h-=np.clip(fo,0,1)*.028*(1-nail)
     h+=lip*ln*.05-H*0+H*.035*(bd>0);h=np.where(nail>.5,0,h)
     # (height in mm -> the normal: its slope along the texture, in each face's own frame)
@@ -150,7 +150,7 @@ def paint(S=2048):
     Nw=N-(Tu/lu[...,None]*hx[...,None]+Tv/lv[...,None]*hy[...,None])*1.0;Nw/=np.linalg.norm(Nw,axis=2,keepdims=True)+1e-9
     a=np.stack([Tu/lu[...,None],Tv/lv[...,None],Nl/(np.linalg.norm(Nl,axis=2,keepdims=True)+1e-9)],-1);dt=np.linalg.det(a);a[np.abs(dt)<.05]=np.eye(3);tn=np.linalg.solve(a.astype(np.float64),Nw[...,None].astype(np.float64))[...,0];tn[...,2]=np.maximum(tn[...,2],.12);tn/=np.linalg.norm(tn,axis=2,keepdims=True);bad=np.clip((.62-tn[...,2])/.2,0,1)*(np.linalg.norm(N-Nl/(np.linalg.norm(Nl,axis=2,keepdims=True)+1e-9),axis=2)>.35);tn=tn*(1-bad[...,None])+np.array([0,0,1])*bad[...,None];tn[~M]=[0,0,1]
     # --- roughness: oily forehead, nose, chin; dry cheeks; wet lips' line and lids
-    ro=np.full((S,S),.60,np.float32)+.05*b2;oil=(g(np.hypot(x,(y-5.6)*.8),2.3)*(z>2)+g(np.hypot(x,(y-.4)*.55),1.2)*(z>4)+.6*g(np.hypot(x,y+7.4),1.0)*(z>3))*head;ro-=.17*np.clip(oil,0,1);ro=ro*(1-lip)+.40*lip;ro=np.where(nail>.4,.36,ro);ro+=bd*.05+sc*.12+np.clip(-h*2.2,0,.12)
+    ro=np.full((S,S),.56,np.float32)+.05*b2;oil=(g(np.hypot(x,(y-5.6)*.8),2.3)*(z>2)+g(np.hypot(x,(y-.4)*.55),1.2)*(z>4)+.6*g(np.hypot(x,y+7.4),1.0)*(z>3))*head;ro-=.17*np.clip(oil,0,1);ro=ro*(1-lip)+.40*lip;ro=np.where(nail>.4,.36,ro);ro+=bd*.05+sc*.12+np.clip(-h*2.2,0,.12)
     c=np.clip(c,0,1);mean=c[M].mean(0);c[~M]=mean
     def save(n,im):cv2.imwrite(W+f'/tex/{n}.png',(np.clip(im,0,1)*255+.5).astype(np.uint8)[...,::-1] if im.ndim==3 else (np.clip(im,0,1)*255).astype(np.uint8))
     c2,_=grow(c.astype(np.float32),M,5);save('skin_d',np.where((M|(c2!=0).any(-1))[...,None],c2,mean));save('skin_n',tn*.5+.5);save('skin_r',ro);print('painted',round(time.time()-t,1),'s')

@@ -10,7 +10,7 @@ def clay(clothed=False):
     # --- the neck: forward, wider at the trapezius, the sterno-mastoids from behind the ear to the notch, the larynx
     K.add(loft([V(0,1.52,-.022),V(0,1.62,-.002),V(0,1.70,.014),V(0,1.80,.030)],S((0,4.2,4.2,3.8,3.3,0,0),(.33,5.15,5.15,5.0,4.7,0,0),(.62,4.95,4.95,4.7,4.9,0,0),(1,4.9,4.9,5.0,4.6,0,0)),k=.03))
     K.mirror(cone((.062,1.735,.0),(.012,1.578,.054),cm(1.15),cm(.75),k=.018),cone((.026,1.685,-.026),(.080,1.588,-.028),cm(2.7),cm(3.1),k=.035),cone((.085,1.592,-.028),(.185,1.553,-.008),cm(3.4),cm(2.4),k=.03))
-    K.add(ell((0,1.652,.060),cm([1.35,1.9,1.35]),k=.022),ell((0,1.583,.064),cm([1.5,1.3,1.0]),k=.018,op='s'))
+    K.add(ell((0,1.652,.060),cm([1.35,1.9,1.35]),k=.022),ell((0,1.583,.068),cm([1.3,1.1,.7]),k=.022,op='s'))
     # --- chest: pectorals, the breastbone's groove, collar bones, shoulder blades, spine, stomach, hips
     K.mirror(ell((.082,1.452,.082),cm([8.6,6.0,3.2]),frame((.25,1,-.1),(.25,.12,1)),k=.03),ell((.095,1.425,-.085),cm([5.8,8.5,3.6]),k=.05),ell((.13,1.36,-.05),cm([4.6,10,5]),k=.05))
     A=[K.on((x,y,.3),(0,-.12,-1))-V(0,0,cm(z)) for x,y,z in ((.022,1.583,.25),(.06,1.590,.1),(.105,1.592,.15),(.15,1.590,.45),(.186,1.586,.8))]     # (the collar bone: an S from the notch to the shoulder's point)
@@ -43,7 +43,7 @@ def clay(clothed=False):
         a,b,c=[j(f+f'0{n}') for n in (1,2,3)];e=c+unit(c-b)*cm([1.95,2.05,2.0,1.75][i]);r=kr[i];d0,d1,d2=unit(b-a),unit(c-b),unit(e-c);o=lambda d:unit(pl-d*(pl@d))
         web=hs*cm([.12,.03,-.03,-.12][i])
         q+=[cone(a+web,b,cm(1.06*r),cm(.95*r),k=.009),cone(b,c,cm(.94*r),cm(.86*r),k=.006),cone(c,e,cm(.85*r),cm(.70*r),k=.005)]
-        q+=[ell(b-o(unit(d0+d1))*cm(.18),cm([.97*r,.7,.9*r]),frame(d0+d1,-o(unit(d0+d1))),k=.005),ell(c-o(unit(d1+d2))*cm(.12),cm([.87*r,.55,.79*r]),frame(d1+d2,-o(unit(d1+d2))),k=.004)]    # (the joints)
+        q+=[ell(b-o(unit(d0+d1))*cm(.18),cm([.92*r,.75,.85*r]),frame(d0+d1,-o(unit(d0+d1))),k=.005),ell(c-o(unit(d1+d2))*cm(.12),cm([.82*r,.6,.73*r]),frame(d1+d2,-o(unit(d1+d2))),k=.004)]    # (the joints)
         q+=[ell(mid(a,b,.55)+o(d0)*cm(.3),cm([.78*r,1.1,.72*r]),frame(d0,o(d0)),k=.005),ell(mid(b,c,.5)+o(d1)*cm(.25),cm([.7*r,.75,.66*r]),frame(d1,o(d1)),k=.004),ell(mid(c,e,.55)+o(d2)*cm(.2),cm([.68*r,.95,.6*r]),frame(d2,o(d2)),k=.005)]   # (pads)
         q+=[ell(a-pl*cm(.42)-hd*cm(.1),cm([.70,.9,.62])*r,frame(hd,bk),k=.009),cone(a-pl*cm(.95)-hd*cm(.9),wr+hd*cm(1.0)+(a-wr-hd*((a-wr)@hd))*.42-pl*cm(1.42),cm(.24),cm(.16),k=.008)]         # (knuckle, tendon)
         # the nail: a plate sunk in the back of the tip
