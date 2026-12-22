@@ -224,3 +224,14 @@ primary, secondary and tertiary streets.
   - (-103,-2) box.
 - Publishing is as in the root `CLAUDE.md`. The page is built with `city/build_page.py`, and `assets/tlv/*`
   only if the data changed.
+
+## The run, the player's build, the sellers' feet, the map
+- `blender/people/run_clip.py REC.bvh START LENGTH file.glb ...` puts a recorded stride (CMU motion capture, free to use:
+  16_45, frame 30, 84 frames) in as the `Run` clip and writes `asset.extras.run=[metres, seconds]`; the game reads it for
+  the people (`T.vRun`), and `HERO_V.Run` is the player's. A new clip needs both, or the feet slide.
+- `blender/people/bulk.py file.glb [amount]` gives muscle to the skin and clothes together. Once per file (`extras.bulk`).
+- `sellTo(T,x,z,...)` walks a seller to a place in the till's frame; `SELL` holds each shop's places. `stPay` calls them
+  back first (`sellAway`). `typeZ` is how far back they stand to type, by the length of their arms.
+- `ceilFix`: four street shops' glb have a ceiling whose triangles are all index 0; it is put together on loading.
+- three.js r128's textures have no `userData` (it threw on phones and no detailed shop loaded there): use a plain field.
+- The big map (`BM`, `mapOpen`): M or a tap on the small map. It reads far tiles' files for itself (`t.mapJ`) and drops them on closing.
