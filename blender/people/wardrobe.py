@@ -274,8 +274,8 @@ def beardf(p):
     x,y,z=p[:,0],p[:,1],p[:,2];ec=(EL+ER)/2;jaw=sm(lip[2]+.040,lip[2]+.006,z+np.clip((abs(x)-.045)*-1.,0,.03)*.75-np.clip((y-ec[1]-.02)*.9,0,.05))
     mo=np.exp(-((x/.032)**2+((z-(lip[2]+.0125))/.0075)**2)**2)*sm(lip[1]+.045,lip[1]+.02,y);b=np.maximum(jaw,mo)*sm(lip[2]-.085,lip[2]-.060,z)*sm(ec[1]+.10,ec[1]+.075,y);return b
 if SEX=='M':
-    LV=set(grp['lips'].tolist());b=beardf(b0);b[list(LV)]=0;sh=[]
-    kp=[all(b[i]>.18 for i in f) for f in BODY.F];BB=BODY.sub(kp);bb=beardf(BB.P[0])
+    LV=set(grp['lips'].tolist()+grp['ears'].tolist());b=beardf(b0);b[list(LV)]=0;sh=[]       # (no beard on the lips or the ears)
+    kp=[all(b[i]>.22 for i in f) for f in BODY.F];BB=BODY.sub(kp);bb=beardf(BB.P[0])
     for d in(.0015,.0045,.0085):
         q=cp(BB);q.push(d*np.clip(bb*1.3-.15,0,1));q.U=[[(q.P[0][i][0]*4+.5+(q.P[0][i][1])*2.2,-(q.P[0][i][2]-lip[2])*4+.45+d*20) for i in f] for f in q.F];sh.append(q)
     part('beard',add(*sh),'beard','beard','none',cards=1)

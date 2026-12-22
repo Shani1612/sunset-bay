@@ -193,9 +193,9 @@ if 'skin' in do:
             fn=[q for q in glob.glob(D+'skins/textures/*') if os.path.basename(q)==f%sexn] or [q for q in glob.glob(D+'skins/textures/*') if os.path.basename(q).startswith((f%sexn)[:12]) and ('_male' in q)==(SX=='M')];a=im(sorted(fn)[0],s);lum=a.mean(2);g=lum[...,None]
             if t!='d':c=g+(a-g)*.92;c=c*np.array([.95,.91,.88])
             else:c=g+(a-g)*.9
-            kb=1. if t!='d' else .45;c=c*np.exp(-blood[...,None]*np.array([.05,.40,.34])*kb)*np.exp(-mel[...,None]*np.array([.7,1,1.35]));c*=1-under[...,None]*np.array([.12,.14,.10]);c*=1-sock[...,None]*.10
+            kb=1. if t!='d' else .45;c=c*np.exp(-blood[...,None]*np.array([.05,.34,.29])*kb)*np.exp(-mel[...,None]*np.array([.7,1,1.35]));c*=1-under[...,None]*np.array([.12,.14,.10]);c*=1-sock[...,None]*.10
             c*=np.exp(-sp[...,None]*np.array([.75,1.25,1.6])*kb);c*=1-np.clip(por*.09,0,.2)[...,None];lc=np.array([.80,.47,.44] if SX=='F' else [.80,.55,.50])*(1 if t!='d' else .62);g2=c.mean(2,keepdims=True);c=c*(1-lipm[...,None]*.62)+lipm[...,None]*.62*lc*(g2/np.maximum(nd.gaussian_filter(g2,(9,9,0)),.05))*.92
-            c*=(cav[...,None]**np.array([.8,1.15,1.25]));c=np.clip(c,0,1);out(c,'skin_%s%s_d.png'%(SX,t))
+            c*=(cav[...,None]**np.array([.86,.98,1.02]));c=np.clip(c,0,1);out(c,'skin_%s%s_d.png'%(SX,t))
             hp=lum-nd.gaussian_filter(lum,5)
             if t=='l':h=-por*.5+cre*.45*(1-lipm)+hp*2.4+lipm*nd.gaussian_filter1d(nd.gaussian_filter1d(nz,5,axis=1),1.,axis=0)*2.0;n=nrm(h,.75);out(n*.5+.5,'skin_%s_n.png'%SX)
         ro=.52+noise(s,20,12)*.03-tip*.13-lipm*.18+por*.08-cheek*.03;out(np.clip(ro,.26,.9),'skin_%s_r.png'%SX)
@@ -208,7 +208,7 @@ if 'skin' in do:
             t_=rr.uniform(0,1)**.9;cx=.012+.043*t_;arch=(.0190+.0058*np.sin(min(t_/.68,1)*1.57)-.0085*max(0,t_-.62)**1.15*2.2);w_=(.0044*(1-t_**2.2*.85))*th*(.55+.45*min(1,t_*5));dz=rr.uniform(-1,1)*w_;an=(1.25-1.35*t_)*(1 if dz<0 else .8)+rr.normal(0,.12)-(.7*t_ if dz>0 else 0);ln=rr.uniform(.0035,.0065)*(1-.35*t_)
             X0=(cx+0)*1600/.07;Y0=600-(arch+dz-.008)*600/.03;dr.line((X0,Y0,X0+ln*np.cos(an)*1600/.07,Y0-ln*np.sin(an)*600/.03*.55),fill=int(rr.uniform(150,255)),width=5)
         st=np.asarray(st.filter(ImageFilter.GaussianBlur(1.6))).astype(np.float32)/255;X_=np.clip(abs(x[yy,xx])*1600/.07,0,1599).astype(int);Y_=np.clip(600-(z[yy,xx]-ec[2]-.008)*600/.03,0,599).astype(int);brow[yy,xx]=st[Y_,X_];bb=nd.gaussian_filter(brow,.5);bb=np.clip(bb+nd.gaussian_filter(brow,5)*.35,0,1)
-        n1=nd.gaussian_filter1d(nz,7,axis=1)*2.4;scm=sm(.30,.75,nd.gaussian_filter(sc,6)+n1*.12*sm(.05,.4,nd.gaussian_filter(sc,8)));hairs=np.clip(.72+n1*.3,0,1);stb=np.clip(dots(420000,.75)*1.5,0,1);out(np.dstack([bd*(.45+.55*stb),scm*hairs,bb]),'skin_%s_m.png'%SX);print('skin',SX)
+        n1=nd.gaussian_filter1d(nz,7,axis=1)*2.4;scm=sm(.24,.86,nd.gaussian_filter(sc,15)+n1*.20*sm(.03,.4,nd.gaussian_filter(sc,16)));hairs=np.clip(.72+n1*.3,0,1);stb=np.clip(dots(420000,.75)*1.5,0,1);out(np.dstack([bd*(1-sm(.04,.35,nd.gaussian_filter(ea,3)))*(.45+.55*stb),scm*(1-sm(.04,.35,nd.gaussian_filter(ea,3)))*hairs,bb]),'skin_%s_m.png'%SX);print('skin',SX)
 if 'detail' in do:               # eight fabrics, 512 px each: R,G the weave's normal, B its light about its mean
     q=np.zeros((1024,2048,3),np.float32)+.5;N=512
     for i,(f,rep,ns) in enumerate((('cotton_jersey',1,1.),('denim_fabric',1,1.),('stretch_poplin',1,1.),('waffle_pique_cotton',1,1.),('jogging_melange',1,1.),('fabric_leather_01',1,.8),('skin',1,1.),('rough_linen',1,1.))):

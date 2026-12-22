@@ -6,7 +6,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True);addon_utils.enable('bl_ext.user
 from bl_ext.user_default.mpfb.services.humanservice import HumanService as H
 from bl_ext.user_default.mpfb.services.targetservice import TargetService as TS
 RM=dict(asian=.1,caucasian=.75,african=.15)
-FACE=[('head/head-oval',.3),('nose/nose-scale-depth-incr',.25),('*cheek/cheek-bones-incr',.2),('chin/chin-prominent-incr',.15)]
+# (the lids a little lower than MakeHuman's wide stare)
+EYE_=[('*eyes/eye-height2-decr',.35),('*eyes/eye-height1-decr',.25),('*eyes/eye-height3-decr',.25),('expression/units/caucasian/eye-left-closure',.05),('expression/units/caucasian/eye-right-closure',.05)]
+FACE={'M':EYE_+[('head/head-oval',.25),('nose/nose-scale-depth-incr',.28),('*cheek/cheek-bones-incr',.3),('chin/chin-prominent-incr',.3),('chin/chin-bones-incr',.3),('eyebrows/eyebrows-trans-forward',.25),('eyebrows/eyebrows-trans-down',.12),('*cheek/cheek-volume-decr',.2)],
+  'F':EYE_+[('head/head-oval',.35),('nose/nose-scale-depth-incr',.12),('nose/nose-scale-horiz-decr',.35),('*cheek/cheek-bones-incr',.35),('chin/chin-width-decr',.45),('chin/chin-bones-decr',.35),('mouth/mouth-lowerlip-volume-incr',.35),('mouth/mouth-upperlip-volume-incr',.3),('eyebrows/eyebrows-trans-up',.15),('*eyes/eye-scale-incr',.12)]}
 def side(p):
     if p[0]!='*':return [p]
     a,b=p[1:].split('/');return [a+'/l-'+b,a+'/r-'+b]
@@ -19,6 +22,9 @@ for s in 'MF':
       fa=({},RM,[('head/head-square',.6),('nose/nose-scale-horiz-incr',.5),('nose/nose-hump-incr',.4),('chin/chin-width-incr',.5),('eyebrows/eyebrows-trans-down',.5),('mouth/mouth-scale-horiz-incr',.35)],1),
       fb=({},RM,[('head/head-rectangular',.5),('nose/nose-scale-vert-incr',.4),('chin/chin-height-incr',.4),('*cheek/cheek-volume-decr',.5),('mouth/mouth-lowerlip-volume-incr',.4),('eyebrows/eyebrows-angle-up',.4)],1),
       fc=({},RM,[('head/head-round',.6),('nose/nose-scale-depth-decr',.3),('nose/nose-point-up',.4),('*cheek/cheek-volume-incr',.5),('mouth/mouth-scale-horiz-decr',.3),('chin/chin-prominent-decr',.3)],1))
+# (the women's own three faces)
+SH['F'].update(fa=({},RM,[('chin/chin-triangle',.5),('*cheek/cheek-volume-decr',.35),('nose/nose-scale-vert-incr',.3),('mouth/mouth-scale-horiz-incr',.4),('eyebrows/eyebrows-angle-up',.45)],1),
+  fb=({},RM,[('head/head-rectangular',.4),('nose/nose-hump-incr',.4),('mouth/mouth-upperlip-volume-incr',.5),('chin/chin-height-incr',.35),('*eyes/eye-corner2-up',.45)],1))
 MAP={'Hips':'pelvis','Spine':'spine01','Spine1':'spine02','Spine2':'spine03','Neck':'neck','Head':'head'}
 for s,g in (('Left','L'),('Right','R')):
     MAP.update({s+'Shoulder':'clavicle_'+g,s+'Arm':'upperarm_'+g,s+'ForeArm':'lowerarm_'+g,s+'Hand':'hand_'+g,s+'UpLeg':'thigh_'+g,s+'Leg':'calf_'+g,s+'Foot':'foot_'+g,s+'ToeBase':'toes_'+g})
@@ -28,7 +34,7 @@ BN=list(MAP.values());O={}
 def one(sex,mc,race,tg):
     m=TS.get_default_macro_info_dict();m.update(B[sex]);m.update(mc);m['race']=race
     h=H.create_human(macro_detail_dict=m,detailed_helpers=True)
-    for p,w in FACE+tg:
+    for p,w in FACE[sex]+tg:
         for q in side(p):
             f=T+q+'.target.gz'
             if not os.path.exists(f):print('NO TARGET',q);continue
