@@ -155,6 +155,12 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   look at the result with `blender/hand_check.py`. After importing new people, run it again.
 - Fingers close about their bone's +x. `gripSet` takes minus the bend from a straight finger (`fingerRest().flex` is the
   bind pose's own bend). `tillFingers` puts every fingertip on a real key (`T.miss` logs the error in mm, under 10).
+- Holding things: `HOLDS` says how each item is held (`key` note and card, `pinch` slip, `coin`, `hook` bag, `palm`).
+  `gripMake` solves it once per body and hand from its own bones: fingers closed, thumb pressed against them, and the
+  item's place in the hand bone's frame (`miss` = the thumb's error in mm). Targets: `tgKey`, `tgPinch`, `tgHook`
+  (`p` = where the item is, not the hand). `tillHeld` places an item, `tillBag` hangs the bag from one hand or both.
+- The bag (`BAG`, `shopperGeo('bagBody'|'bagLoop')`) has two hinged handles; after paying it stays in the right hand.
+- `stPay` first walks the customer to 0.34 m from the counter: from the queue's spots the hands didn't meet.
 - People's clips have no finger tracks (except Jab, Cross, Guard, Phone, SitPhone); only the nearest 2 sellers within
   13 m are posed.
 - `tools/test/live.js` keeps one game page open for `curl` tests (`/eval`, `/shot`, `/def`, `/errors`, `/quit`); one
