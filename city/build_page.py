@@ -86,6 +86,10 @@ a = "new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.pa
 assert s.count(a) == 1, a
 npcs = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'npc', 'npcs.json')))
 s = s.replace(a, "loadNPCs(%s);" % json.dumps(npcs, separators=(',', ':')))
+# the modular people's skeletons and parts: base64 text
+b0 = "const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});"
+assert s.count(b0) == 1
+s = s.replace(b0, "const ppBuf=url=>fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{const n=atob(t.trim()),b=new Uint8Array(n.length);for(let i=0;i<n.length;i++)b[i]=n.charCodeAt(i);return b.buffer;});")
 # the label atlas's index: into the page
 a = "new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));"
 assert s.count(a) == 1, a
