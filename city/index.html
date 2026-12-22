@@ -2559,12 +2559,12 @@ function tillBuild(T){const G=TILLS.G,g=T.g=new THREE.Group();g.name='TILL_'+T.n
   for(const k of ['body','keys','drawer','screen','rcpt','prop']){const s=G['T'+T.n+'_'+k];if(!s)continue;const m=T[k]=new THREE.Mesh(k==='keys'?s.geometry.clone():s.geometry,TILLS.mat);m.castShadow=false;m.receiveShadow=!MOBILE&&k!=='screen';g.add(m);}
   T.K=JSON.parse(G['T'+T.n+'_body'].userData.json);
   // (a leather change tray where the baked light still has the old card machine's shadow)
-  const tr={14:[-0.31,-0.2,0.155,0.115,0.05],20:[-0.43,-0.165,0.105,0.165,0.2]}[T.n];
+  const tr={14:[-0.395,-0.255,0.19,0.13,0.05],20:[-0.55,-0.215,0.125,0.2,0.2]}[T.n];
   if(tr){const m=new THREE.Mesh(new THREE.BoxGeometry(tr[2],0.012,tr[3]),new THREE.MeshStandardMaterial({color:0x3a241a,roughness:0.62,metalness:0}));m.position.set(tr[0],0.006,tr[1]);m.rotation.y=-tr[4];g.add(m);}
   const c=T.cv=document.createElement('canvas');c.width=c.height=384;T.tex=new THREE.CanvasTexture(c);T.tex.flipY=false;T.tex.encoding=THREE.sRGBEncoding;T.tex.generateMipmaps=false;T.tex.minFilter=THREE.LinearFilter;
   T.screen.material=new THREE.MeshBasicMaterial({map:T.tex,color:0xf2f2f2});
   {const A=T.keys.geometry.attributes.position,N=A.count,ki=T.ki=new Uint8Array(N);T.ky=new Float32Array(N);for(let i=0;i<N;i++){let b=0,bd=9;T.K.keys.forEach((k,j)=>{const d=Math.abs(A.getX(i)-k[0])+Math.abs(A.getZ(i)-k[2])*0.9;if(d<bd){bd=d;b=j;}});ki[i]=b;T.ky[i]=A.getY(i);}}
-  T.rcpt.position.y=T.K.slot[1];T.rcpt.scale.y=0.012;scene.add(g);T.dirty=true;tillDraw(T);}
+  T.rcpt.position.y=T.K.slot[1];if(T.prop&&T.ps)T.prop.position.set(T.ps.x,0,T.ps.z);T.rcpt.scale.y=0.012;scene.add(g);T.dirty=true;tillDraw(T);}
 // ---- its screen: the goods as they are keyed in, the total, the payment; idle: the shop's name and the hour
 function tillDraw(T){T.dirty=false;const g=T.cv.getContext('2d'),W=384,Y=77,H=307,o=T.S.o,nm=o.name_he||o.sign||o.name||'';g.direction='rtl';
   const tx=(s,x,y,f,c,al)=>{g.font=f+' Rubik,Arial,sans-serif';g.fillStyle=c;g.textAlign=al||'right';g.textBaseline='middle';g.fillText(s,x,y);};
