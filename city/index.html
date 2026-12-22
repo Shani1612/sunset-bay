@@ -10844,7 +10844,7 @@ function sstep(a,b,x){const t=Math.min(1,Math.max(0,(x-a)/(b-a)));return t*t*(3-
 function heroHip(root){let own=false;root.traverse(o=>{if(o.isMesh&&/^NPC_Own|^HUM_/.test(o.material.name||'')){own=true;if(/^LOD[12]_/.test(o.name))o.visible=false;}});
   const pel=own&&root.getObjectByName('pelvis');if(!pel)return 1.01;
   root.updateMatrixWorld(true);const r=new THREE.Vector3().setFromMatrixPosition(root.matrixWorld);return new THREE.Vector3().setFromMatrixPosition(pel.matrixWorld).y-r.y;}
-function heroFace(root){const f=[];root.traverse(o=>{if(o.morphTargetDictionary&&o.morphTargetDictionary.blinkL!==undefined)f.push(o);if(o.isMesh&&/cornea/i.test(o.material.name||''))o.castShadow=false;});return f;}
+function heroFace(root){const f=[];root.traverse(o=>{if(o.morphTargetDictionary&&o.morphTargetDictionary.blinkL!==undefined)f.push(o);if(o.isMesh&&/cornea|^HUM_(Teeth|Tongue|Lashes)|human_eyes_hum/i.test(o.material.name||'')){o.castShadow=false;o.layers.disable(6);if(/^HUM_/.test(o.material.name))(f.tiny=f.tiny||[]).push(o);}});return f;}
 function makeHero(G){
   peopleReal(G);const root=G.scene,g=new THREE.Group();g.add(root);scene.add(g);
   const done=new Set();
@@ -10863,7 +10863,7 @@ function makeHero(G){
     if(/^HUM_cornea/.test(m.name)){m.blending=THREE.AdditiveBlending;m.transparent=true;m.color.setRGB(0,0,0);m.roughness=0.06;m.envMapIntensity=0.5;m.depthWrite=false;}    // (only its glint)
     else if(/^HUM_(Hair|Brows)/.test(m.name)){m.envMapIntensity=0.12;m.roughness=0.74;if(/Brows/.test(m.name)){m.color.setRGB(1.9,1.75,1.6);m.alphaTest=0.32;}}else if(/^HUM_Teeth/.test(m.name)){m.color.multiplyScalar(0.62);m.envMapIntensity=0.3;}
     peopleLook(m,{skin:/^MBLab_skin/.test(m.name),cloth:half>=0,shoe:/^Sneaker_Leather/.test(m.name)?1:/^Sole_Rubber/.test(m.name)?2:0});});
-  root.traverse(o=>{if(o.isMesh&&!/eyelash|cornea/i.test(o.material.name))o.layers.enable(6);});      // (the people's shadow map)
+  root.traverse(o=>{if(o.isMesh&&!/eyelash|cornea|^HUM_(Teeth|Tongue|Lashes)|human_eyes_hum/i.test(o.material.name))o.layers.enable(6);});      // (the people's shadow map)
   const mixer=new THREE.AnimationMixer(root),A={},w={};
   for(const c of G.animations){const a=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='Idle'?1:0);A[c.name]=a;w[c.name]=c.name==='Idle'?1:0;
     if(ONE_SHOT.includes(c.name))a.timeScale=0;}           // (their time is set by the game)
@@ -10896,6 +10896,7 @@ function animHero(h,dt,o){
   for(const [m,i,a] of h.press){let v=0;for(const n of a)v+=h.w[n]||0;m.morphTargetInfluences[i]=Math.min(1,v);}
   setFlex(h.flex);
   // the face: a blink every few seconds, the lips and brows while talking or on the phone
+  if(h.face.tiny){const v=h.g.position.distanceToSquared(camera.position)<14;if(v!==h.face.on){h.face.on=v;for(const m of h.face.tiny)m.visible=v;}}      // (teeth, lashes and the eyes' glint: only close up)
   if(h.face.length){h.ft+=dt;h.blink-=dt;if(h.blink<-0.16)h.blink=1.6+Math.random()*4;
     const b=h.blink<0?Math.sin(Math.min(1,-h.blink/0.16)*Math.PI):0,tk=Math.min(1,(h.w.Talk||0)+(h.w.Phone||0)*0.7+(h.w.SitPhone||0)*0.7),t=h.ft,sy=Math.max(0,Math.sin(t*11.3)*0.6+Math.sin(t*7.1+1)*0.5)*(Math.sin(t*1.3)>-0.55?1:0);
     const E={blinkL:b,blinkR:b,jawOpen:tk*sy*0.55,ooh:tk*Math.max(0,Math.sin(t*5.3))*0.35,smile:0.10+tk*0.18,browUp:tk*Math.max(0,Math.sin(t*0.9))*0.5};
@@ -11056,9 +11057,11 @@ function ppMerge(T,Q,l){
     for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3),w*e.ds[j]]);}
     const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
     const x0=p.cell,x1=Math.min(255,Math.round(e.rep)),x2=k==='lashes'||k==='beard'?255:0;
+    let wy=9;if(k==='bottom'){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
     for(let i=0;i<V;i++){
       const o=map?map[i]:i;if(o<0)continue;const a=(b+o)*3,z=(b+o)*4,s=i*3;let x=Ps[s]/16000,y=Ps[s+1]/16000,w=Ps[s+2]/16000;
       for(const [d,m] of D){x+=d[s]*m;y+=d[s+1]*m;w+=d[s+2]*m;}
+      if(y>wy){const m=8.5e-5*Math.min(1,(y-wy)/0.05);x-=Ns[s]*m;w-=Ns[s+2]*m;}
       if(R.flat){       // (hair pressed flat under a hat)
         x-=Ns[s]*3.4e-5;y-=Ns[s+1]*3.4e-5;w-=Ns[s+2]*3.4e-5;}
       if(R.tuck&&R.tuck[i]){x-=Ns[s]*5.5e-5;y-=Ns[s+1]*5.5e-5;w-=Ns[s+2]*5.5e-5;}
