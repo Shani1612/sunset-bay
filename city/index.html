@@ -2263,7 +2263,7 @@ function tlvLandmarks(){
       if((k=/^SHOPIN_(\w+)/.exec(nm)))base[k[1]]=m;else if((k=/^SHOPFAR_(\w+)/.exec(nm)))far[k[1]]=m;else if((k=/^INST_(\w+)/.exec(nm))&&m.isMesh)protos[k[1]]=m;});
     DZG.scene.traverse(m=>{if(!m.isMesh)return;let M=m.material;const n=M.name||'';
       if(/_Bake/.test(n)){if(!M.userData.basic){const B=new THREE.MeshBasicMaterial({map:M.map,name:n,side:M.side,transparent:M.transparent,alphaTest:M.alphaTest});
-          if(/floor/i.test(n)){B.combine=THREE.MixOperation;B.reflectivity=0.06;TLVS.dzFloor.push(B);}M.userData.basic=B;}
+          if(/floor/i.test(n)){B.combine=THREE.MixOperation;B.reflectivity=0.14;TLVS.dzFloor.push(B);}M.userData.basic=B;}
         m.material=M=M.userData.basic;m.castShadow=false;m.receiveShadow=false;}
       else{m.castShadow=/^DZ_(fac|roof)/.test(m.name||'')&&!/Glass/i.test(n);m.receiveShadow=true;}   // (only the shell casts: the inside is under its roof)
       if(M.map)M.map.anisotropy=MAX_ANISO;

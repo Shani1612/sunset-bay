@@ -462,7 +462,9 @@ def make_interior():
     X, Y = S.grid('beam'); c = concrete(X, Y, '#d5c9b1', 160, 0.04); c[Y < 0.08] *= 0.85; c[Y > 0.92] *= 0.9; S.put('beam', c)
     X, Y = S.grid('tiles'); ix, iy = np.floor(X / 0.6).astype(int), np.floor(Y / 0.6).astype(int)
     sh = r.uniform(-0.05, 0.05, (16, 16)).astype(np.float32)
-    c = C('#dcc9a8')[None, None] * (1 + sh[iy % 16, ix % 16] + 0.06 * (fbm(*X.shape, 8, 30, 2, 170) - 0.5))[..., None]
+    c = C('#e8dcc8')[None, None] * (1 + 0.6 * sh[iy % 16, ix % 16] + 0.05 * (fbm(*X.shape, 8, 30, 2, 170) - 0.5))[..., None]
+    vein = np.abs(np.sin(X * 3.1 + 2.0 * fbm(*X.shape, 6, 24, 3, 171) * 6)) < 0.04
+    c[vein] *= 0.93
     c[((X % 0.6) < 0.01) | ((Y % 0.6) < 0.01)] *= 0.85
     S.put('tiles', c)
     X, Y = S.grid('white'); S.put('white', concrete(X, Y, '#efede8', 180, 0.03))
@@ -697,18 +699,22 @@ def make_shops():
                 W((x > 0.5) & (x < 1.3) & (Y > 1.2) & (Y < 2.2), C('#c4231e'))
             c = c * (0.8 + 0.3 * np.exp(-((Y - 1.4) / 1.6) ** 2))[..., None] * (0.9 + 0.12 * np.sin(np.pi * x / 6))[..., None]   # (bright: the game lights them at 0.4)
             c = c * 0.92 + 0.08 * C('#cfe0ea')[None, None] * (Y / 3.3)[..., None]
+            c = c * 0.72                                                          # (seen through the glass)
+            refl = np.clip(np.sin((x * 0.9 + Y * 0.6) * 2.1 + i) * 0.5 + 0.5, 0, 1) ** 6
+            c = c + (C('#c9d6de') * 0.16)[None, None] * refl[..., None]
+            mul_ = ((x % 2.0) < 0.07) | (x > 5.93) | (Y < 0.14) | ((Y > 2.9) & (Y < 3.0))
+            W(mul_ & (Y < DISP_H), C('#1c1d1f'))
+            W((Y < 0.1), C('#2a2a2b'))
             # the shutter box (aluminium, a slot) and the sign band
             sh_ = (Y >= DISP_H) & (Y < 3.6)
-            W(sh_, C('#9fa3a6') * (1 + 0.05 * np.sin(Y * 160))[..., None]); W(sh_ & (Y < 3.33), C('#3a3c3e'))
+            W(sh_, C('#e4e0d8') * (1 + 0.03 * np.sin(Y * 160))[..., None]); W(sh_ & (Y < 3.33), C('#9a9894'))
             sb = Y >= 3.6
             if style == 'box':
                 W(sb, C('#ece6da'))
                 W(sb & (x > 0.5) & (x < 5.5) & (Y > 3.7) & (Y < 4.3), C(sbg))
                 W(sb & (x > 0.5) & (x < 5.5) & (((Y > 3.7) & (Y < 3.73)) | ((Y > 4.27) & (Y < 4.3))), C(sbg) * 0.7)
-            elif style == 'neon':
-                W(sb, C(sbg) * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None])
             else:
-                W(sb, C(sbg) * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None])
+                W(sb, C('#f3efe7') * (1 + 0.03 * (vnoise(*X.shape, 4, 60, 400 + i) - 0.5))[..., None])
             W(sb & ((Y > 4.36) | (Y < 3.63)), C('#cfc8ba'))
             col = np.where(sel[..., None], c, col)
         # the names and the small lines, pasted into the sign bands (pixels)
@@ -722,6 +728,8 @@ def make_shops():
         for m in range(3):
             i = row * 3 + m
             kind, wallc, style, sbg, sfg, name, sub_ = SHOPS[i]
+            if style != 'box' and sum(C(sfg)) > 1.6:
+                sfg = sbg if sum(C(sbg)) < 1.2 else '#222222'
             if style == 'box':
                 mk = text_mask(name, int(3.8 * pxm), int(0.3 * pym)); paste_px(6 * m + 1.1, 4.26, 3.8, 0.3, mk, sfg)
                 mk = text_mask(sub_, int(2.6 * pxm), int(0.14 * pym), True); paste_px(6 * m + 1.7, 3.92, 2.6, 0.14, mk, sfg)
@@ -863,8 +871,8 @@ def tex_floor():
     NX, NY = 1024, 2048
     X, Y = np.meshgrid((np.arange(NX) + 0.5) / NX * 10, (np.arange(NY) + 0.5) / NY * 2 * HW - HW)
     T = np.abs(Y)
-    bands = [(0.0, 1.7, '#7e3428'), (1.7, 3.5, '#232223'), (3.5, 5.6, '#7e3428'), (5.6, 7.4, '#232223'),
-             (7.4, 9.3, '#7e3428'), (9.3, 99, '#6b6560')]
+    bands = [(0.0, 1.7, '#8a4a3a'), (1.7, 3.5, '#d3c3a8'), (3.5, 5.6, '#8a4a3a'), (5.6, 7.4, '#4a4442'),
+             (7.4, 9.3, '#8a4a3a'), (9.3, 99, '#b8ab98')]
     c = np.zeros(X.shape + (3,), np.float32)
     for t0, t1, h in bands:
         c = np.where(((T >= t0) & (T < t1))[..., None], C(h), c)
@@ -890,7 +898,7 @@ def tex_pavers(N=1024):
     row = np.floor(Y / 0.4).astype(int); xo = X + (row % 2) * 0.25
     ix = np.floor(xo / 0.5).astype(int) % 8
     sh = np.random.default_rng(600).uniform(-0.07, 0.07, (10, 8)).astype(np.float32)
-    c = C('#8c7f71')[None, None] * (1 + sh[row % 10, ix] + 0.08 * (fbm(N, N, 4, 4, 3, 601) - 0.5) + 0.06 * (vnoise(N, N, 160, 160, 602) - 0.5))[..., None]
+    c = C('#7d7064')[None, None] * (1 + sh[row % 10, ix] + 0.08 * (fbm(N, N, 4, 4, 3, 601) - 0.5) + 0.06 * (vnoise(N, N, 160, 160, 602) - 0.5))[..., None]
     j = ((xo % 0.5) < 0.012) | ((Y % 0.4) < 0.012)
     c[j] *= 0.62
     return c
@@ -2202,10 +2210,7 @@ def build_atrium(A, F):
             t0, t1 = sg * VW, sg * HW
             if not (k == 3 and sg > 0):
                 ring_band(t0, t1, L_, 'int', True, lambda s, t: ((s - S0) / 6, vt0 + (vt1 - vt0) * (abs(t) - VW) / 4.5))
-            if sg > 0:
-                vd0, vd1 = VR('int', 'darkceil', 4.0, False)
-                ring_band(t0, t1, L_ - 0.6, 'int', False, lambda s, t: ((s - S0) / 6, vd0 + (vd1 - vd0) * (abs(t) - VW) / 4.5))
-            else:
+            if True:          # (both sides white with downlights, photos u02, u04, u08)
                 ring_band(t0, t1, L_ - 0.6, 'int', False, lambda s, t: ((s - S0) / 6, vc0 + (vc1 - vc0) * (abs(t) - VW) / 4.5))
             if k == 3 and sg > 0:
                 continue
@@ -2281,7 +2286,7 @@ def atrium_fit_out(A, F, ss):
             dd = nrm(sub(b, a)); nn_ = (-dd[1] * 0.07, dd[0] * 0.07)
             FOOT_X.append(([add(a, nn_), add(b, nn_), sub(b, nn_), sub(a, nn_)], y + 1.1, y))
             M.add('glass', [(a[0], y, a[1]), (b[0], y, b[1]), (b[0], y + 1.05, b[1]), (a[0], y + 1.05, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
-            PR.tube('rails', [(a[0], y + 1.08, a[1]), (b[0], y + 1.08, b[1])], 0.025, 'steel', segs=6)
+            PR.tube('rails', [(a[0], y + 1.08, a[1]), (b[0], y + 1.08, b[1])], 0.025, 'reflect', segs=6)
     for k in (1, 2, 3):
         y = LEV[k]
         slab(sc - 2.5, sc + 2.5, -VW, 1.5, y, rails=[(p(sc - 2.5, -VW), p(sc - 2.5, 1.5)), (p(sc + 2.5, -1.4), p(sc + 2.5, 1.5)), (p(sc + 2.5, -VW), p(sc + 2.5, -4.6))])
@@ -2357,8 +2362,8 @@ def atrium_fit_out(A, F, ss):
                 pa, pb = p(a, sg * (VW + 0.65)), p(b, sg * (VW + 0.65))
                 frect(F, a, b, sg * (VW - 0.05), sg * (VW + 0.72), y + 1.1, y)
                 M.add('glass', [(pa[0], y, pa[1]), (pb[0], y, pb[1]), (pb[0], y + 1.05, pb[1]), (pa[0], y + 1.05, pa[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
-                PR.tube('rails', [(pa[0], y + 1.08, pa[1]), (pb[0], y + 1.08, pb[1])], 0.03, 'steel', segs=6)
-                PR.box('rails', (pa[0], y, pa[1]), sub(pb, pa), (0.06, 0.06, 1.08), 'steel')
+                PR.tube('rails', [(pa[0], y + 1.08, pa[1]), (pb[0], y + 1.08, pb[1])], 0.03, 'reflect', segs=6)
+                PR.box('rails', (pa[0], y, pa[1]), sub(pb, pa), (0.06, 0.06, 1.08), 'reflect')
                 # a planter on the edge, in front of the glass
                 q = [p(a + 0.2, sg * VW), p(b - 0.2, sg * VW), p(b - 0.2, sg * (VW + 0.6)), p(a + 0.2, sg * (VW + 0.6))]
                 q = outward_ring(q)
@@ -2483,7 +2488,7 @@ def atrium_details(A, F, ss):
             M.add('glass', [(a[0], L_, a[1]), (b[0], L_, b[1]), (b[0], L_ + 1.05, b[1]), (a[0], L_ + 1.05, a[1])], [(0, 0), (1, 0), (1, 1), (0, 1)])
             FOOT_X.append(([add(a, mul(o, -0.08)), add(b, mul(o, -0.08)), add(b, mul(o, 0.08)), add(a, mul(o, 0.08))], L_ + 1.1, L_))
         LEVELS.append((L_, poly))
-        PR.tube('rails', [(q[0], L_ + 1.08, q[1]) for q in arc], 0.03, 'steel', segs=6)
+        PR.tube('rails', [(q[0], L_ + 1.08, q[1]) for q in arc], 0.03, 'reflect', segs=6)
         # the level disc on the rail (photo: a maroon "A" disc)
         q = arc[len(arc) // 2]; o = nrm(sub(q, cen))
         PR.cyl('ext', (q[0] + o[0] * 0.03, L_ + 0.6, q[1] + o[1] * 0.03), 0.2, 0.03, 'paint_maroon', axis=o)
