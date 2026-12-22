@@ -17,15 +17,16 @@ def mat(n,base,rough=.6,alpha=False,sss=0.,normal=None,rmap=None,trans=False,spe
     if sss:b.inputs['Subsurface Weight'].default_value=sss;b.inputs['Subsurface Radius'].default_value=(.012,.004,.002);b.inputs['Subsurface Scale'].default_value=.6
     if trans:b.inputs['Alpha'].default_value=.08;b.inputs['Base Color'].default_value=(0,0,0,1);b.inputs['Roughness'].default_value=.03;b.inputs['Specular IOR Level'].default_value=.8
     return t
-M={'skin':mat('skin','skin_d',.5,sss=.12,normal='skin_n',rmap='skin_r',spec=.4),'eye':mat('eye','eye',.25),'cornea':mat('cornea',None,trans=True),'lash':mat('lash','lash',.7,1,spec=.1),'teeth':mat('teeth','teeth',.25),'hair':mat('hair','hair',.55,1,spec=.25)}
+M={'skin':mat('skin','skin_d',.5,sss=.12,normal='skin_n',rmap='skin_r',spec=.4),'eye':mat('eye','eye',.25),'cornea':mat('cornea',None,trans=True),'lash':mat('lash','lash',.7,1,spec=.1),'teeth':mat('teeth','teeth',.25),'cloth':mat('cloth','cloth_d',.85,normal='cloth_n',rmap='cloth_r',spec=.2),'hair':mat('hair','hair',.55,1,spec=.25)}
+from dress import keep
 def put(n,p,m):
     Z=np.load(p);v=Z['v'].copy();[v.__iadd__(Z['S_'+k]*x) if 'S_'+k in Z else 0 for k,x in SH.items() if n!='skin'];
     if n=='skin':
         for k,x in SH.items():v[:int(Z['nfv'])]+=Z['S_'+k]*x
-    q=v[:,[0,2,1]]*[1,-1,1];me=bpy.data.meshes.new(n);me.from_pydata(q.tolist(),[],Z['f'].tolist());me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));u=me.uv_layers.new();uv=Z['uv'];uv=uv if uv.ndim==3 else uv[Z['f']];u.data.foreach_set('uv',uv.reshape(-1).astype(np.float32))
+    q=v[:,[0,2,1]]*[1,-1,1];me=bpy.data.meshes.new(n);fc=Z['f'];kp=keep(Z) if n=='skin' else np.ones(len(fc),bool);fc=fc[kp];me.from_pydata(q.tolist(),[],fc.tolist());me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));u=me.uv_layers.new();uv=Z['uv'];uv=uv[kp] if uv.ndim==3 else uv[fc];u.data.foreach_set('uv',uv.reshape(-1).astype(np.float32))
     if 'n' in Z:me.normals_split_custom_set_from_vertices((Z['n'][:,[0,2,1]]*[1,-1,1]).tolist())
     o=bpy.data.objects.new(n,me);sc.collection.objects.link(o);me.materials.append(m);return o
-put('skin',W+'/skin.npz',M['skin']);PM=dict(eyeL='eye',eyeR='eye',corneaL='cornea',corneaR='cornea',lashes='lash',teeth='teeth',hair='hair',beard='hair',brows='hair')
+put('skin',W+'/skin.npz',M['skin']);PM=dict(shirt='cloth',jeans='cloth',eyeL='eye',eyeR='eye',corneaL='cornea',corneaR='cornea',lashes='lash',teeth='teeth',hair='hair',beard='hair',brows='hair')
 for p in sorted(glob.glob(W+'/parts/*.npz')):
     n=os.path.basename(p)[:-4]
     if n in HIDE:continue

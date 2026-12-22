@@ -7,7 +7,7 @@ J,NM=body.J,body.NAMES;st=lambda x,a,b:H.sst(np.asarray(x,float),a,b)
 an,to=J['foot_L'],J['toes_L'];fo=unit((to-an)*V(1,0,1));gx=an*V(1,0,1);side=V(fo[2],0,-fo[0]);Pt=lambda x,y,z:gx+side*cm(x)+fo*cm(z)+V(0,cm(y),0)
 def loc(p):q=p-gx;return np.c_[q@side,q[:,1],q@fo]/cm(1)
 # the last's outline (cm along the foot, to each side): heel -8.3, toe 19.6
-ZL=[-8.4,-7.6,-5.5,-2,3,7,11,14,17,18.8,19.8];IN=[0,2.3,3.3,3.45,3.35,3.9,4.55,4.4,3.3,1.9,0];OU=[0,2.4,3.4,3.7,4.2,4.8,4.9,4.4,2.9,1.2,-.9]
+ZL=[-8.4,-7.6,-5.5,-2,3,7,11,14,17,18.8,19.8];IN=[0,2.3,3.3,3.45,3.35,3.9,4.55,4.6,3.9,2.8,1.3];OU=[0,2.4,3.4,3.7,4.2,4.8,4.9,4.5,3.3,2.1,1.0]
 from scipy.interpolate import PchipInterpolator as PC
 ZT=[-8.5,-6.5,-3,0,3,6,9,12,15,18,20];HT=[7.6,8.3,7.4,6.9,8.6,8.4,6.9,5.6,4.7,4.0,3.0]        # (the upper's height along its top)
 def field(e,y0,y1,rnd):
@@ -25,7 +25,7 @@ def shoe():
     def f(p):
         q=loc(p);x,y,z=q.T;s=sole(p);u=upper(p);
         # the opening for the foot, its padded collar; the throat with the tongue under the laces
-        op=np.hypot((x-.1)/3.05,(z+2.2)/4.5)-1;col=cm(1)*op*3.0;inside=np.maximum(-col,-(y-4.6)*cm(1));u2=smax(u,inside,cm(.45));wth=np.interp(z,[1,5,10.5],[1.75,1.55,.9]);th=np.maximum(np.abs(x-np.interp(z,[0,10],[.0,.15]))-wth,np.maximum(z-10.4,1.2-z))*cm(1);u2=smax(u2,-np.maximum(th,-(u+cm(.50))),cm(.12))
+        op=np.hypot((x-.1)/3.05,(z+2.2)/4.5)-1;col=cm(1)*op*3.0;inside=np.minimum(-col,(y-4.6)*cm(1));u2=smax(u,inside,cm(.45));wth=np.interp(z,[1,5,10.5],[1.75,1.55,.9]);th=np.maximum(np.abs(x-np.interp(z,[0,10],[.0,.15]))-wth,np.maximum(z-10.4,1.2-z))*cm(1);u2=smax(u2,-np.maximum(th,-(u+cm(.50))),cm(.12))
         # panels standing out a millimetre: the toe cap, the heel's counter, the lace row
         toe=st(z+.12*x**2*.25,13.2,13.45);heel=st(-z+.25*(y-3),4.2,4.45);row=(1-st(np.abs(x-.1),wth+1.25,wth+1.45))*st(z,.8,1.)*(1-st(z,11.4,11.6))*st(y,3,3.4);u2=u2-cm(.11)*np.maximum.reduce([toe,heel,row]);
         t=np.maximum(np.abs(x-.1)-2.1,np.maximum(z-10.6,-.6-z))*cm(1);tg=np.maximum(np.maximum(t,upper(p,-.42)),-upper(p,-.85));tg2=ell(Pt(.1,8.6,1.2),cm([2.1,2.0,.45]),frame(unit(fo*.55-V(0,1,0)),fo)).f(p)
@@ -60,7 +60,7 @@ def laces():
     v=np.concatenate(V_);v=gx+side*cm(1)*v[:,:1]+fo*cm(1)*v[:,2:]+V(0,1,0)*cm(1)*v[:,1:2];return v,np.array(f)
 def main():
     t=time.time();bpy.ops.wm.read_factory_settings(use_empty=True);v,f=shoe();print('shoe',len(v),len(f),round(time.time()-t,1));lv,lf=laces();np.savez(W+'/shoe_high.npz',v=v,f=f,lv=lv,lf=lf)
-    o=new('s',v,f);m=o.modifiers.new('d','DECIMATE');m.ratio=5200/len(f);bpy.ops.object.modifier_apply(modifier='d');a,b=arr(o);k=len(a);nl=len(b);a=np.r_[a,lv];b=np.r_[b,lf+k];n=F.normals(a,b)
+    o=new('s',v,f);m=o.modifiers.new('d','DECIMATE');m.ratio=3000/len(f);bpy.ops.object.modifier_apply(modifier='d');a,b=arr(o);k=len(a);nl=len(b);a=np.r_[a,lv];b=np.r_[b,lf+k];n=F.normals(a,b)
     # nothing seen from inside: the sole's top under the foot goes
     q=loc(a[b].mean(1));fn=np.cross(a[b[:,1]]-a[b[:,0]],a[b[:,2]]-a[b[:,0]]);o2=new('u',a,b);me=o2.data;me.uv_layers.new(name='UVMap');bpy.ops.object.select_all(action='DESELECT');o2.select_set(True);bpy.context.view_layer.objects.active=o2;bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.smart_project(angle_limit=1.25,island_margin=.004);bpy.ops.object.mode_set(mode='OBJECT')
     u=np.empty(len(me.loops)*2);me.uv_layers[0].data.foreach_get('uv',u);u=u.reshape(-1,3,2);S=1024;P,ix=SK.raster(u,b,np.c_[a,n],S);M=ix>=0;isl=ix>=nl;p=P[...,:3];q=loc(p.reshape(-1,3)).reshape(S,S,3);x,y,z=q[...,0],q[...,1],q[...,2]

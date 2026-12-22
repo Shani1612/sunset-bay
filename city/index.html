@@ -2403,7 +2403,59 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),R={o,mats,cube:null,x:S.
   scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
 function tlvStreetOut(S){if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
   if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
-function tlvStreetFrame(dt){for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);}
+// ---- the man built from scratch (blender/man): one person, near the start; the others are as they were. He stands,
+// walks and runs between a few places, looks round, and stops to talk when the player comes near. Three levels of detail
+const MAN={G:null,p:null,on:TLV,at:null,i:0,m:'idle',t:6,yaw:0,spd:0,bl:2,mo:{},say:0,cool:0};
+if(TLV)npcL.load('assets/man.glb',g=>{MAN.G=g;},undefined,e=>{console.warn('man',e);MAN.on=false;});
+const MAN_PTS=[[0,0],[0,9],[1.2,21]];      // (from his place, along the pavement: across, along)
+function manTex(n,srgb,q){const t=texL.load('assets/tex/man_'+n+(MOBILE&&q?'_s':'')+(q===0?'.png':'.jpg'));if(srgb)t.encoding=THREE.sRGBEncoding;t.anisotropy=MOBILE?2:Math.min(8,MAX_ANISO);return t;}
+function manMats(){
+  const S=(n,o,l)=>{const m=new THREE.MeshStandardMaterial(Object.assign({name:'MAN_'+n,skinning:true,metalness:0},o));return l===0?m:peopleLook(m,l);};
+  const rough=n=>manTex(n,false,undefined),set=(n,o)=>Object.assign({map:manTex(n+'_d',true,1),normalMap:manTex(n+'_n',false,1),roughnessMap:rough(n+'_r'),roughness:1},o);
+  const hair=(o)=>S('Hair',Object.assign({map:MAN.hairT||(MAN.hairT=manTex('hair',true,0)),color:new THREE.Color(0.38,0.167,0.077),alphaTest:0.42,side:THREE.DoubleSide,roughness:0.62,envMapIntensity:0.25},o));
+  const M={Skin:S('Skin',set('skin',{envMapIntensity:SKIN_SKY}),{skin:true}),Eyes:S('Eyes',{map:manTex('eye',true,1),roughness:0.25,envMapIntensity:0.35}),
+    Cornea:S('Cornea',{color:0x000000,roughness:0.05,envMapIntensity:0.55,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false}),
+    Lashes:S('Lashes',{map:manTex('lash',true,0),alphaTest:0.4,side:THREE.DoubleSide,roughness:0.8,envMapIntensity:0.1}),
+    Teeth:S('Teeth',{map:manTex('teeth',true,1),roughness:0.3,envMapIntensity:0.25}),Hair:hair({}),Beard:hair({alphaTest:0.3}),
+    Cloth:S('Cloth',set('cloth',{side:THREE.DoubleSide,envMapIntensity:0.6})),Shoes:S('Shoes',set('shoes',{envMapIntensity:0.6})),Far:S('Far',{vertexColors:true,roughness:0.85})};
+  M.morph={};return M;
+}
+function manMake(){
+  const G=MAN.G;peopleReal(G);const root=G.scene,M=manMats(),lod=[[],[],[]],face=[];
+  root.traverse(m=>{if(!m.isMesh)return;const k=m.material.name.slice(4),L=+m.name[3];m.geometry.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0.9,0),1.6);
+    let mt=M[k];if(m.morphTargetDictionary){face.push(m);mt=M.morph[k]||(M.morph[k]=(()=>{const c=mt.clone();c.morphTargets=true;return peopleLook(c,k==='Skin'?{skin:true}:{});})());}
+    m.material=mt;const sh=!/Cornea|Lashes|Teeth|Beard|Eyes/.test(k);m.castShadow=sh;m.receiveShadow=true;if(sh)m.layers.enable(6);lod[L].push(m);});
+  const g=new THREE.Group();g.add(root);scene.add(g);const mixer=new THREE.AnimationMixer(root),A={},w={};
+  for(const c of G.animations){const a=mixer.clipAction(c);a.play();a.setEffectiveWeight(c.name==='Idle'?1:0);A[c.name]=a;w[c.name]=c.name==='Idle'?1:0;}
+  const T={vWalk:1.7*PEOPLE_S/A.Walk.getClip().duration,vRun:4.14*PEOPLE_S*0.92};
+  return {T,g,root,mixer,A,w,lod,face,press:[],flex:null,L:-1,acc:0,fresh:true,head:root.getObjectByName('head')};
+}
+function manShape(k,v){for(const m of MAN.p.face){const i=m.morphTargetDictionary[k];if(i!==undefined)m.morphTargetInfluences[i]=v;}}
+function manStep(dt){
+  if(!MAN.on||!MAN.G||!player.model)return;
+  if(!MAN.p){try{MAN.p=manMake();}catch(e){console.warn('man',e);MAN.on=false;return;}
+    const o=MAN.home||[player.x+Math.sin(player.a)*3.2,player.z+Math.cos(player.a)*3.2,player.a];MAN.at=o;MAN.x=o[0];MAN.z=o[1];MAN.yaw=o[2]+Math.PI;}
+  const p=MAN.p,S=MAN;if(S.hold){}else{
+    const near=Math.hypot(player.x-S.x,player.z-S.z);S.cool-=dt;S.t-=dt;
+    if(near<2.6&&!player.car&&S.cool<0&&S.m!=='talk'){S.m='talk';S.t=9;}
+    if(S.m==='talk'){S.want=Math.atan2(player.x-S.x,player.z-S.z);if(S.t<0||near>5){S.m='idle';S.t=5;S.cool=25;}}
+    else if(S.m==='walk'||S.m==='run'){const q=MAN_PTS[S.i],c=Math.cos(S.at[2]),s=Math.sin(S.at[2]),tx=S.at[0]+q[0]*c+q[1]*s,tz=S.at[1]-q[0]*s+q[1]*c,d=Math.hypot(tx-S.x,tz-S.z);
+      S.want=Math.atan2(tx-S.x,tz-S.z);const v=S.m==='run'?3.6:1.35,off=Math.abs(Math.atan2(Math.sin(S.want-S.yaw),Math.cos(S.want-S.yaw)));S.spd+=clamp((off>1.2?0:Math.min(v,Math.max(0.3,d*1.6)))-S.spd,-4*dt,3*dt);
+      if(near<1.1&&!player.car)S.spd=0;S.x+=Math.sin(S.yaw)*S.spd*dt;S.z+=Math.cos(S.yaw)*S.spd*dt;if(d<0.25){S.m=Math.random()<0.4?'look':'idle';S.t=S.m==='look'?4.6:rand(6,12);}}
+    else if(S.t<0){S.i=(S.i+1)%MAN_PTS.length;S.m=S.i===0?'run':'walk';}
+    if(S.m!=='walk'&&S.m!=='run')S.spd=Math.max(0,S.spd-4*dt);
+    if(S.want!==undefined){const d=Math.atan2(Math.sin(S.want-S.yaw),Math.cos(S.want-S.yaw));S.yaw+=clamp(d,-3.2*dt,3.2*dt);}}
+  p.g.position.set(S.x,tlvGroundY(S.x,S.z,p.g.position.y),S.z);p.g.rotation.y=S.yaw;
+  const cd=camera.position.distanceTo(p.g.position),L=S.lod!==undefined?S.lod:cd<(MOBILE?7:15)?0:cd<(MOBILE?24:48)?1:2;p.g.visible=cd<260;
+  if(L!==p.L){p.L=L;p.lod.forEach((a,i)=>{for(const m of a)m.visible=i===L;});}
+  if(p.g.visible)animNPC(p,dt,{far:cd>40,base:S.m==='talk'?'Talk':S.m==='look'?'Look':S.base||'loco',speed:S.spd});
+  if(L||S.face)return;
+  // the face: he blinks every few seconds, smiles a little when he talks, and his mouth moves
+  S.bl-=dt;if(S.bl<-0.16)S.bl=Math.random()<0.15?0.12:rand(1.8,5.5);const b=S.bl<0?Math.sin(Math.PI*clamp(-S.bl/0.16,0,1)):0;manShape('Blink_L',b);manShape('Blink_R',b);
+  S.say-=dt;const talk=S.m==='talk';if(S.say<0){S.say=rand(0.07,0.17);const k=talk&&Math.random()<0.86?pick(['A','E','O','M','A','E']):'';S.goal={};if(k)S.goal[k]=k==='M'?0.9:rand(0.35,0.85);S.goal.Smile=talk?0.28:0.06;S.goal.Brows=talk&&Math.random()<0.25?0.5:0;}
+  for(const k of ['A','E','O','M','Smile','Brows']){const v=S.mo[k]||0;S.mo[k]=v+((S.goal&&S.goal[k]||0)-v)*Math.min(1,dt*(k==='Smile'||k==='Brows'?4:18));manShape(k,S.mo[k]);}
+}
+function tlvStreetFrame(dt){manStep(dt);for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);}
 // the street shops' people (while the player is within 45 m of a loaded shop): a seller at its counter, up to two
 // customers (one on a phone) who come along the sidewalk, go in, look round, queue at the till, pay and leave
 // with a bag, and people on the shop's outside seats. Inside, they walk a 0.25 m grid of the room's free floor
