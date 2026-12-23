@@ -15,7 +15,7 @@ YT = A['yt']; YU = A['yu']; W = (1, 1, 1); R = random.Random(7)
 B = {}                                                            # (object, material) -> [pos, uv, color, normal]
 class At:                                                         # the object being filled
     o = 'AZF_towers'
-cell = lambda z: int((z + 750) // 300)
+cell = lambda z: int((z + 1050) // 300)
 def near(x, z): At.o = 'AZN_%d' % cell(z)
 def poly(m, P, U, C=W, N=None):                                   # a flat face as given (counterclockwise from outside), fanned
     b = B.setdefault((At.o, m), [[], [], [], []])
@@ -164,11 +164,11 @@ def crane(x, z, y0, h, yaw, jib, lift, C=RED):                     # a luffing c
 crane(X - 6, Z - 5, NC * FL - 6, 22, 2.5, 38, 1.05); crane(X + 7, Z + 5, NC * FL - 6, 28, -.6, 38, 1.2); crane(X + 25, Z + 27, 0, 74, .9, 34, .5, (.72, .36, .04)); crane(X - 30, Z - 24, 0, 46, 3.6, 30, .75, (.72, .36, .04))
 # the open ground: earth with low shrubs, asphalt lots with their bays
 rg_ = __import__('random').Random(9)
-for k_, m_, C_ in (('earth', 'az_dirt', (1, .96, .88)), ('lots', 'az_asph', W)):
+for k_, m_, C_ in (('earth', 'az_dirt', (.8, .78, .73)), ('lots', 'az_asph', W)):
     for P_ in A[k_]:
         q = Polygon(P_[0], P_[1:]).buffer(0)
-        for zz in range(-750, 1500, 300):
-            pc = q.intersection(shapely.box(1200, zz, 2700, zz + 300))
+        for zz in range(-1050, 1750, 300):
+            pc = q.intersection(shapely.box(1100, zz, 2700, zz + 300))
             if pc.is_empty: continue
             near(0, zz + 5); cap(m_, pc, .035 if k_ == 'lots' else .03, True, C_)
             for g_ in (getattr(pc, 'geoms', [pc]) if k_ == 'earth' else []):
@@ -184,7 +184,7 @@ for a, b, c, d in A['lines']:
     poly('az_paint', [(x, .05, z) for x, z in r_[::-1]], [(0, 0)] * 4, (.8, .8, .78))
 near(X, Z); yard = Polygon(circ(X, Z, 39, 40)).buffer(0)
 for r_ in Polygon(A['trench'][0]).buffer(2).intersection(yard).geoms if False else []: pass
-hoard = yard.difference(Polygon(A['trench'][0]).buffer(1.5)); hoard = max(hoard.geoms, key=lambda g: g.area) if hoard.geom_type[0] == 'M' else hoard
+hoard = yard.difference(Polygon(A['trench'][0]).buffer(1.5)).difference(Polygon(F['מרכז עזריאלי']).buffer(6.5)); hoard = max(hoard.geoms, key=lambda g: g.area) if hoard.geom_type[0] == 'M' else hoard
 wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.80, .82, .82)); wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.6, .62, .62), inside=True); solids.append([[list(p) for p in hoard.exterior.coords[:-1]], 2.6, 0]); cap('az_dirt', hoard, .03)
 for i in range(9): a = i * .71; x, z = X + 35 * math.cos(a), Z + 35 * math.sin(a); (hoard.contains(Point(x, z)) and bx('az_paint', x, z, 6, 2.4, 0, 2.6 * (1 + i % 2), a + 1.57, [(.85, .85, .83), (.12, .25, .5), (.75, .4, .08)][i % 3]))
 # ======== the mall
@@ -199,9 +199,9 @@ for a, b in zip(r, r[1:] + [r[0]]):
     if l < .01: continue
     if corner.contains(m): pass
     elif north.contains(m):                                        # (the later wing: dark glass, a band of yellow panes, white panels in steps)
-        quadw('az_shop', a, b, GF, 8.6, s, s + l, GF, 8.6); quadw('az_yel', a, b, 8.6, 13.2, s, s + l, 8.6, 13.2); quadw('az_shop', a, b, 13.2, 15, s, s + l, 13.2, 15); quadw('az_panel', a, b, 15, HM + 2, s, s + l, 15, HM + 2, (.95, .95, .94))
+        quadw('az_win', a, b, GF, 8.6, s, s + l, GF, 8.6); quadw('az_yel', a, b, 8.6, 13.2, s, s + l, 8.6, 13.2); quadw('az_win', a, b, 13.2, 15, s, s + l, 13.2, 15); quadw('az_panel', a, b, 15, HM + 2, s, s + l, 15, HM + 2, (.95, .95, .94))
     else:
-        quadw('az_panel', a, b, GF, 14, s, s + l, GF, 14, (.80, .80, .78)); quadw('az_shop', a, b, 14, 15.2, s, s + l, 14, 15.2); quadw('az_panel', a, b, 15.2, HM + 1.1, s, s + l, 15.2, HM + 1.1, (.80, .80, .78))
+        quadw('az_panel', a, b, GF, 14, s, s + l, GF, 14, (.80, .80, .78)); quadw('az_win', a, b, 14, 15.2, s, s + l, 14, 15.2); quadw('az_panel', a, b, 15.2, HM + 1.1, s, s + l, 15.2, HM + 1.1, (.80, .80, .78))
     s += l
 wall('az_panel', gl.exterior.coords[:-1], HM, HM + 1.05, (.7, .7, .69), inside=True); slab('az_panel', body.difference(gl), HM + 1.05, HM + 1.1, (.86, .86, .84), False)
 n = round(body.exterior.length / 8)
@@ -221,7 +221,7 @@ def torus(m, c, r, y, rt, h, C, n=56, k=8, wob=0):
     P = lambda i, j: (c[0] + (r + rt * math.cos(2 * math.pi * j / k)) * math.cos(2 * math.pi * i / n), y + h * math.sin(2 * math.pi * j / k) + wob * math.sin(2 * math.pi * i / n + .6), c[1] + (r + rt * math.cos(2 * math.pi * j / k)) * math.sin(2 * math.pi * i / n))
     for i in range(n):
         for j in range(k): poly(m, [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)], C, None)
-torus('az_paint', ringc, 14.5, HM + 6.2, 4.2, .75, (.92, .92, .9), wob=.9); wall('az_shop', circ(*ringc, 11.5, 40), HM, HM + 6)
+torus('az_paint', ringc, 14.5, HM + 6.2, 4.2, .75, (.92, .92, .9), wob=.9); wall('az_win', circ(*ringc, 11.5, 40), HM, HM + 6)
 for i in range(14): a = i / 14 * 6.283; beam('az_paint', (ringc[0] + 15 * math.cos(a), HM, ringc[1] + 15 * math.sin(a)), (ringc[0] + 15.6 * math.cos(a), HM + 6, ringc[1] + 15.6 * math.sin(a)), .4, WHITE)
 for i in range(16):                                                 # (its wing: a white blade swept out to the south)
     a0, a1 = [1.2 + k * .06 for k in (i, i + 1)]; f = lambda a, r, y: (ringc[0] + r * math.cos(a), y, ringc[1] + r * math.sin(a)); o0, o1 = [18 + 9 * math.sin(math.pi * k / 16) for k in (i, i + 1)]
@@ -256,7 +256,7 @@ def door(p, n, w, name):                                            # an entranc
 door((1609.5, 389), (-1, -.15), 9, 'main'); door((1661, 322), (-1, 0), 7.5, 'main'); door((1684, 240), (0, -1), 9, 'main'); door((1711, 300), (1, 0), 7.5, 'rail'); door((1708, 418.5), (-.46, .89), 7.5, 'main')
 for x, z, a in ((1713.5, 270, 0), (1650, 440, 0)):                   # (the car park's ramps: a dark mouth in the wall, stripes, a height bar)
     pass
-w_ = F['wing']; slab('az_panel', w_, 0, 9.5, (.75, .75, .73), False, mt='az_roof'); solids.append([w_, 9.5, 0])
+w_ = F['wing']; slab('az_panel', w_, 0, 9.5, (.75, .75, .73), False, mt='az_roof'); ww_ = Polygon(w_).buffer(.04, join_style=2).exterior.coords[:-1]; wall('az_shop', ww_, .3, 4.2); wall('az_win', ww_, 5.6, 8.2); solids.append([w_, 9.5, 0])
 # (the car park's way in, on the mall's east side by the ramp from the Ayalon)
 bx('az_paint', 1713.2, 272, 4, 11, 0, 5, 0, (.62, .62, .6)); quadw('az_dark', (1715.25, 267.6), (1715.25, 276.4), 0, 3.6, 0, 8.8, 0, 3.6); quadw('az_sign', (1715.3, 267.6), (1715.3, 276.4), 3.7, 4.95, 0, 1, .5, .75)
 # ======== the foot bridges
@@ -291,28 +291,28 @@ for sg in (-1, 1):                                                   # (a truss 
     for i in range(12): beam('az_paint', f(i / 12, YB + (3.2 if i % 2 else 0)), f((i + 1) / 12, YB + (0 if i % 2 else 3.2)), .15, WHITE)
 e = [P0 + m * 2.6, P1 + m * 2.6, P1 - m * 2.6, P0 - m * 2.6]; slab('az_paint', [tuple(v) for v in e], YB + 3.3, YB + 3.45, WHITE); bx('az_conc', *(P0 + d * L * .97), 1, 3, YT, YB - .4, math.atan2(d[1], d[0]), (.8, .8, .78))
 cyc = next(q['p'] for q in A['fb'] if q['c'] == 'path' and abs(q['p'][0][1] - 886) < 1)   # (the cycle and foot bridge by Yehudit's street)
-near(1780, 886); ends = [(1865, 884)] + cyc
+near(1780, 886); ends = cyc
 for a, b in zip(ends, ends[1:]): deckway(a, b, .06, .06, 4.4) if math.dist(a, b) > .5 else None
 for a in ((1748, 888.7), (1779.5, 884.5), (1817, 883), (1843, 885)): bx('az_conc', *a, 1.2, 2.6, YT - 2, -.35, 0, (.75, .75, .73))
 # ======== the Ayalon: the trench's floor, walls, river, rails, the decks over it
-T = Polygon(A['trench'][0], A['trench'][1:]); rails = [g for q in A['rails'] for g in (lambda c: list(getattr(c, 'geoms', [c])))(LineString(q).intersection(sbox(1400, -700, 2700, 1450))) if g.length > 3]; RP = A['ramps']; lows = [(LineString([(x, z) for x, z, y in q['p']]), q) for q in RP]; deck = [Polygon(d) for d in A['deck']]; dk = unary_union(deck)
+T = Polygon(A['trench'][0], A['trench'][1:]); rails = [g for q in A['rails'] for g in (lambda c: list(getattr(c, 'geoms', [c])))(LineString(q).intersection(sbox(1165, -950, 2700, 1720))) if g.length > 3]; RP = A['ramps']; lows = [(LineString([(x, z) for x, z, y in q['p']]), q) for q in RP]; deck = [Polygon(d) for d in A['deck']]; dk = unary_union(deck)
 rz = unary_union([q.buffer(3.4) for q in rails]); road = unary_union([l.buffer(q['w'] / 2, cap_style=2) for l, q in lows if q['t'] < 2]); sh_ = unary_union([l.buffer(q['w'] / 2 + 2.6, cap_style=2) for l, q in lows if q['t'] == 0])
 rv = unary_union([Polygon(r).buffer(0) for r in A['river']]).intersection(T.buffer(-1)).difference(sh_.buffer(.3)).difference(rz.buffer(.3)).buffer(-1.2).buffer(1.2); rest = T.difference(rv)
 parts_ = [('az_ballast', rest.intersection(rz), YT - .06), ('az_asph', rest.difference(rz).intersection(sh_), YT - .07), ('az_dirt', rest.difference(rz).difference(sh_), YT - .07), ('az_water', rv, YT - 2.6)]
 def cells(g):
-    for i in range(8):
-        z0 = -750 + 300 * i; q = g.intersection(sbox(1300, z0, 2700, z0 + 300))
+    for i in range(10):
+        z0 = -1050 + 300 * i; q = g.intersection(sbox(1100, z0, 2700, z0 + 300))
         if not q.is_empty: At.o = 'AZN_%d' % i; yield i, q
 for m, g, y in parts_:
     for i, q in cells(g): cap(m, q, y)
 for g in ([rv] if rv.geom_type == 'Polygon' else rv.geoms):
-    for R_ in [g.exterior] + list(g.interiors):
-        r = pos(R_.coords[:-1]); r = r[::-1] if R_ is g.exterior else r; s = 0
+    for h_, R_ in enumerate([g.exterior] + list(g.interiors)):
+        r = pos(R_.coords[:-1]); r = r if h_ else r[::-1]; s = 0
         for a, b in zip(r, r[1:] + [r[0]]):
             l = math.dist(a, b); near(0, a[1]); s = s % 40; quadw('az_conc', a, b, YT - 3, YT + .25, s, s + l, 0, 3.2, [(.42, .42, .38), (.8, .8, .77)]); quadw('az_conc', b, a, YT - .1, YT + .25, s, s + l, 0, .35, (.8, .8, .77)); s += l
 def para(a, b, ya, yb, h, k=0, y0=None, tall=0):                     # (a parapet on a wall's top: 0.3 m thick; a steel fence on it)
     a, b = np.array(a), np.array(b); L = math.dist(a, b); d = (b - a) / max(L, 1e-6); n = np.array((d[1], -d[0])) * .15; o = [a + n, b + n, b - n, a - n]; at = lambda i, y: (o[i][0], y, o[i][1])
-    ys = [ya, yb, yb, ya]; lo = [v - .05 for v in ys] if y0 is None else [y0] * 4; C = (.84, .83, .80); U = [(k, 0), (k + L, 0), (k + L, h), (k, h)]
+    ys = [ya, yb, yb, ya]; lo = [v - (.55 if h == 1.0 else .05) for v in ys] if y0 is None else [y0] * 4; C = (.84, .83, .80); U = [(k, 0), (k + L, 0), (k + L, h), (k, h)]
     for i, j in ((0, 1), (2, 3)): poly('az_conc', [at(j, lo[j]), at(i, lo[i]), at(i, ys[i] + h), at(j, ys[j] + h)], U, C)
     poly('az_conc', [at(i, ys[i] + h) for i in (3, 2, 1, 0)][::-1], [(k, 0), (k + L, 0), (k + L, .3), (k, .3)], C)
     if tall:
@@ -320,15 +320,16 @@ def para(a, b, ya, yb, h, k=0, y0=None, tall=0):                     # (a parape
         beam('az_paint', (a[0], ya + h, a[1]), (a[0], ya + h + tall, a[1]), .07, STEEL)
 S_ = {}
 for ax, az, bx_, bz, ya, yb, kd in A['par']:
-    near(ax, az); under = 10 <= kd % 20 or False; mouth = kd >= 20; k = kd % 10; L = math.dist((ax, az), (bx_, bz)); s = S_.get(k, 0) % 60; S_[k] = s + L
+    bare = kd >= 100; kd %= 100; near(ax, az); under = 10 <= kd % 20 or False; mouth = kd >= 20; k = kd % 10; L = math.dist((ax, az), (bx_, bz)); s = S_.get(k, 0) % 60; S_[k] = s + L
     if k in (0, 1):
         g = T if k == 0 else None; fl = YT - .3 if k == 0 else YU - .3
         a, b = (ax, az), (bx_, bz)
         n = np.array((b[1] - a[1], a[0] - b[0])) / max(L, 1e-6) * .5; mid_ = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); ins = (T.contains(Point(mid_[0] + n[0], mid_[1] + n[1])) if k == 0 else any(Polygon(c).contains(Point(mid_[0] + n[0], mid_[1] + n[1])) for c in A['cut']))
         if not ins: a, b = b, a                                      # (the wall faces into the trench)
         quadw('az_conc', a, b, -.75 if mouth else fl, .02, s, s + L, 0 if not mouth else 5, -fl, [(.62, .61, .58), (.95, .94, .91)])
-        if not under and not dk.buffer(.2).contains(Point(mid_)): para(a, b, 0, 0, .95, s, tall=1.0 if k == 0 else 0); lines.append(['wall', *a, *b, -1.5, 3])
-        lines.append(['wall', *a, *b, YT - 3, -2.4]) if not mouth else None
+        if not bare and not under and not dk.buffer(.2).contains(Point(mid_)): para(a, b, 0, 0, .95, s, tall=1.0 if k == 0 else 0); lines.append(['wall', *a, *b, -1.5, 3])
+        lines.append(['wall', *a, *b, YT - 3, -2.4]) if not mouth and not bare else None
+    elif bare: pass
     elif k == 2: para((ax, az), (bx_, bz), 0, 0, 1.0, s, tall=.55); lines.append(['wall', ax, az, bx_, bz, -1.2, 3])
     else: para((ax, az), (bx_, bz), ya, yb, .85, s, y0=YT - .2); lines.append(['wall', ax, az, bx_, bz, min(ya, yb) - 1, max(ya, yb) + 2.5])
 for l, q in lows:                                                    # (a concrete kerb strip along each low street)
@@ -362,8 +363,8 @@ for l in rails:                                                      # (the trac
         s = (s + L) % 60
     for a, b in zip(P, P[1:]):                                       # (the wire over each)
         near(0, a[1]); beam('az_paint', (a[0], YT + 5.6, a[1]), (b[0], YT + 5.6, b[1]), .035, DARK)
-for z in range(-660, 1440, 52):                                      # (the masts and beams that carry the wires)
-    xs = [p.x for q in rails for p in ((lambda g: [g] if g.geom_type == 'Point' else list(getattr(g, 'geoms', [])))(q.intersection(LineString([(1400, z), (2600, z)])))) if p.geom_type == 'Point']
+for z in range(-920, 1710, 52):                                      # (the masts and beams that carry the wires)
+    xs = [p.x for q in rails for p in ((lambda g: [g] if g.geom_type == 'Point' else list(getattr(g, 'geoms', [])))(q.intersection(LineString([(1165, z), (2600, z)])))) if p.geom_type == 'Point']
     if not xs: continue
     x0, x1 = min(xs) - 3.3, max(xs) + 3.3; near(0, z)
     if dk.buffer(3).intersects(LineString([(x0, z), (x1, z)])): continue

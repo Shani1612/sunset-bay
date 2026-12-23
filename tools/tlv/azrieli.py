@@ -159,7 +159,7 @@ for key in 'crossings', 'signs':
 for s in RD['signals']:
     if s['j'] in mp and mp[s['j']] >= n0: base['signals'].append(dict(s, j=mp[s['j']]))
 # ---- 3. the levels
-low = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway'}; lk = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway_link'}
+low = {k for k in range(len(E)) if E[k]['type'] == 'motorway'}; lk = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway_link'}
 Y = {}
 for k in range(len(E)):
     for s in 'ab':
@@ -194,6 +194,10 @@ for k in range(len(E)):
         if lo:
             for f in ('sl', 'sr', 'ml', 'mr'): e.pop(f, None)
         n = (e.get('lf') or 0) + (e.get('lb') or 0); e['w'] = round(n * e['lw'] + e.get('cl', 0) + e.get('cr', 0), 1)
+# (three slip roads that pass under a street: down before it, 'yl')
+for a, b, f in (((2149, -508), (2095, -150), [(0, -.08), (25, -.5), (150, -6.1), (1, -6.37)]), ((2129, -100), (2278, -303), [(0, -6.33), (212, -5.4), (1, -1.51)]), ((1276, 1633), (1094, 2035), [(0, -6.35), (98, 0), (1, 0)])):
+    k = next(k for k in range(len(E)) if E[k]['type'] == 'motorway_link' and math.dist([v / 10 for v in E[k]['p'][0]], a) < 25 and math.dist([v / 10 for v in E[k]['p'][-1]], b) < 25); L_ = LineString(M(E[k]['p'])).length
+    E[k]['yl'] = 1; E[k]['yp'] = [[round(L_ if s_ == 1 else s_, 1), y] for s_, y in f]
 # ---- 4. the trench: round everything that runs below the streets
 yk = lambda k: (N[E[k]['a']].get('y', 0) + N[E[k]['b']].get('y', 0)) / 2
 sh = []; ramps = []; YR = []
@@ -208,6 +212,8 @@ for k in sorted(low | lk):
     e = E[k]; q = LineString(M(e['p'])); w = e['w'] / 2; ya, yb = N[e['a']].get('y', 0), N[e['b']].get('y', 0)
     if k in low: sh.append(q.buffer(w + 2.2, cap_style=2, join_style=2)); continue
     if not (ya or yb): continue
+    if e.get('yl'):
+        z_ = [d for d, y in e['yp'] if y > -.03]; s = substring(q, 0, z_[0] if z_ and z_[0] > 1 else q.length); ramps.append((k, s)); sh.append(s.buffer(w + .8, cap_style=2, join_style=2)); continue
     t0, t1 = 0, 1                                    # (from where the ramp starts down)
     if ya > -.03: t0 = min(1, (.03 + ya) / max(.01, ya - yb))
     if yb > -.03: t1 = max(0, 1 - (.03 + yb) / max(.01, yb - ya))
@@ -219,7 +225,7 @@ for r in L('water'):
         for a in rings(g):
             q = Polygon([P(p) for p in a.exterior.coords]).buffer(0)
             if 300 < q.area < 2e5 and q.intersects(LineString([(1700, 700), (1900, 700)]).buffer(300)) and max(q.bounds[2] - q.bounds[0], q.bounds[3] - q.bounds[1]) > 200: river.append(q)
-river = unary_union(river); zone = Polygon([(1500, -700), (2600, -700), (2600, 1450), (1500, 1450)])
+river = unary_union(river); zone = Polygon([(1170, -950), (2600, -950), (2600, 1720), (1170, 1720)])
 rl = [q for q in rails if q.length > 5]; sh += [q.buffer(4.2) for q in rl]; sh.append(river.buffer(1.2))
 tr = unary_union(sh).buffer(7, join_style=2).buffer(-7, join_style=2).intersection(zone); tr = max(rings(tr), key=lambda a: a.area).simplify(.25)
 tr = Polygon(tr.exterior, [h for h in tr.interiors if Polygon(h).area > 250])
@@ -227,7 +233,7 @@ rnd = lambda q: [[round(a, 2), round(b, 2)] for a, b in q]
 cut = []; tnl = []
 for k in range(e0, len(E)):
     e = E[k]; q = LineString(M(e['p']))
-    if e.get('yp'):
+    if e.get('yp') and not e.get('yl'):
         g = [a for a, b in e['yp'] if b < -.03]
         if len(g) < 2: continue
         s = substring(q, max(0, g[0] - 3) if g[0] else 0, min(q.length, g[-1] + 3)); cut.append(s.buffer(e['w'] / 2 + .5, cap_style=2, join_style=2))
@@ -236,7 +242,7 @@ cut = unary_union(cut).buffer(1.2, join_style=2).buffer(-1.2, join_style=2); cut
 bnds = tr.bounds; print('trench', [round(v) for v in bnds], round(tr.area), 'holes', len(tr.interiors), 'rails', len(rl), 'river', round(river.area))
 # (what crosses it level with the streets: the decks, their streets' own width with the walks beside)
 fbd = [LineString(q.coords).buffer(1.8, cap_style=2) for q, br, c in foot if br and c in ('cycleway', 'path')]; dks = []; allcut = unary_union([tr] + cut)
-for k in range(e0, len(E)):
+for k in range(len(E)):
     e = E[k]; q = LineString(M(e['p']))
     if k in low or k in tun or N[e['a']].get('y') or N[e['b']].get('y'): continue
     if e.get('yp'): continue
@@ -246,10 +252,19 @@ for k in range(e0, len(E)):
         dks.append(q.buffer(e['w'] / 2 + max(e.get('sl', 0), e.get('sr', 0)) + .4, cap_style=2, join_style=2))
 dk = unary_union(dks); dk = unary_union([dk] + [f for f in fbd if f.distance(dk) < 6]).buffer(4, join_style=2).buffer(-4, join_style=2).intersection(allcut.buffer(1.5, join_style=2)); dk = [a.simplify(.1) for a in rings(dk) if a.area > 20]
 SR = [Polygon(a) for n in feet if n.startswith('station') for a in feet[n]]; dk = [a for a in rings(unary_union(dk + [q.buffer(.3, join_style=2) for q in SR]).buffer(1.2, join_style=2).buffer(-1.2, join_style=2))]      # (the station's two halls: floors level with the streets)
-tun_u = unary_union([LineString(t['p']).buffer(t['w'] / 2 + 1, cap_style=2) for t in tnl])
-Z0 = Polygon([(1400, -700), (2600, -700), (2600, 1450), (1400, 1450)]); land = [a for a in rings(Z0.difference(allcut)) if a.area > .5]
+# (no pavement where a street's edge hangs over an open underpass)
+cu = unary_union(cut).difference(unary_union(dk)) if cut else Polygon()
 for k in range(e0, len(E)):
-    if N[E[k]['a']].get('y') or N[E[k]['b']].get('y'): YR.append(dict(k=k, p=rampy(k), w=E[k]['w'], t=0 if k in low else 2 if k in tun else 3 if E[k].get('yp') else 1))
+    e = E[k]
+    if k in low or k in tun or e.get('yp'): continue
+    for sd, sg in (('sl', 1), ('sr', -1)):
+        if e.get(sd, 0) < .5: continue
+        q = LineString(M(e['p'])).offset_curve(-sg * (e['w'] / 2 + e[sd] / 2)); q2 = LineString(M(e['p'])).offset_curve(sg * (e['w'] / 2 + e[sd] / 2))
+        if (q if sg > 0 else q).intersection(cu).length > 1: e[sd] = 0; print('no pavement', k, sd)
+tun_u = unary_union([LineString(t['p']).buffer(t['w'] / 2 + 1, cap_style=2) for t in tnl])
+Z0 = Polygon([(1160, -950), (2600, -950), (2600, 1720), (1160, 1720)]); land = [a for a in rings(Z0.difference(allcut)) if a.area > .5]
+for k in range(len(E)):
+    if N[E[k]['a']].get('y') or N[E[k]['b']].get('y'): YR.append(dict(k=k, p=rampy(k), w=E[k]['w'], t=0 if k in low else 2 if k in tun else 3 if E[k].get('yp') and not E[k].get('yl') else 1))
 # the walls' tops: [ax, az, bx, bz, ya, yb, kind] (0 the trench's edge, 1 an underpass's, 2 a deck's, 3 a ramp's side)
 par = []; dku = unary_union(dk); lows = [(LineString([(a, b) for a, b, _ in q['p']]), q) for q in YR]
 def ylow(x, z, m=.4):                                 # (the highest low street within m of its asphalt at a point)
@@ -266,8 +281,7 @@ for g, kind in [(tr, 0)] + [(c, 1) for c in cut]:
     for R in [g.exterior] + list(g.interiors):
         for a, b in segs(R.coords[:-1], 4):
             m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-            if abs(m[1] + 700) < 1 or abs(m[1] - 1450) < 1: continue
-            y = ylow(*m, .1); on = dku.buffer(-.3).contains(Point(m))
+            end = abs(m[1] + 950) < 1 or abs(m[1] - 1720) < 1; y = None if end else ylow(*m, .1); on = dku.buffer(-.3).contains(Point(m))
             if y is not None and y > -2.2: continue
             par.append([*a, *b, 0, 0, kind + (10 if on else 0) + (20 if y is not None else 0)])       # (+10 under a deck, +20 a mouth: a street passes below)
 for g in dk:
@@ -286,6 +300,18 @@ for l, q in lows:
             ya, yb = (min(q['p'], key=lambda p: math.dist(p[:2], c))[2] for c in (a, b))
             if (ya + yb) / 2 < YT + .5 or dku.contains(m) and (ya + yb) / 2 > -1: continue
             par.append([*a, *b, ya, yb, 3])
+# (no parapet across a street's own asphalt at that height: +100)
+hi = [(LineString(M(e['p'])), e['w'] / 2, None) for k, e in enumerate(E) if k >= e0 and k not in low and k not in tun and not N[e['a']].get('y') and not N[e['b']].get('y')] + [(l, q['w'] / 2, q['p']) for l, q in lows if q['t'] != 2]
+from shapely import STRtree
+tree_ = STRtree([l for l, _, _ in hi]); nb = 0
+for p in par:
+    s = LineString([p[:2], p[2:4]]); y = (p[4] + p[5]) / 2
+    for i in tree_.query(s.buffer(6)):
+        l, w, h = hi[i]
+        if l.distance(s) > w - .25: continue
+        yy = 0 if h is None else min(h, key=lambda t: math.dist(t[:2], s.centroid.coords[0]))[2]
+        if abs(yy - y) < 1.2: p[6] += 100; nb += 1; break
+print('open walls', nb, 'of', len(par))
 par = [[round(v, 2) for v in p] for p in par]
 plat = []
 for q in L('infrastructure'):
