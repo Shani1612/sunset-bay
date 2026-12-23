@@ -1279,7 +1279,7 @@ let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.p
 // (both come once the game is ready, not before it: 29 MB that the start, 300 m away, doesn't show; tlvMallLoad)
 function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if(n<3)setTimeout(()=>get(f,ok,n+1),6000*(n+1));},n);
   if(!TLVD.dz)return;get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);}
-function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,ok,undefined,bad);}
+function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
@@ -1290,7 +1290,7 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
     try{buildWorld();}catch(e){fail(e);return;}
-    $('status').textContent='מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
+    $('status').textContent='מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
     startNPCs();tlvMallLoad();});};
 
 // a node's meshes as templates: geometry (optionally turned into game axes) and material per part
@@ -1324,8 +1324,9 @@ function tpl(root,name,turn){
 const WARM={q:[],mat:new Map(),tex:new WeakSet(),on:false,ms:lookN('warm',MOBILE?5:4),scn:null,n:0,cost:0};
 const WARM_MAPS=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap','aoMap','alphaMap'];
 function warmKey(o,M){return M.uuid+(o.isSkinnedMesh?'s':'')+(o.isInstancedMesh?'i':'')+(o.instanceColor?'c':'')+(M.lightMap?'l':'')+(M.version||0);}
-function warmTodo(root,all){const L=[],seen=new Set();root.traverse(o=>{if(!o.material||o.isSprite)return;for(const M of [].concat(o.material)){if(!M)continue;const k=warmKey(o,M);if(!WARM.mat.has(k)&&!seen.has(k)){seen.add(k);L.push({k,o,M});}
-    for(const n of WARM_MAPS){const t=M[n];if(t&&t.image&&!WARM.tex.has(t)&&!seen.has(t)){seen.add(t);L.unshift({t});}}}});return L;}
+// (a phone's memory can't hold the whole mall: its pictures only go up as each is seen)
+function warmTodo(root){const L=[],seen=new Set(),far=MOBILE&&(DZG&&root===DZG.scene||/^DZ/.test(root.name));root.traverse(o=>{if(!o.material||o.isSprite)return;for(const M of [].concat(o.material)){if(!M)continue;const k=warmKey(o,M);if(!WARM.mat.has(k)&&!seen.has(k)){seen.add(k);L.push({k,o,M});}
+    if(!far)for(const n of WARM_MAPS){const t=M[n];if(t&&t.image&&!WARM.tex.has(t)&&!seen.has(t)){seen.add(t);L.unshift({t});}}}});return L;}
 {const add0=scene.add;scene.add=function(...a){add0.apply(scene,a);
   if(WARM.on)for(const o of a){if(!o||o.isLight||o.isCamera||o.userData.noWait)continue;let sk=false;o.traverse(m=>{if(m.isSkinnedMesh)sk=true;});if(sk||!warmTodo(o).length)continue;
     const H=[];o.traverse(m=>{if(m.material){H.push([m,m.layers.mask]);m.layers.mask=0;}});WARM.q.push({o,H,L:null,t0:performance.now()});}
@@ -1336,7 +1337,8 @@ function warmMat(o,M){      // (three's own compile, of this one material, by th
   WARM.one={material:M,isSkinnedMesh:o.isSkinnedMesh,isInstancedMesh:o.isInstancedMesh,instanceColor:o.instanceColor,geometry:o.geometry,skeleton:o.skeleton,receiveShadow:o.receiveShadow,morphTargetInfluences:o.morphTargetInfluences};
   renderer.compile(WARM.scn,camera);WARM.one=null;}
 function warmStep(ms){if(!WARM.q.length)return;const t0=performance.now();let n=0;
-  while(WARM.q.length){const J=WARM.q[0];if(!J.L)J.L=warmTodo(J.o);
+  while(WARM.q.length){const J=WARM.q[0];if(J.o!==scene&&!J.o.parent){for(const [m,k] of J.H)m.layers.mask|=k;WARM.q.shift();continue;}      // (taken away meanwhile)
+    if(!J.L)J.L=warmTodo(J.o);
     while(J.L.length){if(n&&performance.now()-t0>ms){WARM.cost=performance.now()-t0;return;}
       const w=J.L[0];
       if(w.t){if(!WARM.tex.has(w.t)){if(!warmImg(w.t.image)&&performance.now()-J.t0<4000)return;WARM.tex.add(w.t);try{renderer.initTexture(w.t);}catch(e){}n++;}}
@@ -3496,7 +3498,7 @@ const CAT_COATS=['ginger','tabby','black','tuxedo','calico'],TLVCAT={spots:[],li
 function catLoad(){if(TLVCAT.on)return;TLVCAT.on=1;TLVST.L.load('assets/cat.glb',g=>{let m=null;g.scene.traverse(o=>{if(o.isMesh)m=o;});const G=m.geometry,c=G.attributes.color;G.setAttribute('fur',c);G.deleteAttribute('color');
     G.computeBoundingSphere();G.boundingSphere.radius=0.7;const A={};for(const a of g.animations)A[a.name]=a;
     const skin=m.userData.skin||G.index.count,fur=m.userData.fur||0,sh=fur?(G.index.count-skin)/fur:0;
-    const mats=CAT_COATS.map(n=>{const t=new THREE.TextureLoader().load('assets/tex/cat_'+n+'.jpg');t.encoding=THREE.sRGBEncoding;t.flipY=false;t.anisotropy=4;const M=new THREE.MeshStandardMaterial({map:t,roughness:0.88,skinning:true});
+    const mats=CAT_COATS.map(n=>{const t=new THREE.TextureLoader().load('assets/tex/cat_'+n+'.jpg',t=>stPhoneTex(t,512));t.encoding=THREE.sRGBEncoding;t.flipY=false;t.anisotropy=4;const M=new THREE.MeshStandardMaterial({map:t,roughness:0.88,skinning:true});
       M.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 fur;varying float vFur;').replace('#include <begin_vertex>','#include <begin_vertex>\nvFur=fur.x;');
         s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vFur;').replace('#include <map_fragment>',
           '#include <map_fragment>\nif(vFur>0.02){vec2 hq=vUv*620.0,hc=floor(hq);vec3 h3=fract(vec3(hc.xyx)*0.1031);h3+=dot(h3,h3.yzx+33.33);float hr=fract((h3.x+h3.y)*h3.z);if(hr<vFur||length(hq-hc-0.5)>0.72-0.42*vFur)discard;}\ndiffuseColor.rgb*=0.74+0.36*vFur;');};
