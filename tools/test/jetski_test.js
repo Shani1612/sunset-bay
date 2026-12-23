@@ -1,5 +1,5 @@
 (()=>{const g=window.__city,H=g.hw,pl=g.player,K=H.keys,out={};
-pl.x=H.SHORE+2;pl.z=-200;pl.y=0;g.tick(3,1/30);
+const J0=H.JSK.find(j=>j.st==='park');pl.x=J0.x+1;pl.z=J0.z;pl.y=0;g.tick(3,1/30);
 const J=H.jsNear();out.near=!!J;if(!J)return out;H.enterJetSki(J);out.riding=!!H.JSR;
 const sp=()=>+Math.hypot(J.vx,J.vz).toFixed(1),log=[];let nan=0;
 K.add('KeyW');for(let i=0;i<30*6;i++){g.tick(1,1/30);if(!isFinite(J.x+J.z+J.a))nan++;}out.v6=sp();out.x6=Math.round(J.x-H.SHORE);
