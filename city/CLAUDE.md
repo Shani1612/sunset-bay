@@ -237,3 +237,8 @@ primary, secondary and tertiary streets.
 - The big map (`BM`, `mapOpen`): M or a tap on the small map. It reads far tiles' files for itself (`t.mapJ`) and drops them on closing.
 
 Checks of the Center: `CTR_AUDIT=1` with `blender/center/make_outside.py` (runs `audit.py`: open edges), `tools/test/ctr_block.py` (what one can walk to on each floor, blocked doors), `tools/test/mall_walk.js` and `gates_test.js` (in the running game), `ctr_tour.js` (pictures as the player sees them). `links.py` builds the bridges' insides, `make_light.py` bakes the light.
+
+## The big map
+The game's own scene from above (`mapOpen`, `mapFrame`, `mapDraw`; notes in `MAP3D_LOG.md`). Alone the game waits, and the street's cars and
+the clock are put back on closing (`mapSnap`, `mapBack`). After a change to the traffic, the camera, the fog or the shadows run
+`tools/test/map3d_test.js` (expect `same: true`) and `map3d_perf.js`, both in the page.

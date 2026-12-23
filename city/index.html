@@ -5214,6 +5214,8 @@ function lodInstanced(hiT,loT,list,far){
     mats:list.map(p=>{_q.setFromAxisAngle(_up,p[3]);const k=p[5]||1;return new THREE.Matrix4().compose(new THREE.Vector3(p[0],p[1],p[2]),_q,new THREE.Vector3(k,k,k));})});
 }
 function updateLOD(){   // (every frame, from cullSets: the frustum is set)
+  // (the map from high up: every tree a small green ball, one still mesh, instead of a few million leaves)
+  const balls=BM.on&&camera.position.y>(MOBILE?420:560);if(BM.balls)BM.balls.visible=balls;if(balls){mapTrees();for(const S of LODSETS)for(const im of S.hi.concat(S.lo))im.visible=false;return;}
   const cx=camera.position.x,cz=camera.position.z,th=BM.on&&camera.position.y>90?0:QUAL.tree;
   for(const S of LODSETS){
     let nh=0,nl=0;
@@ -7102,7 +7104,7 @@ function mapOpen(){if(BM.on||!TLVD||state!=='play')return;
   BM.cam=mapCam({p:new THREE.Vector3(),q:new THREE.Quaternion()});BM.show={sc:sky.scale.x,SC:[SC.left,SC.near,SC.far],LS:LAMPF.S,QI,bias:sun.shadow.normalBias};
   BM.x=player.x;BM.z=player.z;BM.yaw=camYaw;BM.pit=0.96;BM.d=MOBILE?300:330;BM.ld=BM.vx=BM.vz=BM.vy=BM.vp=0;BM.k=0;BM.fill=1.6;BM.p.clear();BM.L=null;BM.fly={t:0,T:1.2,to:1};BM.cand=null;BM.hud=0;BM.lt=0;BM.lab=new Map();
   if(MOBILE){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1));resize();}
-  if(BM.goal)mapRoute();mapFx();BM.fx.visible=true;$('bigmap').hidden=false;document.body.classList.add('mapon');mapText();}
+  mapFx();mapRoute();BM.fx.visible=true;$('bigmap').hidden=false;document.body.classList.add('mapon');mapText();}
 function mapClose(){if(!BM.on||BM.fly&&BM.fly.to===0)return;BM.p.clear();BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;keys.clear();
   const t=BM.fly?BM.fly.T-BM.fly.t:0;BM.fly={t:0,T:1.2-Math.min(0.6,Math.max(0,t)*0.5),to:0,p:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,k:BM.k};}
 function mapEnd(){const S=BM.show;BM.on=false;BM.fly=null;BM.k=0;if(BM.solo){mapBack(BM.snap);paused=BM.was;}BM.snap=null;BM.solo=false;mapCamTo(BM.cam);BM.cam=null;
@@ -7110,7 +7112,7 @@ function mapEnd(){const S=BM.show;BM.on=false;BM.fly=null;BM.k=0;if(BM.solo){map
   LAMPF.S=S.LS;LAMPF.x=1e9;PP.U.mapK.value=PP.U.tilt.value=0;SKY.dirty=true;renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
   const sx=Math.round(player.x),sz=Math.round(player.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
   if(MOBILE){const i=QI;QI=-1;setQuality(i);resize();}
-  BM.fx.visible=false;$('bigmap').hidden=true;document.body.classList.remove('mapon');BM.lab=null;BM.sp.clear();mapBlocksOff(MOBILE);
+  BM.fx.visible=false;if(BM.balls)BM.balls.visible=false;$('bigmap').hidden=true;document.body.classList.remove('mapon');BM.lab=null;BM.sp.clear();mapBlocksOff(MOBILE);
   mapShow();BM.cand=null;CTR.t=0;CULLQ.n=9;tlvCellsVis();for(const t of TLVS.tiles)if(t.near){t.near.visible=t.d<=600;if(t.far)t.far.visible=t.d>600;}
   placeCars(0);cullSets();updateChunks();tlvLampField(true);}
 // ---- the rest of the city: the tiles the game hasn't built, their houses as plain blocks in the same plaster and windows
@@ -7136,12 +7138,17 @@ function mapVis(){const cx=camera.position.x,cz=camera.position.z,cy=camera.posi
   for(const t of TLVS.tiles){if(t.near){t.near.visible=true;t.near.castShadow=tlvTileD(t,BM.x,BM.z)<BM.sh*1.2;}if(t.far)t.far.visible=false;if(t.D)t.D.visible=cy<320;}
   if(BM.b)for(const m of BM.b.m.values())if(m)m.visible=true;
   // (from high up, nothing of what is inside the shops and the mall; then the signs, the shops' fronts, the mall's street details)
-  if(!BM.cand){const A=[[],[],[]],put=(m,k)=>{if(m)A[k].push(m);};
+  if(BM.cand&&BM.candT<performance.now()&&(BM.candK!==scene.children.length)){mapShow();BM.cand=null;}      // (more of the mall came in meanwhile)
+  if(!BM.cand){BM.candK=scene.children.length;BM.candT=performance.now()+1500;const A=[[],[],[]],put=(m,k)=>{if(m)A[k].push(m);};
     for(const o of scene.children){if(/^(DZI_|DZ_shopin|DZ3|TILL_|DOOR_|CTR_ware|CTR_doll|ST_\d)/.test(o.name))put(o,0);else if(o.name==='ST_names')put(o,1);else if(o.name==='ST_far')put(o,2);}
     if(DZG&&DZG.scene)DZG.scene.traverse(o=>{if(o.isMesh&&!/^DZ_(fac|roof)/.test(o.name||''))put(o,0);});
     for(const k in CTR.zone||{}){const Z=CTR.zone[k],n=/^(HA|HB|GB|GA|LEAF)/.test(k)?0:/^CORE|^BIKE/.test(k)||Z.det?1:Z.low?2:-1;if(n>=0)for(const [m] of Z.m)put(m,n);}
     BM.cand=A;}
   const lv=cy>520?3:cy>170?2:cy>60?1:0;if(lv!==(BM.hidL||0)||!BM.solo){mapShow();for(let k=0;k<lv;k++)for(const m of BM.cand[k])if(m.visible){m.visible=false;BM.hid.push(m);}BM.hidL=lv;}}
+function mapTrees(){if(BM.balls)return;let n=0;for(const S of LODSETS)n+=S.list.length;if(!n)return;const G=new THREE.IcosahedronGeometry(1,0),m=new THREE.InstancedMesh(G,new THREE.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),n),c=new THREE.Color(),q=new THREE.Quaternion(),e=new THREE.Euler();let i=0;
+  for(const S of LODSETS)for(const p of S.list){const k=(p[5]||1),r=S.ballR||(S.ballR=(()=>{const g=S.lo[0].geometry;if(!g.boundingBox)g.computeBoundingBox();const b=g.boundingBox;return [Math.min(3.6,Math.max(1.2,(b.max.x-b.min.x)*0.42)),b.max.y];})());
+    m.setMatrixAt(i,new THREE.Matrix4().compose(new THREE.Vector3(p[0],p[1]+(r[1]-r[0]*0.8)*k,p[2]),q.setFromEuler(e.set(i,i*2.1,0)),new THREE.Vector3(r[0]*k,r[0]*k*0.85,r[0]*k)));m.setColorAt(i,c.setHSL(0.27+0.03*Math.sin(i*7.7),0.42,0.10+0.03*Math.sin(i*3.3)));i++;}
+  m.frustumCulled=false;m.receiveShadow=true;m.castShadow=false;m.name='MAPT';m.userData.noWait=true;scene.add(m);BM.balls=m;}
 function mapShow(){for(const m of BM.hid)m.visible=true;BM.hid.length=0;BM.hidL=0;}
 BM.hid=[];
 // ---- each frame of the map (after the game's own, if it goes on)
@@ -7170,7 +7177,7 @@ function mapFrame(dt){
 function mapView(){mapPose(_mv,_mq);camera.position.copy(_mv);camera.quaternion.copy(_mq);camera.fov=MAP_FOV;BM.k=1;}
 // (the light, the haze and the picture, over what the game set for the street)
 function mapLook(){if(!BM.on)return;const k=BM.k,g=scene.fog,cy=camera.position.y,rain=Math.max(WX.rain,WX.storm);
-  g.near=g.near+(BM.d*1.25+120-g.near)*k;const ff=(BM.d*3.4+1500)*(1-0.42*rain);g.far=g.far+(ff-g.far)*k;SKY.dirty=true;renderer.toneMappingExposure*=1-0.2*k*(1-NIGHT.n);
+  g.near=g.near+(BM.d*1.25+120-g.near)*k;const ff=(BM.d*3.4+1500)*(1-0.42*rain);g.far=g.far+(ff-g.far)*k;SKY.dirty=true;renderer.toneMappingExposure*=1-(MOBILE?0.34:0.2)*k*(1-NIGHT.n);
   if(WATER){const q=k*smoothS(60,500,cy);WATER.roughness+=(0.42-WATER.roughness)*q;WATER.normalScale.multiplyScalar(1-0.6*q);}
   sky.position.copy(camera.position);sky.scale.setScalar((camera.far*0.96)/2400);
   const e=BM.sh+(BM.show.SC[0]*-1-BM.sh)*(1-k);SC.left=SC.bottom=-(SC.right=SC.top=e);SC.near=10;SC.far=500+1400*k;SC.updateProjectionMatrix();sun.shadow.normalBias=0.03+e*0.0009;
@@ -7196,8 +7203,8 @@ function mapNorth(){if(BM.fly)return;BM.vy=0;BM.fly={t:0,T:0.6,to:2,a:[BM.x,BM.z
 function mapTap(cx,cy){const G=BM.goal;if(G){const p=mapPx(G.x,0,G.z);if(p&&Math.hypot(p[0]-cx,p[1]-cy)<28){BM.goal=null;mapRoute();mapText();return;}}
   const a=mapAt(cx,cy);if(!a||a.x<tlvShoreAt(a.z)-5||a.x>1330||a.z<-1480||a.z>1650)return;BM.goal={x:a.x,z:a.z};BM.gt=performance.now();mapRoute();mapText();}
 // ---- the way along the roads: the shortest over the street graph (with the one-ways, in a car)
-function mapNear(x,z){let b=null,bd=1e9;for(const e of TLVR.edges){if(e.s0===undefined||e.a===e.b)continue;const P=e.P;let s=0;for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1e-6,t=clamp(((x-a[0])*ux+(z-a[1])*uz)/(L*L),0,1),d=Math.hypot(a[0]+ux*t-x,a[1]+uz*t-z)+(e.type==='service'?25:0);
-      if(d<bd){bd=d;b={e,s:s+L*t};}s+=L;}if(!e.gl)e.gl=s;}return b;}
+function mapNear(x,z){let b=null,bd=1e9;for(const e of TLVR.edges){if(e.a===e.b)continue;const P=e.P,no=e.s0===undefined;let s=0;for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1e-6,t=clamp(((x-a[0])*ux+(z-a[1])*uz)/(L*L),0,1),d=Math.hypot(a[0]+ux*t-x,a[1]+uz*t-z)+(e.type==='service'?25:0);
+      if(!no&&d<bd){bd=d;b={e,s:s+L*t};}s+=L;}if(!e.gl)e.gl=s;}return b;}
 function mapCut(e,s0,s1){const O=[tlvAt(e,s0).slice(0,2)],a=Math.min(s0,s1),b=Math.max(s0,s1),M=[];let s=0;for(let i=1;i<e.P.length-1;i++){s+=Math.hypot(e.P[i][0]-e.P[i-1][0],e.P[i][1]-e.P[i-1][1]);if(s>a+0.5&&s<b-0.5)M.push([e.P[i][0],e.P[i][1]]);}
   if(s1<s0)M.reverse();return O.concat(M,[tlvAt(e,s1).slice(0,2)]);}
 function mapRoute(){BM.way=null;const G=BM.goal,pt=BM.fx&&BM.fx.way;if(G){BM.wx=player.x;BM.wz=player.z;const A=mapNear(player.x,player.z),B=mapNear(G.x,G.z);let P=null;
@@ -7205,14 +7212,14 @@ function mapRoute(){BM.way=null;const G=BM.goal,pt=BM.fx&&BM.fx.way;if(G){BM.wx=
     P=[[player.x,player.z],...(P||[]),[G.x,G.z]];const Q=[P[0]];for(const p of P){const q=Q[Q.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>0.8)Q.push(p);}
     let L=0;for(let i=1;i<Q.length;i++)L+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);BM.way={P:Q,L};}
   mapWayMesh();}
-function mapDijk(A,B,ow){const can=(e,d)=>!ow||tlvLanesN(e,d)>0,N=TLVR.nodes,D=new Map(),from=new Map(),H=[];
+function mapDijk(A,B,ow){const can=(e,d)=>!ow||e.s0===undefined||tlvLanesN(e,d)>0,N=TLVR.nodes,D=new Map(),from=new Map(),H=[];
   const push=(k,d,f)=>{if(D.has(k)&&D.get(k)<=d)return;D.set(k,d);from.set(k,f);let i=H.length;H.push([d,k]);while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p;}};
   const pop=()=>{const r=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=H.length)break;if(c+1<H.length&&H[c+1][0]<H[c][0])c++;if(H[i][0]<=H[c][0])break;[H[c],H[i]]=[H[i],H[c]];i=c;}}return r;};
   if(A.e===B.e&&can(A.e,B.s>=A.s?1:-1))return mapCut(A.e,A.s,B.s);
   const a=A.e,b=B.e;if(can(a,1))push(a.b,a.gl-A.s,null);if(can(a,-1))push(a.a,A.s,null);let best=1e9,end=null;
   while(H.length){const [d,k]=pop();if(d>D.get(k))continue;if(d>=best)break;
     if(k===b.a&&can(b,1)&&d+B.s<best){best=d+B.s;end=[k,0];}if(k===b.b&&can(b,-1)&&d+b.gl-B.s<best){best=d+b.gl-B.s;end=[k,b.gl];}
-    for(const e of N[k].e){if(e.s0===undefined||e.a===e.b||!e.gl)continue;if(e.a===k&&can(e,1))push(e.b,d+e.gl*(e.type==='service'?3:1),[k,e,1]);if(e.b===k&&can(e,-1))push(e.a,d+e.gl*(e.type==='service'?3:1),[k,e,-1]);}}
+    for(const e of N[k].e){if(e.a===e.b||!e.gl)continue;if(e.a===k&&can(e,1))push(e.b,d+e.gl*(e.type==='service'?3:1),[k,e,1]);if(e.b===k&&can(e,-1))push(e.a,d+e.gl*(e.type==='service'?3:1),[k,e,-1]);}}
   if(!end)return null;const S=[];let k=end[0],last=k;while(from.get(k)){const f=from.get(k);S.push(f);k=f[0];}S.reverse();
   let P=mapCut(a,A.s,k===a.b&&can(a,1)?a.gl:0);for(const [,e,dir] of S)P=P.concat(mapCut(e,dir>0?0:e.gl,dir>0?e.gl:0));return P.concat(mapCut(b,end[1],B.s));}
 // ---- what stands on the map: the player's arrow and ring, the goal's pillar of light, the way's flowing line

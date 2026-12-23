@@ -37,7 +37,9 @@ const HOOK=()=>{const S=window.__mem={tex:0,buf:0,rb:0,T:new Map(),peak:0,big:[]
  // a run: 9 legs of 160 m along the main streets, 7 m a second as a runner sees them load
  const go=(l,x,z)=>page.evaluate(async([x,z])=>{const g=__city,P=g.player,x0=P.x,z0=P.z,L=Math.hypot(x-x0,z-z0),n=Math.min(60,Math.ceil(L/6));for(let k=1;k<=n;k++){P.x=x0+(x-x0)*k/n;P.z=z0+(z-z0)*k/n;P.a=Math.atan2(x-x0,z-z0);g.tick(3,1/30);await new Promise(r=>setTimeout(r,30));}},[x,z]).then(()=>M(l));
  // (AT='x,z x,z': only these places, a few seconds at each)
- if(process.env.AT){for(const q of process.env.AT.split(' ')){const [x,z]=q.split(',').map(Number);await go('near '+q,x,z);for(let k=0;k<12;k++)await page.evaluate(async()=>{__city.tick(4,1/20);await new Promise(r=>setTimeout(r,300));});await M('at '+q);}console.log(await page.evaluate(()=>[__mem.by(),__mem.top(8)]));await b.close();return;}
+ if(process.env.AT){for(const q of process.env.AT.split(' ')){const [x,z]=q.split(',').map(Number);await go('near '+q,x,z);for(let k=0;k<12;k++)await page.evaluate(async()=>{__city.tick(4,1/20);await new Promise(r=>setTimeout(r,300));});await M('at '+q);
+  if(process.env.MAP){await page.evaluate(async()=>{document.getElementById('mapwrap').click();for(let k=0;k<60;k++)await new Promise(r=>setTimeout(r,250));document.getElementById('bmOut').click();for(let k=0;k<5;k++)document.getElementById('bmOut').click();for(let k=0;k<30;k++)await new Promise(r=>setTimeout(r,250));});await M('map open '+q);      // (MAP=1: with the big map, all the city in it)
+    await page.evaluate(async()=>{document.getElementById('bmX').click();for(let k=0;k<40;k++)await new Promise(r=>setTimeout(r,250));});await M('map closed '+q);}}console.log(await page.evaluate(()=>[__mem.by(),__mem.top(8)]));await b.close();return;}
  const shops=await page.evaluate(()=>__city.dev('TLVST').shops.map(s=>[s.o.n,...s.o.outside||s.o.inside,...s.o.inside]));
  for(const s of shops){await go('to '+s[0],s[1],s[2]);await go(' in '+s[0],s[3],s[4]);if(process.argv[3]==='quick'&&s[0]>=103)break;}
  await go('back',0,0);
