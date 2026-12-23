@@ -14,6 +14,7 @@ The helpers (textures, parts, materials, the bake) are make_dz_shops3.py's, impo
 import os, sys, math, json, time, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
+from PIL import Image
 import bpy
 from mathutils import Vector, Matrix
 import make_dz_shops3 as S
@@ -211,6 +212,9 @@ NEW_ITEMS = [
 SNACK = ['#e63946', '#1d70b7', '#f4b400', '#2a9d8f', '#8e44ad', '#ff7f11', '#151515', '#27ae60']
 
 
+GOODS1 = ('lotto', 'scratch', 'sackf', 'ticketroll', 'calendar', 'licence', 'kosher', 'exitsign')
+
+
 def make_items_tex2():
     """the atlas (2048 px, 16 x 16 cells of 128): plain colours with a little noise, and patterns by name"""
     N = 2048; c = 16; s = N // c
@@ -286,9 +290,18 @@ def make_items_tex2():
         col[y0:y0 + s, x0:x0 + s] = np.clip(tile, 0, 1)
         arm[y0:y0 + s, x0:x0 + s, 1] = np.clip(ro * (1 + 0.15 * n1), 0.03, 1); arm[y0:y0 + s, x0:x0 + s, 2] = me
         hgt[y0:y0 + s, x0:x0 + s] = hh
-    return col, arm, height_to_normal(hgt, 2.0)
+    # (the colour at 256 px a cell: the printed goods are drawn at that size, the rest is enlarged)
+    big = np.asarray(Image.fromarray((np.clip(col, 0, 1) * 255).astype(np.uint8)).resize((N * 2, N * 2), Image.BICUBIC)).copy()
+    for i, (k, hx, ro, me) in enumerate(S.ITEMS):
+        im = goods.draw(k, hx) if k[-1:].isdigit() or k in GOODS1 else None
+        if im is not None:
+            y0, x0 = i // c * 256, i % c * 256; big[y0:y0 + 256, x0:x0 + 256] = np.asarray(im.convert('RGB'))
+    return big.astype(np.float32) / 255, arm, height_to_normal(hgt, 2.0)
 
 
+import goods
+goods.PATH.update(h=F_HAND, b=F_SIGN, d=F_DISP)
+NEW_ITEMS += goods.CELLS
 S.ITEMS = list(S.ITEMS) + [it for it in NEW_ITEMS if it[0] not in {k for k, *_r in S.ITEMS}]
 S.CELL = {k: i for i, (k, *_r) in enumerate(S.ITEMS)}
 S.NCELL = 16
@@ -511,16 +524,20 @@ class SignAtlas:
 
     def __init__(self, n):
         from PIL import Image
-        self.n = n; self.im = Image.new('RGB', (self.SIZE, self.SIZE), (230, 224, 208)); self.x = self.y = self.h = 0; self.used = 0
+        self.n = n; self.im = Image.new('RGB', (self.SIZE, self.SIZE), (230, 224, 208)); self.rows = []; self.used = 0
 
     def cell(self, w, h):
         """a place of w x h metres: 1000 px a metre for the small cards, fewer for the big boards"""
-        k = min(720.0, 600.0 / max(w, h)); W, H = max(48, int(w * k)), max(32, int(h * k))
-        if self.x + W + 4 > self.SIZE:
-            self.x = 0; self.y += self.h + 4; self.h = 0
-        if self.y + H > self.SIZE:
+        k = min(640.0, 430.0 / max(w, h)); W, H = max(48, int(w * k)), max(32, int(h * k))
+        best = None                                  # (rows: the lowest one the sign fits in, else a new row)
+        for q in self.rows:
+            if q[1] >= H and q[2] + W + 4 <= self.SIZE and (best is None or q[1] < best[1]):
+                best = q
+        if (best is None or best[1] > 1.35 * H + 8) and self.used + H + 4 <= self.SIZE:
+            best = [self.used, H, 0]; self.rows.append(best); self.used += H + 4
+        if best is None:
             raise RuntimeError('sign atlas full')
-        r = (self.x, self.y, W, H); self.x += W + 4; self.h = max(self.h, H); self.used = max(self.used, self.y + H); return r
+        r = (best[2], best[0], W, H); best[2] += W + 4; return r
 
     def uv(self, r):
         x, y, w, h = r; N = self.SIZE; e = 0.5
@@ -541,7 +558,7 @@ def draw_sign(im, r, lines, bg, fg, font, seed=0):
     y = 0.05
     for i, l in enumerate(lines):
         t, z = l if isinstance(l, tuple) else (l, 0.28)
-        hh = 0.9 * z / tot; px = int(hh * H * ss * (1.18 if font == F_HAND else 0.86))
+        hh = 0.9 * z / tot; px = int(hh * H * ss * (1.0 if font == F_HAND else 0.8))
         for _ in range(12):
             f = ImageFont.truetype(font, max(8, px)); bb = d.textbbox((0, 0), t, font=f, anchor='lt'); w_ = bb[2] - bb[0]
             if w_ <= W * ss * 0.9: break
@@ -682,7 +699,7 @@ def till(sb, u, v, yaw):
 
 
 # ================================================================ the lights, the previews' street, the build
-TEMP_COL = {2700: (1.0, 0.68, 0.40), 3000: S.WARM, 4000: (1.0, 0.86, 0.72), 5000: (0.92, 0.95, 1.0)}
+TEMP_COL = {2700: (1.0, 0.68, 0.40), 3000: S.WARM, 3300: (1.0, 0.78, 0.56), 3600: (1.0, 0.82, 0.64), 4000: (1.0, 0.86, 0.72), 5000: (0.92, 0.95, 1.0)}
 
 
 def fruit_lm_uvs(ob):
@@ -724,17 +741,19 @@ def fruit_lm_uvs(ob):
     uv.uv.foreach_set('vector', a.ravel())
     for p in me.polygons:
         p.hide = False
+    ob['fruit'] = [cols, N]
     log('  fruit in the lightmap:', N, 'band %.3f' % band)
 
 
-GAIN = {102: 2.8, 104: 1.8, 106: 2.2}      # (these two came out dim: more light from their own lamps)
+WARM = {101: 3600, 102: 3000, 103: 3300, 104: 2700, 105: 4000, 106: 3300, 107: 3600, 108: 3400, 109: 3400, 110: 2700}      # (every shop its own light)
+GAIN = {102: 2.8, 104: 2.6, 105: 1.2, 106: 3.4, 107: 1.6, 108: 1.4, 109: 1.6, 110: 2.4}      # (these two came out dim: more light from their own lamps)
 
 
 def st_lights(sb):
     M = sb.P.M; R3 = M.to_3x3(); out = []
     for L in sb.lights:
         ld = bpy.data.lights.new('L', L['kind']); ld.energy = L['power'] * GAIN.get(sb.n, 1.0)
-        ld.color = TEMP_COL[min(TEMP_COL, key=lambda t: abs(t - L['temp']))]
+        ld.color = TEMP_COL[min(TEMP_COL, key=lambda t: abs(t - (WARM.get(sb.n, L['temp']) if L['temp'] < 4800 else L['temp'])))]
         if L['kind'] in ('POINT', 'SPOT'):
             ld.shadow_soft_size = L['size']
         if L['kind'] == 'SPOT':
@@ -873,6 +892,8 @@ register(sys.modules[__name__])
 import share_tex, street_juice
 street_juice.register(sys.modules[__name__])      # (the juice stall: blender/street_juice.py)
 street_shops_r2.register(sys.modules[__name__])   # (round 2: blender/street_shops_r2.py)
+import street_detail
+street_detail.register(sys.modules[__name__])     # (the used look, more things outside and in: blender/street_detail.py)
 
 
 def main():

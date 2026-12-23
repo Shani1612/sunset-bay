@@ -52,7 +52,7 @@ def poster(sb, wall, s, z, w, h, lines, bg='#fff4c2', fg='#c81d25', font=None):
     elif wall == 'r':
         M = M_at(W / 2 - 0.012, s, 0, rz=-90)
     else:
-        M = M_at(s, D - 0.012, 0, rz=180)
+        M = M_at(s, D - 0.012, 0)
     hand_sign(sb, M, 0, 0, z - h * 0.2, w * 1.4, h * 1.4, lines, bg=bg, fg=fg, font=font)
 
 

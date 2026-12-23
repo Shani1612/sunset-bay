@@ -1,6 +1,6 @@
 # Credits
 
-Third-party assets used in Sunset Bay. Everything listed here is CC0 (public domain); no attribution is required,
+Third-party assets used in Sunset Bay. Everything listed here is CC0 (public domain) unless its row says CC BY; for CC0 no attribution is required,
 but it is given gladly.
 
 ## Dizengoff Center shop interiors (`blender/make_dz_shops3.py` → `city/assets/dz_shops3.glb`)

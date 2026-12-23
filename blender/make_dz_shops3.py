@@ -2431,6 +2431,12 @@ def bake_lightmap(sb, path):
     me.uv_layers.active = me.uv_layers['UVMap']
     a = img_pixels(img).copy()
     rgb = a[..., :3]; cov = a[..., 3] > 0.5
+    if 'fruit' in ob:                            # (fruit packed in one another have faces no light reaches: none goes near black)
+        cols, N = ob['fruit']; c_ = LM_SIZE / cols
+        for k in range(N):
+            y0, x0 = int(k // cols * c_), int(k % cols * c_); y1, x1 = int((k // cols + 1) * c_), int((k % cols + 1) * c_); q = rgb[y0:y1, x0:x1]; m = cov[y0:y1, x0:x1]
+            if m.any():
+                l = q.max(-1); f = 0.42 * float(np.percentile(l[m], 88)); g = np.maximum(l, 1e-4); up = np.where(l < f, f / g, 1.0)[..., None]; t_ = q[m].mean(0); q[:] = np.where(l[..., None] < f * 0.2, t_ / max(1e-4, t_.max()) * f, q * up)
     dn = oidn(rgb, cov); rgb = dn if dn is not None else denoise(rgb, cov)
     v = np.clip(rgb / 2.0, 0, 1)
     v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)

@@ -174,7 +174,7 @@ def kiosk(sb):
     n = 101; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(101)
     st_shell(sb, 'floor', 'wall', 'ceiling')
     st_front(sb, 1.75, 1.4)
-    st_facade(sb, '#c8102e', '#fff7e6', font=F_DISP,
+    st_facade(sb, '#c8102e', '#fff7e6', font=F_DISP, awning=['#c8102e', '#c8102e', '#f4ead8'], awn_proj=1.0,
               neon=[('פתוח', -2.0, 1.85, 0.26, 'neon_pink'), ('24/7', -0.6, 1.95, 0.22, 'neon_blue')])
     # left wall: snacks floor to ceiling
     levels = [0.1, 0.46, 0.82, 1.18, 1.54, 1.9, 2.26, 2.62]
@@ -185,7 +185,7 @@ def kiosk(sb):
     for k, z in enumerate((0.35, 0.75, 1.15)):
         sb.add('shelfw', p_box(0.8, 0.34, 0.02), Mr @ M_at(0, -0.17, FZ + z, rx=-12), grain=0)
         for j in range(4):
-            sb.add('items', p_box(0.19, 0.01, 0.28), Mr @ M_at(-0.3 + j * 0.2, -0.2, FZ + z + 0.02, rx=-22), cell='news%d' % ((j + k) % 2), bevel=False)
+            sb.add('items', p_box(0.19, 0.01, 0.28), Mr @ M_at(-0.3 + j * 0.2, -0.2, FZ + z + 0.02, rx=-22), cell='news%d' % ((j + k) % 4), bevel=False)
     sb.add('black', p_box(0.82, 0.03, 1.4), Mr @ M_at(0, -0.015, FZ))
     solid_box(sb, Mr, -0.42, 0.42, 0, -0.38, 1.4, 'rack')
     # the centre: a double-sided gondola of crisps
@@ -223,12 +223,16 @@ def kiosk(sb):
     sb.add('marble', p_box(3.62, 0.52, 0.03), Mb @ M_at(0, -0.26, FZ + 0.9), grain=0)
     for z in (1.35, 1.75, 2.15, 2.55):
         sb.add('shelfw', p_box(3.6, 0.3, 0.02), Mb @ M_at(0, -0.15, FZ + z), grain=0)
-        x = -1.7
-        while x < 1.7:
-            c = 'pack%d' % rg.integers(0, 8)
-            for j in range(3):
-                sb.add('items', p_box(0.1, 0.012, 0.17), Mb @ M_at(x + 0.05, -0.08 - j * 0.03, FZ + z + 0.02, rx=-8), cell=c, bevel=False)
-            x += 0.115
+        x = -1.72; run = 0                        # (cigarettes in their plain packs, two high; dry goods on the top shelf)
+        while x < 1.70:
+            if z < 2.5:
+                if run <= 0: c = 'cig%d' % rg.integers(0, 6); run = int(rg.integers(3, 7))
+                for j in range(3 if z > 2 else 2):
+                    if rg.random() < 0.94: sb.add('items', p_box(0.056, 0.024, 0.088), Mb @ M_at(x + 0.029, -0.262, FZ + z + 0.021 + j * 0.089, rz=rg.normal() * 1.5), cell=c, bevel=False)
+                x += 0.060; run -= 1
+            else:
+                w = 0.13 + 0.05 * rg.random(); sb.add('items', p_box(w, 0.10, 0.20 + 0.06 * rg.random()), Mb @ M_at(x + w / 2, -0.17, FZ + z + 0.021, rz=rg.normal() * 4), cell='groc%d' % rg.integers(0, 10), bevel=False); x += w + 0.02
+        sb.add('items', p_box(3.5, 0.004, 0.04), Mb @ M_at(0, -0.303, FZ + z - 0.018), cell='tagw', bevel=False)
     for k in range(5):
         sb.add('case', p_lathe([(0, 0), (0.06, 0), (0.06, 0.2), (0.05, 0.22), (0, 0.22)], 10), Mb @ M_at(-1.4 + k * 0.6, -0.25, FZ + 0.93), uv='tri', scale=1.0, bevel=False)
         sb.add('items', p_cyl(0.055, 0.12, 10), Mb @ M_at(-1.4 + k * 0.6, -0.25, FZ + 0.94), cell='candy%d' % (k % 4), bevel=False)
@@ -531,7 +535,7 @@ def falafel(sb):
 # ================================================================ 104: the bakery (מאפייה)
 def bakery_mats():
     n = 104
-    common_mats(n, wall_tex='roughpl', wall_col='#efe3cf', floor=('terracotta', '#ffffff'), board='#4a2e1a', letters='#f6e7c8', ceil_col='#efe8dc')
+    common_mats(n, wall_tex='roughpl', wall_col='#efe3cf', floor=('terracotta', '#ffffff'), board='#6a3a1e', letters='#f6e7c8', ceil_col='#efe8dc')
     mdef(n, 'brick', 'brick', '#e8d8c8', 0.8)
     mdef(n, 'wood', 'woodt', '#ffffff', 0.7)
     mdef(n, 'wood_out', 'woodt', '#ffffff', 0.7, lm=False)
@@ -683,7 +687,7 @@ def bakery(sb):
 # ================================================================ 105: bikes and e-scooters
 def bikes_mats():
     n = 105
-    common_mats(n, wall_tex='plaster2', wall_col='#f1f1ed', floor=('concfl', '#b8bdc2'), board='#141414', letters='#3fd0c0')
+    common_mats(n, wall_tex='plaster2', wall_col='#f1f1ed', floor=('concfl', '#b8bdc2'), board='#1f4a73', letters='#ffd98a')
     mdef(n, 'brick', 'brick', '#d8c8b8', 0.8)
     mdef(n, 'peg', 'pegboard', '#ffffff', 0.6)
     mdef(n, 'wood', 'plywood', '#ffffff', 0.6)
@@ -755,7 +759,7 @@ def bikes(sb):
     n = 105; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(105)
     st_shell(sb, 'floor', 'wall', 'ceiling', wall_l='brick')
     st_front(sb, 0.0, 1.8)
-    st_facade(sb, '#141414', '#3fd0c0', font=F_SIGN)
+    st_facade(sb, '#1f4a73', '#ffd98a', font=F_SIGN, awning=['#1f4a73', '#1f4a73', '#e9e2d0'], awn_proj=1.1)
     cols = ['frame_red', 'frame_teal', 'frame_yellow', 'frame_black', 'frame_white', 'frame_blue']
     # the left wall: five bikes hung by the front wheel; three e-scooters standing below
     for k in range(5):
@@ -821,8 +825,6 @@ def bikes(sb):
     Mh = WM(sb, 'R', 1.7)
     for z in (1.1, 1.6):
         sb.add('wood', p_box(1.4, 0.32, 0.025), Mh @ M_at(0, -0.16, FZ + z), grain=0)
-        for k in range(4):
-            sb.add('items', p_ell(0.12, 0.1, 0.1, 10, 5, 0), Mh @ M_at(-0.5 + k * 0.33, -0.16, FZ + z + 0.02), cell=cols[(k + int(z * 10)) % 6], bevel=False)
     solid_box(sb, Mh, -0.72, 0.72, 0, -0.34, 1.9, 'shelf')
     # light: battens (4000 K), a spot on the stand
     tube_light(sb, -1.3, 0.8, D - 0.8, 26.0, 4000); tube_light(sb, 1.1, 0.8, D - 0.8, 26.0, 4000)
@@ -844,7 +846,7 @@ def bikes(sb):
 # ================================================================ 106: the florist (חנות פרחים)
 def flowers_mats():
     n = 106
-    common_mats(n, wall_tex='roughpl', wall_col='#eef0e6', floor=('stonet', '#d8d2c6'), board='#2f4f3a', letters='#f3ead2')
+    common_mats(n, wall_tex='roughpl', wall_col='#eef0e6', floor=('stonet', '#d8d2c6'), board='#8a3f58', letters='#f8e6d8')
     mdef(n, 'wood', 'woodt', '#ffffff', 0.7)
     mdef(n, 'wood_out', 'woodt', '#ffffff', 0.7, lm=False)
     mdef(n, 'white', 'metal', '#f2f2f2', 0.2)
@@ -868,7 +870,7 @@ def flowers(sb):
     n = 106; P = sb.P; W, D = P.W, P.D; rg = np.random.default_rng(106)
     st_shell(sb, 'floor', 'wall', 'ceiling')
     st_front(sb, 1.8, 1.4)
-    st_facade(sb, '#2f4f3a', '#f3ead2', font=F_DISP, awning=['#2f6f4a', '#f1ecdc'], awn_proj=1.3)
+    st_facade(sb, '#2f4f3a', '#f3ead2', font=F_DISP, awning=['#a85a70', '#f3e8dc'], awn_proj=1.3)
     # the flower fridge on the back wall: buckets on two levels behind glass doors
     def fb(Mw, x0, L, z, depth):
         if z > FZ + 1.2:

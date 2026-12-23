@@ -39,6 +39,7 @@ assert s.count(anchor) == 1
 loader = anchor + """
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
 function loadB64(url,onLoad,onProgress,onError){
+  if(tlvSkip(url,onLoad,onError))return;
   manager.itemStart(url);
   const bad=e=>{(onError||console.error)(e);manager.itemError(url);manager.itemEnd(url);};
   fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{

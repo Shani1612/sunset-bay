@@ -41,7 +41,7 @@ def juice_mats():
     common_mats(n, wall_tex='stucco', wall_col='#fff0cf', floor=('cem_juice', '#ffffff'), board='#1d6b3f', letters='#fff3c4')
     gen_cement('cem_juice', ['#efe6d0', '#2f7a5a', '#d99a3a', '#1f4f48'], 0, seed=102)
     gen_turf()
-    mdef(n, 'kneewall', 'brick', '#e6a893', 0.9)
+    mdef(n, 'kneewall', 'brick', '#c98468', 0.55)
     mdef(n, 'wtiles', 'wtiles', '#ffffff', 0.8)
     mdef(n, 'wood', 'plywood', '#e2a866', 0.7)
     mdef(n, 'wood_out', 'plywood', '#e2a866', 0.7, lm=False)
@@ -50,8 +50,9 @@ def juice_mats():
     mdef(n, 'glow', None, '#f2f9ff', lit='#f2f9ff')
     mdef(n, 'glowsign', None, '#e8641b', lit='#ff8a2a')
     mdef(n, 'cup', None, '#f4f8fa', glass=True, alpha=0.5)
+    mdef(n, 'dado', 'subway', '#fbfaf4', 0.6)
     mdef(n, 'bulb', None, '#ffc070', lit='#ffb050')
-    mdef(n, 'press', 'metal', '#f1efe8', 0.3, rough=0.4)
+    mdef(n, 'press', None, '#e9e7e1', rough=0.35, metal=0.0)
     mdef(n, 'screen', None, '#bfe0ff', lit='#bfe0ff')
     import fruit_kit
     global FK
@@ -156,7 +157,7 @@ def cup_stack(sb, u, v, z, n, r=0.045, dome=False):
         prof += [(r + 0.0025, 0.1 + k * 0.011), (r + 0.0025, 0.104 + k * 0.011), (r - 0.001, 0.106 + k * 0.011)]
     if dome:
         t = 0.1 + n * 0.011; prof += [(r * 0.95, t + 0.02), (r * 0.6, t + 0.042), (0.008, t + 0.05)]
-    sb.add('cup', p_lathe(prof, 12, close=False) if False else p_lathe(prof, 12), M_at(u, v, z), uv='tri', scale=1.0, bevel=False)
+    sb.add('items', p_lathe(prof, 12), M_at(u, v, z), cell='plastic_white', bevel=False)
 
 
 def jug(sb, M, cell, fill=0.75, h=0.24, r=0.07):
@@ -241,6 +242,7 @@ def juice(sb):
     for x, y, k in ((-2.36, -0.02, 'pomegranate'), (-2.31, 0.10, 'pomegranate'), (-2.27, 0.0, 'pomegranate')):
         put(sb, 'fruit', k, M_at(x, y, zc + 0.045, rz=rg.uniform(0, 360), rx=rg.normal() * 20), 0)
     put(sb, 'fruit', 'half_pomegranate', M_at(-2.36, -0.11, zc + 0.045, rx=35, rz=10), 0)
+    put(sb, 'fruit', 'banana', M_at(-1.90, 0.02, zc + 0.05, rz=40, rx=80), 0)
     for x in (-2.12, -1.97):
         put(sb, 'fruit', 'pineapple', M_at(x, 0.14, zc + 0.165, rz=rg.uniform(0, 360)), 0)
     for k, (x, y, n) in enumerate(((-0.84, 0.13, 16), (-0.72, 0.16, 11), (-0.83, 0.25, 9), (-0.70, 0.27, 18))):
@@ -252,7 +254,7 @@ def juice(sb):
     # --- the nets under the counter, crates and sacks on the sidewalk (clear of the place where people order)
     for u, L in ((-2.86, 5), (-2.60, 4), (-2.34, 5), (-2.08, 3), (-0.86, 4), (-0.62, 5)):
         net_bag(sb, M_at(u, -0.215, FZ + 0.93), 'fruit_out', 'items_out', L, rg, 'orange' if u != -2.08 else 'lemon', 'crate_red' if u != -2.08 else 'crate_yellow')
-    for k, (u, v, z, c, rz) in enumerate(((-2.72, -0.52, 0.0, 'crate_green', 4), (-2.12, -0.56, 0.0, 'crate_blue', -7))):
+    for k, (u, v, z, c, rz) in enumerate(((-2.52, -0.50, 0.0, 'crate_green', 4), (-1.94, -0.54, 0.0, 'crate_blue', -7))):
         Mc = M_at(u, v, FZ + z, rz=rz); crate(sb, Mc, 0.52, 0.36, 0.27, c, key='items_out')
         sb.add('items_out', p_box(0.48, 0.32, 0.01), Mc @ M_at(0, 0, 0.16), cell='cardboard', bevel=False)
         heap(sb, Mc @ M_at(0, 0, 0.17), 0.48, 0.33, 'orange' if k == 0 else 'carrot', rg, 'fruit_out', 3)
@@ -332,17 +334,31 @@ def juice(sb):
         pendant(sb, u, 0.62, 2.25, 'brass', 42.0)
     tube_light(sb, -1.75, 0.9, 2.5, 26.0, 3000); tube_light(sb, 0.6, 1.0, D - 0.9, 24.0, 3000)
     downlight(sb, 1.9, 2.4, 60.0, cz=CZ - 0.04); downlight(sb, 1.9, 3.6, 60.0, cz=CZ - 0.04); downlight(sb, 1.9, 4.8, 60.0, cz=CZ - 0.04)
+    # --- white tiles up to a man's height round the room, an island of stock in the middle, sacks of carrots, a table fan
+    for a, b, wl in ((0.02, D - 0.02, 1),):
+        sb.add('dado', p_box(0.014, b - a, 1.75), M_at(W / 2 - 0.008, (a + b) / 2, FZ), bevel=False)
+        sb.add('dado', p_box(0.014, D - 2.9, 1.75), M_at(-W / 2 + 0.008, (D + 2.86) / 2, FZ), bevel=False)
+    sb.add('dado', p_box(W - 0.04, 0.014, 1.75), M_at(0, D - 0.008, FZ), bevel=False)
+    for k, (x, y, c, f) in enumerate(((-0.52, 3.62, 'crate_green', 'orange'), (0.04, 3.62, 'crate_wood', 'melon'), (-0.52, 4.04, 'crate_red', 'lemon'), (0.04, 4.04, 'crate_yellow', 'pomegranate'))):
+        for q in range(2):
+            crate(sb, M_at(x, y, FZ + q * 0.28, rz=rg.normal() * 2), 0.54, 0.38, 0.27, c if q else ['crate_blue', 'crate_green', 'crate_wood', 'crate_red'][k], wood=(c == 'crate_wood' and q == 1))
+        sb.add('items', p_box(0.5, 0.34, 0.01), M_at(x, y, FZ + 0.41), cell='cardboard', bevel=False)
+        heap(sb, M_at(x, y, FZ + 0.42), 0.48, 0.33, f, rg, 'fruit', 3)
+        card(sb, I, x + 0.1, y - 0.20 if y < 3.8 else y + 0.2, FZ + 0.74, ['3 ב-10', '8.90', '5.90', '12.90'][k], NEON[k], w=0.18, h=0.13)
+    sb.solid_rect(-0.82, 0.34, 3.40, 4.26, 0.75, 'island')
+    # (a steel bin with a black bag by the jamb)
+    sb.add('steel_out', p_cyl(0.17, 0.58, 22), M_at(-3.04, -0.40, FZ), bevel=False)
+    sb.add('items_out', p_lathe([(0.176, 0.44), (0.182, 0.50), (0.178, 0.585), (0.15, 0.60), (0.10, 0.54), (0, 0.50)], 22), M_at(-3.04, -0.40, FZ), cell='plastic_black', bevel=False)
+    sb.solid_disc(-3.04, -0.40, 0.2, 0.6, 'bin')
     # --- signs: the sign board's painted fruit, cards inside, an A-frame, the opening hours
     picture(sb, M_at(0, -0.104, 0), -W / 2 + 0.78, GT + 0.07, 1.42, 0.98, ['orange', 'pineapple', 'pomegranate', 'lemon', 'mango2'], 5)
     picture(sb, M_at(0, -0.104, 0), W / 2 - 0.78, GT + 0.07, 1.42, 0.98, ['banana', 'melon', 'apple', 'orange', 'kiwi', 'carrot'], 9)
     aframe(sb, 2.55, -1.2, [('מיץ סחוט', 0.34), 'טרי', 'כוס 12 ש"ח'], rz=-8, bg='#16241d')
-    poster(sb, 'l', 4.9, 2.1, 0.55, 0.40, ['בלי סוכר', ('הכל טבעי!', 0.34)], bg='#ffe22e', fg='#141414')
-    poster(sb, 'b', -0.75, 2.2, 0.42, 0.55, [('שקית', 0.3), ('תפוזים', 0.3), '3 ק"ג 10'], bg='#ff7a1a', fg='#141414')
-    # --- carrier bags on hooks, a sack of carrots, a swing bin, a hose, a radio
-    for u, c in ((-0.545, 'crate_red'), (0.95, 'crate_yellow')):
-        for q in range(4):
-            sb.add('items_out', p_grid(lambda s_, t_, q=q: (u + (s_ - 0.5) * (0.13 - 0.05 * math.cos(t_ * 6)) + 0.01 * math.sin(9 * s_ + q), -0.02 - q * 0.012 - 0.025 * math.sin(t_ * 3.1) - 0.01 * math.sin(14 * s_ + 5 * t_ + q), FZ + 1.62 - 0.46 * t_), 8, 7), cell=c, bevel=False)
-            sb.add('items_out', flip_faces(p_grid(lambda s_, t_, q=q: (u + (s_ - 0.5) * (0.13 - 0.05 * math.cos(t_ * 6)) + 0.01 * math.sin(9 * s_ + q), -0.024 - q * 0.012 - 0.025 * math.sin(t_ * 3.1) - 0.01 * math.sin(14 * s_ + 5 * t_ + q), FZ + 1.62 - 0.46 * t_), 8, 7)), cell=c, bevel=False)
+    poster(sb, 'l', 4.9, 2.25, 0.55, 0.40, ['בלי סוכר', ('הכל טבעי!', 0.34)], bg='#ffe22e', fg='#141414')
+    poster(sb, 'b', -0.75, 2.05, 0.42, 0.55, [('שקית', 0.3), ('תפוזים', 0.3), '3 ק"ג 10'], bg='#ff7a1a', fg='#141414')
+    poster(sb, 'r', 2.4, 2.75, 0.62, 0.40, [('פירות טריים', 0.36), ('כל בוקר', 0.34)], bg='#1d6b3f', fg='#fff3c4')
+    poster(sb, 'r', 4.7, 2.75, 0.62, 0.40, [('אבטיח', 0.36), ('על הסכין!', 0.34)], bg='#e4372e', fg='#fff3c4')
+    # --- a swing bin, a radio on the shelf
     sb.add('items', p_lathe([(0, 0), (0.17, 0), (0.20, 0.52), (0.205, 0.54), (0.16, 0.62), (0.03, 0.64), (0, 0.64)], 20), M_at(0.0, 0.52, FZ), cell='plastic_grey', bevel=False)
     sb.solid_disc(0.0, 0.52, 0.22, 0.6, 'bin')
     sb.add('items', p_rbox(0.26, 0.09, 0.16, 0.012, 1), B @ M_at(0.95, -0.13, 1.332), cell='plastic_black', bevel=False)
