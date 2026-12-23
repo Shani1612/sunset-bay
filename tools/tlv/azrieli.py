@@ -326,19 +326,38 @@ json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separator
 import random; rg = random.Random(5); own = unary_union([Polygon([(x, z) for x, z in b]).buffer(3) for v in feet.values() for b in v] + [Polygon(t['o']).buffer(3) for t in TW if len(t['o']) > 2])
 bl = [Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(2.6) for t in tiles + ix0['tiles'] if (t['i'] + 1) * t['s'] > 1300 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2]; bl = unary_union(bl)
 rdz = unary_union([LineString(M(E[k]['p'])).buffer(E[k]['w'] / 2 + max(E[k].get('sl', 0), E[k].get('sr', 0)) + 1.2) for k in range(len(E)) if max(p[0] for p in E[k]['p']) > 12800] + [LineString(M(w['p'])).buffer(1.8) for w in base['walk'] if len(w['p']) > 1 and max(p[0] for p in w['p']) > 12800])
-fr_ = Polygon([(1315, -560), (2440, -560), (2440, 1290), (1315, 1290)]).difference(unary_union([bl, own, rdz, allcut.buffer(3), Point(1734, 219).buffer(44)])); prk = unary_union([Polygon(M(a['o'])).buffer(0) for a in ix0['park']]); import shapely.prepared as SP; ff, pf, nb_ = SP.prep(fr_), SP.prep(prk), SP.prep(bl.buffer(7)); TREES = []
+fr_ = Polygon([(1315, -560), (2440, -560), (2440, 1290), (1315, 1290)]).difference(unary_union([bl, own, rdz, allcut.buffer(3), Point(1734, 219).buffer(44)])); prk = unary_union([Polygon(M(a['o'])).buffer(0) for a in ix0['park']]); import shapely.prepared as SP; # (the open ground between the houses: strips of earth and shrubs along the trench, asphalt lots with marked bays, bare earth; the rest is paved)
+mal = [Polygon(o) for k, v in feet.items() if k in ('מרכז עזריאלי',) for o in v] or [Point(1660, 390).buffer(60)]
+op_ = fr_.difference(unary_union([m.buffer(48) for m in mal])).difference(prk.buffer(1.5)); op_ = op_.buffer(-3.2).buffer(3.2); strip = op_.intersection(allcut.buffer(26)); rest = op_.difference(allcut.buffer(27.5)).difference(bl.buffer(1.6)).buffer(-5.5).buffer(5.5)
+sim = lambda g, a: [q for q in (getattr(g, 'geoms', [g])) if q.geom_type == 'Polygon' and q.area > a]; EARTH, LOTS, BAYS, LINES = [], [], [], []
+EARTH += [q.simplify(.4) for q in sim(strip, 60)]
+for q in sim(rest, 220):
+    mr = q.minimum_rotated_rectangle.exterior.coords; e_ = max(zip(mr, mr[1:]), key=lambda t: math.dist(*t)); an = math.atan2(e_[1][1] - e_[0][1], e_[1][0] - e_[0][0]); c_ = q.centroid
+    if rg.random() < (.35 if q.area < 6000 else 0): EARTH.append(q.simplify(.4)); continue
+    q = q.simplify(.4); LOTS.append(q); inn = q.buffer(-.6); R_ = math.dist((q.bounds[0], q.bounds[1]), (q.bounds[2], q.bounds[3])) / 2 + 5; ca, sa = math.cos(an), math.sin(an)
+    for j in range(-int(R_ / 17) - 1, int(R_ / 17) + 2):
+        for sd in (-2.6, 2.6):
+            for i in range(-int(R_ / 2.6), int(R_ / 2.6) + 1):
+                u, v = i * 2.6, j * 17 + sd; bx_ = Polygon([(c_.x + ca * (u + a) - sa * (v + b), c_.y + sa * (u + a) + ca * (v + b)) for a, b in ((-1.3, -2.5), (1.3, -2.5), (1.3, 2.5), (-1.3, 2.5))])
+                if i % 9 == 8 or not inn.contains(bx_): continue
+                k_ = bx_.exterior.coords; LINES.append([round(t, 2) for p_ in (k_[0], k_[3]) for t in p_]); LINES.append([round(t, 2) for p_ in (k_[1], k_[2]) for t in p_])
+                m_ = bx_.centroid; BAYS.append([round(m_.x, 1), round(m_.y, 1), round(math.atan2(-sa, ca), 3)])
+LINES = [list(t) for t in dict.fromkeys(map(tuple, LINES))]; bayz = unary_union([Point(b[0], b[1]).buffer(2.6) for b in BAYS]); print('earth', len(EARTH), 'lots', len(LOTS), 'bays', len(BAYS))
+rp = lambda q: [[[round(x, 2), round(z, 2)] for x, z in list(h.coords)[:-1]] for h in [q.exterior] + list(q.interiors)]; eu = SP.prep(unary_union(EARTH)); lu = SP.prep(bayz); LT = SP.prep(unary_union(LOTS))
+ff, pf, nb_ = SP.prep(fr_), SP.prep(prk), SP.prep(bl.buffer(7)); TREES = []
 for i in range(1315, 2440, 9):
     for j in range(-560, 1290, 9):
         x, z = i + rg.uniform(-3.5, 3.5), j + rg.uniform(-3.5, 3.5); p = Point(x, z)
         if not ff.contains(p): continue
-        q = .42 if pf.contains(p) else .30 if nb_.contains(p) else .10
+        if lu.contains(p): continue
+        q = .46 if eu.contains(p) else .07 if LT.contains(p) else .42 if pf.contains(p) else .30 if nb_.contains(p) else .10
         if rg.random() < q: TREES.append([round(x, 1), round(z, 1), rg.choice((0, 0, 0, 1, 2, 2))])
 print('trees', len(TREES))
 SAR = []
 for q in parts:
     g = wkb.loads(q['geometry']); c = P((g.centroid.x, g.centroid.y))
     if math.dist(c, (1391, 628)) < 25: SAR += [dict(o=rnd([P(p) for p in a.exterior.coords[:-1]]), y=q.get('min_height') or 0, h=q['height']) for a in rings(g)]
-A = dict(trees=TREES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
+A = dict(trees=TREES, bays=BAYS, lots=[rp(q) for q in LOTS], earth=[rp(q) for q in EARTH], lines=LINES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
          rails=[rnd(q.simplify(.1).coords) for q in rl], fb=fb, feet=feet, hide=hide)
 json.dump(A, open(OUT + '/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('new edges', len(em), 'nodes', len(N) - n0, 'splits', split, 'buildings', nb, 'tiles', len(tiles), 'walks', len(W), 'parks', len(pk), 'low', len(low), 'links', len(lk), 'sizes', os.path.getsize(OUT + '/roads.json.txt'), os.path.getsize(OUT + '/az.json.txt'))

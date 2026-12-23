@@ -1460,9 +1460,11 @@ vec3 cg=${v3(K.cg)};float dirt=0.93+0.07*wfbm2(vec2(aUv.x*0.31,aUv.y*0.11));
 diffuseColor.rgb=${v3(K.cf)}*dirt*(1.0-op)+${v3(K.cf)}*0.40*(op-gl)+gl*mix(vec3(0.016,0.022,0.025),vec3(0.030,0.034,0.036),h1);
 float blind=step(0.80,h2)*(1.0-far)+0.20*far;diffuseColor.rgb+=gl*(1.0-sp)*(1.0-cr)*blind*vec3(0.085,0.090,0.082)*(0.4+0.6*h1);
 aEm+=gl*aRefl(V,nn,${f(K.f)}*(1.0-0.45*cr),cg)*(1.0-0.30*sp);
-float sh=${f(K.lit)}*(1.0-0.62*aLate),fl=floor(c.y/${f(K.fl)}),r1=aH(vec2(floor(c.x/4.0),fl)*3.1+s),r2=aH(vec2(fl,s)*7.7),on=step(1.0-sh*(0.45+1.1*r2),r1)*(0.45+0.55*h1);on=mix(on,sh*0.72,far2*0.85);
-vec3 lc_=mix(vec3(1.0,0.72,0.42),vec3(0.86,0.93,1.0),step(0.45,aH(vec2(floor(c.x/4.0),fl)*1.3+s+3.0)));lc_=mix(lc_,vec3(0.95,0.83,0.68),far2);
-aEm+=gl*(1.0-sp)*(1.0-cr)*aN*on*lc_*0.62*(0.72+0.5*(1.0-fract(y))*(1.0-far));
+float fl=floor(c.y/${f(K.fl)}),r2=aH(vec2(fl,s)*7.7),gw=2.0+floor(r2*5.0),gx=floor((c.x+floor(r2*31.0))/gw),r1=aH(vec2(gx,fl)*3.1+s),sh=${f(K.lit)}*(1.0-0.62*aLate)*(0.35+1.3*aH(vec2(fl*0.31,s)+2.0)),on=step(1.0-sh,r1)*(0.35+0.65*h1)*(0.55+0.45*aH(vec2(gx,fl)+9.0));
+on+=(1.0-step(1.0-sh,r1))*step(0.93,h3)*0.16;on=mix(on,sh*0.52,far2*0.85);
+vec3 lc_=mix(vec3(1.0,0.76,0.48),vec3(0.90,0.95,1.0),step(0.5,aH(vec2(gx*0.5,fl)*1.3+s+3.0)));lc_=mix(lc_,vec3(0.96,0.86,0.72),far2);
+aEm+=gl*(1.0-sp)*(1.0-cr)*aN*on*lc_*0.50*(0.62+0.6*(1.0-fract(y))*(1.0-far));
+aEm+=aN*(1.0-cr)*((1.0-op)*${v3(K.cf)}+gl*0.05)*(vec3(0.115,0.082,0.050)*exp(-max(aW.y,0.0)/38.0)+vec3(0.016,0.019,0.027));   // (the city's own glow on it, from below)
 aEm+=cr*aN*(op*vec3(0.62,0.78,1.0)*(0.40+0.85*y)+(1.0-op)*vec3(0.20,0.25,0.32));
 }`).replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=aEm;').replace('void main()',`float aV(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(aH(i),aH(i+vec2(1,0)),f.x),mix(aH(i+vec2(0,1)),aH(i+vec2(1,1)),f.x),f.y);}
 float wfbm2(vec2 p){return aV(p)*0.6+aV(p*3.1)*0.4;}\nvoid main()`);};
@@ -1475,19 +1477,21 @@ function azScan(set,rep,o){const M=new THREE.MeshStandardMaterial(Object.assign(
   M.customProgramCacheKey=()=>'azscan';return M;}
 const azCan=(w,h,d,rx,ry)=>{const T=ctrBoard(w,h,d);if(rx)T.repeat.set(1/rx,1/ry);return T;};
 function azMat(n){if(AZ_KIND[n])return azFacade(n);const S=o=>new THREE.MeshStandardMaterial(o),r=rng(n.length*37+n.charCodeAt(3));
-  if(n==='az_conc')return azScan('conc',5);if(n==='az_concRaw')return azScan('raw',4);if(n==='az_ballast')return azScan('stone',2.2,{color:lc('#ffffff').multiplyScalar(2.6)});
-  if(n==='az_pave')return azScan('pave',3);if(n==='az_dirt')return azScan('dirt',4);if(n==='az_roof')return azScan('roof',3,{color:lc('#ffffff').multiplyScalar(1.25)});
+  if(n==='az_conc')return azScan('conc',5);if(n==='az_concRaw')return azScan('raw',4,{color:lc('#ffffff').multiplyScalar(1.5)});if(n==='az_ballast')return azScan('stone',2.2,{color:lc('#ffffff').multiplyScalar(2.6)});
+  if(n==='az_pave')return azScan('pave',3);if(n==='az_dirt')return azScan('dirt',4,{color:lc('#ffffff').multiplyScalar(1.25)});if(n==='az_roof')return azScan('roof',3,{color:lc('#ffffff').multiplyScalar(1.25)});
   if(n==='az_asph'){const M=texMat('asphalt_light',0.9);M.map=M.map.clone();M.map.needsUpdate=true;M.map.repeat.set(1/6,1/6);M.normalMap=null;M.color.setRGB(0.42,0.42,0.44);return M;}
-  if(n==='az_core'){const M=azScan('raw',4),o=M.onBeforeCompile;M.onBeforeCompile=s=>{o(s);s.uniforms.aN=AZ.u.aN;s.fragmentShader='uniform float aN;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`{float X=aW.x*0.9689+aW.z*0.2474,Z=-aW.x*0.2474+aW.z*0.9689,u=abs(aNw.x*0.9689+aNw.z*0.2474)>0.5?Z:X,fx=max(fwidth(u)/4.4,0.002),fy=max(fwidth(aW.y)/3.85,0.002);
+  if(n==='az_core'){const M=azScan('raw',4,{color:lc('#ffffff').multiplyScalar(1.5)}),o=M.onBeforeCompile;M.onBeforeCompile=s=>{o(s);s.uniforms.aN=AZ.u.aN;s.fragmentShader='uniform float aN;\n'+s.fragmentShader.replace('#include <emissivemap_fragment>',`{float X=aW.x*0.9689+aW.z*0.2474,Z=-aW.x*0.2474+aW.z*0.9689,u=abs(aNw.x*0.9689+aNw.z*0.2474)>0.5?Z:X,fx=max(fwidth(u)/4.4,0.002),fy=max(fwidth(aW.y)/3.85,0.002);
 #define AP(x,l,h,w) clamp((floor(x+w*.5)*(h-l)+clamp(fract(x+w*.5)-l,0.,h-l)-floor(x-w*.5)*(h-l)-clamp(fract(x-w*.5)-l,0.,h-l))/w,0.,1.)
 float c=floor(mod(u/4.4,5.0)),w=c<2.0?1.0:0.0,hole=AP(u/4.4,0.36,0.64,fx)*AP(aW.y/3.85,0.28,0.76,fy)*w,lift=AP(aW.y/3.85,0.0,0.02,fy);diffuseColor.rgb*=1.0-0.93*hole-0.35*lift*(1.0-hole);}
 #include <emissivemap_fragment>`);};M.customProgramCacheKey=()=>'azcore';return M;}
   if(n==='az_paint')return S({vertexColors:true,roughness:0.5,metalness:0.15});
-  if(n==='az_panel')return S({vertexColors:true,roughness:0.42,metalness:0.1,map:azCan(256,256,g=>{g.fillStyle='#f3f2ee';g.fillRect(0,0,256,256);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=236+r()*18|0;g.fillStyle='rgb('+v+','+v+','+(v-3)+')';g.fillRect(i*64+(j%2)*32,j*64,64,64);if(j%2&&i===3)g.fillRect(0,j*64,32,64);}g.fillStyle='#77756f';for(let j=0;j<4;j++){g.fillRect(0,j*64,256,2.5);for(let i=0;i<4;i++)g.fillRect(i*64+(j%2)*32,j*64,1.6,64);}},9.6,4.8)});
+  if(n==='az_panel')return S({vertexColors:true,roughness:0.38,metalness:0.25,map:azCan(512,256,g=>{for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=232+r()*14|0,G=g.createLinearGradient(0,j*64,0,j*64+64);G.addColorStop(0,'rgb('+(v+6)+','+(v+7)+','+(v+7)+')');G.addColorStop(1,'rgb('+(v-6)+','+(v-6)+','+(v-7)+')');g.fillStyle=G;g.fillRect(i*128,j*64,128,64);}
+    for(let j=0;j<4;j++){g.fillStyle='#9a9b9a';g.fillRect(0,j*64,512,2);g.fillStyle='#fbfbfa';g.fillRect(0,j*64+2,512,1);}g.fillStyle='#b4b5b3';for(let i=0;i<4;i++)g.fillRect(i*128,0,1,256);},16,3.6)});
   if(n==='az_shop'){const T=azCan(1024,512,g=>{const G=g.createLinearGradient(0,0,0,512);G.addColorStop(0,'#5b4a34');G.addColorStop(0.25,'#c9a774');G.addColorStop(0.8,'#8c6f4c');G.addColorStop(1,'#3a2f25');g.fillStyle=G;g.fillRect(0,0,1024,512);
       for(let k=0;k<4;k++){const x=k*256;g.fillStyle=['#7a3f38','#35566b','#5e6b3d','#6b5877'][k];g.globalAlpha=0.55;g.fillRect(x+8,90,240,300);g.globalAlpha=1;for(let i=0;i<5;i++){g.fillStyle='rgba(255,238,205,0.95)';g.fillRect(x+22+i*46,40,16,7);}
         for(let j=0;j<4;j++){g.fillStyle='#e6d9c0';g.fillRect(x+20,170+j*62,216,5);for(let i=0;i<11;i++){g.fillStyle=['#b8473a','#e0c05a','#4a7d9b','#efeae0','#2f3a44','#7d9c5a'][r()*6|0];const h=16+r()*30;g.fillRect(x+24+i*19,170+j*62-h,14,h);}}
-        for(let i=0;i<2;i++){const X=x+60+i*120;g.fillStyle='#1f2227';g.beginPath();g.ellipse(X,300,11,14,0,0,7);g.fill();g.fillStyle=['#d8d2c6','#a03a3a','#29425c','#c9a24a'][r()*4|0];g.fillRect(X-20,316,40,92);g.fillStyle='#22262c';g.fillRect(X-17,408,14,84);g.fillRect(X+3,408,14,84);}
+        for(let i=0;i<2;i++){const X=x+66+i*120,C=['#e9e1d3','#8e3b34','#2f4a63','#c7a45a','#3c4a40'][r()*5|0];g.fillStyle='#d9cdbb';g.beginPath();g.ellipse(X,286,8,11,0,0,7);g.fill();g.fillRect(X-3,294,6,12);
+          g.fillStyle=C;g.beginPath();g.moveTo(X-15,306);g.quadraticCurveTo(X,300,X+15,306);g.quadraticCurveTo(X+9,340,X+10,350);g.lineTo(X+(i?22:13),424);g.lineTo(X-(i?22:13),424);g.lineTo(X-10,350);g.quadraticCurveTo(X-9,340,X-15,306);g.fill();g.fillStyle='#d9cdbb';g.fillRect(X-8,424,5,62);g.fillRect(X+3,424,5,62);g.fillStyle='rgba(0,0,0,0.35)';g.fillRect(X-24,488,48,7);}
         g.fillStyle='#2b2d30';g.fillRect(x,0,7,512);g.fillRect(x+127,0,4,512);}g.fillStyle='#2b2d30';g.fillRect(0,0,1024,12);g.fillRect(0,498,1024,14);},18,5.6);
     const M=S({color:0x25282a,map:T,emissive:0xffffff,emissiveMap:T,emissiveIntensity:0.25,roughness:0.08,metalness:0.0});M.userData.ngt=[0.16,0.85];return azGlassy(M,0.10,'shop');}
   if(n==='az_glass'){const M=S({color:lc('#29413d'),roughness:0.06,transparent:true,opacity:0.5,depthWrite:false});return azGlassy(M,0.16,'glass');}
@@ -4107,6 +4111,8 @@ function tlvProps(){
   const STF=TLVD.st&&TLVD.st.shops||[];            // (nor right before a street shop's window)
   const DZE=[...(TLVD.dz&&TLVD.dz.entrances||[]),...(TLVD.dzo&&TLVD.dzo.gates||[])];   // (no street tree in front of the mall's doors)
   const tree=(x,y,z,big)=>{if(DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
+  for(const e of E)if(e.lo&&!e.tn&&e.T&&/^motorway/.test(e.type)&&e.L>60)for(let S=e.s0+14;S<e.s1-8;S+=34){const q=at(e,S);     // (along the Ayalon, down in its bed: on the right, or on the left where there's no room)
+    for(const [o,k] of [[e.hr+0.9,1],[-e.hl-0.9,-1]]){const x=q[0]-q[3]*o,z=q[1]+q[2]*o;if(tlvRoadAt(x,z,0.2)||azGround(x,z,-5)>-1||azGround(x-q[3]*k,z+q[2]*k,-5)>-1)continue;lamps.push([x,e.y(S),z,Math.atan2(k*q[3],-k*q[2])]);addPost(x,z,0.25);break;}}
   for(const e of E){if(!e.T||e.br||e.lo||e.dk)continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
     const free=s=>s>S0+8&&s<S1-8&&!cs.some(c=>Math.abs(c-s)<3.5);
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
@@ -4259,13 +4265,13 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   const da=wrapA(a-c.a);c.x=x;c.z=z;c.steer=clamp(da/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.5,0.5);c.a=a;c.ind=0;}
 function tlvRetire(c){if(c.vis)detachVis(c);c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
-  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,N=BM.solo?(MOBILE?60:190):MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;
+  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
   if(!TLVT.drive)TLVT.drive=TLVR.edges.filter(e=>e.T&&e.s1-e.s0>15&&e.type!=='service'&&(e.lf||e.lb));
   TLVT.cars=TLVT.cars.filter(c=>c.mode==='ai'&&c.td);
   let n=0;for(const c of TLVT.cars){if(c.hidden)continue;if(Math.hypot(c.x-cx,c.z-cz)>R+110)tlvRetire(c);else n++;}
-  if(n>=N)return;const near=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
-    if(d<R&&d>(TLVT.init?90:0)){near.push(e);if(e.L>250)near.push(e,e);}}
-  if(!near.length)return;
+  if(n>=N+60)return;const near=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
+    if(d<R&&d>(TLVT.init?90:0)){near.push(e);if(e.L>250)near.push(e,e);if(e.type==='motorway'){N+=MOBILE?4:14;for(let i=0;i<8;i++)near.push(e);}}}
+  if(!near.length||n>=N)return;
   for(let tr=0;tr<(BM.solo?60:TLVT.init?6:400)&&n<N;tr++){const e=pick(near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
     const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>R+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<220&&seen(p.x,1,p.z,3,false))continue;let free=true;nearCars(p.x,p.z,o=>{if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;});
     for(const o of TLVT.cars)if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;if(!free)continue;
@@ -4288,6 +4294,7 @@ function tlvParkedCars(){const cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z
         {const r=tlvRoadAt(x,z,2.6,e);if(r&&r.e!==e)continue;}
         if(TLVD.dzo&&TLVD.dzo.nopark.some(p=>Math.hypot(p[0]-x,p[1]-z)<p[2]))continue;
         sp.push({key,x,z,a:Math.atan2(q[2]*hd,q[3]*hd),d,h:hsh});}}}
+  if(TLVD.az)(TLVD.az.bays||[]).forEach(([x,z,a],i)=>{const d=Math.hypot(x-cx,z-cz),h=Math.abs(Math.sin(i*12.9898+4.1)*43758.5)%1;if(d<RP&&h<0.7)sp.push({key:'az'+i,x,z,a:h<0.35?a:a+Math.PI,d,h});});
   sp.sort((a,b)=>a.d-b.d);const want=new Map(sp.slice(0,MAX).map(p=>[p.key,p]));
   for(const [k,c] of TLVT.park){if(c.mode!=='parked'||c.hidden){TLVT.park.delete(k);continue;}
     if(!want.has(k)){if(c.vis)detachVis(c);c.hidden=true;TLVT.ppool.push(c);TLVT.park.delete(k);}}

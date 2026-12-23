@@ -126,7 +126,7 @@ At.o = 'AZF_spiral'; sc = Polygon(F['מגדל הספירלה']).centroid; X, Z =
 def fr(i): return 32.2 - 5.2 * min(1, i / 9) + (1.2 if i < 9 and i % 3 == 0 else 0)
 def ring(i, d=0, n=48): r = fr(i) + d; return [(X + (r + (1.1 * math.sin(2 * a + i * .11))) * math.cos(a), Z + (r + (1.1 * math.sin(2 * a + i * .11))) * math.sin(a)) for a in (2 * math.pi * k / n for k in range(n))]
 for i in range(1, NF + 1):
-    y = i * FL; r = ring(i); wall('az_concRaw', r, y - .32, y, (.74, .73, .71)); cap('az_concRaw', r, y - .32, False, (.40, .39, .38))
+    y = i * FL; r = ring(i); wall('az_concRaw', r, y - .45, y, (1, .99, .95)); cap('az_concRaw', r, y - .45, False, (.52, .51, .5))
     if i == NF or i < 10: cap('az_concRaw', r, y, True, (.7, .69, .67))
     if i < NF:
         for k in range(18):
@@ -135,7 +135,7 @@ for i in range(1, NF + 1):
             for a, b in zip(r[::2], r[2::2] + r[:1]): beam('az_paint', (a[0], y + 1.05, a[1]), (b[0], y + 1.05, b[1]), .07, YEL)
 for k in range(18): a = 2 * math.pi * (k + .5) / 18; q = circ(X + 30 * math.cos(a), Z + 30 * math.sin(a), .6, 8); wall('az_concRaw', q, 0, FL, (.62, .61, .6))
 core = rect(X, Z, 27, 24, .25)
-wall('az_core', core, 0, NC * FL, (.8, .79, .77)); solids.append([[list(p) for p in core], 330, 0]); cap('az_concRaw', core, NC * FL)
+wall('az_core', core, 0, NC * FL, (1, .99, .96)); solids.append([[list(p) for p in core], 330, 0]); cap('az_concRaw', core, NC * FL)
 for i, d in ((62, 1.8), (75, .9)): slab('az_concRaw', scale(core, d), i * FL - 9, i * FL, (.72, .71, .69), False)      # (thicker lower down)
 wall('az_net', scale(core, 2.2), NC * FL - 5.5, NC * FL + 6.2); wall('az_net', scale(core, 1.9), NC * FL - 5.5, NC * FL + 6.2, inside=True); slab('az_paint', Polygon(scale(core, 2.4)).difference(Polygon(core)), NC * FL - 5.8, NC * FL - 5.4, DARK)
 for d, y in ((1.3, 0), (1.3, 3)): slab('az_paint', Polygon(scale(core, 2.1)).difference(Polygon(scale(core, .2))), NC * FL + y, NC * FL + y + .2, STEEL)
@@ -162,6 +162,26 @@ def crane(x, z, y0, h, yaw, jib, lift, C=RED):                     # a luffing c
     for i in range(n): p, q = [np.array(at(3, 1)) * (1 - k / n) + np.array(e) * (k / n) for k in (i, i + 1)]; lattice('az_paint', p, q, 1.5 - .1 * i, .15, C if i % 2 else WHITE, 2.4)
     top = at(-2, 9); beam('az_paint', at(1, .8), top, .3, C); beam('az_paint', at(-4.5, .8), top, .3, C); beam('az_paint', top, e, .09, DARK); beam('az_paint', top, at(-5, 1), .09, DARK); beam('az_paint', e, (e[0], max(y0 - 10, e[1] - 38), e[2]), .07, DARK); bx('az_paint', e[0], e[2], .8, .8, max(y0 - 10, e[1] - 39), max(y0 - 10, e[1] - 38), 0, YEL, True)
 crane(X - 6, Z - 5, NC * FL - 6, 22, 2.5, 38, 1.05); crane(X + 7, Z + 5, NC * FL - 6, 28, -.6, 38, 1.2); crane(X + 25, Z + 27, 0, 74, .9, 34, .5, (.72, .36, .04)); crane(X - 30, Z - 24, 0, 46, 3.6, 30, .75, (.72, .36, .04))
+# the open ground: earth with low shrubs, asphalt lots with their bays
+rg_ = __import__('random').Random(9)
+for k_, m_, C_ in (('earth', 'az_dirt', (1, .96, .88)), ('lots', 'az_asph', W)):
+    for P_ in A[k_]:
+        q = Polygon(P_[0], P_[1:]).buffer(0)
+        for zz in range(-750, 1500, 300):
+            pc = q.intersection(shapely.box(1200, zz, 2700, zz + 300))
+            if pc.is_empty: continue
+            near(0, zz + 5); cap(m_, pc, .035 if k_ == 'lots' else .03, True, C_)
+            for g_ in (getattr(pc, 'geoms', [pc]) if k_ == 'earth' else []):
+                if g_.geom_type != 'Polygon': continue
+                x0, z0, x1, z1 = g_.bounds
+                for _ in range(int(g_.area / 24)):
+                    x, z = rg_.uniform(x0, x1), rg_.uniform(z0, z1)
+                    if g_.buffer(-1).contains(Point(x, z)):
+                        a = rg_.uniform(0, 3.14); l, h = rg_.uniform(.8, 1.7), rg_.uniform(.7, 1.5); c, s_ = math.cos(a) * l, math.sin(a) * l
+                        for c, s_ in ((c, s_), (-s_, c)): poly('az_green', [(x - c, 0, z - s_), (x + c, 0, z + s_), (x + c, h, z + s_), (x - c, h, z - s_)], [(0, 0), (.6, 0), (.6, 1), (0, 1)], W)
+for a, b, c, d in A['lines']:
+    near(0, (b + d) / 2); v = np.array((c - a, d - b)); v /= np.linalg.norm(v); n = np.array((-v[1], v[0])) * .06; r_ = [(a + n[0], b + n[1]), (c + n[0], d + n[1]), (c - n[0], d - n[1]), (a - n[0], b - n[1])]; r_ = r_ if (Polygon(r_).exterior.is_ccw) else r_[::-1]
+    poly('az_paint', [(x, .05, z) for x, z in r_[::-1]], [(0, 0)] * 4, (.8, .8, .78))
 near(X, Z); yard = Polygon(circ(X, Z, 39, 40)).buffer(0)
 for r_ in Polygon(A['trench'][0]).buffer(2).intersection(yard).geoms if False else []: pass
 hoard = yard.difference(Polygon(A['trench'][0]).buffer(1.5)); hoard = max(hoard.geoms, key=lambda g: g.area) if hoard.geom_type[0] == 'M' else hoard
