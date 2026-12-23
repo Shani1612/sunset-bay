@@ -1861,7 +1861,7 @@ function redFor(n,ax){ // seconds since this axis turned red (pedestrians may cr
 // =====================================================================================================
 // loading
 // =====================================================================================================
-const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(TLV?['pavers','tlvplaster']:[]);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
+const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(TLV?['pavers','tlvplaster','tlvgrass','tlvearth']:[]);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
 const TEX={};
 const manager=new THREE.LoadingManager();
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
@@ -1905,7 +1905,7 @@ for(const n of TEXN){
   TEX[n]={};
   for(const k of ['albedo','normal']){
     TEX[n][k]=texL.load('assets/tex/'+n+'_'+k+'.jpg',t=>{if(MOBILE)mobShrink(t,k==='albedo'?512:256,false);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=MAX_ANISO;if(k==='albedo')t.encoding=THREE.sRGBEncoding;
-      if(n==='asphalt_light')t.repeat.set(2,2);if(n==='cobble')t.repeat.set(4.5,4.5);if(n==='pavers')t.repeat.set(5,5);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m; v63: the paving stones 10 x 20 cm)
+      if(n==='asphalt_light')t.repeat.set(2,2);if(n==='cobble')t.repeat.set(4.5,4.5);if(n==='pavers')t.repeat.set(6/3.6,6/3.6);if(n==='tlvgrass')t.repeat.set(3,3);},undefined,fail);   // (v58d: the asphalt's coarse stones: its tile 3 m; v63: the paving stones 10 x 20 cm)
   }
 }
 // the clothes' fabric (blender/bake_cloth.py): one atlas, the T-shirt's half and the jeans' half, by the body's UVs
@@ -2148,7 +2148,8 @@ gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('truck
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
 gltfL.load('assets/town.glb',g=>{TOWNG=g;},undefined,e=>{console.warn('town',e);TOWNG=false;});
-gltfL.load('assets/trees.glb',g=>{if(TLV)tlvBark(g);TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
+if(TLV)gltfL.load('assets/tlvtrees.glb',g=>{if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap'])if(o.material[k])stPhoneTex(o.material[k],512);});TLVTRG=g;},undefined,e=>{console.warn('tlvtrees',e);TLVTRG=false;});
+gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
 // the police: the stations, the patrol cars' lightbar and push bar (blender/make_police.py)
 let RAILG=null,TRAING=null;
 gltfL.load('assets/rail.glb',g=>{RAILG=g;},undefined,e=>{console.warn('rail',e);RAILG=false;});
@@ -2207,6 +2208,7 @@ function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
 let TLVKITG=TLV?null:false;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
 if(TLV)gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvkit',e);TLVKITG=false;});
+let TLVTRG=TLV?null:false;     // (the street trees, blender/make_tlvtrees.py)
 let TLVSTG=TLV?null:false;       // (the streets' things, blender/make_tlvstreet.py)
 if(TLV){const L=[];for(const n of ['tlvstreet','tlvstreet2'])gltfL.load('assets/'+n+'.glb',g=>{L.push(g);if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(o.material[k])stPhoneTex(o.material[k],1024);});if(L.length===2&&TLVSTG===null)TLVSTG=L;},undefined,e=>{console.warn('tlvstreet',e);TLVSTG=false;});}
 let TLVLMG=TLV?null:false,TLVLMDG=TLV?null:false;   // (the landmarks, blender/make_tlvlandmarks.py: the towers; the detailed pieces)
@@ -2221,7 +2223,7 @@ if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;mana
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
     .then(([index,roads,lm,dz,dz3,st])=>{TLVD={index,roads,lm,dz,dz3,st};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -2233,10 +2235,6 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
 const ROT_ACTOR=new THREE.Matrix4().makeRotationY(-Math.PI/2);   // Blender cars and people face +x; the game uses +z
 // a mesh's geometry in float attributes: a quantized one (KHR_mesh_quantization: the published page's city.glb,
 // which may not use Draco) comes as normalized integers with its node's transform to undo that; bake it in
-// (Tel Aviv: the ficuses' and planes' bark from photographs)
-function tlvBark(G){const T=new THREE.TextureLoader(),get=(f,c)=>{const t=T.load('assets/tex/'+f+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.flipY=false;t.anisotropy=4;if(c)t.encoding=THREE.sRGBEncoding;return t;},S={};
-  G.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material,k={FicusBark:'bark_a',JacBark:'bark_a',EucBark:'bark_b'}[m.name];if(!k||m.userData.photo)return;m.userData.photo=1;
-    const q=S[k]=S[k]||[get(k+'_d',true),get(k+'_n',false)];m.map=q[0];m.normalMap=q[1];m.color.setRGB(...{FicusBark:[0.95,0.93,0.9],JacBark:[0.6,0.52,0.46],EucBark:[0.74,0.82,0.9]}[m.name]);m.needsUpdate=true;});}
 function dequant(q,o){
   const g=q.geometry.clone(),P=g.attributes.position;let quant=false;
   for(const k in g.attributes){const A=g.attributes[k];if(A.array instanceof Float32Array)continue;
@@ -4156,6 +4154,15 @@ function tlvRoads(){
 }
 // the ground: the land (a strip a row, from the beach's top inland), the beach's sand down into the water, the sea
 // (turquoise in the shallows, deep further out), the parks' lawns
+// a city lawn: trodden grass, thinner in patches where the bare earth shows
+function tlvLawnMat(){const m=texMat('tlvgrass',0.95);m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-1;
+  m.onBeforeCompile=sh=>{sh.uniforms.tEa={value:TEX.tlvearth.albedo};sh.uniforms.tEn={value:TEX.tlvearth.normal};
+    sh.vertexShader='varying vec3 vGp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGp=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vGp;uniform sampler2D tEa;uniform sampler2D tEn;float gBare=0.0;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
+      {vec2 q=vGp.xz;float n=0.62*wfbm(q*0.21)+0.38*wfbm(q*1.1+7.0),big=wfbm(q*0.06+3.0);gBare=smoothstep(0.55,0.64,n+0.10*wn(q*11.0)-0.05);
+       diffuseColor.rgb*=mix(vec3(0.80,0.92,0.74),vec3(1.16,1.08,1.0),big);diffuseColor.rgb=mix(diffuseColor.rgb,mapTexelToLinear(texture2D(tEa,q/1.3)).rgb,gBare);}`)
+      .replace('#include <normal_fragment_maps>',(THREE.ShaderChunk.normal_fragment_maps).replace(/texture2D\( normalMap, vUv \)/g,'mix(texture2D( normalMap, vUv ),texture2D(tEn,vGp.xz/1.3),gBare)'));};
+  m.customProgramCacheKey=()=>'tlvlawn';return m;}
 function tlvGround(){
   const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=bb.x1+800,Z0=bb.z0-800,Z1=bb.z1+800,dz=10;
   const land=[],sand=[],P=[],Cl=[],U=[],Ix=[];
@@ -4174,7 +4181,7 @@ function tlvGround(){
     for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=A[i*5+3]/uvs;uv[i*2+1]=A[i*5+4]/uvs;}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();
     const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);return m;};
-  const groundM=streetAOMat(texMat('sidewalk_light',0.9),false);groundM.color.setRGB(0.78,0.77,0.74);
+  const groundM=streetAOMat(texMat('pavers',0.86),false);      // (one paving from the curb to the walls: blender/make_tlvground_tex.py)
   groundM.polygonOffset=true;groundM.polygonOffsetFactor=2;groundM.polygonOffsetUnits=60;      // (its triangles are kilometres long: without a push back it showed over the roads in places)
   mesh(land,groundM,6);
   const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);mesh(sand,sandM,6);
@@ -4184,7 +4191,7 @@ function tlvGround(){
   WATER=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.06,metalness:0.1,normalMap:waterNormals(),transparent:true,opacity:0.9,envMapIntensity:1.1});
   WATER.normalScale.set(0.35,0.35);const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
   // the parks' lawns
-  const grassM=texMat('grass',0.95);grassM.polygonOffset=true;grassM.polygonOffsetFactor=-1;grassM.polygonOffsetUnits=-1;
+  const grassM=tlvLawnMat();
   for(const A of I.park||[]){const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
     try{tri=THREE.ShapeUtils.triangulateShape(o.map(([x,z])=>new V(x,z)),h.map(r=>r.map(([x,z])=>new V(x,z))));}catch(e){}
     const pts=o.concat(...h),c=tlvCell(o[0][0],o[0][1]);
@@ -4196,7 +4203,7 @@ function tlvGround(){
 function tlvRoadMeshes(grassM){
   const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'tlv');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
   const walkM=streetAOMat(texMat('pavers',0.86),false),curbM=texMat('curb',0.75);   // (the sidewalks: grey pavers 30 x 20 cm, the user's photo)
-  const pathM=streetAOMat(texMat('cobble',0.84),false);pathM.color.setRGB(0.8,0.79,0.76);pathM.polygonOffset=true;pathM.polygonOffsetFactor=-1;pathM.polygonOffsetUnits=-1;
+  const pathM=streetAOMat(texMat('pavers',0.86),false);pathM.polygonOffset=true;pathM.polygonOffsetFactor=-1;pathM.polygonOffsetUnits=-1;
   const paint=new THREE.MeshStandardMaterial({color:lc('#e6e2d6'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});
   // (the striped curbs: 1 m of colour, 1 m of white, along the curb; the bike track's red)
   const stripe=col=>{const cv=document.createElement('canvas');cv.width=64;cv.height=4;const m=cv.getContext('2d');m.fillStyle=col;m.fillRect(0,0,32,4);m.fillStyle='#e8e6df';m.fillRect(32,0,32,4);
@@ -4208,7 +4215,7 @@ function tlvRoadMeshes(grassM){
   if(WEAR)paint.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=0.7*wfbm(vWp.xz*1.3)+0.3*wn(vWp.xz*9.0);if(n>0.64)discard;diffuseColor.rgb*=1.0-0.22*smoothstep(0.42,0.64,n);}');};
   for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
-    const wU=k==='walk';   // (the sidewalks: the pavers on the world's x, z everywhere, so bands, corners and ramps meet with no seam)
+    const wU=k==='walk'||k==='path'||k==='park';   // (the sidewalks: the pavers on the world's x, z everywhere, so bands, corners and ramps meet with no seam)
     for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=(wU?A[i*5]:A[i*5+3])/T;uv[i*2+1]=(wU?A[i*5+2]:A[i*5+4])/T;}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     if(k==='road'){const L=c.b.roadL;if(L.length!==n*5)console.warn('tlv lanes',L.length,n);const l4=new Float32Array(n*4),le=new Float32Array(n);
@@ -4356,8 +4363,8 @@ function tlvStreetPlace(X){
       if(sg>0)for(let s=S0+7;s<S1-6;s+=17/M.dirt){const u=H(s,e.k,73),p=pt(s,(u-0.5)*1.4*h);if((e.xs||[]).some(x=>s>x.s0-1.5&&s<x.s1+1.5))continue;dec(u<0.3?0:u<0.7?5:8,p.x,p.y-0.142,p.z,p.al,u<0.3?0.8:u<0.7?1.3:2.4,u<0.3?0.8:u<0.7?1.6:2.2);}
     }}
   // the street trees: each in its square of earth, some ficuses' roots out over the paving
-  for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(n==='Ficus')add('FicusTrunk',{x,y:y-0.02,z},t[3]+u*6,t[5]);if(!on)continue;
-    let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(n==='Ficus'&&u<0.42)add('Roots',{x,y:y-0.005,z},u*30,0.66+0.2*u);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
+  for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(!on)continue;
+    let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
   // the wires: from each pole to the next one on its street
   {const V=[],arm=(p,o,hh)=>[p[0]+Math.cos(p[3])*o-Math.sin(p[3])*-0.0,p[1]+hh,p[2]-Math.sin(p[3])*o];
     for(const P of poles.values()){const left=P.slice();let c=left.shift();while(left.length){let b=-1,bd=46;left.forEach((q,i)=>{const d=Math.hypot(q[0]-c[0],q[2]-c[2]);if(d<bd){bd=d;b=i;}});if(b<0){c=left.shift();continue;}const q=left.splice(b,1)[0];
@@ -4484,7 +4491,7 @@ function tlvProps(){
     nightPoints(Hh,2.2);}      // (their light on the ground: LAMPF)
   thingSet('Hydrant',hyd);thingSet('StreetBin',bins);thingSet('Bench',benches);
   for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
-  if(TREESG&&TREESG.scene.getObjectByName('Ficus')){for(const D of [TR,SH])for(const n in D)if(D[n].length&&TREESG.scene.getObjectByName(n))lodInstanced(tpl(TREESG.scene,n,false),tpl(TREESG.scene,n+'L',false),D[n],TSPEC[n]);}
+  if(TREESG&&TREESG.scene.getObjectByName('Ficus')){for(const D of [TR,SH])for(const n in D){const G=TLVTRG&&TLVTRG.scene.getObjectByName(n)?TLVTRG:TREESG;if(D[n].length&&G.scene.getObjectByName(n))lodInstanced(tpl(G.scene,n,false),tpl(G.scene,n+'L',false),D[n],TSPEC[n]);}}
   else{const all=Object.values(TR).flat();for(let k=0;k<2;k++)lodInstanced(PROPS['Tree'+k],PROPS['Tree'+k+'L'],all.filter((p,i)=>i%2===k));}
   if(sig.length){const body={parts:PROPS.Signal.parts.filter(p=>!p.name.startsWith('Lens')),x:{}};instanced(body,sig,true,300);
     lensMeshes={};
