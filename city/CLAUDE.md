@@ -194,7 +194,7 @@ primary, secondary and tertiary streets.
     hard, so one request a minute): the clock tower (tall shaft, green gabled roof with the clocks), Azrieli
     (silver grid to a flat top) and Shalom (a blank band and a glazed top storey). The square's photos (Dizengoff
     Square category) show it only from afar; the fountain and the promenade are still from written descriptions.
-  - Not done: the ground around Azrieli and Jaffa is outside the map's data (empty).
+  - Not done: the ground around Jaffa is outside the map's data (empty). The Azrieli towers in `tlvlm.glb` are the old ones: the game drops them (see "Azrieli").
 - Real road widths, parking, bike lanes, sidewalks, front gardens, medians, bridges, the coast and beach.
 - Junctions as one surface with rounded corners, and crossings cleaned up across the whole map.
 - Things on the street, traffic lights, moving cars, parked cars, people who cross at crossings.
@@ -242,3 +242,12 @@ Checks of the Center: `CTR_AUDIT=1` with `blender/center/make_outside.py` (runs 
 The game's own scene from above (`mapOpen`, `mapFrame`, `mapDraw`; notes in `MAP3D_LOG.md`). Alone the game waits, and the street's cars and
 the clock are put back on closing (`mapSnap`, `mapBack`). After a change to the traffic, the camera, the fog or the shadows run
 `tools/test/map3d_test.js` (expect `same: true`) and `map3d_perf.js`, both in the page.
+
+## Azrieli and the Ayalon (x 1160 to 2600, z -950 to 1720)
+Sources, measures and decisions are in `AZRIELI_LOG.md`. `tools/tlv/azrieli.py` (shapely, overturemaps) adds the streets, buildings, the sunken
+Ayalon (-6.5 m), Begin's underpass, lots, trees and train tracks to `roads.json.txt` and `index.json.txt`, always from the base commit named in it,
+and writes `az.json.txt`, `azs.json.txt` (solids) and the `az_I_J` tiles. Then `blender/make_azrieli.py` makes `azrieli.glb`: `AZF_*` always
+drawn, `AZN_<i>` a 300 m stretch drawn near by (a phone adds them only on arrival). In the game: the `AZ` block (`azFacade` draws the fronts in
+metres, `azIn`, `azTick`, `azTrains`, `azNight`, `azSolids`). The model goes to the front of `WARM`: without it the Ayalon's bed is a hole.
+`e.lo` marks a low road, `e.yp` a height profile, `e.yl` a slip road with a profile that is no tunnel. After a change run
+`tools/test/az_drive.js` in the page: a car down every lane and a person along every pavement.

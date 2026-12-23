@@ -1522,7 +1522,8 @@ function azIn(gl){if(!TLVD.az)return;const G=gl.scene,M={};AZ.near=[];AZ.lit=[];
       const see=/az_glass$|az_canopy|az_lamp|az_water|az_led/.test(n);m.castShadow=!see&&!/az_ballast|az_track|az_dirt|az_asph/.test(n);m.receiveShadow=!see;if(n==='az_glass')m.renderOrder=2;});
   for(const o of G.children.slice()){const N=/^AZN/.test(o.name);if(!N||!MOBILE)AZ.dress(o);
     if(/^AZN/.test(o.name)){const B=new THREE.Box3().setFromObject(o);AZ.near.push({o,B,late:MOBILE});o.visible=false;if(MOBILE)G.remove(o);}}      // (a phone: the near parts come in, with their textures, only when one gets there)
-  AZ.M=M;G.name='AZRIELI';scene.add(G);AZ.g=G;try{azTrains();}catch(e){console.warn('trains',e);}try{azNight();}catch(e){console.warn('azrieli lights',e);}}
+  AZ.M=M;G.name='AZRIELI';scene.add(G);AZ.g=G;{const i=WARM.q.findIndex(j=>j.o===G);if(i>0)WARM.q.unshift(WARM.q.splice(i,1)[0]);}      // (ahead of the Center's 900 pieces: without it the Ayalon's bed is a hole)
+  try{azTrains();}catch(e){console.warn('trains',e);}try{azNight();}catch(e){console.warn('azrieli lights',e);}}
 // (the trains: eight double-deck cars, a stop at HaShalom, then on; each track its own way and its own wait. Colours and marks made up)
 function azTrains(){const D=TLVD.az;if(!D.tracks||D.tracks.length<2)return;const L=25.4,P=[],U=[],I=[],q=(a,b,c,d,u)=>{const n=P.length/3;P.push(...a,...b,...c,...d);U.push(...u);I.push(n,n+1,n+2,n,n+2,n+3);};
   const X=[[1.25,0.35],[1.47,0.7],[1.47,3.3],[1.3,4.05],[0.8,4.5]],h=L/2-0.35,V=y=>0.27+(y-0.35)/4.15*0.73;
@@ -3283,7 +3284,7 @@ function tlvDetail(t,ms){
           if(KIT)P('AC',s+0.4,ya-0.05,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,ya,ya+0.55,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
       }
       // (the ground floor's wall, between its windows: old plaster, grime, notices, a spray can's tags)
-      if(!pilR&&(st.type===0||st.type===2)&&TLVSTG)for(let i=0;i<=nb;i++){const s=clamp(0.5+i*bx,0.75,L-0.75),q=tlvH(b.id+'g'+k+'_'+i);if(q>0.62)continue;const wd=Math.min(1.5,0.46*bx);
+      if(!pilR&&(st.type===0||st.type===2)&&TLVSTG)for(let i=0;i<=nb;i++){const s=clamp(0.5+i*bx,0.75,L-0.75),q=tlvH(ax>1311?i*7+'g'+k+'_'+b.id+'q':b.id+'g'+k+'_'+i);if(q>(ax>1311?0.3:0.62))continue;const wd=Math.min(1.5,0.46*bx);
         if(q<0.13)P('@'+(22+Math.floor(q*46)),s,y0+1.25,0.025,wd,wd*0.8);else if(q<0.25)P('@'+(q<0.2?20:21),s,y0+1.5,0.025,Math.min(1.2,wd),1.25);else if(q<0.36)P('@'+(11+Math.floor((q-0.25)*81)),s,y0+1.6,0.025,0.46,0.62);
         else if(q<0.47)P('@28',s,y0+st.fh-0.75,0.022,wd*1.2,1.4);else P('@'+(q<0.55?29:30),s,y0+0.35+q,0.02,wd,wd*0.9);}
       if(!pilR&&st.type===0)for(let i=0;i<nb;i++)if(rnd()<0.15){const s=0.5+i*bx+0.15;
