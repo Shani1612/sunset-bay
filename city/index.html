@@ -3914,7 +3914,7 @@ function tlvProps(){
       const okW=(p,r,m)=>onWalk(p)&&ok(p.x,p.z,r,m);
       // (by the curb: 0.3 m of it is enough for a post, a bin or a hydrant; a narrow street has its lamps on one side)
       if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.5));if(!okW(p,2,cw?0.1:0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
-      if(cw)for(let s=S0+9+H(e.k,sg,6)*4;s<S1-7;s+=15){const p=pt(s,h+0.37);if(!free(s)||!okW(p,3,0.1)||DZE.some(q=>Math.hypot(q.out[0]-p.x,q.out[1]-p.z)<6))continue;(DZQ.small||(DZQ.small=[])).push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,0.66+0.14*H(p.x,p.z,3)]);addPost(p.x,p.z,0.1);put(p.x,p.z);}
+      if(cw)for(let s=S0+19;s<S1-7;s+=22){const p=pt(s,h+0.37);if(!free(s)||!okW(p,3,0.1)||DZE.some(q=>Math.hypot(q.out[0]-p.x,q.out[1]-p.z)<6))continue;(DZQ.small||(DZQ.small=[])).push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,0.66+0.14*H(p.x,p.z,3)]);addPost(p.x,p.z,0.1);put(p.x,p.z);}
       else if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
       if(!cw)for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
       for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.55));if(okW(p,1.5,cw?0.1:0.3)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}

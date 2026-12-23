@@ -2,7 +2,7 @@
 """The streets round Dizengoff Center: two lanes each way, no parking, wide sidewalks. python3 tools/tlv/center_road.py
 Edits city/assets/tlv/roads.json.txt in place (once: an edge done has "ctr"). The lanes are 3.25 m; the two directions lie side by side
 with a double white line between them, no island ('mp') (the map's lines are nearer to each other than two lanes, so they overlapped and
-looked like three). The road lies between the buildings so that the room left is shared: on Dizengoff St alike on both sides, on King
+looked like three). The road lies between the buildings so that the room left is shared: on Dizengoff St 1.2 m more by building A (B's ground floor is set back 2 m), on King
 George St 4.4 m by the Center (3.9 south of the junction) and the rest across the street.
 Run again after the roads' file is built anew."""
 import glob, json, math, os, re
@@ -12,7 +12,7 @@ MED = .2; LW = 3.25; H = LW           # half the median, a lane, half a carriage
 # the Center's side; the other direction; is the Center on that one's right too; the sidewalk's width, and the part of it people walk in (clear of the bicycle lane)
 ENDS = dict(A=((58, 190), (164, 332)), B=((168, 324.2), (69, 194)), BK=((209, 242), (168, 324)), KO=((174, 332.6), (218, 247)), AK=((164, 332), (117, 413)), SO=((123, 415), (174, 332.6)))
 PAIR = [('A', 'B', None), ('BK', 'KO', 4.4), ('AK', 'SO', 3.9)]        # (the sidewalk by the Center; None: both alike)
-LANE = 2.42                          # the bicycle lane's far edge, from the curb (blender/center/details.py)
+LANE = dict(A=2.42, B=2.95)          # the bicycle lane's far edge, from the curb (blender/center/details.py)
 def pts(e): return [(x / 10, z / 10) for x, z in e['p']]
 def find(k): a, b = ENDS[k]; return next(e for e in D['edges'] if math.dist(pts(e)[0], a) < 2.5 and math.dist(pts(e)[-1], b) < 2.5)
 class Line:
@@ -48,7 +48,7 @@ for a, b, near in PAIR:
     for k in range(n + 1):
         v = la.L * k / n; p = la.at(v); w = min((lb.L * i / 800 for i in range(801)), key=lambda w: math.dist(p, lb.at(w))); q = lb.at(w); ST.append((p, q, wall(p, la.dir(v)), wall(q, lb.dir(w))))
     dA, dB = smooth([x[2] for x in ST], 3), smooth([x[3] for x in ST], 3); Wd = [x + y + math.dist(p, q) - 4 * H - 2 * MED for (p, q, _, _), x, y in zip(ST, dA, dB)]
-    wa = [w / 2 if near is None else min(near, w - 2.4) for w in Wd]; wb = [w - x for w, x in zip(Wd, wa)]
+    wa = [w / 2 + .6 if near is None else min(near, w - 2.4) for w in Wd]; wb = [w - x for w, x in zip(Wd, wa)]
     def shift(i, w, d):
         def f(p): k = sorted(range(n + 1), key=lambda k: math.dist(p, ST[k][i]))[:2]; g = [1 / (.1 + math.dist(p, ST[j][i])) for j in k]; return sum((w[j] + H - d[j]) * t for j, t in zip(k, g)) / sum(g)
         return f
@@ -56,7 +56,7 @@ for a, b, near in PAIR:
     for k, e, w in ((a, ea, wa), (b, eb, wb)):
         for t in ('pl', 'pr', 'lanes'): e.pop(t, None)
         m = sorted(w[2:-2]); sr = round(min(m[len(m) // 8], 6), 1); e['lf'] = 2; e['lw'] = LW; e['ml'] = MED; e['mp'] = 1; e['sr'] = sr; e['w'] = 2 * LW
-        if k in 'AB': e['wk'] = [round((LANE + (.3 if k == 'A' else 1.1)) / sr, 2), round((sr - .5) / sr, 2)]
+        if k in 'AB': e['wk'] = [round((LANE[k] + .3) / sr, 2), round((sr + (-.5 if k == 'A' else 1.3)) / sr, 2)]        # (B's shops stand 2 m further in)
         elif k in ('BK', 'AK'): e['wk'] = [.32, .85]
         if k not in ('KO', 'SO'): e['ctr'] = 1
         print(k, e.get('name'), 'sidewalk', sr, 'from', round(min(w), 1), 'to', round(max(w), 1), e.get('wk'), len(e['p'])); W_ = [round(x, 1) for x in w]; print('   ', W_[::3])

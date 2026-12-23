@@ -191,14 +191,14 @@ def onl(p, d, a, b):
     e = v2(a, b); den = d[0] * e[1] - d[1] * e[0]; t = ((a[0] - p[0]) * e[1] - (a[1] - p[1]) * e[0]) / den; return along(p, d, t)
 n5 = (d5[1], -d5[0]); hole(onl(along((133.3, 317.0), d5, 0, n5, -2.9), d5, (113.7, 326.7), (146.4, 335.3)), onl(along((133.3, 317.0), d5, 0, n5, 2.9), d5, (113.7, 326.7), (146.4, 335.3)))
 n7 = (d7[1], -d7[0]); hole(onl(along((140.6, 338.9), d7, 0, n7, -2.5), d7, (109, 331.1), (147, 340.2)), onl(along((140.6, 338.9), d7, 0, n7, 2.5), d7, (109, 331.1), (147, 340.2)))
-Bf = substring(B.exterior, sB[21], sB[27]); con = Bf.parallel_offset(13.4, 'left' if B.contains(Point(Bf.parallel_offset(5, 'left').centroid)) else 'right')
+Bf = substring(B.exterior, sB[21], sB[27]); con = Bf.parallel_offset(15.2, 'left' if B.contains(Point(Bf.parallel_offset(5, 'left').centroid)) else 'right')
 CON = con.buffer(3.3, cap_style='flat'); g2 = (99.6, 235.8); d2 = v2(g2, (111.5, 226.5)); G2 = rect(g2, d2, 17.5, -3, 3, back=8)
 g4 = (144.0, 291.0); d4 = v2(g4, (152.6, 282.4)); G4 = rect(g4, d4, 14.5, -3.2, 3.2, back=8); g6 = (183.8, 279.7); d6 = v2(g6, (135, 254.4)); G6 = rect(g6, d6, 60.5, -3.2, 3.2, back=8)
 GALA = [G3, G1, G5, G7, GM]; GB_ = unary_union([CON, G2, G4, G6]).intersection(B.buffer(3))
 # the ground floor: set back under the wall above, more where one walks under it
 dizA = substring(A.exterior, sA[13], sA[24]); arcN = substring(A.exterior, sA[13] + 2, sA[16] + 1.5).buffer(8.2, cap_style='flat')
 arc5 = substring(A.exterior, sA[22] + 1.0, sA[23] + 6.0).buffer(4.2, cap_style='flat'); arcC = substring(A.exterior, sA[24] - 7, sA[27] - 5).buffer(1.7, cap_style='flat'); arcQ = substring(A.exterior, sA[10] + .5, sA[13] + 1).buffer(1.7, cap_style='flat')
-plz = substring(B.exterior, sB[13] - 1.5, sB[21] + 2.2).buffer(8.0, cap_style='flat'); arc2 = substring(B.exterior, sB[26] + .5, sB[29] - .5).buffer(2.4, cap_style='flat')
+plz = substring(B.exterior, sB[13] - 1.5, sB[21] + 2.2).buffer(8.0, cap_style='flat'); arc2 = unary_union([substring(B.exterior, sB[26] + .5, sB[29] - .5), substring(B.exterior, sB[21] + 1, sB[27])]).buffer(2.45, cap_style='flat')      # (all along Dizengoff St the shops stand 2 m in, under the floor above: a wide sidewalk)
 GA = A.buffer(-.55).difference(unary_union([arcN, arc5, arcC, arcQ])).buffer(-1.2).buffer(2.2).buffer(-1.0).intersection(A.buffer(-.55)); GBp = B.buffer(-.55).difference(unary_union([plz, arc2])).buffer(-1.5).buffer(3.0).buffer(-1.5).intersection(B.buffer(-.55))
 PLAIN = {'A_back', 'A_tch', 'B_n', 'B_tip'}
 
