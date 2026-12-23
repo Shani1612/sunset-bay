@@ -25,3 +25,19 @@ The script downloads these at build time (1K JPG, 2K for the herringbone floor a
 Made in the script, with no third-party source: the brushed metal, the small-items atlas (cups, packaging, plant pots, phone
 bodies and so on), the garment atlas's dyes and patterns, the screens' pictures, the menu board, and all the
 shop names and signs. The shop names are invented, and there are no real brands or logos.
+
+## Fruit and vegetables on the juice stand and the grocery (`blender/fruit_kit.py`)
+
+Scans brought to real size and decimated. The CC BY 4.0 ones need this credit; the rest are Poly Haven's (CC0).
+
+| Model | Author | Source | Licence |
+|---|---|---|---|
+| Orange Open 3D scan | grafi | https://sketchfab.com/3d-models/orange-open-3d-scan-e1337f3aa3ba4007aff505fabbb4c0ae | CC BY 4.0 |
+| Game Ready Fruit & Vegetable Asset Pack | Meerschaum Digital | https://sketchfab.com/3d-models/game-ready-fruit-vegetable-asset-pack-9846beef2c6b46caadc4a547a4dcd144 | CC BY 4.0 |
+| Pineapple | Lassi Kaukonen | https://sketchfab.com/3d-models/pineapple-80d1d06100994c4cba6d62e0d9e5cd2c | CC BY 4.0 |
+| Colorful Mango | DigitalSouls | https://sketchfab.com/3d-models/colorful-mango-1c5abb0dd9424a829ea1e16f6a07fc7a | CC BY 4.0 |
+| Mango Low | Francesco Coldesina | https://sketchfab.com/3d-models/mango-low-6017630990da4e57a7e4d016cdfb0427 | CC BY 4.0 |
+| Half of Juicy Watermelon | Ottto3d | https://sketchfab.com/3d-models/half-of-juicy-watermelon-4b6b28655f9b4d1ba4f28c0ed7edae06 | CC BY 4.0 |
+| Scan Carrot-Freepoly.org | Freepoly.org | https://sketchfab.com/3d-models/scan-carrot-freepolyorg-4b7d0eacc1ae44cba343beaff6bf976b | CC BY 4.0 |
+| Carrot 02 — Photogrammetry 3D Scan | ScanWOW.com - Free 3D Scans | https://sketchfab.com/3d-models/carrot-02-photogrammetry-3d-scan-e0d4743bfefa43d79195b6257dc64d0a | CC BY 4.0 |
+| HQ Lemon scan - Game-ready asset- Free | Photogrammetry Guy | https://sketchfab.com/3d-models/hq-lemon-scan-game-ready-asset-free-5a4cb10227924fab97ce5ce188a5024b | CC BY 4.0 |
