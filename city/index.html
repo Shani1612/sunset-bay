@@ -2654,7 +2654,7 @@ function stDoors(dt){
     doorPose(D);}}
 // one leaf (s: 1 hinged on the right, seen going in; a: its angle, + into the shop): a spring that shuts it, and whoever
 // is at it (B: [who, u, v, heading, speed]) keeping it at least an arm's length ahead of the shoulder, or off the body
-const DBUSY={L:1,R:1},DR={T:0.045,L:0.665,H:1.14,v:0.02,max:1.6};
+const DBUSY={L:1,R:1},DR={T:0.045,L:0.665,H:1.33,B:1.12,v:0.02,max:1.6};
 function doorAt(D,l,rho,a,out){out[0]=l.s*(D.X.px-rho*Math.cos(a));out[1]=DR.v+rho*Math.sin(a);return out;}
 const _dp=[0,0];
 function doorLeaf(D,l,B,dt){dt=Math.min(dt,0.05);const a0=l.a;l.o+=(-7*l.a-4.6*l.o)*dt;l.a+=l.o*dt;
@@ -2679,30 +2679,50 @@ function doorHands(q,p,dt,busy){let D=null,k=null;const y=q.y||0,G=q.drh||(q.drh
   for(const K of DOORS.list){if(!K.L||K.lock||K.X.kind==='slide'||Math.abs(K.mx-q.x)>2.4||Math.abs(K.mz-q.z)>2.4||Math.abs(K.S.o.y-y)>1)continue;const dx=q.x-K.mx,dz=q.z-K.mz;k=[-dx*K.fz+dz*K.fx,dx*K.fx+dz*K.fz];if(Math.abs(k[0])<K.hw+0.25&&Math.abs(k[1])<1.9)D=K;break;}
   const fx=Math.sin(q.a),fz=Math.cos(q.a);let want=0,sg=0,l=G.l;
   if(D){const hv=fx*D.fx+fz*D.fz;sg=Math.sign(hv);
-    if(Math.abs(hv)>0.35&&k[1]*sg<0.42&&!q.act){if(G.w<0.05||G.D!==D){l=G.l=D.lv[k[0]>=0?0:1];G.D=D;}
-      const side=sg;G.lat=0;                                                 // (their right is +u going in, -u coming out)
-      G.rho=clamp(D.X.px-l.s*k[0]+0.02,0.36,DR.L*0.86);const c=doorAt(D,l,G.rho,l.a,_dp),lr=(c[0]-k[0])*side;
+    if(Math.abs(hv)>0.35&&k[1]*sg<0.42&&!q.act){if(G.w<0.05||G.D!==D){l=G.l=D.lv[k[0]>=(D.X.kind==='wood'?-0.3:0)?0:1];G.D=D;}      // (an old wooden pair opens by the leaf with the lever)
+      const side=sg,sp=q.spd||0;G.lat=0;                                     // (their right is +u going in, -u coming out)
+      // (the leaf's bar, 3 cm in from its free edge, when it's within reach; else the flat of the hand on the leaf)
+      const wd=D.X.kind==='wood',bar=D.X.lw-(wd?0.112:0.031),cb=doorAt(D,l,bar,l.a,_dp),lb=(cb[0]-k[0])*side;if(G.w<0.05)G.bar=Math.abs(lb)<0.5?wd?(l.s>0?2:0):1:0;
+      G.rho=G.bar?bar:clamp(D.X.px-l.s*k[0]+0.02,0.36,DR.L*0.86);const c=doorAt(D,l,G.rho,l.a,_dp),lr=(c[0]-k[0])*side;
       if(G.w<0.05)G.sd=busy&&busy.R?'L':busy&&busy.L?'R':l.s*side>0&&lr<-0.05?'L':'R';
       G.lat=(G.sd==='R'?0.17:-0.17)*side;const hd=Math.hypot(c[0]-k[0]-G.lat,c[1]-k[1]),ah=(c[1]-k[1])*sg;
-      want=busy&&busy.R&&busy.L?0:sstep(1.45,0.78,hd)*(l.a*sg>1.38&&ah<0.12?0:1)*sstep(-0.12,0.1,ah)*sstep(0.35,0.6,Math.abs(hv));G.want=want;
-      // (the palm's place on the face they came to, and that face's way)
-      const a=l.a,nu=Math.sin(a)*l.s*sg,nv=Math.cos(a)*sg,ou=c[0]-nu*(DR.T/2+0.004),ov=c[1]-nv*(DR.T/2+0.004);
-      G.t=_dV.set(D.mx-D.fz*ou+D.fx*ov,y+DR.H,D.mz+D.fx*ou+D.fz*ov);G.n=_dN.set(-D.fz*nu+D.fx*nv,0,D.fx*nu+D.fz*nv);}}
-  G.w+=(want-G.w)*(1-Math.exp(-(want>G.w?11:8)*dt));if(G.w<0.004&&!want){G.w=0;G.l=null;}
+      want=busy&&busy.R&&busy.L?0:sstep(0.95+0.17*sp,0.5+0.12*sp,hd)*(1-sstep(1.05,1.35,l.a*sg)*sstep(0.45,0.2,ah))*sstep(0.02,0.24,ah)*sstep(0.35,0.6,Math.abs(hv));G.want=want;
+      // (the hand's place on the face they came to, and that face's way)
+      const a=l.a,nu=Math.sin(a)*l.s*sg,nv=Math.cos(a)*sg,out=DR.T/2+(G.bar?G.bar>1?0.049:0.055:0.004),ou=c[0]-nu*out,ov=c[1]-nv*out;
+      G.t=_dV.set(D.mx-D.fz*ou+D.fx*ov,y+(G.bar?G.bar>1?1.058:DR.B:DR.H),D.mz+D.fx*ou+D.fz*ov);G.n=_dN.set(-D.fz*nu+D.fx*nv,0,D.fx*nu+D.fz*nv);}}
+  G.w+=(want-G.w)*(1-Math.exp(-(want>G.w?10+(q.spd||0)*1.5:7)*dt));if(G.w<0.004&&!want){G.w=0;G.l=null;}
   // (the body: a lean into the push, more of it when both hands are full)
   const psh=D&&l&&want>0.3?clamp(Math.abs(l.o)*0.09,0,0.12):0;G.lean+=((busy&&busy.R&&busy.L?psh*1.6:psh)-G.lean)*(1-Math.exp(-7*dt));
   if(G.lean>0.003){jsTurn(jsBone(p,'spine02'),fz,0,-fx,G.lean);jsTurn(jsBone(p,'spine03'),0,1,0,(G.sd==='R'?1:-1)*G.lean*0.8);}
   if(!G.w)return;const sd=G.sd,S=tgSide(sd),h=jsBone(p,'hand_'+sd),la=jsBone(p,'lowerarm_'+sd);if(!h||!la)return;h.updateWorldMatrix(true,true);if(!handBasis(p,sd,_dQ))return;
   if(!p.hbl)p.hbl={};if(!p.hbl[sd]){h.getWorldQuaternion(_dQ2);p.hbl[sd]=_dQ2.invert().multiply(_dQ).clone();}
-  if(want>0.02||!G.o){G.o=G.o||new THREE.Quaternion();                       // (fingers up and a little in, the palm to the leaf)
-    _dX.set(-fz*S*-0.22+G.n.x*0.22,1,fx*S*-0.22+G.n.z*0.22);_dA.copy(G.n).multiplyScalar(-S);_dX.addScaledVector(G.n,-0.0).normalize();_dA.addScaledVector(_dX,-_dA.dot(_dX)).normalize();
-    _dM.makeBasis(_dX,_dO.crossVectors(_dA,_dX),_dA);G.o.setFromRotationMatrix(_dM);
-    G.p.copy(G.t).addScaledVector(_dX,-0.085).addScaledVector(_dA,S*0.022);G.p.x-=q.x;G.p.y-=y;G.p.z-=q.z;}
-  const w=G.w*G.w*(3-2*G.w),rx=-fz*S,rz=fx*S;ikArm(p,sd,q.x+G.p.x,y+G.p.y,q.z+G.p.z,w,rx*0.55-fx*0.25,-1,rz*0.55-fz*0.25);
+  const ox=-fz*S,oz=fx*S;                                                    // (out to that hand's side)
+  if(want>0.02||!G.o){G.o=G.o||new THREE.Quaternion();
+    if(G.bar>1){                                                             // (over the lever: palm down, the knuckles along it)
+      _dX.set(G.t.x-q.x-ox*0.25,0,G.t.z-q.z-oz*0.25).normalize().addScaledVector(G.n,1.2).normalize();_dX.y=0.06;_dX.normalize();_dA.set(-ox,0.12,-oz);_dA.addScaledVector(_dX,-_dA.dot(_dX)).normalize();
+      G.p.copy(G.t).addScaledVector(_dX,-0.086);G.p.y+=0.030;}
+    else if(G.bar){                                                          // (round the bar: thumb up, the hand straight on from the forearm)
+      _dX.set(G.t.x-q.x-ox*0.25,0,G.t.z-q.z-oz*0.25).normalize();_dX.y=0.10;_dX.normalize();_dA.set(0,1,0).addScaledVector(_dX,-_dX.y).normalize();
+      G.p.copy(G.t).addScaledVector(_dX,-0.088);G.p.x-=S*_dX.z*0.030;G.p.z+=S*_dX.x*0.030;}
+    else{_dX.set(-ox*0.34+G.n.x*0.10,1,-oz*0.34+G.n.z*0.10).normalize();_dA.copy(G.n).multiplyScalar(-S);_dA.addScaledVector(_dX,-_dA.dot(_dX)).normalize();   // (flat: fingers up and a little in)
+      // (the basis's second axis runs across the knuckles, index first)
+      G.p.copy(G.t).addScaledVector(_dX,-0.085).addScaledVector(G.n,-0.024);}
+    _dM.makeBasis(_dX,_dO.crossVectors(_dX,_dA),_dA);if(G.bar)_dM.makeBasis(_dX,_dA,_dO.crossVectors(_dX,_dA));else _dM.makeBasis(_dX,_dO.crossVectors(_dA,_dX),_dA);
+    G.o.setFromRotationMatrix(_dM);G.p.x-=q.x;G.p.y-=y;G.p.z-=q.z;}
+  // (still too far off to touch it: the arm half out toward it, not stretched stiff)
+  const u0=jsBone(p,'upperarm_'+sd);_dO.setFromMatrixPosition(u0.matrixWorld);_dA.set(q.x+G.p.x,y+G.p.y,q.z+G.p.z);const far=_dA.distanceTo(_dO),rc=0.50;if(far>rc)_dA.sub(_dO).multiplyScalar(lerp(rc,Math.min(far,0.56),0.5)/far).add(_dO);
+  const w=G.w*G.w*(3-2*G.w),hold=want>0.02?1-sstep(0.56,0.80,far):G.hold||0;G.hold=hold;
+  ikArm(p,sd,_dA.x,_dA.y,_dA.z,w,ox*(G.bar?0.42:0.30)-fx*0.3,-1,oz*(G.bar?0.42:0.30)-fz*0.3);
   _dQ.copy(G.o).multiply(_dQ2.copy(p.hbl[sd]).invert());h.getWorldQuaternion(_dQ2);_dQ3.copy(_dQ2).invert().premultiply(_dQ);
   _dV.setFromMatrixPosition(la.matrixWorld);_dN.setFromMatrixPosition(h.matrixWorld).sub(_dV).normalize();let a=2*Math.atan2(_dQ3.x*_dN.x+_dQ3.y*_dN.y+_dQ3.z*_dN.z,_dQ3.w);a=Math.atan2(Math.sin(a),Math.cos(a));
   jsTurn(la,_dN.x,_dN.y,_dN.z,a*0.55*w);h.getWorldQuaternion(_dQ2);_dQ2.slerp(_dQ,w);h.parent.getWorldQuaternion(_dQ3).invert();h.quaternion.copy(_dQ3.multiply(_dQ2));h.updateWorldMatrix(false,true);
-  if(w>0.25){const R=fingerRest(p);for(let f=0;f<4;f++)fingerSet(p,R,sd,f,0.16+0.05*f);gripSet(p,R,'thumb01_'+sd,-0.05);}}
+  // (the fingers, from the walk's to the door's: open on the way, then shut round the bar; or flat, close together)
+  {const R=fingerRest(p),B=[];for(const n of TFN){const b=jsBone(p,n+sd);if(b)B.push([b,b.quaternion.clone()]);}
+    const g2=G.bar?lerp(0.42,1.02,hold):0;for(let f=0;f<4;f++)fingerSet(p,R,sd,f,G.bar?g2+0.03*f:0.13+0.05*f);
+    gripSet(p,R,'thumb01_'+sd,G.bar?-lerp(0.1,0.42,hold):-0.12);gripSet(p,R,'thumb02_'+sd,G.bar?-lerp(0.15,0.5,hold):-0.1);gripSet(p,R,'thumb03_'+sd,G.bar?-lerp(0.1,0.35,hold):-0.1);
+    h.updateWorldMatrix(false,true);if(handBasis(p,sd,_dQ)){_dN.set(0,0,1).applyQuaternion(_dQ);DSPR.forEach((v,f)=>jsTurn(jsBone(p,TF[f]+'01_'+sd),_dN.x,_dN.y,_dN.z,v));}
+    if(w<0.999)for(const [b,q0] of B){_dQ.copy(b.quaternion);b.quaternion.copy(q0).slerp(_dQ,w);}h.updateWorldMatrix(false,true);}}
+const DSPR=[-0.11,-0.03,0.06,0.14];                                          // (the bind pose's fingers are spread: how far each closes to the middle one)
 // (a latch and a bell over the old wooden doors; a soft hum for the sliding one)
 function doorSnd(D,op){try{if(typeof AC==='undefined'||!AC||AC.state!=='running')return;const t=AC.currentTime,out=AC.createGain();out.gain.value=0.05;out.connect(AC.destination);
   const bl=(f,at,len,k,ty)=>{const s=AC.createOscillator(),g=AC.createGain();s.type=ty||'sine';s.frequency.value=f;g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(k,t+at+0.006);g.gain.exponentialRampToValueAtTime(0.0008,t+at+len);s.connect(g);g.connect(out);s.start(t+at);s.stop(t+at+len+0.02);};
