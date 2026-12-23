@@ -2,7 +2,7 @@
 
 A low-poly open-city game that runs in the browser (desktop and phone).
 
-Play: open `index.html`, or the GitHub Pages link of this repository.
+Play: open the GitHub Pages link of this repository (`index.html` opens the game, which is in `city/`), or serve the repository locally.
 
 ## Sunset Bay, the white city (`city/`)
 
