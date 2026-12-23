@@ -27,6 +27,7 @@ def roomof(x, D):
     q = lambda s, v: (o[0] + u[0] * s + f[0] * v, o[1] + u[1] * s + f[1] * v); P = Polygon(list(x.P) + [q(ur, D_), q(ul, D_)]); return (P, ur - ul) if P.is_valid and P.area > W * D_ * .7 else (None, ur - ul)
 def mallshop(x, D, hc, y1, street=False, up=None):
     """x: the wall it opens in, D deep, the ceiling hc and the wall above up to y1 (from the floor's own 0)"""
+    globals().get('WLN', []).append((round(K.dy, 2), LineString(x.P)))
     i = nsh[0]; nsh[0] += 1; ns = SEQ[i % len(SEQ)]; ty = STYPE[ns]; cafe = ty == 'cafe'; Z0 = K.zone; ZF = f'{Z0[:3]}'.replace('HA', 'HAS').replace('GB', 'GBS') + '_%d_%d' % (x.at(x.L / 2)[0][0] // 24, x.at(x.L / 2)[0][1] // 24) if Z0[:2] in ('HA', 'GB') else Z0; L_ = LOOK[(i * 5 + i // 6) % 6]; back, _, fr_ = THEME.get(ns, CLO); g0 = GYF; IN_ = 'ctr_inb'; C = {k: lin(v) for k, v in L_.items() if str(v).startswith('#')}
     a, b = x.P[0], x.P[-1]; W = math.dist(a, b); o = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); e = v2(a, b); e = (e[1], -e[0]); m_ = x.at(x.L / 2)[1]; e = e if e[0] * m_[0] + e[1] * m_[1] > 0 else (-e[0], -e[1]); f = (-e[0], -e[1]); U_ = (-f[1], f[0])
     pt = lambda u, v: (o[0] + U_[0] * u + f[0] * v, o[1] + U_[1] * u + f[1] * v); uv_ = lambda p: ((p[0] - o[0]) * U_[0] + (p[1] - o[1]) * U_[1], (p[0] - o[0]) * f[0] + (p[1] - o[1]) * f[1]); q3 = lambda u, v, y: P3(pt(u, v), y)

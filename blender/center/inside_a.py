@@ -184,4 +184,4 @@ for c_ in DZ['walk']['cut']:
     if q[1] > 12: continue
     i = near((q[0], q[2]), q[1])
     if math.dist((WN[i][0], WN[i][2]), (q[0], q[2])) < 5.5: OUT['join'].append([i, c_])
-print('hall A', nA - n0, 'points', len(OUT['join']), 'joined of', len(DZ['walk']['cut'])); STO = STO_B
+print('hall A', nA - n0, 'points', len(OUT['join']), 'joined of', len(DZ['walk']['cut'])); STO_A = STO; STO = STO_B

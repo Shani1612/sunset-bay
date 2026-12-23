@@ -50,6 +50,7 @@ def goods(run, D, y0, nm, i, B_, room):
 nfr = [0]
 def front(run, D=2.2, inside=False, y1=BASE, name=None):
     """a shop window along a wall: a low plinth, tall panes in dark posts, a dark board with the sign over it, and the lit room behind"""
+    if 'WLN' in globals(): WLN.append((round(K.dy, 2), LineString(run.P)))
     i = nfr[0]; nfr[0] += 1; OUT.setdefault('closed', []).append([round(run.at(run.L / 2)[0][0], 1), round(K.dy + .14, 2), round(run.at(run.L / 2)[0][1], 1), round(run.L, 1), D, K.zone]); nm = name or f's{(i * 7 + 3) % len(SHOPN)}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = FR.get('yb', 3.35 if not inside else 2.95); yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
     so_ = .38 if FR.get('arch') else .1
     r.strip('ctr_paint', .03, 0, .03, yp, col=lin('#3b3936') if dark else lin('#a39a8c')); r.strip('ctr_paint', .03, yp, -.12, yp, want=(0, 1, 0), col=lin('#5b5854'))
@@ -134,7 +135,7 @@ for l, r in GL:
 # ---- the passages behind the gates
 def passage(Q, G_, zone, doors=()):
     K.zone = zone; Q = Q.intersection(G_)
-    holes = [LineString([along(h[:2], h[2:4], -h[4] - .1), along(h[:2], h[2:4], h[4] + .1)]).buffer(1.0) for h in OUT['holes']] + [Point(99.2, 285.6).buffer(3.55)]
+    holes = [LineString([along(h[:2], h[2:4], -h[4] - .1), along(h[:2], h[2:4], h[4] + .1)]).buffer(1.0) for h in OUT['holes']] + [Point(99.2, 285.6).buffer(3.55), LineString(CORM).buffer(.15)]
     for q in polys(Q):
         if q.area < 4: continue
         flat('ctr_tile', q, .14, True); flat('ctr_in', q, 3.92, False, lin('#efe8dc')); OUT['gal'].append([[round(x, 2), round(z, 2)] for x, z in q.simplify(.05).exterior.coords[:-1]]); gyadd(q, .14)
@@ -163,8 +164,7 @@ def passage(Q, G_, zone, doors=()):
             for j in (-2, -1, 0, 1, 2):
                 p = along(c, dl[:2], i * 3.0, n, j * 2.6)
                 if q.buffer(-1.0).contains(Point(p)): K.box('ctr_lamp', P3(p, 3.9), dl[:2], (1.2, .05, .3), (1, .95, .85), skip='y+')
-for Q, z in ((unary_union([G3, G1]), 'GA1'), (G5, 'GA5'), (G7, 'GA7'), (GM, 'GAM')): passage(Q, GA, z)
-K.zone = 'GA7'; e0, e1 = (145.2, 334.97), (145.2, 339.76); r = Run([e0, e1]) if Run([e0, e1]).E[0][0] < 0 else Run([e1, e0]); r.strip('ctr_in', 0, 0, 0, 4.2, col=lin('#dcd3c4')); (x, z), e = r.at(r.L / 2); SG.put(K, 'new', (x + e[0] * .04, 1.9, z + e[1] * .04), e, 1.9, mat='ctr_signlit'); solid_line([e0, e1], .3, 4.5)
+for Q, z in ((unary_union([G3, G1]), 'GA1'), (SW, 'GA5'), (GM, 'GAM')): passage(Q, GA, z)
 
 # ---- the gates
 def gate(n, Q, G_, zone, inner):
@@ -220,7 +220,7 @@ s = 2
 while s < cA.length - 6: p, d = by(cA, s, .55 * (1 if A.contains(Point(by(cA, 10, 1)[0])) else -1)); pillar(p, d, .9, .6, BASE); s += 7.6
 ic = 1 if B.contains(Point(by(cB, 6, 1)[0])) else -1
 for s in (1.5, 9.5, cB.length - 3): p, d = by(cB, s, .7 * ic); pillar(p, d, .8, .8, BASE, zone='BS_low')
-for (p, q), h, z in ((((76.9, 245.1), (102.0, 226.0)), BASE, 'BR1'), (((83.2, 255.4), (105.5, 237.4)), BASE, 'BR1'), (((121.4, 304.2), (141.9, 288.6)), 5.3, 'BR2'), (((130.9, 314.4), (151.0, 298.5)), 5.3, 'BR2')):
+for (p, q), h, z in ((((76.9, 245.1), (102.0, 226.0)), BASE, 'BR1'), (((83.2, 255.4), (105.5, 237.4)), BASE, 'BR1'), (((121.4, 304.2), (141.9, 288.6)), YB2, 'BR2'), (((130.9, 314.4), (151.0, 298.5)), YB2, 'BR2')):
     d = v2(p, q); L = min(math.dist(p, q), R1.distance(Point(0, 0)) and 27); inn = R1.centroid if z == 'BR1' else R2.centroid; n = (d[1], -d[0]); n = n if (inn.x - p[0]) * n[0] + (inn.y - p[1]) * n[1] > 0 else (-n[0], -n[1])
     bl = LineString([p, q]); on = R1 if z == 'BR1' else R2; end = {'BR1': lambda t: t, 'BR2': lambda t: t}[z]
     for t in (2.0, (24.0 if z == 'BR1' else 24.3)):
@@ -265,6 +265,6 @@ for i, f in enumerate(DZ['foot']):
     if not A.contains(c) or v > .6 or (se > 0 and q.area > 1.2 and p[0] > 104) or (dl.distance(c) < 4.7 and q.area > 3 and math.dist(p, (97, 287)) > 7): continue
     keep.append(i)
 OUT['keep'] = keep; hu = unary_union([LineString([along(h[:2], h[2:4], -h[4]), along(h[:2], h[2:4], h[4])]).buffer(.8, cap_style='flat') for h in OUT['holes']])
-for L in ([(41, 275), na, nb, (75.5, 253.4)], [(119.2, 321.2), (113.7, 326.7), (146.4, 335.3)], [(103.5, 336.2), (109, 331.1), (147, 340.2)], [(75.6, 253.4), (78.4, 257.7), (84.8, 267.4), (91.3, 276.8), (94.9, 281.2)], [(112.7, 302.8), (116.9, 307.3), (124.9, 316.2), (119.2, 321.2)]):
+for L in ([(41, 275), na, nb, (75.5, 253.4)], [(119.2, 321.2), CORM[0]], [(103.5, 336.2), CORM[1]], [(75.6, 253.4), (78.4, 257.7), (84.8, 267.4), (91.3, 276.8), (94.9, 281.2)], [(112.7, 302.8), (116.9, 307.3), (124.9, 316.2), (119.2, 321.2)]):
     for q in lines(LineString(L).difference(hu)): solid_line(list(q.coords), .25, 23)
 print('kept', len(keep), 'of', len(DZ['foot']))

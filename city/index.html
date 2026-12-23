@@ -1413,7 +1413,7 @@ function sqTrees(TR){if(!DZSQG)return;const D=[],C=[],F=[],X=DZQ,add=(l,p,k,r)=>
   for(let i=0;i<12;i++){const a=(i+0.5)/12*6.2832+0.12*(H(i,20)-0.5),r=15.4+0.9*H(i,21),p={x:X.x+Math.cos(a)*r,z:X.z+Math.sin(a)*r};add(F,p,0.86+0.24*H(i,22),0.12);X.pits.push(p);}
   // (the big dark ficuses across the ring of streets)
   for(let a=0;a<6.28;a+=0.035)for(const r of [39,41,43]){const p={x:X.x+Math.cos(a)*r,z:X.z+Math.sin(a)*r};if(tlvRoadAt(p.x,p.z,1.1)||TR.Ficus.some(q=>Math.hypot(q[0]-p.x,q[2]-p.z)<7.5)||postsNear(p.x,p.z).some(q=>Math.hypot(q.x-p.x,q.z-p.z)<1.3)||tlvStBox(p.x,p.z,3))continue;
-    let near=false;for(let k=0;k<8;k++){const x=p.x+Math.cos(k*0.785)*2.6,z=p.z+Math.sin(k*0.785)*2.6;if((TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32))||[]).some(B=>tlvInside(B,x,z)))near=true;}if(near)continue;const gy=tlvGroundY(p.x,p.z,1);add(TR.Ficus,p,0.8+0.2*H(a*9,3),0.3);TR.Ficus[TR.Ficus.length-1][1]=gy;}
+    let near=false;for(let k=0;k<8;k++){const x=p.x+Math.cos(k*0.785)*2.6,z=p.z+Math.sin(k*0.785)*2.6;if((TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32))||[]).some(B=>B.y0<3&&tlvInside(B,x,z)))near=true;}if(near)continue;const gy=tlvGroundY(p.x,p.z,1);add(TR.Ficus,p,0.8+0.2*H(a*9,3),0.3);TR.Ficus[TR.Ficus.length-1][1]=gy;}
   F.push(...(X.small||[]));
   lodInstanced(tpl(DZSQG.scene,'Feather',false),tpl(DZSQG.scene,'FeatherL',false),F,TSPEC.Feather);lodInstanced(tpl(DZSQG.scene,'Date',false),tpl(DZSQG.scene,'DateL',false),D,TSPEC.Date);lodInstanced(tpl(DZSQG.scene,'Cypress',false),tpl(DZSQG.scene,'CypressL',false),C,TSPEC.Cypress);}
 function tlvSquare(){const X=DZQ,Ls=sqLawns(),V2=THREE.Vector2;
@@ -1503,6 +1503,8 @@ function ctrData(){const O=TLVD.dzo,D=TLVD.dz;if(!O||!D)return;const K=new Set(O
   const N=D.walk.nodes,L=D.walk.edges,n0=N.length;O.gates.forEach((q,i)=>{let p=-1;for(const w of O.walk[i].slice(1)){N.push([w[0],0.14,w[1]]);if(p>=0)L.push([p,N.length-1]);p=N.length-1;}
     let b=-1,bd=1e9;const e=N[p];for(let k=0;k<n0;k++){const d=Math.hypot(N[k][0]-e[0],N[k][2]-e[2]);if(Math.abs(N[k][1])<1&&d<bd){bd=d;b=k;}}if(b>=0)L.push([p,b]);});}
 // is it inside one of the passages (or, higher, on one of building B's upper floors)?
+// (under one of the two bridges: no lamp or tree grows up through them)
+const ctrUnder=(x,z)=>!!(TLVD.dzo&&TLVD.dzo.brg&&TLVD.dzo.brg.some(b=>tlvInPolyXZ(x,z,b[0])));
 function ctrIndoors(x,y,z,bOnly){const O=TLVD.dzo;if(!O)return false;if(y<4.2&&!bOnly)return O.gal.some(r=>tlvInPolyXZ(x,z,r));return !!O.galU&&y<14&&(tlvInPolyXZ(x,z,O.gal[O.gal.length-1])||O.galU.some(g=>tlvInPolyXZ(x,z,g[1])));}
 function ctrSolids(){const O=TLVD.dzo;if(!O)return;for(const [r,h,y] of O.solids)tlvSolid([r],h,0,y);for(const [r,y] of O.gy)tlvGyAdd(r,y);}
 const CTR_NOISE=`float cH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
@@ -1659,22 +1661,25 @@ function ctrDolls(){const D=TLVD.dzo.dolls,T=s=>NPC_T.find(t=>t.mod&&t.info.mod=
     const G=ppMerge(t,Q,MOBILE?1:0);if(!CTRW.m)CTRW.m=ctrDollMat(0);CTRW.d.push(ctrInst(ctrPose(t,G,cl,at),CTRW.m,D.filter(d=>d[4]===i).length||1,'CTR_doll'+i));CTRW.d[i].userData.c=L;return;}
   const G=ctrPose(T('F'),ppCrowdGeo(T('F'),'crowd_a'),'Idle',0.3);for(const [k,j] of [['aShirt',0],['aPants',1],['aShoes',2]])G.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(D.length*3),3));CTRW.far=ctrInst(G,ctrDollMat(1),D.length,'CTR_dollfar');}
 function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE?9:15,FD=MOBILE?32:80,m=new THREE.Matrix4(),n={};
-  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F||w[2]>4&&!CTR.inB&&!CTR.hull&&!CTR.brg||d>F*0.36&&Math.abs(w[2]+1.5-camera.position.y)>3.4)continue;const k=w[0],l=d<N&&Math.abs(w[2]+1.5-camera.position.y)<3.4?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
+  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F||w[2]>4&&d>58||w[2]>4&&!CTR.inB&&!CTR.hull&&!CTR.brg||d>F*0.36&&Math.abs(w[2]+1.5-camera.position.y)>3.4)continue;const k=w[0],l=d<N&&Math.abs(w[2]+1.5-camera.position.y)<3.4?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
     for(const k in CTRW.k)for(const l of [0,1]){const I=CTRW.k[k][l],c=n[k+l]||0;I.count=c;I.visible=c>0;I.instanceMatrix.needsUpdate=true;}}
   ctrDolls();if(!CTRW.far)return;const q=CTRW.d.map(()=>0),R=CTRW.far,A=['aShirt','aPants','aShoes'].map(k=>R.geometry.attributes[k]);let f=0;
-  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD||d[1]>4&&!CTR.inB&&!CTR.hull&&!CTR.brg)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
+  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD||d[1]>4&&e>58||d[1]>4&&!CTR.inB&&!CTR.hull&&!CTR.brg)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
   CTRW.d.forEach((I,i)=>{I.count=q[i];I.visible=q[i]>0;I.instanceMatrix.needsUpdate=true;});R.count=f;R.visible=f>0;R.instanceMatrix.needsUpdate=true;for(const a of A)a.needsUpdate=true;}
 // each frame: what of it is near enough to draw, the gates' doors, its lights by night
+// (upstairs in either building, looking at a bridge's mouth or standing by it: what is past it shows, the street and the other building)
+function ctrBrg(c){const L=TLVD.dzo.brg;if(!L||c.y<4.6||c.y>14.6)return false;const e=camera.matrixWorld.elements,l=Math.hypot(e[8],e[10])||1,fx=-e[8]/l,fz=-e[10]/l;
+  for(const [,a,b] of L){const ux=b[0]-a[0],uz=b[1]-a[1],L2=ux*ux+uz*uz,t=clamp(((c.x-a[0])*ux+(c.z-a[1])*uz)/L2,0,1),x=a[0]+ux*t-c.x,z=a[1]+uz*t-c.z,d=Math.hypot(x,z);if(d<13||d<52&&(x*fx+z*fz)/d>0.55)return true;}return false;}
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.inR=ctrRoom(c.x,c.y,c.z);const brg=CTR.brg=!!(CTR.inR&&CTR.inR[4]);CTR.hull=hull;
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.inR=ctrRoom(c.x,c.y,c.z);const brg=CTR.brg=!!(CTR.inR&&CTR.inR[4])||(hull||inB)&&ctrBrg(c);CTR.hull=hull;
     for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const sf=/^(HA|GB)S(\d)/.exec(k);   // (what stands in the shops: near ones on this floor, the nearest on the others)
-      const on=k==='CORE'?!hull:sf?(sf[1]==='HA'?hull||brg||ga<14:inB||brg||gd<14)&&d<(Math.abs([-4.5,0.12,5.12,10.12,15.12][+sf[2]]+1.7-c.y)<3?(MOBILE?22:60):(MOBILE?8:26)):/^HB/.test(k)?hull||inB||brg:/^HA/.test(k)?(hull||brg||ga<(k!=="HA1"?14:MOBILE?20:30)):/^GB/.test(k)?(inB||brg||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
-    const up=hull||brg||ga<14;CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
+      const on=k==='CORE'?!hull:sf?(sf[1]==='HA'?hull||brg||ga<14:inB||brg||gd<14)&&d<(Math.abs([-4.5,0.12,5.12,10.12,15.12][+sf[2]]+1.7-c.y)<3?(MOBILE?22:60):(MOBILE?8:26)):/^HB/.test(k)?hull||inB||brg||d<(MOBILE?45:130):/^HA/.test(k)?(hull||brg||ga<(k!=="HA1"?14:MOBILE?20:30)):/^GB/.test(k)?(inB||brg||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
+    const up=hull||brg||ga<14;if(DZ3G&&DZ3G.scene)DZ3G.scene.visible=up&&(TLVST.mall||[]).some(S=>!S.ctr&&Math.hypot(S.o.o[0]-c.x,S.o.o[1]-c.z)<(c.y>4.6?32:75));CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
     if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5||Math.abs(c.y-CTRW.y)>1.2)){CTRW.y=c.y;CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
     ctrStaff();ctrEnvTick(c);const nt=Math.max(0,NIGHT.n);CTR.lit.cLd.value=1-0.88*nt;for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day!==undefined){const v=u.day+(u.ngt-u.day)*nt;M.color.setRGB(v,v*(1-0.1*nt),v*(1-0.27*nt));}}}
   CTR.pt=(CTR.pt||0)-dt;if(CTR.pt<=0){CTR.pt=0.4;try{ctrPeople();}catch(e){if(!CTR.err){CTR.err=1;console.warn('center people',e);}}}
   // the sliding doors: open for whoever is within three metres
-  for(const q of CTR.leaf){const G=q.G;if(Math.hypot(G.x-c.x,G.z-c.z)>70)continue;q.w=(q.w||0)-dt;if(q.w<=0){q.w=0.15;const near=o=>Math.hypot(o.x-G.x,o.z-G.z)<3&&(o.y||0)<2;q.to=near(player)||peds.some(near)?1:0;}
+  for(const q of CTR.leaf){const G=q.G,nr=Math.hypot(G.x-c.x,G.z-c.z)<(MOBILE?45:70);if(q.v!==nr){q.v=nr;for(const [m] of q.m)m.visible=nr;}if(!nr)continue;q.w=(q.w||0)-dt;if(q.w<=0){q.w=0.15;const near=o=>Math.hypot(o.x-G.x,o.z-G.z)<3&&(o.y||0)<2;q.to=near(player)||peds.some(near)?1:0;}
     const d=q.to-q.k;if(Math.abs(d)<0.002)continue;q.k+=clamp(d*6*dt,-dt/0.7,dt/0.7);const e=q.k*q.k*(3-2*q.k)*G.w*0.96;for(const [m,s] of q.m){m.position.set(G.e[1]*e*s,0,-G.e[0]*e*s);}}}
 function tlvMallIn(){const DZ=TLVD.dz;{const base={},far={},protos={};
     DZG.scene.traverse(m=>{const nm=m.name||'';let k;
@@ -3204,7 +3209,7 @@ function tlvKitRebuild(){
 }
 // (the start: Dizengoff Square, or the nearest place out of a building, on a spiral)
 function tlvStart(x0,z0){x0=x0||0;z0=z0||0;
-  const inB=(x,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));if(l)for(const B of l)if(tlvInside(B,x,z))return true;return false;};
+  const inB=(x,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));if(l)for(const B of l)if(B.y0<3&&tlvInside(B,x,z))return true;return false;};
   for(let r=0;r<200;r+=2)for(let k=0;k<Math.max(1,r*2);k++){const a=k/Math.max(1,r*2)*Math.PI*2,x=x0+Math.cos(a)*r,z=z0+Math.sin(a)*r;
     if(!inB(x,z)&&!inB(x+0.6,z)&&!inB(x-0.6,z)&&!inB(x,z+0.6)&&!inB(x,z-0.6))return [x,z];}
   return [x0,z0];}
@@ -3964,7 +3969,7 @@ function tlvProps(){
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2])};};
       const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
       if(md){if(e.mp&&sg<0)continue;       // (only paint there)
-        for(let s=S0+(sg>0?8:19);s<S1-6;s+=24){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2,0.3))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
+        for(let s=S0+(sg>0?8:19);s<S1-6;s+=24){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2,0.3))continue;if(ctrUnder(p.x,p.z))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
         for(let s=S0+5;s<S1-5;s+=8*thin){if(!free(s))continue;
           if(md<2.6){const p=pt(s,h+md);if(ok(p.x,p.z,5)){const k=Math.floor(H(p.x,p.z,4)*3);palms[k].push([p.x,p.y,p.z,H(p.x,p.z,5)*6.28,k]);addPost(p.x,p.z,0.3);put(p.x,p.z);}}
           else{const p=pt(s,h+md*0.62);if(ok(p.x,p.z,4))tree(p.x,p.y,p.z,md>6);}}
@@ -3973,7 +3978,7 @@ function tlvProps(){
       if(sw<1.5)continue;const cw=e.wk&&sg>0;       // (by the Center the cycle lane runs 0.7 m from the curb: only thin things stand before it, and small trees)
       const okW=(p,r,m)=>onWalk(p)&&ok(p.x,p.z,r,m);
       // (by the curb: 0.3 m of it is enough for a post, a bin or a hydrant; a narrow street has its lamps on one side)
-      if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.5));if(!okW(p,2,cw?0.1:0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
+      if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.5));if(!okW(p,2,cw?0.1:0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;if(ctrUnder(p.x,p.z))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
       if(cw)for(let s=S0+19;s<S1-7;s+=22){const p=pt(s,h+0.37);if(!free(s)||!okW(p,3,0.1)||DZE.some(q=>Math.hypot(q.out[0]-p.x,q.out[1]-p.z)<6))continue;(DZQ.small||(DZQ.small=[])).push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,0.66+0.14*H(p.x,p.z,3)]);addPost(p.x,p.z,0.1);put(p.x,p.z);}
       else if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
       if(!cw)for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
@@ -4265,10 +4270,19 @@ function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
 // and the people and things that stand inside it. Put back after the frame (drawFrame)
 const _mallHid=[];
 function tlvMallCull(){_mallHid.length=0;
-  const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));if(CTR.inR&&CTR.inR[2])TLVS.inMall=false;
+  // (down in the streets: single small things half a kilometre off, and the far shops' names)
+  if(camera.position.y<30)for(const o of scene.children){if(!o.visible)continue;let far=false;const p=o.position,x=camera.position.x,z=camera.position.z;
+    if(o.isGroup&&!o.name&&(p.x||p.z))far=Math.hypot(p.x-x,p.z-z)>450;
+    else if(o.name==='ST_names'||o.name==='ST_far'){const s=o.geometry.boundingSphere;far=!!s&&Math.hypot(s.center.x-x,s.center.z-z)-s.radius>(o.name==='ST_far'?380:130);}
+    if(far){o.visible=false;_mallHid.push(o);}}
+  const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));if(CTR.inR&&CTR.inR[2]||CTR.brg)TLVS.inMall=false;
   if(TLVS.inMall&&c.y<5&&c.y>-0.5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
+  // (from a bridge the street shows, but not what stands in its shops further off)
+  if(CTR.brg&&c.y>4.6)for(const o of scene.children)if(o.visible&&/^(ST_\d|TILL_|DOOR_)/.test(o.name)){const S=TLVST.shops,m=/^ST_(\d+)/.exec(o.name);let x=o.position.x,z=o.position.z;if(m&&!x&&!z){const T=S.find(s=>s.root===o);if(T){x=T.o.o[0];z=T.o.o[1];}}if(Math.hypot(x-c.x,z-c.z)>38){o.visible=false;_mallHid.push(o);}}
+  if(CTR.brg&&(CTR.inR&&CTR.inR[4]||c.y>4.6))for(const o of scene.children){if(!o.visible||!o.isMesh||o.isInstancedMesh||o.position.x||o.position.z||o.material.isShaderMaterial)continue;const n=o.name;if(n&&!/^ST_(names|far)/.test(n))continue;
+    const q=o.geometry;if(!q.boundingSphere)q.computeBoundingSphere();const s=q.boundingSphere;if(s.radius<400&&Math.hypot(s.center.x-c.x,s.center.z-c.z)-s.radius>(n==='ST_names'?60:n?140:230)){o.visible=false;_mallHid.push(o);}}      // (what the houses along the street hide from here anyway)
   // (deep in building B, on its upper floors or with no gate near ahead: the street and building A go too)
-  const O=TLVD.dzo;if(O&&O.hullB&&c.y<14&&ctrIndoors(c.x,c.y,c.z,true)){const e=camera.matrixWorld.elements;
+  const O=TLVD.dzo;if(O&&O.hullB&&c.y<14&&!CTR.brg&&ctrIndoors(c.x,c.y,c.z,true)){const e=camera.matrixWorld.elements;
     if(c.y>4.6||c.y<-0.5||!O.gates.some(q=>{const x=q.x-c.x,z=q.z-c.z,d=Math.hypot(x,z);return d<4||d<26&&(-e[8]*x-e[10]*z)/d>0.1;})){
       const near=o=>{if(!o.isMesh||o.position.x||o.position.z)return Math.hypot(o.position.x-c.x,o.position.z-c.z)<45;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const s=g.boundingSphere;return Math.hypot(s.center.x-c.x,s.center.z-c.z)-s.radius<30;};
       for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||/^(DZO_GB|DZO_HB|CTR_ware|CTR_doll)/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints)||/^ST_/.test(o.name)&&near(o))continue;
@@ -4347,7 +4361,7 @@ function tlvCollide(o,r){
 // a car's box against the buildings: its corners inside a building, a building's corner inside it (the deepest)
 function tlvCarHit(A,y){
   const l=TLVS.poly.get(Math.floor(A.x/32)+'|'+Math.floor(A.z/32));if(!l)return null;let best=null;const rr=A.hl+A.hw;
-  for(const B of l){if(B.off||A.x<B.x0-rr||A.x>B.x1+rr||A.z<B.z0-rr||A.z>B.z1+rr||y>B.h)continue;
+  for(const B of l){if(B.off||A.x<B.x0-rr||A.x>B.x1+rr||A.z<B.z0-rr||A.z>B.z1+rr||y>B.h||y+3<B.y0)continue;
     for(const sf of [-1,1])for(const sl of [-1,1]){const px=A.x+A.f.x*A.hl*sf+A.l.x*A.hw*sl,pz=A.z+A.f.z*A.hl*sf+A.l.z*A.hw*sl;
       if(!tlvInside(B,px,pz))continue;let bd=1e9,nx=0,nz=0;
       for(const R of B.rings)for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],dx=c[0]-a[0],dz=c[1]-a[1],L2=dx*dx+dz*dz;if(L2<1e-6)continue;
@@ -4757,6 +4771,7 @@ function wetFrag(f,p,n,k,wall){
   const P='float wH=smoothstep(0.6,0.85,normalize('+n+').y),wP=wetPud('+p+','+k.toFixed(3)+')*wH;';
   return f.replace('#include <map_fragment>','#include <map_fragment>\n{'+P+'diffuseColor.rgb*=mix(1.0,mix(0.52,0.4,wP),uWet*(0.55+0.45*wH));}')
     .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n{'+P+'roughnessFactor=mix(roughnessFactor,0.2,uWet*0.85*wH);roughnessFactor=mix(roughnessFactor,0.035,wP);}')
+    .replace('#include <lights_fragment_maps>','#include <lights_fragment_maps>\n#if defined( USE_ENVMAP ) && defined( STANDARD )\n{'+P+'radiance*=mix(1.0,mix(0.22,0.5,wP),uWet*wH);}\n#endif')   // (the houses hide most of the sky a street would mirror: without this it goes white)
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n{'+P+'vec3 wUp=normalize((viewMatrix*vec4(0.0,1.0,0.0,0.0)).xyz);normal=normalize(mix(normal,wUp,clamp(uWet*0.45*wH+wP,0.0,1.0)));'+
       'vec2 rp=wetRip('+p+'.xz);normal=normalize(normal+(viewMatrix*vec4(rp.x,0.0,rp.y,0.0)).xyz*wP);}');
 }
@@ -6861,7 +6876,7 @@ function updateCamera(dt){
   // (inside the Center: under the ceiling of the floor one is on, and short of its walls, pillars and shops)
   const inA=!c&&TLVD.dzo&&TLVD.dzo.hullA&&CTR.g&&(player.y||0)<20&&tlvInPolyXZ(player.x,player.z,TLVD.dzo.hullA);
   const RM=c||!CTR.g?null:ctrRoom(player.x,(player.y||0)+0.4,player.z);
-  if(inA||RM||!c&&ctrIndoors(player.x,player.y||0,player.z,true)){const dist=camFar?4.6:3.4,cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
+  if(inA||RM||!c&&(ctrIndoors(player.x,player.y||0,player.z,true)||ctrIndoors(player.x,player.y||0,player.z))){const dist=camFar?4.6:3.4,cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
     const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=clamp(camTarget.y+Math.sin(camPitch)*dist,F+0.3,Math.min(top,inA?20.4:12.8)),wz=camTarget.z-Math.cos(camYaw)*cp*dist,hit=(x,y,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>B.y0&&x>B.x0-0.15&&x<B.x1+0.15&&z>B.z0-0.15&&z<B.z1+0.15&&tlvInside(B,x,z));};
     let f=1;const n=Math.ceil(dist/0.12);for(let k=2;k<=n;k++){const t=k/n;if(hit(lerp(camTarget.x,wx,t),lerp(camTarget.y,wy,t),lerp(camTarget.z,wz,t))){f=Math.max(0.12,(k-2)/n);break;}}
     camPos.set(lerp(camTarget.x,wx,f),lerp(camTarget.y,wy,f),lerp(camTarget.z,wz,f));camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);

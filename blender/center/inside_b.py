@@ -4,9 +4,10 @@ TILE = 'ctr_tile'; IN = 'ctr_inb'; CEIL = lin('#efe8dc'); BAND = lin('#e9e4da');
 STO = [dict(z='GB0', o=OPEN0, v=None, up=V1, y=GYF - 5, c=3.92, yb=2.75), dict(z='GB1', o=OPEN1, v=V1, up=V2, y=GYF, c=3.92, yb=2.95, cols=1, port=Polygon([(60, 180), (230, 180), (230, 330), (60, 330)])), dict(z='GB2', o=OPEN2, v=V2, up=V3, y=5.12, c=3.78, yb=2.9, cols=1, par=1, frames=1), dict(z='GB3', o=OPEN3, v=V3, up=V3.difference(NV.buffer(.1)), y=10.12, c=3.02, yb=2.5, vine=1)]
 OUT['ramps'] = []; rail_gaps = {1: [], 2: [], 3: []}; keepoff = {0: [], 1: [], 2: [], 3: []}
 SOLID_ST = False; WHITE_ = lin('#efece5'); CREAM = (1, .965, .9)
+WLN = []      # (every wall there is, by its floor's height: links.py closes what is left open)
 def clad(x, h):
     """a plain wall: a dark foot, tall boards of wood between thin dark joints, a pale band with a line of light over them"""
-    n = max(1, round(x.L / 1.1)); q = x.cut([x.L * i / n for i in range(1, n)]); q.strip(IN, .03, 0, .03, .16, col=lin('#3a3632')); q.strip('ctr_wood', .02, .16, .02, h - .72, col=(.97, .93, .88)); q.strip(IN, .02, h - .66, .02, h, col=BAND); q.strip('ctr_lamp', .02, h - .72, .02, h - .66, col=(1, .88, .68))
+    WLN.append((round(K.dy, 2), LineString(x.P))); n = max(1, round(x.L / 1.1)); q = x.cut([x.L * i / n for i in range(1, n)]); q.strip(IN, .03, 0, .03, .16, col=lin('#3a3632')); q.strip('ctr_wood', .02, .16, .02, h - .72, col=(.97, .93, .88)); q.strip(IN, .02, h - .66, .02, h, col=BAND); q.strip('ctr_lamp', .02, h - .72, .02, h - .66, col=(1, .88, .68))
     for i in range(1, n): (px, pz), e = x.at(x.L * i / n); K.box(IN, (px + e[0] * .02, (h - .56) / 2, pz + e[1] * .02), (e[1], -e[0]), (.025, h - .88, .02), lin('#2c2723'), skip='y+ y-')
 def ramp(a, ya, b, yb, w): OUT['ramps'].append(dict(a=[round(a[0], 2), round(ya, 2), round(a[1], 2)], b=[round(b[0], 2), round(yb, 2), round(b[1], 2)], w=w))
 
@@ -161,13 +162,14 @@ for s in STO:
 BANN = ('#2a2527', '#a3322d', '#2c3a4a', '#7a2f4a'); AXIS = [(138, 252), v2(pp(850, 165), pp(1100, 250))]
 def dressing(k, s):
     """a floor's lights in the ceiling, the edge of its void (band, rail or planter) and the round columns along it"""
-    O, V, UP = s['o'], s['v'], s['up']; y = s['y']; dy = y - GYF; walk = O.difference(V) if V is not None else O; cl_ = O.difference(UP); c, dl = AXIS; n = (dl[1], -dl[0])
+    O, V, UP = s['o'], s['v'], s['up']; y = s['y']; dy = y - GYF; walk = O.difference(V) if V is not None else O; cl_ = O.difference(UP); c, dl = AXIS; n = (dl[1], -dl[0]); K.dy = dy
     # the ceiling's lights: rows of flat panels, small spots by the shops
     in2 = cl_.buffer(-.45)
     for i in range(-50, 51):
         for j in range(-34, 35):
             p = along(c, dl, i * 1.8, n, j * 1.8)
             if in2.contains(Point(p)): K.lathe('ctr_lamp', p[0], p[1], [(.1, s['c'] - .006), (.0001, s['c'] - .008)], 8, (1, .93, .76)); K.lathe(IN, p[0], p[1], [(.16, s['c'] - .003), (.1, s['c'] - .02)], 10, lin('#fff3d6'))
+    K.dy = 0      # (the edge is given by its real heights)
     # the void's edge: the pale band of the slab, a line of light under it, glass and a rail
     if V is not None:
         yc = STO[k - 1]['y'] - GYF + STO[k - 1]['c']; gaps = unary_union(rail_gaps[k]); fr_ = O.buffer(-.12)
@@ -243,7 +245,7 @@ for k, s in enumerate(STO):
                     if x.L < .05: continue
                     D = 0; m_ = x.at(x.L / 2)[0]
                     if k == 3 and V3.buffer(.6).contains(Point(m_)):          # (the big white wall that curves over the void)
-                        x.strip(IN, 0, -1.2, 0, s['c'] + .2, col=lin('#eceae5')); solid_line(x.off(-.12), .25, s['c']); continue
+                        WLN.append((round(dy, 2), LineString(x.P))); x.strip(IN, 0, -1.2, 0, s['c'] + .2, col=lin('#eceae5')); solid_line(x.off(-.12), .25, s['c']); continue
                     if x.L > 2.6:
                         if x.L > 3.3: D, bk = fitdeep(x, room.buffer(.05), taken)
                         for t in (2.8, 2, 1.3) if not D else ():
