@@ -66,6 +66,7 @@ def front(run, D=2.2, inside=False, y1=BASE, name=None):
         m = ((a[0] * .4 + b[0] * .4 + f1[0] * .1 + f0[0] * .1), (a[1] * .4 + b[1] * .4 + f1[1] * .1 + f0[1] * .1)); K.box('ctr_in', P3(m, yb - .03), v2(a, b), (math.dist(a, b) * .7, .04, .14), (1, 1, 1), skip='y+')
     for k, e in ((0, 1), (-1, -1)): d = v2(B_[0], B_[1]) if k == 0 else v2(B_[-1], B_[-2]); K.face('ctr_in', [P3(B_[k], yp), P3(F_[k], yp), P3(F_[k], yb), P3(B_[k], yb)], (d[0], 0, d[1]), col=g(tint, .7))
     goods(r, D, yp, i)
+    if not inside: spill(r, .75)
     if rnd.random() < .45 and r.L > 3: (x, z), e = r.at(r.L * rnd.choice((.2, .8))); SG.put(K, rnd.choice(('sale', 'new', 'p50')), (x - e[0] * .09, 1.55, z - e[1] * .09), e, .85)
     wd = min(4.6 if not inside else 3.4, r.L * .8); hh = wd * 92 / 500; top_ = min(y1, 4.3)
     if hh > (top_ - yb) * .86: wd *= (top_ - yb) * .86 / hh
@@ -76,6 +77,13 @@ def awning(run, col):
     for k in range(max(1, int(run.L / .3))):
         a, e = run.at(run.L * k / int(run.L / .3)); b, _ = run.at(run.L * (k + 1) / int(run.L / .3)); c = col if k % 2 else WHITE
         q = lambda p, o, y: (p[0] + e[0] * o, y, p[1] + e[1] * o); K.face('ctr_cloth', [q(a, .1, 3.5), q(b, .1, 3.5), q(b, 1.5, 2.95), q(a, 1.5, 2.95)], (e[0] * .4, 1, e[1] * .4), col=c); K.face('ctr_cloth', [q(a, 1.5, 2.95), q(b, 1.5, 2.95), q(b, 1.5, 2.72), q(a, 1.5, 2.72)], (e[0], 0, e[1]), col=c)
+
+
+OUT['lit'] = []
+def spill(run, w=1.0):
+    """the light a lit window throws on the pavement by night (tlvLampField adds it): its middle, the way it faces, half its width, how strong"""
+    n = max(1, round(run.L / 3.5))
+    for k in range(n): (x, z), e = run.at(run.L * (k + .5) / n); OUT['lit'].append([round(x, 1), round(z, 1), round(e[0], 2), round(e[1], 2), round(run.L / n / 2, 1), w])
 
 
 def split(ln, L=6.2):
@@ -173,7 +181,7 @@ def gate(n, Q, G_, zone, inner):
             for v in (.5, 2.0): K.tube('ctr_metal', at(u, .15, v), at(u, 1.1, v), .028, STEEL, 8)
             for y in (.45, .78, 1.1): K.tube('ctr_metal', at(u, y, .5), at(u, y, 2.0), .024, STEEL, 6)
             solid([along(m, d, u - .05, e, .45), along(m, d, u + .05, e, .45), along(m, d, u + .05, e, 2.05), along(m, d, u - .05, e, 2.05)], 1.1)
-    OUT['gates'].append(dict(n=n, x=round(m[0], 2), z=round(m[1], 2), e=[round(e[0], 4), round(e[1], 4)], w=round(lw, 2), out=[round(m[0] + e[0] * 3.2, 2), round(m[1] + e[1] * 3.2, 2)], b=zone[1]))
+    spill(r, 1.25); OUT['gates'].append(dict(n=n, x=round(m[0], 2), z=round(m[1], 2), e=[round(e[0], 4), round(e[1], 4)], w=round(lw, 2), out=[round(m[0] + e[0] * 3.2, 2), round(m[1] + e[1] * 3.2, 2)], b=zone[1]))
     OUT['walk'].append([[round(m[0] + e[0] * o, 2), round(m[1] + e[1] * o, 2)] for o in (3.2, 0, -3)] + [[round(p[0], 2), round(p[1], 2)] for p in inner])
 gate(1, G1, GA, 'GA1', [NW(6.3, 45), NW(6.3, 34), NW(6.3, 23), NW(6.3, 12), NW(6.3, 3)]); gate(3, G3, GA, 'GA1', [NW(24, 3), NW(18, 2.5)]); gate(5, G5, GA, 'GA5', [along((133.3, 317), d5, 9), along((133.3, 317), d5, 14.5)]); gate(7, G7, GA, 'GA7', [along((140.6, 338.9), d7, 1)])
 Cc = Run(list(con.coords)); cm = lambda k: Cc.at(Cc.L * k)[0]

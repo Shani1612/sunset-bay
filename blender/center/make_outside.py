@@ -291,6 +291,7 @@ flat('ctr_roof', RA.difference(core), ROOFY, True); K.zone = 'CORE'; flat('ctr_r
 
 exec(open(os.path.join(HERE, 'street.py')).read())       # the ground floor: gates, shopfronts, passages, ramps, pillars
 exec(open(os.path.join(HERE, 'towers.py')).read())       # the two towers, what stands on the roofs
+exec(open(os.path.join(HERE, 'details.py')).read())      # pipes, units, cameras, tables, shelters, the bicycle lane
 SG.save(os.path.join(CITY, 'tex', 'ctrsigns.png'))
 K.save(os.path.join(CITY, 'dzout.glb'), {}); json.dump(OUT, open(os.path.join(CITY, 'tlv', 'dzout.json.txt'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print('triangles', K.tris(), 'meshes', len(K.g), {k: len(OUT[k]) for k in OUT if isinstance(OUT[k], list)}, os.path.getsize(os.path.join(CITY, 'dzout.glb')) // 1024, 'KB')
