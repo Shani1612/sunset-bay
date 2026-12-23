@@ -972,7 +972,7 @@ function light(n,ax){
 // =====================================================================================================
 // loading
 // =====================================================================================================
-const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(['pavers','tlvplaster','tlvgrass','tlvearth']);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
+const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(['dzslab','pavers','tlvplaster','tlvgrass','tlvearth']);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
 const TEX={};
 const manager=new THREE.LoadingManager();
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
@@ -1271,8 +1271,10 @@ gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvki
 let TLVTRG=null;     // (the street trees, blender/make_tlvtrees.py)
 let TLVSTG=null;       // (the streets' things, blender/make_tlvstreet.py)
 {const L=[];for(const n of ['tlvstreet','tlvstreet2'])gltfL.load('assets/'+n+'.glb',g=>{L.push(g);if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(o.material[k])stPhoneTex(o.material[k],1024);});if(L.length===2&&TLVSTG===null)TLVSTG=L;},undefined,e=>{console.warn('tlvstreet',e);TLVSTG=false;});}
+let DZSQG=null;     // (Dizengoff Square's things, blender/make_dzsquare.py)
 let TLVLMG=null,TLVLMDG=null;   // (the landmarks, blender/make_tlvlandmarks.py: the towers; the detailed pieces)
 gltfL.load('assets/tlvlm.glb',g=>{TLVLMG=g;},undefined,e=>{console.warn('tlvlm',e);TLVLMG=false;});
+  gltfL.load('assets/dzsq.glb',g=>{DZSQG=g;},undefined,e=>{console.warn('dzsq',e);DZSQG=false;});
   gltfL.load('assets/tlvlmd.glb',g=>{TLVLMDG=g;},undefined,e=>{console.warn('tlvlmd',e);TLVLMDG=false;});
 let DZG=null;   // (Dizengoff Center, blender/make_dizengoff.py)
 let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.py)
@@ -1285,7 +1287,7 @@ for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.item
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops','city_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
     .then(([index,roads,lm,dz,dz3,st,cs])=>{TLVD={index,roads,lm,dz,dz3,st,cs};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||!PLAYERGLB||!BITSG||!CARSG||!BEACHG||BUSG===null)return;
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!CARSG||!BEACHG||BUSG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -1379,6 +1381,7 @@ function tlvWorld(){
   tlvCoast();tlvRoads();tlvRoadMeshes(tlvGround());
   try{tlvProps();}catch(e){console.warn('tlv props',e);}
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
+  try{tlvSquare();}catch(e){console.warn('tlv square',e);}
   try{tlvLandmarks();}catch(e){console.warn('tlv landmarks',e);}
   try{tlvStreetShops();}catch(e){console.warn('tlv street shops',e);}
 }
@@ -1388,13 +1391,78 @@ function tlvWorld(){
 // The OSM buildings they replace are not drawn (TLVLMH) but keep their walls; the ones outside the map's data get
 // their walls here. Their lit windows (an emissive map) turn on with the night (tlvLife)
 let TLVLMH=null,TLVDZH=null;
+// ---- Dizengoff Square as it stands today (from photographs, 2018 to 2024): a round plaza of big concrete slabs, eight wedges
+// of lawn in a low kerb (their outlines: OSM), date palms, cypresses and small trees, slim light masts, timber loungers and
+// garden chairs, and in the middle the steel fountain in its round pool, its water moving (sqWater)
+const DZQ={x:8.92,z:-21.55,R:8.75,W:[],jets:null,water:null};
+function sqLawn(A){let x=0,z=0;for(const p of A.o){x+=p[0]/10;z+=p[1]/10;}return Math.hypot(x/A.o.length-DZQ.x,z/A.o.length-DZQ.z)<27;}
+function sqLawns(){if(DZQ.L)return DZQ.L;return DZQ.L=(TLVD.index.park||[]).filter(sqLawn).map(A=>{const o=tlvM(A.o),n=o.length,c=[0,0];for(const p of o){c[0]+=p[0]/n;c[1]+=p[1]/n;}
+  const P=o.map(p=>({x:p[0],z:p[1],r:Math.hypot(p[0]-DZQ.x,p[1]-DZQ.z),a:Math.atan2(p[1]-DZQ.z,p[0]-DZQ.x)}));return {o,c,a:Math.atan2(c[1]-DZQ.z,c[0]-DZQ.x),P};}).sort((a,b)=>a.a-b.a);}
+// (a place on a lawn: across it, u -1 to 1, and v from its inner edge out; null when that is off it)
+function sqAt(L,u,v,m){let lo=0,hi=0;for(const p of L.P){let d=p.a-L.a;d=Math.atan2(Math.sin(d),Math.cos(d));lo=Math.min(lo,d);hi=Math.max(hi,d);}const a=L.a+(u<0?-u*lo:u*hi),c=Math.cos(a),s=Math.sin(a);let r0=1e9,r1=0;
+  for(let r=16;r<34;r+=0.25)if(tlvInPolyXZ(DZQ.x+c*r,DZQ.z+s*r,L.o)){r0=Math.min(r0,r);r1=Math.max(r1,r);}if(r1-r0<(m||1.2))return null;const r=lerp(r0+0.7,r1-0.7,v);return {x:DZQ.x+c*r,z:DZQ.z+s*r,a,r};}
+function sqTrees(TR){if(!DZSQG)return;const D=[],C=[],F=[],X=DZQ,add=(l,p,k,r)=>{if(!p)return;l.push([p.x,0.03,p.z,(p.x*7.3+p.z*3.1)%6.28,0,k]);addPost(p.x,p.z,r);},H=(i,j)=>{const v=Math.sin(i*127.1+j*311.7)*43758.5;return v-Math.floor(v);};
+  X.pits=[];sqLawns().forEach((L,i)=>{
+    add(D,sqAt(L,i%2?0.1:-0.15,0.62),1.18+0.2*H(i,1),0.36);if(i%3===0)add(D,sqAt(L,0.6,0.75),1.05+0.15*H(i,2),0.36);
+    add(C,sqAt(L,-0.72,0.30),0.88+0.25*H(i,3),0.32);add(C,sqAt(L,0.70,0.34),0.85+0.3*H(i,4),0.32);
+    for(const [u,v,k] of [[-0.42,0.80,5],[0.42,0.20,6],[0.82,0.85,8]]){const p=sqAt(L,u,v);if(p)add(F,p,0.74+0.24*H(i,k+9),0.12);}});
+  for(let i=0;i<12;i++){const a=(i+0.5)/12*6.2832+0.12*(H(i,20)-0.5),r=15.4+0.9*H(i,21),p={x:X.x+Math.cos(a)*r,z:X.z+Math.sin(a)*r};add(F,p,0.86+0.24*H(i,22),0.12);X.pits.push(p);}
+  // (the big dark ficuses across the ring of streets)
+  for(let a=0;a<6.28;a+=0.035)for(const r of [39,41,43]){const p={x:X.x+Math.cos(a)*r,z:X.z+Math.sin(a)*r};if(tlvRoadAt(p.x,p.z,1.1)||TR.Ficus.some(q=>Math.hypot(q[0]-p.x,q[2]-p.z)<7.5)||postsNear(p.x,p.z).some(q=>Math.hypot(q.x-p.x,q.z-p.z)<1.3)||tlvStBox(p.x,p.z,3))continue;
+    let near=false;for(let k=0;k<8;k++){const x=p.x+Math.cos(k*0.785)*2.6,z=p.z+Math.sin(k*0.785)*2.6;if((TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32))||[]).some(B=>tlvInside(B,x,z)))near=true;}if(near)continue;const gy=tlvGroundY(p.x,p.z,1);add(TR.Ficus,p,0.8+0.2*H(a*9,3),0.3);TR.Ficus[TR.Ficus.length-1][1]=gy;}
+  lodInstanced(tpl(DZSQG.scene,'Feather',false),tpl(DZSQG.scene,'FeatherL',false),F,TSPEC.Feather);lodInstanced(tpl(DZSQG.scene,'Date',false),tpl(DZSQG.scene,'DateL',false),D,TSPEC.Date);lodInstanced(tpl(DZSQG.scene,'Cypress',false),tpl(DZSQG.scene,'CypressL',false),C,TSPEC.Cypress);}
+function tlvSquare(){const X=DZQ,Ls=sqLawns(),V2=THREE.Vector2;
+  const mk=(P,U,mat,sh)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!sh;scene.add(m);return m;};
+  const disc=(cx,cz,r0,r1,y,n,uv,P,U)=>{for(let i=0;i<n;i++){const a=i/n*6.28318,b=(i+1)/n*6.28318,q=[[r0,a],[r1,a],[r1,b],[r0,b]].map(([r,t])=>[cx+Math.cos(t)*r,cz+Math.sin(t)*r]);for(const k of r0?[0,2,1,0,3,2]:[0,2,1]){P.push(q[k][0],y,q[k][1]);U.push(q[k][0]/uv,q[k][1]/uv);}}};
+  // the slabs
+  {const P=[],U=[];disc(X.x,X.z,X.R-0.4,26,0.012,96,6,P,U);
+    // (the walk round it, inside the ring of streets: concrete too)
+    const B=[];for(const e of TLVR.edges)if(/^כיכר דיזנגוף/.test(e.name||'')&&e.T&&e.sr>1.5&&e.s1-e.s0>1){const Q=tlvCut(e.P,e.s0,e.s1);if(Q.length>=2)tlvBand(B,Q,tlvNorms(Q),e.hr+1,e.hr+e.sr,e.y,0.156);}
+    for(let i=0;i<B.length;i+=5){P.push(B[i],B[i+1],B[i+2]);U.push(B[i]/6,B[i+2]/6);}
+    for(let i=-88;i<88;i++)for(let j=-88;j<72;j++){const x=X.x+i*0.5,z=X.z+j*0.5,r=Math.hypot(i+0.5,j+0.5)/2;if(r<25.4||r>(j<0&&Math.abs(i)<-0.8*j?44:36)||tlvRoadAt(x+0.25,z+0.25,0.3))continue;for(const [a,b] of [[0,0],[1,1],[1,0],[0,0],[0,1],[1,1]]){P.push(x+a/2,0.011,z+b/2);U.push((x+a/2)/6,(z+b/2)/6);}}
+    const M=texMat('dzslab',0.86);M.color.setRGB(0.56,0.555,0.55);M.polygonOffset=true;M.polygonOffsetFactor=-0.5;M.polygonOffsetUnits=-1;mk(P,U,M);}
+  // the lawns and their kerbs
+  {const P=[],U=[],K=[],KU=[],w=0.14,h=0.11,q4=(a,b,c,d,l)=>{for(const p of [a,b,c,a,c,d])K.push(...p);KU.push(0,0,l,0,l,.2,0,0,l,.2,0,.2);};
+    for(const L of Ls){let o=L.o;if(THREE.ShapeUtils.isClockWise(o.map(p=>new V2(p[0],p[1]))))o=o.slice().reverse();
+      for(const t of THREE.ShapeUtils.triangulateShape(o.map(p=>new V2(p[0],p[1])),[]))for(const k of [0,2,1]){const p=o[t[k]];P.push(p[0],0.05,p[1]);U.push(p[0]/6,p[1]/6);}
+      const n=o.length,nm=i=>{const a=o[(i+n-1)%n],b=o[i],c=o[(i+1)%n],u=[b[0]-a[0],b[1]-a[1]],v=[c[0]-b[0],c[1]-b[1]],lu=Math.hypot(...u),lv=Math.hypot(...v),N=[u[1]/lu+v[1]/lv,-u[0]/lu-v[0]/lv],l=Math.hypot(...N)||1,k=1/Math.max(0.45,Math.sqrt((1+(u[0]*v[0]+u[1]*v[1])/lu/lv)/2));return [N[0]/l*k,N[1]/l*k];};
+      for(let i=0;i<n;i++){const j=(i+1)%n,a=o[i],b=o[j],na=nm(i),nb=nm(j),l=Math.hypot(b[0]-a[0],b[1]-a[1])/2,f=(p,m,d,y)=>[p[0]+m[0]*d,y,p[1]+m[1]*d];
+        q4(f(b,nb,w,0),f(a,na,w,0),f(a,na,w,h),f(b,nb,w,h),l);q4(f(b,nb,w,h),f(a,na,w,h),f(a,na,0,h),f(b,nb,0,h),l);q4(f(a,na,0,0),f(b,nb,0,0),f(b,nb,0,h),f(a,na,0,h),l);}}
+    const G=texMat('tlvgrass',0.96);G.color.setRGB(0.40,0.60,0.40);G.normalScale.set(0.6,0.6);mk(P,U,G);const C=texMat('dzslab',0.85);C.color.setRGB(0.6,0.595,0.58);mk(K,KU,C,true);}
+  // the earth round the plaza's trees
+  {const P=[],U=[];for(const p of X.pits||[])disc(p.x,p.z,0,0.62,0.022,14,1.2,P,U);const M=texMat('tlvearth',1);M.color.setRGB(0.85,0.8,0.75);mk(P,U,M);}
+  if(!DZSQG)return;
+  const S=DZSQG.scene,one=n=>S.getObjectByName(n);
+  {const F=one('Fountain');F.position.set(X.x,0,X.z);F.traverse(m=>{if(!m.isMesh)return;m.castShadow=m.receiveShadow=true;const M=m.material;if(M.map)M.map.anisotropy=MAX_ANISO;if(M.name==='Steel'){M.envMapIntensity=1.1;M.emissive.setRGB(0.75,0.86,1);M.emissiveMap=M.map;M.emissiveIntensity=0;X.steel=M;}if(M.name==='PoolTile'){M.emissive.setRGB(0.05,0.3,0.42);M.emissiveIntensity=0;X.tile=M;}});scene.add(F);
+    const ring=[];for(let i=0;i<28;i++)ring.push([X.x+Math.cos(i/28*6.28318)*X.R,X.z+Math.sin(i/28*6.28318)*X.R]);tlvSolid([ring],0.65,0);}
+  const inst=(n,list,sh,tint)=>{const T=tpl(S,n,false);for(const p of T.parts){const m=new THREE.InstancedMesh(p.geo,p.mat,list.length);list.forEach(([x,z,a,c],i)=>{_q.setFromAxisAngle(_up,a);_m4.compose(new THREE.Vector3(x,0.012,z),_q,new THREE.Vector3(1,1,1));m.setMatrixAt(i,_m4);if(tint)m.setColorAt(i,new THREE.Color(c).convertSRGBToLinear());});m.castShadow=sh;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);if(p.name==='MastGlow')X.glow=p.mat;}};
+  // masts at the lawns' inner corners, loungers along their inner edges facing the water, chairs about the lawns
+  const masts=[],lo=[],ch=[],H=(i,j)=>{const v=Math.sin(i*91.7+j*47.3)*24634.6;return v-Math.floor(v);},HUE=['#f2f1ec','#f2f1ec','#86b82f','#e07a24','#d2457c','#2c2d30'];
+  Ls.forEach((L,i)=>{const p=sqAt(L,-0.93,0,0.2);{const a=p?p.a-0.05:L.a,r=p?p.r-0.9:19;masts.push([X.x+Math.cos(a)*r,X.z+Math.sin(a)*r,0]);}
+    for(const u of i%2?[-0.5,0.45]:[0.05,0.62]){const q=sqAt(L,u,0,1);if(!q)continue;const r=q.r-1.35;lo.push([X.x+Math.cos(q.a)*r,X.z+Math.sin(q.a)*r,Math.PI/2-q.a+Math.PI]);}
+    for(let k=0;k<3;k++){const q=sqAt(L,-0.8+1.6*H(i,k),0.3+0.5*H(i,k+5),2);if(q&&!postsNear(q.x,q.z).some(o=>Math.hypot(o.x-q.x,o.z-q.z)<0.8))ch.push([q.x,q.z,Math.PI/2-q.a+Math.PI+(H(i,k+9)-0.5)*2.4,HUE[Math.floor(H(i,k+12)*6)]]);}});
+  for(const [x,z] of masts)addPost(x,z,0.16);for(const [x,z,a] of lo)for(const d of [-0.8,0,0.8])addPost(x+Math.cos(a)*d,z-Math.sin(a)*d,0.42);for(const [x,z] of ch)addPost(x,z,0.34);
+  inst('Mast',masts,true);inst('Lounger',lo,true);inst('Chair',ch,!MOBILE,true);
+  nightPoints(masts.map(([x,z])=>[x,7.9,z,1,0.82,0.55]),2.4);for(const [x,z] of masts)LAMPF.list.push([x,0,z,1,0.8,0.55]);
+  // the water in the pool, and its jets: thin crossed ribbons along each jet's path, a picture of drops running along them
+  {const P=[],U=[];disc(X.x,X.z,0,X.R-0.58,0.42,64,3.2,P,U);const N=waterNormals();N.wrapS=N.wrapT=THREE.RepeatWrapping;const M=new THREE.MeshStandardMaterial({color:lc('#2f8fae'),roughness:0.08,metalness:0,normalMap:N,transparent:true,opacity:0.62,envMapIntensity:1.2});M.normalScale.set(0.5,0.5);const m=mk(P,U,M);m.renderOrder=1;X.water=N;}
+  const cv=document.createElement('canvas');cv.width=32;cv.height=256;const c=cv.getContext('2d'),r=rng(31);c.fillStyle='#000';c.fillRect(0,0,32,256);for(let i=0;i<150;i++){const y=r()*256,l=6+r()*26,w=1+r()*2.4,x=4+r()*23,a=0.25+0.6*r();c.fillStyle='rgba(255,255,255,'+a.toFixed(2)+')';for(const o of [0,-256])c.fillRect(x,y+o,w,l);}
+  const T=new THREE.CanvasTexture(cv);T.wrapS=T.wrapT=THREE.RepeatWrapping;X.jets=T;const P=[],U=[],ph=()=>r()*3;
+  const jet=(x,y,z,vx,vy,vz,y1,w)=>{const g=9.8,t1=(vy+Math.sqrt(Math.max(0,vy*vy+2*g*(y-y1))))/g,n=MOBILE?6:9,o=ph();let q=null;for(let i=0;i<=n;i++){const t=i/n*t1,p=[x+vx*t,y+vy*t-g*t*t/2,z+vz*t],k=w*(0.6+0.9*i/n);if(q)for(const d of [[1,0],[0,1]]){const f=(a,s,k)=>[X.x+a[0]+d[0]*s*k,a[1],X.z+a[2]+d[1]*s*k],A=f(q.p,-1,q.k),B=f(q.p,1,q.k),C=f(p,1,k),E=f(p,-1,k);P.push(...A,...B,...C,...A,...C,...E);const a=o+q.t*2.2,b=o+t*2.2;U.push(0,a,1,a,1,b,0,a,1,b,0,b);}q={p,k,t};}};
+  for(let i=0;i<26;i++){const a=i/26*6.28318;jet(Math.cos(a)*0.35,4.0,Math.sin(a)*0.35,Math.cos(a)*1.05,2.5,Math.sin(a)*1.05,3.45,0.03);}
+  for(let i=0;i<36;i++){const a=(i+0.5)/36*6.28318,c=Math.cos(a),s=Math.sin(a);jet(c*2.72,3.0,s*2.72,c*0.45,3.3,s*0.45,0.42,0.026);}
+  for(let i=0;i<12;i++){const a=(i+0.3)/12*6.28318,c=Math.cos(a),s=-Math.sin(a);jet(c*6.1,0.6,s*6.1,-c*2.4,5.4,-s*2.4,0.42,0.035);}
+  for(const [R0,y0,y1] of [[1.98,1.08,0.42]])for(let i=0;i<48;i++){const a=i/48*6.28318,b=(i+1)/48*6.28318,q=(t,y)=>[X.x+Math.cos(t)*R0,y,X.z+Math.sin(t)*R0],o=(i*7%48)/9;P.push(...q(a,y0),...q(b,y0),...q(b,y1),...q(a,y0),...q(b,y1),...q(a,y1));U.push(0,o,1,o,1,o+1.1,0,o,1,o+1.1,0,o+1.1);}
+  X.jm=new THREE.MeshBasicMaterial({color:0xdfeaf0,alphaMap:T,transparent:true,opacity:0.5,depthWrite:false,side:THREE.DoubleSide});const J=mk(P,U,X.jm);J.receiveShadow=false;J.renderOrder=2;X.J=J;}
+function sqWater(dt){const X=DZQ;if(!X.jets)return;const d=Math.hypot(camera.position.x-X.x,camera.position.z-X.z);X.J.visible=d<160;if(d>160)return;X.water.offset.set(clock*0.03,clock*0.021);X.jets.offset.y=-(clock*2.1%1);
+  const n=Math.max(0,NIGHT.n),k=0.9-0.45*n;X.jm.color.setRGB(k,k*1.03,k*1.07);if(X.steel)X.steel.emissiveIntensity=0.55*n;if(X.tile)X.tile.emissiveIntensity=0.9*n;if(X.glow)X.glow.emissiveIntensity=0.1+2*n;}
 function tlvLandmarks(){
   const L=TLVD.lm;TLVS.lmE=[];TLVS.lmF=[];
   const prep=o=>o.traverse(m=>{if(!m.isMesh)return;m.castShadow=true;m.receiveShadow=true;const M=m.material;
     if(M.map)M.map.anisotropy=MAX_ANISO;if(M.emissiveMap){M.emissive.setRGB(1,1,1);M.emissiveIntensity=0;TLVS.lmE.push(M);}});
   if(TLVLMG){prep(TLVLMG.scene);scene.add(TLVLMG.scene);}
   if(TLVLMDG){const T={};
-    for(const o of TLVLMDG.scene.children.slice()){if(/^LM_/.test(o.name)){prep(o);scene.add(o);
+    for(const o of TLVLMDG.scene.children.slice()){if(o.name==='LM_fountain')continue;if(/^LM_/.test(o.name)){prep(o);scene.add(o);
       // (floodlit at night, as the real clock tower and fountain are: its own copy of the atlas material, lit by its map)
       o.traverse(m=>{if(!m.isMesh||!m.material.map)return;const M=m.material.clone();M.emissiveMap=M.map;M.emissive.setRGB(1,.82,.58);M.emissiveIntensity=0;m.material=M;TLVS.lmF.push(M);});}
       else T[o.name]=o;}
@@ -3370,7 +3438,7 @@ function tlvRoads(){
     let i=0;while(i<cls.length){let j=i;while(j+1<cls.length&&cls[j+1][0]===cls[i][0])j++;const k=cls[i][0];
       if(!bike&&j-i>=2&&k!=='r'&&k!=='s'){   // (no cycleways: their red paths taken off at the user's ask)
         const Q=tlvCut(P,i,Math.min(L,j));if(Q.length>=2){let y=0;for(let m=i;m<=j;m++)y=Math.max(y,cls[m][1]);
-        TLVR.wdrawn.push([Q,k==='s'?Math.min(hw,1):hw,k]);const C=tlvCell(Q[0][0],Q[0][1]);tlvBand(bike?C.b.bike:C.b.path,Q,tlvNorms(Q),k==='s'?-Math.min(hw,1):-hw,k==='s'?Math.min(hw,1):hw,()=>k==='s'?y:0,k==='s'?0.012:0.03);}}
+        TLVR.wdrawn.push([Q,k==='s'?Math.min(hw,1):hw,k]);const C=tlvCell(Q[0][0],Q[0][1]);if(k==='s'||!Q.every(q=>Math.hypot(q[0]-DZQ.x,q[1]-DZQ.z)<26.5))tlvBand(bike?C.b.bike:C.b.path,Q,tlvNorms(Q),k==='s'?-Math.min(hw,1):-hw,k==='s'?Math.min(hw,1):hw,()=>k==='s'?y:0,k==='s'?0.012:0.03);}}
       i=j+1;}}
   TLVR.names=E.filter(e=>e.name&&e.T&&e.L>40).map(e=>{const m=e.P[Math.floor(e.P.length/2)],q=e.P[Math.min(e.P.length-1,Math.floor(e.P.length/2)+1)],p=e.P[Math.max(0,Math.floor(e.P.length/2)-1)];
     return {x:m[0],z:m[1],a:Math.atan2(q[1]-p[1],q[0]-p[0]),n:e.name};});
@@ -3415,7 +3483,7 @@ function tlvGround(){
   WATER.normalScale.set(0.35,0.35);const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
   // the parks' lawns
   const grassM=tlvLawnMat();
-  for(const A of I.park||[]){const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
+  for(const A of I.park||[]){if(sqLawn(A))continue;const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
     try{tri=THREE.ShapeUtils.triangulateShape(o.map(([x,z])=>new V(x,z)),h.map(r=>r.map(([x,z])=>new V(x,z))));}catch(e){}
     const pts=o.concat(...h),c=tlvCell(o[0][0],o[0][1]);
     for(const [i,j,k] of tri)tlvTriUp(c.b.park,[pts[i][0],0.02,pts[i][1]],[pts[j][0],0.02,pts[j][1]],[pts[k][0],0.02,pts[k][1]]);}
@@ -3615,7 +3683,7 @@ function tlvStreetPlace(X){
       if(M.ad&&sw>=2.6)for(const s0 of each(M.ad,sg>0?75:18))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.86);if(!free(s,5)||inShop(p,1)||!onWalk(p)||!ok(p.x,p.z,1.3,0.2))continue;const a=p.in+Math.PI/2;add('AdPanel',p,a,1,0.35);for(const d of [-0.5,0.5]){const q=pt(s,h+0.86+d);addPost(q.x,q.z,0.2);}put(p.x,p.z);used=Math.max(used,1.5);
           for(const d of [0,1])dec(32+(H(p.x,p.z+d,51)<0.5?0:1),p.x+Math.sin(a+d*Math.PI)*0.108,p.y+1.43,p.z+Math.cos(a+d*Math.PI)*0.108,a+d*Math.PI,1.18,1.80,1);break;}
       if(M.globe&&sw>=2.2)for(const s0 of each(M.globe,sg>0?12:34))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);break;}
-      if(M.pole&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
+      if(M.pole&&!/^כיכר/.test(e.name)&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
           add('PoleWood',p,p.in+Math.PI/2,1,0.17);put(p.x,p.z);const k=e.name||e.k;(poles.get(k)||poles.set(k,[]).get(k)).push([p.x,p.y,p.z,p.in+Math.PI/2]);if(H(p.x,p.z,53)<0.7){const b=p.in+Math.PI;dec(H(p.x,p.z,54)<0.5?18:17+Math.floor(H(p.x,p.z,55)*3),p.x+Math.sin(b)*0.155,p.y+1.55,p.z+Math.cos(b)*0.155,b,0.26,0.36,1,0.15);}break;}
       // a building site: its hoarding along the wall, posters and tags on it, a barrier at each end
       if(M.hoard&&sw>=2.3)for(const s0 of each(M.hoard,sg>0?70:25)){const n=4+Math.floor(H(s0,e.k,56)*3),o=sw-0.35;let good=[];for(let i=0;i<n;i++){const s=s0+i*2.42,p=pt(s,h+o);if(!free(s,3)||inShop(p,1.5)||!onWalk(p)||!ok(p.x,p.z,1.2,0.4))break;good.push(p);}
@@ -3640,7 +3708,7 @@ function tlvStreetPlace(X){
     let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
   // the wires: from each pole to the next one on its street
   {const V=[],arm=(p,o,hh)=>[p[0]+Math.cos(p[3])*o-Math.sin(p[3])*-0.0,p[1]+hh,p[2]-Math.sin(p[3])*o];
-    for(const P of poles.values()){const left=P.slice();let c=left.shift();while(left.length){let b=-1,bd=46;left.forEach((q,i)=>{const d=Math.hypot(q[0]-c[0],q[2]-c[2]);if(d<bd){bd=d;b=i;}});if(b<0){c=left.shift();continue;}const q=left.splice(b,1)[0];
+    for(const P of poles.values()){const left=P.slice();let c=left.shift();while(left.length){let b=-1,bd=46;left.forEach((q,i)=>{const d=Math.hypot(q[0]-c[0],q[2]-c[2]);if(d<bd){bd=d;b=i;}});if(b<0){c=left.shift();continue;}const q=left.splice(b,1)[0];if(Math.hypot((c[0]+q[0])/2-8.9,(c[2]+q[2])/2+21.6)<44){c=q;continue;}      // (none over Dizengoff Square)
         const same=Math.cos(c[3]-q[3])>0?1:-1;for(const [o,hh] of [[-0.75,8.18],[-0.35,8.18],[0.35,8.18],[0.75,8.18],[-0.5,7.48],[0.5,7.48],[0,6.2]]){const A=arm(c,o,hh),Z=arm(q,o*same,hh),sag=bd*(hh<7?0.035:0.022)+Math.abs(o)*0.12,n=7;
           for(let i=0;i<n;i++){const f=k=>{const t=k/n;return [lerp(A[0],Z[0],t),lerp(A[1],Z[1],t)-sag*4*t*(1-t),lerp(A[2],Z[2],t)];};V.push(...f(i),...f(i+1));}}c=q;}}
     if(V.length){const by=new Map();for(let i=0;i<V.length;i+=6){const k=Math.floor(V[i]/160)+'|'+Math.floor(V[i+2]/160);(by.get(k)||by.set(k,[]).get(k)).push(...V.slice(i,i+6));}
@@ -3764,6 +3832,7 @@ function tlvProps(){
     nightPoints(Hh,2.2);}      // (their light on the ground: LAMPF)
   thingSet('Hydrant',hyd);thingSet('StreetBin',bins);thingSet('Bench',benches);
   for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
+  try{sqTrees(TR);}catch(e){console.warn('square trees',e);}
   for(const n in TR)if(TR[n].length)lodInstanced(tpl(TLVTRG.scene,n,false),tpl(TLVTRG.scene,n+'L',false),TR[n],TSPEC[n]);
   for(const n in SH)if(SH[n].length)lodInstanced(PROPS[n],PROPS[n+'L'],SH[n],TSPEC[n]);
   if(sig.length){const body={parts:PROPS.Signal.parts.filter(p=>!p.name.startsWith('Lens')),x:{}};instanced(body,sig,true,300);
@@ -4109,7 +4178,7 @@ function buildWorld(){
 
 // ---- materials
 const MATS={};
-const TREE_LEAVES=['EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves','FicusLeaves','JacarandaLeaves','PlaneLeaves'];   // (trees.glb's leaf cards)
+const TREE_LEAVES=['FeatherLeaf','DateLeaf','CypressLeaf','EucLeaves','PineNeedles','CypressLeaves','OliveLeaves','ShrubLeaves','OleanderLeaves','FicusLeaves','JacarandaLeaves','PlaneLeaves'];   // (trees.glb's leaf cards)
 // leaves: rough, almost no sheen (no white rims on the crowns where they face the sky at a slant), and a little light
 // through them from the sun's side (the crowns' undersides and backlit edges not black)
 function leafLook(m){m.roughness=0.92;m.metalness=0;m.envMapIntensity=0.35;const pb=m.onBeforeCompile;
@@ -4887,7 +4956,7 @@ const _ge=new THREE.Euler();
 // 128 m cells (only the cells in view and in reach are walked each frame); all of them in the wind. list: [x, y, z,
 // turn, (kind), scale]
 const LODSETS=[];
-const TSPEC={Shrub:500,Oleander:600,Ficus:1100,Jacaranda:1100,Plane:1300};   // (their triangles, for the near trees' budget)
+const TSPEC={Date:2700,Cypress:1330,Feather:900,Shrub:500,Oleander:600,Ficus:1100,Jacaranda:1100,Plane:1300};   // (their triangles, for the near trees' budget)
 function lodInstanced(hiT,loT,list,far){
   const mk=(T,sh)=>T.parts.map(p=>{
     const own=TREE_LEAVES.includes(p.name),fl=/Lea|Dry|Needles/.test(p.name),key='sway|'+p.name;
@@ -7687,6 +7756,7 @@ function animateWorld(dt){
   SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);animJetSkis(dt);updateFireworks(dt);
   
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
+  sqWater(dt);
   cullSets();
 }
 let last=performance.now(),menuT=0;
