@@ -1283,7 +1283,7 @@ let DZG=null;   // (Dizengoff Center, blender/make_dizengoff.py)
 let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.py)
 // (both come once the game is ready, not before it: 29 MB that the start, 300 m away, doesn't show; tlvMallLoad)
 function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if(n<3)setTimeout(()=>get(f,ok,n+1),6000*(n+1));},n);
-  if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn();}catch(e){console.warn('center',e);}get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);},0);}
+  if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn();}catch(e){console.warn('center',e);}if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);},0);}
 function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
@@ -1520,15 +1520,18 @@ diffuseColor.rgb*=1.0-v*run*top*vec3(0.36,0.39,0.44);
 float ft=(1.0-smoothstep(0.1,1.5+cN(vec2(u*0.9,3.0)),y));diffuseColor.rgb*=1.0-v*ft*vec3(0.3,0.33,0.38);
 diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-0.72);}`);};M.customProgramCacheKey=()=>'ctrstone';}
   else if(n==='ctr_pave'){M=S(ctrPbr('ctrpave',2.3));M.color.setRGB(0.56,0.5,0.44);M.polygonOffset=true;M.polygonOffsetFactor=-1;M.polygonOffsetUnits=-2;}
+  else if(n==='ctr_walk'&&TLVR.walkM)return CTR.mats[n]=TLVR.walkM;       // (the city's own sidewalk)
   else if(n==='ctr_paint'||n==='ctr_cloth')M=S({roughness:n==='ctr_cloth'?0.95:0.78});
   else if(n==='ctr_leaf')M=S({roughness:0.7,side:THREE.DoubleSide});
   else if(n==='ctr_metal')M=S({roughness:0.34,metalness:0.45,envMapIntensity:0.9});
   else if(/^ctr_(win|tow)/.test(n)){M=S({roughness:0.07,metalness:0.35,envMapIntensity:1.5});if(/lit$/.test(n)){M.emissive.setRGB(1,0.78,0.5);M.emissiveIntensity=0;M.userData.nt=/tow/.test(n)?0.9:0.85;
     M.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=0.25+vColor.rgb;');};M.customProgramCacheKey=()=>'ctrlit';}}
   else if(n==='ctr_glass'){M=new THREE.MeshStandardMaterial({color:'#9fb0b4',opacity:0.2,side:THREE.DoubleSide});glassFx(M);M.envMapIntensity=2;}
-  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true});M.userData.day=n==='ctr_lamp'?1.0:0.36;M.userData.ngt=n==='ctr_lamp'?1.6:0.8;}
+  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});M.userData.day=n==='ctr_lamp'?1.0:0.62;M.userData.ngt=n==='ctr_lamp'?1.6:0.8;}
   else if(n==='ctr_tile'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrBoard(256,256,x=>{x.fillStyle='#b9ab95';x.fillRect(0,0,256,256);const r=rng(5);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=r()*14-7;x.fillStyle=`rgb(${196+v},${183+v},${162+v})`;x.fillRect(i*64+1,j*64+1,62,62);for(let k=0;k<26;k++){x.fillStyle=`rgba(${r()<0.5?'90,78,64':'240,232,218'},${0.1+r()*0.16})`;x.fillRect(i*64+r()*60,j*64+r()*60,1+r()*3,1+r()*3);}}})});
     M.map.repeat.set(1/2.4,1/2.4);M.combine=THREE.MixOperation;M.reflectivity=0.12;M.userData.day=0.72;M.userData.ngt=0.95;}
+  else if(n==='ctr_wood'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrL.load('assets/tex/ctrwood.jpg')});const T=M.map;T.wrapS=T.wrapT=THREE.RepeatWrapping;T.repeat.set(1/1.8,1/1.8);T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;M.userData.day=0.5;M.userData.ngt=0.95;}
+  else if(n==='ctr_ware'){const T=ctrL.load('assets/tex/ctrware.jpg',t=>mobShrinkIf(t,1024));T.flipY=false;T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;M=new THREE.MeshBasicMaterial({vertexColors:true,map:T,side:THREE.DoubleSide});M.userData.day=0.8;M.userData.ngt=1.25;}
   else if(/^ctr_sign/.test(n)){if(!CTR.sheet){const T=CTR.sheet=ctrL.load('assets/tex/ctrsigns.png',t=>mobShrinkIf(t,1024));T.flipY=false;T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;}
     M=new THREE.MeshStandardMaterial({map:CTR.sheet,alphaTest:0.45,roughness:0.5,emissiveMap:CTR.sheet,emissive:'#ffffff',emissiveIntensity:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});M.userData.nt=1.5;M.userData.dy=/lit/.test(n)?0.35:0;}
   else if(n==='ctr_led'){const T=ctrBoard(1024,128,x=>{const g=x.createLinearGradient(0,0,1024,0);g.addColorStop(0,'#2b3fb0');g.addColorStop(0.45,'#8f7fd0');g.addColorStop(0.7,'#e8b9c9');g.addColorStop(0.72,'#c8202c');g.addColorStop(1,'#a3141f');x.fillStyle=g;x.fillRect(0,0,1024,128);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='700 62px Heebo,Arial';x.fillText('סוף שבוע בסנטר',370,66);x.font='900 74px Heebo,Arial';x.fillText('50%-',880,66);});T.repeat.set(1/11,-1/1.33);T.offset.y=0.774;
@@ -1569,11 +1572,50 @@ function ctrPeople(){const O=TLVD.dzo,cx=camera.position.x,cz=camera.position.z,
     if(inFirst){q.x=st.x;q.z=st.z;q.y=0.15;q.mode='path';q.path=W.slice();q.after=()=>{stopStill(q,Math.random()<0.4?'Phone':'Look',rand(3,9),rand(0,6.28));q.next=back;};}else{const e=W[W.length-1];q.x=e.x;q.z=e.z;q.y=0.14;back();}};
   for(const q of CTR.ppl)if(q.mode==='still'&&q.next&&q.task&&q.task.t<0.6){const f=q.next;q.next=null;f();}
   if(CTR.ppl.length<want){const q=spawnPed(G[0][0].x,G[0][0].z,true);if(q){trip(q,Math.random()<0.6);if(D(q.x,q.z)<9)removePed(q);else CTR.ppl.push(q);}}}
+// ---- what stands in the shop windows (TLVD.dzo.win, .dolls). The displays: ctrware.glb (blender/center/make_windows.py), each
+// kind instanced, in full near by and light further off. The figures: the bodies and clothes of the street's people, in
+// white as shop figures are, stood in a pose once; further off the crowd's light body in the same colours
+const CTRW={g:null,k:{},d:[],far:null,q:null,t:0};
+const CTR_FIT=[['F',{top:'fitted',bottom:'jeans',shoes:'sneakers'},['#e9e2d2','#33435c','#eceae4'],'Idle',0.2],['M',{top:'shirt',bottom:'chinos',shoes:'leather'},['#7f97ad','#b29a78','#4a2f20'],'Idle',0.5],
+  ['F',{top:'blouse',bottom:'skirt',shoes:'leather'},['#a8413a','#22242a','#1c1a1a'],'Look',0.1],['M',{top:'sweat',bottom:'jeans',shoes:'sneakers'},['#4c5a45','#26324a','#e6e2da'],'Look',0.3],
+  ['F',{top:'tee',bottom:'flared',shoes:'sandals'},['#f0ece4','#c08a4a','#6a452c'],'Idle',0.7],['M',{top:'polo',bottom:'shorts',shoes:'sneakers'},['#1f3350','#c2b190','#f0ede6'],'Idle',0.05],
+  ['F',{top:'sweat',bottom:'leggings',shoes:'sneakers'},['#c79a9c','#23252b','#f0ede6'],'Look',0.6],['M',{top:'check',bottom:'jeans',shoes:'leather'},['#93463c','#39445a','#3a2418'],'Idle',0.85]];
+function ctrDollMat(far){const M=new THREE.MeshBasicMaterial(far?{side:THREE.DoubleSide}:{map:ppTex('cloth_d'),side:THREE.DoubleSide});M.userData.day=0.8;M.userData.ngt=1.2;const U=far?{}:{ppM:{value:ppTex('cloth_m')}};
+  M.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
+    s.vertexShader='varying float cL;'+(far?'attribute vec3 aShirt,aPants,aShoes;varying vec3 vT;\n':'attribute vec4 aT,aX;varying vec4 vT;varying float vK;\n')+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+vec3 dn=normalize(normal);cL=0.30+0.52*max(0.0,dot(dn,vec3(0.22,0.72,0.66)))+0.16*max(0.0,dot(dn,vec3(-0.75,0.35,0.55)))+0.08*dn.y;cL*=0.72+0.28*smoothstep(0.0,1.3,position.y);
+${far?'float sl=floor(uv.x*8.0);vT=sl<0.5?aShirt:sl<1.5?aPants:sl<2.5?aShoes:vec3(0.74,0.72,0.69);':'vT=aT;vK=aX.w;'}`);
+    s.fragmentShader='varying float cL;'+(far?'varying vec3 vT;\n':'uniform sampler2D ppM;varying vec4 vT;varying float vK;\nvec3 pL(vec3 c){return c*(c*(c*0.305306011+0.682171111)+0.012522878);}\n')+s.fragmentShader.replace('#include <map_fragment>',far?'diffuseColor.rgb*=vT*cL;':
+      'if(vK>0.5)diffuseColor.rgb*=vec3(0.74,0.72,0.69)*cL;else diffuseColor.rgb*=pL(texture2D(map,vUv).rgb)*mix(vec3(1.0),vT.rgb*vT.rgb*1.5,texture2D(ppM,vUv).g)*1.22*cL;');};
+  M.customProgramCacheKey=()=>'ctrdoll'+far;CTR.mats['doll'+far]=M;return M;}
+// a geometry stood in a pose: a body on the skeleton of T at a clip's moment, its feet on the floor, its front to +z
+function ctrPose(T,G,clip,at){const root=THREE.SkeletonUtils.clone(T.G.scene);let sm=null;root.traverse(m=>{if(!sm&&m.isSkinnedMesh)sm=m;});root.position.set(0,0,0);root.updateMatrixWorld(true);
+  const mx=new THREE.AnimationMixer(root),c=T.clips[clip]||T.clips.Idle,a=mx.clipAction(c);a.play();mx.setTime(c.duration*at);root.updateMatrixWorld(true);
+  const S=sm.skeleton,B=S.bones.map((b,i)=>new THREE.Matrix4().multiplyMatrices(b.matrixWorld,S.boneInverses[i]).multiply(sm.bindMatrix)),P=G.attributes.position,N=G.attributes.normal,I=G.attributes.skinIndex,W=G.attributes.skinWeight,n=P.count,p=new Float32Array(n*3),q=new Float32Array(n*3);let lo=1e9;
+  const nk=N.array instanceof Float32Array?1:1/127;
+  for(let i=0;i<n;i++){let ws=0;for(let j=0;j<4;j++)ws+=W.array[i*4+j];let x=0,y=0,z=0,u=0,v=0,w=0;const X=P.getX(i),Y=P.getY(i),Z=P.getZ(i),U=N.getX(i)*nk,V=N.getY(i)*nk,Q=N.getZ(i)*nk;
+    for(let j=0;j<4;j++){const k=W.array[i*4+j]/ws;if(!k)continue;const e=B[I.array[i*4+j]].elements;x+=k*(e[0]*X+e[4]*Y+e[8]*Z+e[12]);y+=k*(e[1]*X+e[5]*Y+e[9]*Z+e[13]);z+=k*(e[2]*X+e[6]*Y+e[10]*Z+e[14]);u+=k*(e[0]*U+e[4]*V+e[8]*Q);v+=k*(e[1]*U+e[5]*V+e[9]*Q);w+=k*(e[2]*U+e[6]*V+e[10]*Q);}
+    const l=Math.hypot(u,v,w)||1;p.set([x,y,z],i*3);q.set([u/l,v/l,w/l],i*3);if(y<lo)lo=y;}
+  for(let i=1;i<n*3;i+=3)p[i]-=lo;const O=new THREE.BufferGeometry();O.setAttribute('position',new THREE.BufferAttribute(p,3));O.setAttribute('normal',new THREE.BufferAttribute(q,3));O.setAttribute('uv',G.attributes.uv);for(const k of ['aT','aX'])if(G.attributes[k])O.setAttribute(k,G.attributes[k]);O.setIndex(G.index);return O;}
+function ctrInst(G,M,n,nm){const m=new THREE.InstancedMesh(G,M,n);m.count=0;m.name=nm;m.frustumCulled=false;m.matrixAutoUpdate=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);return m;}
+function ctrWareIn(g){const n={};for(const w of TLVD.dzo.win)n[w[0]]=(n[w[0]]||0)+1;const M=ctrMat('ctr_ware');g.scene.traverse(m=>{if(!m.isMesh)return;const k=m.name.split('__')[0],lo=/_lo$/.test(k),b=k.replace(/_lo$/,'');if(n[b])(CTRW.k[b]||(CTRW.k[b]=[]))[lo?1:0]=ctrInst(m.geometry,M,n[b],'CTR_ware_'+k);});CTRW.g=g;}
+// (one figure a step, so that nothing stops for them)
+function ctrDolls(){const D=TLVD.dzo.dolls,T=s=>NPC_T.find(t=>t.mod&&t.info.mod===s),i=CTRW.d.length;if(!T('F')||!T('M')||CTRW.far)return;
+  if(i<CTR_FIT.length){const [s,o,c,cl,at]=CTR_FIT[i],t=T(s),L=c.map(ppLin),Q={parts:['body','eyes',o.top,o.bottom,o.shoes],bald:true,sh:s==='F'?{slim:0.55}:{slim:0.2,musc:0.45},lin:{top:L[0],bottom:L[1],shoes:L[2]},tone:[1,1,1],hc:[0.5,0.5,0.5],eye:[1,1,1],stub:0};
+    const G=ppMerge(t,Q,MOBILE?1:0);if(!CTRW.m)CTRW.m=ctrDollMat(0);CTRW.d.push(ctrInst(ctrPose(t,G,cl,at),CTRW.m,D.filter(d=>d[4]===i).length||1,'CTR_doll'+i));CTRW.d[i].userData.c=L;return;}
+  const G=ctrPose(T('F'),ppCrowdGeo(T('F'),'crowd_a'),'Idle',0.3);for(const [k,j] of [['aShirt',0],['aPants',1],['aShoes',2]])G.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(D.length*3),3));CTRW.far=ctrInst(G,ctrDollMat(1),D.length,'CTR_dollfar');}
+function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE?9:15,FD=MOBILE?32:80,m=new THREE.Matrix4(),n={};
+  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F)continue;const k=w[0],l=d<N?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
+    for(const k in CTRW.k)for(const l of [0,1]){const I=CTRW.k[k][l],c=n[k+l]||0;I.count=c;I.visible=c>0;I.instanceMatrix.needsUpdate=true;}}
+  ctrDolls();if(!CTRW.far)return;const q=CTRW.d.map(()=>0),R=CTRW.far,A=['aShirt','aPants','aShoes'].map(k=>R.geometry.attributes[k]);let f=0;
+  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
+  CTRW.d.forEach((I,i)=>{I.count=q[i];I.visible=q[i]>0;I.instanceMatrix.needsUpdate=true;});R.count=f;R.visible=f>0;R.instanceMatrix.needsUpdate=true;for(const a of A)a.needsUpdate=true;}
 // each frame: what of it is near enough to draw, the gates' doors, its lights by night
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
   if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}const inG=c.y<4.2&&TLVD.dzo.gal.some(r=>tlvInPolyXZ(c.x,c.z,r));CTR.inG=inG;
     for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:Z.inn?(inG||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
     const up=hull||ga<14;CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
+    if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5)){CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
     const nt=Math.max(0,NIGHT.n);for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day!==undefined){const v=u.day+(u.ngt-u.day)*nt;M.color.setRGB(v,v*(1-0.1*nt),v*(1-0.27*nt));}}}
   CTR.pt=(CTR.pt||0)-dt;if(CTR.pt<=0){CTR.pt=0.4;try{ctrPeople();}catch(e){if(!CTR.err){CTR.err=1;console.warn('center people',e);}}}
   // the sliding doors: open for whoever is within three metres
@@ -3299,7 +3341,7 @@ function tlvRoads(){
     const lw=e.lw||Math.max(3,e.w||6)/n,LW=n*lw,pl=e.pl||0,pr=e.pr||0,cl=e.cl||0,cr=e.cr||0,hl=LW/2+cl+pl,hr=LW/2+cr+pr;
     const side=!/^(motorway|trunk)/.test(e.type)&&e.sidewalk!=='no';
     return {k,a:e.a,b:e.b,P,L:tlvLen(P),w:hl+hr,hl,hr,LW,lw,pl,pr,cl,cr,ml:e.ml||0,mr:e.mr||0,gl:e.gl||0,gr:e.gr||0,
-      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,
+      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,wk:e.wk,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,
       br:e.bridge&&(e.layer||0)>=1?(e.layer||1)*6:0,side};});
   TLVR.edges=E;TLVR.nodes=NODES_;
   TLVR.main=new Map();      // (the main streets, by 32 m cells reaching their shops: the buildings' shop fronts)
@@ -3599,7 +3641,7 @@ function tlvRoadMeshes(grassM){
     return new THREE.MeshStandardMaterial({map:t,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});};
   const bikeM=new THREE.MeshStandardMaterial({color:lc('#985f54'),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const zebra=new THREE.MeshStandardMaterial({color:lc('#ebe8de'),roughness:0.55,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the crossings and stop lines: clean)
-  const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6]};
+  TLVR.walkM=walkM;const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6]};
   if(WEAR)paint.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=0.7*wfbm(vWp.xz*1.3)+0.3*wn(vWp.xz*9.0);if(n>0.64)discard;diffuseColor.rgb*=1.0-0.22*smoothstep(0.42,0.64,n);}');};
   for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
@@ -3749,7 +3791,7 @@ function tlvStreetPlace(X){
     const run=runs.get(e.name)||0,L=S1-S0;runs.set(e.name,run+L);
     // (every so many metres along the whole street, not only along this piece of it)
     const each=(ev,ph)=>{const o=[];if(!ev)return o;for(let k=Math.ceil((run-ph)/ev);k*ev+ph<run+L;k++)o.push(S0+k*ev+ph-run);return o;};
-    e.wf=[[0.3,0.75],[0.3,0.75]];
+    e.wf=[[0.3,0.75],e.wk||[0.3,0.75]];
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml,B=e.wf[sg>0?1:0];
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2]),al:Math.atan2(q[2],q[3])};};
       const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
@@ -3763,7 +3805,7 @@ function tlvStreetPlace(X){
         continue;}
       if(sw<1.5)continue;
       let used=0.55,back=0.2;const lim=sw-1.05;      // (at least a metre left to walk in between the two strips)
-      const place=(n,s,wall,rr)=>{const D=DM[n];if(D[0]>(wall?Math.min(lim-used,1.15):Math.min(lim-back,Math.max(0.95,sw*0.5))))return false;
+      const place=(n,s,wall,rr)=>{const D=DM[n];if(e.wk&&sg>0&&(wall||D[0]>1.2))return false;if(D[0]>(wall?Math.min(lim-used,1.15):Math.min(lim-back,Math.max(0.95,sw*0.5))))return false;
         for(const ds of [0,1.1,-1.1,2.1]){const S=s+ds;if(!free(S))continue;const o=wall?sw-0.12-D[0]/2:0.16+D[0]/2,p=pt(S,h+o);if(!onWalk(p)||inShop(p,D[1])||!ok(p.x,p.z,D[1]+(wall?0.3:0.5),D[0]/2+0.02))continue;
           const r=H(p.x,p.z,33);add(n,p,turn(D[2],p,r)+(wall?0:0),1,/^Cat/.test(n)?0:Math.min(0.55,D[1]*0.6));put(p.x,p.z);if(D[1]>0.9){for(const d of [-0.6,0.6]){const q=pt(S+d*D[1],h+o);put(q.x,q.z);}}
           if(wall)back=Math.max(back,D[0]);else used=Math.max(used,D[0]+0.1);
@@ -3873,7 +3915,7 @@ function tlvProps(){
       if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
       for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
       for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+0.55);if(okW(p,1.5,0.3)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}
-      if(sw>=4.5)for(let s=S0+20+H(e.k,sg,9)*30;s<S1-10;s+=80*thin){if(!free(s))continue;const p=pt(s,h+sw-0.9);if(okW(p,2.5)){benches.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
+      if(sw>=4.5&&!(e.wk&&sg>0))for(let s=S0+20+H(e.k,sg,9)*30;s<S1-10;s+=80*thin){if(!free(s))continue;const p=pt(s,h+sw-0.9);if(okW(p,2.5)){benches.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
       if(gd>=1.5)for(let s=S0+3;s<S1-3;s+=6*thin){const p=pt(s,h+sw+gd/2);if(!okW(p,2.5)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+2&&q[1]>-9&&q[1]<1;}))continue;const n=H(p.x,p.z,10)<0.6?'Shrub':'Oleander';
         SH[n].push([p.x,p.y+0.02,p.z,H(p.x,p.z,11)*6.28,0,0.8+0.4*H(p.x,p.z,12)]);put(p.x,p.z);}
     }}

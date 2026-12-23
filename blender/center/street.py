@@ -25,33 +25,32 @@ def trench(a, b, wd, zone, depth=2.9):
     return Polygon(ring)
 
 
-def goods(run, D, y0=.6, seed=0):
-    """what stands in a window: figures in clothes, shelves of things, tables, on the inner side of the wall"""
-    s = .75; kind = seed % 4
-    while s < run.L - .6:
-        p, e = run.at(s); d = (e[1], -e[0]); o = -rnd.uniform(.5, max(.55, min(D - .5, 1.0))); c = (p[0] + e[0] * o, p[1] + e[1] * o); at = lambda u, y, v=0: (c[0] + d[0] * u + e[0] * v, y, c[1] + d[1] * u + e[1] * v)
-        if kind in (0, 1) and rnd.random() < .75:      # a figure in clothes
-            c1, c2 = rnd.choice(CLOTH), rnd.choice(CLOTH); sk = lin('#e3ddd2'); a = rnd.uniform(-.06, .06)
-            for q in (-.085, .085): K.tube('ctr_in', at(q, y0), at(q, y0 + .82), .055, c2, 6, .085)
-            K.lathe('ctr_in', c[0], c[1], [(.16, y0 + .78), (.17, y0 + .95), (.135, y0 + 1.1), (.18, y0 + 1.36), (.15, y0 + 1.45), (.05, y0 + 1.5), (.05, y0 + 1.56)], 9, c1)
-            for q in (-1, 1): K.tube('ctr_in', at(.19 * q, y0 + 1.4), at((.24 + a) * q, y0 + .92, .06), .05, c1, 5, .035)
-            K.lathe('ctr_in', c[0], c[1], [(.02, y0 + 1.53), (.075, y0 + 1.58), (.09, y0 + 1.67), (.07, y0 + 1.76), (.01, y0 + 1.8)], 8, sk); s += rnd.uniform(.75, 1.3)
-        elif kind == 2 or rnd.random() < .5:            # a low table with things on it
-            K.box('ctr_in', at(0, y0 + .25), d, (1.0, .5, .55), g(WOOD, 1.1), skip='y-')
-            for k in range(5): h = rnd.uniform(.1, .32); K.box('ctr_in', at(-.4 + k * .2, y0 + .5 + h / 2, rnd.uniform(-.12, .12)), d, (.15, h, .14), g(rnd.choice(CLOTH), 1.3), skip='y-')
-            s += rnd.uniform(1.2, 1.6)
-        else:                                          # a stand of shelves
-            for k in range(4):
-                K.box('ctr_in', at(0, y0 + .3 + k * .42, -.2), d, (.95, .03, .32), WHITE)
-                for m in range(6): h = rnd.uniform(.12, .3); K.box('ctr_in', at(-.39 + m * .155, y0 + .315 + k * .42 + h / 2, -.2), d, (.12, h, .16), g(rnd.choice(CLOTH), 1.2), skip='y-')
-            for q in (-.48, .48): K.box('ctr_in', at(q, y0 + .85, -.2), d, (.03, 1.7, .32), WHITE)
-            s += rnd.uniform(1.15, 1.6)
+# what stands in the windows (make_windows.py's displays, and figures the game makes of its people): [kind, x, y, z, turn], [x, y, z, turn, which]
+OUT['win'] = []; OUT['dolls'] = []; ndoll = [0]
+CAFE = (['cafe'], 'p p', 'fFold')
+CLO, SHOE, BAG, GIFT, BOOK, SCENT, FOOD = (['cloA', 'cloB', 'cloA', 'bags'], 'DDfDD', 'fFold'), (['shoes'], 'fDf', 'fShoe'), (['bags'], 'fDf', 'fBag'), (['gift'], 'fpf', 'fFold'), (['books'], 'pfp', 'fFold'), (['perfume', 'perfume', 'gift'], 'fpD', 'fBag'), (['deli'], 'pfp', 'fFold')
+THEME = {2: SHOE, 15: SHOE, 16: BAG, 8: BOOK, 9: GIFT, 5: GIFT, 13: GIFT, 17: SCENT, 6: CAFE, 11: CAFE, 12: FOOD}
+def goods(run, D, y0, nm, i, B_, room):
+    """a shop's displays side by side along the back of the room, and what stands in front of them behind the glass"""
+    back, row, fr_ = THEME.get(int(nm[1:]) if nm[1:].isdigit() else 0, CLO); b = Run(B_); n = int((b.L - .1) / 2.03); gap = (b.L - n * 2.03) / 2
+    for k in range(n):
+        (x, z), e = b.at(gap + (k + .5) * 2.03); t = (e[1], -e[0])
+        if Polygon([(x + t[0] * u + e[0] * w, z + t[1] * u + e[1] * w) for u, w in ((-.95, .04), (.95, .04), (.95, .44), (-.95, .44))]).difference(room).area > .02: continue
+        OUT['win'].append([back[(k + i) % len(back)], round(x + e[0] * .02, 2), round(y0, 2), round(z + e[1] * .02, 2), round(math.atan2(e[0], e[1]), 3)])
+    if b.L > 2.35 and n and gap > .32 and i % 2: (x, z), e = b.at(gap * .5); OUT['win'].append(['fPlant', round(x + e[0] * .3, 2), round(y0, 2), round(z + e[1] * .3, 2), i])
+    f = Run(run.off(-(.72 if D > 2 else .42))); m = max(1, int(f.L / (1.25 if row.count('D') > 2 else 1.7)))
+    for k in range(m):
+        (x, z), e = f.at(f.L * (k + .5) / m + rnd.uniform(-.1, .1))
+        if not room.buffer(-.22).contains(Point(x, z)): continue
+        t = row[(k + i) % len(row)] if D > 2 else ('D' if 'D' in row else ' '); a = math.atan2(e[0], e[1])
+        if t == 'D': OUT['dolls'].append([round(x, 2), round(y0, 2), round(z, 2), round(a + rnd.uniform(-.45, .45), 2), ndoll[0] * 3 % 8]); ndoll[0] += 1
+        elif t in 'fp': OUT['win'].append([fr_ if t == 'f' else 'fPlant', round(x, 2), round(y0, 2), round(z, 2), round(a + rnd.uniform(-.12, .12), 2)])
 
 
 nfr = [0]
 def front(run, D=2.2, inside=False, y1=BASE, name=None):
     """a shop window along a wall: a low plinth, tall panes in dark posts, a dark board with the sign over it, and the lit room behind"""
-    i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = 3.35 if not inside else 2.95; yp = .5; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
+    i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = 3.35 if not inside else 2.95; yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
     r.strip('ctr_paint', .03, 0, .03, yp, col=lin('#3b3936') if dark else lin('#a39a8c')); r.strip('ctr_paint', .03, yp, -.12, yp, want=(0, 1, 0), col=lin('#5b5854'))
     r.strip('ctr_glass', -.05, yp, -.05, yb); r.strip('ctr_metal', .08, yb, .08, y1, col=DARK if dark else lin('#e6e3dc')); r.strip('ctr_metal', .08, yb, -.1, yb, want=(0, -1, 0), col=DARK)
     if y1 < BASE and not inside: r.strip('ctr_metal', .08, y1, 0, y1, want=(0, 1, 0), col=DARK)
@@ -59,13 +58,23 @@ def front(run, D=2.2, inside=False, y1=BASE, name=None):
         if 0 < k < len(r.P) - 1 and r.E[k][0] * r.E[k - 1][0] + r.E[k][1] * r.E[k - 1][1] > .9999 and min(abs(r.S[k] - run.L * m / n) for m in range(n + 1)) > .02: continue
         p, e = r.P[k], r.E[min(k, len(r.E) - 1)]; K.box('ctr_metal', (p[0] - e[0] * .04, (yp + yb) / 2, p[1] - e[1] * .04), (e[1], -e[0]), (.07 if 0 < k < len(r.P) - 1 else .16, yb - yp, .1), fr, skip='y+ y-')
     # the room behind: floor, back, ends, ceiling, its lights
-    B_ = r.off(-D); F_ = r.off(-.1); tint = [lin(c) for c in ('#e9e1d2', '#d9cdb8', '#cfd3d2', '#e4d9cf', '#bfae98', '#ddd8d0')][i % 6]; tint = lin('#4a4540') if K.zone == 'AS_low' and A.exterior.project(Point(run.P[0])) > sA[24] - 8 else tint
+    if not inside:      # (as deep as there is room for)
+        for q in (3.6, 3.0):
+            if Polygon(r.off(-.3) + r.off(-q)[::-1]).buffer(0).difference(HOST).area < .05 and not Polygon(r.off(-.3) + r.off(-q)[::-1]).buffer(0).intersects(block): D = q; break
+    B_ = r.off(-D); F_ = r.off(-.1)
+    if not inside:      # (no corner of the room may come out of the building, or into an arcade, where the wall turns)
+        def back(b, f): return next((q for q in ((f[0] + (b[0] - f[0]) * t, f[1] + (b[1] - f[1]) * t) for t in (1, .85, .7, .55, .4, .28)) if LineString([f, q]).difference(ROOM).length < .15), (f[0] + (b[0] - f[0]) * .15, f[1] + (b[1] - f[1]) * .15))
+        B_ = [back(b, f) for b, f in zip(B_, F_)]
+    room = Polygon(list(F_) + list(B_)[::-1]).buffer(0); tint = [lin(c) for c in ('#e9e1d2', '#d9cdb8', '#cfd3d2', '#e4d9cf', '#bfae98', '#ddd8d0')][i % 6]; tint = lin('#4a4540') if K.zone == 'AS_low' and A.exterior.project(Point(run.P[0])) > sA[24] - 8 else tint
     for k in range(len(B_) - 1):
         a, b, f1, f0 = B_[k], B_[k + 1], F_[k + 1], F_[k]; e = r.E[k]; lo, hi = g(tint, .62), g(tint, 1.0)
-        K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(b, yb), P3(a, yb)], (e[0], 0, e[1]), col=[lo, lo, hi, hi]); K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(f1, yp), P3(f0, yp)], (0, 1, 0), col=g(WOOD, 1.1)); K.face('ctr_in', [P3(a, yb), P3(b, yb), P3(f1, yb), P3(f0, yb)], (0, -1, 0), col=g(tint, .8))
-        m = ((a[0] * .4 + b[0] * .4 + f1[0] * .1 + f0[0] * .1), (a[1] * .4 + b[1] * .4 + f1[1] * .1 + f0[1] * .1)); K.box('ctr_in', P3(m, yb - .03), v2(a, b), (math.dist(a, b) * .7, .04, .14), (1, 1, 1), skip='y+')
+        K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(b, yb), P3(a, yb)], (e[0], 0, e[1]), col=[lo, lo, hi, hi]); K.face('ctr_wood', [P3(a, yp), P3(b, yp), P3(f1, yp), P3(f0, yp)], (0, 1, 0), col=[(.62, .6, .58), (.62, .6, .58), (.95, .93, .9), (.95, .93, .9)]); K.face('ctr_in', [P3(a, yb), P3(b, yb), P3(f1, yb), P3(f0, yb)], (0, -1, 0), col=g(tint, .8))
+        m = ((a[0] * .4 + b[0] * .4 + f1[0] * .1 + f0[0] * .1), (a[1] * .4 + b[1] * .4 + f1[1] * .1 + f0[1] * .1))
     for k, e in ((0, 1), (-1, -1)): d = v2(B_[0], B_[1]) if k == 0 else v2(B_[-1], B_[-2]); K.face('ctr_in', [P3(B_[k], yp), P3(F_[k], yp), P3(F_[k], yb), P3(B_[k], yb)], (d[0], 0, d[1]), col=g(tint, .7))
-    goods(r, D, yp, i)
+    goods(r, D, yp, nm, i, B_, room); q = Run(r.off(-min(1.0, D * .5))); m = max(1, round(q.L / 1.15))
+    for k in range(m):      # (spots in the ceiling)
+        (x, z), e = q.at(q.L * (k + .5) / m)
+        if room.buffer(-.12).contains(Point(x, z)): K.box('ctr_in', (x, yb - .012, z), (e[1], -e[0]), (.17, .024, .17), (1, 1, 1), skip='y+')
     if not inside: spill(r, .75)
     if rnd.random() < .45 and r.L > 3: (x, z), e = r.at(r.L * rnd.choice((.2, .8))); SG.put(K, rnd.choice(('sale', 'new', 'p50')), (x - e[0] * .09, 1.55, z - e[1] * .09), e, .85)
     wd = min(4.6 if not inside else 3.4, r.L * .8); hh = wd * 92 / 500; top_ = min(y1, 4.3)
@@ -111,7 +120,7 @@ for Q, only in ((GA, 'A'), (GBp, 'B')):
 for l, r in GL:
     if l in ('B_dm', 'B_kg', 'B_dn'): shops(r, l)
     elif l == 'A_dn': shops(r, l, 3)
-block = unary_union(GALA + [GB_] + boxes)
+block = unary_union(GALA + [GB_] + boxes); HOST = unary_union([GA, GBp]).difference(core.buffer(.2)); ROOM = unary_union([GA, GBp]).difference(block.buffer(-.02))
 for l, r in GL:
     if l in PLAIN: continue
     K.zone = {'A_nc': 'AN', 'A_dn': 'AN', 'A_dm': 'AM', 'A_ds': 'AS', 'A_c': 'AS', 'A_kg': 'AS', 'B_kg': 'BE', 'B_c': 'BS', 'B_pl': 'BS', 'B_dm': 'BW', 'B_dn': 'BW'}[l] + '_low'
@@ -198,6 +207,12 @@ T1 = trench(by(cA, 7, 2.6 * inw)[0], by(cA, 30, 2.6 * inw)[0], 3.3, 'AN_low')
 cB = substring(B.exterior, sB[14], sB[21]); inw = 1 if B.contains(Point(by(cB, 6, 1)[0])) else -1
 T2 = trench(by(cB, 2.5, 3.0 * inw)[0], by(cB, 17.5, 2.7 * inw)[0], 3.2, 'BS_low')
 OUT['trench'] = [list(map(list, T1.exterior.coords[:4])), list(map(list, T2.exterior.coords[:4]))]
+# (the plain sides' wall stands further out than the shops' line; one on that line too, so that no gap at a corner shows the hollow inside)
+for l, r in GL:
+    if l not in PLAIN: continue
+    K.zone = l[0] + 'S_low'
+    for q in lines(LineString(r.P).difference(unary_union([block] + [Point(g_['x'], g_['z']).buffer(3.6) for g_ in OUT['gates']] + [Polygon(t).buffer(1.5) for t in OUT['trench']]))):
+        if q.length > .3: Run(list(q.coords)).strip('ctr_stone', 0, 0, 0, BASE)
 def pillar(p, d, a, b, h, mat='ctr_stone', zone='AN_low', rot=False):
     K.zone = zone; K.box(mat, P3(p, h / 2), d, (a, h, b), (.95, .94, .92), skip='y+ y-'); n = (d[1], -d[0]); solid([along(p, d, s * a / 2, n, t * b / 2) for s, t in ((-1, -1), (1, -1), (1, 1), (-1, 1))], h)
 s = 2
@@ -211,9 +226,25 @@ for (p, q), h, z in ((((76.9, 245.1), (102.0, 226.0)), BASE, 'BR1'), (((83.2, 25
         c = along(p, d, t, n, .95)
         if unary_union([A, B]).buffer(.4).contains(Point(c)): c = along(p, d, t - 2.2 if t > 5 else t + 1.2, n, .95)
         pillar(c, d, .85, 1.5, h, zone=z)
-pave = U.difference(unary_union([GA, GBp, T1, T2])).intersection(unary_union([A, B]).buffer(1.2)).difference(unary_union([q for q in polys(br)]).buffer(-1.3))
-K.zone = 'PAVE'; flat('ctr_pave', pave, GY, True)
-for q in polys(U.difference(unary_union([GA, GBp])).intersection(unary_union([A, B]).buffer(1.2)).buffer(-.02).buffer(.02)):
+# the street's own curbs, from the game's roads (tools/tlv/center_road.py widened the sidewalks): each with the Center on its right
+RD = [e for e in json.load(open(os.path.join(CITY, 'tlv', 'roads.json.txt')))['edges'] if e.get('ctr')]
+def curb(a, b): e = next(e for e in RD if math.dist([v / 10 for v in e['p'][0]], a) < 3 and math.dist([v / 10 for v in e['p'][-1]], b) < 3); return LineString([(x / 10, z / 10) for x, z in e['p']]), max(1, e.get('lf', 0) + e.get('lb', 0)) * e['lw'] / 2
+CURBS = {'A': curb((58, 190), (164, 332)), 'B': curb((168, 324), (69, 194)), 'BK': curb((209, 242), (168, 324)), 'AK': curb((164, 332), (117, 413))}
+SPAN = {'A': (20.6, 166.2), 'B': (12.6, 156.2), 'BK': (4, 80.2), 'AK': (12.6, 62)}          # (clear of the crossings and their ramps)
+def cl(n, o, a=None, b=None):
+    """the line o metres in from curb n, from a to b along its street"""
+    ln, h = CURBS[n]; a, b = a if a is not None else SPAN[n][0], b if b is not None else SPAN[n][1]; r = Run(list(ln.coords)); r = r.sub(a, b); s = 1 if r.E[0][0] * 0 == 0 else 1
+    q = r.off(1.0); d = v2(r.P[0], r.P[1]); s = 1 if (q[0][0] - r.P[0][0]) * -d[1] + (q[0][1] - r.P[0][1]) * d[0] > 0 else -1; return r.off(s * (h + o))
+def cp(n, s, o): ln, h = CURBS[n]; p = ln.interpolate(s); a, b = ln.interpolate(max(0, s - .6)), ln.interpolate(s + .6); d = v2((a.x, a.y), (b.x, b.y)); return along((p.x, p.y), d, 0, (-d[1], d[0]), h + o), d, (d[1], -d[0])      # (a place o in from curb n: the point, along the street, towards the road)
+# one paving from the walls to the curb, the city's own paving stones, laid square to the street
+solidU = unary_union([GA, GBp, T1, T2]); arc = U.difference(solidU).intersection(unary_union([A, B]).buffer(.05))
+strip = unary_union([Polygon(cl(n, .22) + cl(n, 13)[::-1]).buffer(0) for n in CURBS]).intersection(unary_union([A, B]).buffer(9.5)).difference(unary_union([Polygon(cl(n, .22, 0, CURBS[n][0].length) + cl(n, -9, 0, CURBS[n][0].length)[::-1]).buffer(0) for n in CURBS]))
+strip = unary_union([strip, U.intersection(unary_union([A, B]).buffer(1.2)).difference(unary_union([q for q in polys(br)]).buffer(-1.3)).difference(unary_union([A, B]))]).difference(unary_union([solidU, arc])).buffer(-.03).buffer(.03)
+K.zone = 'PAVE'; flat('ctr_pave', arc, GY, True); WD = v2((100, 260), (147, 312))
+for q in polys(strip):
+    if q.area < .3: continue
+    for t in constrained_delaunay_triangles(set_precision(q.simplify(.01), .001)).geoms: c = list(t.exterior.coords)[:3]; K.face('ctr_walk', [P3(p, GY + .006) for p in c], (0, 1, 0), uv=[((p[0] * -WD[1] + p[1] * WD[0]) / 6, (p[0] * WD[0] + p[1] * WD[1]) / 6) for p in c])
+for q in polys(unary_union([arc, strip]).buffer(.02).buffer(-.02)):
     if q.area > 3: gyadd(q, GY)
 # lights set in the ceilings one walks under
 for q, y, z in ((darkS, BASE - .03, 'AN_low'), (sA_, BASE - .01, 'AS_low'), (sB_, BASE - .01, 'BS_low')):

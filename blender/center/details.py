@@ -73,49 +73,40 @@ def table(p, d, n, o):
             K.box('ctr_metal', q(u + sg * .2, .78, a), d, (.028, .5, .028), DARK2)
         s_ = q(u, 0, 0); OUT['seats'].append([round(s_[0], 2), round(s_[2], 2), round(math.atan2(-d[0] * sg, -d[1] * sg), 2)])
     slab_solid((c[0], c[2]), d, .5, .5, .9)
-def planter(p, d, n, o):
-    c = along(p, d, 0, n, o); K.box('ctr_paint', (c[0], .42, c[1]), d, (.95, .55, .5), g(SOFF, .72), skip='y-')
-    for _ in range(46):
-        a, z = rnd.uniform(0, 6.28), rnd.uniform(.12, .22); m = (c[0] + d[0] * rnd.uniform(-.4, .4) + n[0] * rnd.uniform(-.2, .2), rnd.uniform(.72, 1.25), c[1] + d[1] * rnd.uniform(-.4, .4) + n[1] * rnd.uniform(-.2, .2)); X = (math.cos(a) * z, .3 * z, math.sin(a) * z); Y = (-math.sin(a) * z * .4, z, math.cos(a) * z * .4)
-        K.face('ctr_leaf', [tuple(m[i] - X[i] * .6 for i in range(3)), tuple(m[i] - Y[i] * .5 for i in range(3)), tuple(m[i] + X[i] * .6 for i in range(3)), tuple(m[i] + Y[i] for i in range(3))], (n[0], 1, n[1]), col=g(rnd.choice(GREENS), rnd.uniform(.7, 1.3)))
-    slab_solid(c, d, .95, .5, .9)
 def bin_(p, d, n, o):
     c = along(p, d, 0, n, o); K.lathe('ctr_metal', c[0], c[1], [(.24, .15), (.27, .2), (.27, .92), (.3, .94), (.3, 1.02), (.2, 1.04), (.18, .98)], 16, lin('#2f3a33')); slab_solid(c, d, .5, .5, 1.0)
     for k in range(12): t = k * math.pi / 6; K.box('ctr_metal', (c[0] + math.cos(t) * .28, .56, c[1] + math.sin(t) * .28), (-math.sin(t), math.cos(t)), (.05, .7, .015), lin('#3d4a42'), skip='y+ y-')
 diz = substring(A.exterior, sA[13], sA[24]); S0 = sA[13]; f_ = lambda s: frame_(diz, s - S0)
-K.zone = 'AN_det'; shelter(*f_(S0 + 24.5), .45); OUT['nopark'].append([round(v, 1) for v in along(f_(S0 + 24.5)[0], f_(S0 + 24.5)[2], 3)] + [13])
-bk = substring(B.exterior, sB[12], sB[13]); K.zone = 'BE_det'; p, d, n = frame_(bk, 16.4); shelter(p, d, n, .55, 3.6); OUT['nopark'].append([round(v, 1) for v in along(p, d, 0, n, 4)] + [12])
+K.zone = 'AN_det'; p, d, n = cp('A', 62, 1.42); shelter(p, d, n, 0)
+K.zone = 'BE_det'; p, d, n = cp('BK', 40, 1.42); shelter(p, d, n, 0, 3.6)
 K.zone = 'AN_det'
 for k in range(5): table(*f_(sA[17] + 3.0 + k * 2.3), -.08)
-for s, o in ((sA[17] + 1.2, .0), (sA[17] + 14.2, .0)): planter(*f_(s), o)
+PLT = [f_(s) for s in (sA[17] + 1.2, sA[17] + 14.2)]
 for s in (sA[17] + 15.6, sA[21] + 2, sA[13] + 33): bin_(*f_(s), 1.2)
 K.zone = 'AS_det'; bin_(*f_(sA[23] + 12), 1.6)
 # the green bicycle lane along the curb of building A, a dashed white line, the sign painted on it
-CURB = [(sA[17] + 1, 2.25), (sA[17] + 10, 2.25), (sA[17] + 16, 2.25), (sA[18] + 5.9, 1.85), (sA[18] + 11.9, 1.4), (sA[18] + 17.9, 1.1), (sA[18] + 23.9, 1.4), (sA[19] + 4.1, 1.6), (sA[19] + 10.1, 1.8), (sA[19] + 16.1, 1.85), (sA[20] + 1.9, 2.05), (sA[21] + .8, 2.1), (sA[22] + 2.8, 2.3), (sA[23] + 5.9, 2.6), (sA[23] + 11.9, 2.8)]
-P = [along(f_(s)[0], f_(s)[2], o + .34) for s, o in CURB]; LN = LineString(P).simplify(.12); side = lambda o: Run(list(LN.coords)).off(o)
-bd = 1 if A.distance(Point(side(1.0)[3])) > A.distance(Point(side(0)[3])) else -1; I_, O_ = side(0), side(1.7 * bd)
-K.zone = 'BIKE'
-GRN = lin('#4c7a55')
-for w0, w1, c, y in ((0, 1.7, GRN, .0), (.0, .09, WHITE, .004), (1.62, 1.74, WHITE, .004)):
-    a_, b_ = side(w0 * bd), side(w1 * bd)
-    for i in range(len(a_) - 1):
-        L = math.dist(a_[i], a_[i + 1]); m = max(1, int(L / 2))
+# on the sidewalk of both sides, between what stands by the curb and where people walk: its near edge, by the way along the street
+GRN = lin('#4c7a55'); K.zone = 'BIKE'; LW_ = 1.7; YL = GY + .012
+LANES = {'A': [(20.6, 1.5), (166.2, 1.5)], 'B': [(12.6, 1.5), (20, 1.5), (27, 2.45), (100, 2.45), (112, 1.3), (156.2, 1.2)]}
+def lo_(n, s): L = LANES[n]; k = next(k for k in range(len(L) - 1) if s <= L[k + 1][0] + 1e-6); (a, x), (b, y) = L[k], L[k + 1]; t = min(1, max(0, (s - a) / (b - a))); return x + (y - x) * t * t * (3 - 2 * t)
+def lq(n, s, w): return cp(n, s, lo_(n, s) + w)[0]
+for n in LANES:
+    a, b = LANES[n][0][0], LANES[n][-1][0]; m = int((b - a) / 1.5)
+    for w0, w1, c, y in ((0, LW_, GRN, 0), (0, .09, WHITE, .004), (LW_ - .09, LW_, WHITE, .004)):
         for k in range(m):
-            mix = lambda q, t: (q[i][0] + (q[i + 1][0] - q[i][0]) * t, q[i][1] + (q[i + 1][1] - q[i][1]) * t); K.face('ctr_lane', [P3(mix(a_, k / m), y), P3(mix(b_, k / m), y), P3(mix(b_, (k + 1) / m), y), P3(mix(a_, (k + 1) / m), y)], (0, 1, 0), col=g(c, rnd.uniform(.86, 1.12) if w1 == 1.7 else 1.0))
-LR = Run(side(.85 * bd))
-for s in range(6, int(LR.L) - 3, 14):       # (a bicycle in white: two wheels, the frame)
-    (x, z), e = LR.at(s); d = (e[1], -e[0]); q = lambda u, v: (x + e[0] * u + d[0] * v, .006, z + e[1] * u + d[1] * v)
-    for c0 in (-.42, .42):
-        for k in range(14): t0, t1 = 2 * math.pi * k / 14, 2 * math.pi * (k + 1) / 14; K.face('ctr_lane', [q(c0 + math.cos(t0) * .3, math.sin(t0) * .3), q(c0 + math.cos(t1) * .3, math.sin(t1) * .3), q(c0 + math.cos(t1) * .24, math.sin(t1) * .24), q(c0 + math.cos(t0) * .24, math.sin(t0) * .24)], (0, 1, 0), col=WHITE)
-    for (a, b), (c, d_) in (((-.42, 0), (-.05, .05)), ((-.42, 0), (-.2, .5)), ((-.2, .5), (.25, .5)), ((-.05, .05), (.25, .5)), ((-.05, .05), (-.23, .6)), ((.42, 0), (.22, .68)), ((.22, .68), (.38, .7))):
-        l_ = math.hypot(c - a, d_ - b); px, py = -(d_ - b) / l_ * .03, (c - a) / l_ * .03; K.face('ctr_lane', [q(a + px, b + py), q(c + px, d_ + py), q(c - px, d_ - py), q(a - px, b - py)], (0, 1, 0), col=WHITE)
-for i in range(int(LR.L / 6) + 2): (x, z), _ = LR.at(i * 6); OUT['nopark'].append([round(x, 1), round(z, 1), 6.5])
+            s0, s1 = a + (b - a) * k / m, a + (b - a) * (k + 1) / m; K.face('ctr_lane', [P3(lq(n, s0, w0), YL + y), P3(lq(n, s0, w1), YL + y), P3(lq(n, s1, w1), YL + y), P3(lq(n, s1, w0), YL + y)], (0, 1, 0), col=g(c, rnd.uniform(.9, 1.08)) if w1 == LW_ and w0 == 0 else c)
+    for k in range(int((b - a - 8) / 15)):       # (a bicycle in white: two wheels, the frame; an arrow after it)
+        s = a + 6 + k * 15; c0_, e, _ = cp(n, s, lo_(n, s) + LW_ / 2); d = (-e[1], e[0]); q = lambda u, v: (c0_[0] + e[0] * u + d[0] * v, YL + .006, c0_[1] + e[1] * u + d[1] * v)
+        for c0 in (-.42, .42):
+            for i in range(14): t0, t1 = 2 * math.pi * i / 14, 2 * math.pi * (i + 1) / 14; K.face('ctr_lane', [q(c0 + math.cos(t0) * .3, math.sin(t0) * .3), q(c0 + math.cos(t1) * .3, math.sin(t1) * .3), q(c0 + math.cos(t1) * .24, math.sin(t1) * .24), q(c0 + math.cos(t0) * .24, math.sin(t0) * .24)], (0, 1, 0), col=WHITE)
+        for (x0, z0), (x1, z1) in (((-.42, 0), (-.05, .05)), ((-.42, 0), (-.2, .5)), ((-.2, .5), (.25, .5)), ((-.05, .05), (.25, .5)), ((-.05, .05), (-.23, .6)), ((.42, 0), (.22, .68)), ((.22, .68), (.38, .7)), ((1.4, 0), (2.5, 0)), ((2.5, 0), (2.15, .25)), ((2.5, 0), (2.15, -.25))):
+            l_ = math.hypot(x1 - x0, z1 - z0); px, py = -(z1 - z0) / l_ * .035, (x1 - x0) / l_ * .035; K.face('ctr_lane', [q(x0 + px, z0 + py), q(x1 + px, z1 + py), q(x1 - px, z1 - py), q(x0 - px, z0 - py)], (0, 1, 0), col=WHITE)
 # bicycles, motorbikes, racks and benches in a long row by the curb of building B, as in the pictures: [kind, x, z, turn]
-OUT['things'] = []; bw = substring(B.exterior, sB[22], sB[28]); s = 8.0; W_ = [(0, 5.4), (sB[24] - sB[22] + 1.5, 5.2), (sB[24] - sB[22] + 13.5, 4.4), (sB[25] - sB[22] + 2.5, 3.2), (sB[27] - sB[22] + .4, 2.5), (999, 2.2)]
-while s < bw.length - 3:
-    p, d, n = frame_(bw, s); a, b = next((a, b) for a, b in zip(W_, W_[1:]) if a[0] <= s <= b[0]); cb = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); t = rnd.choice(('Bike', 'Bike', 'Rack', 'Moto', 'Moto', 'Moto', 'Bike', 'Rack', 'BenchS', 'Scooter')); c = along(p, d, 0, n, cb - {'Moto': .95, 'Bike': .95, 'Rack': 1.2, 'BenchS': .9, 'Scooter': .8}[t])
+OUT['things'] = [['Planter', round(p[0] + n[0] * .35, 2), round(p[1] + n[1] * .35, 2), round(math.atan2(n[0], n[1]), 2)] for p, d, n in PLT]; s = 27.5
+while s < 99:
+    t = rnd.choice(('Bike', 'Bike', 'Rack', 'Moto', 'Moto', 'Moto', 'Bike', 'Rack', 'BenchS', 'Scooter')); c, d, n = cp('B', s, {'Moto': 1.2, 'Bike': 1.2, 'Rack': 1.3, 'BenchS': 1.1, 'Scooter': 1.1}[t])
     y = math.atan2(n[0], n[1]) + {'Moto': 0, 'Bike': 0, 'Rack': 0, 'BenchS': math.pi, 'Scooter': .5}[t] + rnd.uniform(-.14, .14) * (t != 'BenchS')
-    if not any(math.dist(c, (G['x'] + G['e'][0] * 4, G['z'] + G['e'][1] * 4)) < 3.4 for G in OUT['gates']) and unary_union([R1, R2]).distance(Point(c)) > -1: OUT['things'].append([t, round(c[0], 2), round(c[1], 2), round(y, 2)])
+    if not any(math.dist(c, (G['x'] + G['e'][0] * 4, G['z'] + G['e'][1] * 4)) < 3.4 for G in OUT['gates']): OUT['things'].append([t, round(c[0], 2), round(c[1], 2), round(y, 2)])
     s += {'Moto': 1.15, 'Bike': .95, 'Rack': 2.3, 'BenchS': 2.6, 'Scooter': 1.1}[t]
 # spots for the guards, inside the rail of the gates that have one
 OUT['guards'] = []

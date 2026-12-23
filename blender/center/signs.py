@@ -51,12 +51,10 @@ class Signs:
         if bend is None:
             d = (e[1], -e[0]); q = [(c[0] - d[0] * wd / 2, c[1] - ht / 2, c[2] - d[1] * wd / 2), (c[0] + d[0] * wd / 2, c[1] - ht / 2, c[2] + d[1] * wd / 2)]; q += [(q[1][0], c[1] + ht / 2, q[1][2]), (q[0][0], c[1] + ht / 2, q[0][2])]
             K.face(mat, q, (e[0], 0, e[1]), uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]); return
-        y = y if y is not None else c[1]; k = max(2, int(wd / .8))
-        P = []
-        for i in range(k + 1): (x, z), n_ = bend.at(s - wd / 2 + wd * i / k); P.append((x + n_[0] * off, z + n_[1] * off, n_))
-        A = P
-        for i in range(k):
-            a, b = A[i], A[i + 1]; ua, ub = u0 + (u1 - u0) * i / k, u0 + (u1 - u0) * (i + 1) / k
-            K.face(mat, [(a[0], y - ht / 2, a[1]), (b[0], y - ht / 2, b[1]), (b[0], y + ht / 2, b[1]), (a[0], y + ht / 2, a[1])], (a[2][0], 0, a[2][1]), uv=[(ua, v0), (ub, v0), (ub, v1), (ua, v1)])
+        # (cut where the wall turns, and set off square to it, so the letters lie on the board round a corner)
+        y = y if y is not None else c[1]; r = bend.cut([s + wd * t / 8 for t in range(-4, 5)]).sub(s - wd / 2, s + wd / 2); O = r.off(off)
+        for i in range(len(O) - 1):
+            a, b, e_ = O[i], O[i + 1], r.E[i]; ua, ub = (u0 + (u1 - u0) * r.S[k] / r.L for k in (i, i + 1))
+            K.face(mat, [(a[0], y - ht / 2, a[1]), (b[0], y - ht / 2, b[1]), (b[0], y + ht / 2, b[1]), (a[0], y + ht / 2, a[1])], (e_[0], 0, e_[1]), uv=[(ua, v0), (ub, v0), (ub, v1), (ua, v1)])
 
     def save(self, p): self.im.save(p, optimize=True)

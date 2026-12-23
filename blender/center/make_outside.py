@@ -251,7 +251,9 @@ for l, r in [x for ring in rings_of(U) for x in runs(ring, label)]:
             K.tube('ctr_metal', P3(a1[i], 9.0), P3(a0[i], 9.5), .035, GREY, 5); K.tube('ctr_metal', P3(a1[i], 9.0), P3(a0[i], 8.7), .035, GREY, 5)
             if i: K.tube('ctr_metal', P3(a1[i - 1], 9.0), P3(a1[i], 9.0), .06, GREY, 6); K.tube('ctr_metal', P3(a0[i - 1], 9.5), P3(a1[i], 9.0), .022, GREY, 4); K.tube('ctr_metal', P3(a0[i - 1], 8.72), P3(a0[i], 8.72), .04, GREY, 5)
         for n, u, wd in (('cin_en', .22, 6.2), ('cin_heart', .52, 2.5), ('cin_he', .81, 6.0)): (x, z), e = f.at(f.L * u); SG.put(K, n, (x + e[0] * 1.35, 10.35 if n != 'cin_heart' else 10.7, z + e[1] * 1.35), e, wd, bend=f, s=f.L * u, off=1.35)
-        (x, z), e = f.at(f.L * .52); SG.put(K, 'fash', (x, 6.7, z), e, 8.2, bend=f, s=f.L * .52, off=.32)
+        (x, z), e = f.at(f.L * .52); bd_ = f.sub(f.L * .52 - 4.9, f.L * .52 + 4.9); bd_.strip('ctr_paint', .3, 5.35, .3, 8.0, col=DARK); [bd_.strip('ctr_paint', *q, want=w, col=DARK) for q, w in (((.3, 8.0, 0, 8.0), (0, 1, 0)), ((.3, 5.35, 0, 5.35), (0, -1, 0)))]
+        for q in (0, 1): (bx, bz), be = bd_.at(bd_.L * q); K.box('ctr_paint', (bx + be[0] * .15, 6.675, bz + be[1] * .15), be, (.3, 2.65, .04), DARK)
+        SG.put(K, 'fash', (x, 6.7, z), e, 8.2, bend=f, s=f.L * .52, off=.34)
     elif l == 'A_kg': stone(r, BASE, 5.4); ribbon(r.sub(0, max(4, r.L * .55)), 5.4, 7.3); stone(r.sub(max(4, r.L * .55), r.L), 5.4, 7.3); stone(r, 7.3, top)
     elif l in ('B_c', 'B_pl'):
         r.strip('ctr_metal', .12, BASE, .12, 5.2, col=DARK2); r.strip('ctr_metal', .12, 5.2, 0, 5.2, want=(0, 1, 0), col=DARK2); r.strip('ctr_metal', .12, BASE, -.3, BASE, want=(0, -1, 0), col=DARK2)

@@ -87,7 +87,7 @@ class Kit:
             J['accessors'].append(d); return len(J['accessors']) - 1
         for (zone, mat), b in sorted(self.g.items()):
             if mat not in names: names[mat] = len(J['materials']); J['materials'].append(dict(name=mat, **mats.get(mat, {})))
-            P = np.array(b['p'], '<f4'); N = np.array(b['n'], '<f4'); U = np.array(b['uv'], '<f4'); U[:, 1] = 1 - U[:, 1] if mat.startswith('ctr_sign') else -U[:, 1]
+            P = np.array(b['p'], '<f4'); N = np.array(b['n'], '<f4'); U = np.array(b['uv'], '<f4'); U[:, 1] = 1 - U[:, 1] if mat.startswith(('ctr_sign', 'ctr_ware')) else -U[:, 1]
             C = np.ones((len(P), 4)); C[:, :3] = np.clip(np.array(b['c']), 0, 1); C = (C * 255 + 0.5).astype('u1')
             key = np.concatenate([np.round(P, 3), np.round(N, 2), np.round(U, 4), C.astype('<f4')], 1); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
             I = inv.reshape(-1)[np.array(b['i'])]; P, N, U, C = P[first], N[first], U[first], C[first]
