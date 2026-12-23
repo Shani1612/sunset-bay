@@ -52,6 +52,8 @@ P('roll_a roll_e', 'floral_jacquard', 0.35, k=0.95, grime=0.08, bump=0.4); P('ro
 P('umb umb_g', 'linen', 0.40, k=0.7, grime=0.4, bump=0.3); P('fur_ginger fur_grey', 'curly_teddy_natural', 0.16, k=1.0, grime=0.1, bump=0.9, depth=0.004, pat=9.0); P('fur_white', 'curly_teddy_natural', 0.16, k=1.0, grime=0.12, bump=0.9, depth=0.004)
 P('root', 'japanese_camphor_bark', 0.7, mode='raw', grime=0.3, bump=0.9, depth=0.008); P('soil', 'brown_mud_leaves_01', 1.1, mode='raw', grime=0.2, bump=0.9, depth=0.01); P('marble', 'marble', 0.7, k=0.8, grime=0.1, bump=0.0)
 P('galv steel alu', 'metal', 0.5, k=0.7, rust=0.22, grime=0.35, bump=0.15); P('paper', 'linen', 0.5, k=0.3, grime=0.3, bump=0.1); P('bag_black', 'dirty_concrete', 0.4, k=0.4, grime=0.12, bump=0.35, depth=0.012); P('rattan', 'linen', 0.12, k=1.0, grime=0.3, bump=0.9)
+K.SPEC.update({'mpaint': ('#e8e8e5', 0.24, 0.0, 'worn'), 'st_dkgrey2': ('#5b5f64', 0.4, 0.0, 'plastic'), 'mplast': ('#26282a', 0.62, 0.0, 'plastic'), 'mtyre': ('#1b1b1c', 0.92, 0.0, 'rubber'), 'malloy': ('#9b9ea2', 0.38, 0.85, 'brushed'), 'blink': ('#e0822a', 0.18, 0.0, 'plain'), 'smoke': ('#3a444b', 0.10, 0.0, 'plain')})
+P('mpaint', 'green_metal_rust', 0.55, k=0.22, rust=0.10, grime=0.42, bump=0.04); P('mplast', 'leather', 0.30, k=0.45, grime=0.50, bump=0.18); P('mtyre', 'dirty_concrete', 0.35, k=0.7, grime=0.65, bump=0.35); P('malloy', 'metal', 0.35, k=0.8, rust=0.16, grime=0.45, bump=0.12); P('blink smoke', 'dirty_concrete', 0.6, k=0.12, grime=0.25, bump=0.0)
 P('plate_y', 'dirty_concrete', 0.5, k=0.2, grime=0.35, bump=0.05)
 
 
@@ -190,18 +192,78 @@ def scooter():
     b.box((0.09, 0.07, 0.035), 'screen_dark', at=T(0.27, 0, 1.10), rot=M, bevel=0.01); b.tube([T(-0.10, 0.06, 0.10), (-0.14, 0.17, 0.0)], 0.008, 'steel', segs=5); return b.done()
 
 
+def loft(b, secs, key, seg=22, p=2.6, ax='x', caps=True):
+    """a sculpted shell through sections across x (or z): (place, y, other axis' centre, half width, half height[, squareness])"""
+    rows = []
+    for s_ in secs:
+        t, y0, c, hw, hh = s_[:5]; e = 2 / (s_[5] if len(s_) > 5 else p); row = []
+        for k in range(seg):
+            a = 2 * math.pi * k / seg; u, v = math.cos(a), math.sin(a); y = y0 + hw * math.copysign(abs(u) ** e, u); w = c + hh * math.copysign(abs(v) ** e, v)
+            row.append(b.bm.verts.new((t, y, w) if ax == 'x' else (w, y, t)))
+        rows.append(row)
+    F = [b.bm.faces.new((rows[j][i], rows[j][(i + 1) % seg], rows[j + 1][(i + 1) % seg], rows[j + 1][i])) for j in range(len(rows) - 1) for i in range(seg)]
+    if caps: F += [b.bm.faces.new(rows[0][::-1]), b.bm.faces.new(rows[-1])]
+    import bmesh as _bm
+    _bm.ops.recalc_face_normals(b.bm, faces=F); b._set(F, key, True)
+
+
+def spin(b, prof, c, key, seg=30):
+    """a wheel's part turned round the y axis: prof [(radius, y)] closed"""
+    R = [[b.bm.verts.new((c[0] + r * math.cos(2 * math.pi * k / seg), c[1] + y, c[2] + r * math.sin(2 * math.pi * k / seg))) for r, y in prof] for k in range(seg)]; n = len(prof)
+    F = [b.bm.faces.new((R[k][i], R[k][(i + 1) % n], R[(k + 1) % seg][(i + 1) % n], R[(k + 1) % seg][i])) for k in range(seg) for i in range(n)]
+    import bmesh as _bm
+    _bm.ops.recalc_face_normals(b.bm, faces=F); b._set(F, key, True)
+
+
 def moto():
-    """a big city scooter parked on its stand: a delivery box on the back"""
-    b = Build('Moto'); c = 'moto_white'
-    for x in (-0.62, 0.66): b.cyl(0.255, 0.255, 0.12, 'tyre', at=(x, 0.06, 0.255), rot=RX(90), segs=22, bevel=0.03); b.cyl(0.16, 0.16, 0.124, 'alu', at=(x, 0.062, 0.255), rot=RX(90), segs=16)
-    b.prism([(-0.80, 0.42), (-0.42, 0.34), (-0.30, 0.22), (0.26, 0.20), (0.34, 0.30), (0.24, 0.33), (-0.16, 0.34), (-0.22, 0.66), (-0.62, 0.72), (-0.92, 0.66)], 0.30, c, axis='y', bevel=0.05)
-    b.prism([(0.22, 0.28), (0.38, 0.30), (0.52, 0.62), (0.50, 0.98), (0.38, 1.02), (0.30, 0.70)], 0.40, c, axis='y', bevel=0.05); b.prism([(0.44, 0.50), (0.92, 0.50), (0.86, 0.56), (0.62, 0.62), (0.46, 0.60)], 0.15, c, axis='y', bevel=0.03)
-    b.prism([(-0.88, 0.70), (-0.30, 0.68), (-0.20, 0.74), (-0.30, 0.80), (-0.60, 0.80), (-0.86, 0.86)], 0.28, 'seat', axis='y', bevel=0.03); b.box((0.46, 0.22, 0.02), 'tyre', at=(0.04, 0, 0.335))
-    b.tube([(0.66, 0, 0.27), (0.44, 0, 0.98)], 0.03, 'st_black', segs=8); b.tube([(0.32, -0.36, 1.06), (0.40, -0.12, 1.05), (0.40, 0.12, 1.05), (0.32, 0.36, 1.06)], 0.016, 'st_black', segs=6)
-    for s in (-1, 1): b.tube([(0.34, s * 0.26, 1.06), (0.30, s * 0.37, 1.06)], 0.022, 'tyre', segs=8); b.tube([(0.40, s * 0.18, 1.06), (0.44, s * 0.30, 1.22)], 0.006, 'st_black', segs=4); b.box((0.03, 0.13, 0.08), 'st_black', at=(0.45, s * 0.33, 1.20), bevel=0.012)
-    b.prism([(0.50, 1.00), (0.56, 1.00), (0.42, 1.38), (0.385, 1.38)], 0.36, 'light_clear', axis='y'); b.box((0.05, 0.20, 0.13), 'light_clear', at=(0.535, 0, 0.76), rot=RY(-8), bevel=0.02); b.box((0.04, 0.22, 0.07), 'light_red', at=(-0.915, 0, 0.64), bevel=0.01)
-    b.box((0.012, 0.20, 0.15), 'plate_y', at=(-0.90, 0, 0.42), rot=RY(-14)); b.box((0.40, 0.40, 0.36), 'st_red', at=(-0.86, 0, 0.90), bevel=0.03); b.cyl(0.055, 0.045, 0.42, 'st_black', at=(-0.36, -0.20, 0.28), rot=RY(-80), segs=12)
-    b.tube([(-0.05, 0.14, 0.24), (-0.10, 0.26, 0.0)], 0.013, 'st_black', segs=6); return b.done()
+    """a big city scooter on its stand, one of the thousands parked on the pavements: a sculpted fairing, a two-level leather seat,
+    black plastic below, cast wheels with brake discs, an exhaust with its heat shield, mirrors, a smoked screen, a top case"""
+    b = Build('Moto'); c = 'mpaint'; bl = 'mplast'; Y = 0.0
+    for x, w in ((-0.62, 0.066), (0.70, 0.058)):
+        r = 0.262; spin(b, [(r - 0.075, -w * 0.8), (r - 0.03, -w), (r - 0.008, -w * 0.72), (r - 0.001, -w * 0.36), (r - 0.007, -w * 0.30), (r - 0.007, -w * 0.22), (r, -w * 0.16), (r, w * 0.16), (r - 0.007, w * 0.22), (r - 0.007, w * 0.30), (r - 0.001, w * 0.36), (r - 0.008, w * 0.72), (r - 0.03, w), (r - 0.075, w * 0.8)], (x, 0, r), 'mtyre', 32)
+        spin(b, [(r - 0.074, -w * 0.82), (r - 0.066, -w * 0.82), (r - 0.066, w * 0.82), (r - 0.074, w * 0.82), (r - 0.092, w * 0.35), (r - 0.092, -w * 0.35)], (x, 0, r), 'malloy', 28); b.cyl(0.045, 0.045, w * 1.7, 'malloy', at=(x, w * 0.85, r), rot=RX(90), segs=12, bevel=0.006)
+        for k in range(5): a = 2 * math.pi * k / 5 + 0.3; b.box((0.15, 0.026, 0.034), 'malloy', at=(x + 0.105 * math.cos(a), 0, r + 0.105 * math.sin(a) - 0.0), rot=RY(-math.degrees(a)), bevel=0.006)
+        spin(b, [(0.115, -w - 0.006), (0.115, -w - 0.011), (0.062, -w - 0.011), (0.062, -w - 0.006)], (x, 0, r), 'steel', 26); b.box((0.05, 0.035, 0.085), 'st_black', at=(x - 0.10, -w - 0.01, r + 0.02), rot=RY(20), bevel=0.008)
+    # the front: its mudguard over the wheel, the fork, the shield with the lamps in it
+    n = 11; A = [math.radians(18 + 140 * k / (n - 1)) for k in range(n)]; rows = []
+    for a in A: rows.append([b.bm.verts.new((0.70 + q * math.cos(a), y, 0.262 + q * math.sin(a))) for y, q in ((-0.082, 0.262), (-0.078, 0.292), (-0.045, 0.314), (0, 0.320), (0.045, 0.314), (0.078, 0.292), (0.082, 0.262))])
+    b._set([b.bm.faces.new((rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i], rows[j][i])) for j in range(n - 1) for i in range(6)], c, True); b._set([b.bm.faces.new([b.bm.verts.new(v.co + Vector((0.70 - v.co.x, 0, 0.262 - v.co.z)) * 0.02) for v in (rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1])]) for j in range(n - 1) for i in range(6)], bl, True)
+    for q in (-1, 1): b.tube([(0.70, q * 0.088, 0.262), (0.52, q * 0.088, 0.70)], 0.019, 'steel', segs=9)
+    loft(b, [(0.36, 0, 0.385, 0.13, 0.05), (0.44, 0, 0.42, 0.185, 0.075), (0.56, 0, 0.455, 0.215, 0.095), (0.68, 0, 0.475, 0.225, 0.115), (0.80, 0, 0.475, 0.215, 0.125), (0.90, 0, 0.455, 0.19, 0.115), (0.99, 0, 0.425, 0.15, 0.085), (1.05, 0, 0.40, 0.10, 0.05)], c, 26, 2.8, 'z')
+    loft(b, [(0.30, 0, 0.335, 0.20, 0.035), (0.42, 0, 0.325, 0.235, 0.045), (0.62, 0, 0.345, 0.245, 0.05), (0.84, 0, 0.355, 0.235, 0.05), (0.96, 0, 0.36, 0.20, 0.045)], bl, 20, 3.4, 'z')
+    for q in (-1, 1):
+        loft(b, [(0.545, q * 0.115, 0.755, 0.050, 0.028), (0.585, q * 0.112, 0.78, 0.066, 0.045), (0.602, q * 0.108, 0.79, 0.058, 0.038)], 'light_clear', 14, 2.3); loft(b, [(0.53, q * 0.185, 0.835, 0.030, 0.014), (0.562, q * 0.170, 0.845, 0.034, 0.015)], 'blink', 10, 2.3)
+        b.box((0.20, 0.012, 0.018), bl, at=(0.47, q * 0.222, 0.62), rot=RY(-60), bevel=0.004)
+    b.prism([(0.585, 0.56), (0.600, 0.56), (0.600, 0.66), (0.590, 0.68), (0.578, 0.66)], 0.20, bl, axis='y', bevel=0.004)
+    S = [[b.bm.verts.new((0.51 - 0.155 * t - 0.10 * abs(y) ** 1.6 / 0.10 * 0.55, y * (1 - 0.28 * t), 0.98 + 0.40 * t)) for y in (-0.19, -0.13, -0.065, 0, 0.065, 0.13, 0.19)] for t in (0, 0.33, 0.66, 1)]
+    F = [(S[j][i], S[j][i + 1], S[j + 1][i + 1], S[j + 1][i]) for j in range(3) for i in range(6)]; b._set([b.bm.faces.new(f) for f in F] , 'smoke', True); b._set([b.bm.faces.new([b.bm.verts.new(v.co - Vector((0.006, 0, 0))) for v in f[::-1]]) for f in F], 'smoke', True)
+    # (the fairing's panel joints and the dark stripe along its sides and the tail's)
+    for q in (-1, 1): b.tube([(0.556, q * 0.05, 0.93), (0.592, q * 0.055, 0.83), (0.606, q * 0.04, 0.72)], 0.0035, bl, segs=4); b.tube([(-0.30, q * 0.178, 0.60), (-0.52, q * 0.193, 0.655), (-0.76, q * 0.176, 0.70), (-0.95, q * 0.125, 0.745)], 0.008, 'st_dkgrey2', segs=5, bend=0.02); b.tube([(-0.28, q * 0.168, 0.52), (-0.50, q * 0.188, 0.56), (-0.76, q * 0.168, 0.635)], 0.0035, bl, segs=4, bend=0.02)
+    # the bars, the dials, the mirrors
+    loft(b, [(0.27, 0, 1.035, 0.09, 0.028), (0.33, 0, 1.055, 0.13, 0.042), (0.42, 0, 1.055, 0.12, 0.042), (0.47, 0, 1.03, 0.08, 0.025)], bl, 16, 2.6); b.box((0.075, 0.15, 0.012), 'screen_dark', at=(0.325, 0, 1.094), rot=RY(-14), bevel=0.004)
+    for q in (-1, 1):
+        b.tube([(0.36, q * 0.10, 1.05), (0.34, q * 0.24, 1.065), (0.29, q * 0.375, 1.055)], 0.013, 'steel', segs=8); b.tube([(0.325, q * 0.255, 1.063), (0.288, q * 0.38, 1.055)], 0.019, 'mtyre', segs=10); b.box((0.05, 0.05, 0.045), bl, at=(0.345, q * 0.215, 1.04), bevel=0.01); b.tube([(0.385, q * 0.215, 1.06), (0.375, q * 0.35, 1.045)], 0.006, 'steel', segs=6)
+        b.tube([(0.36, q * 0.20, 1.08), (0.40, q * 0.27, 1.20), (0.40, q * 0.32, 1.255)], 0.007, 'st_black', segs=6); loft(b, [(0.385, q * 0.335, 1.29, 0.062, 0.038), (0.41, q * 0.335, 1.29, 0.060, 0.036), (0.43, q * 0.33, 1.288, 0.035, 0.02)], bl, 14, 2.6); b.box((0.004, 0.106, 0.060), 'screen_dark', at=(0.383, q * 0.335, 1.26), bevel=0.0)
+    # the tunnel and the boards for the feet, the rear body, the seat
+    loft(b, [(-0.30, 0, 0.40, 0.115, 0.13), (-0.10, 0, 0.375, 0.10, 0.115), (0.12, 0, 0.36, 0.095, 0.105), (0.32, 0, 0.38, 0.11, 0.13)], c, 18, 3.0); loft(b, [(-0.26, 0, 0.255, 0.20, 0.035), (-0.16, 0, 0.25, 0.235, 0.032), (0.18, 0, 0.255, 0.235, 0.032), (0.36, 0, 0.31, 0.20, 0.05)], bl, 20, 4.0)
+    for q in (-1, 1): b.box((0.34, 0.10, 0.008), 'mtyre', at=(0.02, q * 0.165, 0.285), bevel=0.002)
+    loft(b, [(-0.20, 0, 0.54, 0.125, 0.13), (-0.32, 0, 0.555, 0.175, 0.145), (-0.52, 0, 0.60, 0.19, 0.125), (-0.74, 0, 0.665, 0.175, 0.10), (-0.92, 0, 0.72, 0.135, 0.072), (-1.03, 0, 0.75, 0.085, 0.04)], c, 26, 2.7); loft(b, [(-0.24, 0, 0.42, 0.13, 0.07), (-0.44, 0, 0.45, 0.165, 0.07), (-0.68, 0, 0.545, 0.15, 0.055), (-0.86, 0, 0.625, 0.11, 0.035)], bl, 18, 3.0)
+    loft(b, [(-0.13, 0, 0.705, 0.075, 0.022), (-0.20, 0, 0.725, 0.125, 0.045), (-0.34, 0, 0.735, 0.165, 0.052), (-0.48, 0, 0.748, 0.172, 0.055), (-0.54, 0, 0.785, 0.165, 0.062), (-0.60, 0, 0.805, 0.160, 0.058), (-0.78, 0, 0.822, 0.140, 0.050), (-0.90, 0, 0.822, 0.095, 0.028)], 'seat', 24, 3.0)
+    for q in (-1, 1): b.tube([(-0.62, q * 0.172, 0.765), (-0.80, q * 0.178, 0.80), (-1.00, q * 0.13, 0.835), (-1.06, 0, 0.84)], 0.012, 'steel', segs=8, bend=0.05); b.box((0.16, 0.010, 0.016), 'steel', at=(-0.62, q * 0.193, 0.60), rot=RY(16), bevel=0.003)
+    loft(b, [(-1.055, 0, 0.745, 0.082, 0.030), (-1.03, 0, 0.745, 0.100, 0.038)], 'light_red', 16, 2.8); 
+    for q in (-1, 1): loft(b, [(-1.025, q * 0.125, 0.735, 0.022, 0.016), (-0.985, q * 0.135, 0.735, 0.026, 0.02)], 'blink', 10, 2.3)
+    b.prism([(-0.90, 0.63), (-0.86, 0.63), (-1.00, 0.36), (-1.04, 0.36)], 0.17, bl, axis='y', bevel=0.006); b.box((0.008, 0.185, 0.155), 'plate_y', at=(-1.028, 0, 0.375), rot=RY(27)); 
+    for k in range(6): b.box((0.004, 0.012, 0.045), 'mtyre', at=(-1.033 + 0.0, -0.068 + k * 0.027, 0.445), rot=RY(27))
+    # the engine's case on the left, the exhaust on the right, the shock absorbers, the stand
+    loft(b, [(-0.72, 0.155, 0.27, 0.030, 0.075), (-0.64, 0.155, 0.28, 0.040, 0.100), (-0.40, 0.16, 0.30, 0.040, 0.085), (-0.24, 0.155, 0.31, 0.036, 0.090), (-0.18, 0.15, 0.31, 0.022, 0.060)], 'malloy', 18, 3.2); b.cyl(0.055, 0.055, 0.02, bl, at=(-0.27, 0.215, 0.31), rot=RX(90), segs=16, bevel=0.005); b.box((0.30, 0.06, 0.10), bl, at=(-0.60, 0.15, 0.39), bevel=0.02)
+    b.tube([(-0.12, -0.10, 0.27), (-0.26, -0.15, 0.22), (-0.42, -0.165, 0.25)], 0.020, 'steel', segs=8, bend=0.05); loft(b, [(-0.40, -0.175, 0.255, 0.034, 0.040), (-0.46, -0.178, 0.268, 0.050, 0.062), (-0.80, -0.185, 0.345, 0.052, 0.066), (-0.86, -0.185, 0.358, 0.036, 0.046)], 'st_black', 18, 2.5); b.prism([(-0.48, 0.255), (-0.78, 0.325), (-0.79, 0.395), (-0.49, 0.325)], 0.008, 'steel', axis='y', at=(0, -0.240, 0), bevel=0.002); b.cyl(0.018, 0.018, 0.03, 'mtyre', at=(-0.855, -0.185, 0.358), rot=RY(-90), segs=10)
+    for q in (-1, 1):
+        b.tube([(-0.66, q * 0.115, 0.30), (-0.60, q * 0.125, 0.56)], 0.013, 'steel', segs=7)
+        for k in range(7): t = k / 6; b.cyl(0.028, 0.028, 0.012, bl, at=(-0.655 + 0.05 * t, q * (0.116 + 0.008 * t), 0.34 + 0.17 * t), rot=RY(13), segs=10)
+    b.tube([(-0.10, 0.12, 0.23), (-0.16, 0.24, 0.012), (-0.22, 0.25, 0.012)], 0.012, 'st_black', segs=7, bend=0.03)
+    # the top case on its rack
+    loft(b, [(0.865, 0, -0.93, 0.165, 0.135), (0.885, 0, -0.93, 0.195, 0.165), (0.985, 0, -0.935, 0.215, 0.185)], bl, 24, 3.6, 'z'); loft(b, [(0.988, 0, -0.935, 0.219, 0.189), (1.05, 0, -0.93, 0.215, 0.182), (1.125, 0, -0.92, 0.185, 0.150), (1.155, 0, -0.915, 0.12, 0.095)], c, 24, 3.4, 'z'); b.box((0.012, 0.26, 0.035), 'light_red', at=(-1.122, 0, 1.0), bevel=0.004); b.box((0.02, 0.06, 0.03), 'steel', at=(-1.118, 0, 0.955), bevel=0.004)
+    return b.done()
 
 
 def kiosk():
@@ -391,8 +453,8 @@ def bench():
 
 K.SPEC['porcelain_g'] = ('#6b4a34', 0.25, 0.0, 'plain')
 BIG = {'FicusTrunk', 'AdPanel', 'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'StopPost'}
-PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, roots, barrier, ficus_trunk, ad_panel, bench]
-TEXEL = {'FicusTrunk': 0.9, 'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.2}
+PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, barrier, ad_panel, bench]
+TEXEL = {'FicusTrunk': 0.9, 'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.35}
 
 
 def main():
@@ -418,6 +480,7 @@ def main():
     bpy.ops.mesh.primitive_plane_add(size=80); w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.80, 0.88, 1)
     sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.2; sun.rotation_euler = (math.radians(48), 0, math.radians(-35)); sc.collection.objects.link(sun); sc.view_settings.view_transform = 'Standard'
     cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam; cam.location = (7.5, -11, 9.5); cam.data.lens = 30; cam.rotation_euler = (Vector((7.5, y * 0.45, 0.6)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    if len(obs) == 1: d = max(obs[0].dimensions); o = obs[0].location; cam.location = (o.x + d * 0.75, o.y - d * 1.15, d * 0.75); cam.rotation_euler = (Vector((o.x, o.y, obs[0].dimensions.z * 0.45)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
     sc.render.filepath = os.path.join(RENDERS, 'tlvstreet.jpg'); sc.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
 
 

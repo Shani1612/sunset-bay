@@ -4301,7 +4301,7 @@ function tlvStreetPlace(X){
   const dec=(c,x,y,z,a,w,h,up,cv)=>{cell(TLVSX.dec,x,z).push([c,x,y,z,a,w,h,up?1:0,cv||0]);};
   const inShop=(p,m)=>STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+0.5+m&&q[1]>-7&&q[1]<1.5;})||DZE.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<8);
   // (how far each piece comes out from the curb or the wall, its half length, how it's turned: 0 facing the road, 1 the walk, 2 along)
-  const DM={Moto:[0.80,1.0,2],Scooter:[0.6,0.6,2],Bike:[0.65,0.9,0],Rack:[1.75,0.95,1],RackShare:[1.75,1.6,3],BinPair:[0.9,1.0,1],BinBig:[1.1,0.8,1],BinOrange:[0.7,0.5,1],BenchS:[0.72,0.9,1],Cabinet:[0.5,0.9,1],Planter:[1.25,0.7,0],Barrier:[0.5,1.05,0],
+  const DM={Moto:[0.80,1.08,2],Scooter:[0.6,0.6,2],Bike:[0.65,0.9,0],Rack:[1.75,0.95,1],RackShare:[1.75,1.6,3],BinPair:[0.9,1.0,1],BinBig:[1.1,0.8,1],BinOrange:[0.7,0.5,1],BenchS:[0.72,0.9,1],Cabinet:[0.5,0.9,1],Planter:[1.25,0.7,0],Barrier:[0.5,1.05,0],
     Cafe:[0.85,1.35,0],Crates:[0.55,1.0,0],Bags:[0.8,0.95,0],CatSit:[0.35,0.3,0],CatLie:[0.35,0.4,0],Rolls:[0.95,1.15,0]};
   const TRY=[0,2.5,-2.5,5,-5,8,-8];
   const pick2=(W,u)=>{let t=0;for(const k in W)t+=W[k];u*=t;for(const k in W){u-=W[k];if(u<=0)return k;}return null;};
