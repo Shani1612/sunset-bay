@@ -1508,7 +1508,7 @@ function ctrTex(n,rep){const T=ctrL.load('assets/tex/'+n+'.jpg',t=>mobShrinkIf(t
 function ctrPbr(n,rep){return {map:ctrTex(n+'_albedo',rep),normalMap:ctrTex(n+'_normal',rep),roughnessMap:MOBILE?null:ctrTex(n+'_rough',rep),roughness:1};}
 function ctrBoard(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const T=new THREE.CanvasTexture(c);T.encoding=THREE.sRGBEncoding;T.wrapS=T.wrapT=THREE.RepeatWrapping;T.anisotropy=MAX_ANISO;return T;}
 function ctrMat(n){if(CTR.mats[n])return CTR.mats[n];const S=o=>new THREE.MeshStandardMaterial({vertexColors:true,...o});let M;
-  if(n==='ctr_stone'){M=S(ctrPbr('ctrstone',2.7));M.color.setRGB(0.93,0.87,0.77);M.normalScale.set(0.7,0.7);
+  if(n==='ctr_stone'){M=S(ctrPbr('ctrstone',2.7));M.color.setRGB(1.02,0.96,0.86);M.normalScale.set(0.7,0.7);
     // (years of rain and streets: dark runs down from the edge and from the sills, soot at the foot, large pale and dark patches)
     M.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 cP;varying vec3 cNw;').replace('#include <begin_vertex>','#include <begin_vertex>\ncP=(modelMatrix*vec4(position,1.0)).xyz;cNw=normalize(mat3(modelMatrix)*normal);');
       s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 cP;varying vec3 cNw;\n'+CTR_NOISE).replace('#include <color_fragment>',`#include <color_fragment>
@@ -1516,7 +1516,7 @@ function ctrMat(n){if(CTR.mats[n])return CTR.mats[n];const S=o=>new THREE.MeshSt
 float big=cN(vec2(u*0.17,y*0.23));diffuseColor.rgb*=0.86+0.2*big;
 float run=smoothstep(0.52,0.92,cN(vec2(u*2.3,y*0.07))*0.62+cN(vec2(u*7.1,y*0.16+9.0))*0.42);
 float top=smoothstep(8.5,14.0,y)*0.55+smoothstep(3.2,5.4,y)*(1.0-smoothstep(5.4,5.5,y))*0.5+0.16;
-diffuseColor.rgb*=1.0-v*run*top*vec3(0.52,0.55,0.6);
+diffuseColor.rgb*=1.0-v*run*top*vec3(0.36,0.39,0.44);
 float ft=(1.0-smoothstep(0.1,1.5+cN(vec2(u*0.9,3.0)),y));diffuseColor.rgb*=1.0-v*ft*vec3(0.3,0.33,0.38);
 diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-0.72);}`);};M.customProgramCacheKey=()=>'ctrstone';}
   else if(n==='ctr_pave'){M=S(ctrPbr('ctrpave',2.3));M.color.setRGB(0.56,0.5,0.44);M.polygonOffset=true;M.polygonOffsetFactor=-1;M.polygonOffsetUnits=-2;}
@@ -1526,7 +1526,7 @@ diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-
   else if(/^ctr_(win|tow)/.test(n)){M=S({roughness:0.07,metalness:0.35,envMapIntensity:1.5});if(/lit$/.test(n)){M.emissive.setRGB(1,0.78,0.5);M.emissiveIntensity=0;M.userData.nt=/tow/.test(n)?0.9:0.85;
     M.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=0.25+vColor.rgb;');};M.customProgramCacheKey=()=>'ctrlit';}}
   else if(n==='ctr_glass'){M=new THREE.MeshStandardMaterial({color:'#9fb0b4',opacity:0.2,side:THREE.DoubleSide});glassFx(M);M.envMapIntensity=2;}
-  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true});M.userData.day=n==='ctr_lamp'?1.0:0.5;M.userData.ngt=n==='ctr_lamp'?1.6:0.8;}
+  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true});M.userData.day=n==='ctr_lamp'?1.0:0.36;M.userData.ngt=n==='ctr_lamp'?1.6:0.8;}
   else if(n==='ctr_tile'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrBoard(256,256,x=>{x.fillStyle='#b9ab95';x.fillRect(0,0,256,256);const r=rng(5);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=r()*14-7;x.fillStyle=`rgb(${196+v},${183+v},${162+v})`;x.fillRect(i*64+1,j*64+1,62,62);for(let k=0;k<26;k++){x.fillStyle=`rgba(${r()<0.5?'90,78,64':'240,232,218'},${0.1+r()*0.16})`;x.fillRect(i*64+r()*60,j*64+r()*60,1+r()*3,1+r()*3);}}})});
     M.map.repeat.set(1/2.4,1/2.4);M.combine=THREE.MixOperation;M.reflectivity=0.12;M.userData.day=0.72;M.userData.ngt=0.95;}
   else if(/^ctr_sign/.test(n)){if(!CTR.sheet){const T=CTR.sheet=ctrL.load('assets/tex/ctrsigns.png',t=>mobShrinkIf(t,1024));T.flipY=false;T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;}
@@ -1795,7 +1795,7 @@ const ST_MAPS=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','ao
 function stLoader(){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);
   TLVST.L.register(P=>({name:'SB_shared_textures',loadTexture(i){const T=P.json.textures[i],I=P.json.images[T.source];if(!I.uri||I.uri.startsWith('data:'))return null;const u='assets/st/'+I.uri;
     return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;t.u=u;stPhoneTex(t,/_col\./.test(u)?(/\/(gk|sg|sign|board)/.test(u)?1024:512):256);ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
-function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?45:62,OUT=MOBILE?70:90,MAX=MOBILE?3:7;let out=false;
+function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?45:62,OUT=MOBILE?70:90,MAX=MOBILE?(Math.hypot(cx-112,cz-285)<150?2:3):7;let out=false;   // (two by Dizengoff Center, whose own things take the memory of one)
   const L=TLVST.shops.map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).filter(q=>q.d<OUT*2||q.S.root||q.S.busy).sort((a,b)=>a.d-b.d);if(!L.length)return;     // (a phone holds the three nearest, a computer seven)
   for(let i=0;i<L.length;i++){const {S,d}=L[i];if(S.root&&(d>OUT||i>=MAX&&d>L[MAX-1].d+6)){tlvStreetOut(S);out=true;}}
   let n=TLVST.shops.filter(S=>S.root||S.busy).length;
@@ -3781,6 +3781,7 @@ function tlvStreetPlace(X){
           for(const d of [0,1])dec(32+(H(p.x,p.z+d,51)<0.5?0:1),p.x+Math.sin(a+d*Math.PI)*0.108,p.y+1.43,p.z+Math.cos(a+d*Math.PI)*0.108,a+d*Math.PI,1.18,1.80,1);break;}
       if(M.globe&&sw>=2.2)for(const s0 of each(M.globe,sg>0?12:34))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);break;}
       if(M.pole&&!/^כיכר/.test(e.name)&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
+          if(TLVD.dzo&&Math.hypot(p.x-112,p.z-285)<82)break;      // (none by Dizengoff Center)
           add('PoleWood',p,p.in+Math.PI/2,1,0.17);put(p.x,p.z);const k=e.name||e.k;(poles.get(k)||poles.set(k,[]).get(k)).push([p.x,p.y,p.z,p.in+Math.PI/2]);if(H(p.x,p.z,53)<0.7){const b=p.in+Math.PI;dec(H(p.x,p.z,54)<0.5?18:17+Math.floor(H(p.x,p.z,55)*3),p.x+Math.sin(b)*0.155,p.y+1.55,p.z+Math.cos(b)*0.155,b,0.26,0.36,1,0.15);}break;}
       // a building site: its hoarding along the wall, posters and tags on it, a barrier at each end
       if(M.hoard&&sw>=2.3)for(const s0 of each(M.hoard,sg>0?70:25)){const n=4+Math.floor(H(s0,e.k,56)*3),o=sw-0.35;let good=[];for(let i=0;i<n;i++){const s=s0+i*2.42,p=pt(s,h+o);if(!free(s,3)||inShop(p,1.5)||!onWalk(p)||!ok(p.x,p.z,1.2,0.4))break;good.push(p);}
@@ -3805,6 +3806,7 @@ function tlvStreetPlace(X){
     let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
   // the wires: from each pole to the next one on its street
   {const V=[],arm=(p,o,hh)=>[p[0]+Math.cos(p[3])*o-Math.sin(p[3])*-0.0,p[1]+hh,p[2]-Math.sin(p[3])*o];
+    if(TLVD.dzo&&TLVD.dzo.things)for(const [n,x,z,a] of TLVD.dzo.things){let hit=false;for(let i=-1;i<2&&!hit;i++)for(let j=-1;j<2&&!hit;j++){const L=TLVSX.cells.get((Math.floor(x/48)+i)+'|'+(Math.floor(z/48)+j));if(L&&L.some(o=>Math.hypot(o[1]-x,o[3]-z)<0.9))hit=true;}if(!hit)add(n,{x,y:tlvGroundY(x,z,1),z},a,1,0.4);}
     for(const P of poles.values()){const left=P.slice();let c=left.shift();while(left.length){let b=-1,bd=46;left.forEach((q,i)=>{const d=Math.hypot(q[0]-c[0],q[2]-c[2]);if(d<bd){bd=d;b=i;}});if(b<0){c=left.shift();continue;}const q=left.splice(b,1)[0];if(Math.hypot((c[0]+q[0])/2-8.9,(c[2]+q[2])/2+21.6)<44){c=q;continue;}      // (none over Dizengoff Square)
         const same=Math.cos(c[3]-q[3])>0?1:-1;for(const [o,hh] of [[-0.75,8.18],[-0.35,8.18],[0.35,8.18],[0.75,8.18],[-0.5,7.48],[0.5,7.48],[0,6.2]]){const A=arm(c,o,hh),Z=arm(q,o*same,hh),sag=bd*(hh<7?0.035:0.022)+Math.abs(o)*0.12,n=7;
           for(let i=0;i<n;i++){const f=k=>{const t=k/n;return [lerp(A[0],Z[0],t),lerp(A[1],Z[1],t)-sag*4*t*(1-t),lerp(A[2],Z[2],t)];};V.push(...f(i),...f(i+1));}}c=q;}}

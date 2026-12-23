@@ -59,7 +59,7 @@ def front(run, D=2.2, inside=False, y1=BASE, name=None):
         if 0 < k < len(r.P) - 1 and r.E[k][0] * r.E[k - 1][0] + r.E[k][1] * r.E[k - 1][1] > .9999 and min(abs(r.S[k] - run.L * m / n) for m in range(n + 1)) > .02: continue
         p, e = r.P[k], r.E[min(k, len(r.E) - 1)]; K.box('ctr_metal', (p[0] - e[0] * .04, (yp + yb) / 2, p[1] - e[1] * .04), (e[1], -e[0]), (.07 if 0 < k < len(r.P) - 1 else .16, yb - yp, .1), fr, skip='y+ y-')
     # the room behind: floor, back, ends, ceiling, its lights
-    B_ = r.off(-D); F_ = r.off(-.1); tint = [lin(c) for c in ('#e9e1d2', '#d9cdb8', '#cfd3d2', '#e4d9cf', '#bfae98', '#ddd8d0')][i % 6]
+    B_ = r.off(-D); F_ = r.off(-.1); tint = [lin(c) for c in ('#e9e1d2', '#d9cdb8', '#cfd3d2', '#e4d9cf', '#bfae98', '#ddd8d0')][i % 6]; tint = lin('#4a4540') if K.zone == 'AS_low' and A.exterior.project(Point(run.P[0])) > sA[24] - 8 else tint
     for k in range(len(B_) - 1):
         a, b, f1, f0 = B_[k], B_[k + 1], F_[k + 1], F_[k]; e = r.E[k]; lo, hi = g(tint, .62), g(tint, 1.0)
         K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(b, yb), P3(a, yb)], (e[0], 0, e[1]), col=[lo, lo, hi, hi]); K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(f1, yp), P3(f0, yp)], (0, 1, 0), col=g(WOOD, 1.1)); K.face('ctr_in', [P3(a, yb), P3(b, yb), P3(f1, yb), P3(f0, yb)], (0, -1, 0), col=g(tint, .8))

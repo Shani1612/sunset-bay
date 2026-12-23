@@ -1,7 +1,7 @@
 # the towers and what stands on the roofs (run by make_outside.py, in its names)
 def ringslab(mat, x, z, r0, r1, y0, y1, seg, col, a0=0, a1=2 * math.pi): K.lathe(mat, x, z, [(r0, y0), (r1, y0), (r1, y1), (r0, y1)], seg, col, a0, a1)
 # A: the office tower, blue glass drums between bays with a white grid
-K.zone = 'TWA'; cx, cz, R = 44.6, 249.4, 16.9; Y0, Y1 = ROOFY, 68.0; FL = 17; fh = (Y1 - Y0 - 2) / FL; BL = lin('#2d6fb6')
+K.zone = 'TWA'; cx, cz, R = 44.6, 249.4, 16.9; Y0, Y1 = ROOFY, 68.0; FL = 17; fh = (Y1 - Y0 - 2) / FL; BL = lin('#24598a')
 K.lathe('ctr_paint', cx, cz, [(R - 1.5, Y0), (R - 1.5, Y0 + 2)], 40, GREY)
 for s in range(3):
     a = s * 2 * math.pi / 3 + .35; half = math.radians(37)

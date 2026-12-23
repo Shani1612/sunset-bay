@@ -109,7 +109,14 @@ for s in range(6, int(LR.L) - 3, 14):       # (a bicycle in white: two wheels, t
         for k in range(14): t0, t1 = 2 * math.pi * k / 14, 2 * math.pi * (k + 1) / 14; K.face('ctr_lane', [q(c0 + math.cos(t0) * .3, math.sin(t0) * .3), q(c0 + math.cos(t1) * .3, math.sin(t1) * .3), q(c0 + math.cos(t1) * .24, math.sin(t1) * .24), q(c0 + math.cos(t0) * .24, math.sin(t0) * .24)], (0, 1, 0), col=WHITE)
     for (a, b), (c, d_) in (((-.42, 0), (-.05, .05)), ((-.42, 0), (-.2, .5)), ((-.2, .5), (.25, .5)), ((-.05, .05), (.25, .5)), ((-.05, .05), (-.23, .6)), ((.42, 0), (.22, .68)), ((.22, .68), (.38, .7))):
         l_ = math.hypot(c - a, d_ - b); px, py = -(d_ - b) / l_ * .03, (c - a) / l_ * .03; K.face('ctr_lane', [q(a + px, b + py), q(c + px, d_ + py), q(c - px, d_ - py), q(a - px, b - py)], (0, 1, 0), col=WHITE)
-for i in range(int(LR.L / 9)): (x, z), _ = LR.at(i * 9 + 4); OUT['nopark'].append([round(x, 1), round(z, 1), 6.5])
+for i in range(int(LR.L / 6) + 2): (x, z), _ = LR.at(i * 6); OUT['nopark'].append([round(x, 1), round(z, 1), 6.5])
+# bicycles, motorbikes, racks and benches in a long row by the curb of building B, as in the pictures: [kind, x, z, turn]
+OUT['things'] = []; bw = substring(B.exterior, sB[22], sB[28]); s = 8.0; W_ = [(0, 5.4), (sB[24] - sB[22] + 1.5, 5.2), (sB[24] - sB[22] + 13.5, 4.4), (sB[25] - sB[22] + 2.5, 3.2), (sB[27] - sB[22] + .4, 2.5), (999, 2.2)]
+while s < bw.length - 3:
+    p, d, n = frame_(bw, s); a, b = next((a, b) for a, b in zip(W_, W_[1:]) if a[0] <= s <= b[0]); cb = a[1] + (b[1] - a[1]) * (s - a[0]) / (b[0] - a[0]); t = rnd.choice(('Bike', 'Bike', 'Rack', 'Moto', 'Moto', 'Moto', 'Bike', 'Rack', 'BenchS', 'Scooter')); c = along(p, d, 0, n, cb - {'Moto': .95, 'Bike': .95, 'Rack': 1.2, 'BenchS': .9, 'Scooter': .8}[t])
+    y = math.atan2(n[0], n[1]) + {'Moto': 0, 'Bike': 0, 'Rack': 0, 'BenchS': math.pi, 'Scooter': .5}[t] + rnd.uniform(-.14, .14) * (t != 'BenchS')
+    if not any(math.dist(c, (G['x'] + G['e'][0] * 4, G['z'] + G['e'][1] * 4)) < 3.4 for G in OUT['gates']) and unary_union([R1, R2]).distance(Point(c)) > -1: OUT['things'].append([t, round(c[0], 2), round(c[1], 2), round(y, 2)])
+    s += {'Moto': 1.15, 'Bike': .95, 'Rack': 2.3, 'BenchS': 2.6, 'Scooter': 1.1}[t]
 # spots for the guards, inside the rail of the gates that have one
 OUT['guards'] = []
 for G in OUT['gates']:

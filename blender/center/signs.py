@@ -12,7 +12,7 @@ class Signs:
         self.im = Image.new('RGBA', (W, W), (0, 0, 0, 0)); self.d = ImageDraw.Draw(self.im); self.R = {}; self.x = self.y = self.h = 0
         for i, (t, c, b) in enumerate(SHOPS): self.board(f's{i}', t, c, b, 'rubik' if i % 3 else 'secular', 500, 92)
         for n in range(1, 8): self.gate(n, 'A' if n in (1, 3, 5, 7) else 'B')
-        self.text('cin_he', 'קולנוע הצומת', '#d3261f', 'amatic', 190); self.text('cin_en', 'CINEMA JUNCTION', '#d3261f', 'amatic', 190); self.heart()
+        self.text('cin_he', 'קולנוע הצומת', '#d3261f', 'amatic', 190, 5); self.text('cin_en', 'CINEMA JUNCTION', '#d3261f', 'amatic', 190, 5); self.heart()
         self.text('fash', 'MARENA', '#e8e8e6', 'secular', 150); self.text('pharm', 'בית מרקחת השדרה', '#2b3f8c', 'rubik', 90); self.text('pharmB', 'בית מרקחת  PHARMACY', '#4a2a8a', 'rubik', 90)
         for k, t in (('h42', '4.2'), ('h53', '5.3')): self.board(k, t, '#111', '#f4f4f2', 'rubik', 96, 84, ring='#c22')
         self.board('park', 'P', '#fff', '#1b57b0', 'rubik', 110, 110); self.board('parkt', 'חניון תת-קרקעי  24/7', '#fff', '#8c1f28', 'rubik', 520, 90); self.board('dir', 'דיזנגוף סנטר  שערים 7-1', '#fff', '#1d1d20', 'rubik', 620, 84)
@@ -31,8 +31,8 @@ class Signs:
         while self.d.textlength(t, self.font(f, s)) > w * .88: s -= 2
         self.d.text((x + w / 2, y + h / 2), t, c, self.font(f, s), anchor='mm')
 
-    def text(self, n, t, c, f, s):
-        t = heb(t); o = self.font(f, s); b = self.d.textbbox((0, 0), t, o); x, y, w, h = self.slot(n, b[2] - b[0] + 12, b[3] - b[1] + 12); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=c[:7] + '00'); self.d.text((x + 6 - b[0], y + 6 - b[1]), t, c, o, stroke_width=3 if f == 'amatic' else 0, stroke_fill=c)
+    def text(self, n, t, c, f, s, bold=0):
+        t = heb(t); o = self.font(f, s); b = self.d.textbbox((0, 0), t, o); x, y, w, h = self.slot(n, b[2] - b[0] + 12, b[3] - b[1] + 12); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=c[:7] + '00'); self.d.text((x + 6 - b[0], y + 6 - b[1]), t, c, o, stroke_width=bold, stroke_fill=c)
 
     def gate(self, n, b):
         x, y, w, h = self.slot(f'g{n}', 230, 230); self.d.ellipse([x, y, x + w, y + h], fill='#5d1420', outline='#e9e2da', width=6)

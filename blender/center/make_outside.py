@@ -23,7 +23,7 @@ OUT = dict(note='made by blender/center/make_outside.py', solids=[], gy=[], gate
 BASE, ROOFY, GY = 4.3, 13.2, 0.15
 
 # ---- colours
-W1 = (1, 1, 1); STEEL = lin('#a9adb0'); DARK = lin('#17181a'); DARK2 = lin('#26282b'); WHITE = lin('#e9e6de'); SOFF = lin('#dcd8ce'); BROWN = lin('#5b4030'); GREY = lin('#8b8d8e')
+W1 = (1, 1, 1); STEEL = lin('#a9adb0'); DARK = lin('#17181a'); DARK2 = lin('#26282b'); WHITE = lin('#e9e6de'); SOFF = lin('#dcd8ce'); BROWN = lin('#7d5438'); GREY = lin('#8b8d8e')
 MAROON = lin('#5d1420'); RED = lin('#b3231f'); WOOD = lin('#7a5334'); GREENS = [lin(c) for c in ('#3c5a24', '#4e6e2e', '#2f4a1e', '#5f7d3a', '#6d8443')]
 def g(c, k): return tuple(min(1, x * k) for x in c)
 
@@ -215,11 +215,11 @@ def top(p):
 def bridge(run, one):
     """a side of a bridge: beam, windows, a pale band with a sign, windows above (one: the north bridge)"""
     if one:
-        run.strip('ctr_paint', 0, BASE, 0, 5.8, col=SOFF); ribbon(run, 5.8, 7.9, lin('#dcd9d0'), 1.15, tone='#5f7180', lit=.55, mid=.3); stone(run, 7.9, 10.5); ribbon(run, 10.5, 14.4, lin('#c9ccd0'), 1.7, tone='#4b6a88', lit=.6, mid=.28, blind=.12); stone(run, 14.4, top)
+        run.strip('ctr_paint', 0, BASE, 0, 5.8, col=SOFF); ribbon(run, 5.8, 7.9, lin('#dcd9d0'), 1.15, tone='#5f7180', lit=.55, mid=.3); stone(run, 7.9, 10.5); ribbon(run, 10.5, 14.4, lin('#c9ccd0'), 1.7, tone='#41525f', lit=.6, mid=.28, blind=.12); stone(run, 14.4, top)
         for k in range(int(run.L / .55)): (x, z), e = run.at(.3 + k * .55); K.box('ctr_paint', (x - e[0] * .12, BASE - .16, z - e[1] * .12), (e[1], -e[0]), (.2, .34, .22), SOFF)
     else:
         run.strip('ctr_paint', 0, 5.3, 0, 5.62, col=SOFF); run.strip('ctr_led', .12, 5.62, .12, 6.95); run.strip('ctr_metal', 0, 5.62, .12, 5.62, want=(0, -1, 0), col=DARK2); run.strip('ctr_metal', .12, 6.95, 0, 6.95, want=(0, 1, 0), col=DARK2)
-        ribbon(run, 6.95, 8.7, DARK2, 1.5, tone='#39434c', lit=.6); run.strip('ctr_mesh', .1, 8.75, .1, 10.35); run.strip('ctr_paint', 0, 8.7, 0, 10.4, col=GREY); ribbon(run, 10.4, 13.1, lin('#d9dcdf'), 1.55, tone='#2f63a4', lit=.55, mid=.3, blind=.1); stone(run, 13.1, top)
+        ribbon(run, 6.95, 8.7, DARK2, 1.5, tone='#39434c', lit=.6); run.strip('ctr_mesh', .1, 8.75, .1, 10.35); run.strip('ctr_paint', 0, 8.7, 0, 10.4, col=GREY); ribbon(run, 10.4, 13.1, lin('#d9dcdf'), 1.55, tone='#2a4663', lit=.55, mid=.3, blind=.1); stone(run, 13.1, top)
     coping(run, top, roof=top(run.P[0]) - .7)
     m = run.L / 2; (x, z), e = run.at(m); d = (e[1], -e[0])
     if one: SG.put(K, 'pharm', (x + e[0] * .1, 9.2, z + e[1] * .1), e, 7.0); [sign_h((x + d[0] * u + e[0] * .06, 4.95, z + d[1] * u + e[1] * .06), e, 'h42') for u in (-5, 5)]
@@ -250,12 +250,12 @@ for l, r in [x for ring in rings_of(U) for x in runs(ring, label)]:
         for i in range(len(a1)):
             K.tube('ctr_metal', P3(a1[i], 9.0), P3(a0[i], 9.5), .035, GREY, 5); K.tube('ctr_metal', P3(a1[i], 9.0), P3(a0[i], 8.7), .035, GREY, 5)
             if i: K.tube('ctr_metal', P3(a1[i - 1], 9.0), P3(a1[i], 9.0), .06, GREY, 6); K.tube('ctr_metal', P3(a0[i - 1], 9.5), P3(a1[i], 9.0), .022, GREY, 4); K.tube('ctr_metal', P3(a0[i - 1], 8.72), P3(a0[i], 8.72), .04, GREY, 5)
-        for n, u, wd in (('cin_en', .2, 6.4), ('cin_heart', .5, 2.5), ('cin_he', .8, 6.4)): (x, z), e = f.at(f.L * u); SG.put(K, n, (x + e[0] * 1.35, 10.35 if n != 'cin_heart' else 10.7, z + e[1] * 1.35), e, wd, bend=f, s=f.L * u, off=1.35)
+        for n, u, wd in (('cin_en', .22, 6.2), ('cin_heart', .52, 2.5), ('cin_he', .81, 6.0)): (x, z), e = f.at(f.L * u); SG.put(K, n, (x + e[0] * 1.35, 10.35 if n != 'cin_heart' else 10.7, z + e[1] * 1.35), e, wd, bend=f, s=f.L * u, off=1.35)
         (x, z), e = f.at(f.L * .52); SG.put(K, 'fash', (x, 6.7, z), e, 8.2, bend=f, s=f.L * .52, off=.32)
     elif l == 'A_kg': stone(r, BASE, 5.4); ribbon(r.sub(0, max(4, r.L * .55)), 5.4, 7.3); stone(r.sub(max(4, r.L * .55), r.L), 5.4, 7.3); stone(r, 7.3, top)
     elif l in ('B_c', 'B_pl'):
         r.strip('ctr_metal', .12, BASE, .12, 5.2, col=DARK2); r.strip('ctr_metal', .12, 5.2, 0, 5.2, want=(0, 1, 0), col=DARK2); r.strip('ctr_metal', .12, BASE, -.3, BASE, want=(0, -1, 0), col=DARK2)
-        if l == 'B_c': ribbon(r, 5.2, 8.5, lin('#4a4f55'), 1.9, tone='#4a5057', lit=.7, blind=.2, sill=False, rec=.05); stone(r, 8.5, 15.0); ribbon(r, 15.0, 15.8, DARK2, 1.5, tone='#39434c', lit=.2); stone(r, 15.8, top); SG.put(K, 'pharmB', None, None, 7.5, bend=r, s=r.L * .42, off=.16, y=9.9)
+        if l == 'B_c': ribbon(r, 5.2, 8.5, lin('#4a4f55'), 1.9, tone='#4a5057', lit=.7, blind=.2, sill=False, rec=.05); stone(r, 8.5, 15.0); ribbon(r, 15.0, 15.8, DARK2, 1.5, tone='#39434c', lit=.2); stone(r, 15.8, top); SG.put(K, 'pharmB', None, None, 11.5, bend=r, s=r.L * .42, off=.16, y=9.9)
         else: ribbon(r, 5.2, 7.3, DARK2, 1.5, tone='#39434c'); stone(r, 7.3, top)
     elif l == 'B_kg': stone(r, BASE, 5.4); ribbon(r, 5.4, 7.3); stone(r, 7.3, top, octs=[(s, 10.6) for k in range(int(r.L / 13)) for s in (6 + 13 * k, 9.2 + 13 * k) if s < r.L - 4])
     else: stone(r, BASE, 5.4); ribbon(r, 5.4, 7.3); stone(r, 7.3, top, octs=[(s, 10.6) for k in range(int(r.L / 13)) for s in (5 + 13 * k, 8.2 + 13 * k) if s < r.L - 4])
@@ -273,13 +273,13 @@ sA_ = soff.intersection(A).difference(arcN); sB_ = soff.intersection(B)
 K.zone = 'AM'; flat('ctr_paint', sA_, BASE, False, SOFF); K.zone = 'BS'; flat('ctr_paint', sB_, BASE, False, SOFF)
 for q in polys(br):
     one = q.distance(R1) < .1 and q.centroid.distance(R1) < q.centroid.distance(R2); K.zone = 'BR1' if one else 'BR2'; y = BASE if one else 5.3
-    flat('ctr_paint', q, y, False, g(BROWN, .55)); flat('ctr_roof', q.buffer(-.3), top(q.centroid.coords[0]) - .7 if q.area > 100 else ROOFY, True)
+    flat('ctr_paint', q, y, False, lin('#4a443d')); flat('ctr_roof', q.buffer(-.3), top(q.centroid.coords[0]) - .7 if q.area > 100 else ROOFY, True)
     if not one: flat('ctr_paint', q.intersection(unary_union([A, B]).buffer(.4)), BASE, False, SOFF)
     if q.area < 100: continue
     c = q.centroid.coords[0]; d = v2((80, 250), (99, 235)) if one else v2((126, 309), (146, 294)); n = (d[1], -d[0])       # (the ribs of its underside)
     for k in range(-14, 15):
         for ln in lines(q.buffer(-.2).intersection(LineString([along(c, d, -30, n, k * .62), along(c, d, 30, n, k * .62)]))):
-            a, b = ln.coords[0], ln.coords[-1]; K.box('ctr_paint', ((a[0] + b[0]) / 2, y - .09, (a[1] + b[1]) / 2), d, (math.dist(a, b), .2, .12), g(BROWN, .8), skip='y+ x+ x-')
+            a, b = ln.coords[0], ln.coords[-1]; K.box('ctr_paint', ((a[0] + b[0]) / 2, y - .09, (a[1] + b[1]) / 2), d, (math.dist(a, b), .2, .12), lin('#6b635a'), skip='y+ x+ x-')
 if not math.isclose(BASE, 5.3):      # (the step from the south bridge's underside down to the soffits by it)
     for q in polys(br):
         if q.centroid.distance(R2) < 5 and q.area > 100:
