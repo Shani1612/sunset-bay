@@ -42,7 +42,7 @@
    1.1,
    1.395
   ],
-  "texel": 1.0
+  "texel": 0.8
  },
  "BinOrange": {
   "triangles": 768,
@@ -60,7 +60,7 @@
    0.46,
    1.44
   ],
-  "texel": 1.0
+  "texel": 1.2
  },
  "Rack": {
   "triangles": 6974,
@@ -69,7 +69,7 @@
    1.816,
    1.11
   ],
-  "texel": 1.0
+  "texel": 0.5
  },
  "RackShare": {
   "triangles": 10084,
@@ -78,7 +78,7 @@
    1.75,
    1.083
   ],
-  "texel": 0.7
+  "texel": 0.42
  },
  "Bike": {
   "triangles": 3442,
@@ -87,7 +87,7 @@
    0.673,
    1.125
   ],
-  "texel": 1.0
+  "texel": 0.6
  },
  "Scooter": {
   "triangles": 792,
@@ -105,7 +105,7 @@
    0.79,
    1.385
   ],
-  "texel": 1.0
+  "texel": 1.2
  },
  "CatSit": {
   "triangles": 1144,
@@ -150,7 +150,7 @@
    1.432,
    1.227
   ],
-  "texel": 1.0
+  "texel": 0.8
  },
  "Rolls": {
   "triangles": 820,
@@ -159,7 +159,7 @@
    1.5,
    1.612
   ],
-  "texel": 1.0
+  "texel": 0.8
  },
  "Roots": {
   "triangles": 2112,
@@ -176,6 +176,15 @@
    2.04,
    0.434,
    0.78
+  ],
+  "texel": 1.0
+ },
+ "BenchS": {
+  "triangles": 1480,
+  "size": [
+   1.72,
+   0.641,
+   0.889
   ],
   "texel": 1.0
  }

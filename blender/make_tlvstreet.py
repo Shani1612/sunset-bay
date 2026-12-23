@@ -31,7 +31,7 @@ K.SPEC.update({
     'fur_ginger': ('#b9743a', 0.95, 0.0, 'canvas'), 'fur_grey': ('#6d655b', 0.95, 0.0, 'canvas'), 'fur_white': ('#ddd5c8', 0.95, 0.0, 'canvas'), 'carton': ('#b08a5c', 0.9, 0.0, 'wood'),
     'bag_black': ('#1b1c1f', 0.35, 0.0, 'plastic'), 'crate_a': ('#2f7d4f', 0.6, 0.0, 'worn'), 'crate_b': ('#2f5fa8', 0.6, 0.0, 'worn'), 'crate_c': ('#b8352c', 0.6, 0.0, 'worn'),
     'roll_a': ('#c9382f', 0.9, 0.0, 'canvas'), 'roll_b': ('#e9e4d8', 0.9, 0.0, 'canvas'), 'roll_c': ('#2b3f7a', 0.9, 0.0, 'canvas'), 'roll_d': ('#e0b23a', 0.9, 0.0, 'canvas'), 'roll_e': ('#3b8a6a', 0.9, 0.0, 'canvas'),
-    'roll_f': ('#d97fa0', 0.9, 0.0, 'stripes'), 'roll_g': ('#26282c', 0.9, 0.0, 'stripes'), 'root': ('#8d8374', 0.95, 0.0, 'bark'), 'screen_dark': ('#20282c', 0.12, 0.0, 'plain'),
+    'roll_f': ('#d97fa0', 0.9, 0.0, 'stripes'), 'roll_g': ('#26282c', 0.9, 0.0, 'stripes'), 'root': ('#94897a', 0.95, 0.0, 'bark'), 'screen_dark': ('#20282c', 0.12, 0.0, 'plain'),
     'plate_y': ('#e6bd1f', 0.5, 0.0, 'worn'), 'light_red': ('#8f1510', 0.2, 0.0, 'plain'), 'light_clear': ('#dfe6e8', 0.12, 0.0, 'plain'), 'umb': ('#e8e2d2', 0.9, 0.0, 'canvas'), 'umb_g': ('#2d6b4c', 0.9, 0.0, 'canvas'),
 })
 
@@ -50,7 +50,7 @@ P('concrete concrete_dark', 'dirty_concrete', 1.0, mode='raw', grime=0.35, bump=
 P('tyre rubber', 'dirty_concrete', 0.5, k=0.5, grime=0.35, bump=0.25); P('seat', 'leather', 0.35, k=0.7, grime=0.2, bump=0.4); P('globe', 'dirty_concrete', 0.8, k=0.12, grime=0.3, bump=0.0); P('light_clear', 'dirty_concrete', 1.2, k=0.15, grime=0.3, bump=0.0)
 P('roll_a roll_e', 'floral_jacquard', 0.35, k=0.95, grime=0.08, bump=0.4); P('roll_c roll_g', 'denim', 0.30, k=0.9, grime=0.08, bump=0.4); P('roll_b roll_d', 'linen', 0.30, k=0.9, grime=0.1, bump=0.5); K.SPEC['roll_f'] = ('#7b8f84', 0.9, 0.0, 'canvas'); P('roll_f', 'gingham_check', 0.42, mode='raw', grime=0.06, bump=0.2)
 P('umb umb_g', 'linen', 0.40, k=0.7, grime=0.4, bump=0.3); P('fur_ginger fur_grey', 'curly_teddy_natural', 0.16, k=1.0, grime=0.1, bump=0.9, depth=0.004, pat=9.0); P('fur_white', 'curly_teddy_natural', 0.16, k=1.0, grime=0.12, bump=0.9, depth=0.004)
-P('root', 'japanese_camphor_bark', 0.45, mode='raw', grime=0.3, bump=0.9, depth=0.008); P('soil', 'brown_mud_leaves_01', 1.1, mode='raw', grime=0.2, bump=0.9, depth=0.01); P('marble', 'marble', 0.7, k=0.8, grime=0.1, bump=0.0)
+P('root', 'japanese_camphor_bark', 0.7, mode='raw', grime=0.3, bump=0.9, depth=0.008); P('soil', 'brown_mud_leaves_01', 1.1, mode='raw', grime=0.2, bump=0.9, depth=0.01); P('marble', 'marble', 0.7, k=0.8, grime=0.1, bump=0.0)
 P('galv steel alu', 'metal', 0.5, k=0.7, rust=0.22, grime=0.35, bump=0.15); P('paper', 'linen', 0.5, k=0.3, grime=0.3, bump=0.1); P('bag_black', 'dirty_concrete', 0.4, k=0.4, grime=0.12, bump=0.35, depth=0.012); P('rattan', 'linen', 0.12, k=1.0, grime=0.3, bump=0.9)
 P('plate_y', 'dirty_concrete', 0.5, k=0.2, grime=0.35, bump=0.05)
 
@@ -349,10 +349,50 @@ def street_post():
     b = Build('StreetPost'); b.cyl(0.032, 0.032, 2.75, 'st_grey', segs=10); b.box((0.90, 0.02, 0.24), 'st_blue', at=(0.42, 0, 2.42), bevel=0.004); b.box((0.02, 0.90, 0.24), 'st_blue', at=(0, 0.42, 2.14), bevel=0.004); return b.done()
 
 
+def ficus_trunk():
+    """an old ficus's trunk, to stand over the tree model's plain one (radius 0.34, to 2.5 m): fluted, twisting, spreading into the
+    ground, with strands of air roots grown into it and a few hanging free"""
+    b = Build('FicusTrunk'); n, m = 34, 20; rows = []; ph = rg.uniform(0, 6.28, 6)
+    for j in range(m + 1):
+        t = j / m; z = -0.05 + 2.62 * t; row = []
+        for i in range(n):
+            a = 2 * math.pi * i / n; q = a + 0.55 * t
+            lob = 0.5 * abs(math.sin(2.5 * q + ph[0])) + 0.32 * abs(math.sin(4 * q - 0.8 * t + ph[1])) + 0.18 * math.sin(9 * q + ph[2] + 3 * t)
+            r = 0.355 + 0.02 * math.sin(3 * z + ph[3]) + (0.085 * lob) * (1 - 0.35 * t) + 0.20 * (1 - t) ** 7 * (0.55 + lob) + (0.05 * max(0, t - 0.86) / 0.14)
+            if j == m: r = 0.30
+            row.append(b.bm.verts.new((r * math.cos(a), r * math.sin(a), z)))
+        rows.append(row)
+    b._set([b.bm.faces.new((rows[j][i], rows[j][(i + 1) % n], rows[j + 1][(i + 1) % n], rows[j + 1][i])) for j in range(m) for i in range(n)], 'root', True)
+    for k in range(9):
+        a0 = rg.uniform(0, 6.28); R0 = 0.40; tw = rg.normal() * 0.7; pts = []
+        for i in range(8): t = i / 7; a = a0 + tw * t; r = R0 + 0.05 * (1 - t) ** 3 + 0.02 * math.sin(5 * t + k); pts.append((r * math.cos(a), r * math.sin(a), 0.0 + 2.45 * t))
+        b.tube(pts, rg.uniform(0.012, 0.03), 'root', segs=5, bend=0.0)
+    for k in range(4): a = rg.uniform(0, 6.28); r = rg.uniform(0.50, 0.75); z = rg.uniform(1.2, 1.8); b.tube([(0.36 * math.cos(a), 0.36 * math.sin(a), 2.56), (r * math.cos(a), r * math.sin(a), 2.5), (r * 1.02 * math.cos(a + 0.05), r * 1.02 * math.sin(a + 0.05), z)], 0.007, 'root', segs=4, bend=0.08)
+    return b.done()
+
+
+def ad_panel():
+    """a street advertising panel on a foot, its two faces lit (their pictures are the game's decals)"""
+    b = Build('AdPanel'); b.box((0.80, 0.30, 0.10), 'concrete_dark', bevel=0.01); b.box((0.50, 0.12, 0.35), 'st_black', at=(0, 0, 0.08)); b.box((1.36, 0.20, 2.02), 'st_grey', at=(0, 0, 0.42), bevel=0.03)
+    for s in (-1, 1): b.box((1.20, 0.008, 1.82), 'globe', at=(0, s * 0.102, 0.52))
+    b.box((1.40, 0.26, 0.07), 'st_grey', at=(0, 0, 2.43), bevel=0.02); return b.done()
+
+
+def bench():
+    """a street bench: cast black sides, worn timber slats"""
+    b = Build('BenchS')
+    for x in (-0.78, 0.78):
+        b.tube([(x, 0.30, 0.0), (x, 0.22, 0.42), (x, 0.36, 0.88)], 0.022, 'st_black', segs=7, bend=0.06); b.tube([(x, -0.24, 0.0), (x, -0.20, 0.42), (x, 0.22, 0.42)], 0.022, 'st_black', segs=7, bend=0.06)
+        b.tube([(x, -0.20, 0.40), (x, -0.22, 0.64), (x, 0.28, 0.66)], 0.017, 'st_black', segs=6, bend=0.07)
+    for k in range(5): b.box((1.72, 0.075, 0.035), 'wood', at=(0, -0.19 + k * 0.092, 0.435), bevel=0.007)
+    for k in range(3): b.box((1.72, 0.032, 0.085), 'wood', at=(0, 0.235 + k * 0.038, 0.54 + k * 0.115), rot=RX(-17), bevel=0.007)
+    return b.done()
+
+
 K.SPEC['porcelain_g'] = ('#6b4a34', 0.25, 0.0, 'plain')
-BIG = {'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'StopPost'}
-PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, roots, barrier]
-TEXEL = {'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.2}
+BIG = {'FicusTrunk', 'AdPanel', 'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'StopPost'}
+PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, roots, barrier, ficus_trunk, ad_panel, bench]
+TEXEL = {'FicusTrunk': 0.9, 'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.2}
 
 
 def main():

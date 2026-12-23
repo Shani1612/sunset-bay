@@ -2148,7 +2148,7 @@ gltfL.load('assets/trucks.glb',g=>{TRUCKSG=g;},undefined,e=>{console.warn('truck
 gltfL.load('assets/farm.glb',g=>{FARMG=g;},undefined,e=>{console.warn('farm',e);FARMG=false;});
 gltfL.load('assets/country.glb',g=>{COUNTRYG=g;},undefined,e=>{console.warn('country',e);COUNTRYG=false;});
 gltfL.load('assets/town.glb',g=>{TOWNG=g;},undefined,e=>{console.warn('town',e);TOWNG=false;});
-gltfL.load('assets/trees.glb',g=>{TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
+gltfL.load('assets/trees.glb',g=>{if(TLV)tlvBark(g);TREESG=g;},undefined,e=>{console.warn('trees',e);TREESG=false;});
 // the police: the stations, the patrol cars' lightbar and push bar (blender/make_police.py)
 let RAILG=null,TRAING=null;
 gltfL.load('assets/rail.glb',g=>{RAILG=g;},undefined,e=>{console.warn('rail',e);RAILG=false;});
@@ -2233,6 +2233,10 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
 const ROT_ACTOR=new THREE.Matrix4().makeRotationY(-Math.PI/2);   // Blender cars and people face +x; the game uses +z
 // a mesh's geometry in float attributes: a quantized one (KHR_mesh_quantization: the published page's city.glb,
 // which may not use Draco) comes as normalized integers with its node's transform to undo that; bake it in
+// (Tel Aviv: the ficuses' and planes' bark from photographs)
+function tlvBark(G){const T=new THREE.TextureLoader(),get=(f,c)=>{const t=T.load('assets/tex/'+f+'.jpg');t.wrapS=t.wrapT=THREE.RepeatWrapping;t.flipY=false;t.anisotropy=4;if(c)t.encoding=THREE.sRGBEncoding;return t;},S={};
+  G.scene.traverse(o=>{if(!o.isMesh)return;const m=o.material,k={FicusBark:'bark_a',JacBark:'bark_a',EucBark:'bark_b'}[m.name];if(!k||m.userData.photo)return;m.userData.photo=1;
+    const q=S[k]=S[k]||[get(k+'_d',true),get(k+'_n',false)];m.map=q[0];m.normalMap=q[1];m.color.setRGB(...{FicusBark:[0.95,0.93,0.9],JacBark:[0.6,0.52,0.46],EucBark:[0.74,0.82,0.9]}[m.name]);m.needsUpdate=true;});}
 function dequant(q,o){
   const g=q.geometry.clone(),P=g.attributes.position;let quant=false;
   for(const k in g.attributes){const A=g.attributes[k];if(A.array instanceof Float32Array)continue;
@@ -4265,17 +4269,17 @@ function tlvSignMeshes(SG,SP){if(!SG.length)return;
 // All of it in one kit (assets/tlvstreet.glb: one instanced mesh a piece, only what is within its reach of the camera) and
 // one picture of flat things (assets/tex/stdecals.png, 8 x 5 cells: lids, stains, posters, tags; one instanced mesh)
 const TLVSX={K:null,cells:new Map(),dec:new Map(),wires:null,at:null,wall:{},im:{},n:{}};
-const ST_FAR={PoleWood:[150,280],LampGlobe:[110,200],BusStop:[100,180],Kiosk:[90,170],AdPillar:[90,160],Hoard:[80,150],StreetPost:[60,110],StopPost:[60,110],BinBig:[60,110],Cafe:[55,100],Moto:[50,95],Rolls:[50,90],Planter:[50,95],RackShare:[45,80],Rack:[40,70],Bike:[35,65],Fence:[45,90],RailLow:[45,95],Bollard:[40,80],Cabinet:[50,95]};
+const ST_FAR={PoleWood:[150,280],LampGlobe:[110,200],BusStop:[100,180],Kiosk:[90,170],AdPillar:[90,160],Hoard:[80,150],StreetPost:[60,110],StopPost:[60,110],BinBig:[60,110],Cafe:[55,100],Moto:[50,95],Rolls:[50,90],Planter:[50,95],RackShare:[45,80],Rack:[40,70],Bike:[35,65],Fence:[45,90],RailLow:[45,95],Bollard:[40,80],Cabinet:[50,95],FicusTrunk:[45,80],AdPanel:[80,150],BenchS:[40,75]};
 const ST_TINT={Moto:[0xffffff,0xc8ccd0,0x4a4d52,0x8c2a26,0x34507a,0xd8d2c4,0x2c2e31],Bike:[0xffffff,0x9fb8d8,0xc8c8c8,0x8a8a8a],Hoard:[0xffffff,0xffffff,0x9fb7a4,0x8fa3b8,0xd8cbb0],BinPair:[0xffffff,0xc8d4c8,0xe8e4d0],Scooter:[0xffffff,0xffffff,0xf0c060,0xe88070],Planter:[0xffffff,0xd8cfc0],Kiosk:[0xffffff]};
 // (weights: curb: along the road's edge; wall: along the buildings; ev: how far apart the tries, m; fill: how many take)
 const ST_MIX={
-  diz:{like:'דיזנגוף',ev:4.6,fill:0.72,curb:{Moto:4,Scooter:2.6,Bike:1.8,Rack:1.6,RackShare:0.7,BinPair:1.3,BinOrange:0.7,Cabinet:0.8,Planter:1.2},wall:{Cafe:3.2,Crates:1,Bags:0.6,CatSit:0.6,CatLie:0.5,Planter:0.8,Bike:0.8},globe:44,boll:0.5,pillar:150,stop:260,roots:0.42,kiosk:420,dirt:1},
-  roth:{like:'שדרות רוטשילד',ev:5,fill:0.66,curb:{Moto:3,Scooter:3.4,Bike:2,Rack:1.6,RackShare:1,BinPair:1,Cabinet:0.7,Planter:1},wall:{Cafe:2.4,Planter:1.2,CatSit:0.5,CatLie:0.5,Bike:0.6,Bags:0.3},boll:0.8,pillar:190,roots:0.5,rail:1,kiosk:170,med:{Cafe:3,Bike:1.4,Scooter:2,Planter:1.2,Rack:1.2,CatSit:0.6,BinOrange:0.6},dirt:0.8},
-  all:{like:'אלנבי',ev:4.2,fill:0.8,curb:{Moto:4.4,Scooter:1.6,Bike:1.4,Rack:0.8,BinBig:1.6,BinPair:1.8,BinOrange:0.8,Cabinet:1.4,Barrier:0.5},wall:{Crates:3,Bags:2,CatSit:0.7,CatLie:0.7,Cafe:0.8,Bike:0.7},pole:1,boll:0.25,pillar:170,stop:170,fence:1,kiosk:180,hoard:130,roots:0.25,dirt:1.7},
-  nah:{like:'נחלת בנימין',ev:4,fill:0.8,curb:{Moto:1.6,Scooter:1.6,Bike:2.2,Rack:1.4,RackShare:1,BinPair:1.4,Planter:2,Cabinet:0.8},wall:{Rolls:3.4,Cafe:3,Crates:1.6,Bags:0.7,CatSit:0.6,CatLie:0.6,Planter:0.8},globe:36,boll:1,pillar:140,roots:0.3,hoard:260,dirt:1.2},
+  diz:{like:'דיזנגוף',ev:4.6,fill:0.72,curb:{Moto:4,BenchS:1.8,Scooter:2.6,Bike:1.8,Rack:1.6,RackShare:0.7,BinPair:1.3,BinOrange:0.7,Cabinet:0.8,Planter:1.2},wall:{Cafe:3.2,Crates:1,Bags:0.6,CatSit:0.6,CatLie:0.5,Planter:0.8,Bike:0.8},globe:44,ad:120,boll:0.5,pillar:150,stop:260,roots:0.42,kiosk:420,dirt:1},
+  roth:{like:'שדרות רוטשילד',ev:5,fill:0.66,curb:{Moto:3,BenchS:1,Scooter:3.4,Bike:2,Rack:1.6,RackShare:1,BinPair:1,Cabinet:0.7,Planter:1},wall:{Cafe:2.4,Planter:1.2,CatSit:0.5,CatLie:0.5,Bike:0.6,Bags:0.3},boll:0.8,pillar:190,roots:0.5,rail:1,kiosk:170,med:{BenchS:3,Cafe:3,Bike:1.4,Scooter:2,Planter:1.2,Rack:1.2,CatSit:0.6,BinOrange:0.6},dirt:0.8},
+  all:{like:'אלנבי',ev:4.2,fill:0.8,curb:{Moto:4.4,Scooter:1.6,Bike:1.4,Rack:0.8,BinBig:1.6,BinPair:1.8,BinOrange:0.8,Cabinet:1.4,Barrier:0.5},wall:{Crates:3,Bags:2,CatSit:0.7,CatLie:0.7,Cafe:0.8,Bike:0.7},pole:1,ad:140,boll:0.25,pillar:170,stop:170,fence:1,kiosk:180,hoard:130,roots:0.25,dirt:1.7},
+  nah:{like:'נחלת בנימין',ev:4,fill:0.8,curb:{Moto:1.6,BenchS:1.4,Scooter:1.6,Bike:2.2,Rack:1.4,RackShare:1,BinPair:1.4,Planter:2,Cabinet:0.8},wall:{Rolls:3.4,Cafe:3,Crates:1.6,Bags:0.7,CatSit:0.6,CatLie:0.6,Planter:0.8},globe:36,boll:1,pillar:140,roots:0.3,hoard:260,dirt:1.2},
   by:{like:'בן יהודה',ev:4.4,fill:0.78,curb:{Moto:4,Scooter:3,Bike:2.4,Rack:1,BinPair:1.8,BinBig:0.9,BinOrange:1.4,Cabinet:1.1,Planter:0.5,Barrier:0.5},wall:{Crates:1.8,Bags:1.2,Cafe:1.6,CatSit:0.7,CatLie:0.6,Bike:1.2},pole:1,boll:0.3,pillar:220,stop:230,hoard:110,roots:0.4,dirt:1.4},
-  ig:{like:'אבן גבירול',ev:4.8,fill:0.72,curb:{Moto:3,Scooter:2.6,Bike:1.8,Rack:2,RackShare:1.4,BinPair:1,BinOrange:1,Cabinet:1.1,Planter:1},wall:{Cafe:4,Planter:1,Crates:0.8,CatSit:0.4,Bike:0.8,Bags:0.4},boll:0.5,pillar:160,stop:170,fence:1,kiosk:320,hoard:300,roots:0.3,dirt:0.9},
-  yar:{like:'הירקון',ev:5.4,fill:0.66,curb:{Moto:2.6,Scooter:3,Bike:1.6,Rack:1.4,RackShare:1.2,BinPair:1.2,BinOrange:0.8,Cabinet:1.3,Planter:1.4,BinBig:0.7},wall:{Planter:2,Cafe:1.4,CatSit:0.8,CatLie:0.8,Bags:0.6,Bike:0.6},pole:1,boll:0.9,stop:230,fence:0.7,hoard:260,roots:0.2,dirt:1},
+  ig:{like:'אבן גבירול',ev:4.8,fill:0.72,curb:{Moto:3,BenchS:2,Scooter:2.6,Bike:1.8,Rack:2,RackShare:1.4,BinPair:1,BinOrange:1,Cabinet:1.1,Planter:1},wall:{Cafe:4,Planter:1,Crates:0.8,CatSit:0.4,Bike:0.8,Bags:0.4},boll:0.5,ad:110,pillar:160,stop:170,fence:1,kiosk:320,hoard:300,roots:0.3,dirt:0.9},
+  yar:{like:'הירקון',ev:5.4,fill:0.66,curb:{Moto:2.6,BenchS:1.6,Scooter:3,Bike:1.6,Rack:1.4,RackShare:1.2,BinPair:1.2,BinOrange:0.8,Cabinet:1.3,Planter:1.4,BinBig:0.7},wall:{Planter:2,Cafe:1.4,CatSit:0.8,CatLie:0.8,Bags:0.6,Bike:0.6},pole:1,ad:180,boll:0.9,stop:230,fence:0.7,hoard:260,roots:0.2,dirt:1},
   side:{like:'רחוב מגורים',ev:6.4,fill:0.62,curb:{Moto:3,Scooter:1.6,Bike:2,Rack:0.7,BinPair:3,BinBig:1.4,BinOrange:0.8,Cabinet:1.2,Planter:0.4},wall:{Bike:1.6,CatSit:1.3,CatLie:1.2,Bags:1.2,Crates:0.5,Planter:0.8},pole:0.8,boll:0.15,roots:0.4,hoard:420,dirt:1.1}};
 const ST_OF={'דיזנגוף':'diz','שדרות רוטשילד':'roth','אלנבי':'all','נחלת בנימין':'nah','בן יהודה':'by','אבן גבירול':'ig','הירקון':'yar'};
 // (which street's mix: its own, or by its kind: a boulevard, a street of shops, the seaside, a market lane, houses)
@@ -4290,7 +4294,7 @@ function tlvStreetPlace(X){
   const dec=(c,x,y,z,a,w,h,up,cv)=>{cell(TLVSX.dec,x,z).push([c,x,y,z,a,w,h,up?1:0,cv||0]);};
   const inShop=(p,m)=>STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+0.5+m&&q[1]>-7&&q[1]<1.5;})||DZE.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<8);
   // (how far each piece comes out from the curb or the wall, its half length, how it's turned: 0 facing the road, 1 the walk, 2 along)
-  const DM={Moto:[0.80,1.0,2],Scooter:[0.6,0.6,2],Bike:[0.65,0.9,0],Rack:[1.75,0.95,1],RackShare:[1.75,1.6,3],BinPair:[0.9,1.0,1],BinBig:[1.1,0.8,1],BinOrange:[0.7,0.5,1],Cabinet:[0.5,0.9,1],Planter:[1.25,0.7,0],Barrier:[0.5,1.05,0],
+  const DM={Moto:[0.80,1.0,2],Scooter:[0.6,0.6,2],Bike:[0.65,0.9,0],Rack:[1.75,0.95,1],RackShare:[1.75,1.6,3],BinPair:[0.9,1.0,1],BinBig:[1.1,0.8,1],BinOrange:[0.7,0.5,1],BenchS:[0.72,0.9,1],Cabinet:[0.5,0.9,1],Planter:[1.25,0.7,0],Barrier:[0.5,1.05,0],
     Cafe:[0.85,1.35,0],Crates:[0.55,1.0,0],Bags:[0.8,0.95,0],CatSit:[0.35,0.3,0],CatLie:[0.35,0.4,0],Rolls:[0.95,1.15,0]};
   const pick2=(W,u)=>{let t=0;for(const k in W)t+=W[k];u*=t;for(const k in W){u-=W[k];if(u<=0)return k;}return null;};
   const poles=new Map(),names=new Map(),runs=new Map();
@@ -4327,6 +4331,8 @@ function tlvStreetPlace(X){
       if(M.kiosk&&sw>=3.9)for(const s of each(M.kiosk,sg>0?90:210)){const p=pt(s,h+1.2);if(!free(s,8)||inShop(p,3)||!onWalk(p)||!ok(p.x,p.z,2.6,0.9))continue;add('Kiosk',p,p.in+Math.PI,0.86,1.1);put(p.x,p.z);used=Math.max(used,2.3);const b=p.in+Math.PI;dec(35,p.x+Math.sin(b)*0.97,p.y+2.43,p.z+Math.cos(b)*0.97,b,1.3,0.7,1);}
       if(M.pillar&&sw>=2.8)for(const s of each(M.pillar,sg>0?30:105)){const p=pt(s,h+0.85);if(!free(s,5)||inShop(p,1)||!onWalk(p)||!ok(p.x,p.z,1.7,0.6))continue;add('AdPillar',p,p.in,1,0.6);put(p.x,p.z);used=Math.max(used,1.5);
           for(let j=0;j<6;j++)for(let i=0;i<2;i++){const u=H(p.x+j,p.z+i,52);if(u<0.12)continue;const a=j*Math.PI/3+u*0.12;dec(11+Math.floor(u*9.99),p.x+Math.sin(a)*0.565,p.y+0.88+i*0.98+u*0.06,p.z+Math.cos(a)*0.565,a,0.54,0.80,1,0.565);}}
+      if(M.ad&&sw>=2.6)for(const s of each(M.ad,sg>0?75:18)){const p=pt(s,h+0.86);if(!free(s,5)||inShop(p,1)||!onWalk(p)||!ok(p.x,p.z,1.3,0.2))continue;const a=p.in+Math.PI/2;add('AdPanel',p,a,1,0.35);for(const d of [-0.5,0.5]){const q=pt(s,h+0.86+d);addPost(q.x,q.z,0.2);}put(p.x,p.z);used=Math.max(used,1.5);
+          for(const d of [0,1])dec(32+(H(p.x,p.z+d,51)<0.5?0:1),p.x+Math.sin(a+d*Math.PI)*0.108,p.y+1.43,p.z+Math.cos(a+d*Math.PI)*0.108,a+d*Math.PI,1.18,1.80,1);}
       if(M.globe&&sw>=2.2)for(const s of each(M.globe,sg>0?12:34)){const p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);}
       if(M.pole&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
           add('PoleWood',p,p.in+Math.PI/2,1,0.17);put(p.x,p.z);const k=e.name||e.k;(poles.get(k)||poles.set(k,[]).get(k)).push([p.x,p.y,p.z,p.in+Math.PI/2]);if(H(p.x,p.z,53)<0.7){const b=p.in+Math.PI;dec(H(p.x,p.z,54)<0.5?18:17+Math.floor(H(p.x,p.z,55)*3),p.x+Math.sin(b)*0.155,p.y+1.55,p.z+Math.cos(b)*0.155,b,0.26,0.36,1,0.15);}break;}
@@ -4349,7 +4355,7 @@ function tlvStreetPlace(X){
       if(sg>0)for(let s=S0+7;s<S1-6;s+=17/M.dirt){const u=H(s,e.k,73),p=pt(s,(u-0.5)*1.4*h);if((e.xs||[]).some(x=>s>x.s0-1.5&&s<x.s1+1.5))continue;dec(u<0.3?0:u<0.7?5:8,p.x,p.y-0.142,p.z,p.al,u<0.3?0.8:u<0.7?1.3:2.4,u<0.3?0.8:u<0.7?1.6:2.2);}
     }}
   // the street trees: each in its square of earth, some ficuses' roots out over the paving
-  for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(!on)continue;
+  for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(n==='Ficus')add('FicusTrunk',{x,y:y-0.02,z},t[3]+u*6,t[5]);if(!on)continue;
     let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(n==='Ficus'&&u<0.42)add('Roots',{x,y:y-0.005,z},u*30,0.66+0.2*u);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
   // the wires: from each pole to the next one on its street
   {const V=[],arm=(p,o,hh)=>[p[0]+Math.cos(p[3])*o-Math.sin(p[3])*-0.0,p[1]+hh,p[2]-Math.sin(p[3])*o];
@@ -4373,7 +4379,7 @@ function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;const cx=camera.position.x
   for(const n in X.K){const L=by[n]||[];let im=X.im[n];if(!L.length){if(im)im.visible=false;continue;}
     if(!im||im.instanceMatrix.count<L.length){if(im){scene.remove(im);im.dispose();}im=X.im[n]=new THREE.InstancedMesh(X.K[n].geo,X.K[n].mat,Math.max(8,Math.ceil(L.length*1.35)));im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count*3).fill(1),3);
       im.castShadow=!MOBILE&&/^(Kiosk|BusStop|Hoard|AdPillar|Cafe|Moto|BinBig|PoleWood|Cabinet)$/.test(n);im.receiveShadow=true;im.frustumCulled=false;scene.add(im);}
-    L.forEach((q,k)=>{im.setMatrixAt(k,modM(q[1],q[2],q[3],Math.sin(q[4]),Math.cos(q[4]),0,q[5],q[5],q[5]));im.setColorAt(k,col.setHex(q[6]));});im.count=L.length;im.visible=true;im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;}
+    L.forEach((q,k)=>{im.setMatrixAt(k,modM(q[1],q[2],q[3],Math.cos(q[4]),-Math.sin(q[4]),0,q[5],q[5]));im.setColorAt(k,col.setHex(q[6]));});im.count=L.length;im.visible=true;im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;}
   const D=[],Rg=ph?60:38,Ru=ph?85:50;for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const l=X.dec.get((c0+i)+'|'+(c1+j));if(l)for(const q of l){const R=q[7]?Ru:Rg,dx=q[1]-cx,dz=q[3]-cz;if(dx*dx+dz*dz<R*R)D.push(q);}}
   for(const n in X.wall)if(n[0]==='@'){const l=X.wall[n];for(let i=0;i<l.length;i+=2){const k=l[i],L=l[i+1],dx=L[k+1]-cx,dz=L[k+3]-cz;if(dx*dx+dz*dz<Ru*Ru)D.push([+n.slice(1),L[k+1],L[k+2],L[k+3],Math.atan2(-L[k+5],L[k+4]),L[k+6],L[k+7],1,0]);}}
   let P=X.pm;if(!P||P.instanceMatrix.count<D.length){if(P){scene.remove(P);P.geometry.dispose();P.dispose();}const n=Math.max(64,Math.ceil(D.length*1.4)),G=new THREE.PlaneGeometry(1,1,6,1);G.setAttribute('cell',new THREE.InstancedBufferAttribute(new Float32Array(n*2),2));

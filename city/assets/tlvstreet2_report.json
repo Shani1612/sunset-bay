@@ -70,5 +70,23 @@
    2.9
   ],
   "texel": 1.0
+ },
+ "FicusTrunk": {
+  "triangles": 2284,
+  "size": [
+   1.404,
+   1.371,
+   2.62
+  ],
+  "texel": 0.9
+ },
+ "AdPanel": {
+  "triangles": 360,
+  "size": [
+   1.4,
+   0.3,
+   2.5
+  ],
+  "texel": 1.0
  }
 }
