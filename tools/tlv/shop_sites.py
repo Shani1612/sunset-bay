@@ -8,12 +8,15 @@ A place is taken only when the whole room is inside the building, the wall is st
 the sidewalk to the door is clear of other buildings, and nothing else stands there; what failed is counted by reason."""
 import json, glob, math, os, sys, collections, hashlib
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); T = os.path.join(R, 'city', 'assets', 'tlv')
-N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 143
+N = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else 500
 W, D, SIDE = 6.5, 8.0, 0.55                     # (the widest room and the deepest; the wall kept either side of it)
 STREETS = {'דיזנגוף': 27, 'אלנבי': 20, 'בן יהודה': 18, 'אבן גבירול': 16, "המלך ג'ורג'": 10, 'המלך ג׳ורג׳': 10, 'שינקין': 8, 'נחלת בנימין': 7, 'בוגרשוב': 7,
            'פרישמן': 5, 'גורדון': 4, 'שדרות רוטשילד': 5, 'הירקון': 4, 'יהודה הלוי': 3, 'ארלוזורוב': 4, 'פינסקר': 3, 'טשרניחובסקי': 2, "ז'בוטינסקי": 3, 'החשמונאים': 3, 'מנחם בגין': 2, 'נורדאו': 2, 'שדרות ח"ן': 2}
 # how often each type is put (more kiosks, groceries and cafés than bicycle shops)
 TYPES = {101: 11, 102: 7, 103: 9, 104: 9, 105: 5, 106: 7, 107: 8, 108: 10, 109: 7, 110: 6, 111: 12, 112: 8, 113: 9, 114: 12, 115: 5, 116: 8, 117: 7, 118: 7}
+PRE = {101: 'פיצוציית|קיוסק', 102: 'בר מיצים|מיצי', 103: 'פלאפל|חומוס', 104: 'מאפיית|לחמי', 105: 'אופני', 106: 'פרחי|זרי', 107: 'מספרת|ספר', 108: 'מכולת|מינימרקט', 109: 'גלידת|גלידריית', 110: 'ספרי|מדף',
+       111: 'בגדי|בוטיק', 112: 'נעלי|סנדלי', 113: 'בית מרקחת|מרקחת', 114: 'קפה|בית קפה', 115: 'צעצועי|משחקי', 116: 'סלולר|מעבדת', 117: 'אופטיקה|משקפי', 118: 'כלי בית|מטבחי'}
+WORDS = 'השקד|הזית|האלון|התמר|החרוב|האורן|התאנה|הסביון|הרקפת|האיריס|השיטה|הצאלון|הסיגלית|החבצלת|הדולב|הערבה|היסמין|הלבנדר|המרווה|הרוזמרין|החמנית|הצבעוני|הנורית|הכרכום|המפרש|העוגן|המגדלור|הגלים|הצדף|האלמוג|השחף|הדוכיפת|הסנונית|העגור|הנחליאלי|הבולבול|החסידה|הצופית|השקנאי|הטווס'.split('|')
 NAMES = {
     101: 'פיצוציית הלילה|קיוסק הפינה|פיצוציית הדקל|קיוסק גל|24 בשכונה|פיצוציית הירח|קיוסק השדרה|פיצוציית ברק|קיוסק צליל|פיצוציית האור|קיוסק התחנה|פיצוציית זית',
     102: 'בר מיצים תפוז|מיץ של בוקר|סחוט טרי|בר מיצים רימון|פרי וקרח|מיצי הגן|בר מיצים מנגו|לימון ונענע',
@@ -124,11 +127,14 @@ for st, L in sorted(by.items(), key=lambda t: -STREETS[t[0]]):
     while L and len(got) < want:
         def score(c):
             d = min([math.hypot(c['o'][0] - g['o'][0], c['o'][1] - g['o'][1]) for g in got] + [math.hypot(c['o'][0] - o['o'][0], c['o'][1] - o['o'][1]) for o in old] + [999]); near = sum(math.hypot(c['o'][0] - g['o'][0], c['o'][1] - g['o'][1]) < 45 for g in pick + got) + sum(math.hypot(c['o'][0] - o['o'][0], c['o'][1] - o['o'][1]) < 45 for o in old)
-            return (near >= 4) * 9 + (0 if 7 < d < 30 and len(got) % 4 else min(1, 60 / d)) + c['s'] * 0.5 + c['gap'] * 0.12
+            return (near >= 7) * 9 + (0 if 7 < d < 30 and len(got) % 4 else min(1, 60 / d)) + c['s'] * 0.5 + c['gap'] * 0.12
         c = min(L, key=score); L.remove(c)
         if any(math.hypot(c['o'][0] - g['o'][0], c['o'][1] - g['o'][1]) < 7.3 for g in got + pick): continue
         got.append(c)
     pick += got
+_n = set(json.loads(json.dumps([o['n'] for o in old]))); TYPES = {t: w for t, w in TYPES.items() if t in _n}      # (only the types already made)
+for t in TYPES:                               # (more names: the kind of shop and a word, no two shops alike)
+    k = t * 7 % len(WORDS); NAMES[t] = '|'.join(dict.fromkeys(NAMES[t].split('|') + [a + ' ' + (WORDS[(i * 11 + k + 17 * j) % len(WORDS)]) for i in range(len(WORDS)) for j, a in enumerate(PRE[t].split('|'))]))
 # the types: the one most behind its share, never the same within 90 m
 have = collections.Counter(o['n'] for o in old); used = collections.Counter(); out = []; ts = sum(TYPES.values())
 for i, c in enumerate(sorted(pick, key=lambda c: c['s'])):

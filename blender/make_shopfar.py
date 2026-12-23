@@ -113,7 +113,7 @@ def one(n):
 J = {}; ALL = []
 for n in ONLY: obs, J[n] = one(n); J[n]['bc'] = BC.get(n); ALL += obs
 mt = bpy.data.materials['far']; mt.use_nodes = True; nt = mt.node_tree; vc = nt.nodes.new('ShaderNodeVertexColor'); vc.layer_name = 'Col'; nt.links.new(vc.outputs[0], nt.nodes['Principled BSDF'].inputs['Base Color'])
-OUT = os.path.join(REN or os.path.join(A, 'st'), 'far.json.txt'); json.dump(J, open(OUT, 'w'), separators=(',', ':')); print(os.path.getsize(OUT) / 1e6, 'MB')
+OUT = os.path.join(REN or os.path.join(A, 'st'), 'far.json.txt'); J = {**(json.load(open(OUT)) if os.path.exists(OUT) else {}), **J}; json.dump(J, open(OUT, 'w'), separators=(',', ':')); print(os.path.getsize(OUT) / 1e6, 'MB')
 if REN:
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 12; sc.render.resolution_x = 1500; sc.render.resolution_y = 800; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (1, 1, 1, 1); w.node_tree.nodes['Background'].inputs[1].default_value = 1.3
     for i, ob in enumerate(ALL): ob.location.x = (i // 2 % 5) * 8.2 - 16.4; ob.location.z = -(i % 2) * 5.2 - (i // 10) * 10.4
