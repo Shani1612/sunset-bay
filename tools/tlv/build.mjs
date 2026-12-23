@@ -7,7 +7,7 @@ import {DIR,ORIGIN,ATTR,AREAS,STREETS,arg,getBBox,streetCheck} from './common.mj
 const area=arg('area','core');if(!AREAS[area]){console.error('area: core or full');process.exit(1);}
 const RAW=path.join(DIR,'raw-'+area+'.json');
 if(!fs.existsSync(RAW)){console.error('אין '+RAW+': הרץ קודם node tools/tlv/fetch.mjs --area '+area);process.exit(1);}
-const OUT=path.join(DIR,'..','..','city','assets','tlv');fs.mkdirSync(OUT,{recursive:true});
+const OUT=process.env.TLV_OUT||path.join(DIR,'..','..','city','assets','tlv');      // (TLV_OUT: azrieli.py builds its part aside)fs.mkdirSync(OUT,{recursive:true});
 const raw=JSON.parse(fs.readFileSync(RAW,'utf8'));
 const bb=getBBox(area);
 

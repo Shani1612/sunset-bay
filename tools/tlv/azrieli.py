@@ -1,0 +1,285 @@
+#!/usr/bin/env python3
+"""The Azrieli area joined to the city's data: python tools/tlv/azrieli.py (needs shapely, node; first az_fetch.py)
+1. raw-az-*.pkl (Overture; OSM's own ways) to an OSM-like raw-az.json, built by build.mjs into a folder of its own.
+2. Its streets joined to the city's roads.json (as it was in git at BASE, so it can be run again): a street already there is
+   left out, a new node on an old street splits it. The city's own nodes and edges keep their numbers.
+3. Levels: the Ayalon runs in its trench (node 'y', metres), its ramps climb to the streets, the bridges over it are level
+   with the streets ('dk'). The covered lanes of the Begin underpass are left out (the street over them is all there).
+4. az.json.txt: the trench's outline, the river, rails, platforms and foot bridges, for the game and blender/make_azrieli.py."""
+import json, math, os, pickle, subprocess, sys, tempfile, glob, collections
+from shapely import wkb
+from shapely.geometry import LineString, Point, Polygon, MultiPolygon, mapping
+from shapely.ops import unary_union, substring
+D = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.join(D, '..', '..'); OUT = os.path.join(ROOT, 'city', 'assets', 'tlv')
+BASE = '7ec14c4'; YT = -6.5                     # the city's roads before this area; the motorway's level
+C = math.cos(math.radians(32.0778)); X = lambda lon: (lon - 34.7741) * 111320 * C; Z = lambda lat: (32.0778 - lat) * 110574
+P = lambda p: (X(p[0]), Z(p[1])); L = lambda t: pickle.load(open(os.path.join(D, f'raw-az-{t}.pkl'), 'rb'))
+nm = lambda r: (r.get('names') or {}).get('primary'); CX, CZ = 1665, 390
+def rid(r):
+    for s in r['sources']:
+        if (s.get('record_id') or '-')[:1] in 'wrn' and not s['property']: return s['record_id'].split('@')[0]
+    return 'x' + r['id'][:8]
+# the buildings the model draws (blender/make_azrieli.py): the Center's, the tower in construction, the Sarona tower, the station
+HIDE_NAMES = {'עזריאלי משולש', 'עזריאלי עגול', 'מרכז עזריאלי', 'עזריאלי מרובע', 'מגדל הספירלה', 'עזריאלי שרונה'}
+# ---- 1. the raw file
+els = []; nid = {}; crossn = {}
+def node(lon, lat):
+    k = (round(lon, 7), round(lat, 7))
+    if k not in nid: nid[k] = 10 ** 9 + len(nid); els.append(dict(type='node', id=nid[k], lon=lon, lat=lat))
+    return nid[k]
+wid = [10 ** 8]
+def way(coords, tags, i=None): wid[0] += 1; els.append(dict(type='way', id=i or wid[0], nodes=[node(*c[:2]) for c in coords], tags={k: str(v) for k, v in tags.items() if v is not None}))
+hide = []; mall = None; feet = {}
+def rings(g): return [g] if g.geom_type == 'Polygon' else list(g.geoms)
+B = L('building'); parts = L('building_part'); specials = []
+for r in B:
+    g = wkb.loads(r['geometry']); c = P((g.centroid.x, g.centroid.y)); q = [Polygon([P(p) for p in a.exterior.coords]) for a in rings(g)]
+    st = r.get('class') == 'train_station' or r.get('subtype') == 'transportation'
+    if nm(r) in HIDE_NAMES or st and abs(c[0] - 1800) < 40 and 420 < c[1] < 660 or math.dist(c, (1686, 222)) < 14: hide.append(rid(r)); specials += q; feet[nm(r) or ('wing' if c[1] < 300 else 'station%d' % (c[1] > 560))] = [list(map(lambda p: [round(p[0], 2), round(p[1], 2)], a.exterior.coords[:-1])) for a in q]
+mask = unary_union([s.buffer(.5) for s in specials])
+for t, part in ((B, 0), (parts, 1)):
+    for r in t:
+        g = wkb.loads(r['geometry']); 
+        for a in rings(g):
+            c = Point(*P((a.centroid.x, a.centroid.y)))
+            if mask.contains(c) or r.get('is_underground'): continue
+            k = r.get('class') or r.get('subtype') or 'yes'; tg = {'height': r.get('height'), 'building:levels': r.get('num_floors'), 'min_height': r.get('min_height'), 'name': nm(r), 'building:colour': r.get('facade_color')}
+            tg['building:part' if part else 'building'] = k if not part else 'yes'; way(a.exterior.coords, tg)
+def pieces(r):
+    """a segment cut where its flags or level change: (coords in lon/lat, flags, level)"""
+    g = wkb.loads(r['geometry']); cuts = {0., 1.}; F = r.get('road_flags') or r.get('rail_flags') or []; V = r.get('level_rules') or []
+    for f in F + V:
+        if f.get('between'): cuts |= set(f['between'])
+    cuts = sorted(cuts); out = []
+    for a, b in zip(cuts, cuts[1:]):
+        if b - a < 1e-6: continue
+        m = (a + b) / 2; inn = lambda f: not f.get('between') or f['between'][0] <= m <= f['between'][1]
+        fl = {v for f in F if inn(f) for v in f['values']}; lv = next((f['value'] for f in V if inn(f)), 0)
+        q = substring(g, a, b, normalized=True)
+        if q.length > 0: out.append((list(q.coords), fl, lv))
+    return out
+def lanes(cl, link, name, one, ln):
+    if cl == 'motorway': return (2 if ln > 90 else 1) if link else 4
+    if link: return 2 if ln > 120 else 1
+    if cl in ('secondary', 'primary'): return 3
+    if cl == 'tertiary': return 3 if name and ('קפלן' in name or 'שאול המלך' in name) else 2
+    return 1
+foot = []; rails = []; info = {}
+for r in L('segment'):
+    cl = r['class']; name = nm(r); link = r.get('subclass') == 'link'
+    ow = any(a['access_type'] == 'denied' and (a.get('when') or {}).get('heading') == 'backward' for a in r.get('access_restrictions') or [])
+    for co, fl, lv in pieces(r):
+        q = LineString([P(p) for p in co])
+        if r['subtype'] == 'rail':
+            if 'is_tunnel' not in fl and cl == 'standard_gauge': rails.append(q)
+            continue
+        if r['subtype'] != 'road' or 'is_indoor' in fl: continue
+        tn = 'is_tunnel' in fl or 'is_covered' in fl
+        if tn and not (cl == 'secondary' and not link and q.length > 20): continue
+        if cl in ('footway', 'path', 'steps', 'pedestrian', 'cycleway'):
+            br = 'is_bridge' in fl or lv > 0
+            foot.append((q, br, cl))
+            if cl in ('footway', 'pedestrian') and not br and r.get('subclass') not in ('crosswalk',) and q.intersection(mask).length < 3: way(co, {'highway': cl, 'name': name})
+            continue
+        if cl not in ('motorway', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service'): continue
+        if cl == 'service' and (r.get('subclass') in ('parking_aisle', 'driveway') or q.length < 15) or q.intersection(mask).length > 2: continue
+        n = lanes(cl, link, name, ow, q.length); t = {'highway': cl + ('_link' if link else ''), 'name': name, 'oneway': 'yes' if ow else None, 'lanes': n if ow else 2 * n, 'maxspeed': 80 if cl == 'motorway' and not link else None, 'turn:lanes': 'TN' if tn else None}
+        if 'is_bridge' in fl and not cl == 'service': t['bridge'] = 'yes'; t['layer'] = 1
+        way(co, t); info[wid[0]] = 1
+for r in L('infrastructure'):
+    if r['class'] in ('crossing', 'traffic_signals', 'stop', 'give_way'):
+        p = wkb.loads(r['geometry'])
+        if p.geom_type != 'Point': continue
+        i = node(p.x, p.y); e = next((e for e in reversed(els) if e['type'] == 'node' and e['id'] == i)); e['tags'] = dict(r.get('source_tags') or []) | {'highway': r['class']}
+for r in L('land_use'):
+    if r['class'] in ('park', 'garden', 'grass', 'village_green', 'flowerbed', 'dog_park'):
+        for a in rings(wkb.loads(r['geometry'])):
+            if a.geom_type == 'Polygon': way(a.exterior.coords, {'leisure': 'park', 'name': nm(r)})
+json.dump(dict(elements=els), open(os.path.join(D, 'raw-az.json'), 'w'))
+T = tempfile.mkdtemp()
+o = subprocess.run(['node', os.path.join(D, 'build.mjs'), '--area', 'az'], env=os.environ | {'TLV_OUT': T}, capture_output=True, text=True); print(o.stderr[-600:], '\n'.join(o.stdout.splitlines()[10:15]))
+RD = json.load(open(T + '/roads.json.txt')); IX = json.load(open(T + '/index.json.txt'))
+base = json.loads(subprocess.run(['git', '-C', ROOT, 'show', BASE + ':city/assets/tlv/roads.json.txt'], capture_output=True, text=True).stdout)
+ix0 = json.loads(subprocess.run(['git', '-C', ROOT, 'show', BASE + ':city/assets/tlv/index.json.txt'], capture_output=True, text=True).stdout)
+# ---- 2. the streets joined
+N, E = base['nodes'], base['edges']; n0, e0 = len(N), len(E); M = lambda p: [(a / 10, b / 10) for a, b in p]
+G = collections.defaultdict(set)
+for k, e in enumerate(E):
+    for (a, b), (c, d) in zip(M(e['p']), M(e['p'])[1:]):
+        for i in range(int((min(a, c) - 4) // 50), int((max(a, c) + 4) // 50) + 1):
+            for j in range(int((min(b, d) - 4) // 50), int((max(b, d) + 4) // 50) + 1): G[i, j].add(k)
+LS = {}; ls = lambda k: LS.setdefault(k, LineString(M(E[k]['p'])))
+def have(q):
+    s = [q.interpolate(t, normalized=True) for t in (.1, .3, .5, .7, .9)]; ok = 0
+    for p in s: ok += any(ls(k).distance(p) < 1.2 for k in G[int(p.x // 50), int(p.y // 50)] if k < e0)
+    return ok >= 4
+new = []
+for k, e in enumerate(RD['edges']):
+    q = LineString(M(e['p']))
+    if have(q): continue
+    new.append(k)
+# (a turning lane or a lane of service lying mostly on a wider street's asphalt: that street has it already)
+big = [(k, LineString(M(RD['edges'][k]['p'])).buffer(RD['edges'][k]['w'] / 2, cap_style=2)) for k in new if not RD['edges'][k]['type'].endswith('_link') and RD['edges'][k]['type'] != 'service']
+def dup(k):
+    e = RD['edges'][k]; q = LineString(M(e['p']))
+    return (e['type'].endswith('_link') and e['type'][0] != 'm' or e['type'] == 'service') and sum(b.intersection(q).length for j, b in big if b.intersects(q)) > .6 * q.length
+new = [k for k in new if not dup(k)]
+for k in new:                                     # (Begin, HaShalom, Shaul HaMelech: no parking along them)
+    e = RD['edges'][k]
+    if e['type'] in ('secondary', 'primary', 'tertiary'):
+        for f in 'pl', 'pr': e['w'] = round(e['w'] - e.pop(f, 0), 1)
+used = {RD['edges'][k][s] for k in new for s in 'ab'}; mp = {}; split = 0
+for i in sorted(used):
+    n = RD['nodes'][i]; p = Point(n['x'] / 10, n['z'] / 10); b = min(((math.hypot(m['x'] / 10 - p.x, m['z'] / 10 - p.y), j) for j, m in enumerate(N[:n0])), default=(9, 0))
+    if b[0] < 1.2: mp[i] = b[1]; continue
+    N.append(dict(x=n['x'], z=n['z'], e=[], az=1, **({'sig': 1} if n.get('sig') else {}))); j = mp[i] = len(N) - 1
+    for k in list(G[int(p.x // 50), int(p.y // 50)]):            # (on an old street's line: the street cut there)
+        if ls(k).distance(p) > .7: continue
+        s = ls(k).project(p); ln = ls(k).length
+        if s < 1.5 or s > ln - 1.5: continue
+        e = E[k]; a, c = substring(ls(k), 0, s), substring(ls(k), s, ln); dm = lambda q: [[round(x * 10), round(z * 10)] for x, z in q.coords]
+        f = dict(e, a=j, p=dm(c)); old = e['b']; e['b'] = j; e['p'] = dm(a); E.append(f); m = len(E) - 1; LS.pop(k); split += 1
+        N[old]['e'] = [m if x == k else x for x in N[old]['e']]; N[j]['e'] += [k, m]
+        for cs in base['crossings'], base['signs']:
+            for t in cs:
+                if t['e'] == k and t['s'] > s: t['e'] = m; t['s'] = round(t['s'] - s, 1)
+        for t in base['restr']:
+            for w in 'ft':
+                if t[w] == k and t['v'] == old: t[w] = m
+        for (i2, j2) in {(int(x // 50), int(z // 50)) for x, z in [c.interpolate(u, normalized=True).coords[0] for u in [q / 20 for q in range(21)]]}: G[i2, j2].add(m)
+        break
+em = {}
+for k in new:
+    e = dict(RD['edges'][k]); e['a'] = mp[e['a']]; e['b'] = mp[e['b']]; e['az'] = 1
+    if e['a'] == e['b'] and len(e['p']) < 4: continue
+    E.append(e); em[k] = len(E) - 1; N[e['a']]['e'].append(em[k]); N[e['b']]['e'].append(em[k])
+for key in 'crossings', 'signs':
+    for t in RD[key]:
+        if t['e'] in em: base[key].append(dict(t, e=em[t['e']]))
+for s in RD['signals']:
+    if s['j'] in mp and mp[s['j']] >= n0: base['signals'].append(dict(s, j=mp[s['j']]))
+# ---- 3. the levels
+low = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway'}; lk = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway_link'}
+Y = {}
+for k in range(len(E)):
+    for s in 'ab':
+        if k in low: Y[E[k][s]] = YT
+for k in range(len(E)):
+    if k not in low and k not in lk or E[k].get('bridge'):
+        for s in 'ab':
+            if k not in low: Y.setdefault(E[k][s], 0.)
+tun = {k for k in range(e0, len(E)) if E[k].get('turn') == 'TN'}; YU = -5.8
+for k in tun: E[k].pop('turn'); E[k]['tn'] = 1; Y[E[k]['a']] = Y[E[k]['b']] = YU
+free = {E[k][s] for k in lk for s in 'ab'} - set(Y); H = {i: -3. for i in free}
+elen = lambda k: LineString(M(E[k]['p'])).length
+for _ in range(400):
+    for i in free:
+        w = [(1 / max(4, elen(k)), E[k]['b'] if E[k]['a'] == i else E[k]['a']) for k in N[i]['e'] if k in lk or k in low]; s = sum(a for a, _ in w)
+        if s: H[i] = sum(a * (Y[j] if j in Y else H[j]) for a, j in w) / s
+# (the underpass's ramps: 88 m up from its mouths, over as many streets as that takes: 'yp' the heights along each)
+ss = lambda t: 1 - t * t * (3 - 2 * t); todo = [(i, k, 0.) for k in range(e0, len(E)) if k not in tun for i in (E[k]['a'], E[k]['b']) if any(j in tun for j in N[i]['e'])]
+while todo:
+    i, k, d0 = todo.pop(); e = E[k]; ln = elen(k); fw = e['a'] == i; f = lambda s: round(YU * ss(min(1, (d0 + s) / 88)), 2); n = max(2, int(ln / 6))
+    e['yp'] = [[round(ln * u / n, 1), f(ln * u / n if fw else ln * (1 - u / n))] for u in range(n + 1)]; j = e['b'] if fw else e['a']; Y[j] = f(ln)
+    if d0 + ln < 86: todo += [(j, m, d0 + ln) for m in N[j]['e'] if m != k and m >= e0 and 'yp' not in E[m]]
+for i, y in {**Y, **H}.items():
+    if abs(y) > .05: N[i]['y'] = round(y, 2)
+for k in range(len(E)):
+    e = E[k]
+    if not e.get('az'): continue
+    if e.pop('bridge', None): e['dk'] = 1
+    e.pop('layer', None); lo = N[e['a']].get('y') or N[e['b']].get('y')
+    if lo or e.get('dk'):
+        for f in ('pl', 'pr', 'gl', 'gr'): e.pop(f, None)
+        if lo:
+            for f in ('sl', 'sr', 'ml', 'mr'): e.pop(f, None)
+        n = (e.get('lf') or 0) + (e.get('lb') or 0); e['w'] = round(n * e['lw'] + e.get('cl', 0) + e.get('cr', 0), 1)
+# ---- 4. the trench: round everything that runs below the streets
+yk = lambda k: (N[E[k]['a']].get('y', 0) + N[E[k]['b']].get('y', 0)) / 2
+sh = []; ramps = []; YR = []
+def rampy(k):                                    # (each low street's line with its heights, every 8 m: the walls beside it)
+    e = E[k]; q = LineString(M(e['p'])); L_ = q.length; ya, yb = N[e['a']].get('y', 0), N[e['b']].get('y', 0); n = max(2, int(L_ / 8)); o = []
+    for i in range(n + 1):
+        d = i / n * L_; p = q.interpolate(d); y = ya + (yb - ya) * i / n
+        if e.get('yp'): y = next((a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]) for a, b in zip(e['yp'], e['yp'][1:]) if d <= b[0] + .06), y)
+        o.append([round(p.x, 2), round(p.y, 2), round(y, 2)])
+    return o
+for k in sorted(low | lk):
+    e = E[k]; q = LineString(M(e['p'])); w = e['w'] / 2; ya, yb = N[e['a']].get('y', 0), N[e['b']].get('y', 0)
+    if k in low: sh.append(q.buffer(w + 2.2, cap_style=2, join_style=2)); continue
+    if not (ya or yb): continue
+    t0, t1 = 0, 1                                    # (from where the ramp starts down)
+    if ya > -.03: t0 = min(1, (.03 + ya) / max(.01, ya - yb))
+    if yb > -.03: t1 = max(0, 1 - (.03 + yb) / max(.01, yb - ya))
+    if t1 > t0: s = substring(q, t0, t1, normalized=True); ramps.append((k, s)); sh.append(s.buffer(w + .8, cap_style=2, join_style=2))
+river = []
+for r in L('water'):
+    g = wkb.loads(r['geometry'])
+    if g.geom_type in ('Polygon', 'MultiPolygon'):
+        for a in rings(g):
+            q = Polygon([P(p) for p in a.exterior.coords]).buffer(0)
+            if 300 < q.area < 2e5 and q.intersects(LineString([(1700, 700), (1900, 700)]).buffer(300)) and max(q.bounds[2] - q.bounds[0], q.bounds[3] - q.bounds[1]) > 200: river.append(q)
+river = unary_union(river); zone = Polygon([(1500, -700), (2600, -700), (2600, 1450), (1500, 1450)])
+rl = [q for q in rails if q.length > 5]; sh += [q.buffer(4.2) for q in rl]; sh.append(river.buffer(1.2))
+tr = unary_union(sh).buffer(7, join_style=2).buffer(-7, join_style=2).intersection(zone); tr = max(rings(tr), key=lambda a: a.area).simplify(.25)
+tr = Polygon(tr.exterior, [h for h in tr.interiors if Polygon(h).area > 250])
+rnd = lambda q: [[round(a, 2), round(b, 2)] for a, b in q]
+cut = []; tnl = []
+for k in range(e0, len(E)):
+    e = E[k]; q = LineString(M(e['p']))
+    if e.get('yp'):
+        g = [a for a, b in e['yp'] if b < -.03]
+        if len(g) < 2: continue
+        s = substring(q, max(0, g[0] - 3) if g[0] else 0, min(q.length, g[-1] + 3)); cut.append(s.buffer(e['w'] / 2 + .5, cap_style=2, join_style=2))
+    if k in tun: tnl.append(dict(p=rnd(q.coords), w=e['w']))
+cut = unary_union(cut).buffer(1.2, join_style=2).buffer(-1.2, join_style=2); cut = [c.simplify(.1) for c in (rings(cut) if not cut.is_empty else [])]
+bnds = tr.bounds; print('trench', [round(v) for v in bnds], round(tr.area), 'holes', len(tr.interiors), 'rails', len(rl), 'river', round(river.area))
+# (what crosses it level with the streets: the decks, their streets' own width with the walks beside)
+fbd = [LineString(q.coords).buffer(1.8, cap_style=2) for q, br, c in foot if br and c in ('cycleway', 'path')]; dks = []; allcut = unary_union([tr] + cut)
+for k in range(e0, len(E)):
+    e = E[k]; q = LineString(M(e['p']))
+    if k in low or k in tun or N[e['a']].get('y') or N[e['b']].get('y'): continue
+    if e.get('yp'): continue
+    if q.intersection(allcut).length > 1.5: e['dk'] = 1
+    if e.get('dk'):
+        for f in ('ml', 'mr', 'pl', 'pr', 'gl', 'gr'): e.pop(f, None)
+        dks.append(q.buffer(e['w'] / 2 + max(e.get('sl', 0), e.get('sr', 0)) + .4, cap_style=2, join_style=2))
+dk = unary_union(dks); dk = unary_union([dk] + [f for f in fbd if f.distance(dk) < 6]).buffer(4, join_style=2).buffer(-4, join_style=2).intersection(allcut.buffer(1.5, join_style=2)); dk = [a.simplify(.1) for a in rings(dk) if a.area > 20]
+tun_u = unary_union([LineString(t['p']).buffer(t['w'] / 2 + 1, cap_style=2) for t in tnl])
+Z0 = Polygon([(1400, -700), (2600, -700), (2600, 1450), (1400, 1450)]); land = [a for a in rings(Z0.difference(allcut)) if a.area > .5]
+for k in range(e0, len(E)):
+    if N[E[k]['a']].get('y') or N[E[k]['b']].get('y'): YR.append(dict(k=k, p=rampy(k), w=E[k]['w'], t=0 if k in low else 2 if k in tun else 3 if E[k].get('yp') else 1))
+# (no walking path across the trench or on a bridge: the model has those)
+W = []; edgesNew = unary_union([LineString(M(E[k]['p'])).buffer(.1) for k in range(e0, len(E))])
+old = [LineString(M(w['p'])) for w in base['walk'] if len(w['p']) > 1 and max(p[0] for p in w['p']) > 12000]
+for w in RD['walk']:
+    q = LineString(M(w['p']))
+    if q.intersects(tr) or any(q.intersects(c) for c in cut) or any(o.distance(q.interpolate(.5, normalized=True)) < .4 for o in old): continue
+    W.append(w)
+base['walk'] += W
+fb = [dict(p=rnd(q.coords), c=c) for q, br, c in foot if br and q.length > 6 and tr.buffer(60).intersects(q) or br and q.length > 6 and math.dist(q.centroid.coords[0], (1605, 280)) < 80]
+# ---- the tiles and the index
+for f in glob.glob(OUT + '/az_*.json.txt'): os.remove(f)
+have0 = set()
+for t in ix0['tiles']:
+    if t['i'] * t['s'] < 900: continue
+    for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings']: have0.add((round(sum(p[0] for p in b['o']) / len(b['o']) / 40), round(sum(p[1] for p in b['o']) / len(b['o']) / 40)))
+nb = 0; tiles = []
+old_b = unary_union([Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(-.5) for t in ix0['tiles'] if t['i'] * t['s'] >= 900 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2])
+for t in IX['tiles']:
+    J = json.load(open(f"{T}/{t['f']}.json.txt")); K = []
+    for b in J['buildings']:
+        q = Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(0)
+        if q.centroid.x < 1000 or old_b.intersects(q) and old_b.intersection(q).area > .3 * q.area or q.intersection(tr).area > 30: continue
+        K.append(b)
+    J['buildings'] = K; J['trees'] = []; J['poi'] = []
+    if not K: continue
+    nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); json.dump(J, open(f'{OUT}/{f}.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+    tiles.append(dict(t, f=f, n=len(K), hmax=round(max(b['h'] for b in K))))
+ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
+json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(base, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+A = dict(attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
+         rails=[rnd(q.simplify(.1).coords) for q in rl], fb=fb, feet=feet, hide=hide)
+json.dump(A, open(OUT + '/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+print('new edges', len(em), 'nodes', len(N) - n0, 'splits', split, 'buildings', nb, 'tiles', len(tiles), 'walks', len(W), 'parks', len(pk), 'low', len(low), 'links', len(lk), 'sizes', os.path.getsize(OUT + '/roads.json.txt'), os.path.getsize(OUT + '/az.json.txt'))
+print({k: len(v) for k, v in feet.items()}, [(round(q['p'][0][0]), round(q['p'][0][1]), round(q['p'][-1][0]), round(q['p'][-1][1]), q['c']) for q in fb])
