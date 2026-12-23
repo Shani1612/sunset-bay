@@ -2,22 +2,14 @@
 
     python3 city/build_page.py city/index.html out/index.html
 
-The host wraps the page in its own doctype/head/body, so those are stripped,
-and it doesn't serve .glb files, so the page loads each model from
-assets/<name>.glb.txt (the .glb, packed with gzip -9 or not, as base64: the page tells which). The page may not fetch the Draco
-decoder from a CDN either, so publish models without Draco compression:
+The host wraps the page in its own doctype/head/body, so those are stripped, and it doesn't serve .glb files, so the
+page loads each model from assets/<name>.glb.txt (the .glb, packed with gzip -9 or not, as base64: the page tells
+which). The page may not fetch the Draco decoder from a CDN either, so the models go without Draco compression:
 
-    npx @gltf-transform/cli copy city/assets/city.glb out/assets/city.glb
-    base64 -w0 out/assets/city.glb > out/assets/city.glb.txt
-(city.glb decompressed is over the host's 16 MB a file as base64: weld and quantize it instead,
-    npx @gltf-transform/cli copy city/assets/city.glb c.glb && npx @gltf-transform/cli weld c.glb w.glb
-    npx @gltf-transform/cli quantize w.glb out/assets/city.glb --quantize-position 14 --quantize-normal 10 --quantize-texcoord 12
-which three.js reads without a decoder; the game's dequant() turns it back to floats in its own frame.)
-(the same for actors.glb, cars.glb, props.glb, beach.glb, palms.glb, shopkit.glb, player.glb, roads.glb, roads_big.glb, bridge.glb, trucks.glb, farm.glb, river.glb, bridges2.glb, country.glb, trees.glb, police.glb, rail.glb and train.glb, and for city/assets/npc/<id>.glb as
-assets/npc/<id>.glb.txt), plus city/assets/tex/*.jpg. The city's people load after the
-city, outside the loading bar, and their list (city/assets/npc/npcs.json) is put
-into the page, as are the shops' label atlas's index (city/assets/tex/labels.json) and their wall-things atlas's
-(city/assets/tex/shopwall.json).
+    npx @gltf-transform/cli copy city/assets/X.glb out/assets/X.glb
+
+(the people, assets/npc and assets/people, have none: base64 as they are), plus the .json.txt, .jpg and .png files
+as they are. The people's list (city/assets/npc/npcs.json) is put into the page.
 """
 import sys, re, os, json
 src, out = sys.argv[1], sys.argv[2]
@@ -51,12 +43,16 @@ function gunz(s){let p=10,f=s[3],B=0,n=0,o=0;if(f&4)p+=2+s[p]+(s[p+1]<<8);if(f&8
       while(l.length<a+b){const y=sym(t);if(y<16)l.push(y);else{const v=y===16?l[l.length-1]:0;for(let r=y===16?3+bits(2):y===17?3+bits(3):11+bits(7);r--;)l.push(v);}}lt=tab(l.slice(0,a));dt=tab(l.slice(a));}
     for(;;){const y=sym(lt);if(y<256)out[o++]=y;else if(y===256)break;else{let l=LB[y-257]+bits(LX[y-257]);const d=sym(dt),e=DB[d]+bits(DX[d]);while(l--){out[o]=out[o-e];o++;}}}}
   return out;}
+// (base64 to bytes, half a megabyte at a time, a pause after each: a big model decoded in one go froze the game)
+async function b64Bytes(t){const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWith('==')?2:t.endsWith('=')?1:0)),S=1<<19;let o=0;
+  for(let i=0;i<n;i+=S){const c=t.slice(i,i+S);if(Uint8Array.fromBase64){const p=Uint8Array.fromBase64(c);b.set(p,o);o+=p.length;}else{const d=atob(c);for(let k=0;k<d.length;k++)b[o++]=d.charCodeAt(k);}
+    if(i+S<n)await new Promise(r=>setTimeout(r,0));}
+  return b;}
 function b64File(url){return fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
-  const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);if(b[0]!==31||b[1]!==139)return b.buffer;
+  return b64Bytes(t.trim());}).then(b=>{if(b[0]!==31||b[1]!==139)return b.buffer;
   if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});}
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
 function loadB64(url,onLoad,onProgress,onError){
-  if(tlvSkip(url,onLoad,onError))return;
   manager.itemStart(url);
   const bad=e=>{(onError||console.error)(e);manager.itemError(url);manager.itemEnd(url);};
   b64File(url).then(b=>{
@@ -64,7 +60,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'player', 'roads', 'roads_big', 'roadside', 'roadside_big', 'airport', 'airport_big', 'airport_gse', 'planes', 'planes2', 'bridge', 'trucks', 'farm', 'river', 'bridges2', 'country', 'town', 'trees', 'police', 'rail', 'train', 'tlvkit', 'tlvlm', 'tlvlmd', 'bus', 'dizengoff', 'dz_shops3'):
+for m in ('streetbits', 'cars', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'bus'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
@@ -78,6 +74,9 @@ assert not left, left   # (a model left out here would be missing from the page)
 a = "TLVST.L.load(tp.glb,"
 assert s.count(a) == 1, a
 s = s.replace(a, "loadB64st(tp.glb,")
+a = "TLVST.L.load(url,"
+assert s.count(a) == 1, a
+s = s.replace(a, "loadB64st(url,")
 a = "TLVST.L.load('assets/tills.glb',"
 assert s.count(a) == 1, a
 s = s.replace(a, "loadB64st('assets/tills.glb',")
@@ -117,15 +116,5 @@ s = s.replace(a, "loadNPCs(%s);" % json.dumps(npcs, separators=(',', ':')))
 b0 = "const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});"
 assert s.count(b0) == 1
 s = s.replace(b0, "const ppBuf=b64File;")
-# the label atlas's index: into the page
-a = "new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));"
-assert s.count(a) == 1, a
-labels = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'tex', 'labels.json')))
-s = s.replace(a, "LABELS=%s;" % json.dumps(labels, separators=(',', ':'), ensure_ascii=False))
-# the shops' wall-things atlas's index: into the page
-a = "new THREE.FileLoader(manager).load('assets/tex/shopwall.json',t=>{try{SHOPWALL=JSON.parse(t);}catch(e){console.warn('shopwall',e);}},undefined,e=>console.warn('shopwall',e));"
-assert s.count(a) == 1, a
-shopwall = json.load(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'tex', 'shopwall.json')))
-s = s.replace(a, "SHOPWALL=%s;" % json.dumps(shopwall, separators=(',', ':')))
 open(out, 'w', encoding='utf-8').write(s)
 print('base64 loaders in;', len(npcs), 'people')
