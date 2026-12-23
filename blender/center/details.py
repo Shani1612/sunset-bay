@@ -26,6 +26,7 @@ for l, r in [x for ring in rings_of(U) for x in runs(ring, label)]:
     K.zone = DZN(l); s = 3.1; k = 0
     while s < r.L - 1.5 and l not in ('A_c', 'B_c'):
         p, e = r.at(s)
+        if any(math.dist(p, (g_['x'], g_['z'])) < g_['L'] / 2 + 1.1 for g_ in OUT['gates']): s += 1.0; continue      # (not across an entrance)
         if l in PLAIN:                                          # the back walls: units, big ducts, the lot
             if k % 2: pipe(p, e, .3, 13)
             else: [ac(p, e, y) for y in (rnd.sample((3.0, 4.6, 7.9, 9.4, 11), 2))]

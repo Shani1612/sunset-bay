@@ -1671,15 +1671,17 @@ function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE
 function ctrBrg(c){const L=TLVD.dzo.brg;if(!L||c.y<4.6||c.y>14.6)return false;const e=camera.matrixWorld.elements,l=Math.hypot(e[8],e[10])||1,fx=-e[8]/l,fz=-e[10]/l;
   for(const [,a,b] of L){const ux=b[0]-a[0],uz=b[1]-a[1],L2=ux*ux+uz*uz,t=clamp(((c.x-a[0])*ux+(c.z-a[1])*uz)/L2,0,1),x=a[0]+ux*t-c.x,z=a[1]+uz*t-c.z,d=Math.hypot(x,z);if(d<13||d<52&&(x*fx+z*fz)/d>0.55)return true;}return false;}
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.inR=ctrRoom(c.x,c.y,c.z);const brg=CTR.brg=!!(CTR.inR&&CTR.inR[4])||(hull||inB)&&ctrBrg(c);CTR.hull=hull;
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9,gb=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);else gb=Math.min(gb,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.inR=ctrRoom(c.x,c.y,c.z);const brg=CTR.brg=!!(CTR.inR&&CTR.inR[4])||(hull||inB)&&ctrBrg(c);CTR.hull=hull;
+    // (A's hall from its long ways in: its other floors only once the hall is a few steps ahead, or right by)
+    const e_=camera.matrixWorld.elements,hA=hull||brg||ga<14&&(c.y>4.6||!H||[[0,0],[-3*e_[8],-3*e_[10]],[-8*e_[8],-8*e_[10]],[4,0],[-4,0],[0,4],[0,-4]].some(([x,z])=>tlvInPolyXZ(c.x+x,c.z+z,H)));
     for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const sf=/^(HA|GB)S(\d)/.exec(k);   // (what stands in the shops: near ones on this floor, the nearest on the others)
-      const on=k==='CORE'?!hull:sf?(sf[1]==='HA'?hull||brg||ga<14:inB||brg||gd<14)&&d<(Math.abs([-4.5,0.12,5.12,10.12,15.12][+sf[2]]+1.7-c.y)<3?(MOBILE?22:60):(MOBILE?8:26)):/^HB/.test(k)?hull||inB||brg||d<(MOBILE?45:130):/^HA/.test(k)?(hull||brg||ga<(k!=="HA1"?14:MOBILE?20:30)):/^GB/.test(k)?(inB||brg||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
-    const up=hull||brg||ga<14;if(DZ3G&&DZ3G.scene)DZ3G.scene.visible=up&&(TLVST.mall||[]).some(S=>!S.ctr&&Math.hypot(S.o.o[0]-c.x,S.o.o[1]-c.z)<(c.y>4.6?32:75));CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
+      const on=k==='CORE'?!hull:sf?(sf[1]==='HA'?hA||sf[2]==='1'&&ga<14:inB||brg||gb<14)&&d<(Math.abs([-4.5,0.12,5.12,10.12,15.12][+sf[2]]+1.7-c.y)<3?(MOBILE?22:60):(MOBILE?8:26)):/^BF/.test(k)?!brg:/^HB/.test(k)?hull||inB||brg:/^HA/.test(k)?(k!=='HA1'?hA:hull||brg||ga<(MOBILE?20:30)):/^GB/.test(k)?(inB||brg||gb<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
+    const up=hA;if(DZ3G&&DZ3G.scene)DZ3G.scene.visible=up&&(TLVST.mall||[]).some(S=>!S.ctr&&Math.hypot(S.o.o[0]-c.x,S.o.o[1]-c.z)<(c.y>4.6?32:75));CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
     if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5||Math.abs(c.y-CTRW.y)>1.2)){CTRW.y=c.y;CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
     ctrStaff();ctrEnvTick(c);const nt=Math.max(0,NIGHT.n);CTR.lit.cLd.value=1-0.88*nt;for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day!==undefined){const v=u.day+(u.ngt-u.day)*nt;M.color.setRGB(v,v*(1-0.1*nt),v*(1-0.27*nt));}}}
   CTR.pt=(CTR.pt||0)-dt;if(CTR.pt<=0){CTR.pt=0.4;try{ctrPeople();}catch(e){if(!CTR.err){CTR.err=1;console.warn('center people',e);}}}
   // the sliding doors: open for whoever is within three metres
-  for(const q of CTR.leaf){const G=q.G,nr=Math.hypot(G.x-c.x,G.z-c.z)<(MOBILE?45:70);if(q.v!==nr){q.v=nr;for(const [m] of q.m)m.visible=nr;}if(!nr)continue;q.w=(q.w||0)-dt;if(q.w<=0){q.w=0.15;const near=o=>Math.hypot(o.x-G.x,o.z-G.z)<3&&(o.y||0)<2;q.to=near(player)||peds.some(near)?1:0;}
+  for(const q of CTR.leaf){const G=q.G,nr=Math.hypot(G.x-c.x,G.z-c.z)<(MOBILE?40:50);if(q.v!==nr){q.v=nr;for(const [m] of q.m)m.visible=nr;}if(!nr)continue;q.w=(q.w||0)-dt;if(q.w<=0){q.w=0.15;const near=o=>Math.hypot(o.x-G.x,o.z-G.z)<3&&(o.y||0)<2;q.to=near(player)||peds.some(near)?1:0;}
     const d=q.to-q.k;if(Math.abs(d)<0.002)continue;q.k+=clamp(d*6*dt,-dt/0.7,dt/0.7);const e=q.k*q.k*(3-2*q.k)*G.w*0.96;for(const [m,s] of q.m){m.position.set(G.e[1]*e*s,0,-G.e[0]*e*s);}}}
 function tlvMallIn(){const DZ=TLVD.dz;{const base={},far={},protos={};
     DZG.scene.traverse(m=>{const nm=m.name||'';let k;
@@ -3420,7 +3422,10 @@ function tlvRoads(){
   // (a short street between two junctions is paved over as one junction, below: no markings on it)
   // (a piece shorter than its two ends' trims and 8 m: inside the junction, with no sidewalk, median or garden of its own)
   for(const e of E){e.inJ=e.draw&&!e.br&&e.a!==e.b&&NODES_[e.a].e.length>=3&&NODES_[e.b].e.length>=3&&!NODES_[e.a].h&&!NODES_[e.b].h&&e.L<NODES_[e.a].r+NODES_[e.b].r+8;
-    if(e.inJ)e.sl=e.sr=e.ml=e.mr=e.gl=e.gr=0;}
+    if(e.inJ)e.sl=e.sr=e.ml=e.mr=e.gl=e.gr=0;
+    // (no front garden across one of the Center's entrances)
+    if(TLVD.dzo&&(e.gl||e.gr))for(const G of TLVD.dzo.gates)for(let i=1;i<e.P.length;i++){const a=e.P[i-1],b=e.P[i],dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz)||1,t=((G.x-a[0])*dx+(G.z-a[1])*dz)/L,o=(-(G.x-a[0])*dz+(G.z-a[1])*dx)/L;
+      if(t>-2&&t<L+2&&Math.abs(o)<18){if(o>0)e.gr=0;else e.gl=0;}}}
   // heights along an edge: a bridge's deck; else ramps of 50 m down from a raised end
   for(const e of E){const ha=NODES_[e.a].h,hb=NODES_[e.b].h;e.y=e.br?(()=>e.br):(s=>Math.max(ha*Math.max(0,1-s/50),hb*Math.max(0,1-(e.L-s)/50)));}
   const white=TLVR.white=[];   // (marks: [edge, s0, s1, o0, o1, clean: 1 a crossing's stripe, 2 a stop line])
@@ -3961,7 +3966,7 @@ function tlvProps(){
     if(acc+L>=s||i===P.length-1){const t=L?clamp((s-acc)/L,0,1):0,ux=(b[0]-a[0])/(L||1),uz=(b[1]-a[1])/(L||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,ux,uz];}acc+=L;}};
   const thin=MOBILE?2:1;
   const STF=TLVD.st&&TLVD.st.shops||[];            // (nor right before a street shop's window)
-  const DZE=TLVD.dz&&TLVD.dz.entrances||[];   // (no street tree in front of the mall's doors)
+  const DZE=[...(TLVD.dz&&TLVD.dz.entrances||[]),...(TLVD.dzo&&TLVD.dzo.gates||[])];   // (no street tree in front of the mall's doors)
   const tree=(x,y,z,big)=>{if(DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
   for(const e of E){if(!e.T||e.br)continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
     const free=s=>s>S0+8&&s<S1-8&&!cs.some(c=>Math.abs(c-s)<3.5);

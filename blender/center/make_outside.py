@@ -19,7 +19,7 @@ from signs import Signs
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..')); CITY = os.path.join(ROOT, 'city', 'assets')
 src = open(os.path.join(HERE, '..', 'make_dizengoff.py')).read(); ns = {}; exec(src[src.index('A_RAW ='):src.index('HIDE =')], ns)
 A, B, R1, R2 = (Polygon(ns[k]) for k in ('A_RAW', 'B_RAW', 'BR1', 'BR2'))
-K = Kit(); SG = Signs(); SG.more(); rnd = random.Random(7)
+K = Kit(); SG = Signs(); SG.more(); SG.gates(); rnd = random.Random(7)
 OUT = dict(note='made by blender/center/make_outside.py', solids=[], gy=[], gates=[], shops=[], walk=[], holes=[], lamps=[], gal=[], ramps=[], mask=[])
 BASE, ROOFY, GY, GYF = 4.3, 13.2, 0.15, .14; YB2 = 4.72; FR = {}
 
@@ -118,13 +118,12 @@ def stone(run, y0, y1, octs=(), col=W1):
         for u in (-0.32, 0.32): K.box('ctr_paint', pt(u, 0, -0.2), d, (0.05, 2 * R * .97, 0.05), WHITE); K.box('ctr_paint', pt(0, u, -0.2), d, (2 * R * .97, 0.05, 0.05), WHITE)
 
 
-def ribbon(run, y0, y1, frame=BROWN, pitch=1.25, rec=0.22, tone='#7b8791', lit=0.4, mid=None, sill=True, blind=0.35, glass=False):
+def ribbon(run, y0, y1, frame=BROWN, pitch=1.25, rec=0.22, tone='#7b8791', lit=0.4, mid=None, sill=True, blind=0.35):
     """a band of windows set back in the wall: panes, posts, sill and head"""
     n = max(1, round(run.L / pitch)); r = run.cut([run.L * k / n for k in range(1, n)]); I = r.off(-rec)
     if sill: r.strip('ctr_stone', 0.05, y0, -rec, y0, want=(0, 1, 0)); r.strip('ctr_stone', 0, y1, -rec, y1, want=(0, -1, 0), col=g(W1, .7)); r.strip('ctr_paint', 0.05, y0 - .09, .05, y0, col=SOFF)
     for i in range(len(I) - 1):
         a, b, e = I[i], I[i + 1], r.E[i]; w = (e[0], 0, e[1]); t = g(lin(tone), rnd.uniform(.75, 1.2)); m = 'ctr_winlit' if rnd.random() < lit else 'ctr_win'; yb = y1
-        if glass: m = 'ctr_glass'; t = W1; blind = 0
         nn = [(r.N[j][0], 0, r.N[j][1]) for j in (i, i + 1, i + 1, i)]
         if rnd.random() < blind: yb = y1 - (y1 - y0) * rnd.choice((.25, .4, .55, .8)); K.face(m, [P3(a, yb), P3(b, yb), P3(b, y1), P3(a, y1)], w, col=g(lin('#cfc8b8'), rnd.uniform(.7, 1)), nrm=nn)
         K.face(m, [P3(a, y0), P3(b, y0), P3(b, yb), P3(a, yb)], w, col=t, nrm=nn); d = v2(a, b)
@@ -218,17 +217,20 @@ def top(p):
 
 # ================================================================ the walls above the street
 def bridge(run, one):
-    """a side of a bridge: beam, windows one sees in through, a pale band with a sign, windows above (one: the north bridge)"""
+    """a side of a bridge: beam, windows, a pale band with a sign, windows above (one: the north bridge). The windows show nothing of
+    the inside; from within the bridge this whole face is not drawn (zone BF*), so that one looks out freely"""
+    z = K.zone; K.zone = z.replace('BR', 'BF')
     if one:
-        run.strip('ctr_paint', 0, BASE, 0, 5.72, col=SOFF); ribbon(run, 5.72, 8.58, lin('#dcd9d0'), 1.6, glass=True); stone(run, 8.58, 10.7); ribbon(run, 10.7, 13.62, lin('#c9ccd0'), 1.6, glass=True); stone(run, 13.62, top)
-        for k in range(int(run.L / .55)): (x, z), e = run.at(.3 + k * .55); K.box('ctr_paint', (x - e[0] * .12, BASE - .16, z - e[1] * .12), (e[1], -e[0]), (.2, .34, .22), SOFF)
+        run.strip('ctr_paint', 0, BASE, 0, 5.8, col=SOFF); ribbon(run, 5.8, 7.9, lin('#dcd9d0'), 1.15, tone='#5f7180', lit=.55, mid=.3); stone(run, 7.9, 10.5); ribbon(run, 10.5, 14.4, lin('#c9ccd0'), 1.7, tone='#41525f', lit=.6, mid=.28, blind=.12); stone(run, 14.4, top)
+        for k in range(int(run.L / .55)): (x, z_), e = run.at(.3 + k * .55); K.box('ctr_paint', (x - e[0] * .12, BASE - .16, z_ - e[1] * .12), (e[1], -e[0]), (.2, .34, .22), SOFF)
     else:
-        run.strip('ctr_paint', 0, YB2, 0, 5.5, col=SOFF); run.strip('ctr_led', .12, 4.86, .12, 5.72); run.strip('ctr_metal', 0, 4.86, .12, 4.86, want=(0, -1, 0), col=DARK2); run.strip('ctr_metal', .12, 5.72, 0, 5.72, want=(0, 1, 0), col=DARK2); run.strip('ctr_paint', 0, 5.5, 0, 5.72, col=SOFF)
-        ribbon(run, 5.72, 8.58, DARK2, 1.6, glass=True); run.strip('ctr_paint', 0, 8.58, 0, 10.7, col=GREY); run.strip('ctr_mesh', .1, 8.7, .1, 10.6); ribbon(run, 10.7, 12.68, lin('#d9dcdf'), 1.6, glass=True); stone(run, 12.68, top)
+        run.strip('ctr_paint', 0, YB2, 0, 5.62, col=SOFF); run.strip('ctr_led', .12, 5.62, .12, 6.95); run.strip('ctr_metal', 0, 5.62, .12, 5.62, want=(0, -1, 0), col=DARK2); run.strip('ctr_metal', .12, 6.95, 0, 6.95, want=(0, 1, 0), col=DARK2)
+        ribbon(run, 6.95, 8.7, DARK2, 1.5, tone='#39434c', lit=.6); run.strip('ctr_mesh', .1, 8.75, .1, 10.35); run.strip('ctr_paint', 0, 8.7, 0, 10.4, col=GREY); ribbon(run, 10.4, 13.1, lin('#d9dcdf'), 1.55, tone='#2a4663', lit=.55, mid=.3, blind=.1); stone(run, 13.1, top)
     coping(run, top, roof=top(run.P[0]) - .7)
     m = run.L / 2; (x, z), e = run.at(m); d = (e[1], -e[0])
     if one: SG.put(K, 'pharm', (x + e[0] * .1, 9.2, z + e[1] * .1), e, 7.0); [sign_h((x + d[0] * u + e[0] * .06, 4.95, z + d[1] * u + e[1] * .06), e, 'h42') for u in (-5, 5)]
     else: [sign_h((x + d[0] * u + e[0] * .05, YB2 - .36, z + d[1] * u + e[1] * .05), e, 'h42') for u in (-4.5, 4.5)]
+    K.zone = z
 def sign_h(c, e, n): SG.put(K, n, c, e, .62)
 
 

@@ -121,11 +121,12 @@ for l, r in GL:
     if l in ('B_dm', 'B_kg', 'B_dn'): shops(r, l)
     elif l == 'A_dn': shops(r, l, 3)
 for x, l in SHS: K.zone = 'AN_low' if l[0] == 'A' else 'BE_low' if l == 'B_kg' else 'BW_low'; mallshop(x, 8.5, 3.9, BASE, True)
+CORNER3 = Polygon([(72.7, 254.9), (75.6, 253.2), (76.95, 254.5), (76, 256.2), (74, 256.6), (72.7, 255.7)])      # (by gate 3 the building's own corner stands before the glass)
 block = unary_union(GALA + [GB_] + boxes); HOST = unary_union([GA, GBp]).difference(core.buffer(.2)); ROOM = unary_union([GA, GBp]).difference(block.buffer(-.02))
 for l, r in GL:
     if l in PLAIN: continue
     K.zone = {'A_nc': 'AN', 'A_dn': 'AN', 'A_dm': 'AM', 'A_ds': 'AS', 'A_c': 'AS', 'A_kg': 'AS', 'B_kg': 'BE', 'B_c': 'BS', 'B_pl': 'BS', 'B_dm': 'BW', 'B_dn': 'BW'}[l] + '_low'
-    for q in lines(LineString(r.P).difference(block)):
+    for q in lines(LineString(r.P).difference(block).difference(CORNER3)):
         if q.length < .05: continue
         if q.length < 2.3: x = Run(list(q.coords)); x.strip('ctr_stone', 0, 0, 0, BASE); solid_line(x.off(-.15)); continue
         for x in split(list(q.coords), 6.4):
@@ -167,36 +168,80 @@ def passage(Q, G_, zone, doors=()):
 for Q, z in ((unary_union([G3, G1]), 'GA1'), (SW, 'GA5'), (GM, 'GAM')): passage(Q, GA, z)
 
 # ---- the gates
+BRONZE = lin('#2e2926'); GB_ = OPEN1 = OPEN1.intersection(GBp.buffer(.03))      # (B's halls end at their gates: their floor and ceiling went on over the sidewalk)
 def gate(n, Q, G_, zone, inner):
-    q = Q.intersection(G_); ed = max(lm(q.boundary.intersection(G_.exterior.buffer(.12))) or [None], key=lambda t: t.length)
-    a, b = ed.coords[0], ed.coords[-1]; r = Run([a, b]); m, e = r.at(r.L / 2)
-    if G_.contains(Point(m[0] + e[0] * .6, m[1] + e[1] * .6)): r = Run([b, a]); m, e = r.at(r.L / 2)
-    K.zone = zone; d = (e[1], -e[0]); L = r.L; lw = min(1.25, L / 4.2); yh = 2.72; at = lambda u, y, o=0: (m[0] + d[0] * u + e[0] * o, y, m[1] + d[1] * u + e[1] * o)
-    r.strip('ctr_metal', .14, yh, .14, BASE, col=lin('#c9ccce')); r.strip('ctr_metal', .14, yh, -.16, yh, want=(0, -1, 0), col=STEEL); r.strip('ctr_metal', -.16, yh, -.16, 3.92, want=(-e[0], 0, -e[1]), col=lin('#b9bcbe'))
-    SG.put(K, f'g{n}', at(0, 3.52, .17), e, 1.12, mat='ctr_signlit')
-    for u in (-L / 2 + .09, L / 2 - .09, -2 * lw - .05, 2 * lw + .05): K.box('ctr_metal', at(u, yh / 2 + .05), d, (.12, yh, .16), STEEL)
+    """an entrance, as wide as the opening it stands in: two piers and a deep dark frame with the gate's lit board, sliding doors between
+    tall panes; inside a mat, slats of wood under the ceiling, the guard's desk, the guide to the floors, plants"""
+    g0 = GP[n]; ed = min(lm(G_.exterior.intersection(Q.buffer(.05))), key=lambda t: t.distance(Point(g0)))
+    a, b = ed.coords[0], ed.coords[-1]; m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = v2(a, b); e = (-d[1], d[0]); L = math.dist(a, b); chord = LineString([a, b])
+    if (inner[-1][0] - m[0]) * e[0] + (inner[-1][1] - m[1]) * e[1] > 0: e = (-e[0], -e[1])
+    d = (e[1], -e[0]); K.zone = zone; at = lambda u, y, o=0: (m[0] + d[0] * u + e[0] * o, y, m[1] + d[1] * u + e[1] * o); xz = lambda u, o: (at(u, 0, o)[0], at(u, 0, o)[2]); r = Run([xz(-L / 2, 0), xz(L / 2, 0)])
+    if r.E[0][0] * e[0] + r.E[0][1] * e[1] < 0: r = Run(r.P[::-1])
+    lw = min(1.6, L / 4.2); yh = 2.72; PW = .42; sq = lambda u, w_, o0, o1, h: solid([xz(u - w_ / 2, o0), xz(u + w_ / 2, o0), xz(u + w_ / 2, o1), xz(u - w_ / 2, o1)], h)
+    for q in polys(Polygon(list(ed.coords)).buffer(0)) if len(ed.coords) > 2 and ed.length > L + .3 else []:      # (the doorway was a bay of the street: indoors now, up to the doors)
+        flat('ctr_tile', q.buffer(.03), .147, True); flat('ctr_in', q.buffer(.03), 3.92, False, lin('#efe8dc')); OUT['gal'].insert(0, rnd2(q.buffer(.03).exterior.coords[:-1])); gyadd(q, .15)
+    # the wall over the doors, the deep frame before it, its light
+    r.strip('ctr_metal', .14, yh, .14, BASE, col=BRONZE); r.strip('ctr_metal', .14, yh, -.16, yh, want=(0, -1, 0), col=BRONZE); r.strip('ctr_inb', -.16, yh, -.16, 3.92, want=(-e[0], 0, -e[1]), col=lin('#e9e4da'))
+    K.box('ctr_metal', at(0, 3.46, .3), d, (L, .98, .34), BRONZE); K.box('ctr_lamp', at(0, 2.965, .3), d, (L - 2 * PW - .2, .02, .07), (1, .9, .74), skip='y+'); K.box('ctr_metal', at(0, 2.99, .475), d, (L, .05, .03), lin('#b08d57'))
+    SG.put(K, f'gb{n}', at(0, 3.46, .482), e, min(5.4, L - 1.0), mat='ctr_signlit'); SG.put(K, 'exit', at(0, 3.2, -.175), (-e[0], -e[1]), 1.9, mat='ctr_signlit')
     for s in (-1, 1):
-        u0, u1 = lw, L / 2 - .1; c = (u0 + u1) / 2 * s; w_ = u1 - u0
-        K.face('ctr_glass', [at(c - w_ / 2, .15), at(c + w_ / 2, .15), at(c + w_ / 2, yh), at(c - w_ / 2, yh)], (e[0], 0, e[1])); K.box('ctr_metal', at(c, .2), d, (w_, .12, .08), STEEL); K.box('ctr_metal', at(c, 1.05), d, (w_, .05, .05), STEEL)
-        solid([along(m, d, c - w_ / 2, e, .1), along(m, d, c + w_ / 2, e, .1), along(m, d, c + w_ / 2, e, -.1), along(m, d, c - w_ / 2, e, -.1)], 3)
+        u = s * (L / 2 - PW / 2); K.box('ctr_metal', at(u, 1.55, .16), d, (PW, 2.86, .62), BRONZE, skip='y+'); K.box('ctr_wood', at(u, 1.6, .478), d, (PW - .12, 2.5, .02), (.95, .84, .7)); K.box('ctr_lamp', at(u - s * (PW / 2 - .02), 1.6, .485), d, (.02, 2.5, .02), (1, .88, .68)); sq(u, PW, -.15, .47, 4.2)
+        # (the gate's number on a round plate that stands out from the pier, read from along the street)
+        bu = s * (L / 2 - .1)
+        if L > 5: K.box('ctr_metal', at(bu, 3.5, .75), d, (.05, .05, .6), DARK); [SG.put(K, f'g{n}', at(bu + t * .03, 3.42, 1.0), (d[0] * t, d[1] * t), .86, mat='ctr_signlit') for t in (-1, 1)]
+        # panes beside the doors
+        u0, u1 = lw, L / 2 - PW; w_ = u1 - u0; k_ = max(1, round(w_ / 1.45)); c = (u0 + u1) / 2 * s; sq(c, w_, -.06, .1, 3)
+        K.face('ctr_glass', [at(c - w_ / 2, .15), at(c + w_ / 2, .15), at(c + w_ / 2, yh), at(c - w_ / 2, yh)], (e[0], 0, e[1])); K.box('ctr_metal', at(c, .22), d, (w_, .16, .1), BRONZE)
+        for i in range(k_ + 1): K.box('ctr_metal', at(s * (u0 + w_ * i / k_), yh / 2 + .05), d, (.07, yh - .1, .12), BRONZE, skip='y+ y-')
+        for y in (1.1, 1.22): K.box('ctr_paint', at(c, y, .006), d, (w_ - .1, .035, .004), WHITE)          # (the white lines that keep one from walking into the glass)
         K.zone = f'LEAF{n}{"L" if s < 0 else "R"}'; c = s * lw / 2
         K.face('ctr_glass', [at(c - lw / 2, .17, -.1), at(c + lw / 2, .17, -.1), at(c + lw / 2, yh, -.1), at(c - lw / 2, yh, -.1)], (e[0], 0, e[1]))
-        for u in (c - lw / 2 + .03, c + lw / 2 - .03): K.box('ctr_metal', at(u, (yh + .15) / 2, -.1), d, (.06, yh - .15, .05), STEEL)
-        for y in (.2, yh - .05): K.box('ctr_metal', at(c, y, -.1), d, (lw, .09, .05), STEEL)
-        K.box('ctr_metal', at(s * .1, 1.1, -.04), d, (.03, .5, .04), DARK); K.zone = zone
-    K.box('ctr_metal', at(0, yh + .06, .22), d, (.3, .09, .12), DARK2)          # (the sensor over the doors)
-    K.box('ctr_cloth', at(0, .165, 1.0), d, (2 * lw + .4, .02, 1.3), lin('#2c2b2a'), skip='y-')
-    # the queue rail and the guard's stool by it
-    for u in (-2 * lw - .1, -lw * .95):
-        if n in (3, 4, 5, 7):
-            for v in (.5, 2.0): K.tube('ctr_metal', at(u, .15, v), at(u, 1.1, v), .028, STEEL, 8)
-            for y in (.45, .78, 1.1): K.tube('ctr_metal', at(u, y, .5), at(u, y, 2.0), .024, STEEL, 6)
-            solid([along(m, d, u - .05, e, .45), along(m, d, u + .05, e, .45), along(m, d, u + .05, e, 2.05), along(m, d, u - .05, e, 2.05)], 1.1)
-    spill(r, 1.25); OUT['gates'].append(dict(n=n, x=round(m[0], 2), z=round(m[1], 2), e=[round(e[0], 4), round(e[1], 4)], w=round(lw, 2), out=[round(m[0] + e[0] * 3.2, 2), round(m[1] + e[1] * 3.2, 2)], b=zone[1]))
+        for u in (c - lw / 2 + .03, c + lw / 2 - .03): K.box('ctr_metal', at(u, (yh + .15) / 2, -.1), d, (.06, yh - .15, .05), BRONZE)
+        for y in (.2, yh - .05): K.box('ctr_metal', at(c, y, -.1), d, (lw, .09, .05), BRONZE)
+        for y in (1.1, 1.22): K.box('ctr_metal', at(c, y, -.095), d, (lw - .14, .035, .004), WHITE)
+        K.box('ctr_metal', at(s * .1, 1.1, -.04), d, (.03, .5, .04), lin('#b08d57')); K.zone = zone
+    K.box('ctr_metal', at(0, yh + .06, .2), d, (.3, .09, .1), DARK2)          # (the sensor over the doors)
+    for o, dp in ((1.15, 1.3), (-1.45, 2.3)): K.box('ctr_metal', at(0, .157, o), d, (2 * lw + .5, .012, dp + .1), lin('#8d8f91'), skip='y-'); K.box('ctr_cloth', at(0, .162, o), d, (2 * lw + .4, .014, dp), lin('#2c2b2a'), skip='y-')
+    # inside: slats of wood and a line of small lamps
+    inn = Q.buffer(-.08); fits = lambda u, o, h: inn.contains(Polygon([xz(u - h, o - h), xz(u + h, o - h), xz(u + h, o + h), xz(u - h, o + h)]))
+    for k in range(9):
+        o = -.45 - .36 * k; ln = lm(LineString([xz(-L / 2 - .1, o), xz(L / 2 + .1, o)]).intersection(inn))
+        if ln: q = max(ln, key=lambda t: t.length); A_, B_ = q.coords[0], q.coords[-1]; K.box('ctr_wood', ((A_[0] + B_[0]) / 2, 3.79, (A_[1] + B_[1]) / 2), d, (q.length, .2, .055), (.92, .8, .64), skip='y+ x+ x-')
+        if k % 3 == 1: [K.lathe('ctr_lamp', *xz(u, o + .18), [(.09, 3.9), (.0001, 3.895)], 10, (1, .93, .8)) for u in (-L * .3, 0, L * .3)]
+    # two slim posts of the guard's gate, his desk, the guide to the floors, a plant in each corner
+    for s in (-1, 1):
+        if fits(s * (lw + .22), -1.5, .3): u = s * (lw + .22); K.box('ctr_paint', at(u, .93, -1.5), d, (.09, 1.56, .5), lin('#e3e1dc')); K.box('ctr_lamp', at(u - s * .047, 1.5, -1.5), d, (.006, .16, .3), (.55, .9, .6)); K.box('ctr_metal', at(u, .2, -1.5), d, (.13, .1, .56), DARK2); sq(u, .1, -1.75, -1.25, 1.7)
+        q = xz(s * (L / 2 - .5), -.62)
+        if inn.contains(Point(q).buffer(.25)) and L / 2 - .5 > lw + .3: OUT['win'].append(['fPlant', round(q[0], 2), .14, round(q[1], 2), round(n * 1.3 + s, 2)]); sq(s * (L / 2 - .5), .44, -.84, -.4, 1)
+    # under the building: lines of light in the ceiling, leading in
+    for o in (1.3, 2.6, 3.9, 5.2):
+        t = Polygon([xz(-L * .36, o - .2), xz(L * .36, o - .2), xz(L * .36, o + .2), xz(-L * .36, o + .2)])
+        if U.contains(t) and not G_.buffer(-.05).intersects(t) and n != 2: K.box('ctr_metal', at(0, BASE - .035, o), d, (L * .72, .07, .2), BRONZE, skip='y+'); K.box('ctr_lamp', at(0, BASE - .076, o), d, (L * .72 - .08, .012, .12), (1, .93, .8), skip='y+')
+    u = (L / 2 - .55) * (1 if n == 6 else -1)
+    if fits(u, -2.6, .45): K.box('ctr_wood', at(u, .66, -2.6), d, (.8, 1.0, .5), (.9, .78, .62)); K.box('ctr_metal', at(u, 1.18, -2.6), d, (.88, .04, .58), DARK); K.box('ctr_metal', at(u + .12, 1.4, -2.62), d, (.4, .27, .03), DARK2); K.box('ctr_metal', at(u + .12, 1.24, -2.62), d, (.06, .1, .06), DARK2); K.box('ctr_paint', at(u - .24, 1.22, -2.5), d, (.18, .04, .24), lin('#d8d3c8')); sq(u, .84, -2.87, -2.33, 1.3)
+    u = (L / 2 - .5) * (-1 if n == 6 else 1)
+    if fits(u, -2.6, .4): K.box('ctr_metal', at(u, 1.14, -2.6), d, (.84, 1.96, .12), BRONZE); [SG.put(K, 'guide', at(u, 1.2, -2.6 + t * .065), (e[0] * t, e[1] * t), .78, mat='ctr_signlit') for t in (-1, 1)]; sq(u, .84, -2.68, -2.52, 2.1)
+    # (the shops' walls beside the way in stop short of its ceiling: closed up to it)
+    if zone[1] == 'B':
+        for ln in lm(LineString(polys(OPEN1)[0].exterior.coords).difference(chord.buffer(.12)).intersection(Point(m).buffer(9.5))):
+            for p, q in zip(ln.coords, ln.coords[1:]):
+                if math.dist(p, q) < .01: continue
+                t = v2(p, q); k = (-t[1], t[0]); c_ = ((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); k = k if OPEN1.contains(Point(along(c_, k, .05))) else (-k[0], -k[1])
+                P_, Q_ = along(p, k, -.03), along(q, k, -.03); K.face('ctr_inb', [(P_[0], 3.4, P_[1]), (Q_[0], 3.4, Q_[1]), (Q_[0], 3.93, Q_[1]), (P_[0], 3.93, P_[1])], (k[0], 0, k[1]), col=lin('#e9e4da'))
+    spill(r, 1.25); OUT['gates'].append(dict(n=n, x=round(m[0], 2), z=round(m[1], 2), e=[round(e[0], 4), round(e[1], 4)], w=round(lw, 2), L=round(L, 2), out=[round(m[0] + e[0] * 3.2, 2), round(m[1] + e[1] * 3.2, 2)], b=zone[1]))
     OUT['walk'].append([[round(m[0] + e[0] * o, 2), round(m[1] + e[1] * o, 2)] for o in (3.2, 0, -3)] + [[round(p[0], 2), round(p[1], 2)] for p in inner])
-gate(1, G1, GA, 'GA1', [NW(6.3, 45), NW(6.3, 34), NW(6.3, 23), NW(6.3, 12), NW(6.3, 3)]); gate(3, G3, GA, 'GA1', [NW(24, 3), NW(18, 2.5)]); gate(5, G5, GA, 'GA5', [along((133.3, 317), d5, 9), along((133.3, 317), d5, 14.5)]); gate(7, G7, GA, 'GA7', [along((140.6, 338.9), d7, 1)])
+GP = {1: (24.38, 214.46), 3: (71.45, 252.34), 5: (131.56, 318.77), 7: (146.33, 345.73), 2: (101.65, 234.2), 4: (149.66, 285.34), 6: (195.8, 255.05)}      # (about where each stands)
+def slats(P, y1, sign=None):
+    """a bare corner dressed: upright slats of wood on a dark board, a lit panel on it"""
+    r = Run(P); r.strip('ctr_metal', .03, .1, .03, y1, col=BRONZE); r.strip('ctr_metal', .13, .1, .13, .28, col=DARK); n = int(r.L / .17); solid_line(r.off(.05), .2, y1)
+    r.strip('ctr_metal', .14, y1 - .16, .14, y1, col=BRONZE); r.strip('ctr_metal', .03, y1 - .16, .14, y1 - .16, want=(0, -1, 0), col=BRONZE)
+    for i in range(n): p, e = r.at(r.L * (i + .5) / n); K.box('ctr_wood', (p[0] + e[0] * .07, (y1 + .1) / 2, p[1] + e[1] * .07), (e[1], -e[0]), (.075, y1 - .4, .08), (.86, .72, .56), skip='y+ y-')
+    if sign: p, e = r.at(r.L * .46); K.box('ctr_metal', (p[0] + e[0] * .12, 1.62, p[1] + e[1] * .12), (e[1], -e[0]), (1.06, 2.06, .1), BRONZE); SG.put(K, sign, (p[0] + e[0] * .175, 1.62, p[1] + e[1] * .175), e, .92, mat='ctr_signlit')
+def outw(P, c): r = Run(P); p, e = r.at(r.L / 2); return P if (c[0] - p[0]) * e[0] + (c[1] - p[1]) * e[1] > 0 else P[::-1]
+K.zone = 'AM_low'; slats(outw([(73.35, 254.3), (75.66, 252.95)], (73, 250)), BASE, 'guide'); slats(outw([(75.68, 253.0), (76.95, 254.42)], (79, 252)), BASE)
+gate(1, G1, GA, 'GA1', [NW(6.3, 45), NW(6.3, 34), NW(6.3, 23), NW(6.3, 12), NW(6.3, 3)]); gate(3, G3, GA, 'GA1', [NW(24, 3), NW(18, 2.5)]); gate(5, SW, GA, 'GA5', [along((133.3, 317), d5, 9), along((133.3, 317), d5, 14.5)]); gate(7, SW, GA, 'GA7', [along((140.6, 338.9), d7, 1)])
 Cc = Run(list(con.coords)); cm = lambda k: Cc.at(Cc.L * k)[0]
-gate(2, G2, GBp, 'GB1', [along(g2, d2, 12), (116, 230), (130, 230)]); gate(4, G4, GBp, 'GB1', [along(g4, d4, 8), (157, 274), (166, 262)]); gate(6, G6, GBp, 'GB1', [(184, 253.2), (178, 251.4)])
+gate(2, OPEN1, GBp, 'GB1', [along(g2, d2, 12), (116, 230), (130, 230)]); gate(4, OPEN1, GBp, 'GB1', [(157, 274), (166, 262)]); gate(6, OPEN1, GBp, 'GB1', [(184, 253.2), (178, 251.4)])
 # the way in through the clothes shop (the old "main" lobby): a board over it
 K.zone = 'AM_low'; q = GM.intersection(GA); ed = max(lm(q.boundary.intersection(GA.exterior.buffer(.12))), key=lambda t: t.length); r = Run([ed.coords[0], ed.coords[-1]]); r = r if not GA.contains(Point(r.at(r.L / 2)[0][0] + r.E[0][0], r.at(r.L / 2)[0][1] + r.E[0][1])) else Run([ed.coords[-1], ed.coords[0]])
 r.strip('ctr_metal', .08, 3.1, .08, BASE, col=DARK); r.strip('ctr_metal', .08, 3.1, -.1, 3.1, want=(0, -1, 0), col=DARK); SG.put(K, 's4', None, None, 4.6, bend=r, s=r.L / 2, off=.1, y=3.7, mat='ctr_signlit')

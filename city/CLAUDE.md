@@ -235,3 +235,5 @@ primary, secondary and tertiary streets.
 - `ceilFix`: four street shops' glb have a ceiling whose triangles are all index 0; it is put together on loading.
 - three.js r128's textures have no `userData` (it threw on phones and no detailed shop loaded there): use a plain field.
 - The big map (`BM`, `mapOpen`): M or a tap on the small map. It reads far tiles' files for itself (`t.mapJ`) and drops them on closing.
+
+Checks of the Center: `CTR_AUDIT=1` with `blender/center/make_outside.py` (runs `audit.py`: open edges), `tools/test/ctr_block.py` (what one can walk to on each floor, blocked doors), `tools/test/mall_walk.js` and `gates_test.js` (in the running game), `ctr_tour.js` (pictures as the player sees them). `links.py` builds the bridges' insides, `make_light.py` bakes the light.

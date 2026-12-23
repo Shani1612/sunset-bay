@@ -1,7 +1,7 @@
 """The signs' sheet: names made up for the game (no real shops), drawn once each; put() lays one on a wall."""
 import math, os
 from PIL import Image, ImageDraw, ImageFont
-F = os.path.expanduser('~/.cache/sunset-bay/fonts/'); W = 2048; H = 4096
+F = os.path.expanduser('~/.cache/sunset-bay/fonts/'); W = 2048; H = 5120
 def heb(s): return ' '.join((w[::-1] if any('\u0590' <= c <= '\u05ff' for c in w) else w) for w in s.split(' ')[::-1]) if any('\u0590' <= c <= '\u05ff' for c in s) else s
 SHOPS = [('כותנה ולבן', '#f4f2ec', '#141414'), ('NOVELLA', '#efe9dc', '#101113'), ('סניקר סטריט', '#ffffff', '#1b1b1d'), ('פשתן', '#e8d9b8', '#20211f'), ('ORBITA', '#ffffff', '#0e1a2a'), ('מסגרת טובה', '#ffffff', '#18191b'), ('קפה התחנה', '#f3c969', '#15120f'), ('BRISA', '#ffffff', '#171717'), ('ספרים בפינה', '#ffffff', '#1c5b3a'),
          ('מתנות ועוד', '#ffffff', '#7a1f4b'), ('LUMO', '#ffd34d', '#151515'), ('גלידת השדרה', '#ffffff', '#c2416b'), ('דלי טרי', '#ffffff', '#2f7a35'), ('סטודיו אור', '#fff3d0', '#151515'), ('KIDO', '#ffffff', '#1f6fb2'), ('נעלי הצומת', '#ffffff', '#161616'), ('תיקים', '#e9c9a0', '#141210'), ('PARFUM 11', '#e7d9c0', '#121212')]
@@ -30,6 +30,20 @@ class Signs:
     def more(self):
         for n, t, c in (('toA', 'גשר לבניין A', '#22405e'), ('toB', 'גשר לבניין B', '#7a2230')): self.board(n, t, '#ffffff', c, 'rubik', 500, 74)
         for i, (t, c, b) in enumerate(SHOPS[N0:], N0): self.board(f's{i}', t, c, b, ('rubik', 'secular', 'rubik', 'secular', 'amatic')[i % 5] if any('\u0590' <= q <= '\u05ff' for q in t) else ('rubik', 'secular')[i % 2], 400, 74)
+
+    def gates(self):
+        """the entrances: each one's long lit board, the way out, and the guide to the floors that stands by it"""
+        for n in range(1, 8):
+            x, y, w, h = self.slot(f'gb{n}', 860, 122); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill='#1b1a19'); r = 50; cx, cy = x + w - 70, y + h / 2
+            self.d.ellipse([cx - r, cy - r, cx + r, cy + r], fill='#8c1f28', outline='#f4e9d8', width=4); self.d.text((cx, cy), str(n), '#ffffff', self.font('rubik', 70), anchor='mm')
+            self.d.text((cx - r - 26, cy), heb('שער'), '#f4e9d8', self.font('rubik', 62), anchor='rm'); self.d.line([x + w - 300, y + 26, x + w - 300, y + h - 26], fill='#8a7a66', width=3)
+            self.d.text((x + w - 326, cy), heb('דיזנגוף סנטר'), '#ffffff', self.font('rubik', 66), anchor='rm'); self.d.text((x + 26, cy), ('A ' if n in (1, 3, 5, 7) else 'B ') + heb('בניין'), '#cdbfa9', self.font('rubik', 36), anchor='lm')
+        self.board('exit', 'יציאה לרחוב', '#ffffff', '#1f7a4a', 'rubik', 420, 84)
+        x, y, w, h = self.slot('guide', 330, 700); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill='#1b1a19'); self.d.rectangle([x, y, x + w, y + 120], fill='#8c1f28'); self.d.text((x + w / 2, y + 60), heb('מדריך הקומות'), '#fff', self.font('rubik', 42), anchor='mm')
+        for i, (k, a, b) in enumerate((('3', 'אופנה, ספורט', 'ספרים ומתנות'), ('2', 'גשר בין הבניינים', 'נעליים ותיקים'), ('1', 'שערים 7-1', 'בתי קפה'), ('1-', 'אולם תחתון', 'ילדים וצעצועים'))):
+            t = y + 150 + i * 134; self.d.rounded_rectangle([x + w - 86, t, x + w - 18, t + 96], 12, fill='#f4e9d8'); self.d.text((x + w - 52, t + 48), k if k != '1-' else '-1', '#1b1a19', self.font('rubik', 54), anchor='mm')
+            self.d.text((x + w - 104, t + 26), heb(a), '#ffffff', self.font('rubik', 28), anchor='rm'); self.d.text((x + w - 104, t + 70), heb(b), '#cdbfa9', self.font('rubik', 26), anchor='rm')
+            if i < 3: self.d.line([x + 18, t + 114, x + w - 18, t + 114], fill='#4a4541', width=2)
 
     def slot(self, n, w, h):
         if self.x + w + 6 > W: self.x = 0; self.y += self.h + 6; self.h = 0
