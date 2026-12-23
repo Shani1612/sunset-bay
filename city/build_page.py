@@ -52,6 +52,12 @@ for m in ('city', 'actors', 'cars', 'props', 'beach', 'palms', 'shopkit', 'playe
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
+# Tel Aviv's street trees, and the streets' things in their two halves
+for a, b in (("gltfL.load('assets/tlvtrees.glb',", "loadB64('assets/tlvtrees.glb',"), ("gltfL.load('assets/'+n+'.glb',", "loadB64('assets/'+n+'.glb',")):
+    assert s.count(a) == 1, a
+    s = s.replace(a, b)
+left = re.findall(r"gltfL\.load\([^,]*", s)
+assert not left, left   # (a model left out here would be missing from the page)
 # the street shops (TLVST): base64 too, each fetched when the player comes near, not through the manager
 a = "TLVST.L.load(S.o.glb,"
 assert s.count(a) == 1, a
