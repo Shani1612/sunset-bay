@@ -188,7 +188,7 @@ def barber(sb):
         bx(sb, 'marble', 1.5, 0.36, 0.035, M @ M_at(0, -0.18, FZ + 0.845)); bx(sb, 'wood', 0.52, 0.30, 0.42, M @ M_at(0.42, -0.17, FZ + 0.42))
         for k in range(3): bx(sb, 'brass', 0.10, 0.02, 0.012, M @ M_at(0.42, -0.33, FZ + 0.50 + k * 0.13)); bx(sb, 'black', 0.50, 0.004, 0.006, M @ M_at(0.42, -0.322, FZ + 0.555 + k * 0.13))
         tb(sb, 'items', [(-0.6, -0.30, FZ + 0.84), (-0.6, -0.03, FZ + 0.56)], 0.012, 'brass', M)
-        T = M @ M_at(0, 0, FZ + 0.88); hp(sb, r, T @ M_at(-0.42, 0, 0), rg, 7, 0.60); hp(sb, r, T @ M_at(0.52, 0, 0), rg, 4, 0.36)
+        T = M @ M_at(0, 0, FZ + 0.88); hp(sb, r, T @ M_at(-0.42, 0, 0), rg, 9, 0.60); hp(sb, r, T @ M_at(-0.40, -0.11, 0), rg, 6, 0.50); hp(sb, r, T @ M_at(0.52, 0, 0), rg, 6, 0.38); bx(sb, 'wood', 0.34, 0.15, 0.022, M @ M_at(-0.95, -0.075, FZ + 1.35)); hp(sb, run(sb, M @ M_at(-0.95, 0, FZ + 1.37), 0.36, 0.3, 0.16), M @ M_at(-0.95, 0, FZ + 1.372), rg, 5, 0.32)
         # combs in blue water, a brush, clippers, scissors, a box of tissues, a towel, a phone
         sb.add('case', p_cyl(0.04, 0.17, 14), T @ M_at(0.02, -0.20, 0), uv='tri', scale=1.0, bevel=False); sb.add('items', p_cyl(0.036, 0.11, 14), T @ M_at(0.02, -0.20, 0.003), cell='petal_blue', bevel=False)
         for k in range(4): bx(sb, 'items', 0.022, 0.003, 0.17, T @ M_at(0.005 + 0.012 * k, -0.20, 0.03, ry=rg.normal() * 8, rx=rg.normal() * 6), ('plastic_black', 'plastic_red', 'plastic_white', 'plastic_black')[k])
@@ -202,6 +202,16 @@ def barber(sb):
         # the chair, facing its mirror (each about its own post: the game turns them)
         k = 'ABC'[i]; u = -W / 2 + 1.28; sb.swv = getattr(sb, 'swv', {}); sb.swv['swv' + k] = (u, v, FZ); sb.add('swv' + k, CHAIR, M_at(u, v, FZ, rz=-90 + (0, 28, -14)[i]), uv='own', bevel=False); sb.solid_disc(u, v, 0.42, 1.0, 'chair', 10)
         for q in range(16): a = rg.uniform(0, 6.28); R = rg.uniform(0.35, 0.75); sb.add('items', p_ell(0.03 * rg.uniform(0.5, 1.4), 0.012, 0.004, 6, 3), M_at(u + R * math.cos(a), v + R * math.sin(a), FZ + 0.001, rz=rg.uniform(0, 180)), cell=('wood_dark', 'rubber', 'crate_wood')[int(rg.integers(0, 3))], bevel=False)
+    # (round 2: a trolley of tools by each of two chairs, a low table of papers in the middle)
+    for u, v, a in ((-W / 2 + 2.22, 2.55, 12), (-W / 2 + 2.10, 4.62, -20)):
+        X = M_at(u, v, FZ, rz=a)
+        for x in (-0.17, 0.17):
+            for y in (-0.13, 0.13): tb(sb, 'items', [(x, y, 0.05), (x, y, 0.86)], 0.009, 'chrome', X); sb.add('items', p_ell(0.025, 0.025, 0.025, 8, 5), X @ M_at(x, y, 0.028), cell='rubber', bevel=False)
+        for z in (0.16, 0.50, 0.80): bx(sb, 'black', 0.38, 0.30, 0.02, X @ M_at(0, 0, z)); bx(sb, 'items', 0.38, 0.012, 0.05, X @ M_at(0, -0.15, z), 'plastic_black'); bx(sb, 'items', 0.38, 0.012, 0.05, X @ M_at(0, 0.15, z), 'plastic_black')
+        for z, m in ((0.52, 4), (0.82, 5)): hp(sb, run(sb, X @ M_at(0, 0.15, z), 0.36, 0.3, 0.3), X @ M_at(0, 0.10, z), rg, m, 0.32)
+        hairdryer(sb, X @ M_at(0.02, -0.04, 0.86, rz=70)); sb.add('items', p_ell(0.09, 0.07, 0.03, 10, 5), X @ M_at(0.0, 0.0, 0.19), cell='napkin', bevel=False); sb.solid_disc(u, v, 0.24, 0.9, 'trolley', 8)
+    small_table(sb, W / 2 - 1.30, 1.75, 0.30, 0.42, top='wood', cell='wood_dark')
+    for k in range(8): bx(sb, 'items', 0.20, 0.27, 0.006, M_at(W / 2 - 1.30 + rg.normal() * 0.05, 1.75 + rg.normal() * 0.05, FZ + 0.42 + k * 0.006, rz=rg.uniform(-80, 80)), 'mag%d' % (k % 5))
     # the basin for washing hair, at the back: a cabinet, a porcelain bowl with a dip for the neck, a tap with a hose, a reclined seat
     B = M_at(-1.75, D - 0.36, FZ); bx(sb, 'black', 0.60, 0.50, 0.78, B); sb.add('porcelain', p_lathe([(0.0, 0.70), (0.16, 0.72), (0.25, 0.80), (0.29, 0.92), (0.31, 0.93), (0.32, 0.91), (0.28, 0.78), (0.18, 0.68), (0, 0.67)], 26), B @ M_at(0, -0.04, 0), uv='tri', scale=1.0, bevel=False)
     tb(sb, 'items', S.round_path([(0.10, 0.20, 0.78), (0.10, 0.20, 1.08), (0.10, 0.02, 1.08), (0.10, 0.02, 1.02)], 0.05), 0.012, 'chrome', B, 8); tb(sb, 'items', [(-0.12, 0.20, 0.9), (-0.16, 0.10, 1.05), (-0.10, -0.04, 1.02)], 0.009, 'chrome', B); sb.add('items', p_cyl(0.022, 0.06, 12), B @ M_at(-0.10, -0.04, 0.98, rx=30), cell='chrome', bevel=False)
@@ -315,7 +325,7 @@ def grocery(sb):
     p = M @ Vector((0, -0.42, FZ + 1.84)); sb.light('AREA', tuple(p), 60.0, size=L - 0.2, size_y=0.2, rot=wall_or_down(), temp=5000, shape='RECTANGLE'); solid_box(sb, M, -L / 2 - 0.06, L / 2 + 0.06, 0, -d - 0.04, 2.1, 'dairy')
     jc_fr = np.random.default_rng(8); fridge(sb, 'R', 5.72, 2, fill_fridge(sb, jc_fr), body='white', sign='שתייה קרה')
     # the counter: sweets in front, cigarettes behind it up to the shelf of wine, everything that stands on a grocer's counter
-    c0, c1, f = -1.15, 1.55, 6.2; counter_box(sb, c0, c1, f, f + 0.6, 1.0, body='wood', top='stainless')
+    c0, c1, f = -1.15, 1.55, 6.2; counter_box(sb, c0, c1, f, f + 0.6, 1.0, body='wood', top='white')
     for k, z in enumerate((0.20, 0.50)):
         M = M_at(-0.35, f, 0); bx(sb, 'cream', 1.4, 0.20, 0.014, M @ M_at(0, -0.10, FZ + z)); r = run(sb, M @ M_at(0, 0, FZ + z + 0.014), 1.4, 0.24, 0.2); fill(sb, r, M, -0.69, 0.69, FZ + z + 0.014, 0.19, 0.26, SWEET[:5] + SWEET[5:], rg, 1, 0.05, (1, 2))
     sb.solid_rect(-1.06, 0.36, f - 0.22, f, 0.8, 'sweets'); Mb = WM(sb, 'B', 0.2)
@@ -331,6 +341,12 @@ def grocery(sb):
     sb.add('case', p_lathe([(0, 0), (0.08, 0), (0.085, 0.2), (0.06, 0.24), (0.06, 0.25), (0, 0.25)], 14), M_at(1.32, f + 0.16, FZ + 1.0), uv='tri', scale=1.0, bevel=False); [sb.add('items', p_ell(0.013, 0.013, 0.011, 6, 4), M_at(1.32 + rg.normal() * 0.03, f + 0.16 + rg.normal() * 0.03, FZ + 1.01 + 0.15 * rg.random()), cell='candy%d' % (k % 4), bevel=False) for k in range(46)]
     for k in range(3): sb.add('items', S.p_rbox(0.27, 0.12, 0.12, 0.05, 2), M_at(-0.62 + k * 0.15, f + 0.42, FZ + 1.0, rz=84 + rg.normal() * 6), cell='bread' if k else 'bread_dark', bevel=False)
     for k in range(6): bx(sb, 'items', 0.15, 0.21, 0.0012, M_at(1.20 + rg.normal() * 0.05, f + 0.42 + rg.normal() * 0.03, FZ + 1.0 + k * 0.0012, rz=rg.normal() * 22), 'tagw')
+    for u, v, m in ((0.02, f + 0.14, 4), (0.24, f + 0.16, 3), (-0.80, f + 0.12, 3), (1.42, f + 0.30, 3)):          # (round 2: clear tubs of cookies in towers)
+        for q in range(m):
+            X = M_at(u + rg.normal() * 0.006, v, FZ + 1.0 + q * 0.082, rz=rg.uniform(0, 360)); sb.add('case', p_cyl(0.085, 0.074, 16), X, uv='tri', scale=1.0, bevel=False); sb.add('items', p_cyl(0.088, 0.007, 16), X @ M_at(0, 0, 0.074), cell='plastic_white', bevel=False)
+            for b in range(9): a = b * 2.4; sb.add('items', p_ell(0.026, 0.017, 0.013, 7, 4), X @ M_at(0.048 * math.cos(a), 0.048 * math.sin(a), 0.014 + 0.022 * (b % 3), rz=rg.uniform(0, 180)), cell=('bread', 'bread_dark', 'wood_dark')[(b + q) % 3], bevel=False)
+    for k in range(7): bx(sb, 'items', 0.15, 0.21, 0.0012, M_at(0.52 + rg.normal() * 0.05, f + 0.20 + rg.normal() * 0.03, FZ + 1.0 + k * 0.0013, rz=rg.uniform(-35, 35)), 'tagw')
+    for k in range(3): tb(sb, 'items', [(0.50 + k * 0.03, f + 0.10, FZ + 1.014), (0.60 + k * 0.02, f + 0.20 + 0.02 * k, FZ + 1.014)], 0.004, ('petal_blue', 'plastic_black', 'plastic_red')[k], None, 5)
     for c in range(2):                                           # (strips of crisps hung at the counter's end)
         X = M_at(c1 + 0.03, f + 0.16 + c * 0.27, FZ + 0.22, rz=90); r = run(sb, X @ M_at(0, 0, 0), 0.24, 0.86, 0.12)
         for q in range(4): gput(sb, r, goods_part('bag', 'sn%d' % ((q + c * 3) % 8), .17, .21, .06), X @ M_at(0, -0.035, q * 0.2, rx=5))
@@ -381,11 +397,11 @@ def ice_mats():
 def gelato_tub(sb, r, M, i, rg, w=0.30, d=0.42):
     """a steel pan heaped with ice cream: ridges the scoop left, a dip where it was served from, a flag with its name"""
     for x, y, a, b in ((0, -d / 2, w, 0.008), (0, d / 2, w, 0.008), (-w / 2, 0, 0.008, d), (w / 2, 0, 0.008, d)): bx(sb, 'stainless', a, b, 0.05, M @ M_at(x, y, -0.04))
-    ph = rg.random() * 6; k = rg.uniform(2.2, 3.4); dx, dy = rg.uniform(-0.3, 0.3), rg.uniform(-0.5, -0.1); u0, v0, u1, v1 = SH.at['ice%d' % i]; full = rg.uniform(0.075, 0.13)
+    ph = rg.random() * 6; k = rg.uniform(2.2, 3.4); dx, dy = rg.uniform(-0.3, 0.3), rg.uniform(-0.5, -0.1); u0, v0, u1, v1 = SH.at['ice%d' % i]; full = rg.uniform(0.115, 0.175)
     def fn(s, t):
-        X, Y = 2 * s - 1, 2 * t - 1; e = max(0.0, (1 - abs(X) ** 4) * (1 - abs(Y) ** 4)); z = full * e ** 0.6 + 0.022 * e * math.sin(k * 3.1 * Y + 1.5 * math.sin(2.2 * X + ph) + ph) + 0.010 * e * math.sin(9 * X + 5 * Y + ph) - 0.075 * math.exp(-((X - dx) ** 2 + (Y - dy) ** 2) / 0.10) * e
+        X, Y = 2 * s - 1, 2 * t - 1; e = max(0.0, (1 - abs(X) ** 4) * (1 - abs(Y) ** 4)); z = full * e ** 0.8 + 0.028 * e * math.sin(k * 3.1 * Y + 1.5 * math.sin(2.2 * X + ph) + ph) + 0.014 * e * math.sin(9 * X + 5 * Y + ph) - 0.075 * math.exp(-((X - dx) ** 2 + (Y - dy) ** 2) / 0.10) * e
         return (X * (w / 2 - 0.006), Y * (d / 2 - 0.006), z - 0.012)
-    G = p_grid(fn, 12, 14, smooth=True); G.UV = [[(u0 + (u1 - u0) * (0.5 + G.V[q][0] / w * 0.98), v0 + (v1 - v0) * (0.5 + G.V[q][1] / d * 0.98)) for q in f] for f in G.F]; gput(sb, r, G, M)
+    G = p_grid(fn, 16, 20, smooth=True); G.UV = [[(u0 + (u1 - u0) * (0.5 + G.V[q][0] / w * 0.98), v0 + (v1 - v0) * (0.5 + G.V[q][1] / d * 0.98)) for q in f] for f in G.F]; gput(sb, r, G, M)
     gput(sb, r, gbox(0.15, 0.003, 0.068, SH.at['fl%d' % i]), M @ M_at(0.0, d / 2 - 0.03, full + 0.045, rx=-12, rz=rg.normal() * 4)); tb(sb, 'items', [(0, d / 2 - 0.03, 0.02), (0, d / 2 - 0.028, full + 0.05)], 0.002, 'chrome', M, 4)
     if i % 3 == 0: tb(sb, 'items', [(dx * w / 2, dy * d / 2, 0.03), (dx * w / 2 + 0.05, dy * d / 2 + 0.14, 0.15)], 0.009, 'plastic_black' if i % 2 else 'chrome', M)
 
@@ -457,7 +473,7 @@ def ice(sb):
 
 # ================================================================ 110: second-hand books (Allenby)
 def books_mats():
-    n = 110; common_mats(n, wall_tex='plaster2', wall_col='#e6d3ae', board='#23424a', letters='#f0d79a', ceil_col='#efe6d4'); sheet(n, SG.books_sheet)
+    n = 110; common_mats(n, wall_tex='plaster2', wall_col='#ebe3d0', board='#23424a', letters='#f0d79a', ceil_col='#efe6d4'); sheet(n, SG.books_sheet)
     mdef(n, 'wood', 'woodt', '#b98a5c', 0.8); mdef(n, 'wood_out', 'woodt', '#c49a6a', 0.8, lm=False); mdef(n, 'shade', 'linen', '#f2c46a', 0.6, lit='#ffb84a'); mdef(n, 'rug', 'linen', '#8a3a30', 1.0); mdef(n, 'screen', None, '#bfe0ff', lit='#bfe0ff'); mdef(n, 'glowsign', None, '#ffc060', lit='#ffb040')
     global ARMC
     ARMC, _ = model('ArmChair_01', 'oldarmchair', 512); mdef(n, 'armch', 'oldarmchair', '#d9b48a', 1.0)
@@ -531,13 +547,15 @@ def books(sb):
         for j in range(6):
             p = M_at(tu - 0.39 + i * 0.26, tv - 0.76 + j * 0.305, FZ + 0.74, rz=(0, 90, 180, -90)[(i + j) % 4] if i in (0, 3) else rg.normal() * 6); r = run(sb, M_at(tu - 0.39 + i * 0.26, tv - 0.61 + j * 0.305, FZ + 0.74), 0.28, 0.4, 0.32); book_pile(sb, r, p, int(rg.integers(1, 5)) + int(rg.random() < 0.3) * 6, rg)
     for i in range(3): r = run(sb, M_at(tu - 0.3 + i * 0.3, tv, FZ + 0.205), 0.3, 0.4, 0.4); book_pile(sb, r, M_at(tu - 0.3 + i * 0.3, tv - 0.55, FZ + 0.205), int(rg.integers(5, 12)), rg)
-    for u, v, m in ((-2.72, 1.62, 13), (-2.70, 1.98, 9), (-2.70, 4.55, 16), (-2.72, 4.92, 10), (2.72, 4.55, 14), (2.70, 4.88, 8), (2.72, 3.28, 11), (0.72, 4.50, 0), (-0.95, 7.42, 15), (-0.62, 7.45, 9), (1.55, 7.45, 12)):
+    for u, v, m in ((-2.68, 2.72, 7), (-2.66, 3.06, 12), (-2.70, 5.86, 6), (-2.66, 6.20, 14), (2.70, 5.24, 12), (0.74, 2.62, 9), (0.78, 2.98, 5), (-0.92, 2.70, 6), (-1.30, 7.38, 11), (1.72, 6.12, 10), (-0.86, 6.20, 12), (2.40, 4.62, 6), (-2.40, 1.70, 5), (-2.72, 1.62, 13), (-2.70, 1.98, 9), (-2.70, 4.55, 16), (-2.72, 4.92, 10), (2.72, 4.55, 14), (2.70, 4.88, 8), (2.72, 3.28, 11), (0.72, 4.50, 0), (-0.95, 7.42, 15), (-0.62, 7.45, 9), (1.55, 7.45, 12)):
         if m: r = run(sb, M_at(u, v + 0.16, FZ), 0.34, 0.6, 0.34); h = book_pile(sb, r, M_at(u, v, FZ, rz=(90 if u < 0 else -90) if abs(u) > 2 else 0), m, rg); sb.solid_rect(u - 0.14, u + 0.14, v - 0.14, v + 0.14, h, 'pile')
     X = M_at(1.25, 4.05, FZ, rz=4); crate(sb, X, 0.62, 0.40, 0.30, 'crate_wood', wood=True); r = run(sb, X @ M_at(0, 0.2, 0), 0.7, 0.4, 0.4)
     for k in range(17): gput(sb, r, gbox(0.31, 0.006, 0.31, SH.at['lp%d' % (k % 4)]), X @ M_at(rg.normal() * 0.006, -0.15 + k * 0.018, 0.02, rx=-6 - rg.random() * 5))
     sb.solid_rect(0.92, 1.58, 3.84, 4.27, 0.4, 'records')
     # the desk with the till: a green-shaded reading lamp, a bell, a stack to price, a globe
     counter_box(sb, -0.55, 1.35, 6.05, 6.65, 1.0, body='wood', top='wood'); r = run(sb, M_at(0.4, 6.65, FZ + 1.0), 1.9, 0.4, 0.6); book_pile(sb, r, M_at(-0.36, 6.40, FZ + 1.0), 7, rg); book_pile(sb, r, M_at(1.12, 6.48, FZ + 1.0), 4, rg); gput(sb, r, gbox(0.17, 0.02, 0.24, SH.at['cv5']), M_at(0.92, 6.12, FZ + 1.0, rx=-14))
+    for u, v, m in ((-0.10, 6.42, 5), (-0.38, 6.16, 3), (1.12, 6.24, 0)): book_pile(sb, run(sb, M_at(u, v + 0.2, FZ + 1.0), 0.3, 0.4, 0.4), M_at(u, v, FZ + 1.0, rz=rg.normal() * 12), m, rg)
+    for k in range(9): bx(sb, 'items', 0.15, 0.21, 0.0012, M_at(0.10 + rg.normal() * 0.05, 6.16 + rg.normal() * 0.02, FZ + 1.0 + k * 0.0013, rz=rg.uniform(-30, 30)), 'tagw')
     X = M_at(1.20, 6.18, FZ + 1.0); sb.add('items', p_lathe([(0, 0), (0.07, 0), (0.07, 0.012), (0.01, 0.03), (0.01, 0.30), (0, 0.30)], 14), X, cell='brass', bevel=False); sb.add('items', p_lathe([(0.10, 0.24), (0.095, 0.29), (0.04, 0.34), (0.01, 0.345)], 18), X, cell='pot_green', bevel=False); sb.add('lamp', p_ell(0.03, 0.03, 0.03, 10, 6), X @ M_at(0, 0, 0.26), uv='tri', scale=1.0, bevel=False); sb.light('SPOT', (1.20, 6.18, FZ + 1.24), 22.0, size=0.04, temp=2700, spot=(2.2, 0.6))
     # a ladder on the right cases, the map, a globe on top, plants in the window with books shown in it
     X = M_at(W / 2 - 0.42, 6.15, FZ, rz=-90); [bx(sb, 'wood', 0.05, 0.03, 2.42, X @ M_at(s_ * 0.20, -0.18, 0, rx=-9.5)) for s_ in (-1, 1)]; [bx(sb, 'wood', 0.40, 0.09, 0.025, X @ M_at(0, -0.18 + 0.0503 * k, 0.3 * k)) for k in range(1, 8)]; sb.solid_rect(W / 2 - 0.68, W / 2 - 0.25, 5.92, 6.38, 2.2, 'ladder')

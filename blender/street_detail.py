@@ -40,8 +40,8 @@ def _build(n, fb):
 # (task 4: every shop its own floor, wall paint, dado and light)
 FLOOR = {101: ('cem101', ['#d9d2c2', '#4d6470', '#a9b4b2', '#7a3b30'], 1), 103: ('cem103', ['#e9dcc0', '#a8412f', '#e9dcc0', '#a8412f'], 3), 104: ('cem104', ['#e3d3b4', '#7a4a34', '#c98f4a', '#3f4f46'], 2),
          105: ('cem105', ['#b9bab4', '#8f9594', '#b9bab4', '#8f9594'], 3), 106: ('cem106', ['#efe6d8', '#6f8f76', '#c98a86', '#46574c'], 0),
-         107: ('cem107', ['#e9e4d8', '#2b2b2d', '#e9e4d8', '#2b2b2d'], 3), 108: ('terrazzo', '#e6e0d4', None), 109: ('cem109', ['#f6eadf', '#e59aac', '#93cfc0', '#fbf6ee'], 1), 110: ('cem110', ['#dcc7a0', '#6a3a2c', '#8a7a4a', '#3a4238'], 2)}
-WALL = {101: ('stucco', '#f0e8d6'), 104: ('stucco', '#f1dfc0'), 105: ('plaster2', '#eceae2'), 106: ('stucco', '#f6ece2'), 107: ('stucco', '#ece2cf'), 108: ('plaster2', '#efeadd'), 109: ('stucco', '#fdf1ea'), 110: ('plaster2', '#e2cda4')}
+         107: ('cem107', ['#e9e4d8', '#2b2b2d', '#e9e4d8', '#2b2b2d'], 3), 108: ('cem108', ['#e9e1d2', '#ddd1bd', '#e9e1d2', '#ddd1bd'], 3), 109: ('cem109', ['#f6eadf', '#e59aac', '#93cfc0', '#fbf6ee'], 1), 110: ('cem110', ['#dcc7a0', '#6a3a2c', '#8a7a4a', '#3a4238'], 2)}
+WALL = {101: ('stucco', '#f0e8d6'), 104: ('stucco', '#f1dfc0'), 105: ('plaster2', '#eceae2'), 106: ('stucco', '#f6ece2'), 107: ('stucco', '#ece2cf'), 108: ('plaster2', '#efeadd'), 109: ('stucco', '#fdf1ea'), 110: ('plaster2', '#eadfc8')}
 DADO = {101: ('#7d9aa6', 1.25), 104: ('#7f9a80', 1.15), 105: ('#5d82a0', 1.30), 106: ('#e3bdb4', 1.20), 107: ('#7c2f2c', 1.05), 109: ('#9fdccc', 1.05)}
 
 
