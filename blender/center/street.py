@@ -51,6 +51,7 @@ nfr = [0]
 def front(run, D=2.2, inside=False, y1=BASE, name=None):
     """a shop window along a wall: a low plinth, tall panes in dark posts, a dark board with the sign over it, and the lit room behind"""
     i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = FR.get('yb', 3.35 if not inside else 2.95); yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
+    so_ = .38 if FR.get('arch') else .1
     r.strip('ctr_paint', .03, 0, .03, yp, col=lin('#3b3936') if dark else lin('#a39a8c')); r.strip('ctr_paint', .03, yp, -.12, yp, want=(0, 1, 0), col=lin('#5b5854'))
     r.strip('ctr_glass', -.05, yp, -.05, yb); r.strip('ctr_metal', .08, yb, .08, y1, col=DARK if dark else lin('#e6e3dc')); r.strip('ctr_metal', .08, yb, -.1, yb, want=(0, -1, 0), col=DARK)
     if y1 < BASE and not inside: r.strip('ctr_metal', .08, y1, 0, y1, want=(0, 1, 0), col=DARK)
@@ -79,7 +80,7 @@ def front(run, D=2.2, inside=False, y1=BASE, name=None):
     if rnd.random() < .45 and r.L > 3: (x, z), e = r.at(r.L * rnd.choice((.2, .8))); SG.put(K, rnd.choice(('sale', 'new', 'p50')), (x - e[0] * .09, 1.55, z - e[1] * .09), e, .85)
     wd = min(4.6 if not inside else 3.4, r.L * .8); hh = wd * 92 / 500; top_ = min(y1, 4.3)
     if hh > (top_ - yb) * .86: wd *= (top_ - yb) * .86 / hh
-    SG.put(K, nm, None, None, wd, bend=r, s=r.L / 2, off=.1, y=(yb + top_) / 2, mat='ctr_signlit'); solid_line(r.off(-.12), .3, 4.0)
+    SG.put(K, nm, None, None, wd, bend=r, s=r.L / 2, off=so_, y=(yb + top_) / 2, mat='ctr_signlit'); solid_line(r.off(-.12), .3, 4.0)
 
 
 def awning(run, col):

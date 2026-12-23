@@ -12,9 +12,12 @@ ISL2 = [pw(p) for p in ([(768, 208), (788, 201), (802, 214), (818, 243), (836, 2
 V3 = pw([(822, 188), (856, 186), (858, 202), (960, 222), (1040, 252), (1054, 247), (1066, 272), (1094, 279), (1096, 300), (1084, 341), (1045, 341), (986, 435), (969, 431), (989, 370), (988, 330), (970, 300), (940, 285), (882, 285), (880, 257), (862, 256), (838, 217)])
 OPEN3 = pw([(706, 205), (745, 175), (735, 160), (757, 160), (785, 166), (850, 158), (920, 160), (990, 176), (1066, 202), (1078, 214), (1078, 250), (1100, 262), (1160, 285), (1150, 330), (1110, 385), (1035, 452), (980, 512), (940, 472), (966, 434), (989, 370), (988, 330), (970, 300), (940, 285), (882, 285), (872, 302), (852, 300), (790, 208), (742, 222)])
 ISL3 = [pw(p) for p in ([(859, 183), (920, 182), (990, 198), (1050, 220), (1040, 251), (960, 221), (859, 201)], [(1040, 364), (1078, 362), (1088, 374), (1030, 435), (985, 468), (977, 455)])]
+V1 = pw([(822, 192), (836, 186), (905, 188), (960, 200), (1010, 214), (1054, 247), (1066, 272), (1060, 302), (1050, 330), (1036, 352), (1024, 378), (1003, 372), (1016, 345), (1021, 325), (1014, 298), (1000, 273), (965, 254), (930, 250), (884, 252), (881, 256), (861, 255), (848, 240), (833, 215)])          # the ground floor's own void, down to the floor below
 NT = pw(NOTCH); NV = pw([(735.5, 159), (735.5, 129.5), (756.5, 129.5), (756.5, 159)])          # (the stairs in the north: their shaft through the floors)
 br1, br2 = R1.buffer(.3), R2.buffer(.3)
 OPEN1 = unary_union([soft(OPEN1.union(NT)), G2, G4, G6]).intersection(B.buffer(3)).buffer(.02)
+V1 = soft(V1, .8); LOB = pw([(735, 129), (757, 129), (757, 161), (792, 168), (838, 186), (850, 235), (822, 214), (790, 203), (735, 182)])
+OPEN0 = unary_union([V1.buffer(.3), pw([(1050, 240), (1072, 236), (1087, 268), (1080, 305), (1056, 305)]), soft(LOB, .8), NT, Point(870.5 / 5 - 45, 249.5 / 5 + 195).buffer(2.2)]).buffer(.3).buffer(-.3); V1 = unary_union([V1.intersection(OPEN1), NV])
 OPEN2 = soft(OPEN2.union(NT)).difference(unary_union([soft(q, .8) for q in ISL2])).intersection(unary_union([Bi, B.intersection(unary_union([br1.buffer(1.2, cap_style='square'), br2.buffer(1.2, cap_style='square')]))]))
 OPEN3 = soft(OPEN3.union(NT)).difference(unary_union([soft(q, .8) for q in ISL3])).intersection(unary_union([Bi, B.intersection(unary_union([br1.buffer(1.2), br2.buffer(1.2)]))]))
 V2 = unary_union([soft(V2, .8).intersection(OPEN1).intersection(OPEN2), NV]); V3 = unary_union([soft(V3, .8).intersection(OPEN3), NV])
