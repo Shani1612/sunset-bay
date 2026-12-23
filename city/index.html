@@ -1280,13 +1280,13 @@ let DZG=null;   // (Dizengoff Center, blender/make_dizengoff.py)
 let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.py)
 // (both come once the game is ready, not before it: 29 MB that the start, 300 m away, doesn't show; tlvMallLoad)
 function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if(n<3)setTimeout(()=>get(f,ok,n+1),6000*(n+1));},n);
-  if(!TLVD.dz)return;get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);}
+  if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn();}catch(e){console.warn('center',e);}get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);},0);}
 function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3','street_shops','city_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs])=>{TLVD={index,roads,lm,dz,dz3,st,cs};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo};ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!CARSG||!BEACHG||BUSG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -1383,6 +1383,7 @@ function tlvWorld(){
   try{buildBeach();}catch(e){console.warn('tlv beach',e);}
   try{tlvSquare();}catch(e){console.warn('tlv square',e);}
   try{tlvLandmarks();}catch(e){console.warn('tlv landmarks',e);}
+  try{ctrSolids();}catch(e){console.warn('center walls',e);}
   try{tlvStreetShops();}catch(e){console.warn('tlv street shops',e);}
 }
 // ---- the landmarks (blender/make_tlvlandmarks.py): the Azrieli towers and the Shalom Meir Tower (assets/tlvlm.glb),
@@ -1482,6 +1483,83 @@ function tlvLandmarks(){
   // at DZ.inst[type] ([x,y,z,yaw,scale]).
   TLVS.dzL=[];TLVS.dzShop=[];TLVS.dzFloor=[];if(TLVD.dz)tlvMallSolids(TLVD.dz);
 }
+// ---- Dizengoff Center from outside (blender/center/make_outside.py: dzout.glb and TLVD.dzo): the shell, the two towers,
+// the bridges, the arcades with their shopfronts, the car ramps, and the passages behind its seven gates. The inside is
+// dizengoff.glb as before; TLVD.dzo says which of the old walls stay, where the gates are and how people walk in
+const CTR={g:null,zone:{},leaf:[],in:null,mats:{},t:0};
+// (the data, before anything is built from it: the old outside's walls out, the gates and the passages' paths in, the street shops in its fronts)
+function ctrData(){const O=TLVD.dzo,D=TLVD.dz;if(!O||!D)return;const K=new Set(O.keep);for(const k of ['foot','h','y0'])if(D[k]&&D[k].length>=K.size)D[k]=D[k].filter((_,i)=>K.has(i));
+  if(!D.hide.includes('w90843678'))D.hide.push('w90843678');
+  const E=O.gates.map(q=>({name:'gate'+q.n,n:q.n,b:q.b,x:q.x,z:q.z,yaw:Math.atan2(q.e[0],q.e[1]),out:q.out}));
+  D.entrances=E.concat(D.entrances.filter(e=>e.name==='main'));
+  if(TLVD.cs&&TLVD.cs.shops)TLVD.cs.shops.push(...O.shops);
+  // (the ways in from A's gates, joined to the nearest of the inside's own path points)
+  const N=D.walk.nodes,L=D.walk.edges,n0=N.length;O.gates.forEach((q,i)=>{if(q.b!=='A')return;let p=-1;for(const w of O.walk[i].slice(1)){N.push([w[0],0.14,w[1]]);if(p>=0)L.push([p,N.length-1]);p=N.length-1;}
+    let b=-1,bd=1e9;const e=N[p];for(let k=0;k<n0;k++){const d=Math.hypot(N[k][0]-e[0],N[k][2]-e[2]);if(Math.abs(N[k][1])<1&&d<bd){bd=d;b=k;}}if(b>=0)L.push([p,b]);});}
+function ctrSolids(){const O=TLVD.dzo;if(!O)return;for(const [r,h,y] of O.solids)tlvSolid([r],h,0,y);for(const [r,y] of O.gy)tlvGyAdd(r,y);}
+const CTR_NOISE=`float cH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
+float cN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(cH(i),cH(i+vec2(1,0)),f.x),mix(cH(i+vec2(0,1)),cH(i+vec2(1,1)),f.x),f.y);}`;
+const mobShrinkIf=(t,c)=>{if(MOBILE)mobShrink(t,c||512,true);};
+const ctrL=new THREE.TextureLoader();   // (not the start's loader: these come after it is done)
+function ctrTex(n,rep){const T=ctrL.load('assets/tex/'+n+'.jpg',t=>mobShrinkIf(t));T.wrapS=T.wrapT=THREE.RepeatWrapping;T.repeat.set(1/rep,1/rep);T.anisotropy=MAX_ANISO;if(/albedo/.test(n))T.encoding=THREE.sRGBEncoding;return T;}
+function ctrPbr(n,rep){return {map:ctrTex(n+'_albedo',rep),normalMap:ctrTex(n+'_normal',rep),roughnessMap:MOBILE?null:ctrTex(n+'_rough',rep),roughness:1};}
+function ctrBoard(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'));const T=new THREE.CanvasTexture(c);T.encoding=THREE.sRGBEncoding;T.wrapS=T.wrapT=THREE.RepeatWrapping;T.anisotropy=MAX_ANISO;return T;}
+function ctrMat(n){if(CTR.mats[n])return CTR.mats[n];const S=o=>new THREE.MeshStandardMaterial({vertexColors:true,...o});let M;
+  if(n==='ctr_stone'){M=S(ctrPbr('ctrstone',2.7));M.color.setRGB(1.16,1.11,1.02);M.normalScale.set(0.7,0.7);
+    // (years of rain and streets: dark runs down from the edge and from the sills, soot at the foot, large pale and dark patches)
+    M.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 cP;varying vec3 cNw;').replace('#include <begin_vertex>','#include <begin_vertex>\ncP=(modelMatrix*vec4(position,1.0)).xyz;cNw=normalize(mat3(modelMatrix)*normal);');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 cP;varying vec3 cNw;\n'+CTR_NOISE).replace('#include <color_fragment>',`#include <color_fragment>
+{float u=dot(cP.xz,vec2(cNw.z,-cNw.x))+cP.x*0.13,y=cP.y,v=1.0-abs(cNw.y);
+float big=cN(vec2(u*0.17,y*0.23));diffuseColor.rgb*=0.86+0.2*big;
+float run=smoothstep(0.52,0.92,cN(vec2(u*2.3,y*0.07))*0.62+cN(vec2(u*7.1,y*0.16+9.0))*0.42);
+float top=smoothstep(8.5,14.0,y)*0.55+smoothstep(3.2,5.4,y)*(1.0-smoothstep(5.4,5.5,y))*0.5+0.16;
+diffuseColor.rgb*=1.0-v*run*top*vec3(0.52,0.55,0.6);
+float ft=(1.0-smoothstep(0.1,1.5+cN(vec2(u*0.9,3.0)),y));diffuseColor.rgb*=1.0-v*ft*vec3(0.3,0.33,0.38);
+diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-0.72);}`);};M.customProgramCacheKey=()=>'ctrstone';}
+  else if(n==='ctr_pave'){M=S(ctrPbr('ctrpave',2.3));M.color.setRGB(0.86,0.82,0.78);M.polygonOffset=true;M.polygonOffsetFactor=-1;M.polygonOffsetUnits=-2;}
+  else if(n==='ctr_paint'||n==='ctr_cloth')M=S({roughness:n==='ctr_cloth'?0.95:0.78});
+  else if(n==='ctr_leaf')M=S({roughness:0.7,side:THREE.DoubleSide});
+  else if(n==='ctr_metal')M=S({roughness:0.34,metalness:0.45,envMapIntensity:0.9});
+  else if(/^ctr_(win|tow)/.test(n)){M=S({roughness:0.07,metalness:0.35,envMapIntensity:1.5});if(/lit$/.test(n)){M.emissive.setRGB(1,0.78,0.5);M.emissiveIntensity=0;M.userData.nt=/tow/.test(n)?1.5:2.0;
+    M.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=0.25+vColor.rgb;');};M.customProgramCacheKey=()=>'ctrlit';}}
+  else if(n==='ctr_glass'){M=new THREE.MeshStandardMaterial({color:'#9fb0b4',opacity:0.2,side:THREE.DoubleSide});glassFx(M);M.envMapIntensity=2;}
+  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true});M.userData.day=n==='ctr_lamp'?1.0:0.6;M.userData.ngt=n==='ctr_lamp'?1.6:0.95;}
+  else if(n==='ctr_tile'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrBoard(256,256,x=>{x.fillStyle='#b9ab95';x.fillRect(0,0,256,256);const r=rng(5);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=r()*14-7;x.fillStyle=`rgb(${196+v},${183+v},${162+v})`;x.fillRect(i*64+1,j*64+1,62,62);for(let k=0;k<26;k++){x.fillStyle=`rgba(${r()<0.5?'90,78,64':'240,232,218'},${0.1+r()*0.16})`;x.fillRect(i*64+r()*60,j*64+r()*60,1+r()*3,1+r()*3);}}})});
+    M.map.repeat.set(1/2.4,1/2.4);M.combine=THREE.MixOperation;M.reflectivity=0.12;M.userData.day=0.72;M.userData.ngt=0.95;}
+  else if(/^ctr_sign/.test(n)){if(!CTR.sheet){const T=CTR.sheet=ctrL.load('assets/tex/ctrsigns.png',t=>mobShrinkIf(t,1024));T.flipY=false;T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;}
+    M=new THREE.MeshStandardMaterial({map:CTR.sheet,alphaTest:0.45,roughness:0.5,emissiveMap:CTR.sheet,emissive:'#ffffff',emissiveIntensity:0,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});M.userData.nt=1.5;M.userData.dy=/lit/.test(n)?0.35:0;}
+  else if(n==='ctr_led'){const T=ctrBoard(1024,128,x=>{const g=x.createLinearGradient(0,0,1024,0);g.addColorStop(0,'#2b3fb0');g.addColorStop(0.45,'#8f7fd0');g.addColorStop(0.7,'#e8b9c9');g.addColorStop(0.72,'#c8202c');g.addColorStop(1,'#a3141f');x.fillStyle=g;x.fillRect(0,0,1024,128);x.fillStyle='#fff';x.textAlign='center';x.textBaseline='middle';x.font='700 62px Heebo,Arial';x.fillText('סוף שבוע בסנטר',370,66);x.font='900 74px Heebo,Arial';x.fillText('50%-',880,66);});T.repeat.set(1/11,-1/1.33);T.offset.y=0.774;
+    M=new THREE.MeshStandardMaterial({map:T,emissiveMap:T,emissive:'#ffffff',emissiveIntensity:0.5,roughness:0.6});M.userData.nt=1.1;M.userData.dy=0.45;}
+  else if(n==='ctr_mesh')M=S({color:'#7e8488',roughness:0.7,map:ctrBoard(128,128,x=>{x.fillStyle='#8d9498';x.fillRect(0,0,128,128);x.fillStyle='#3d4347';for(let i=0;i<8;i++)for(let j=0;j<8;j++){x.beginPath();x.arc(i*16+8+(j%2)*8,j*16+8,5,0,7);x.fill();}})});
+  else if(n==='ctr_roof'){M=S(ctrPbr('ctrpave',9));M.normalMap=null;M.color.setRGB(1.15,1.2,1.3);M.roughness=0.95;}
+  else{const A=TEX.asphalt_light;M=S({map:A&&A.albedo.clone(),roughness:0.95});if(M.map){M.map.needsUpdate=true;M.map.repeat.set(1/5,1/5);M.map.wrapS=M.map.wrapT=THREE.RepeatWrapping;}M.color.setRGB(0.7,0.7,0.7);}
+  M.name=n;return CTR.mats[n]=M;}
+function ctrIn(){const O=TLVD.dzo,g=CTR.g;if(!O||!g)return;const C=new THREE.Vector3(),Z=CTR.zone;
+  for(const m of [...g.scene.children]){if(!m.isMesh)continue;const [z,n]=m.name.split('__');m.material=ctrMat(n);const low=/_low$/.test(z),inn=/^(GA|GB|LEAF)/.test(z),leaf=/^LEAF(\d)(.)/.exec(z);
+    m.castShadow=!inn&&!/PAVE/.test(z)&&/stone|paint|roof|cloth|leaf/.test(n)&&!(MOBILE&&low);m.receiveShadow=!m.material.isMeshBasicMaterial;m.name=(inn?'DZO_':'CTR_')+m.name;
+    if(/^(AN|BS)_low$/.test(z)&&!m.material.transparent)m.renderOrder=-10;                 // (drawn before the lids that keep the ground out of the ramps)
+    m.geometry.computeBoundingBox();m.geometry.boundingBox.getCenter(C);
+    if(leaf){let q=CTR.leaf.find(q=>q.n===+leaf[1]);if(!q){const G=O.gates.find(q=>q.n===+leaf[1]);CTR.leaf.push(q={n:+leaf[1],G,m:[],k:0,to:0});}q.m.push([m,leaf[2]==='L'?-1:1]);}
+    const R=(Z[z]||(Z[z]={m:[],x:C.x,z:C.z,low,inn,r:0}));R.m.push([m,/metal|glass|mesh|leaf/.test(n)]);R.r=Math.max(R.r,m.geometry.boundingSphere?m.geometry.boundingSphere.radius:(m.geometry.computeBoundingSphere(),m.geometry.boundingSphere.radius));scene.add(m);}
+  // (the lids: they write only depth, so the ground isn't drawn over the car ramps)
+  const LM=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});for(const r of O.trench){const G=new THREE.BufferGeometry(),y=0.19,v=i=>[r[i][0],y,r[i][1]];G.setAttribute('position',new THREE.Float32BufferAttribute([...v(0),...v(1),...v(2),...v(0),...v(2),...v(3)],3));const m=new THREE.Mesh(G,LM);m.renderOrder=-8;m.name='CTR_lid';scene.add(m);}
+  if(DZG)ctrInside();}
+// (the old inside: doorways cut in its walls where the gates' passages come in, and its upper floors known, for ctrTick)
+function ctrInside(){const O=TLVD.dzo;if(!O||!DZG||CTR.in)return;CTR.in=[];const H=O.holes,n=H.length,U={value:H.map(h=>new THREE.Vector4(h[0],h[1],h[2],h[3]))},V={value:H.map(h=>new THREE.Vector3(h[4],h[5],h[6]))},seen=new Set();
+  const cut=M=>{if(seen.has(M))return;seen.add(M);const old=M.onBeforeCompile,key=M.customProgramCacheKey?M.customProgramCacheKey():'';
+    M.onBeforeCompile=(s,r)=>{if(old)old.call(M,s,r);s.uniforms.cHo=U;s.uniforms.cHs=V;s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 cW;').replace('#include <begin_vertex>','#include <begin_vertex>\ncW=(modelMatrix*vec4(position,1.0)).xyz;');
+      s.fragmentShader=s.fragmentShader.replace('#include <common>',`#include <common>\nvarying vec3 cW;uniform vec4 cHo[${n}];uniform vec3 cHs[${n}];`).replace('#include <clipping_planes_fragment>',`#include <clipping_planes_fragment>
+for(int i=0;i<${n};i++){vec2 q=cW.xz-cHo[i].xy;if(abs(dot(q,cHo[i].zw))<cHs[i].x&&abs(dot(q,vec2(cHo[i].w,-cHo[i].z)))<cHs[i].y&&cW.y>0.16&&cW.y<cHs[i].z)discard;}`);};M.customProgramCacheKey=()=>key+'cut';M.needsUpdate=true;};
+  const B=new THREE.Box3();const add=m=>{if(!m.isMesh)return;B.setFromObject(m);if(B.min.y>4.6)CTR.in.push(m);if(/_A0_|props|signs|_A1_/.test(m.name))cut(m.material);};DZG.scene.traverse(add);for(const m of scene.children)if(/^DZ_shopin/.test(m.name))add(m);}
+// each frame: what of it is near enough to draw, the gates' doors, its lights by night
+function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}const inG=c.y<4.2&&TLVD.dzo.gal.some(r=>tlvInPolyXZ(c.x,c.z,r));CTR.inG=inG;
+    for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:Z.inn?(inG||gd<(MOBILE?28:45)):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
+    const up=hull||ga<14;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
+    const nt=Math.max(0,NIGHT.n);for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day)M.color.setScalar(u.day+(u.ngt-u.day)*nt);}}
+  // the sliding doors: open for whoever is within three metres
+  for(const q of CTR.leaf){const G=q.G;if(Math.hypot(G.x-c.x,G.z-c.z)>70)continue;q.w=(q.w||0)-dt;if(q.w<=0){q.w=0.15;const near=o=>Math.hypot(o.x-G.x,o.z-G.z)<3&&(o.y||0)<2;q.to=near(player)||peds.some(near)?1:0;}
+    const d=q.to-q.k;if(Math.abs(d)<0.002)continue;q.k+=clamp(d*6*dt,-dt/0.7,dt/0.7);const e=q.k*q.k*(3-2*q.k)*G.w*0.96;for(const [m,s] of q.m){m.position.set(G.e[1]*e*s,0,-G.e[0]*e*s);}}}
 function tlvMallIn(){const DZ=TLVD.dz;{const base={},far={},protos={};
     DZG.scene.traverse(m=>{const nm=m.name||'';let k;
       if((k=/^SHOPIN_(\w+)/.exec(nm)))base[k[1]]=m;else if((k=/^SHOPFAR_(\w+)/.exec(nm)))far[k[1]]=m;else if((k=/^INST_(\w+)/.exec(nm))&&m.isMesh)protos[k[1]]=m;});
@@ -4043,7 +4121,7 @@ function mallNext(q){
 // Dizengoff Center: each shop's fit-out shown within 35 m (its baked picture behind the glass beyond), and once,
 // near the mall, the cube map its glossy floor reflects (taken from the atrium, with the floor itself hidden)
 function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
-  if(TLVS.dzI)for(const [I,x,z,r] of TLVS.dzI)I.visible=Math.hypot(x-cx,z-cz)<r+(MOBILE?45:TLVS.inMall?130:75);      // (the mall's plants and small things: not from down the street)
+  if(TLVS.dzI)for(const [I,x,z,r] of TLVS.dzI)I.visible=Math.hypot(x-cx,z-cz)<r+(MOBILE?45:TLVS.inMall?130:75)&&(CTR.up!==false||I.position.y<4.6);      // (the mall's plants and small things: not from down the street)
   for(const S of TLVS.dzShop){const on=Math.hypot(S.x-cx,S.z-cz)<35;if(on===S.on)continue;S.on=on;S.a.visible=on;if(S.b)S.b.visible=!on;}
   // (each detailed shop's own reflections: a cube map from the middle of its room, once its lightmap is in, one a frame)
   if(TLVS.s3)for(const R of TLVS.s3)if(!R.cube&&R.lmOk&&Math.hypot(R.x-cx,R.z-cz)<40){
@@ -4071,6 +4149,7 @@ function tlvMallCull(){_mallHid.length=0;
 const _mallL={k:0,hc:new THREE.Color(),hg:new THREE.Color(),wc:lc('#ffe4c4'),wg:lc('#b49a80')};
 function tlvMallLight(){const H=TLVS.dzHull,x=player.x,z=player.z,y=player.y||0;let t=0;
   if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
+  if(!t&&y<4&&TLVD.dzo)for(const r of TLVD.dzo.gal)if(tlvInPolyXZ(x,z,r)){t=1;for(const e of TLVD.dzo.gates)t=Math.min(t,Math.max(0,Math.hypot(e.x-x,e.z-z)/5));break;}
   if(!t&&y<4)for(const S of TLVST.shops)if(S.root&&tlvInPolyXZ(x,z,S.o.rect)){const d=S.o.door,mx=(d.a[0]+d.b[0])/2,mz=(d.a[1]+d.b[1])/2;t=Math.min(1,Math.max(0,(Math.hypot(mx-x,mz-z)-0.4)/2.2));break;}
   _mallL.k+=(t-_mallL.k)*0.15;return _mallL.k;}
 function drawFrame(){let k=0,si=0,hi=0;cubeStep();
@@ -7756,7 +7835,7 @@ function animateWorld(dt){
   SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);animJetSkis(dt);updateFireworks(dt);
   
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
-  sqWater(dt);
+  sqWater(dt);ctrTick(dt);
   cullSets();
 }
 let last=performance.now(),menuT=0;

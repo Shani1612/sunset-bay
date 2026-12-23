@@ -1,0 +1,62 @@
+"""The signs' sheet: names made up for the game (no real shops), drawn once each; put() lays one on a wall."""
+import math, os
+from PIL import Image, ImageDraw, ImageFont
+F = os.path.expanduser('~/.cache/sunset-bay/fonts/'); W = 2048
+def heb(s): return ' '.join((w[::-1] if any('\u0590' <= c <= '\u05ff' for c in w) else w) for w in s.split(' ')[::-1]) if any('\u0590' <= c <= '\u05ff' for c in s) else s
+SHOPS = [('כותנה ולבן', '#f4f2ec', '#141414'), ('NOVELLA', '#efe9dc', '#101113'), ('סניקר סטריט', '#ffffff', '#1b1b1d'), ('פשתן', '#e8d9b8', '#20211f'), ('ORBITA', '#ffffff', '#0e1a2a'), ('מסגרת טובה', '#ffffff', '#18191b'), ('קפה התחנה', '#f3c969', '#15120f'), ('BRISA', '#ffffff', '#171717'), ('ספרים בפינה', '#ffffff', '#1c5b3a'),
+         ('מתנות ועוד', '#ffffff', '#7a1f4b'), ('LUMO', '#ffd34d', '#151515'), ('גלידת השדרה', '#ffffff', '#c2416b'), ('דלי טרי', '#ffffff', '#2f7a35'), ('סטודיו אור', '#fff3d0', '#151515'), ('KIDO', '#ffffff', '#1f6fb2'), ('נעלי הצומת', '#ffffff', '#161616'), ('תיקים', '#e9c9a0', '#141210'), ('PARFUM 11', '#e7d9c0', '#121212')]
+
+
+class Signs:
+    def __init__(self):
+        self.im = Image.new('RGBA', (W, W), (0, 0, 0, 0)); self.d = ImageDraw.Draw(self.im); self.R = {}; self.x = self.y = self.h = 0
+        for i, (t, c, b) in enumerate(SHOPS): self.board(f's{i}', t, c, b, 'rubik' if i % 3 else 'secular', 500, 92)
+        for n in range(1, 8): self.gate(n, 'A' if n in (1, 3, 5, 7) else 'B')
+        self.text('cin_he', 'קולנוע הצומת', '#d3261f', 'amatic', 190); self.text('cin_en', 'CINEMA JUNCTION', '#d3261f', 'amatic', 190); self.heart()
+        self.text('fash', 'MARENA', '#e8e8e6', 'secular', 150); self.text('pharm', 'בית מרקחת השדרה', '#2b3f8c', 'rubik', 90); self.text('pharmB', 'בית מרקחת  PHARMACY', '#4a2a8a', 'rubik', 90)
+        for k, t in (('h42', '4.2'), ('h53', '5.3')): self.board(k, t, '#111', '#f4f4f2', 'rubik', 96, 84, ring='#c22')
+        self.board('park', 'P', '#fff', '#1b57b0', 'rubik', 110, 110); self.board('parkt', 'חניון תת-קרקעי  24/7', '#fff', '#8c1f28', 'rubik', 520, 90); self.board('dir', 'דיזנגוף סנטר  שערים 7-1', '#fff', '#1d1d20', 'rubik', 620, 84)
+        self.board('sale', 'WINTER SALE', '#fff', '#b3182a', 'rubik', 260, 330); self.board('new', 'קולקציה חדשה', '#222', '#f1e6d2', 'secular', 260, 330); self.board('p50', '-50%', '#fff', '#1d1d1f', 'rubik', 260, 330)
+
+    def slot(self, n, w, h):
+        if self.x + w + 6 > W: self.x = 0; self.y += self.h + 6; self.h = 0
+        assert self.y + h < W, 'the sheet is full'
+        r = (self.x + 3, self.y + 3, w, h); self.x += w + 6; self.h = max(self.h, h); self.R[n] = r; return r
+
+    def font(self, f, s): return ImageFont.truetype(F + f + '.ttf', s, layout_engine=ImageFont.Layout.BASIC)
+
+    def board(self, n, t, c, b, f, w, h, ring=None):
+        x, y, w, h = self.slot(n, w, h); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=b); s = int(h * .62); t = heb(t)
+        if ring: self.d.ellipse([x + 4, y + 2, x + w - 4, y + h - 2], outline=ring, width=9); s = int(h * .42)
+        while self.d.textlength(t, self.font(f, s)) > w * .88: s -= 2
+        self.d.text((x + w / 2, y + h / 2), t, c, self.font(f, s), anchor='mm')
+
+    def text(self, n, t, c, f, s):
+        t = heb(t); o = self.font(f, s); b = self.d.textbbox((0, 0), t, o); x, y, w, h = self.slot(n, b[2] - b[0] + 12, b[3] - b[1] + 12); self.d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=c[:7] + '00'); self.d.text((x + 6 - b[0], y + 6 - b[1]), t, c, o, stroke_width=3 if f == 'amatic' else 0, stroke_fill=c)
+
+    def gate(self, n, b):
+        x, y, w, h = self.slot(f'g{n}', 230, 230); self.d.ellipse([x, y, x + w, y + h], fill='#5d1420', outline='#e9e2da', width=6)
+        for t, s, k in ((heb('שער'), 40, .2), (str(n), 96, .5), (heb('בניין') + ' ' + b, 32, .8)): self.d.text((x + w / 2, y + h * k), t if s != 32 else b + ' ' + heb('בניין'), '#fff', self.font('rubik', s), anchor='mm')
+
+    def heart(self):
+        x, y, w, h = self.slot('cin_heart', 250, 250); d = self.d; d.rectangle([x, y, x + w, y + h], fill='#1a1413', outline='#c9b28a', width=8)
+        P = [(x + w / 2 + 88 * math.sin(t) ** 3 * 1.0, y + h / 2 - 5.6 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t))) for t in [k * math.pi / 40 for k in range(80)]]; d.polygon(P, fill='#d3261f')
+
+    def uv(self, n):
+        x, y, w, h = self.R[n]; return x / W, 1 - (y + h) / W, (x + w) / W, 1 - y / W
+
+    def put(self, K, n, c, e, wd, bend=None, s=0, off=0, y=None, mat='ctr_sign'):
+        """sign n, wd metres wide, its middle at c, facing e; bend: laid along that wall round the length s"""
+        _, _, w, h = self.R[n]; ht = wd * h / w; u0, v0, u1, v1 = self.uv(n)
+        if bend is None:
+            d = (e[1], -e[0]); q = [(c[0] - d[0] * wd / 2, c[1] - ht / 2, c[2] - d[1] * wd / 2), (c[0] + d[0] * wd / 2, c[1] - ht / 2, c[2] + d[1] * wd / 2)]; q += [(q[1][0], c[1] + ht / 2, q[1][2]), (q[0][0], c[1] + ht / 2, q[0][2])]
+            K.face(mat, q, (e[0], 0, e[1]), uv=[(u0, v0), (u1, v0), (u1, v1), (u0, v1)]); return
+        y = y if y is not None else c[1]; k = max(2, int(wd / .8))
+        P = []
+        for i in range(k + 1): (x, z), n_ = bend.at(s - wd / 2 + wd * i / k); P.append((x + n_[0] * off, z + n_[1] * off, n_))
+        A = P
+        for i in range(k):
+            a, b = A[i], A[i + 1]; ua, ub = u0 + (u1 - u0) * i / k, u0 + (u1 - u0) * (i + 1) / k
+            K.face(mat, [(a[0], y - ht / 2, a[1]), (b[0], y - ht / 2, b[1]), (b[0], y + ht / 2, b[1]), (a[0], y + ht / 2, a[1])], (a[2][0], 0, a[2][1]), uv=[(ua, v0), (ub, v0), (ub, v1), (ua, v1)])
+
+    def save(self, p): self.im.save(p, optimize=True)
