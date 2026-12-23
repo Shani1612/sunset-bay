@@ -2,16 +2,12 @@
 # upper floor is made as on the ground one and lifted by K.dy
 TILE = 'ctr_tile'; IN = 'ctr_inb'; CEIL = lin('#efe8dc'); BAND = lin('#e9e4da'); INOX = lin('#b9bdc0'); GLS = lin('#dfeff0')
 STO = [dict(z='GB0', o=OPEN0, v=None, up=V1, y=GYF - 5, c=3.92, yb=2.75), dict(z='GB1', o=OPEN1, v=V1, up=V2, y=GYF, c=3.92, yb=2.95, cols=1, port=Polygon([(60, 180), (230, 180), (230, 330), (60, 330)])), dict(z='GB2', o=OPEN2, v=V2, up=V3, y=5.12, c=3.78, yb=2.9, cols=1, par=1, frames=1), dict(z='GB3', o=OPEN3, v=V3, up=V3.difference(NV.buffer(.1)), y=10.12, c=3.02, yb=2.5, vine=1)]
-OUT['lv'] = []; OUT['ramps'] = []; rail_gaps = {1: [], 2: [], 3: []}; keepoff = {0: [], 1: [], 2: [], 3: []}
+OUT['ramps'] = []; rail_gaps = {1: [], 2: [], 3: []}; keepoff = {0: [], 1: [], 2: [], 3: []}
 SOLID_ST = False; WHITE_ = lin('#efece5'); CREAM = (1, .965, .9)
-def rnd2(P): return [[round(x, 2), round(z, 2)] for x, z in P]
 def clad(x, h):
     """a plain wall: a dark foot, tall boards of wood between thin dark joints, a pale band with a line of light over them"""
     n = max(1, round(x.L / 1.1)); q = x.cut([x.L * i / n for i in range(1, n)]); q.strip(IN, .03, 0, .03, .16, col=lin('#3a3632')); q.strip('ctr_wood', .02, .16, .02, h - .72, col=(.97, .93, .88)); q.strip(IN, .02, h - .66, .02, h, col=BAND); q.strip('ctr_lamp', .02, h - .72, .02, h - .66, col=(1, .88, .68))
     for i in range(1, n): (px, pz), e = x.at(x.L * i / n); K.box(IN, (px + e[0] * .02, (h - .56) / 2, pz + e[1] * .02), (e[1], -e[0]), (.025, h - .88, .02), lin('#2c2723'), skip='y+ y-')
-def level(poly, y):
-    for q in polys(poly):
-        if q.area > .2: OUT['lv'].append(dict(y=round(y, 2), ring=rnd2(q.simplify(.03).exterior.coords[:-1]), holes=[rnd2(h.coords[:-1]) for h in q.simplify(.03).interiors if Polygon(h).area > .1]))
 def ramp(a, ya, b, yb, w): OUT['ramps'].append(dict(a=[round(a[0], 2), round(ya, 2), round(a[1], 2)], b=[round(b[0], 2), round(yb, 2), round(b[1], 2)], w=w))
 
 
@@ -77,7 +73,7 @@ def stripes(poly, y):
     c = Point(pp(900, 345)); w_ = 1.9
     for i in range(40):
         q = c.buffer((i + 1) * w_, quad_segs=48).difference(c.buffer(i * w_, quad_segs=48)).intersection(poly)
-        if not q.is_empty: flat('ctr_gran', q, y, True, lin('#87493d') if i % 2 else lin('#4b494c'), 1 / 1.6)
+        if not q.is_empty: flat('ctr_gran', q, y, True, lin('#853c30') if i % 2 else lin('#434146'), 1 / 1.6)
 def arch(x, h, yo=2.62):
     """the lower floor's wall: thick and pale, a wide opening with cut corners in front of each shop"""
     o = .34; L = x.L; m = min(1.0, L * .16); a, b = m, L - m; ch = .55; W_ = lin('#cfccc6'); F_ = x.off(o); wall_ = lambda s0, s1, y0, y1: x.sub(s0, s1).strip(IN, o, y0, o, y1, col=W_)
@@ -171,7 +167,7 @@ def dressing(k, s):
     for i in range(-50, 51):
         for j in range(-34, 35):
             p = along(c, dl, i * 1.8, n, j * 1.8)
-            if in2.contains(Point(p)): K.lathe('ctr_lamp', p[0], p[1], [(.1, s['c'] - .006), (.0001, s['c'] - .008)], 8, (1, .93, .76)); K.lathe(IN, p[0], p[1], [(.3, s['c'] - .003), (.1, s['c'] - .004)], 10, lin('#fff3d6'))
+            if in2.contains(Point(p)): K.lathe('ctr_lamp', p[0], p[1], [(.1, s['c'] - .006), (.0001, s['c'] - .008)], 8, (1, .93, .76)); K.lathe(IN, p[0], p[1], [(.16, s['c'] - .003), (.1, s['c'] - .02)], 10, lin('#fff3d6'))
     # the void's edge: the pale band of the slab, a line of light under it, glass and a rail
     if V is not None:
         yc = STO[k - 1]['y'] - GYF + STO[k - 1]['c']; gaps = unary_union(rail_gaps[k]); fr_ = O.buffer(-.12)
@@ -241,17 +237,20 @@ for k, s in enumerate(STO):
     for q in polys(O):
         for ring in [orient(q, 1).exterior] + list(orient(q, 1).interiors):
             for ln in lm(LineString(ring.coords).difference(ex)):
-                r = Run(list(ln.coords)); n = max(1, round(r.L / (6.6 if k else 5.0)))
-                for x in [r.sub(r.L * i / n, r.L * (i + 1) / n) for i in range(n)]:
+                if k == 1 and not GBp.buffer(.2).contains(ln.interpolate(.5, True)): continue      # (the ways in from the gates go on outside, under the overhang: no walls there)
+                r = Run(list(ln.coords))
+                for x in parts(r, 6.6 if k else 5.6):
                     if x.L < .05: continue
                     D = 0; m_ = x.at(x.L / 2)[0]
                     if k == 3 and V3.buffer(.6).contains(Point(m_)):          # (the big white wall that curves over the void)
                         x.strip(IN, 0, -1.2, 0, s['c'] + .2, col=lin('#eceae5')); solid_line(x.off(-.12), .25, s['c']); continue
                     if x.L > 2.6:
-                        for t in (6.5, 5, 3.8, 2.8, 2, 1.3):
+                        if x.L > 3.3: D, bk = fitdeep(x, room.buffer(.05), taken)
+                        for t in (2.8, 2, 1.3) if not D else ():
                             bk = Polygon(x.P + x.off(-t)[::-1]).buffer(0)
                             if bk.difference(room).area < .12 * t and not bk.buffer(-.12).intersects(unary_union(taken) if taken else Point(0, 0)): D = t; break
-                    if D: taken.append(bk); FR['yb'] = s['yb']; FR['in'] = IN; FR['room'] = room; FR['arch'] = k == 0; front(x, D, True, s['c']); FR.clear(); k or arch(x, s['c'])
+                    if D >= 3.6 and x.L > 3.3: taken.append(bk); mallshop(x, D, min(3.7, s['c'] - .12), s['c'])
+                    elif D: taken.append(bk); FR['yb'] = s['yb']; FR['in'] = IN; FR['room'] = room; FR['arch'] = k == 0; front(x, D, True, s['c']); FR.clear(); k or arch(x, s['c'])
                     else:
                         clad(x, s['c']); solid_line(x.off(-.12), .25, s['c'])
                         if x.L > 2.5: (px, pz), e = x.at(x.L / 2); SG.put(K, rnd.choice(('new', 'sale')), (px + e[0] * .06, 1.7, pz + e[1] * .06), e, 1.1, mat='ctr_signlit')

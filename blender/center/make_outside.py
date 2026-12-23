@@ -19,7 +19,7 @@ from signs import Signs
 HERE = os.path.dirname(os.path.abspath(__file__)); ROOT = os.path.abspath(os.path.join(HERE, '..', '..')); CITY = os.path.join(ROOT, 'city', 'assets')
 src = open(os.path.join(HERE, '..', 'make_dizengoff.py')).read(); ns = {}; exec(src[src.index('A_RAW ='):src.index('HIDE =')], ns)
 A, B, R1, R2 = (Polygon(ns[k]) for k in ('A_RAW', 'B_RAW', 'BR1', 'BR2'))
-K = Kit(); SG = Signs(); rnd = random.Random(7)
+K = Kit(); SG = Signs(); SG.more(); rnd = random.Random(7)
 OUT = dict(note='made by blender/center/make_outside.py', solids=[], gy=[], gates=[], shops=[], walk=[], holes=[], lamps=[], gal=[], ramps=[], mask=[])
 BASE, ROOFY, GY, GYF = 4.3, 13.2, 0.15, .14; FR = {}
 
@@ -296,8 +296,11 @@ flat('ctr_roof', RA.difference(core), ROOFY, True); K.zone = 'CORE'; flat('ctr_r
 exec(open(os.path.join(HERE, 'street.py')).read())       # the ground floor: gates, shopfronts, passages, ramps, pillars
 exec(open(os.path.join(HERE, 'inside_b.py')).read())     # building B's three floors
 exec(open(os.path.join(HERE, 'inside_a.py')).read())     # building A's hall
+exec(open(os.path.join(HERE, 'links.py')).read())        # the two bridges from inside, on two floors
 exec(open(os.path.join(HERE, 'towers.py')).read())       # the two towers, what stands on the roofs
 exec(open(os.path.join(HERE, 'details.py')).read())      # pipes, units, cameras, tables, shelters, the bicycle lane
-SG.save(os.path.join(CITY, 'tex', 'ctrsigns.png'))
-K.save(os.path.join(CITY, 'dzout.glb'), {}); json.dump(OUT, open(os.path.join(CITY, 'tlv', 'dzout.json.txt'), 'w'), ensure_ascii=False, separators=(',', ':'))
-print('triangles', K.tris(), 'meshes', len(K.g), {k: len(OUT[k]) for k in OUT if isinstance(OUT[k], list)}, os.path.getsize(os.path.join(CITY, 'dzout.glb')) // 1024, 'KB')
+OUTD = os.environ.get('CTR_OUT', CITY); [os.makedirs(os.path.join(OUTD, d), exist_ok=True) for d in ('tex', 'tlv')]          # (CTR_OUT: written elsewhere, to try)
+SG.save(os.path.join(OUTD, 'tex', 'ctrsigns.png'))
+exec(open(os.path.join(HERE, 'make_light.py')).read())   # the light inside, floor by floor
+K.save(os.path.join(OUTD, 'dzout.glb'), {}); json.dump(OUT, open(os.path.join(OUTD, 'tlv', 'dzout.json.txt'), 'w'), ensure_ascii=False, separators=(',', ':'))
+print('closed windows', nfr[0], 'shops', nsh[0], 'triangles', K.tris(), 'meshes', len(K.g), {k: len(OUT[k]) for k in OUT if isinstance(OUT[k], list)}, os.path.getsize(os.path.join(OUTD, 'dzout.glb')) // 1024, 'KB')

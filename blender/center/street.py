@@ -50,7 +50,7 @@ def goods(run, D, y0, nm, i, B_, room):
 nfr = [0]
 def front(run, D=2.2, inside=False, y1=BASE, name=None):
     """a shop window along a wall: a low plinth, tall panes in dark posts, a dark board with the sign over it, and the lit room behind"""
-    i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = FR.get('yb', 3.35 if not inside else 2.95); yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
+    i = nfr[0]; nfr[0] += 1; OUT.setdefault('closed', []).append([round(run.at(run.L / 2)[0][0], 1), round(K.dy + .14, 2), round(run.at(run.L / 2)[0][1], 1), round(run.L, 1), D, K.zone]); nm = name or f's{(i * 7 + 3) % len(SHOPN)}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = FR.get('yb', 3.35 if not inside else 2.95); yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
     so_ = .38 if FR.get('arch') else .1
     r.strip('ctr_paint', .03, 0, .03, yp, col=lin('#3b3936') if dark else lin('#a39a8c')); r.strip('ctr_paint', .03, yp, -.12, yp, want=(0, 1, 0), col=lin('#5b5854'))
     r.strip('ctr_glass', -.05, yp, -.05, yb); r.strip('ctr_metal', .08, yb, .08, y1, col=DARK if dark else lin('#e6e3dc')); r.strip('ctr_metal', .08, yb, -.1, yb, want=(0, -1, 0), col=DARK)
@@ -100,20 +100,18 @@ def split(ln, L=6.2):
     r = Run(ln); n = max(1, round(r.L / L)); return [r.sub(r.L * k / n, r.L * (k + 1) / n) for k in range(n)]
 
 
-# ---- the real shops one walks into, in B's fronts and in A's northern arcade (types of make_street_shops.py)
-TYPES = [101, 111, 104, 112, 109, 113, 102, 111, 110, 107, 106, 112, 103, 113, 108, 105, 111, 104]; NAMES = {101: ['פיצוציית הגשר', 'קיוסק הסנטר'], 102: ['בר מיצים הדר'], 103: ['פלאפל הצומת'], 104: ['מאפיית הגשר', 'לחם הסנטר'], 105: ['אופני הסנטר'], 106: ['פרחי הגשר'], 107: ['מספרת הסנטר'], 108: ['מינימרקט הסנטר'], 109: ['גלידת הסנטר'], 110: ['ספרי הסנטר'], 111: ['חוט לבן', 'קולקציית תמר', 'אריג העיר', 'בגדי הגשר'], 112: ['נעלי הסנטר', 'סוליה רכה', 'שרוך כפול'], 113: ['בית מרקחת הגשר', 'פארם הצומת']}
-WID = {101: 6, 102: 6, 103: 6.5, 104: 6, 105: 6.5, 106: 6, 107: 6, 108: 6.5, 109: 6, 110: 6.5, 111: 6.5, 112: 6.5, 113: 6.5}; boxes = []; galU = unary_union(GALA + [GB_]).buffer(.35); used = {}
-def shops(run, lab, nmax=99, ok=None):
-    free = [q for q in lines(LineString(run.P).difference(galU)) if q.length > 7.1]
-    for q in free:
+# ---- the mall's shops one walks into from the street, in B's fronts and in A's northern arcade
+exec(open(os.path.join(HERE, 'mallshop.py')).read())
+OUT['shops'] = []; boxes = []; SHS = []; galU = unary_union(GALA + [GB_]).buffer(.35)
+def shops(run, lab, nmax=99):
+    for q in [q for q in lines(LineString(run.P).difference(galU)) if q.length > 7.1]:
         r = Run(list(q.coords)); n = min(nmax, int((r.L - .3) / 7.0)); gap = (r.L - n * 7.0) / 2
         for k in range(n):
-            a, b = r.at(gap + k * 7.0 + .25)[0], r.at(gap + k * 7.0 + 6.75)[0]; o = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = v2(a, b); f = (d[1], -d[0]); t = TYPES[len(OUT['shops']) % len(TYPES)]
-            bx = rect(o, f, 8.7, -WID[t] / 2 - .2, WID[t] / 2 + .2, back=.9)
-            if bx.intersects(unary_union([galU] + boxes)) or not (GA if lab[0] == 'A' else GBp).buffer(1).contains(rect(o, f, 8.7, -3.4, 3.4)): continue
-            boxes.append(bx); u = used[t] = used.get(t, -1) + 1; OUT['shops'].append(dict(id=900 + len(OUT['shops']), t=t, o=[round(v, 3) for v in o], f=[round(v, 5) for v in f], host='ctr', gap=.1, he=NAMES[t][u % len(NAMES[t])], c=len(OUT['shops']) * 3 % 16, st='דיזנגוף סנטר'))
-
-
+            x = r.sub(gap + k * 7.0 + .02, gap + k * 7.0 + 6.98); a, b = x.P[0], x.P[-1]; o = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = v2(a, b); f = (d[1], -d[0])
+            if (f[0] * x.at(x.L / 2)[1][0] + f[1] * x.at(x.L / 2)[1][1]) > 0: f = (-f[0], -f[1])
+            bx = rect(o, f, 8.7, -3.5, 3.5, back=.9)
+            if bx.buffer(-.03).intersects(unary_union([galU] + boxes)) or not (GA if lab[0] == 'A' else GBp).buffer(1).contains(rect(o, f, 8.7, -3.4, 3.4)): continue
+            boxes.append(bx); SHS.append((x, lab))
 GL = []
 for Q, only in ((GA, 'A'), (GBp, 'B')):
     for ring in rings_of(Q):
@@ -121,29 +119,18 @@ for Q, only in ((GA, 'A'), (GBp, 'B')):
 for l, r in GL:
     if l in ('B_dm', 'B_kg', 'B_dn'): shops(r, l)
     elif l == 'A_dn': shops(r, l, 3)
-# (inside building B, on its ground floor, the same shops one walks into, wherever there is room for one)
-def inner_shops(q0):
-    wl = LineString(orient(q0, 1).exterior.coords).difference(unary_union([GBp.exterior.buffer(.12), NT.buffer(1.2)]))
-    for ln in lm(wl):
-        r = Run(list(ln.coords)); s = .5
-        while s + 6.6 < r.L:
-            a, b = r.at(s)[0], r.at(s + 6.5)[0]; mid = r.at(s + 3.25)[0]; o = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = v2(a, b); f = (d[1], -d[0]); t = ITYPES[len(OUT['shops']) % len(ITYPES)]; w = WID[t] / 2 + .2
-            bx = rect(o, f, 8.8, -w, w, back=.7); hd = rect(o, f, 8.8, -w, w, back=-.35)
-            if math.dist(o, mid) > .3 or hd.intersects(unary_union([q0] + boxes)) or not GBp.buffer(-.2).contains(hd): s += 1.0; continue
-            boxes.append(bx); u = used[t] = used.get(t, -1) + 1; OUT['shops'].append(dict(id=900 + len(OUT['shops']), t=t, o=[round(v, 3) for v in o], f=[round(v, 5) for v in f], host='ctr', gap=.05, he=NAMES[t][u % len(NAMES[t])], c=len(OUT['shops']) * 3 % 16, st='דיזנגוף סנטר', inn=1)); s += 7.0
-ITYPES = [111, 104, 112, 106, 113, 109, 108, 110, 101, 107]
-for q in polys(OPEN1): inner_shops(q)
+for x, l in SHS: K.zone = 'AN_low' if l[0] == 'A' else 'BE_low' if l == 'B_kg' else 'BW_low'; mallshop(x, 8.5, 3.9, BASE, True)
 block = unary_union(GALA + [GB_] + boxes); HOST = unary_union([GA, GBp]).difference(core.buffer(.2)); ROOM = unary_union([GA, GBp]).difference(block.buffer(-.02))
 for l, r in GL:
     if l in PLAIN: continue
     K.zone = {'A_nc': 'AN', 'A_dn': 'AN', 'A_dm': 'AM', 'A_ds': 'AS', 'A_c': 'AS', 'A_kg': 'AS', 'B_kg': 'BE', 'B_c': 'BS', 'B_pl': 'BS', 'B_dm': 'BW', 'B_dn': 'BW'}[l] + '_low'
     for q in lines(LineString(r.P).difference(block)):
+        if q.length < .05: continue
         if q.length < 2.3: x = Run(list(q.coords)); x.strip('ctr_stone', 0, 0, 0, BASE); solid_line(x.off(-.15)); continue
-        for x in split(list(q.coords), 6.4): front(x, 2.2 if l != 'A_dm' else 2.4, y1=4.02 if l in ('A_c', 'A_nc') else BASE, name={'A_c': 'fashb'}.get(l) if False else None)
-# (over each of those shops, the board up to the wall above; between them the piers)
-for s in OUT['shops']:
-    o, f, t = s['o'], s['f'], s['t']; d = (-f[1], f[0]); e = (-f[0], -f[1]); K.zone = 'AN_low' if A.buffer(1).contains(Point(o)) else ('BE_low' if label(o, 'B') == 'B_kg' else 'BW_low'); a, b = along(o, (e[1], -e[0]), -WID[t] / 2 - .25), along(o, (e[1], -e[0]), WID[t] / 2 + .25); r = Run([a, b]); r.strip('ctr_paint', .02, 3.86, .02, BASE, col=SOFF); r.strip('ctr_paint', .02, 3.86, -.3, 3.86, want=(0, -1, 0), col=SOFF)
-
+        for x in split(list(q.coords), 6.4):
+            D, bk = fitdeep(x, HOST.difference(unary_union(GALA + [GB_])), boxes, deep=(6.2, 5.4, 4.6, 4.1, 3.6)) if x.L > 3.3 else (0, None)
+            if D: boxes.append(bk); mallshop(x, D, 3.7, 4.02 if l in ('A_c', 'A_nc') else BASE, True); continue
+            front(x, 2.2 if l != 'A_dm' else 2.4, y1=4.02 if l in ('A_c', 'A_nc') else BASE, name={'A_c': 'fashb'}.get(l) if False else None)
 # ---- the passages behind the gates
 def passage(Q, G_, zone, doors=()):
     K.zone = zone; Q = Q.intersection(G_)
@@ -164,7 +151,10 @@ def passage(Q, G_, zone, doors=()):
                 for x in split(S, 5.6):
                     if x.L < .05: continue
                     m, e = x.at(x.L / 2); bk = Polygon([x.P[0], x.P[-1], (x.P[-1][0] - e[0] * 1.5, x.P[-1][1] - e[1] * 1.5), (x.P[0][0] - e[0] * 1.5, x.P[0][1] - e[1] * 1.5)])
-                    if x.L > 3 and G_.buffer(-.2).contains(bk) and not bk.buffer(-.1).intersects(unary_union([block, core.buffer(-2) if zone[1] == 'A' else Point(0, 0)])): front(x, 1.3, True, 3.92)
+                    if x.L > 3 and G_.buffer(-.2).contains(bk) and not bk.buffer(-.1).intersects(unary_union([block, core.buffer(-2) if zone[1] == 'A' else Point(0, 0)])):
+                        D, bk = fitdeep(x, G_.buffer(-.2).difference(unary_union(GALA + [GB_])).difference(core.buffer(.1)), boxes) if x.L > 3.3 else (0, None)
+                        if D: boxes.append(bk); mallshop(x, D, 3.7, 3.92)
+                        else: front(x, 1.3, True, 3.92)
                     else:
                         x.strip('ctr_in', .05, 0, .05, .3, col=lin('#6b625a')); x.strip('ctr_in', .05, .3, .05, 3.92, col=lin('#e6dfd2')); solid_line(x.off(-.12), .25, 3.9)
                         if x.L > 2.5: (px, pz), e = x.at(x.L / 2); SG.put(K, rnd.choice(('new', 'sale')), (px + e[0] * .09, 1.75, pz + e[1] * .09), e, 1.2, mat='ctr_signlit')
