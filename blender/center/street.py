@@ -134,7 +134,7 @@ for s in OUT['shops']:
 # ---- the passages behind the gates
 def passage(Q, G_, zone, doors=()):
     K.zone = zone; Q = Q.intersection(G_)
-    holes = [LineString([along(h[:2], h[2:4], -h[4] - .1), along(h[:2], h[2:4], h[4] + .1)]).buffer(1.0) for h in OUT['holes']] + [Point(99.2, 285.6).buffer(3.9)]
+    holes = [LineString([along(h[:2], h[2:4], -h[4] - .1), along(h[:2], h[2:4], h[4] + .1)]).buffer(1.0) for h in OUT['holes']] + [Point(99.2, 285.6).buffer(3.55)]
     for q in polys(Q):
         if q.area < 4: continue
         flat('ctr_tile', q, .14, True); flat('ctr_in', q, 3.92, False, lin('#efe8dc')); OUT['gal'].append([[round(x, 2), round(z, 2)] for x, z in q.simplify(.05).exterior.coords[:-1]]); gyadd(q, .14)
@@ -153,8 +153,8 @@ def passage(Q, G_, zone, doors=()):
                     m, e = x.at(x.L / 2); bk = Polygon([x.P[0], x.P[-1], (x.P[-1][0] - e[0] * 1.5, x.P[-1][1] - e[1] * 1.5), (x.P[0][0] - e[0] * 1.5, x.P[0][1] - e[1] * 1.5)])
                     if x.L > 3 and G_.buffer(-.2).contains(bk) and not bk.buffer(-.1).intersects(unary_union([block, core.buffer(-2) if zone[1] == 'A' else Point(0, 0)])): front(x, 1.3, True, 3.92)
                     else:
-                        x.strip('ctr_in', 0, 0, 0, .3, col=lin('#6b625a')); x.strip('ctr_in', 0, .3, 0, 3.92, col=lin('#e6dfd2')); solid_line(x.off(-.12), .25, 3.9)
-                        if x.L > 2.5: (px, pz), e = x.at(x.L / 2); SG.put(K, rnd.choice(('new', 'sale')), (px + e[0] * .04, 1.75, pz + e[1] * .04), e, 1.2, mat='ctr_signlit')
+                        x.strip('ctr_in', .05, 0, .05, .3, col=lin('#6b625a')); x.strip('ctr_in', .05, .3, .05, 3.92, col=lin('#e6dfd2')); solid_line(x.off(-.12), .25, 3.9)
+                        if x.L > 2.5: (px, pz), e = x.at(x.L / 2); SG.put(K, rnd.choice(('new', 'sale')), (px + e[0] * .09, 1.75, pz + e[1] * .09), e, 1.2, mat='ctr_signlit')
         mrr = q.minimum_rotated_rectangle.exterior.coords; dl = max((v2(a, b) + (math.dist(a, b),) for a, b in zip(mrr, mrr[1:])), key=lambda t: t[2]); c = q.centroid.coords[0]; n = (dl[1], -dl[0])
         for i in range(-30, 31):
             for j in (-2, -1, 0, 1, 2):

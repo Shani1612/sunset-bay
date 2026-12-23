@@ -1612,7 +1612,7 @@ function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE
   CTRW.d.forEach((I,i)=>{I.count=q[i];I.visible=q[i]>0;I.instanceMatrix.needsUpdate=true;});R.count=f;R.visible=f>0;R.instanceMatrix.needsUpdate=true;for(const a of A)a.needsUpdate=true;}
 // each frame: what of it is near enough to draw, the gates' doors, its lights by night
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}const inG=c.y<4.2&&TLVD.dzo.gal.some(r=>tlvInPolyXZ(c.x,c.z,r));CTR.inG=inG;
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=c.y<4.2&&TLVD.dzo.gal.some(r=>tlvInPolyXZ(c.x,c.z,r));CTR.inG=inG;
     for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:Z.inn?(inG||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
     const up=hull||ga<14;CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
     if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5)){CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
@@ -3341,7 +3341,7 @@ function tlvRoads(){
     const lw=e.lw||Math.max(3,e.w||6)/n,LW=n*lw,pl=e.pl||0,pr=e.pr||0,cl=e.cl||0,cr=e.cr||0,hl=LW/2+cl+pl,hr=LW/2+cr+pr;
     const side=!/^(motorway|trunk)/.test(e.type)&&e.sidewalk!=='no';
     return {k,a:e.a,b:e.b,P,L:tlvLen(P),w:hl+hr,hl,hr,LW,lw,pl,pr,cl,cr,ml:e.ml||0,mr:e.mr||0,gl:e.gl||0,gr:e.gr||0,
-      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,wk:e.wk,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,
+      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,wk:e.wk,mp:e.mp||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,
       br:e.bridge&&(e.layer||0)>=1?(e.layer||1)*6:0,side};});
   TLVR.edges=E;TLVR.nodes=NODES_;
   TLVR.main=new Map();      // (the main streets, by 32 m cells reaching their shops: the buildings' shop fronts)
@@ -3445,7 +3445,7 @@ function tlvRoads(){
       if(md){   // (the median's half: islands with rounded ends, asphalt between them)
         const narrow=md*2<=6,R0=Math.min(md,2.5),SA=Math.max(0,S0-3),SB=Math.min(e.L,S1+3);
         const free=S=>{if(S<S0+0.5||S>S1-0.5)return false;for(const o of [h+0.3,h+md*0.5,h+md]){const [x,z]=at(S,sg*o);if(tlvOnOther(x,z,e)||kindAt(x,z,narrow?['x','j']:['j']))return false;}return true;};
-        const isl=[];{let a=null;for(let S=S0;;S=Math.min(S1,S+0.5)){const f=free(S);if(f&&a===null)a=S;if((!f||S>=S1)&&a!==null){const b=f?S:S-0.5;const xb=(e.xs||[]).some(x=>(x.s0>=b-0.5&&x.s0-S0<16&&a-S0<16)||(x.s1<=a+0.5&&S1-x.s1<16&&S1-b<16));   // (wholly between a crossing and the junction: none)
+        const isl=[];if(!(e.mp&&sg<0)){let a=null;for(let S=S0;;S=Math.min(S1,S+0.5)){const f=free(S);if(f&&a===null)a=S;if((!f||S>=S1)&&a!==null){const b=f?S:S-0.5;const xb=(e.xs||[]).some(x=>(x.s0>=b-0.5&&x.s0-S0<16&&a-S0<16)||(x.s1<=a+0.5&&S1-x.s1<16&&S1-b<16));   // (wholly between a crossing and the junction: none)
             if(b-a>=3.5&&!xb&&!((a<S0+8||b>S1-8)&&b-a<14))isl.push([a+1,b-1]);a=null;}if(S>=S1)break;}}
         // (between the islands and at the ends: asphalt, as the junction's)
         // (in metre pieces, none over another street's lanes: where a median narrows to nothing by a fork)
@@ -3540,6 +3540,7 @@ function tlvRoads(){
     const line=(s0,s1,o0,o1,mn)=>{mn=mn||1;s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<mn)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>mn)white.push([e,a,g0,o0,o1]);a=Math.max(a,g1);}if(s1-a>mn)white.push([e,a,s1,o0,o1]);};
     const dash=(o,w)=>{for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06),1.5);};   // (no stub under 1.5 m by a cut)
     if(!e.one&&e.lf>=2&&e.lb>=2)line(S0,S1,oc-0.08,oc+0.08);else if(!e.one&&e.lf&&e.lb)dash(oc,0.07);
+    if(e.mp)line(S0,S1,-hl-e.ml+0.07,-hl-e.ml+0.2);       // (no island between the two directions: each paints its half of a double white line)
     for(let k=1;k<e.lf;k++)dash(LH-k*lw);for(let k=1;k<e.lb;k++)dash(-LH+k*lw);
     for(const sg of [1,-1]){const c=sg>0?e.cr:e.cl,pk=sg>0?e.pr:e.pl;
       if(c){line(S0,S1,sg*LH-0.06,sg*LH+0.06);line(S0,S1,sg*(LH+c)-0.05,sg*(LH+c)+0.05);}
@@ -3901,7 +3902,7 @@ function tlvProps(){
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2])};};
       const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
-      if(md){
+      if(md){if(e.mp&&sg<0)continue;       // (only paint there)
         for(let s=S0+(sg>0?8:19);s<S1-6;s+=24){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2,0.3))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
         for(let s=S0+5;s<S1-5;s+=8*thin){if(!free(s))continue;
           if(md<2.6){const p=pt(s,h+md);if(ok(p.x,p.z,5)){const k=Math.floor(H(p.x,p.z,4)*3);palms[k].push([p.x,p.y,p.z,H(p.x,p.z,5)*6.28,k]);addPost(p.x,p.z,0.3);put(p.x,p.z);}}

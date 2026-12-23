@@ -87,7 +87,7 @@ K.zone = 'AS_det'; bin_(*f_(sA[23] + 12), 1.6)
 # the green bicycle lane along the curb of building A, a dashed white line, the sign painted on it
 # on the sidewalk of both sides, between what stands by the curb and where people walk: its near edge, by the way along the street
 GRN = lin('#4c7a55'); K.zone = 'BIKE'; LW_ = 1.7; YL = GY + .012
-LANES = {'A': [(20.6, 1.5), (166.2, 1.5)], 'B': [(12.6, 1.5), (20, 1.5), (27, 2.45), (100, 2.45), (112, 1.3), (156.2, 1.2)]}
+LANES = {'A': [(20.6, 1.5), (166.2, 1.5)], 'B': [(12.6, 1.5), (20, 1.5), (27, 2.2), (100, 2.2), (112, 1.3), (156.2, 1.2)]}
 def lo_(n, s): L = LANES[n]; k = next(k for k in range(len(L) - 1) if s <= L[k + 1][0] + 1e-6); (a, x), (b, y) = L[k], L[k + 1]; t = min(1, max(0, (s - a) / (b - a))); return x + (y - x) * t * t * (3 - 2 * t)
 def lq(n, s, w): return cp(n, s, lo_(n, s) + w)[0]
 for n in LANES:
