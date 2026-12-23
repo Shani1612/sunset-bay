@@ -20,7 +20,7 @@ src = open(os.path.join(HERE, '..', 'make_dizengoff.py')).read(); ns = {}; exec(
 A, B, R1, R2 = (Polygon(ns[k]) for k in ('A_RAW', 'B_RAW', 'BR1', 'BR2'))
 K = Kit(); SG = Signs(); rnd = random.Random(7)
 OUT = dict(note='made by blender/center/make_outside.py', solids=[], gy=[], gates=[], shops=[], walk=[], holes=[], lamps=[], gal=[], ramps=[], mask=[])
-BASE, ROOFY, GY = 4.3, 13.2, 0.15
+BASE, ROOFY, GY, GYF = 4.3, 13.2, 0.15, .14; FR = {}
 
 # ---- colours
 W1 = (1, 1, 1); STEEL = lin('#a9adb0'); DARK = lin('#17181a'); DARK2 = lin('#26282b'); WHITE = lin('#e9e6de'); SOFF = lin('#dcd8ce'); BROWN = lin('#7d5438'); GREY = lin('#8b8d8e')
@@ -40,7 +40,7 @@ def dens(P, step=1.6):
     for a, b in zip(P, P[1:]):
         L = math.dist(a, b); n = max(1, math.ceil(L / step)); Q += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
     return Q
-def solid(ring, h, y0=0.0): OUT['solids'].append([[[round(x, 2), round(z, 2)] for x, z in ring], round(h, 2), round(y0, 2)])
+def solid(ring, h, y0=0.0): OUT['solids'].append([[[round(x, 2), round(z, 2)] for x, z in ring], round(h + K.dy, 2), round(y0 + K.dy, 2)])
 def solid_line(P, t=0.3, h=4.3, y0=0.0):
     for a, b in zip(P, P[1:]):
         if math.dist(a, b) < 0.05: continue
@@ -193,8 +193,9 @@ n5 = (d5[1], -d5[0]); hole(onl(along((133.3, 317.0), d5, 0, n5, -2.9), d5, (113.
 n7 = (d7[1], -d7[0]); hole(onl(along((140.6, 338.9), d7, 0, n7, -2.5), d7, (109, 331.1), (147, 340.2)), onl(along((140.6, 338.9), d7, 0, n7, 2.5), d7, (109, 331.1), (147, 340.2)))
 Bf = substring(B.exterior, sB[21], sB[27]); con = Bf.parallel_offset(15.2, 'left' if B.contains(Point(Bf.parallel_offset(5, 'left').centroid)) else 'right')
 CON = con.buffer(3.3, cap_style='flat'); g2 = (99.6, 235.8); d2 = v2(g2, (111.5, 226.5)); G2 = rect(g2, d2, 17.5, -3, 3, back=8)
-g4 = (144.0, 291.0); d4 = v2(g4, (152.6, 282.4)); G4 = rect(g4, d4, 14.5, -3.2, 3.2, back=8); g6 = (183.8, 279.7); d6 = v2(g6, (135, 254.4)); G6 = rect(g6, d6, 60.5, -3.2, 3.2, back=8)
-GALA = [G3, G1, G5, G7, GM]; GB_ = unary_union([CON, G2, G4, G6]).intersection(B.buffer(3))
+g4 = (144.0, 291.0); d4 = v2(g4, (152.6, 282.4)); G4 = rect(g4, d4, 14.5, -3.2, 3.2, back=8);
+exec(open(os.path.join(HERE, 'plan_b.py')).read())        # building B's floors, by the plan
+GALA = [G3, G1, G5, G7, GM]; GB_ = OPEN1
 # the ground floor: set back under the wall above, more where one walks under it
 dizA = substring(A.exterior, sA[13], sA[24]); arcN = substring(A.exterior, sA[13] + 2, sA[16] + 1.5).buffer(8.2, cap_style='flat')
 arc5 = substring(A.exterior, sA[22] + 1.0, sA[23] + 6.0).buffer(4.2, cap_style='flat'); arcC = substring(A.exterior, sA[24] - 7, sA[27] - 5).buffer(1.7, cap_style='flat'); arcQ = substring(A.exterior, sA[10] + .5, sA[13] + 1).buffer(1.7, cap_style='flat')
@@ -292,6 +293,7 @@ RA, RB = U.intersection(A.buffer(4)).difference(br).buffer(-.36), U.intersection
 flat('ctr_roof', RA.difference(core), ROOFY, True); K.zone = 'CORE'; flat('ctr_roof', RA.intersection(core), ROOFY, True); K.zone = 'BN'; flat('ctr_roof', RB, ROOFY, True)
 
 exec(open(os.path.join(HERE, 'street.py')).read())       # the ground floor: gates, shopfronts, passages, ramps, pillars
+exec(open(os.path.join(HERE, 'inside_b.py')).read())     # building B's three floors
 exec(open(os.path.join(HERE, 'towers.py')).read())       # the two towers, what stands on the roofs
 exec(open(os.path.join(HERE, 'details.py')).read())      # pipes, units, cameras, tables, shelters, the bicycle lane
 SG.save(os.path.join(CITY, 'tex', 'ctrsigns.png'))

@@ -9,7 +9,7 @@ def trench(a, b, wd, zone, depth=2.9):
     K.face('ctr_asph', [q(0, -h, GY), q(L, -h, y1), q(L, h, y1), q(0, h, GY)], (0, 1, 0))
     for s in (-1, 1): K.face('ctr_stone', [q(0, s * h, GY), q(L, s * h, y1), q(L, s * h, GY + .02)], (-n[0] * s, 0, -n[1] * s), col=(.8, .79, .77))
     K.face('ctr_stone', [q(L, -h, y1), q(L, h, y1), q(L, h, GY), q(L, -h, GY)], (-d[0], 0, -d[1]), col=(.5, .5, .5))
-    K.face('ctr_in', [q(L - .05, -h + .3, y1), q(L - .05, h - .3, y1), q(L - .05, h - .3, GY - .45), q(L - .05, -h + .3, GY - .45)], (-d[0], 0, -d[1]), col=lin('#2a2422'))
+    K.face(FR.get('in', 'ctr_in'), [q(L - .05, -h + .3, y1), q(L - .05, h - .3, y1), q(L - .05, h - .3, GY - .45), q(L - .05, -h + .3, GY - .45)], (-d[0], 0, -d[1]), col=lin('#2a2422'))
     for k in range(int((wd - .6) / .16)): K.box('ctr_metal', q(L - .1, -h + .36 + k * .16, (y1 + GY - .45) / 2), n, (.05, depth - .45, .04), RED, skip='y+ y-')
     ring = [along(a, d, t, n, o) for t, o in ((0, -h), (L, -h), (L, h), (0, h))]; OUT['mask'].append([[round(v, 2) for v in p] for p in ring])
     # a kerb, a railing of square bars on three sides
@@ -36,21 +36,21 @@ def goods(run, D, y0, nm, i, B_, room):
     for k in range(n):
         (x, z), e = b.at(gap + (k + .5) * 2.03); t = (e[1], -e[0])
         if Polygon([(x + t[0] * u + e[0] * w, z + t[1] * u + e[1] * w) for u, w in ((-.95, .04), (.95, .04), (.95, .44), (-.95, .44))]).difference(room).area > .02: continue
-        OUT['win'].append([back[(k + i) % len(back)], round(x + e[0] * .02, 2), round(y0, 2), round(z + e[1] * .02, 2), round(math.atan2(e[0], e[1]), 3)])
-    if b.L > 2.35 and n and gap > .32 and i % 2: (x, z), e = b.at(gap * .5); OUT['win'].append(['fPlant', round(x + e[0] * .3, 2), round(y0, 2), round(z + e[1] * .3, 2), i])
+        OUT['win'].append([back[(k + i) % len(back)], round(x + e[0] * .02, 2), round(y0 + K.dy, 2), round(z + e[1] * .02, 2), round(math.atan2(e[0], e[1]), 3)])
+    if b.L > 2.35 and n and gap > .32 and i % 2: (x, z), e = b.at(gap * .5); OUT['win'].append(['fPlant', round(x + e[0] * .3, 2), round(y0 + K.dy, 2), round(z + e[1] * .3, 2), i])
     f = Run(run.off(-(.72 if D > 2 else .42))); m = max(1, int(f.L / (1.25 if row.count('D') > 2 else 1.7)))
     for k in range(m):
         (x, z), e = f.at(f.L * (k + .5) / m + rnd.uniform(-.1, .1))
         if not room.buffer(-.22).contains(Point(x, z)): continue
         t = row[(k + i) % len(row)] if D > 2 else ('D' if 'D' in row else ' '); a = math.atan2(e[0], e[1])
-        if t == 'D': OUT['dolls'].append([round(x, 2), round(y0, 2), round(z, 2), round(a + rnd.uniform(-.45, .45), 2), ndoll[0] * 3 % 8]); ndoll[0] += 1
-        elif t in 'fp': OUT['win'].append([fr_ if t == 'f' else 'fPlant', round(x, 2), round(y0, 2), round(z, 2), round(a + rnd.uniform(-.12, .12), 2)])
+        if t == 'D': OUT['dolls'].append([round(x, 2), round(y0 + K.dy, 2), round(z, 2), round(a + rnd.uniform(-.45, .45), 2), ndoll[0] * 3 % 8]); ndoll[0] += 1
+        elif t in 'fp': OUT['win'].append([fr_ if t == 'f' else 'fPlant', round(x, 2), round(y0 + K.dy, 2), round(z, 2), round(a + rnd.uniform(-.12, .12), 2)])
 
 
 nfr = [0]
 def front(run, D=2.2, inside=False, y1=BASE, name=None):
     """a shop window along a wall: a low plinth, tall panes in dark posts, a dark board with the sign over it, and the lit room behind"""
-    i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = 3.35 if not inside else 2.95; yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
+    i = nfr[0]; nfr[0] += 1; nm = name or f's{i % 18}'; dark = i % 5 != 3; fr = DARK if dark else STEEL; yb = FR.get('yb', 3.35 if not inside else 2.95); yp = .3; n = max(1, round(run.L / 1.7)); r = run.cut([run.L * k / n for k in range(1, n)])
     r.strip('ctr_paint', .03, 0, .03, yp, col=lin('#3b3936') if dark else lin('#a39a8c')); r.strip('ctr_paint', .03, yp, -.12, yp, want=(0, 1, 0), col=lin('#5b5854'))
     r.strip('ctr_glass', -.05, yp, -.05, yb); r.strip('ctr_metal', .08, yb, .08, y1, col=DARK if dark else lin('#e6e3dc')); r.strip('ctr_metal', .08, yb, -.1, yb, want=(0, -1, 0), col=DARK)
     if y1 < BASE and not inside: r.strip('ctr_metal', .08, y1, 0, y1, want=(0, 1, 0), col=DARK)
@@ -61,20 +61,20 @@ def front(run, D=2.2, inside=False, y1=BASE, name=None):
     if not inside:      # (as deep as there is room for)
         for q in (3.6, 3.0):
             if Polygon(r.off(-.3) + r.off(-q)[::-1]).buffer(0).difference(HOST).area < .05 and not Polygon(r.off(-.3) + r.off(-q)[::-1]).buffer(0).intersects(block): D = q; break
-    B_ = r.off(-D); F_ = r.off(-.1)
-    if not inside:      # (no corner of the room may come out of the building, or into an arcade, where the wall turns)
-        def back(b, f): return next((q for q in ((f[0] + (b[0] - f[0]) * t, f[1] + (b[1] - f[1]) * t) for t in (1, .85, .7, .55, .4, .28)) if LineString([f, q]).difference(ROOM).length < .15), (f[0] + (b[0] - f[0]) * .15, f[1] + (b[1] - f[1]) * .15))
+    B_ = r.off(-D); F_ = r.off(-.1); RM = FR.get('room') or ROOM
+    if not inside or FR:      # (no corner of the room may come out of the building, or into an arcade, where the wall turns)
+        def back(b, f): return next((q for q in ((f[0] + (b[0] - f[0]) * t, f[1] + (b[1] - f[1]) * t) for t in (1, .85, .7, .55, .4, .28)) if LineString([f, q]).difference(RM).length < .15), (f[0] + (b[0] - f[0]) * .15, f[1] + (b[1] - f[1]) * .15))
         B_ = [back(b, f) for b, f in zip(B_, F_)]
     room = Polygon(list(F_) + list(B_)[::-1]).buffer(0); tint = [lin(c) for c in ('#e9e1d2', '#d9cdb8', '#cfd3d2', '#e4d9cf', '#bfae98', '#ddd8d0')][i % 6]; tint = lin('#4a4540') if K.zone == 'AS_low' and A.exterior.project(Point(run.P[0])) > sA[24] - 8 else tint
     for k in range(len(B_) - 1):
         a, b, f1, f0 = B_[k], B_[k + 1], F_[k + 1], F_[k]; e = r.E[k]; lo, hi = g(tint, .62), g(tint, 1.0)
-        K.face('ctr_in', [P3(a, yp), P3(b, yp), P3(b, yb), P3(a, yb)], (e[0], 0, e[1]), col=[lo, lo, hi, hi]); K.face('ctr_wood', [P3(a, yp), P3(b, yp), P3(f1, yp), P3(f0, yp)], (0, 1, 0), col=[(.62, .6, .58), (.62, .6, .58), (.95, .93, .9), (.95, .93, .9)]); K.face('ctr_in', [P3(a, yb), P3(b, yb), P3(f1, yb), P3(f0, yb)], (0, -1, 0), col=g(tint, .8))
+        K.face(FR.get('in', 'ctr_in'), [P3(a, yp), P3(b, yp), P3(b, yb), P3(a, yb)], (e[0], 0, e[1]), col=[lo, lo, hi, hi]); K.face('ctr_wood', [P3(a, yp), P3(b, yp), P3(f1, yp), P3(f0, yp)], (0, 1, 0), col=[(.62, .6, .58), (.62, .6, .58), (.95, .93, .9), (.95, .93, .9)]); K.face(FR.get('in', 'ctr_in'), [P3(a, yb), P3(b, yb), P3(f1, yb), P3(f0, yb)], (0, -1, 0), col=g(tint, .8))
         m = ((a[0] * .4 + b[0] * .4 + f1[0] * .1 + f0[0] * .1), (a[1] * .4 + b[1] * .4 + f1[1] * .1 + f0[1] * .1))
-    for k, e in ((0, 1), (-1, -1)): d = v2(B_[0], B_[1]) if k == 0 else v2(B_[-1], B_[-2]); K.face('ctr_in', [P3(B_[k], yp), P3(F_[k], yp), P3(F_[k], yb), P3(B_[k], yb)], (d[0], 0, d[1]), col=g(tint, .7))
+    for k, e in ((0, 1), (-1, -1)): d = v2(B_[0], B_[1]) if k == 0 else v2(B_[-1], B_[-2]); K.face(FR.get('in', 'ctr_in'), [P3(B_[k], yp), P3(F_[k], yp), P3(F_[k], yb), P3(B_[k], yb)], (d[0], 0, d[1]), col=g(tint, .7))
     goods(r, D, yp, nm, i, B_, room); q = Run(r.off(-min(1.0, D * .5))); m = max(1, round(q.L / 1.15))
     for k in range(m):      # (spots in the ceiling)
         (x, z), e = q.at(q.L * (k + .5) / m)
-        if room.buffer(-.12).contains(Point(x, z)): K.box('ctr_in', (x, yb - .012, z), (e[1], -e[0]), (.17, .024, .17), (1, 1, 1), skip='y+')
+        if room.buffer(-.12).contains(Point(x, z)): K.box(FR.get('in', 'ctr_in'), (x, yb - .012, z), (e[1], -e[0]), (.17, .024, .17), (1, 1, 1), skip='y+')
     if not inside: spill(r, .75)
     if rnd.random() < .45 and r.L > 3: (x, z), e = r.at(r.L * rnd.choice((.2, .8))); SG.put(K, rnd.choice(('sale', 'new', 'p50')), (x - e[0] * .09, 1.55, z - e[1] * .09), e, .85)
     wd = min(4.6 if not inside else 3.4, r.L * .8); hh = wd * 92 / 500; top_ = min(y1, 4.3)
@@ -120,6 +120,18 @@ for Q, only in ((GA, 'A'), (GBp, 'B')):
 for l, r in GL:
     if l in ('B_dm', 'B_kg', 'B_dn'): shops(r, l)
     elif l == 'A_dn': shops(r, l, 3)
+# (inside building B, on its ground floor, the same shops one walks into, wherever there is room for one)
+def inner_shops(q0):
+    wl = LineString(orient(q0, 1).exterior.coords).difference(unary_union([GBp.exterior.buffer(.12), NT.buffer(1.2)]))
+    for ln in lm(wl):
+        r = Run(list(ln.coords)); s = .5
+        while s + 6.6 < r.L:
+            a, b = r.at(s)[0], r.at(s + 6.5)[0]; mid = r.at(s + 3.25)[0]; o = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); d = v2(a, b); f = (d[1], -d[0]); t = ITYPES[len(OUT['shops']) % len(ITYPES)]; w = WID[t] / 2 + .2
+            bx = rect(o, f, 8.8, -w, w, back=.7); hd = rect(o, f, 8.8, -w, w, back=-.35)
+            if math.dist(o, mid) > .3 or hd.intersects(unary_union([q0] + boxes)) or not GBp.buffer(-.2).contains(hd): s += 1.0; continue
+            boxes.append(bx); u = used[t] = used.get(t, -1) + 1; OUT['shops'].append(dict(id=900 + len(OUT['shops']), t=t, o=[round(v, 3) for v in o], f=[round(v, 5) for v in f], host='ctr', gap=.05, he=NAMES[t][u % len(NAMES[t])], c=len(OUT['shops']) * 3 % 16, st='דיזנגוף סנטר', inn=1)); s += 7.0
+ITYPES = [111, 104, 112, 106, 113, 109, 108, 110, 101, 107]
+for q in polys(OPEN1): inner_shops(q)
 block = unary_union(GALA + [GB_] + boxes); HOST = unary_union([GA, GBp]).difference(core.buffer(.2)); ROOM = unary_union([GA, GBp]).difference(block.buffer(-.02))
 for l, r in GL:
     if l in PLAIN: continue
@@ -161,7 +173,6 @@ def passage(Q, G_, zone, doors=()):
                 p = along(c, dl[:2], i * 3.0, n, j * 2.6)
                 if q.buffer(-1.0).contains(Point(p)): K.box('ctr_lamp', P3(p, 3.9), dl[:2], (1.2, .05, .3), (1, .95, .85), skip='y+')
 for Q, z in ((unary_union([G3, G1]), 'GA1'), (G5, 'GA5'), (G7, 'GA7'), (GM, 'GAM')): passage(Q, GA, z)
-passage(GB_, GBp, 'GBB')
 K.zone = 'GA7'; e0, e1 = (145.2, 334.97), (145.2, 339.76); r = Run([e0, e1]) if Run([e0, e1]).E[0][0] < 0 else Run([e1, e0]); r.strip('ctr_in', 0, 0, 0, 4.2, col=lin('#dcd3c4')); (x, z), e = r.at(r.L / 2); SG.put(K, 'new', (x + e[0] * .04, 1.9, z + e[1] * .04), e, 1.9, mat='ctr_signlit'); solid_line([e0, e1], .3, 4.5)
 
 # ---- the gates
@@ -194,8 +205,7 @@ def gate(n, Q, G_, zone, inner):
     OUT['walk'].append([[round(m[0] + e[0] * o, 2), round(m[1] + e[1] * o, 2)] for o in (3.2, 0, -3)] + [[round(p[0], 2), round(p[1], 2)] for p in inner])
 gate(1, G1, GA, 'GA1', [NW(6.3, 45), NW(6.3, 34), NW(6.3, 23), NW(6.3, 12), NW(6.3, 3)]); gate(3, G3, GA, 'GA1', [NW(24, 3), NW(18, 2.5)]); gate(5, G5, GA, 'GA5', [along((133.3, 317), d5, 9), along((133.3, 317), d5, 14.5)]); gate(7, G7, GA, 'GA7', [along((140.6, 338.9), d7, 1)])
 Cc = Run(list(con.coords)); cm = lambda k: Cc.at(Cc.L * k)[0]
-gate(2, G2, GBp, 'GBB', [along(g2, d2, 12), cm(.93), cm(.75), cm(.5)]); gate(4, G4, GBp, 'GBB', [along(g4, d4, 11), cm(.1), cm(.25), cm(.5)]); gate(6, G6, GBp, 'GBB', [along(g6, d6, 18), along(g6, d6, 32), along(g6, d6, 46)])
-OUT['walk'][-1].append([round(v, 2) for v in cm(.5)])
+gate(2, G2, GBp, 'GB1', [along(g2, d2, 12), (116, 230), (130, 230)]); gate(4, G4, GBp, 'GB1', [along(g4, d4, 8), (157, 274), (166, 262)]); gate(6, G6, GBp, 'GB1', [(184, 253.2), (178, 251.4)])
 # the way in through the clothes shop (the old "main" lobby): a board over it
 K.zone = 'AM_low'; q = GM.intersection(GA); ed = max(lm(q.boundary.intersection(GA.exterior.buffer(.12))), key=lambda t: t.length); r = Run([ed.coords[0], ed.coords[-1]]); r = r if not GA.contains(Point(r.at(r.L / 2)[0][0] + r.E[0][0], r.at(r.L / 2)[0][1] + r.E[0][1])) else Run([ed.coords[-1], ed.coords[0]])
 r.strip('ctr_metal', .08, 3.1, .08, BASE, col=DARK); r.strip('ctr_metal', .08, 3.1, -.1, 3.1, want=(0, -1, 0), col=DARK); SG.put(K, 's4', None, None, 4.6, bend=r, s=r.L / 2, off=.1, y=3.7, mat='ctr_signlit')

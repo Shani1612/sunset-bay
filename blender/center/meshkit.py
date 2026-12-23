@@ -17,12 +17,13 @@ def unit(a):
 
 
 class Kit:
-    def __init__(self): self.g = {}; self.zone = 'z'
+    def __init__(self): self.g = {}; self.zone = 'z'; self.dy = 0
 
     def buf(self, mat): return self.g.setdefault((self.zone, mat), dict(p=[], n=[], uv=[], c=[], i=[]))
 
     def face(self, mat, pts, want=None, uv=None, col=(1, 1, 1), nrm=None):
         """a convex polygon; want: the side it is seen from; col: one colour or one a vertex; nrm: smooth normals a vertex"""
+        if self.dy: pts = [(p[0], p[1] + self.dy, p[2]) for p in pts]
         n = (0, 0, 0)
         for k in range(1, len(pts) - 1):
             m = cross(sub(pts[k], pts[0]), sub(pts[k + 1], pts[0])); n = (n[0] + m[0], n[1] + m[1], n[2] + m[2])

@@ -1497,9 +1497,13 @@ function ctrData(){const O=TLVD.dzo,D=TLVD.dz;if(!O||!D)return;const K=new Set(O
   const E=O.gates.map(q=>({name:'gate'+q.n,n:q.n,b:q.b,x:q.x,z:q.z,yaw:Math.atan2(q.e[0],q.e[1]),out:q.out}));
   D.entrances=E.concat(D.entrances.filter(e=>e.name==='main'));
   if(TLVD.cs&&TLVD.cs.shops)TLVD.cs.shops.push(...O.shops);
-  // (the ways in from A's gates, joined to the nearest of the inside's own path points)
-  const N=D.walk.nodes,L=D.walk.edges,n0=N.length;O.gates.forEach((q,i)=>{if(q.b!=='A')return;let p=-1;for(const w of O.walk[i].slice(1)){N.push([w[0],0.14,w[1]]);if(p>=0)L.push([p,N.length-1]);p=N.length-1;}
+  // (building B's inside: its upper floors, stairs and escalators, and where people walk in it)
+  if(O.lv){D.levels.push(...O.lv);D.ramps.push(...O.ramps);const k=D.walk.nodes.length;D.walk.nodes.push(...O.walkB.nodes);D.walk.edges.push(...O.walkB.edges.map(e=>[e[0]+k,e[1]+k]));}
+  // (the ways in from the gates, joined to the nearest of the inside's own path points)
+  const N=D.walk.nodes,L=D.walk.edges,n0=N.length;O.gates.forEach((q,i)=>{let p=-1;for(const w of O.walk[i].slice(1)){N.push([w[0],0.14,w[1]]);if(p>=0)L.push([p,N.length-1]);p=N.length-1;}
     let b=-1,bd=1e9;const e=N[p];for(let k=0;k<n0;k++){const d=Math.hypot(N[k][0]-e[0],N[k][2]-e[2]);if(Math.abs(N[k][1])<1&&d<bd){bd=d;b=k;}}if(b>=0)L.push([p,b]);});}
+// is it inside one of the passages (or, higher, on one of building B's upper floors)?
+function ctrIndoors(x,y,z,bOnly){const O=TLVD.dzo;if(!O)return false;if(y<4.2&&!bOnly)return O.gal.some(r=>tlvInPolyXZ(x,z,r));return !!O.galU&&y<14&&(tlvInPolyXZ(x,z,O.gal[O.gal.length-1])||O.galU.some(g=>tlvInPolyXZ(x,z,g[1])));}
 function ctrSolids(){const O=TLVD.dzo;if(!O)return;for(const [r,h,y] of O.solids)tlvSolid([r],h,0,y);for(const [r,y] of O.gy)tlvGyAdd(r,y);}
 const CTR_NOISE=`float cH(vec2 p){return fract(sin(dot(p,vec2(41.3,289.1)))*43758.5);}
 float cN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(cH(i),cH(i+vec2(1,0)),f.x),mix(cH(i+vec2(0,1)),cH(i+vec2(1,1)),f.x),f.y);}`;
@@ -1528,7 +1532,7 @@ diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-
   else if(/^ctr_(win|tow)/.test(n)){M=S({roughness:0.07,metalness:0.35,envMapIntensity:1.5});if(/lit$/.test(n)){M.emissive.setRGB(1,0.78,0.5);M.emissiveIntensity=0;M.userData.nt=/tow/.test(n)?0.9:0.85;
     M.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','totalEmissiveRadiance*=0.25+vColor.rgb;');};M.customProgramCacheKey=()=>'ctrlit';}}
   else if(n==='ctr_glass'){M=new THREE.MeshStandardMaterial({color:'#9fb0b4',opacity:0.2,side:THREE.DoubleSide});glassFx(M);M.envMapIntensity=2;}
-  else if(n==='ctr_in'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});M.userData.day=n==='ctr_lamp'?1.0:0.62;M.userData.ngt=n==='ctr_lamp'?1.6:0.8;}
+  else if(n==='ctr_in'||n==='ctr_inb'||n==='ctr_lamp'){M=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});M.userData.day=n==='ctr_lamp'?1.0:n==='ctr_inb'?0.86:0.62;M.userData.ngt=n==='ctr_lamp'?1.6:n==='ctr_inb'?0.98:0.8;}
   else if(n==='ctr_tile'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrBoard(256,256,x=>{x.fillStyle='#b9ab95';x.fillRect(0,0,256,256);const r=rng(5);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const v=r()*14-7;x.fillStyle=`rgb(${196+v},${183+v},${162+v})`;x.fillRect(i*64+1,j*64+1,62,62);for(let k=0;k<26;k++){x.fillStyle=`rgba(${r()<0.5?'90,78,64':'240,232,218'},${0.1+r()*0.16})`;x.fillRect(i*64+r()*60,j*64+r()*60,1+r()*3,1+r()*3);}}})});
     M.map.repeat.set(1/2.4,1/2.4);M.combine=THREE.MixOperation;M.reflectivity=0.12;M.userData.day=0.72;M.userData.ngt=0.95;}
   else if(n==='ctr_wood'){M=new THREE.MeshBasicMaterial({vertexColors:true,map:ctrL.load('assets/tex/ctrwood.jpg')});const T=M.map;T.wrapS=T.wrapT=THREE.RepeatWrapping;T.repeat.set(1/1.8,1/1.8);T.encoding=THREE.sRGBEncoding;T.anisotropy=MAX_ANISO;M.userData.day=0.5;M.userData.ngt=0.95;}
@@ -1606,15 +1610,15 @@ function ctrDolls(){const D=TLVD.dzo.dolls,T=s=>NPC_T.find(t=>t.mod&&t.info.mod=
     const G=ppMerge(t,Q,MOBILE?1:0);if(!CTRW.m)CTRW.m=ctrDollMat(0);CTRW.d.push(ctrInst(ctrPose(t,G,cl,at),CTRW.m,D.filter(d=>d[4]===i).length||1,'CTR_doll'+i));CTRW.d[i].userData.c=L;return;}
   const G=ctrPose(T('F'),ppCrowdGeo(T('F'),'crowd_a'),'Idle',0.3);for(const [k,j] of [['aShirt',0],['aPants',1],['aShoes',2]])G.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(D.length*3),3));CTRW.far=ctrInst(G,ctrDollMat(1),D.length,'CTR_dollfar');}
 function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE?9:15,FD=MOBILE?32:80,m=new THREE.Matrix4(),n={};
-  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F)continue;const k=w[0],l=d<N?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
+  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F||w[2]>4&&!CTR.inB)continue;const k=w[0],l=d<N?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
     for(const k in CTRW.k)for(const l of [0,1]){const I=CTRW.k[k][l],c=n[k+l]||0;I.count=c;I.visible=c>0;I.instanceMatrix.needsUpdate=true;}}
   ctrDolls();if(!CTRW.far)return;const q=CTRW.d.map(()=>0),R=CTRW.far,A=['aShirt','aPants','aShoes'].map(k=>R.geometry.attributes[k]);let f=0;
-  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
+  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD||d[1]>4&&!CTR.inB)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
   CTRW.d.forEach((I,i)=>{I.count=q[i];I.visible=q[i]>0;I.instanceMatrix.needsUpdate=true;});R.count=f;R.visible=f>0;R.instanceMatrix.needsUpdate=true;for(const a of A)a.needsUpdate=true;}
 // each frame: what of it is near enough to draw, the gates' doors, its lights by night
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=c.y<4.2&&TLVD.dzo.gal.some(r=>tlvInPolyXZ(c.x,c.z,r));CTR.inG=inG;
-    for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:Z.inn?(inG||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;
+    for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:/^GB/.test(k)?(inB||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
     const up=hull||ga<14;CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
     if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5)){CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
     const nt=Math.max(0,NIGHT.n);for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day!==undefined){const v=u.day+(u.ngt-u.day)*nt;M.color.setRGB(v,v*(1-0.1*nt),v*(1-0.27*nt));}}}
@@ -4207,6 +4211,14 @@ const _mallHid=[];
 function tlvMallCull(){_mallHid.length=0;
   const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
   if(TLVS.inMall&&c.y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
+  // (deep in building B, on its upper floors or with no gate near ahead: the street and building A go too)
+  const O=TLVD.dzo;if(O&&O.hullB&&c.y<14&&ctrIndoors(c.x,c.y,c.z,true)){const e=camera.matrixWorld.elements;
+    if(c.y>4.6||!O.gates.some(q=>{const x=q.x-c.x,z=q.z-c.z,d=Math.hypot(x,z);return d<4||d<26&&(-e[8]*x-e[10]*z)/d>0.1;})){
+      const near=o=>{if(!o.isMesh||o.position.x||o.position.z)return Math.hypot(o.position.x-c.x,o.position.z-c.z)<45;const g=o.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const s=g.boundingSphere;return Math.hypot(s.center.x-c.x,s.center.z-c.z)-s.radius<30;};
+      for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||/^(DZO_GB|CTR_ware|CTR_doll)/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints)||/^ST_/.test(o.name)&&near(o))continue;
+        if((o.isGroup||o.type==='Object3D'||o.isSkinnedMesh)&&o!==(DZG&&DZG.scene)&&o.name!=='DZ3'&&tlvInPolyXZ(o.position.x,o.position.z,O.hullB))continue;
+        o.visible=false;_mallHid.push(o);}
+      return;}}
  if(!TLVS.inMall)return;
   for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||DZG&&o===DZG.scene||/^DZ/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints))continue;
     if((o.isGroup||o.type==='Object3D'||o.isSkinnedMesh)&&tlvInPolyXZ(o.position.x,o.position.z,H))continue;
@@ -4216,7 +4228,7 @@ function tlvMallCull(){_mallHid.length=0;
 const _mallL={k:0,hc:new THREE.Color(),hg:new THREE.Color(),wc:lc('#ffe4c4'),wg:lc('#b49a80')};
 function tlvMallLight(){const H=TLVS.dzHull,x=player.x,z=player.z,y=player.y||0;let t=0;
   if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
-  if(!t&&y<4&&TLVD.dzo)for(const r of TLVD.dzo.gal)if(tlvInPolyXZ(x,z,r)){t=1;for(const e of TLVD.dzo.gates)t=Math.min(t,Math.max(0,Math.hypot(e.x-x,e.z-z)/5));break;}
+  if(!t&&ctrIndoors(x,y,z)){t=1;if(y<4)for(const e of TLVD.dzo.gates)t=Math.min(t,Math.max(0,Math.hypot(e.x-x,e.z-z)/5));}
   if(!t&&y<4)for(const S of TLVST.shops)if(S.root&&tlvInPolyXZ(x,z,S.o.rect)){const d=S.o.door,mx=(d.a[0]+d.b[0])/2,mz=(d.a[1]+d.b[1])/2;t=Math.min(1,Math.max(0,(Math.hypot(mx-x,mz-z)-0.4)/2.2));break;}
   _mallL.k+=(t-_mallL.k)*0.15;return _mallL.k;}
 function drawFrame(){let k=0,si=0,hi=0;cubeStep();
