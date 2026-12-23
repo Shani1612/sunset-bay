@@ -115,3 +115,57 @@
 **הוחלט:** חזיתות החנויות של דיזנגוף סנטר נשארו, כי הן חלק ממודל הקניון ולא ציור על בית. קומת הקרקע נשארה מגורים ולא תריסי חנויות סגורות, כי ביקשת קיר רגיל.
 
 **בדיקה:** 350–820 draw calls ברחובות שנבדקו, `errors []`.
+
+## דלתות שנפתחות ביד (בקשה מהלילה)
+**מה ביקשת:** כמו ב-GTA 6: מתקרבים, הדמות מרימה יד ודוחפת את הדלת לפי ההליכה, בלי אנימציה שנועלת את השחקן.
+
+**מה נמצא:** לפי [ראיון עם Rockstar](https://www.techradar.com/gaming/there-are-close-to-a-thousand-animation-sets-for-ambient-activities-how-rockstars-gameplay-animation-makes-gta-6-a-fully-living-and-breathing-world-from-breathtaking-foot-chases-to-details-like-how-characters-open-a-door) ו-[Creative Bloq](https://www.creativebloq.com/news/rockstar-spent-months-on-one-detail-in-gta-6-lucia-opening-a-door-with-her-hip), יש שם פתיחה שונה לשתי ידיים פנויות, ליד ימין, ליד שמאל, ודחיפה עם הגוף כשהידיים תפוסות. לא מצאתי פירוט טכני, ולכן ההתנהגות נבנתה לפי התיאור ולא הועתקה.
+
+**מה נבנה:** זווית הכנף נקבעת רק ממיקום הדמות (היד שומרת אותה במרחק זרוע, הגוף לא חודר אותה). עומדים: הדלת עומדת. רצים: שתי הכנפיים נדחפות. יוצאים: הדלת נפתחת החוצה. קפיץ סוגר אותה אחרי שעוברים. המהירות לא משתנה בשום רגע (1.4 מ' לשנייה בהליכה, 4.2 בריצה). גם לקוחות דוחפים ביד. הדלת האוטומטית בחנות הטלפונים נשארה אוטומטית.
+
+**בדיקה:** `tools/test/door_test.js`: כל הדלתות עוברות, דלת נעולה חוסמת.
+
+## משימה 6: ארבע חנויות חדשות
+| חנות | רחוב | חזית |
+|---|---|---|
+| מספרת הסלסול | שינקין | כחול כהה, עמוד מספרה מסתובב, ספסל |
+| המכולת בפינה | בן יהודה | כחול, גגון פסים, דוכן ירקות |
+| גלידת הגל | הרברט סמואל, מול הים | ורוד, גגון ורוד-מנטה, גביע ענק, ספסל |
+| ספרים יד שנייה | אלנבי | טורקיז כהה, דלת עץ, ארגזי ספרים במבצע |
+
+הכיסאות במספרה מסתובבים כשעוברים לידם. 12 טעמי גלידה, כ-2,000 ספרים בודדים, מדפים עד התקרה במכולת. לכל חנות קופה, מוכר ולקוחות.
+
+**תמונות להשוואה**
+
+- [Barber1689](https://commons.wikimedia.org/wiki/File:Barber1689.JPG) · יעקב · CC BY-SA 3.0
+- [Barber1689](https://commons.wikimedia.org/wiki/File:Barber1689.JPG) · יעקב · CC BY-SA 3.0
+- [Tel Aviv The Haircut (4249119072)](https://commons.wikimedia.org/wiki/File:Tel_Aviv_The_Haircut_%284249119072%29.jpg) · Yoni Lerner from Tel Aviv, Israel · CC BY 2.0
+- [Tel-aviv-hair-design-shop-february-2015](https://commons.wikimedia.org/wiki/File:Tel-aviv-hair-design-shop-february-2015.jpg) · TLV and more · CC BY 2.0
+- [PikiWiki Israel 51349 allenby street](https://commons.wikimedia.org/wiki/File:PikiWiki_Israel_51349_allenby_street.jpg) · Van Der Poll · Public domain
+- [מכולת במגדל המים](https://commons.wikimedia.org/wiki/File:מכולת_במגדל_המים.JPG) · Evelyn Rosenthal · CC BY-SA 4.0
+- [ארגזי חטיפים מחברון בחנות מכולת ביפו](https://commons.wikimedia.org/wiki/File:ארגזי_חטיפים_מחברון_בחנות_מכולת_ביפו.jpg) · Gveret Tered · CC BY-SA 4.0
+- [Fruitshop1134](https://commons.wikimedia.org/wiki/File:Fruitshop1134.JPG) · עדירל · CC BY-SA 4.0
+- [FruitshopEvenGvirol364](https://commons.wikimedia.org/wiki/File:FruitshopEvenGvirol364.jpg) · יעקב · CC BY-SA 3.0
+- [Makolet](https://commons.wikimedia.org/wiki/File:Makolet.jpg) · Gveret Tered · CC BY-SA 3.0
+- [Grocery-store-december-2015-ramat-gan](https://commons.wikimedia.org/wiki/File:Grocery-store-december-2015-ramat-gan.jpg) · Rakoon · CC0
+- [Grocery-store-israel-2014-3344](https://commons.wikimedia.org/wiki/File:Grocery-store-israel-2014-3344.jpg) · Rakoon · CC0
+- [20180219-093927-grocery-shop-ramat-gan-2018](https://commons.wikimedia.org/wiki/File:20180219-093927-grocery-shop-ramat-gan-2018.jpg) · Rakoon · CC0
+- [Pitzutzia](https://commons.wikimedia.org/wiki/File:Pitzutzia.jpg) · miss pupik · CC BY 2.0
+- [חנות ספרים משומשים מרתף הספר בסירקין 3 חיפה 01](https://commons.wikimedia.org/wiki/File:חנות_ספרים_משומשים_מרתף_הספר_בסירקין_3_חיפה_01.jpg) · Hanay · CC BY-SA 3.0
+- [חנות ספרים משומשים מרתף הספר בסירקין 3 חיפה 02](https://commons.wikimedia.org/wiki/File:חנות_ספרים_משומשים_מרתף_הספר_בסירקין_3_חיפה_02.jpg) · Hanay · CC BY-SA 3.0
+- [חנות ספרים משומשים מרתף הספר בסירקין 3 חיפה 03](https://commons.wikimedia.org/wiki/File:חנות_ספרים_משומשים_מרתף_הספר_בסירקין_3_חיפה_03.jpg) · Hanay · CC BY-SA 3.0
+- [חנות ספרים משומשים מרתף הספר בסירקין 3 חיפה 04](https://commons.wikimedia.org/wiki/File:חנות_ספרים_משומשים_מרתף_הספר_בסירקין_3_חיפה_04.jpg) · Hanay · CC BY-SA 3.0
+- [BookShopHaifa3899](https://commons.wikimedia.org/wiki/File:BookShopHaifa3899.JPG) · יעקב · CC BY-SA 4.0
+- [Tel Aviv, Israel 43928 (14494740962)](https://commons.wikimedia.org/wiki/File:Tel_Aviv,_Israel_43928_%2814494740962%29.jpg) · Ted Eytan · CC BY-SA 2.0
+- [108677 tel aviv - ice cream bar kochba PikiWiki Israel](https://commons.wikimedia.org/wiki/File:108677_tel_aviv_-_ice_cream_bar_kochba_PikiWiki_Israel.jpg) · פרנק שולטן · Public domain
+- [Stara Zagora, Bulgaria - Gelato](https://commons.wikimedia.org/wiki/File:Stara_Zagora,_Bulgaria_-_Gelato.jpg) · Sharon Hahn Darlin · CC BY 2.0
+- [Eissalon Casal Itzehoe](https://commons.wikimedia.org/wiki/File:Eissalon_Casal_Itzehoe.jpg) · Giorno2 · CC BY-SA 3.0
+- [Ciao Bella Gelato](https://commons.wikimedia.org/wiki/File:Ciao_Bella_Gelato.jpg) · Gary Soup · CC BY 2.0
+- [Farggi . Passeig de Gràcia](https://commons.wikimedia.org/wiki/File:Farggi_._Passeig_de_Gràcia.JPG) · Jordiferrer · CC BY-SA 3.0
+
+**10 ההבדלים ומה תוקן (2 סבבים)**
+1. מדפי המכולת היו כהים → לבנים, כמו בצילום. 2. מוצרים בעומק המדף כמעט שחורים → האור הוגבה. 3. דלפק המכולת היה ריק → לחמים, ביצים, ניירות, חטיפים תלויים. 4. לא היו שישיות מים ליד הדלת → נוספו. 5. במספרה חסרה גלימה כתומה → שלוש על ווים. 6. מגבת עם כיתוב מוזר → מגבת פסים. 7. בחנות הספרים לא היו שלטי נושא → כרטיסים על הארונות. 8. הכורסה נראתה חדשה → בד צהוב ישן. 9. דשא ממש מול הכניסות → ריצוף אבן עד המדרכה. 10. כיתוב משנה זעיר ואותיות לא קריאות בגלידרייה → הוגדל, אותיות בורדו.
+
+**נשאר שונה:** בצילומי חנות הספרים יש נאון לבן וצינורות אוורור; בחרתי מנורות חמות, כי ביקשת מנורה צהובה.
+
+**בדיקה:** 430–660 draw calls, `errors []`, מכירה בקופה ולקוחות בכל ארבע, הדמיית טלפון 220–395 draw calls. קובצי כל החנויות הוקטנו בשליש. הקישור עודכן (גרסה 113).
