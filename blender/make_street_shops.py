@@ -30,7 +30,7 @@ arg = S.arg
 OUT = os.path.join(S.ROOT, 'city', 'assets', 'st')
 RENDERS = S.RENDERS
 NOBAKE = S.NOBAKE
-ONLY = [int(x) for x in arg('--only', '101,102,103,104,105,106,107,108,109,110').split(',')]
+ONLY = [int(x) for x in arg('--only', '101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118').split(',')]
 FONTS = os.path.join(os.path.expanduser('~'), '.cache', 'sunset-bay', 'fonts')
 F_HAND = os.path.join(FONTS, 'amatic.ttf')        # (Amatic SC: a hand-lettered face with Hebrew; OFL)
 F_SIGN = os.path.join(FONTS, 'rubik.ttf')         # (Rubik Bold; OFL)
@@ -56,6 +56,9 @@ SITES = {
     105: dict(kind='bikes', he='גלגלים', o=(41.52, 164.04), f=(-0.9434, 0.3316), W=6.5, D=8.0, host='w149523875', side=3.55),
     106: dict(kind='flowers', he='פרחי השקמה', o=(26.05, 116.5), f=(-0.9064, 0.4223), W=6.0, D=7.0, host='w1132220454', side=5.55),
 }
+import street_shops_18
+FRAME, WARM, GAIN = {}, {}, {}
+street_shops_18.sites(SITES, FRAME, WARM, GAIN)      # (111-118: patterns the game copies, with no shop of their own in the street)
 for _n in SITES:
     MATDEF[_n] = {}
 S.SHOPDEF.update({n: dict(kind=d['kind'], he=d['he'], en='') for n, d in SITES.items()})
@@ -418,7 +421,7 @@ def st_facade(sb, sign_bg, sign_fg, font=None, neon=None, awning=None, awn_proj=
 
 
 # the shop fronts' frames: anodised aluminium, powder-coated colours, painted wood (the same in make_doors.py)
-FRAME = {101: '#b9bdc2', 102: '#3d6b52', 103: '#e4e0d6', 104: '#4a6b62', 105: '#4a4d52', 106: '#7f9aa8', 107: '#4a4d52', 108: '#b9bdc2', 109: '#e4e0d6', 110: '#4a6b62'}
+FRAME.update({101: '#b9bdc2', 102: '#3d6b52', 103: '#e4e0d6', 104: '#4a6b62', 105: '#4a4d52', 106: '#7f9aa8', 107: '#4a4d52', 108: '#b9bdc2', 109: '#e4e0d6', 110: '#4a6b62'})
 
 
 def common_mats(n, wall_tex='stucco', wall_col='#f3eee6', floor=('terrazzo', '#ffffff'), ceil_col='#f4f1ec', board='#1c1c1c',
@@ -750,8 +753,8 @@ def fruit_lm_uvs(ob):
     log('  fruit in the lightmap:', N, 'band %.3f' % band)
 
 
-WARM = {101: 3600, 102: 3000, 103: 3300, 104: 2700, 105: 4000, 106: 3300, 107: 3600, 108: 3400, 109: 3400, 110: 2700}      # (every shop its own light)
-GAIN = {102: 2.8, 104: 2.6, 105: 1.2, 106: 3.4, 107: 1.6, 108: 1.4, 109: 1.6, 110: 2.4}      # (these two came out dim: more light from their own lamps)
+WARM.update({101: 3600, 102: 3000, 103: 3300, 104: 2700, 105: 4000, 106: 3300, 107: 3600, 108: 3400, 109: 3400, 110: 2700})      # (every shop its own light)
+GAIN.update({102: 2.8, 104: 2.6, 105: 1.2, 106: 3.4, 107: 1.6, 108: 1.4, 109: 1.6, 110: 2.4})      # (these two came out dim: more light from their own lamps)
 
 
 def st_lights(sb):
@@ -910,7 +913,7 @@ def shop_record(sb):
     lm_mats = [m.name for k, m in sorted(sb.mats.items()) if MATDEF[n][k][1]['lm']]
     W, D = P.W, P.D; e = 0.12
     cut = [[round(c, 3) for c in P.xz(*q)] for q in ((-W / 2 - e - 0.22, 0.0), (-W / 2 - e - 0.22, D + e), (W / 2 + e + 0.22, D + e), (W / 2 + e + 0.22, 0.0))]
-    return dict(n=n, kind=d['kind'], name_he=d['he'], glb='assets/st/st_%d.glb' % n, lm='assets/st/lm_%d.jpg' % n, mats=lm_mats,
+    return dict(**(dict(proto=True) if d.get('proto') else {}), n=n, kind=d['kind'], name_he=d['he'], glb='assets/st/st_%d.glb' % n, lm='assets/st/lm_%d.jpg' % n, mats=lm_mats,
                 o=list(d['o']), f=[round(c, 5) for c in P.f], W=W, D=D, host=d['host'], cut=cut,
                 apron=APRON.get(n), rect=rect, door=dict(a=[round(c, 3) for c in sb.door[0]], b=[round(c, 3) for c in sb.door[1]]),
                 inside=[round(c, 3) for c in P.xz(sb.door_u, 1.4)], outside=[round(c, 3) for c in P.xz(sb.door_u, -1.6)],
@@ -929,7 +932,9 @@ street_juice.register(sys.modules[__name__])      # (the juice stall: blender/st
 street_shops_r2.register(sys.modules[__name__])   # (round 2: blender/street_shops_r2.py)
 import street_shops_new
 street_shops_new.register(sys.modules[__name__])   # (107-110: blender/street_shops_new.py)
+street_shops_18.register(sys.modules[__name__])    # (111-118: blender/street_shops_18.py)
 import street_detail
+street_shops_18.detail(street_detail)
 street_detail.register(sys.modules[__name__])     # (the used look, more things outside and in: blender/street_detail.py)
 
 
@@ -965,6 +970,8 @@ def main():
             export(root, os.path.join(OUT, 'st_%d.glb' % n)); share_tex.share(os.path.join(OUT, 'st_%d.glb' % n)); share_tex.slim(os.path.join(OUT, 'st_%d.glb' % n))
         old[n] = shop_record(sb)
         log('  tris', {g: tris(o) for g, o in sb.objs.items()}, 'total', sum(tris(o) for o in sb.objs.values()))
+    if '--noexport' in ARGS:
+        return
     rec = dict(note='The street shops (blender/make_street_shops.py). Each in the ground floor of its '
                     'host building: cut = the part of the host outline the game takes out of its collision.',
                shops=[old[k] for k in sorted(old)])

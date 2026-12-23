@@ -2221,8 +2221,8 @@ if(TLV)gltfL.load('assets/dz_shops3.glb',g=>{DZ3G=g;},undefined,e=>{console.warn
 let TLVD=TLV?null:false;
 if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3','street_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st])=>{TLVD={index,roads,lm,dz,dz3,st};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
+      .concat(['lm','dz','dz_shops3','street_shops','city_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st,cs])=>{TLVD={index,roads,lm,dz,dz3,st,cs};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -2406,9 +2406,25 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
 // the opening while the shop is in); walls, furniture and floors are in from the start (cheap), the models (a glb and
 // a lightmap each) only within 90 m, let go past 140 m. Lit like the mall's detailed shops: their lightmaps and a
 // cube map of the room; what stands outside (the sign, awning, crates, chairs) by the game's own sun
-const TLVST={aoS:1,hosts:new Map(),shops:[],U:{value:Array.from({length:20},()=>new THREE.Vector4())},boxes:[]};
-function tlvStreetInit(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
-  for(const o of D.shops){if(!TLVST.hosts.has(o.host))TLVST.hosts.set(o.host,[]);TLVST.hosts.get(o.host).push(o.cut);}}
+const TLVST={aoS:1,hosts:new Map(),shops:[],U:{value:Array.from({length:20},()=>new THREE.Vector4())},boxes:new Map(),holes:{},tp:{}};
+function tlvStreetInit(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;stCopies(D);
+  for(const o of D.shops){if(!TLVST.hosts.has(o.host))TLVST.hosts.set(o.host,[]);TLVST.hosts.get(o.host).push(o.cut);if(o.id)(TLVST.holes[o.host]||(TLVST.holes[o.host]=[])).push(o);}}
+// the rest of the city's shops (TLVD.cs, tools/tlv/shop_sites.py): each one of those types (n) again, turned and moved to its own
+// place, under its own name and colours. Its record is the type's with every place in it carried over (th, M: from the
+// type's own street to here); its model shares the type's geometry and pictures (stTpl), its opening is left out of its
+// building's wall (stHoles), and from further off a simple mesh of the whole room stands there (stFar)
+const ST_PAL=[['#1f3a5f','#f4efe2'],['#8c1f28','#fbf3dc'],['#20523c','#f6f1df'],['#f2ede2','#1d1d1f'],['#2a2a2d','#f3c14b'],['#d9822b','#fffaf0'],['#5a3a28','#f4e6c8'],['#2d6e78','#ffffff'],['#e9c34d','#2a2118'],['#6b2f5c','#fbe9d8'],
+  ['#f5f5f1','#b3282d'],['#394a2f','#efe3b8'],['#c8553d','#fff6e6'],['#dfe6e4','#1f4e5a'],['#16213a','#7fd3e6'],['#b98a4e','#241a12']];
+function stCopies(D){const T={};for(const o of D.shops)T[o.n]=o;D.shops=D.shops.filter(o=>!o.proto);let k=0;
+  for(const c of (TLVD.cs&&TLVD.cs.shops||[])){const t=T[c.t];if(!t)continue;
+    const th=Math.atan2(c.f[0],c.f[1])-Math.atan2(t.f[0],t.f[1]),cs=Math.cos(th),sn=Math.sin(th),mv=p=>{const x=p[0]-t.o[0],z=p[1]-t.o[1];return [c.o[0]+x*cs+z*sn,c.o[1]-x*sn+z*cs];},ring=a=>a.map(w=>({...w,ring:w.ring.map(mv)}));
+    const p=ST_PAL[(c.c*7+k++*5)%ST_PAL.length];
+    const o={...t,proto:0,id:c.id,name_he:c.he,host:c.host,o:c.o,f:c.f,th,home:t.o,gap:c.gap,apron:c.gap>0.12?c.gap+0.05:0,cut:t.cut.map(mv),rect:t.rect.map(mv),door:{...t.door,a:mv(t.door.a),b:mv(t.door.b)},inside:mv(t.inside),outside:mv(t.outside),walls:ring(t.walls||[]),solids:ring(t.solids||[]),
+      spots:t.spots.map(s=>{const q=mv([s.x,s.z]);return {...s,x:q[0],z:q[1],yaw:s.yaw+th};}),front:t.front&&t.front.map(mv),spin:null,board:p[0],ink:p[1],font:c.c%3?'secular':'rubik'};
+    D.shops.push(o);}}
+// (a wall with the openings of its shops: the pieces of it to draw, [from, to, bottom] along it)
+function stHoles(H,ax,az,cx,cz,L,y0){const ux=(cx-ax)/L,uz=(cz-az)/L,O=[];for(const o of H){const dx=o.o[0]-ax,dz=o.o[1]-az,s=dx*ux+dz*uz;if(Math.abs(dx*uz-dz*ux)<0.4&&s>0&&s<L&&Math.abs(o.f[0]*ux+o.f[1]*uz)<0.2)O.push([Math.max(0,s-o.W/2-0.2),Math.min(L,s+o.W/2+0.2),o.y+o.h+0.45]);}
+  if(!O.length)return null;O.sort((a,b)=>a[0]-b[0]);const P=[];let s=0;for(const h of O){if(h[0]>s+0.01)P.push([s,h[0],y0]);P.push(h);s=h[1];}if(s<L-0.01)P.push([s,L,y0]);return P;}
 // (the outline with the cuts: each cut's four points (two on the wall line, two inside) set into the wall it lies on)
 function tlvNotch(rings,cuts){let R=rings[0].slice();
   for(const c of cuts){const a=c[0],d=c[3];let bk=-1,bd=1e9;
@@ -2418,18 +2434,78 @@ function tlvNotch(rings,cuts){let R=rings[0].slice();
     const ins=((a[0]-p[0])*ex+(a[1]-p[1])*ez)<((d[0]-p[0])*ex+(d[1]-p[1])*ez)?[c[0],c[1],c[2],c[3]]:[c[3],c[2],c[1],c[0]];
     R.splice(bk+1,0,...ins.map(m=>[m[0],m[1]]));}
   return [R].concat(rings.slice(1));}
-function tlvStBox(x,z){for(const B of TLVST.boxes){const dx=x-B.o[0],dz=z-B.o[1],v=dx*B.f[0]+dz*B.f[1],u=-dx*B.f[1]+dz*B.f[0];
+function tlvStBox(x,z){for(const B of TLVST.boxes.get(Math.floor(x/32)+'|'+Math.floor(z/32))||[]){const dx=x-B.o[0],dz=z-B.o[1],v=dx*B.f[0]+dz*B.f[1],u=-dx*B.f[1]+dz*B.f[0];
   if(Math.abs(u)<B.W/2+0.8&&v>-1.5&&v<B.D)return true;}return false;}
 function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
   D.shops.forEach((o,i)=>{for(const w of (o.walls||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
     for(const w of (o.solids||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
     const f=o.f,P=(u,v)=>[o.o[0]-f[1]*u+f[0]*v,o.o[1]+f[0]*u+f[1]*v];
     tlvGyAdd(o.rect,o.y+0.024);tlvGyAdd([P(-o.W/2-0.22,-1.0),P(o.W/2+0.22,-1.0),P(o.W/2+0.22,0.2),P(-o.W/2-0.22,0.2)],o.y+0.018);
+    // (paving from the shop's step out to where the sidewalk really begins, all along its front)
+    if(o.id||!o.apron){let e=0;for(const u of [-o.W/2,0,o.W/2])for(let v=1.02;v<4.6;v+=0.1){if(tlvGroundY(...P(u,-v),0.2)>=o.y-0.04){if(v>1.1)e=Math.max(e,v+0.06);break;}}o.strip=Math.max(e,o.id&&o.apron||0);if(o.strip>1)o.apron=o.strip;}
     if(o.apron)tlvGyAdd([P(-o.W/2-0.9,-o.apron),P(o.W/2+0.9,-o.apron),P(o.W/2+0.9,-0.96),P(-o.W/2-0.9,-0.96)],o.y+0.012);
     let x=0,z=0;for(const p of o.rect){x+=p[0]/4;z+=p[1]/4;}
-    TLVST.boxes.push({o:o.o,f,W:o.W,D:o.D});
-    TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,0);
-    TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});}
+    {const B={o:o.o,f,W:o.W,D:o.D};for(let i=Math.floor((x-14)/32);i<=Math.floor((x+14)/32);i++)for(let j=Math.floor((z-14)/32);j<=Math.floor((z+14)/32);j++){const k=i+'|'+j;if(!TLVST.boxes.has(k))TLVST.boxes.set(k,[]);TLVST.boxes.get(k).push(B);}}
+    if(!o.id){TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,1);}      // (the ten of the first street, cut out of their walls in the walls' shader)
+    TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});
+  stAprons();stFarLoad();}
+// (the strip of ground from the sidewalk to a shop that stands back from it: paved like the sidewalk)
+function stAprons(){const R=[],S=[];for(const S1 of TLVST.shops){const o=S1.o;if(!o.strip)continue;const a=-o.strip,w=o.W/2+0.75,y=o.y,c=[[-w,a],[w,a],[w,0.02],[-w,0.02]].map(q=>stLocal(o,q[0],q[1]));
+    const v=(q,h)=>[q[0],h,q[1]];R.push(v(c[0],y),v(c[1],y),v(c[2],y),v(c[0],y),v(c[2],y),v(c[3],y));for(const [i,j] of [[3,0],[0,1],[1,2]])S.push(v(c[i],-0.1),v(c[j],-0.1),v(c[j],y),v(c[i],-0.1),v(c[j],y),v(c[i],y));}
+  if(!R.length)return;const g=(P,up)=>{const G=new THREE.BufferGeometry(),A=new Float32Array(P.length*3),U=new Float32Array(P.length*2);P.forEach((p,i)=>{A.set(p,i*3);U[2*i]=p[0]/6;U[2*i+1]=up?-p[2]/6:p[1]/6;});G.setAttribute('position',new THREE.BufferAttribute(A,3));G.setAttribute('uv',new THREE.BufferAttribute(U,2));G.computeVertexNormals();return G;};
+  const m=new THREE.Mesh(g(R,1),streetAOMat(texMat('pavers',0.86),false)),e=new THREE.Mesh(g(S),texMat('curb',0.75));m.material.side=e.material.side=THREE.DoubleSide;m.receiveShadow=e.receiveShadow=true;m.name=e.name='ST_aprons';scene.add(m,e);}
+// ---- the shops from further off (blender/make_shopfar.py): every one as a real, simple room. G: all of them in one mesh, a few
+// hundred triangles each, those shown closer up left out of it (a row of pixels says which: far.T); F: a finer one for the
+// nearest that aren't loaded. The colour's fourth byte: baked inside, the sign board, the awning, or lit by the sun
+const STFAR={J:null,GL:null,G:null,T:null,F:new Map(),geo:{},K:{value:0.5},on:false};
+function stFarLoad(){Promise.all(['far','glyphs'].map(n=>fetch('assets/st/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error(n+' '+r.status);return r.json();}))).then(([J,GL])=>{STFAR.J=J;STFAR.GL=GL;stFarBuild();}).catch(e=>console.warn('shops far',e));}
+const b64u8=t=>{const b=atob(t),a=new Uint8Array(b.length);for(let i=0;i<b.length;i++)a[i]=b.charCodeAt(i);return a;};
+function stFarGeo(n,k){const c=STFAR.geo[n+k];if(c)return c;const q=STFAR.J[n]&&STFAR.J[n][k];if(!q)return null;const P=new Int16Array(b64u8(q[1]).buffer),C=b64u8(q[2]),N=q[0]*3,A=new Float32Array(N*3),K=new Uint8Array(N*4);
+  for(let i=0;i<N*3;i++)A[i]=P[i]/2000;for(let i=0;i<N;i++)for(let j=0;j<4;j++)K[4*i+j]=C[4*((i/3)|0)+j];return STFAR.geo[n+k]={N,A,K};}
+// (the awnings keep their stripes: what is coloured in them takes the shop's own colour, in the pictures and here)
+const ST_AWN=`vec3 stAwn(vec3 c,vec3 k){float m=max(c.r,max(c.g,c.b)),s=m>0.?(m-min(c.r,min(c.g,c.b)))/m:0.;return mix(c,k*(.55+.45*m),smoothstep(.22,.5,s));}`;
+function stFarMat(inst){const M=new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.75,metalness:0,flatShading:true,side:THREE.DoubleSide});M.extensions={derivatives:true};
+  M.onBeforeCompile=s=>{s.uniforms.stT={value:STFAR.T};s.uniforms.stK=STFAR.K;s.uniforms.stN={value:TLVST.shops.length};s.uniforms.stP=M.userData.P||{value:[new THREE.Color(),new THREE.Color()]};
+    s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 fc;varying vec4 vFc;'+(inst?'':'attribute float sid;uniform sampler2D stT;uniform float stN;varying float vOn;'))
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvFc=vec4(fc.rgb*fc.rgb,fc.a);'+(inst?'':'{vec4 q=texture2D(stT,vec2((sid+.5)/stN,.5));vOn=q.g;if(q.r<.5)transformed=vec3(0.,-500.,0.);}'));
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vFc;uniform float stK;'+(inst?'uniform vec3 stP[2];uniform float stOn;':'varying float vOn;')+ST_AWN)
+      .replace('#include <color_fragment>',`float bk=step(.9,vFc.a);vec3 fC=vFc.rgb;`+(inst?`if(vFc.a>.2&&vFc.a<.5)fC=stP[0];else if(vFc.a>.5&&vFc.a<.8&&stP[1].r>=0.)fC=stAwn(fC,stP[1]);`:'')+`diffuseColor.rgb=fC*(1.-bk);`)
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=fC*bk*stK*'+(inst?'stOn':'vOn')+';');s.uniforms.stOn=M.userData.on||{value:1};};
+  M.customProgramCacheKey=()=>'stfar'+(inst?1:0);return M;}
+function stFarBuild(){const L=TLVST.shops;let N=0;const Q=L.map(S=>{const g=stFarGeo(S.o.n,'G');if(g)N+=g.N;return g;});if(!N)return;
+  const A=new Float32Array(N*3),K=new Uint8Array(N*4),I=new Float32Array(N);let p=0;
+  L.forEach((S,i)=>{const g=Q[i];if(!g)return;const o=S.o,f=o.f,J=STFAR.J[o.n],b=o.board&&new THREE.Color(o.board).convertSRGBToLinear();
+    for(let k=0;k<g.N;k++,p++){const u=g.A[3*k],v=-g.A[3*k+2];A[3*p]=o.o[0]-f[1]*u+f[0]*v;A[3*p+1]=o.y+g.A[3*k+1];A[3*p+2]=o.o[1]+f[0]*u+f[1]*v;I[p]=i;
+      let r=g.K[4*k],G=g.K[4*k+1],B=g.K[4*k+2];const a=g.K[4*k+3];if(b&&a>50&&a<200){const w=a<120?1:J.aw,e=(1-w)*0.8;r=255*Math.sqrt(b.r*w+e);G=255*Math.sqrt(b.g*w+e);B=255*Math.sqrt(b.b*w+e);}
+      K[4*p]=r;K[4*p+1]=G;K[4*p+2]=B;K[4*p+3]=a;}});
+  STFAR.T=new THREE.DataTexture(new Uint8Array(L.length*4).fill(255),L.length,1,THREE.RGBAFormat);STFAR.T.minFilter=STFAR.T.magFilter=THREE.NearestFilter;STFAR.T.needsUpdate=true;
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.setAttribute('fc',new THREE.BufferAttribute(K,4,true));g.setAttribute('sid',new THREE.BufferAttribute(I,1));g.computeBoundingSphere();
+  const m=STFAR.G=new THREE.Mesh(g,stFarMat(false));m.name='ST_far';m.frustumCulled=false;m.receiveShadow=true;m.castShadow=false;scene.add(m);stSignsFar();stFarNear();}
+// which of the three each shop is now
+function stFarNear(){if(!STFAR.G)return;const cx=camera.position.x,cz=camera.position.z,D=STFAR.T.image.data,R=MOBILE?55:110,MAX=MOBILE?4:9;let ch=false;
+  const L=TLVST.shops.filter(S=>!S.root).map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).filter(q=>q.d<R).sort((a,b)=>a.d-b.d).slice(0,MAX),on=new Set(L.map(q=>q.S));
+  for(const [S,m] of STFAR.F)if(!on.has(S)){scene.remove(m);m.material.dispose();STFAR.F.delete(S);}
+  for(const S of on)if(!STFAR.F.has(S)){const o=S.o,q=stFarGeo(o.n,'F');if(!q)continue;if(!q.g){q.g=new THREE.BufferGeometry();q.g.setAttribute('position',new THREE.BufferAttribute(q.A,3));q.g.setAttribute('fc',new THREE.BufferAttribute(q.K,4,true));q.g.computeBoundingSphere();}
+    const M=stFarMat(true),bc=STFAR.J[o.n].bc,c=o.board?new THREE.Color(o.board).convertSRGBToLinear():new THREE.Color(...bc),m=new THREE.Mesh(q.g,M);M.userData.P={value:[c,o.board?c:new THREE.Color(-1,0,0)]};M.userData.on={value:1};
+    m.position.set(o.o[0],o.y,o.o[1]);m.rotation.y=Math.atan2(-o.f[0],-o.f[1]);m.receiveShadow=true;m.castShadow=false;m.name='ST_f'+o.n;scene.add(m);STFAR.F.set(S,m);}
+  TLVST.shops.forEach((S,i)=>{const v=S.root||STFAR.F.has(S)?0:255,w=S.dark?Math.round(255*(1-0.96*Math.max(0,NIGHT.n))):255;if(D[4*i]!==v||D[4*i+1]!==w){D[4*i]=v;D[4*i+1]=w;ch=true;}const m=STFAR.F.get(S);if(m)m.material.userData.on.value=w/255;if(S.sf)S.sf.visible=!S.root;});
+  if(ch)STFAR.T.needsUpdate=true;}
+// ---- the names over the doors: raised letters from the faces' outlines (blender/make_glyphs.py), right to left, fitted to the board.
+// far: their front faces only, all the names of one colour in one mesh
+function stWord(o,deep){const F=STFAR.GL[o.font||'secular'],P=[],w=[...o.name_he].reverse().join('').replace(/\d+/g,d=>[...d].reverse().join(''));let x=0;const cs=[...w].map(c=>{const q=F[c],a=x;x+=q?q[0]:300;return [q,a];});
+  const h=0.60,sc=Math.min(h/1000*1.05,(o.W-0.7)/x),z0=2.62+(3.275+0.5-2.62)/2-0.30*sc*1000;      // (0.6 of the height in the board's middle)
+  for(const [q,a] of cs){if(!q)continue;const C=q[1].map(c=>{const r=[];for(let i=0;i<c.length;i+=2)r.push(new THREE.Vector2(c[i],c[i+1]));return r;}),ar=C.map(c=>THREE.ShapeUtils.area(c)),big=ar.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);
+    const out=C.filter((c,i)=>ar[i]*big>0),ho=C.filter((c,i)=>ar[i]*big<0);
+    for(const S of out){const inS=ho.filter(c=>{let k=false;const p=c[0];for(let i=0,j=S.length-1;i<S.length;j=i++)if((S[i].y>p.y)!==(S[j].y>p.y)&&p.x<(S[j].x-S[i].x)*(p.y-S[i].y)/(S[j].y-S[i].y)+S[i].x)k=!k;return k;}),all=S.concat(...inS);
+      const X=p=>[(p.x+a-x/2)*sc,z0+p.y*sc];let tri=[];try{tri=THREE.ShapeUtils.triangulateShape(S.slice(),inS.map(c=>c.slice()));}catch(e){}
+      for(const t of tri)for(const i of t){const p=X(all[i]);P.push(p[0],p[1],deep?0.150:0.115);}
+      if(deep)for(const c of [S].concat(inS))for(let i=0;i<c.length;i++){const p=X(c[i]),r=X(c[(i+1)%c.length]);P.push(p[0],p[1],0.1,r[0],r[1],0.1,r[0],r[1],0.15,p[0],p[1],0.1,r[0],r[1],0.15,p[0],p[1],0.15);}}}
+  return P;}
+function stInk(c,far){const k=new THREE.Color(c).convertSRGBToLinear(),M=new THREE.MeshStandardMaterial({color:k,roughness:0.5,metalness:0,side:THREE.DoubleSide,flatShading:true});M.extensions={derivatives:true};(TLVST.ink||(TLVST.ink=new Set())).add(M);M.userData.k=k.r*0.3+k.g*0.6+k.b*0.1;M.emissive.copy(k);M.emissiveIntensity=0;if(far){M.polygonOffset=true;M.polygonOffsetFactor=-1;M.polygonOffsetUnits=-8;}return M;}
+function stSignsFar(){const by=new Map();for(const S of TLVST.shops){const o=S.o;if(!o.id)continue;let q=S.w0;try{q=stWord(o,false);}catch(e){console.warn('sign',o.name_he,e);continue;}
+    const m=new THREE.BufferGeometry(),A=new Float32Array(q.length);for(let i=0;i<q.length;i+=3){const u=q[i],v=-q[i+2];A[i]=o.o[0]-o.f[1]*u+o.f[0]*v;A[i+1]=o.y+q[i+1];A[i+2]=o.o[1]+o.f[0]*u+o.f[1]*v;}
+    if(!by.has(o.ink))by.set(o.ink,[]);by.get(o.ink).push(A);}
+  for(const [c,L] of by){const A=new Float32Array(L.reduce((s,a)=>s+a.length,0));let p=0;for(const a of L){A.set(a,p);p+=a.length;}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.computeBoundingSphere();const m=new THREE.Mesh(g,stInk(c,true));m.name='ST_names';m.castShadow=false;scene.add(m);}}
 // the shops' loader: a picture that several shops use (tex/<name>.jpg beside the .glb) is loaded once and kept (SHTEX)
 const SHTEX={};
 // (a phone: colours at 512 px, the printed goods at 1024, the rest at 256, and nothing of them kept in memory beside the
@@ -2443,19 +2519,41 @@ const ST_MAPS=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','ao
 function stLoader(){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);
   TLVST.L.register(P=>({name:'SB_shared_textures',loadTexture(i){const T=P.json.textures[i],I=P.json.images[T.source];if(!I.uri||I.uri.startsWith('data:'))return null;const u='assets/st/'+I.uri;
     return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;t.u=u;stPhoneTex(t,/_col\./.test(u)?(/\/(gk|sg|sign|board)/.test(u)?1024:512):256);ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
-function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?70:90,OUT=MOBILE?95:140,MAX=MOBILE?3:99;let out=false;
-  const L=TLVST.shops.map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).sort((a,b)=>a.d-b.d);     // (a phone holds the three nearest)
+function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?45:62,OUT=MOBILE?70:90,MAX=MOBILE?3:7;let out=false;
+  const L=TLVST.shops.map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).sort((a,b)=>a.d-b.d);     // (a phone holds the three nearest, a computer seven)
   for(let i=0;i<L.length;i++){const {S,d}=L[i];if(S.root&&(d>OUT||i>=MAX&&d>L[MAX-1].d+6)){tlvStreetOut(S);out=true;}}
   let n=TLVST.shops.filter(S=>S.root||S.busy).length;
   for(let i=0;i<Math.min(MAX,L.length);i++){const {S,d}=L[i];if(S.root||S.busy||d>=IN||n>=MAX||(MOBILE&&TLVST.shops.some(q=>q.busy)))continue;   // (a phone: one at a time)
-    n++;S.busy=true;if(!TLVST.L)stLoader();
-    TLVST.L.load(S.o.glb,g=>{S.busy=false;g.parser=null;if(Math.hypot(S.x-player.x,S.z-player.z)>OUT){tlvDispose(g.scene);stSweep();return;}tlvStreetIn(S,g.scene);},undefined,e=>{setTimeout(()=>{S.busy=false;},8000);console.warn('street shop',S.o.n,e);});}
-  if(out)stSweep();}
+    n++;S.busy=true;stTpl(S.o,tp=>{S.busy=false;if(!tp||Math.hypot(S.x-player.x,S.z-player.z)>OUT){stSweep();return;}S.tp=tp;tp.use.add(S);tlvStreetIn(S,stCopy(S,tp));stFarNear();},()=>{setTimeout(()=>{S.busy=false;},8000);});}
+  for(const n in TLVST.tp){const tp=TLVST.tp[n];if(tp.root&&!tp.use.size&&!TLVST.shops.some(S=>S.busy)&&(MOBILE||Object.keys(TLVST.tp).length>12)){delete TLVST.tp[n];if(tp.lm)tp.lm.dispose();tlvDispose(tp.root);out=true;}}
+  stFarNear();if(out)stSweep();}
+// a type's model, loaded once: its copies share its geometry, pictures and baked light, each with its own materials
+function stTpl(o,ok,no){let tp=TLVST.tp[o.n];if(tp){if(tp.root)ok(tp);else tp.q.push([ok,no]);return;}if(!TLVST.L)stLoader();
+  tp=TLVST.tp[o.n]={n:o.n,glb:o.glb,root:null,lm:null,use:new Set(),q:[[ok,no]]};
+  TLVST.L.load(tp.glb,g=>{g.parser=null;tp.root=g.scene;for(const f of tp.q)f[0](tp);tp.q=[];},undefined,e=>{console.warn('street shop',o.n,e);delete TLVST.tp[o.n];for(const f of tp.q)f[1]();});}
+const _stm=new THREE.Matrix4();
+function stCopy(S,tp){const o=S.o,mats=new Map(),r=tp.root.clone(true);r.traverse(m=>{if(!m.isMesh)return;const M=m.material;if(!mats.has(M))mats.set(M,M.clone());m.material=mats.get(M);m.material.name=M.name;});
+  const g=new THREE.Group();g.add(r);if(!o.id)return g;
+  g.position.set(o.o[0],0,o.o[1]);g.rotation.y=o.th;r.position.set(r.position.x-o.home[0],r.position.y,r.position.z-o.home[1]);g.updateMatrixWorld(true);
+  const kill=[],c=new THREE.Color(o.board).convertSRGBToLinear();
+  r.traverse(m=>{if(!m.isMesh)return;const M=m.material;
+    if(/_apron_out$/.test(M.name))kill.push(m);
+    else if(/_board_out$/.test(M.name))M.color.copy(c);
+    else if(/_awning_out$/.test(M.name)){M.onBeforeCompile=s=>{s.uniforms.stC={value:c};s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nuniform vec3 stC;'+ST_AWN).replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=stAwn(diffuseColor.rgb,stC);');};M.customProgramCacheKey=()=>'stawn';}
+    else if(/_lettersLit$/.test(M.name))m.geometry=stNoName(tp,m,o);});
+  for(const m of kill)m.parent.remove(m);
+  if(STFAR.GL){const q=stWord(o,true),G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(q,3));G.computeVertexNormals();const m=new THREE.Mesh(G,stInk(o.ink));m.name='sign_out';m.position.set(o.home[0],o.y,o.home[1]);const f=[Math.sin(Math.atan2(o.f[0],o.f[1])-o.th),Math.cos(Math.atan2(o.f[0],o.f[1])-o.th)];m.rotation.y=Math.atan2(-f[0],-f[1]);r.add(m);S.sign=m;}
+  g.updateMatrixWorld(true);return g;}
+// (the letters without the type's own name: what stands on the board, out of the index; made once a type)
+function stNoName(tp,m,o){const g0=m.geometry;if(g0.userData.nn)return g0.userData.nn;const A=g0.attributes.position,I=g0.index,n=I?I.count:A.count,v=new THREE.Vector3(),on=new Uint8Array(A.count),sc=A.normalized?1/32767:1;
+  for(let i=0;i<A.count;i++){v.set(A.getX(i)*sc,A.getY(i)*sc,A.getZ(i)*sc).applyMatrix4(m.matrixWorld);on[i]=stUV(o,v.x,v.z)[1]<-0.04&&v.y>o.y+2.6?1:0;}
+  const L=[];for(let i=0;i<n;i+=3){const a=I?I.getX(i):i,b=I?I.getX(i+1):i+1,c=I?I.getX(i+2):i+2;if(!(on[a]&&on[b]&&on[c]))L.push(a,b,c);}
+  const g=new THREE.BufferGeometry();for(const k in g0.attributes)g.setAttribute(k,g0.attributes[k]);g.setIndex(L);g.boundingSphere=g0.boundingSphere;return g0.userData.nn=g;}
 function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k]&&!M[k].shared)M[k].dispose();M.dispose();}});}
 function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
     inner:(x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;})};
-  root.name='ST_'+o.n;
-  root.traverse(m=>{if(!m.isMesh)return;const M=m.material,nm=m.name+'|'+((m.parent||{}).name||''),spin=/_spin/i.test(nm),out=spin||/_swv/.test(nm)||/_out$/i.test(M.name)||/_out/i.test(nm);
+  root.name='ST_'+(o.id||o.n);
+  root.traverse(m=>{if(!m.isMesh)return;if(m===S.sign){m.castShadow=false;SO.push(m);return;}const M=m.material,nm=m.name+'|'+((m.parent||{}).name||''),spin=/_spin/i.test(nm),out=spin||/_swv/.test(nm)||/_out$/i.test(M.name)||/_out/i.test(nm);
     if(spin)S.spin=/_spin/i.test(m.name)?m:m.parent;
     m.castShadow=out&&!MOBILE;m.receiveShadow=out;
     if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
@@ -2467,15 +2565,23 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R=
     (out?SO:SI).push(m);if(!out)mats.add(M);
     // (what stands in front of the shop, under its awning: light thrown back by the pavement by day, the shop's lamps at night)
     else if(!spin&&M.map&&/_(items|gk|fruit|turf|wood|signs|leaves|slab|nose)_out$/.test(M.name)){M.emissiveMap=M.map;(S.outM||(S.outM=[])).push(M);}});
-  new THREE.TextureLoader().load(o.lm,t=>{if(S.root!==root){t.dispose();return;}stPhoneTex(t,1024);t.encoding=THREE.sRGBEncoding;t.flipY=false;
+  const tp=S.tp,lit=t=>{if(S.root!==root)return;
     for(const M of mats){if(o.mats&&o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;}
       M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';M.needsUpdate=true;}
-    R.lmOk=1;},undefined,()=>{R.lmOk=1;});      // (no lightmap yet: the live lights, as it is)
-  scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
-function tlvStreetOut(S){S.outM=S.outN=S.mI=S.mO=S.swv=S.pole=null;if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
+    R.lmOk=1;};
+  scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);
+  if(tp.lm)lit(tp.lm);else if(tp.lq)tp.lq.push(lit);else{tp.lq=[lit];new THREE.TextureLoader().load(o.lm,t=>{if(TLVST.tp[tp.n]!==tp){t.dispose();return;}stPhoneTex(t,1024);t.encoding=THREE.sRGBEncoding;t.flipY=false;tp.lm=t;for(const f of tp.lq)f(t);tp.lq=null;},undefined,()=>{R.lmOk=1;tp.lq=null;});}}      // (no lightmap yet: the live lights, as it is)
+function tlvStreetOut(S){S.outM=S.outN=S.mI=S.mO=S.swv=S.pole=null;if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);S.root.traverse(m=>{if(m.isMesh)m.material.dispose();});if(S.sign){S.sign.geometry.dispose();TLVST.ink.delete(S.sign.material);S.sign=null;}S.root=null;S.spin=null;if(S.tp){S.tp.use.delete(S);S.tp=null;}stFree(S);
   if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
+// (what a shop left behind had built for it: its doors, their reflection and wall, its till, the screen's canvas and goods)
+function stFree(S){const D=S.door,T=S.till;
+  if(D){scene.remove(D.g);if(D.cube)D.cube.dispose();if(D.gm)D.gm.dispose();if(D.cm){for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(D.cm[k])D.cm[k].dispose();D.cm.dispose();}
+    if(D.B)for(let i=Math.floor((D.B.x0-1)/32);i<=Math.floor((D.B.x1+1)/32);i++)for(let j=Math.floor((D.B.z0-1)/32);j<=Math.floor((D.B.z1+1)/32);j++){const L=TLVS.poly.get(i+'|'+j),k=L?L.indexOf(D.B):-1;if(k>=0)L.splice(k,1);}
+    const k=DOORS.list.indexOf(D);if(k>=0)DOORS.list.splice(k,1);S.door=null;}
+  if(T&&T.g){if(T.Q)tillDone(T);T.a=null;T.near=false;scene.remove(T.g);T.keys.geometry.dispose();T.tex.dispose();T.cv.width=T.cv.height=0;T.screen.material.dispose();for(const k in T.items)scene.remove(T.items[k]);T.items={};T.g=T.tex=T.cv=null;T.cleared=undefined;}}
 // each shop's own warm light, falling out through its glass onto the pavement at night (tlvLampField)
-const ST_WARM={101:[1,.84,.62],102:[1,.76,.50],103:[1,.80,.56],104:[1,.68,.40],105:[1,.88,.72],106:[1,.80,.60],107:[1,.84,.64],108:[1,.82,.60],109:[1,.80,.66],110:[1,.68,.38]};
+const ST_WARM={101:[1,.84,.62],102:[1,.76,.50],103:[1,.80,.56],104:[1,.68,.40],105:[1,.88,.72],106:[1,.80,.60],107:[1,.84,.64],108:[1,.82,.60],109:[1,.80,.66],110:[1,.68,.38],
+  111:[1,.83,.62],112:[1,.84,.64],113:[.94,.98,1],114:[1,.70,.42],115:[1,.88,.72],116:[.92,.97,1],117:[1,.85,.66],118:[1,.88,.72]};
 // (the barber's chairs turn on their posts: a push from whoever brushes past, now and then a little of their own)
 const _sw=new THREE.Vector3();
 function stSwivel(S,dt){for(const c of S.swv){c.m.getWorldPosition(_sw);const d=Math.hypot(player.x-_sw.x,player.z-_sw.z),v=player.speed||player.v||0;
@@ -2488,13 +2594,13 @@ function tlvStreetFrame(dt){
   // what stands outside casts its shadow only close by)
   {let k=1;for(const S of TLVST.shops)if(S.root){const c=camera.position,q=stUV(S.o,c.x,c.z),U=Math.max(0,Math.abs(q[0])-S.o.W/2),inn=q[1]>-0.4&&q[1]<S.o.D+0.6&&U<0.5,see=inn||(q[1]<-0.4&&U<-3.2*q[1]+1&&Math.hypot(U,q[1])<62),sh=!MOBILE&&Math.hypot(U,q[1])<26;
     if(S.see!==see||S.seeR!==S.root){for(const m of S.mI)m.visible=see;S.see=see;}if(S.sh!==sh||S.seeR!==S.root){for(const m of S.mO)m.castShadow=sh;S.sh=sh;}S.seeR=S.root;if(Math.abs(q[0])<S.o.W/2+3&&q[1]<S.o.D+1&&q[1]>-9)k=Math.min(k,Math.max(0,Math.min(0.55,0.55*(0.3-q[1])/3)));}TLVST.aoS=k;}
-  const nk=Math.round(NIGHT.n*20)/20;for(const S of TLVST.shops)if(S.outM&&S.outN!==nk+'|'+(S.dark|0)){S.outN=nk+'|'+(S.dark|0);const n=S.dark?0:nk;for(const M of S.outM){M.emissive.setRGB(0.20+0.16*n,0.20+0.06*n,0.20-0.05*n);if(S.dark)M.emissive.multiplyScalar(1-nk);}}
+  const nk=Math.round(NIGHT.n*20)/20;if(TLVST.ink&&TLVST.inkN!==nk+TLVST.ink.size*2){TLVST.inkN=nk+TLVST.ink.size*2;for(const M of TLVST.ink)M.emissiveIntensity=(M.userData.k>0.25?0.9:0.15)*nk;}for(const S of TLVST.shops)if(S.outM&&S.outN!==nk+'|'+(S.dark|0)){S.outN=nk+'|'+(S.dark|0);const n=S.dark?0:nk;for(const M of S.outM){M.emissive.setRGB(0.20+0.16*n,0.20+0.06*n,0.20-0.05*n);if(S.dark)M.emissive.multiplyScalar(1-nk);}}
   for(const S of TLVST.shops){if(S.spin)S.spin.rotation.y+=dt*(S.pole?1.5:0.5);if(S.swv)stSwivel(S,dt);}if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);stDoors(dt);}
 // the street shops' people (while the player is within 45 m of a loaded shop): a seller at its counter, up to two
 // customers (one on a phone) who come along the sidewalk, go in, look round, queue at the till, pay and leave
 // with a bag, and people on the shop's outside seats. Inside, they walk a 0.25 m grid of the room's free floor
 // (round the furniture); they step aside for the player
-const STP_KIND={kiosk:'bag',juice:'paper',falafel:'paper',bakery:'paper',bikes:'bag',flowers:'paper',barber:'paper',grocery:'bag',icecream:'paper',books:'bag',cafe:'paper',clothes:'bag',phones:'bag'};
+const STP_KIND={kiosk:'bag',juice:'paper',falafel:'paper',bakery:'paper',bikes:'bag',flowers:'paper',barber:'paper',grocery:'bag',icecream:'paper',books:'bag',cafe:'paper',clothes:'bag',phones:'bag',shoes:'bag',pharmacy:'paper',toys:'bag',optics:'paper',housewares:'bag'};
 function stGrid(S){const o=S.o,st=0.25,y=o.y;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of o.rect){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}
   const obs=(o.walls||[]).concat(o.solids||[]).filter(w=>w.y0<y+1.6&&w.y0+w.h>y+0.1);
   const dS=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1e-9,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L2,0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};
@@ -2751,6 +2857,14 @@ const TILL_DEF={
   108:{c:[0.85,6.61],to:'+v',top:1.0,s:[0.85,7.12],q:[0.85,5.81],clr:[0.5,1.2,6.24,6.84],more:[[1.55,5.2],[1.7,4.4]]},
   109:{c:[-1.5,4.39],to:'+v',top:1.0,s:[-1.5,4.9],q:[-1.5,3.6],clr:[-1.86,-1.1,4.0,4.62],more:[[-1.4,2.75],[-1.3,1.95]]},
   110:{c:[0.4,6.46],to:'+v',top:1.0,s:[0.4,6.97],q:[0.4,5.66],clr:[0.04,0.78,6.05,6.66],more:[[0.45,4.85]]},
+  111:{c:[0.55,6.61],to:'+v',top:1.0,s:[0.55,7.12],q:[0.55,5.81],clr:[0.2,0.9,6.24,6.84],more:[[0.2,5.0],[0.0,4.2]]},
+  112:{c:[0.15,6.61],to:'+v',top:1.0,s:[0.15,7.12],q:[0.15,5.81],clr:[-0.2,0.5,6.24,6.84],more:[[0.05,5.0],[0.0,4.2]]},
+  113:{c:[-0.15,6.61],to:'+v',top:1.0,s:[-0.15,7.12],q:[-0.15,5.81],clr:[-0.5,0.2,6.24,6.84],more:[[0,5.0],[0,4.2]]},
+  114:{c:[-1.47,6.75],to:'-u',top:1.02,s:[-1.98,6.75],q:[-0.68,6.75],clr:[-1.69,-1.09,6.35,7.2],more:[[-0.5,5.85],[-0.4,4.95]]},
+  115:{c:[0.85,6.61],to:'+v',top:1.0,s:[0.85,7.12],q:[0.85,5.81],clr:[0.5,1.2,6.24,6.84],more:[[0.1,5.3],[0.05,4.3]]},
+  116:{c:[0.1,6.61],to:'+v',top:1.0,s:[0.1,7.12],q:[0.1,5.81],clr:[-0.25,0.45,6.24,6.84],more:[[0.3,5.0],[0.9,4.3]]},
+  117:{c:[0.6,6.61],to:'+v',top:1.0,s:[0.6,7.12],q:[0.6,5.81],clr:[0.25,0.95,6.24,6.84],more:[[1.05,5.0],[1.1,4.1]]},
+  118:{c:[0.45,6.61],to:'+v',top:1.0,s:[0.45,7.12],q:[0.45,5.81],clr:[0.1,0.8,6.24,6.84],more:[[1.1,5.2],[1.6,4.4]]},
   14:{c:[-1.25,7.7],to:'-u',top:1.02,s:[-1.76,7.7],q:[-0.46,7.7],clr:[-1.47,-0.87,7.3,8.25],more:[[-0.3,6.8],[-0.2,5.9]],kind:'cafe'},
   19:{c:[-1.36,9.27],to:'+v',top:1.01,s:[-1.36,9.78],q:[-1.36,8.4],clr:[-1.935,-0.98,8.9,9.5],more:[[-0.5,8.2],[0.2,7.6]],kind:'clothes'},
   20:{c:[0.15,9.52],to:'+v',top:1.09,s:[0.15,10.03],q:[0.15,8.6],clr:[-0.14,0.8,9.16,9.76],more:[[0.15,7.8],[0.15,7.0]],kind:'phones'}};
@@ -2759,7 +2873,9 @@ const TILL_GOODS={kiosk:[['במבה גדולה',8],['מים מינרליים',6]
   bikes:[['פנימית 20 אינץ׳',35],['קסדה',149],['מנעול',89],['תיקון פנצ׳ר',50],['פעמון',25]],flowers:[['זר ורדים',89],['חמניות',45],['עציץ',39],['סרט ועטיפה',12],['אגרטל',55]],
   barber:[['תספורת גבר',70],['זקן ועיצוב',45],['ווקס',39],['שמן זקן',55],['חפיפה',20]],grocery:[['חלב 3%',7],['לחם אחיד',8],['ביצים L',14],['עגבניות ק״ג',7],['פסטה',6],['קוטג׳',6]],
   icecream:[['גביע שני כדורים',22],['כדור פיסטוק',16],['מילקשייק תות',28],['וופל בלגי',34],['תוספת סוכריות',3]],books:[['רומן יד שנייה',25],['ספר מהארגז',10],['תקליט',40],['אטלס ישן',60],['שלושה ספרים',25]],
-  cafe:[['הפוך גדול',15],['אספרסו',9],['קרואסון',14],['קפה קר',18],['עוגת גבינה',34]],clothes:[['חולצת פשתן',129],['ג׳ינס',219],['גרביים',25],['כובע',69],['צעיף',79]],phones:[['כיסוי',59],['מגן מסך',49],['מטען מהיר',89],['אוזניות',199],['כבל',39]]};
+  cafe:[['הפוך גדול',15],['אספרסו',9],['קרואסון',14],['קפה קר',18],['עוגת גבינה',34]],clothes:[['חולצת פשתן',129],['ג׳ינס',219],['גרביים',25],['כובע',69],['צעיף',79]],phones:[['כיסוי',59],['מגן מסך',49],['מטען מהיר',89],['אוזניות',199],['כבל',39]],
+  shoes:[['נעלי ריצה',249],['סנדלים',149],['מגפיים',329],['גרביים 3 זוגות',30],['משחת נעליים',22]],pharmacy:[['ויטמין C',39],['קרם הגנה',59],['שמפו',24],['פלסטרים',12],['משחת שיניים',15]],
+  toys:[['דובי',69],['פאזל 100',45],['כדור',29],['קוביות',89],['מכונית מרוץ',79]],optics:[['משקפי שמש',199],['שעון יד',249],['טבעת כסף',180],['תמיסה לעדשות',35],['שרשרת',129]],housewares:[['מחבת',79],['סט כוסות',49],['סיר 24 ס״מ',129],['מגבת מטבח',10],['קערה',19]]};
 const TILLS={list:null,G:null,busy:false,mat:null,S:[],on:true,force:null};
 const _tM=new THREE.Matrix4(),_tT=new THREE.Vector3(),_tM2=new THREE.Matrix4(),_tQ=new THREE.Quaternion(),_tQ2=new THREE.Quaternion(),_tQ3=new THREE.Quaternion(),_tX=new THREE.Vector3(),_tA=new THREE.Vector3(),_tN=new THREE.Vector3(),
   _tG=new THREE.Vector3(),_tW=new THREE.Vector3(),_tV=new THREE.Vector3(),_tC=new THREE.Vector3(),_tO=new THREE.Vector3(),_tH=new THREE.Vector3();
@@ -2786,19 +2902,19 @@ function tillSetup(){                                  // (the shops known: a ti
   for(const S of all){const n=S.o.n,D=TILL_DEF[n];if(!D)continue;const o=S.o,d=D.to==='+v'?o.f:[o.f[1],-o.f[0]],th=Math.atan2(d[0],d[1]),p=stLocal(o,D.c[0],D.c[1]),y=o.y+0.024+D.top;
     const T={n,D,S,th,d,x:p[0],y,z:p[1],q:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),th),M:new THREE.Matrix4(),near:false,g:null,mode:'idle',rows:[],cur:'',tot:0,dirty:true,
       dr:{s:0,to:0},pr:{s:0,to:0},hit:new Map(),items:{},ps:{x:0.3,z:0.12,r:0}};
-    T.M.compose(new THREE.Vector3(T.x,y,T.z),T.q,new THREE.Vector3(1,1,1));T.edge=0.23;T.front=-(D.to==='+v'?Math.max(0.2,D.c[1]-0.0-({101:4.83,102:0.48,103:5.8,104:3.98,105:6.53,106:4.33,107:6.18,108:6.18,109:3.98,110:6.03,19:8.9,20:9.07}[n])):0.37);
+    T.M.compose(new THREE.Vector3(T.x,y,T.z),T.q,new THREE.Vector3(1,1,1));T.edge=0.23;T.front=-(D.to==='+v'?Math.max(0.2,D.c[1]-0.0-({101:4.83,102:0.48,103:5.8,104:3.98,105:6.53,106:4.33,107:6.18,108:6.18,109:3.98,110:6.03,19:8.9,20:9.07}[n]||6.18)):0.37);
     const P=(a,k)=>{const w=stLocal(o,a[0],a[1]);return {x:w[0],y:o.y+0.03,z:w[1],yaw:Math.atan2(k*d[0],k*d[1]),kind:k>0?'queue':'counter'};};
     const old=(o.spots||[]).filter(s=>s.kind==='queue').slice(1),q0=[P(D.q,1)],more=D.more?D.more.map(a=>P(a,1)):old;
     o.spots=(o.spots||[]).filter(s=>s.kind!=='queue'&&s.kind!=='counter').concat([P(D.s,-1)],q0,more);
     S.till=T;TILLS.list.push(T);}}
 // what stood at the till's place in the shop's own mesh: its triangles taken out
-function tillClear(T){const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T.S.root.updateWorldMatrix(true,true);
+function tillClear(T){if(T.S.tp){if(T.S.tp.clr!==undefined){T.cleared=T.S.tp.clr;return;}}const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T.S.root.updateWorldMatrix(true,true);
   T.S.root.traverse(m=>{if(!m.isMesh||!m.geometry.index)return;if(T.S.mall){let p=m,k=0;while(p){const r=/^S3_(\d+)/.exec(p.name||'');if(r){k=+r[1];break;}p=p.parent;}if(k!==T.n)return;}
     const g=m.geometry,A=g.attributes.position,I=g.index,N=A.count,inn=new Uint8Array(N),sc=A.normalized?(A.array instanceof Int16Array?1/32767:A.array instanceof Uint16Array?1/65535:A.array instanceof Int8Array?1/127:1/255):1;let any=0;
     for(let i=0;i<N;i++){_tV.set(A.getX(i)*sc,A.getY(i)*sc,A.getZ(i)*sc).applyMatrix4(m.matrixWorld);if(_tV.y<y0||_tV.y>y1)continue;const uv=stUV(o,_tV.x,_tV.z);if(uv[0]>c[0]&&uv[0]<c[1]&&uv[1]>c[2]&&uv[1]<c[3]){inn[i]=1;any=1;}}
     if(!any)return;const I2=I.clone(),a=I2.array;let ch=0;for(let i=0;i<a.length;i+=3)if(inn[a[i]]&&inn[a[i+1]]&&inn[a[i+2]]){a[i+1]=a[i+2]=a[i];ch++;}
     if(ch){g.setIndex(I2);n+=ch;}});       // (its own index: the file's one-quad pieces, ceilings and signs, share theirs)
-T.cleared=n;}
+T.cleared=n;if(T.S.tp)T.S.tp.clr=n;}
 function tillBuild(T){const G=TILLS.G,g=T.g=new THREE.Group();g.name='TILL_'+T.n;g.position.set(T.x,T.y,T.z);g.quaternion.copy(T.q);
   for(const k of ['body','keys','drawer','screen','rcpt','prop']){const s=G['T'+T.n+'_'+k];if(!s)continue;const m=T[k]=new THREE.Mesh(k==='keys'?s.geometry.clone():s.geometry,TILLS.mat);m.castShadow=false;m.receiveShadow=!MOBILE&&k!=='screen';g.add(m);}
   T.K=JSON.parse(G['T'+T.n+'_body'].userData.json);
@@ -2859,6 +2975,7 @@ function sellAway(T){const q=T.a&&T.a.q;if(!q)return 0;const X=T.x+T.d[0]*SELLZ,
 const SELL={101:{w:[[-0.62,-0.85],[0.44,0.12]],s:[[-0.9,0.66],[-1.6,0.7]],z:0.66},102:{w:[[-0.62,-0.85],[0.42,0.1]],s:[[-0.7,0.8],[-1.3,0.9]],z:0.66},103:{w:[[0.6,0.34],[0.42,0.08]],s:[[-1.0,0.58],[-1.6,0.58]],z:0.6},
   104:{w:[[0.5,0.22],[-0.36,-0.6]],s:[[-0.8,0.8],[-1.5,0.9]],z:0.66},105:{w:[[-0.5,-0.72],[0.4,0.06]],s:[[-0.9,0.53],[-1.6,0.5]],z:0.57},106:{w:[[0.42,0.14]],s:[[0.9,0.8],[1.6,0.7]],z:0.66},
   107:{w:[[0.42,0.1]],s:[[0.7,0.5],[-0.5,0.55]],z:0.58},108:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.9,0.6],[-1.6,0.6]],z:0.62},109:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.8,0.8],[-1.5,0.9]],z:0.66},110:{w:[[0.42,0.1]],s:[[0.55,0.6],[-0.7,0.6]],z:0.62},
+  111:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.9,0.6],[0.8,0.62]],z:0.62},112:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.9,0.6],[0.9,0.62]],z:0.62},113:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-1.2,0.6],[1.2,0.62]],z:0.62},115:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[0.8,0.6],[1.4,0.62]],z:0.62},116:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[1.0,0.6],[1.6,0.62]],z:0.62},117:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.8,0.6],[0.9,0.62]],z:0.62},118:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.8,0.6],[0.9,0.62]],z:0.62},114:{w:[[-0.6,-0.8],[0.42,0.1]],s:[[-0.9,0.55],[-1.5,0.55]],z:0.58},
   14:{w:[[-0.6,-0.8],[0.42,0.1]],s:[[-0.9,0.55],[-1.5,0.55]],z:0.58},19:{w:[[0.62,0.36],[0.42,0.1]],s:[[-0.7,0.8],[0.6,0.8]],z:0.66},20:{w:[[-0.6,-0.84],[1.0,0.72]],s:[[0.9,0.8],[1.6,0.85]],z:0.66}};
 // where a hand goes: {p:[x,y,z] or fn(t), r: 'palm'|'tip'|'wrist', f: fingers' way and a: from the little finger to the index
 // (in their own right, up, ahead), c: the fingers, om: how briskly}
@@ -3082,7 +3199,7 @@ function tillServe(T,c,end){const a=T.a;if(a)tillStop(T);T.cust=c;c.till=T;c.tri
   T.rows=[];T.tot=0;T.cur='';T.cash=cash;
   // (the hands meet half way between the two of them, beside the screen)
   const lz=q=>(q.x-T.x)*T.d[0]+(q.z-T.z)*T.d[1],mz=(lz(a.q)+lz(c))/2,TX1=[-0.3,0.23,mz],TX2=[-0.32,0.31,mz];
-  const goods=TILL_GOODS[T.S.o.kind]||TILL_GOODS.kiosk,items=[];for(let i=0,n=T.S.o.kind==='bikes'||T.S.o.kind==='phones'?1+Math.floor(rand(0,2)):1+Math.floor(rand(0,3));i<n;i++)items.push(pick(goods));
+  const goods=TILL_GOODS[T.S.o.kind]||TILL_GOODS.kiosk,items=[];for(let i=0,n=/^(bikes|phones|optics|shoes)$/.test(T.S.o.kind)?1+Math.floor(rand(0,2)):1+Math.floor(rand(0,3));i<n;i++)items.push(pick(goods));
   const scr={p:T.K.scr},kb={p:[0,0.12,0.09]};let t=0.05;
   at(t,()=>{a.look={q:c,om:6};b.look={q:a.q,om:6};T.mode='sale';T.dirty=true;});at(t+0.45,()=>{a.nod=0;});at(t+0.8,()=>{b.nod=0;});at(t+0.3,()=>sellTo(T,0,typeZ(T)));at(t+0.55,()=>tHome(T,a));t+=1.35;
   items.forEach((it,i)=>{
@@ -3516,7 +3633,8 @@ function tlvBuildings(t,J){
           tlvQuad(A,[[ax,yg,az],[cx,yg,cz],[qx,yg,qz],[px,yg,pz]],[0,-1,0],[st.fh,0,7,W],C);
           tlvQuad(A,[[ax,yg,az],[cx,yg,cz],[cx,y1,cz],[ax,y1,az]],N,[st.fh,L,code(st.type,rb),W],C,[[0,st.fh],[L,st.fh],[L,y1-y0],[0,y1-y0]]);
         }else{
-          for(const G of Gs)tlvQuad(G,[[ax,y0,az],[cx,y0,cz],[cx,y1,cz],[ax,y1,az]],N,[st.fh,L,code(st.type,rb),W],C,[[0,0],[L,0],[L,y1-y0],[0,y1-y0]]);}
+          const HO=ri===0&&TLVST.holes[b.id],PC=HO&&stHoles(HO,ax,az,cx,cz,L,y0)||[[0,L,y0]];      // (round the openings of its shops)
+          for(const [s0,s1,yb] of PC)for(const G of Gs){const X=s=>ax+dx/L*s,Z=s=>az+dz/L*s;tlvQuad(G,[[X(s0),yb,Z(s0)],[X(s1),yb,Z(s1)],[X(s1),y1,Z(s1)],[X(s0),y1,Z(s0)]],N,[st.fh,L,code(st.type,rb),W],C,[[s0,yb-y0],[s1,yb-y0],[s1,y1-y0],[s0,y1-y0]]);}}
       }});
     let tri=[];const pts=rings[0].concat(...rings.slice(1));
     try{tri=THREE.ShapeUtils.triangulateShape(rings[0].map(([x,z])=>new V(x,z)),rings.slice(1).map(R=>R.map(([x,z])=>new V(x,z))));}catch(e){tri=[];}
@@ -13959,7 +14077,8 @@ function drawMap(){
 // sets a goal, shown on the small map too with the way left to it. On your own the game waits while it is open
 // =====================================================================================================
 const BM={on:false,x:0,z:0,s:1,goal:null,p:new Map(),busy:0,moved:0};
-const BM_KIND={kiosk:['🏪','קיוסק'],juice:['🍊','מיצים'],falafel:['🥙','פלאפל'],bakery:['🥐','מאפייה'],bikes:['🚲','אופניים'],flowers:['💐','פרחים'],barber:['💈','מספרה'],grocery:['🛒','מכולת'],icecream:['🍦','גלידה'],books:['📚','ספרים']};
+const BM_KIND={kiosk:['🏪','קיוסק'],juice:['🍊','מיצים'],falafel:['🥙','פלאפל'],bakery:['🥐','מאפייה'],bikes:['🚲','אופניים'],flowers:['💐','פרחים'],barber:['💈','מספרה'],grocery:['🛒','מכולת'],icecream:['🍦','גלידה'],books:['📚','ספרים'],
+  clothes:['👕','בגדים'],shoes:['👟','נעליים'],pharmacy:['💊','בית מרקחת'],cafe:['☕','בית קפה'],toys:['🧸','צעצועים'],phones:['📱','טלפונים'],optics:['👓','משקפיים ותכשיטים'],housewares:['🍳','כלי בית']};
 function mapPlaces(){if(BM.L)return BM.L;const L=[];if(TLVD){for(const S of TLVST.shops){const k=BM_KIND[S.o.kind];if(k)L.push({x:S.o.outside[0],z:S.o.outside[1],e:k[0],n:k[1]});}
     const E=TLVD.dz&&TLVD.dz.entrances;if(E&&E.length)E.forEach((e,i)=>L.push({x:e.x,z:e.z,e:'🛍️',n:i?'כניסה לסנטר':'דיזנגוף סנטר',big:!i}));}
   return BM.L=L;}

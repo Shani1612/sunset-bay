@@ -4,7 +4,7 @@
 
 The host wraps the page in its own doctype/head/body, so those are stripped,
 and it doesn't serve .glb files, so the page loads each model from
-assets/<name>.glb.txt (the .glb as base64). The page may not fetch the Draco
+assets/<name>.glb.txt (the .glb, packed with gzip -9 or not, as base64: the page tells which). The page may not fetch the Draco
 decoder from a CDN either, so publish models without Draco compression:
 
     npx @gltf-transform/cli copy city/assets/city.glb out/assets/city.glb
@@ -37,14 +37,30 @@ print('ok', len(s))
 anchor = "gltfL.setDRACOLoader(draco);"
 assert s.count(anchor) == 1
 loader = anchor + """
+// (published page) a file as base64 text, most of them packed with gzip: its bytes. Browsers without DecompressionStream
+// (before Safari 16.4) unpack it with gunz
+function gunz(s){let p=10,f=s[3],B=0,n=0,o=0;if(f&4)p+=2+s[p]+(s[p+1]<<8);if(f&8)while(s[p++]);if(f&16)while(s[p++]);if(f&2)p+=2;
+  const L=s.length,out=new Uint8Array((s[L-4]|s[L-3]<<8|s[L-2]<<16|s[L-1]<<24)>>>0),bits=k=>{while(n<k){B|=s[p++]<<n;n+=8;}const v=B&((1<<k)-1);B>>>=k;n-=k;return v;},
+    tab=l=>{const c=new Uint16Array(16),o=new Uint16Array(16),y=new Uint16Array(l.length);for(const x of l)c[x]++;c[0]=0;for(let i=1;i<16;i++)o[i]=o[i-1]+c[i-1];l.forEach((x,i)=>{if(x)y[o[x]++]=i;});return {c,y};},
+    sym=t=>{let c=0,f=0,i=0;for(let l=1;l<16;l++){c|=bits(1);const k=t.c[l];if(c-k<f)return t.y[i+c-f];i+=k;f=(f+k)<<1;c<<=1;}throw new Error('gzip');},
+    LB=[3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258],LX=[0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0],
+    DB=[1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577],DX=[0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  for(let end=0;!end;){end=bits(1);const k=bits(2);if(k===0){B=0;n=0;const l=s[p]|s[p+1]<<8;p+=4;out.set(s.subarray(p,p+l),o);p+=l;o+=l;continue;}
+    let lt,dt;if(k===1){const l=[];for(let i=0;i<288;i++)l.push(i<144?8:i<256?9:i<280?7:8);lt=tab(l);dt=tab(new Array(30).fill(5));}
+    else{const a=bits(5)+257,b=bits(5)+1,c=bits(4)+4,q=new Array(19).fill(0),O=[16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];for(let i=0;i<c;i++)q[O[i]]=bits(3);const t=tab(q),l=[];
+      while(l.length<a+b){const y=sym(t);if(y<16)l.push(y);else{const v=y===16?l[l.length-1]:0;for(let r=y===16?3+bits(2):y===17?3+bits(3):11+bits(7);r--;)l.push(v);}}lt=tab(l.slice(0,a));dt=tab(l.slice(a));}
+    for(;;){const y=sym(lt);if(y<256)out[o++]=y;else if(y===256)break;else{let l=LB[y-257]+bits(LX[y-257]);const d=sym(dt),e=DB[d]+bits(DX[d]);while(l--){out[o]=out[o-e];o++;}}}}
+  return out;}
+function b64File(url){return fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
+  const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);if(b[0]!==31||b[1]!==139)return b.buffer;
+  if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});}
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
 function loadB64(url,onLoad,onProgress,onError){
   if(tlvSkip(url,onLoad,onError))return;
   manager.itemStart(url);
   const bad=e=>{(onError||console.error)(e);manager.itemError(url);manager.itemEnd(url);};
-  fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
-    const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
-    gltfL.parse(b.buffer,'assets/',g=>{onLoad(g);manager.itemEnd(url);},bad);
+  b64File(url).then(b=>{
+    gltfL.parse(b,'assets/',g=>{onLoad(g);manager.itemEnd(url);},bad);
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
@@ -59,9 +75,9 @@ for a, b in (("gltfL.load('assets/tlvtrees.glb',", "loadB64('assets/tlvtrees.glb
 left = re.findall(r"gltfL\.load\([^,]*", s)
 assert not left, left   # (a model left out here would be missing from the page)
 # the street shops (TLVST): base64 too, each fetched when the player comes near, not through the manager
-a = "TLVST.L.load(S.o.glb,"
+a = "TLVST.L.load(tp.glb,"
 assert s.count(a) == 1, a
-s = s.replace(a, "loadB64st(S.o.glb,")
+s = s.replace(a, "loadB64st(tp.glb,")
 a = "TLVST.L.load('assets/tills.glb',"
 assert s.count(a) == 1, a
 s = s.replace(a, "loadB64st('assets/tills.glb',")
@@ -72,9 +88,8 @@ anchor = "const TLVST={"
 assert s.count(anchor) == 1
 s = s.replace(anchor, """function loadB64st(url,onLoad,onProgress,onError){
   const bad=onError||console.error;
-  fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
-    const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
-    TLVST.L.parse(b.buffer,'assets/st/',onLoad,bad);
+  b64File(url).then(b=>{
+    TLVST.L.parse(b,'assets/st/',onLoad,bad);
   }).catch(bad);
 }
 """ + anchor, 1)
@@ -84,9 +99,8 @@ assert s.count(anchor) == 1
 s = s.replace(anchor, anchor + """
 function loadB64npc(url,onLoad,onProgress,onError){
   const bad=onError||console.error;
-  fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
-    const bin=atob(t.trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);
-    npcL.parse(b.buffer,'assets/npc/',onLoad,bad);
+  b64File(url).then(b=>{
+    npcL.parse(b,'assets/npc/',onLoad,bad);
   }).catch(bad);
 }""", 1)
 a = "npcL.load('assets/npc/'+id+'.glb',"
@@ -99,7 +113,7 @@ s = s.replace(a, "loadNPCs(%s);" % json.dumps(npcs, separators=(',', ':')))
 # the modular people's skeletons and parts: base64 text
 b0 = "const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});"
 assert s.count(b0) == 1
-s = s.replace(b0, "const ppBuf=url=>fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{const n=atob(t.trim()),b=new Uint8Array(n.length);for(let i=0;i<n.length;i++)b[i]=n.charCodeAt(i);return b.buffer;});")
+s = s.replace(b0, "const ppBuf=b64File;")
 # the label atlas's index: into the page
 a = "new THREE.FileLoader(manager).load('assets/tex/labels.json',t=>{try{LABELS=JSON.parse(t);}catch(e){console.warn('labels',e);}},undefined,e=>console.warn('labels',e));"
 assert s.count(a) == 1, a

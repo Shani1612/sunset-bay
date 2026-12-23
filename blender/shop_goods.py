@@ -97,12 +97,12 @@ HAIR = [('שמפו', '#1f2a36', '#d8b46a'), ('מרכך', '#e9e3d6', '#1f2a36'), 
         ('טלק', '#f4f2ec', '#b02a3a'), ('חימר', '#3a3a3c', '#e8a03a'), ('מסכה', '#7a3a6a', '#f6e4ee'), ('סרום', '#c9a24a', '#2a1e10'), ('פומדה', '#7a1f23', '#f2dca8'), ('מי ורדים', '#e8a8b4', '#6a1f3a')]
 
 
-def label(nm, c, fg, rg, w=220, h=220, sub='לשימוש יומיומי · 250 מ"ל'):
+def label(nm, c, fg, rg, w=220, h=220, sub='לשימוש יומיומי · 250 מ"ל', brand='סלסול'):
     c, fg = rgb(c), rgb(fg); im = Image.new('RGB', (w, h), c); d = ImageDraw.Draw(im); k = int(rg.integers(0, 3))
     if k == 0: d.rectangle((0, h * 0.24, w, h * 0.70), fill=fg); f2 = c
     elif k == 1: d.rectangle((10, 12, w - 11, h - 13), outline=fg, width=4); d.line((26, h * 0.68, w - 26, h * 0.68), fill=fg, width=3); f2 = fg
     else: d.polygon([(0, h * 0.62), (w, h * 0.80), (w, h), (0, h)], fill=mix(c, fg, 0.8)); f2 = fg
-    text(d, (w / 2, h * 0.46), nm, int(h * 0.28), f2, 'd', w * 0.80); text(d, (w / 2, h * 0.88), sub, int(h * 0.075), c if k == 2 else fg, 'b', w * 0.8); text(d, (w / 2, h * 0.14), 'סלסול', int(h * 0.12), fg, 'h', w * 0.6); return im
+    text(d, (w / 2, h * 0.46), nm, int(h * 0.28), f2, 'd', w * 0.80); text(d, (w / 2, h * 0.88), sub, int(h * 0.075), c if k == 2 else fg, 'b', w * 0.8); text(d, (w / 2, h * 0.14), brand, int(h * 0.12), fg, 'h', w * 0.6); return im
 
 
 def head(i, rg, w=200, h=250):
