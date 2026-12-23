@@ -2446,6 +2446,7 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R=
     for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
       const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.half=1;T.needsUpdate=true;}}
     if(spin){if(o.kind==='barber'){M.emissiveMap=M.map;M.emissive=new THREE.Color(0.45,0.45,0.45);S.pole=M;}else M.emissive=new THREE.Color(0.35,0.12,0.03);}
+    if(/_(apron|slab)_out$/.test(M.name)){M.polygonOffset=true;M.polygonOffsetFactor=/apron/.test(M.name)?-6:-5;M.polygonOffsetUnits=-12;}      // (over the lawn, which is itself drawn a little forward)
     if(/_swv/.test(m.name)){m.updateMatrixWorld(true);(S.swv||(S.swv=[])).push({m,a:0,w:0,t:rand(6,20)});}
     (out?SO:SI).push(m);if(!out)mats.add(M);
     // (what stands in front of the shop, under its awning: light thrown back by the pavement by day, the shop's lamps at night)
