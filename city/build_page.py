@@ -84,6 +84,9 @@ s = s.replace(a, "loadB64st('assets/tills.glb',")
 a = "TLVST.L.load('assets/doors.glb',"
 assert s.count(a) == 1, a
 s = s.replace(a, "loadB64st('assets/doors.glb',")
+a = "TLVST.L.load('assets/cat.glb',"
+assert s.count(a) == 1, a
+s = s.replace(a, "loadB64st('assets/cat.glb',")
 anchor = "const TLVST={"
 assert s.count(anchor) == 1
 s = s.replace(anchor, """function loadB64st(url,onLoad,onProgress,onError){

@@ -9,7 +9,7 @@ from mathutils import Matrix, Vector
 
 SPEC = {   # n: kind, name on the pattern, board, letters, frame, light, gain, W
     111: ('clothes', 'קולב', '#2a2a2d', '#f4efe2', '#2f3236', 3400, 1.7, 6.5), 112: ('shoes', 'סוליה', '#5a3a28', '#f4e6c8', '#4a4d52', 3600, 1.7, 6.5), 113: ('pharmacy', 'מרקחת הצמח', '#f5f7f5', '#1f8a4a', '#e4e6e4', 5000, 1.5, 6.5), 114: ('cafe', 'קפה ברוש', '#20352c', '#f6f1df', '#2f3236', 2700, 2.2, 6.5),
-    115: ('toys', 'ארגז הצעצועים', '#f2c230', '#c8242c', '#e4e0d6', 4000, 1.6, 6.5), 116: ('phones', 'קליטה', '#16213a', '#7fd3e6', '#b9bdc2', 5000, 1.5, 6.0), 117: ('optics', 'עדשה', '#1f4e5a', '#f4efe2', '#b08a48', 3600, 1.8, 6.0), 118: ('housewares', 'סיר ומכסה', '#c8553d', '#fff6e6', '#b9bdc2', 4000, 1.6, 6.5)}
+    115: ('toys', 'ארגז הצעצועים', '#f2c230', '#c8242c', '#e4e0d6', 4000, 2.0, 6.5), 116: ('phones', 'קליטה', '#16213a', '#7fd3e6', '#b9bdc2', 5000, 1.5, 6.0), 117: ('optics', 'עדשה', '#1f4e5a', '#f4efe2', '#b08a48', 3600, 1.8, 6.0), 118: ('housewares', 'סיר ומכסה', '#c8553d', '#fff6e6', '#b9bdc2', 4000, 1.6, 6.5)}
 
 
 def sites(SITES, FRAME, WARM, GAIN):
@@ -33,7 +33,7 @@ def detail(D):
     D.DADO.update({114: ('#3f5f52', 1.15), 118: ('#9ab0a8', 1.10)})
     D.JAMB.update({111: '#8a8478', 112: '#b89a78', 113: '#cfd8d2', 114: '#5a6a5e', 115: '#e2b64a', 116: '#8f9aa6', 117: '#7f9aa0', 118: '#c99a80'})
     c = lambda ac, j, **k: dict(dict(ac=ac, jamb=j, planters=[], tins=[], cartons=[], lamps=3, bin=None, broom=None), **k)
-    D.CFG.update({111: c([-1.7], 1), 112: c([1.8], -1, tins=[(-3.0, -0.45, 1)]), 113: c([-2.0, -1.0], 1, bin=(3.02, -0.5)), 114: c([1.6], -1, planters=[(-2.7, -0.42, 0.8)], bin=(3.05, -0.45)), 115: c([-1.9], -1), 116: c([1.7, 0.7], 1, cartons=[(-2.7, -1.05)]), 117: c([-1.4], 1, tins=[(2.75, -0.45, 2)]), 118: c([2.0], -1)})
+    D.CFG.update({111: c([-1.7], 1), 112: c([1.8], -1, tins=[(-3.0, -0.45, 1)]), 113: c([-2.0, -1.0], 1, bin=(3.02, -0.5)), 114: c([1.6], -1), 115: c([-1.9], -1), 116: c([1.7, 0.7], 1, cartons=[(-2.7, -1.05)]), 117: c([-1.4], 1, tins=[(2.75, -0.45, 2)]), 118: c([2.0], -1)})
     i = lambda ac, ext, fan, fr, broom=None, cl=None: dict(ac=ac, ext=ext, fan=fan, frames=fr, broom=broom, clutter=cl)
     D.IN.update({111: i(('B', 1.5, 2.75), ('R', 0.75), ('B', 2.7, 2.45), ('B', 0.4, 1.95), None, (1.2, 6.42)), 112: i(('B', -2.3, 2.75), ('R', 0.75), ('R', 6.9, 2.4), ('R', 6.9, 1.75), None, (-0.9, 6.42)), 113: i(('B', 2.6, 2.75), ('L', 0.75), ('R', 7.3, 2.4), ('R', 7.3, 1.75), None, (1.5, 6.42)),
                  114: i(('R', 7.2, 2.75), ('B', 0.4), ('B', -1.4, 2.5), ('B', 1.0, 1.75), ('B', 0.05), None), 115: i(('B', -2.5, 2.75), ('R', 0.75), ('B', 2.7, 2.45), ('B', 2.5, 1.75), None, (1.2, 6.42)), 116: i(('B', 2.2, 2.75), ('L', 0.75), ('R', 7.2, 2.4), ('R', 7.2, 1.7), None, None),
@@ -74,7 +74,7 @@ def counter_(sb, c0, c1, body='wood', top='white', f=6.2, d=0.6, slats=True):
 def shelf_wall(sb, wall, s, L, zs, dep, key='white', back=None, h=None, div=1.2, lit=True, lip=None):
     """shelves along a wall: a back panel, uprights, boards at zs, a strip of light under each of the upper ones. Returns its frame"""
     M = WM(sb, wall, s); h = h or zs[-1] + 0.42
-    if back: sb.add(back, quad((-L / 2, -0.004, FZ), (L / 2, -0.004, FZ), (L / 2, -0.004, FZ + h), (-L / 2, -0.004, FZ + h)), M, bevel=False)
+    if back: sb.add(back, quad((-L / 2, -0.030, FZ), (L / 2, -0.030, FZ), (L / 2, -0.030, FZ + h), (-L / 2, -0.030, FZ + h)), M, bevel=False)
     n = max(1, round(L / div))
     for k in range(n + 1): bx(sb, key, 0.026, dep, h, M @ M_at(-L / 2 + L * k / n, -dep / 2, FZ))
     for z in zs: bx(sb, key, L, dep, 0.024, M @ M_at(0, -dep / 2, FZ + z - 0.024))
@@ -201,8 +201,11 @@ def shoes(sb):
     for j, (v, z) in enumerate(((0.42, 0.16), (0.66, 0.34), (0.90, 0.52))):
         bx(sb, 'wood', 4.0, 0.25, z, M_at(-1.05, v, FZ))
         for k in range(12): put_shoe(sb, r, M_at(-2.88 + 0.335 * k, v, FZ + z, rz=(k % 3 - 1) * 9 + rg.normal() * 5), (k * 5 + j * 4) % 14, pair=(k + j) % 4 == 0); pic_(sb, 'bx1', 0.05, 0.028, M_at(-2.72 + 0.335 * k, v - 0.10, FZ + z), 0.004, r) if k % 2 else None
+    for j, z in enumerate((0.98, 1.30, 1.62, 1.94)):      # (glass shelves full of shoes up to the top, as in the old shops of Allenby and Dizengoff)
+        sb.add('case', p_box(2.05, 0.26, 0.010), M_at(-2.05, 0.46, FZ + z - 0.010), uv='tri', scale=1.0, bevel=False); [tb(sb, 'items', [(x, 0.46, FZ + z - 0.01), (x, 0.46, FZ + z + 0.32)], 0.006, 'chrome', None, 5) for x in (-3.05, -2.05, -1.05)]
+        [put_shoe(sb, r, M_at(-2.92 + 0.215 * k, 0.46, FZ + z, rz=-58 + rg.normal() * 6), (k * 3 + j * 5) % 14) for k in range(9)]
     sb.solid_rect(-3.1, 0.98, 0.2, 1.06, 0.6, 'window')
-    for x, k in ((-2.1, 'ad0'), (-0.3, 'ad1')): X = M_at(x, 1.12, FZ + 1.35); pic_(sb, k, 1.5, 0.87, X, frame='white'); [tb(sb, 'items', [(q, 0, 0.87), (q, 0, CZ - FZ - 1.35)], 0.002, 'chrome', X, 4) for q in (-0.7, 0.7)]
+    for x, k in ((0.05, 'ad1'),): X = M_at(x, 1.12, FZ + 1.35); pic_(sb, k, 1.5, 0.87, X, frame='white'); [tb(sb, 'items', [(q, 0, 0.87), (q, 0, CZ - FZ - 1.35)], 0.002, 'chrome', X, 4) for q in (-0.7, 0.7)]
     # both walls: sloping shelves of single shoes over cupboards of boxes
     for wall, s, L, sd in (('L', 3.75, 4.5, 1), ('R', 3.7, 4.3, 2)):
         zs = (0.98, 1.26, 1.54, 1.82, 2.10); M = shelf_wall(sb, wall, s, L, zs, 0.30, key='wood', back='panel', h=2.42, div=1.1, lip=None); r = run(sb, M @ M_at(0, 0, FZ + 0.9), L, 1.6, 0.34); r2 = run(sb, M @ M_at(0, 0, FZ), L, 0.9, 0.36)
@@ -238,6 +241,8 @@ def shoes(sb):
     pic_(sb, 'sale', 0.34, 0.21, M_at(1.12, 6.30, FZ + 1.0)); pic_(sb, 'ruler', 0.12, 0.36, M_at(-0.35, 6.19, FZ + 0.4)); M = WM(sb, 'R', 6.35); bx(sb, 'wood', 0.60, 0.04, 1.75, M @ M_at(0, -0.02, FZ + 0.2)); sb.add('mirror', quad((-0.26, -0.042, FZ + 0.24), (0.26, -0.042, FZ + 0.24), (0.26, -0.042, FZ + 1.9), (-0.26, -0.042, FZ + 1.9)), M, uv='tri', bevel=False)
     spots_(sb, [(-1.7, v, -3.0, v) for v in (2.0, 3.2, 4.4, 5.6)] + [(1.7, v, 3.0, v) for v in (2.2, 3.4, 4.6)] + [(u, 1.5, u, 0.6) for u in (-2.4, -0.9, 0.4)] + [(0.0, 3.2, 0.9, 3.6), (0.0, 5.4, 0.0, 6.4)]); [downlight(sb, 0.0, v, 60.0) for v in (1.6, 3.8, 5.6)]
     sb.spot(-2.2, 3.7, -1, 0, 'browse'); sb.spot(2.15, 2.9, 1, 0, 'browse'); sb.spot(2.15, 4.6, 1, 0, 'browse'); sb.spot(0.1, 3.6, 1, 0, 'browse')
+    bx(sb, 'wood_out', 2.3, 0.26, 0.05, M_at(0.0, -0.18, 0.22)); [bx(sb, 'wood_out', 0.05, 0.22, 0.22, M_at(x, -0.18, 0.0)) for x in (-1.1, 0.0, 1.1)]; sb.solid_rect(-1.15, 1.12, -0.32, -0.05, 0.4, 'bench of shoes')
+    [gput(sb, None, shoe((k * 5 + 2) % 14)[0], M_at(-1.02 + 0.185 * k, -0.18, 0.27, rz=-62 + rg.normal() * 7)) for k in range(12)]
     # outside: a table of bargains in boxes
     for x in (-0.62, 0.62): [bx(sb, 'wood_out', 0.05, 0.05, 0.70, M_at(-1.7 + x, -1.12 + y, 0)) for y in (-0.22, 0.22)]
     bx(sb, 'wood_out', 1.4, 0.56, 0.03, M_at(-1.7, -1.12, 0.70))
@@ -273,7 +278,7 @@ def pharmacy(sb):
         r = run(sb, M_at(u, 2.27, FZ), 0.66, 1.4, 0.24); [(bx(sb, 'white', 0.62, 0.22, 0.016, M_at(u, 2.16, FZ + z - 0.016)), fill(sb, r, M_at(u, 2.27, 0), -0.3, 0.3, FZ + z, 0.21, 0.28, CAREG[3:5] if u < 0 else [CAREG[7], CAREG[8]], rg, rows=1, gap=0.02)) for z in (0.14, 0.46, 0.78, 1.08)]
     # the counter: white with a green band and a cross, a low wall of glass on it; behind it drawers, then medicines to the ceiling
     c0, c1 = -2.05, 1.95; counter_(sb, c0, c1, body='white', top='wood', slats=False); bx(sb, 'green', c1 - c0 + 0.005, 0.01, 0.10, M_at((c0 + c1) / 2, 6.196, FZ + 0.72))
-    for w, h in ((0.36, 0.12), (0.12, 0.36)): bx(sb, 'green', w, 0.02, h, M_at(-0.05, 6.19, FZ + 0.40 - h / 2))
+    for w, h, z in ((0.36, 0.12, 0), (0.12, 0.12, 0.12), (0.12, 0.12, -0.12)): bx(sb, 'green', w, 0.02, h, M_at(-0.05, 6.19, FZ + 0.34 + z))
     for u in (-1.35, 1.05): sb.add('case', p_box(0.75, 0.01, 0.34), M_at(u, 6.26, FZ + 1.0), uv='tri', scale=1.0, bevel=False); r = run(sb, M_at(u, 6.5, FZ + 1.0), 0.8, 0.3, 0.3); fill(sb, r, M_at(u, 6.52, 0), -0.36, 0.36, FZ + 1.0, 0.24, 0.3, [MEDS[8], MEDS[9], CAREG[9], CAREG[12]], rg, rows=2, gap=0.12)
     Mb = WM(sb, 'B', 0); L = 5.2; bx(sb, 'white', L, 0.42, 0.92, Mb @ M_at(0, -0.21, FZ)); r = run(sb, Mb @ M_at(0, 0, FZ), L, 0.94, 0.44); r2 = run(sb, Mb @ M_at(0, 0, FZ + 0.94), L, 1.9, 0.3)
     for j in range(5): [gput(sb, r, gbox(0.262, 0.012, 0.16, SH.at['drawer']), Mb @ M_at(-L / 2 + 0.145 + 0.273 * k, -0.427, FZ + 0.03 + 0.175 * j)) for k in range(19)]
@@ -291,6 +296,7 @@ def pharmacy(sb):
         for v in (1.6, 3.5, 5.4): bx(sb, 'white', 0.62, 0.62, 0.02, M_at(u, v, CZ - 0.02)); sb.add('lamp', quad((-0.28, 0.28, -0.022), (0.28, 0.28, -0.022), (0.28, -0.28, -0.022), (-0.28, -0.28, -0.022)), M_at(u, v, CZ), bevel=False); sb.light('AREA', (u, v, CZ - 0.04), 62.0, size=0.55, size_y=0.55, temp=5000, shape='RECTANGLE')
     downlight(sb, -1.2, 7.2, 60.0); downlight(sb, 1.2, 7.2, 60.0)
     sb.spot(-2.2, 3.4, -1, 0, 'browse'); sb.spot(2.2, 2.6, 1, 0, 'browse'); sb.spot(2.2, 4.4, 1, 0, 'browse'); sb.spot(0.0, 3.4, -1, 0, 'browse')
+    for x, k in ((-2.75, 'sun'), (2.75, 'bp')): pic_(sb, k, 0.62, 0.88, M_at(x, V0 + 0.10, FZ + 1.25, rz=0), 0.006)      # (posters on the glass)
     # outside: the green cross on its arm, both ways, lit; a bench; a rack of sandals
     x = -W / 2 - 0.02; bx(sb, 'black_out', 0.05, 0.74, 0.05, M_at(x, -0.40, 3.05 - 0.14))
     for (a, b) in ((0.60, 0.20), (0.20, 0.60)): bx(sb, 'black_out', 0.10, a, b, M_at(x, -0.62, 2.78 - b / 2 + 0.02)); [sb.add('cross_out', p_box(0.004, a - 0.05, b - 0.05), M_at(x + s_ * 0.052, -0.62, 2.78 - b / 2 + 0.045), uv='tri', scale=1.0, bevel=False) for s_ in (-1, 1)]
@@ -350,9 +356,8 @@ def cup_out(sb, u, v, z):
 def toy_mats():
     n = 115; base(n); sheet(n, SG.toy_sheet)
     for k, c in (('red', '#d8382c'), ('blue', '#2a6ac8'), ('yellow', '#f2c230'), ('green', '#3aa05a')): mdef(n, k, None, c, rough=0.45); mdef(n, k + '_out', None, c, rough=0.45, lm=False)
-    global DUCK, FOOTB
-    DUCK, _ = model('rubber_duck_toy', 'duck', 512); FOOTB, _ = model('football', 'footb', 512)
-    for k in ('duck', 'footb'): mdef(n, k, k, '#ffffff', 1.0)
+    global DUCK
+    DUCK, _ = model('rubber_duck_toy', 'duck', 512); mdef(n, 'duck', 'duck', '#ffffff', 1.0)
 
 
 def bear(sb, r, M, f, s=1.0, sit=True):
@@ -397,11 +402,11 @@ def toys(sb):
         if k == 0: sb.add('items', p_cyl(0.014, 0.035, 8), X @ M_at(0, -0.035, 0.062), cell='plastic_black', bevel=False); bx(sb, 'yellow', 0.065, 0.045, 0.045, X @ M_at(0, 0.035, 0.062))
     r = run(sb, M_at(tu, tv + 0.3, FZ + 0.48), 0.9, 0.5, 0.9)
     for k in range(17): gput(sb, r, skin(p_box(0.055, 0.055, 0.055), 'block', 18.0) if False else gbox(0.055, 0.055, 0.055, SH.at['block'], SH.at['block'], SH.at['block']), M_at(tu - 0.09 + 0.058 * (k % 4), tv - 0.12 + 0.06 * ((k // 4) % 3), FZ + 0.48 + 0.056 * (k // 8), rz=rg.normal() * 6))
-    [sb.add('duck', DUCK, M_at(tu - 0.05 + 0.13 * k, tv + 0.28, FZ + 0.48, rz=-30 + 25 * k, s=1.0), uv='own', bevel=False) for k in range(2)]
+    [sb.add('duck', DUCK, M_at(tu - 0.05 + 0.13 * k, tv + 0.28, FZ + 0.48, rz=-30, s=0.7), uv='own', bevel=False) for k in (1,)]
     cu, cv = 0.95, 2.75; X = M_at(cu, cv, FZ); [tb(sb, 'items', [(0.40 * math.cos(a), 0.40 * math.sin(a), 0), (0.40 * math.cos(a), 0.40 * math.sin(a), 0.95)], 0.010, 'chrome', X, 6) for a in np.linspace(0, 2 * math.pi, 9)[:-1]]; [tb(sb, 'items', [(0.40 * math.cos(a), 0.40 * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 17)], 0.008, 'chrome', X, 5) for z in (0.02, 0.32, 0.64, 0.95)]
     r = run(sb, X @ M_at(0, 0.4, 0), 0.8, 1.1, 0.8)
     for j in range(5):
-        for k in range(6 if j < 4 else 4): a = k * 1.05 + j * 0.5; R = 0.25 if k < 6 else 0; M = X @ M_at(R * math.cos(a), R * math.sin(a), 0.03 + 0.19 * j, rz=rg.uniform(0, 360), rx=rg.uniform(0, 90) * 0); ball(sb, r, M, (j + k) % 4, 0.112) if (j * 6 + k) % 4 else sb.add('footb', FOOTB, M, uv='own', bevel=False)
+        for k in range(6 if j < 4 else 4): a = k * 1.05 + j * 0.5; R = 0.25 if k < 6 else 0; M = X @ M_at(R * math.cos(a), R * math.sin(a), 0.03 + 0.19 * j, rz=rg.uniform(0, 360), rx=rg.uniform(0, 90) * 0); ball(sb, r, M, (j + k) % 4, 0.112)
     sb.solid_disc(cu, cv, 0.45, 1.0, 'balls')
     X = M_at(0.95, 4.45, FZ); sb.add('items', p_lathe([(0, 0), (0.36, 0), (0.46, 0.42), (0.44, 0.42), (0.35, 0.02)], 18), X, cell='basket', bevel=False); r = run(sb, X @ M_at(0, 0.4, 0.2), 0.95, 0.8, 0.8)
     for k in range(11): a = k * 2.4; R = 0.27 * math.sqrt(k / 11); bear(sb, r, X @ M_at(R * math.cos(a), R * math.sin(a), 0.36 + 0.10 * (1 - R / 0.3) + 0.04 * (k % 3), rz=rg.uniform(-60, 60), rx=rg.normal() * 16), k % 6, 0.95)
@@ -409,7 +414,7 @@ def toys(sb):
     # the counter with little things in jars, the painted wall behind, kites and balloons under the ceiling
     counter_(sb, -0.95, 1.75, body='white', top='yellow', slats=False); [bx(sb, ('red', 'blue', 'green', 'yellow')[k % 4], 0.30, 0.012, 0.70, M_at(-0.76 + 0.335 * k, 6.193, FZ + 0.18)) for k in range(8)]
     Mb = WM(sb, 'B', 0.1); pic_(sb, 'mural', 2.6, 1.56, Mb @ M_at(0.35, 0, FZ + 1.22)); bx(sb, 'white', 4.4, 0.36, 0.90, Mb @ M_at(0, -0.18, FZ)); r = run(sb, Mb @ M_at(0, 0, FZ + 0.9), 4.4, 0.45, 0.36); fill(sb, r, Mb, -2.18, 2.18, FZ + 0.90, 0.35, 0.36, T, rg, 1, 0.12, (1, 2)); solid_box(sb, Mb, -2.2, 2.2, 0, -0.38, 1.0, 'back')
-    for k in range(4): X = M_at(-0.72 + 0.19 * k, 6.36, FZ + 1.0); sb.add('case', p_lathe([(0, 0), (0.075, 0), (0.08, 0.17), (0.06, 0.2), (0, 0.2)], 12), X, uv='tri', scale=1.0, bevel=False); [sb.add('items', p_ell(0.015, 0.015, 0.013, 6, 4), X @ M_at(rg.normal() * 0.03, rg.normal() * 0.03, 0.015 + 0.13 * rg.random()), cell='candy%d' % ((k + q) % 4), bevel=False) for q in range(26)]
+    for k in range(4): X = M_at(-0.72 + 0.19 * k, 6.36, FZ + 1.0); sb.add('case', p_lathe([(0, 0), (0.075, 0), (0.08, 0.17), (0.06, 0.2), (0, 0.2)], 12), X, uv='tri', scale=1.0, bevel=False); [sb.add('items', p_ell(0.015, 0.015, 0.013, 6, 4), X @ M_at((0.016 + 0.040 * (q % 2)) * math.cos(q * 1.05), (0.016 + 0.040 * (q % 2)) * math.sin(q * 1.05), 0.014 + 0.021 * (q // 6)), cell='candy%d' % ((k + q) % 4), bevel=False) for q in range(36)]
     for k, (u, v, c) in enumerate(((-1.7, 2.2, 'red'), (0.4, 1.9, 'yellow'), (1.9, 3.4, 'blue'), (-0.2, 4.1, 'green'), (-1.9, 4.9, 'yellow'))):
         X = M_at(u, v, CZ - 0.45, rz=40 * k, rx=62); [sb.add(c if q % 2 == 0 else ('blue', 'red', 'yellow', 'yellow', 'red')[k], p_prism(P, 0.004), X, uv='tri', scale=1.0, bevel=False) for q, P in enumerate(([(0, 0), (0.30, 0.10), (0, 0.42)], [(0, 0), (0, 0.42), (-0.30, 0.10)], [(0, -0.42), (0.30, 0.10), (0, 0)], [(0, -0.42), (0, 0), (-0.30, 0.10)]))]; tb(sb, 'items', [(u, v, CZ), (u, v, CZ - 0.42)], 0.002, 'plastic_white', None, 4); tb(sb, 'items', [(0, -0.42, 0), (0.06, -0.60, 0), (-0.05, -0.78, 0), (0.04, -0.95, 0)], 0.004, 'plastic_red', X, 4)
     for k in range(7): a = k * 0.9; u, v = 2.15 + 0.16 * math.cos(a), 6.25 + 0.16 * math.sin(a); z = 2.15 + 0.15 * (k % 3); sb.add(('red', 'yellow', 'blue', 'green')[k % 4], p_ell(0.115, 0.115, 0.14, 12, 8), M_at(u, v, z), uv='tri', scale=1.0, bevel=False); tb(sb, 'items', [(u, v, z), (2.15 + (u - 2.15) * 0.4, 6.25 + (v - 6.25) * 0.4, 1.6), (2.15, 6.25, FZ + 1.02)], 0.002, 'plastic_white', None, 4)
@@ -418,6 +423,7 @@ def toys(sb):
     r = run(sb, M_at(-2.0, 0.95, FZ), 2.2, 1.6, 0.7); bx(sb, 'white', 2.2, 0.72, 0.30, M_at(-2.05, 0.66, FZ)); bear(sb, r, M_at(-2.55, 0.72, FZ + 0.52, rz=12), 0, 2.4); bear(sb, r, M_at(-1.35, 0.66, FZ + 0.42, rz=-14), 4, 1.5); [gput(sb, r, goods_part(*T[i]), M_at(-1.95 + 0.02 * q, 0.68, FZ + 0.30 + z, rz=6 * q - 6)) for q, (i, z) in enumerate(((5, 0), (17, 0.262), (9, 0.484), (0, 0.746)))]
     r = run(sb, M_at(2.0, 0.95, FZ), 2.2, 1.6, 0.7); bx(sb, 'white', 2.2, 0.72, 0.30, M_at(2.05, 0.66, FZ)); bear(sb, r, M_at(1.5, 0.68, FZ + 0.44, rz=10), 3, 1.7); [gput(sb, r, goods_part(*T[i]), M_at(2.02 + 0.33 * (q % 3), 0.70, FZ + 0.30 + 0.31 * (q // 3), rz=rg.normal() * 6)) for q, i in enumerate((8, 7, 16, 6, 8))]; [ball(sb, r, M_at(2.75, 0.52, FZ + 0.30), 1, 0.14)]
     for s_ in (-1, 1): sb.solid_rect(s_ * 2.05 - 1.1, s_ * 2.05 + 1.1, 0.25, 1.05, 1.0, 'window')
+    [bx(sb, c, 0.98, 0.004, 0.26, M_at(x, V0 + 0.095, FZ + 0.03)) for x, c in ((-2.68, 'red'), (-1.56, 'blue'), (1.56, 'green'), (2.68, 'yellow'))]      # (coloured foil along the foot of the windows)
     spots_(sb, [(-1.6, v, -3.0, v) for v in (2.1, 3.6, 5.1)] + [(1.6, v, 3.0, v) for v in (2.1, 3.6, 5.1)] + [(-2.0, 1.5, -2.0, 0.6), (2.0, 1.5, 2.0, 0.6)]); [tube_light(sb, u, 1.2, 6.6, 15.0, 4000) for u in (-1.0, 1.0)]
     sb.spot(-2.0, 2.9, -1, 0, 'browse'); sb.spot(2.0, 3.6, 1, 0, 'browse'); sb.spot(-1.75, 4.5, -1, 0, 'browse'); sb.spot(0.1, 3.4, 1, 0, 'browse')
     for k in range(5): X = M_at(-2.6 + 0.30 * k, -1.12, 0.0, rz=rg.normal() * 10); [sb.add(('red', 'blue', 'yellow', 'green')[(k + q) % 4] + '_out', p_lathe([(0, 0), (0.085, 0), (0.115, 0.19), (0.108, 0.19), (0.08, 0.01)], 14), X @ M_at(0, 0, 0.055 * q), uv='tri', scale=1.0, bevel=False) for q in range(4)]; tb(sb, 'items_out', [(0.04, 0, 0.20), (0.05, -0.02, 0.50)], 0.012, 'plastic_yellow' if 'plastic_yellow' in S.CELL else 'crate_yellow', X, 6)
@@ -443,7 +449,7 @@ def phones(sb):
                 for q in range(2): gput(sb, r, gbox(0.088, 0.013, 0.17, SH.at['case%d' % ((k + j * 5 + b * 3) % 12)]) if c else gbox(0.13, 0.03, 0.20, SH.at['ac%d' % ((k + j) % 8)]), M @ M_at(x, -0.07 - 0.05 * q, FZ + z + 0.02 - 0.0))
     solid_box(sb, M, -L / 2, L / 2, 0, -0.2, 2.5, 'accessories'); a, b = M @ Vector((-L / 2, -0.3, FZ + 2.62)), M @ Vector((L / 2, -0.3, FZ + 2.62)); bx(sb, 'white', L, 0.34, 0.06, M @ M_at(0, -0.17, FZ + 2.62)); led_strip(sb, a, b, 24.0)
     # the right wall: phones on a lit ledge, screens over it; the tables in the middle
-    L = 3.9; vm = 4.0; M = WM(sb, 'R', vm); bx(sb, 'white', L, 0.34, 0.86, M @ M_at(0, -0.17, FZ)); bx(sb, 'wood', L + 0.02, 0.36, 0.03, M @ M_at(0, -0.18, FZ + 0.86)); solid_box(sb, M, -L / 2, L / 2, 0, -0.37, 0.95, 'ledge'); B = ['phone_black', 'phone_silver', 'phone_blue', 'phone_gold', 'phone_green']
+    L = 3.9; vm = 4.0; M = WM(sb, 'R', vm); bx(sb, 'white', L, 0.34, 0.86, M @ M_at(0, -0.17, FZ)); bx(sb, 'wood', L + 0.02, 0.36, 0.03, M @ M_at(0, -0.18, FZ + 0.86)); solid_box(sb, M, -L / 2, L / 2, 0, -0.54, 0.95, 'ledge'); B = ['phone_black', 'phone_silver', 'phone_blue', 'phone_gold', 'phone_green']
     for k in range(14): S.phone_stand(sb, M @ M_at(-L / 2 + 0.2 + k * (L - 0.4) / 13, -0.19, FZ + 0.89), k, B[k % 5]); bx(sb, 'items', 0.05, 0.03, 0.03, M @ M_at(-L / 2 + 0.2 + k * (L - 0.4) / 13, -0.31, FZ + 0.89, rx=-30), 'tagw')
     for x, w, h, k in ((-1.3, 1.22, 0.69, 'ad0'), (0.05, 1.22, 0.69, 'ad1'), (1.32, 1.0, 0.58, 'panel')): S.wall_screen(sb, M @ M_at(x, 0, 0), w, h, k, FZ + 1.45)
     S.display_table(sb, -0.55, 3.0, 1.9, 0.95, 0)
@@ -451,6 +457,13 @@ def phones(sb):
     r = run(sb, M_at(-1.5, 0.9, FZ), 2.2, 1.2, 0.6); [bx(sb, 'white', 2.3, 0.26, z, M_at(-1.55, v, FZ)) for v, z in ((0.40, 0.55), (0.66, 0.78))]
     for k in range(6): S.phone(sb, M_at(-2.45 + 0.36 * k, 0.40, FZ + 0.55, rx=68) @ M_at(0, 0.09, 0), k, tablet=k % 3 == 1, body=B[k % 5]); gput(sb, r, goods_part('box', 'ac%d' % ((k * 3 + 2) % 8), .15, .20, .08), M_at(-2.45 + 0.36 * k, 0.68, FZ + 0.78, rz=rg.normal() * 6))
     sb.solid_rect(-2.72, -0.38, 0.25, 0.82, 0.9, 'window')
+    X = M_at(2.62, 0.85, FZ); tb(sb, 'items', [(0, 0, 0), (0, 0, 1.75)], 0.014, 'chrome', X); sb.add('items', p_cyl(0.20, 0.02, 16), X, cell='plastic_black', bevel=False); r = run(sb, X @ M_at(0, 0.3, 0.3), 0.6, 1.5, 0.6)      # (a turning stand of cases by the door)
+    for j in range(5):
+        for k in range(8): Y = X @ M_at(0, 0, 0.42 + 0.265 * j, rz=45 * k + 12 * j); tb(sb, 'items', [(0, 0, 0.20), (0, -0.21, 0.21)], 0.0025, 'chrome', Y, 4); [gput(sb, r, gbox(0.088, 0.013, 0.17, SH.at['case%d' % ((k * 5 + j * 3 + q) % 12)]), Y @ M_at(0, -0.13 - 0.05 * q, 0.02)) for q in range(2)]
+    sb.solid_disc(2.62, 0.85, 0.28, 1.75, 'cases'); r = run(sb, M_at(-1.5, 0.5, FZ + 1.2), 2.4, 0.8, 0.3)
+    for k, x in enumerate((-2.45, -0.55)): pic_(sb, 'ad%d' % k, 0.72, 0.50, M_at(x, V0 + 0.10, FZ + 1.62), 0.006)
+    r = run(sb, M @ M_at(0, 0, FZ + 0.03), L, 0.8, 0.5)                                 # (what waits under the ledge and on the table's end: speakers, boxes)
+    for k in range(9): gput(sb, r, goods_part('box', 'ac%d' % (k % 8), .20 + .03 * (k % 3), .24 + .04 * (k % 2), .14), M @ M_at(-L / 2 + 0.25 + 0.42 * k, -0.45, FZ, rz=rg.normal() * 5))
     # the repair counter: a blue mat, tools, a microscope, open phones; parts in drawers behind, the price board
     counter_(sb, -2.1, 1.2, body='white', top='wood', slats=False); bx(sb, 'neon', 3.28, 0.012, 0.03, M_at(-0.45, 6.194, FZ + 0.90)); r = run(sb, M_at(-1.4, 6.5, FZ + 1.0), 1.0, 0.4, 0.5); gput(sb, r, gbox(0.02, 0.02, 0.02, SH.at['mat']), M_at(-1.4, 6.4, FZ + 0.97)); P = quad((-0.35, -0.2, 0), (0.35, -0.2, 0), (0.35, 0.2, 0), (-0.35, 0.2, 0)); P.UV = [R4(SH.at['mat'])]; gput(sb, r, P, M_at(-1.42, 6.5, FZ + 1.003))
     for k in range(4): X = M_at(-1.62 + 0.13 * k, 6.44 + 0.05 * (k % 2), FZ + 1.004, rz=12 * k - 20); S.phone(sb, X, k, body=B[k]) if k % 2 else (sb.add('items', S.p_rbox(0.072, 0.15, 0.006, 0.004, 1), X, cell='phone_black', bevel=False), bx(sb, 'items', 0.045, 0.07, 0.003, X @ M_at(0, 0.02, 0.006), 'steel'), bx(sb, 'items', 0.05, 0.025, 0.003, X @ M_at(0, -0.045, 0.006), 'chalk'))
@@ -463,13 +476,13 @@ def phones(sb):
     for k in range(3): pic_(sb, 'ad%d' % k, 1.0, 0.68, Mb @ M_at(-1.15 + 1.15 * k, 0, FZ + 1.82), frame='black')
     for u in (-1.75, -1.1): S.stool(sb, u, 5.72, 0.66)
     X = M_at(2.45, 6.6, FZ); r = run(sb, X @ M_at(0, 0.3, 0), 0.8, 1.6, 0.4); [gput(sb, r, goods_part('box', 'ac%d' % ((k + j) % 8), .19, .26, .12), X @ M_at(-0.2 + 0.2 * k, 0, 0.02 + 0.265 * j, rz=rg.normal() * 3)) for j in range(4) for k in range(3 - (j > 2))]; sb.solid_rect(2.1, 2.8, 6.45, 6.75, 1.1, 'boxes')
-    for u in (-1.6, 0.0, 1.6): led_strip(sb, (u, 0.9, CZ - 0.002), (u, 7.1, CZ - 0.002), 22.0, w=0.06); bx(sb, 'items', 0.09, 6.24, 0.004, M_at(u, 4.0, CZ - 0.006), 'plastic_grey')
+    for u in (-1.6, 0.0, 1.6): led_strip(sb, (u, 0.9, CZ - 0.012), (u, 7.1, CZ - 0.012), 26.0, w=0.06); bx(sb, 'items', 0.09, 6.24, 0.004, M_at(u, 4.0, CZ - 0.006), 'plastic_grey')
     sb.spot(-2.2, 2.8, -1, 0, 'browse'); sb.spot(-2.2, 4.4, -1, 0, 'browse'); sb.spot(2.0, 3.2, 1, 0, 'browse'); sb.spot(2.0, 4.8, 1, 0, 'browse'); aframe(sb, -1.9, -1.18, [('מסך שבור?', 0.30), 'מתקנים', 'בחצי שעה'], rz=-7, bg='#ffe14a', fg='#1a1a1a')
 
 
 # ================================================================ 117: glasses and jewellery
 def optic_mats():
-    n = 117; base(n); sheet(n, SG.optic_sheet); mdef(n, 'wood', 'oak', '#8a5f3e', 0.6); mdef(n, 'glowwall', None, '#fff8ee', lit='#fff4e4'); mdef(n, 'gold', 'metal', '#e8bc62', 0.3); mdef(n, 'silver', 'metal', '#f2f2f4', 0.3); mdef(n, 'lens', None, '#2a2a30', glass=True, alpha=0.72); mdef(n, 'leather', 'leather', '#3f6a68', 0.8)
+    n = 117; base(n); sheet(n, SG.optic_sheet); mdef(n, 'wood', 'oak', '#c79a6c', 0.6); mdef(n, 'panel', 'laminate', '#24505a', 0.5); mdef(n, 'glowwall', None, '#fff8ee', lit='#c4baa8'); mdef(n, 'gold', 'metal', '#e8bc62', 0.3); mdef(n, 'silver', 'metal', '#f2f2f4', 0.3); mdef(n, 'lens', None, '#2a2a30', glass=True, alpha=0.72); mdef(n, 'leather', 'leather', '#3f6a68', 0.8)
 
 
 def glasses(sb, M, c, kind, sun):
@@ -483,7 +496,7 @@ def glasses(sb, M, c, kind, sun):
 
 def bust(sb, r, M, k, h=0.26):
     """a velvet neck with a necklace on it"""
-    gput(sb, r, skin(loft([(0, .075, .045, 0, 0), (h * .45, .085, .035, 0, 0), (h * .62, .060, .032, 0, 0.004), (h * .75, .032, .030, 0, 0.008), (h, .030, .028, 0, 0.010)], 12), 'vel%d' % (k % 4), 1.0), M); c = ('gold', 'silver')[k % 2]
+    gput(sb, r, skin(loft([(0, .050, .040, 0, 0), (h * .30, .088, .038, 0, 0), (h * .52, .092, .034, 0, 0.002), (h * .66, .050, .031, 0, 0.006), (h * .76, .034, .029, 0, 0.009), (h, .032, .028, 0, 0.011)], 12), 'vel%d' % (k % 4), 1.0), M); c = ('gold', 'silver')[k % 2]
     P = [(0.062 * math.sin(a) * (1 if True else 1), -0.036 - 0.010 * math.cos(a), h * 0.70 - 0.085 * (1 + math.cos(a)) / 2) for a in np.linspace(-2.3, 2.3, 13)]; sb.add(c, p_tube(P, 0.0022, 4), M, uv='tri', scale=1.0, bevel=False)
     [sb.add(c, p_ell(0.0062, 0.005, 0.0062, 6, 4), M @ M_at(P[q][0], P[q][1] - 0.003, P[q][2]), uv='tri', scale=1.0, bevel=False) for q in (range(2, 11) if k % 3 == 0 else (6,))]; sb.add('items', p_ell(0.009, 0.005, 0.012, 8, 5), M @ M_at(0, P[6][1] - 0.005, P[6][2] - 0.012), cell=('petal_blue', 'petal_red', 'mint', 'plastic_white')[k % 4], bevel=False)
 
@@ -493,7 +506,7 @@ def optics(sb):
     # the left wall: glasses on lit shelves in dark wood, mirrors between; sunglasses at the front
     for b, v in enumerate((1.75, 3.05, 4.35)):
         M = WM(sb, 'L', v); L = 1.2; bx(sb, 'wood', L, 0.05, 2.5, M @ M_at(0, -0.025, FZ + 0.1)); [bx(sb, 'wood', 0.05, 0.20, 2.5, M @ M_at(s_ * (L / 2 - 0.025), -0.10, FZ + 0.1)) for s_ in (-1, 1)]; bx(sb, 'wood', L, 0.36, 0.72, M @ M_at(0, -0.18, FZ)); sb.add('glowwall', quad((-L / 2 + 0.05, -0.052, FZ + 0.76), (L / 2 - 0.05, -0.052, FZ + 0.76), (L / 2 - 0.05, -0.052, FZ + 2.35), (-L / 2 + 0.05, -0.052, FZ + 2.35)), M, bevel=False); p = M @ Vector((0, -0.3, FZ + 1.6)); sb.light('AREA', tuple(p), 30.0, size=1.0, size_y=1.5, rot=(math.pi / 2, 0, math.pi / 2 + math.atan2((M.to_3x3() @ Vector((0, -1, 0))).y, (M.to_3x3() @ Vector((0, -1, 0))).x)), shape='RECTANGLE')
-        for j, z in enumerate((0.86, 1.06, 1.26, 1.46, 1.66, 1.86, 2.06, 2.26)): sb.add('case', p_box(L - 0.12, 0.14, 0.008), M @ M_at(0, -0.125, FZ + z - 0.034), uv='tri', scale=1.0, bevel=False); [glasses(sb, M @ M_at(-0.43 + 0.172 * k, -0.17, FZ + z, rz=rg.normal() * 3), C[(k + j * 3 + b) % 8], (j + k) % 3, b == 0 or (k + j) % 7 == 0) for k in range(6) if rg.random() > 0.04]
+        for j, z in enumerate((0.86, 1.06, 1.26, 1.46, 1.66, 1.86, 2.06, 2.26)): sb.add('case', p_box(L - 0.12, 0.14, 0.008), M @ M_at(0, -0.125, FZ + z - 0.034), uv='tri', scale=1.0, bevel=False); [glasses(sb, M @ M_at(-0.46 + 0.153 * k, -0.17, FZ + z, rz=rg.normal() * 3), C[(k + j * 3 + b) % 8], (j + k) % 3, b == 0 or (k + j) % 7 == 0) for k in range(7) if rg.random() > 0.04]
         solid_box(sb, M, -L / 2, L / 2, 0, -0.38, 2.6, 'glasses')
         for k in range(3): bx(sb, 'wood', 0.36, 0.012, 0.54, M @ M_at(-0.39 + 0.39 * k, -0.366, FZ + 0.09)); sb.add('gold', p_ell(0.012, 0.012, 0.012, 8, 5), M @ M_at(-0.39 + 0.39 * k, -0.38, FZ + 0.55), uv='tri', scale=1.0, bevel=False)
     # the right wall: jewellery behind glass, lit from over it: necklaces on velvet, rings in trays, watches on cushions
@@ -515,7 +528,7 @@ def optics(sb):
     P = S.p_rbox(a - 0.06, b - 0.06, 0.02, 0.005, 1); gput(sb, r, skin(P, 'vel0'), X @ M_at(0, 0, 0.627)); [bust(sb, r, X @ M_at(0, -0.52 + 0.52 * k, 0.647, rz=90 * (k - 1) + 90), k + 1, 0.22) for k in range(3)]; [glasses(sb, X @ M_at(s_ * 0.17, -0.55 + 0.22 * k, 0.665, rz=s_ * 90), C[(k * 3 + (s_ > 0)) % 8], k % 3, k % 2 == 0) for k in range(6) for s_ in (-1, 1)]
     S.pedestal_table(sb, -0.35, 4.95, 0.8, 0.6, top='marble'); [chair(sb, -0.35 + s_ * 0.72, 4.95, (-s_, 0), seat='leather') for s_ in (-1, 1)]; Y = M_at(-0.35, 5.08, FZ + 0.75); sb.add('gold', p_cyl(0.07, 0.012, 16), Y, uv='tri', scale=1.0); tb(sb, 'items', [(0, 0, 0), (0, 0, 0.16)], 0.007, 'brass', Y); sb.add('gold', p_cyl(0.125, 0.012, 24), Y @ M_at(0, 0.006, 0.28, rx=90), uv='tri', scale=1.0, bevel=False); sb.add('mirror', p_cyl(0.112, 0.002, 24), Y @ M_at(0, -0.006, 0.28, rx=90), uv='tri', scale=1.0, bevel=False); [glasses(sb, M_at(-0.52 + 0.2 * k, 4.82, FZ + 0.772, rz=20 * k), C[k * 2], k, False) for k in range(3)]
     # the counter; behind it the letters to read, the pictures, boxes of cases; the machine that measures the eyes
-    counter_(sb, -0.85, 1.75, body='wood', top='marble'); Mb = WM(sb, 'B', 0.0); pic_(sb, 'chart', 0.60, 0.89, Mb @ M_at(-1.05, 0, FZ + 1.25), frame='white'); [pic_(sb, 'look%d' % k, 0.78, 0.78, Mb @ M_at(-0.05 + 0.95 * k, 0, FZ + 1.32), frame='gold') for k in range(2)]; bx(sb, 'wood', 3.0, 0.34, 0.90, Mb @ M_at(0.45, -0.17, FZ)); solid_box(sb, Mb, -1.05, 1.95, 0, -0.36, 1.0, 'back')
+    counter_(sb, -0.85, 1.75, body='wood', top='marble'); Mb = WM(sb, 'B', 0.0); bx(sb, 'panel', 3.9, 0.006, 2.3, Mb @ M_at(0.2, -0.003, FZ + 0.1)); [bx(sb, 'wood', 0.035, 0.022, 2.3, Mb @ M_at(x, -0.011, FZ + 0.1)) for x in np.arange(-1.74, 2.16, 0.13)]; pic_(sb, 'chart', 0.60, 0.89, Mb @ M_at(-1.05, -0.024, FZ + 1.25), frame='white'); [pic_(sb, 'look%d' % k, 0.78, 0.78, Mb @ M_at(-0.05 + 0.95 * k, -0.024, FZ + 1.32), frame='gold') for k in range(2)]; bx(sb, 'wood', 3.0, 0.34, 0.90, Mb @ M_at(0.45, -0.17, FZ)); solid_box(sb, Mb, -1.05, 1.95, 0, -0.36, 1.0, 'back')
     for k in range(13): sb.add('items', S.p_rbox(0.16, 0.065, 0.045, 0.02, 2), Mb @ M_at(-0.85 + 0.2 * (k % 7) + 0.1 * (k // 7), -0.18, FZ + 0.90 + 0.046 * (k // 7), rz=rg.normal() * 4), cell=('plastic_black', 'wood_dark', 'crate_blue', 'plastic_red')[k % 4], bevel=False)
     for k in range(3): bx(sb, 'items', 0.09, 0.09, 0.05, M_at(-0.62 + 0.11 * k, 6.36, FZ + 1.0, rz=8 * k), ('petal_blue', 'crate_red', 'box_white')[k]);
     X = M_at(-2.35, 6.35, FZ); sb.add('items', p_cyl(0.24, 0.03, 18), X, cell='plastic_grey', bevel=False); sb.add('items', p_cyl(0.05, 0.72, 12), X, cell='plastic_white', bevel=False); bx(sb, 'items', 0.62, 0.42, 0.04, X @ M_at(0, 0, 0.72), 'plastic_white'); sb.add('items', S.p_rbox(0.24, 0.26, 0.26, 0.05, 2), X @ M_at(0, 0.05, 0.84), cell='plastic_white', bevel=False); sb.add('items', p_cyl(0.04, 0.05, 12), X @ M_at(0, -0.08, 0.98, rx=90), cell='screen_off', bevel=False); tb(sb, 'items', [(-0.12, -0.22, 0.76), (-0.12, -0.22, 1.22), (0.12, -0.22, 1.22), (0.12, -0.22, 0.76)], 0.010, 'chrome', X); bx(sb, 'items', 0.10, 0.05, 0.03, X @ M_at(0, -0.22, 0.90), 'plastic_black'); sb.solid_rect(-2.68, -2.02, 6.10, 6.60, 1.2, 'machine'); S.stool(sb, -2.35, 5.65, 0.55)
@@ -523,7 +536,7 @@ def optics(sb):
     for s_ in (-1, 1):
         X = M_at(s_ * 1.95, 0.62, FZ); r = run(sb, X @ M_at(0, 0.3, 0.5), 1.9, 0.9, 0.7); bx(sb, 'wood', 1.9, 0.72, 0.62, X); sb.solid_rect(s_ * 1.95 - 0.95, s_ * 1.95 + 0.95, 0.25, 1.0, 1.0, 'window')
         for j, (y, z) in enumerate(((-0.22, 0.62), (0.0, 0.72), (0.22, 0.82))): gput(sb, r, skin(p_box(1.86, 0.22, z - 0.60), 'vel%d' % (2 if s_ < 0 else 0)), X @ M_at(0, y, 0.615)); [(glasses(sb, X @ M_at(-0.78 + 0.223 * k, y - 0.05, z + 0.045, rz=rg.normal() * 8), C[(k * 3 + j) % 8], (k + j) % 3, True) if s_ < 0 else (bust(sb, r, X @ M_at(-0.78 + 0.223 * k, y, z + 0.015), k + j, 0.17 + 0.04 * j) if (k + j) % 2 == 0 else None)) for k in range(8)]
-        pic_(sb, 'look%d' % (s_ > 0) if s_ < 0 else 'ad1', 0.70, 0.70 if s_ < 0 else 0.43, X @ M_at(0, 0.36, 1.18), frame='gold')
+        pic_(sb, 'look%d' % (s_ > 0) if s_ < 0 else 'ad1', 0.70, 0.70 if s_ < 0 else 0.43, X @ M_at(0, 0.36, 1.18), frame='white')
     pic_(sb, 'ad0', 0.9, 0.55, WM(sb, 'L', 6.05) @ M_at(0, 0, FZ + 1.45), frame='wood')
     spots_(sb, [(-1.0, v, -2.7, v) for v in (1.8, 3.1, 4.4)] + [(-1.95, 1.5, -1.95, 0.6), (1.95, 1.5, 1.95, 0.6), (0.0, 2.2, 0.0, 3.0), (0.6, 5.2, 0.5, 6.4)], 1.1, 70.0); [downlight(sb, u, v, 55.0) for u, v in ((0.8, 1.7), (0.8, 3.4), (0.8, 5.1), (-1.2, 5.6), (0.0, 7.2), (-1.8, 7.2))]
     pendant(sb, -0.35, 4.95, 1.75, 'brass', 40.0); sb.spot(-1.6, 2.4, -1, 0, 'browse'); sb.spot(1.6, 2.7, 1, 0, 'browse'); sb.spot(1.6, 4.3, 1, 0, 'browse'); sb.spot(-1.6, 3.9, -1, 0, 'browse')
