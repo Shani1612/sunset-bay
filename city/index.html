@@ -2402,7 +2402,7 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
 // the opening while the shop is in); walls, furniture and floors are in from the start (cheap), the models (a glb and
 // a lightmap each) only within 90 m, let go past 140 m. Lit like the mall's detailed shops: their lightmaps and a
 // cube map of the room; what stands outside (the sign, awning, crates, chairs) by the game's own sun
-const TLVST={aoS:1,hosts:new Map(),shops:[],U:{value:Array.from({length:12},()=>new THREE.Vector4())},boxes:[]};
+const TLVST={aoS:1,hosts:new Map(),shops:[],U:{value:Array.from({length:20},()=>new THREE.Vector4())},boxes:[]};
 function tlvStreetInit(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
   for(const o of D.shops){if(!TLVST.hosts.has(o.host))TLVST.hosts.set(o.host,[]);TLVST.hosts.get(o.host).push(o.cut);}}
 // (the outline with the cuts: each cut's four points (two on the wall line, two inside) set into the wall it lies on)
@@ -2421,6 +2421,7 @@ function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
     for(const w of (o.solids||[]))tlvSolid([w.ring],w.y0+w.h,0,w.y0);
     const f=o.f,P=(u,v)=>[o.o[0]-f[1]*u+f[0]*v,o.o[1]+f[0]*u+f[1]*v];
     tlvGyAdd(o.rect,o.y+0.024);tlvGyAdd([P(-o.W/2-0.22,-1.0),P(o.W/2+0.22,-1.0),P(o.W/2+0.22,0.2),P(-o.W/2-0.22,0.2)],o.y+0.018);
+    if(o.apron)tlvGyAdd([P(-o.W/2-0.9,-o.apron),P(o.W/2+0.9,-o.apron),P(o.W/2+0.9,-0.96),P(-o.W/2-0.9,-0.96)],o.y+0.012);
     let x=0,z=0;for(const p of o.rect){x+=p[0]/4;z+=p[1]/4;}
     TLVST.boxes.push({o:o.o,f,W:o.W,D:o.D});
     TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,0);
@@ -2438,25 +2439,32 @@ function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispo
 function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
     inner:(x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;})};
   root.name='ST_'+o.n;
-  root.traverse(m=>{if(!m.isMesh)return;const M=m.material,nm=m.name+'|'+((m.parent||{}).name||''),spin=/_spin/i.test(nm),out=spin||/_out$/i.test(M.name)||/_out/i.test(nm);
+  root.traverse(m=>{if(!m.isMesh)return;const M=m.material,nm=m.name+'|'+((m.parent||{}).name||''),spin=/_spin/i.test(nm),out=spin||/_swv/.test(nm)||/_out$/i.test(M.name)||/_out/i.test(nm);
     if(spin)S.spin=/_spin/i.test(m.name)?m:m.parent;
     m.castShadow=out&&!MOBILE;m.receiveShadow=out;
     if(/Glass/i.test(M.name)){M.transparent=true;M.depthWrite=false;}
     for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
       const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.half=1;T.needsUpdate=true;}}
-    if(spin){M.emissive=new THREE.Color(0.35,0.12,0.03);}
+    if(spin){if(o.kind==='barber'){M.emissiveMap=M.map;M.emissive=new THREE.Color(0.45,0.45,0.45);S.pole=M;}else M.emissive=new THREE.Color(0.35,0.12,0.03);}
+    if(/_swv/.test(m.name)){m.updateMatrixWorld(true);(S.swv||(S.swv=[])).push({m,a:0,w:0,t:rand(6,20)});}
     (out?SO:SI).push(m);if(!out)mats.add(M);
     // (what stands in front of the shop, under its awning: light thrown back by the pavement by day, the shop's lamps at night)
-    else if(!spin&&M.map&&/_(items|fruit|turf|wood|signs|leaves|slab|nose)_out$/.test(M.name)){M.emissiveMap=M.map;(S.outM||(S.outM=[])).push(M);}});
+    else if(!spin&&M.map&&/_(items|gk|fruit|turf|wood|signs|leaves|slab|nose)_out$/.test(M.name)){M.emissiveMap=M.map;(S.outM||(S.outM=[])).push(M);}});
   new THREE.TextureLoader().load(o.lm,t=>{if(S.root!==root){t.dispose();return;}t.encoding=THREE.sRGBEncoding;t.flipY=false;
     for(const M of mats){if(o.mats&&o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;}
       M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';M.needsUpdate=true;}
     R.lmOk=1;},undefined,()=>{R.lmOk=1;});      // (no lightmap yet: the live lights, as it is)
   scene.add(root);S.root=root;S.R=R;(TLVS.s3||(TLVS.s3=[])).push(R);TLVST.U.value[2*S.i+1].w=1;}
-function tlvStreetOut(S){S.outM=S.outN=S.mI=S.mO=null;if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
+function tlvStreetOut(S){S.outM=S.outN=S.mI=S.mO=S.swv=S.pole=null;if(S.pp)stDrop(S);S.G=null;scene.remove(S.root);tlvDispose(S.root);S.root=null;S.spin=null;TLVST.U.value[2*S.i+1].w=0;
   if(S.R){const k=TLVS.s3.indexOf(S.R);if(k>=0)TLVS.s3.splice(k,1);if(S.R.cube)S.R.cube.dispose();S.R=null;}}
 // each shop's own warm light, falling out through its glass onto the pavement at night (tlvLampField)
 const ST_WARM={101:[1,.84,.62],102:[1,.76,.50],103:[1,.80,.56],104:[1,.68,.40],105:[1,.88,.72],106:[1,.80,.60],107:[1,.84,.64],108:[1,.82,.60],109:[1,.80,.66],110:[1,.68,.38]};
+// (the barber's chairs turn on their posts: a push from whoever brushes past, now and then a little of their own)
+const _sw=new THREE.Vector3();
+function stSwivel(S,dt){for(const c of S.swv){c.m.getWorldPosition(_sw);const d=Math.hypot(player.x-_sw.x,player.z-_sw.z),v=player.speed||player.v||0;
+  if(d<0.95&&!c.near){c.near=1;c.w+=(Math.random()<0.5?-1:1)*(1.6+Math.min(2,Math.abs(v)*0.5));}else if(d>1.15)c.near=0;
+  c.t-=dt;if(c.t<0){c.t=rand(9,26);c.w+=rand(-0.7,0.7);}
+  if(c.w){c.a+=c.w*dt;c.w*=Math.exp(-1.1*dt);if(Math.abs(c.w)<0.004)c.w=0;c.m.rotation.y=c.a;}}}
 function tlvStreetFrame(dt){
   // (inside a street shop the corners' shade is baked: the picture's own shade fades out toward its door)
   // (and a shop whose inside can't be seen from here, behind its own wall or edge-on along the street, isn't drawn inside;
@@ -2464,12 +2472,12 @@ function tlvStreetFrame(dt){
   {let k=1;for(const S of TLVST.shops)if(S.root){const c=camera.position,q=stUV(S.o,c.x,c.z),U=Math.max(0,Math.abs(q[0])-S.o.W/2),inn=q[1]>-0.4&&q[1]<S.o.D+0.6&&U<0.5,see=inn||(q[1]<-0.4&&U<-3.2*q[1]+1&&Math.hypot(U,q[1])<62),sh=!MOBILE&&Math.hypot(U,q[1])<26;
     if(S.see!==see||S.seeR!==S.root){for(const m of S.mI)m.visible=see;S.see=see;}if(S.sh!==sh||S.seeR!==S.root){for(const m of S.mO)m.castShadow=sh;S.sh=sh;}S.seeR=S.root;if(Math.abs(q[0])<S.o.W/2+3&&q[1]<S.o.D+1&&q[1]>-9)k=Math.min(k,Math.max(0,Math.min(0.55,0.55*(0.3-q[1])/3)));}TLVST.aoS=k;}
   const nk=Math.round(NIGHT.n*20)/20;for(const S of TLVST.shops)if(S.outM&&S.outN!==nk+'|'+(S.dark|0)){S.outN=nk+'|'+(S.dark|0);const n=S.dark?0:nk;for(const M of S.outM){M.emissive.setRGB(0.20+0.16*n,0.20+0.06*n,0.20-0.05*n);if(S.dark)M.emissive.multiplyScalar(1-nk);}}
-  for(const S of TLVST.shops)if(S.spin)S.spin.rotation.y+=dt*0.5;if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);stDoors(dt);}
+  for(const S of TLVST.shops){if(S.spin)S.spin.rotation.y+=dt*(S.pole?1.5:0.5);if(S.swv)stSwivel(S,dt);}if((TLVST.pt=(TLVST.pt||0)-dt)<=0){TLVST.pt=0.5;stPeople(0.5);}stAvoid();tillFrame(dt);stDoors(dt);}
 // the street shops' people (while the player is within 45 m of a loaded shop): a seller at its counter, up to two
 // customers (one on a phone) who come along the sidewalk, go in, look round, queue at the till, pay and leave
 // with a bag, and people on the shop's outside seats. Inside, they walk a 0.25 m grid of the room's free floor
 // (round the furniture); they step aside for the player
-const STP_KIND={kiosk:'bag',juice:'paper',falafel:'paper',bakery:'paper',bikes:'bag',flowers:'paper',cafe:'paper',clothes:'bag',phones:'bag'};
+const STP_KIND={kiosk:'bag',juice:'paper',falafel:'paper',bakery:'paper',bikes:'bag',flowers:'paper',barber:'paper',grocery:'bag',icecream:'paper',books:'bag',cafe:'paper',clothes:'bag',phones:'bag'};
 function stGrid(S){const o=S.o,st=0.25,y=o.y;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const p of o.rect){x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);z0=Math.min(z0,p[1]);z1=Math.max(z1,p[1]);}
   const obs=(o.walls||[]).concat(o.solids||[]).filter(w=>w.y0<y+1.6&&w.y0+w.h>y+0.1);
   const dS=(x,z,a,b)=>{const dx=b[0]-a[0],dz=b[1]-a[1],L2=dx*dx+dz*dz||1e-9,t=clamp(((x-a[0])*dx+(z-a[1])*dz)/L2,0,1);return Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz);};
@@ -2568,8 +2576,10 @@ function stAvoid(){for(const S of TLVST.shops.concat(TLVST.mall||[])){if(!S.pp||
     if(inside?S.G.clear(nx,nz)&&S.R.inner(nx,nz,0.25):uv[1]<-0.25)q.x=nx,q.z=nz;}}}
 
 // ---- the doors (blender/make_doors.py → doors.glb): a pair of leaves in each shop's doorway. Hinged leaves open into the
-// shop about the frame's inner edge, the phone shop's slide aside; they open for the player and for the shop's own
-// people, and shut behind them. Shut, the doorway is a wall (tlvCollide). Over each front a metal shutter in its box:
+// shop or out of it, about the frame's edge: nothing opens them but the one who walks at them (doorLeaf, doorHands: the
+// hand goes up to the door as one comes near, and the leaf turns just as far as the arm and the body push it; the walk
+// is never taken over), and their spring shuts them. The phone shop's slide aside by themselves. A locked door is a
+// wall (tlvCollide). Over each front a metal shutter in its box:
 // stLock(S,true) lets it down and keeps the door shut
 const DOORS={G:null,busy:false,list:[]};
 const S3G_ALPHA=`#ifdef GLASSFX
@@ -2584,7 +2594,7 @@ function glassFx(M,inn){M.transparent=true;M.depthWrite=false;M.roughness=0.04;M
 function doorBuild(S){const o=S.o,n=o.n,K=DOORS.G,F=K['D'+n+'_fix'];if(!F)return null;const X=F.userData,a=o.door.a,b=o.door.b,mx=(a[0]+b[0])/2,mz=(a[1]+b[1])/2;
   let fx=-(b[1]-a[1]),fz=b[0]-a[0];const L=Math.hypot(fx,fz)||1;fx/=L;fz/=L;if((o.inside[0]-mx)*fx+(o.inside[1]-mz)*fz<0){fx=-fx;fz=-fz;}
   const g=new THREE.Group();g.name=S.mall?'DZ_door'+n:'DOOR_'+n;g.position.set(mx,o.y,mz);g.rotation.y=Math.atan2(-fx,-fz);
-  const D={S,n,X,g,mx,mz,fx,fz,hw:X.w/2,t:0,want:false,lock:false,drop:0,sw:0,sv:0,glass:[],cube:null};
+  const D={S,n,X,g,mx,mz,fx,fz,hw:X.w/2,lv:[{s:1,a:0,o:0,sd:new WeakMap()},{s:-1,a:0,o:0,sd:new WeakMap()}],t:0,want:false,lock:false,drop:0,sw:0,sv:0,glass:[],cube:null};
   const put=(k,p)=>{const m=K['D'+n+'_'+k];if(!m)return null;const c=m.clone();c.traverse(q=>{if(!q.isMesh)return;const nm=q.material.name;q.castShadow=!MOBILE&&!/Glass|decal/i.test(nm);q.receiveShadow=true;q.renderOrder=/decal/.test(nm)?2:/Glass/.test(nm)?1:0;
       if(/Glass/.test(nm)){q.material=D.gm||(D.gm=q.material.clone());}});(p||g).add(c);return c;};
   put('fix');D.L=put('L');D.R=put('R');D.cur=put('curtain');
@@ -2597,10 +2607,11 @@ function doorBuild(S){const o=S.o,n=o.n,K=DOORS.G,F=K['D'+n+'_fix'];if(!F)return
   g.updateMatrixWorld(true);scene.add(g);doorPose(D);DOORS.list.push(D);S.door=D;return D;}
 function doorPose(D){const X=D.X,e=D.t*D.t*(3-2*D.t);
   if(D.L){if(X.kind==='slide'){D.L.position.x=-X.px-X.go*e;D.R.position.x=X.px+X.go*e;}
-    else{D.R.rotation.y=-Math.PI/2*e;const q=clamp(D.t*1.12-0.12,0,1);D.L.rotation.y=Math.PI/2*q*q*(3-2*q);}
-    if(D.sg){D.sg.rotation.x=D.sw;D.sg.rotation.y=D.lock?Math.PI:0;}D.B.off=D.t>0.55;}
+    else for(const l of D.lv){const m=l.s>0?D.R:D.L,r=-l.s*l.a;m.rotation.y=r;const T=l.a<0?DR.T:0;      // (inwards about its edge to the room, outwards about its edge to the street)
+      m.position.set(l.s*X.px-T*Math.sin(r),0,X.pz+T-T*Math.cos(r));}
+    if(D.sg){D.sg.rotation.x=D.sw;D.sg.rotation.y=D.lock?Math.PI:0;}D.B.off=X.kind==='slide'?D.t>0.55:!D.lock;}
   if(D.cur){const h=D.drop*(X.cy-0.14);D.cur.visible=D.drop>0.01;if(D.cur.visible){D.cur.scale.y=h;if(D.cm)for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(D.cm[k]){D.cm[k].repeat.y=h;D.cm[k].offset.y=-h;}}}}
-function stLock(S,on,now){const D=S.door;if(!D)return;D.lock=on;if(now){D.drop=on?1:0;if(on)D.t=0;doorPose(D);}}
+function stLock(S,on,now){const D=S.door;if(!D)return;D.lock=on;if(now){D.drop=on?1:0;if(on){D.t=0;for(const l of D.lv)l.a=l.o=0;}doorPose(D);}}
 function stDoors(dt){
   if(!DOORS.G){if(!DOORS.busy&&TLVST.mall&&TLVST.shops.concat(TLVST.mall).some(S=>Math.hypot(S.x-player.x,S.z-player.z)<95)){DOORS.busy=true;if(!TLVST.L)stLoader();
       TLVST.L.load('assets/doors.glb',g=>{const G={};for(const c of (g.scene||g.scenes[0]).children.slice())G[c.name]=c;
@@ -2620,11 +2631,65 @@ function stDoors(dt){
       let w=false,inn=false;const q=loc(px,pz);if(Math.abs(py-S.o.y)<1.5&&Math.abs(q[0])<D.hw+0.75&&Math.abs(q[1])<1.9){w=true;inn=q[1]>0;}
       if(!w||D.lock)for(const p of S.pp||[]){if(p.mode!=='path'&&p!==S.wait)continue;const k=loc(p.x,p.z);if(Math.abs(k[0])<D.hw+0.35&&Math.abs(k[1])<1.55){w=true;if(k[1]>-0.3||p.stRole==="gone")inn=true;break;}}
       if(D.lock&&!inn)w=false;D.want=w;
-      const t0=D.t;D.t=clamp(D.t+(w?dt/0.7:-dt/(D.X.kind==='slide'?0.9:1.5)),0,1);
+      const t0=D.t;if(D.X.kind==='slide')D.t=clamp(D.t+(w?dt/0.7:-dt/0.9),0,1);
+      else{const B=[];for(const p of S.pp||[]){if(p.mode!=='path'&&p!==S.wait)continue;const k=loc(p.x,p.z);if(Math.abs(k[0])<D.hw+0.5&&Math.abs(k[1])<1.8)B.push([p,k[0],k[1],p.a,p.v||p.spd||1.2]);}
+        if(w&&!player.car&&Math.abs(py-S.o.y)<1.5)B.push([player,q[0],q[1],player.a,player.spd||0]);
+        for(const l of D.lv)doorLeaf(D,l,B,dt);D.t=Math.min(1,Math.max(Math.abs(D.lv[0].a),Math.abs(D.lv[1].a))/(Math.PI/2));}
       if(w&&t0===0&&d<14)doorSnd(D,1);if(!w&&D.t===0&&t0>0&&d<14)doorSnd(D,0);
       const v=(D.t-t0)/Math.max(dt,1e-3);D.sv+=(-D.sw*60-D.sv*2.4+(v-(D.pv||0))*0.9)*Math.min(dt,0.04);D.pv=v;D.sw=clamp(D.sw+D.sv*Math.min(dt,0.04),-0.5,0.5);}
     const dr=D.lock?1:0;if(D.drop!==dr&&D.t===0)D.drop=clamp(D.drop+Math.sign(dr-D.drop)*dt/5,0,1);if(D.drop>0.02&&D.L&&!D.lock)D.t=0;
     doorPose(D);}}
+// one leaf (s: 1 hinged on the right, seen going in; a: its angle, + into the shop): a spring that shuts it, and whoever
+// is at it (B: [who, u, v, heading, speed]) keeping it at least an arm's length ahead of the shoulder, or off the body
+const DBUSY={L:1,R:1},DR={T:0.045,L:0.665,H:1.14,v:0.02,max:1.6};
+function doorAt(D,l,rho,a,out){out[0]=l.s*(D.X.px-rho*Math.cos(a));out[1]=DR.v+rho*Math.sin(a);return out;}
+const _dp=[0,0];
+function doorLeaf(D,l,B,dt){dt=Math.min(dt,0.05);const a0=l.a;l.o+=(-7*l.a-4.6*l.o)*dt;l.a+=l.o*dt;
+  if(Math.sign(l.a)!==Math.sign(a0)&&a0!==0&&!B.length){l.a=0;l.o=0;}
+  for(const b of B){const [p,u,v,hd,sp]=b,du=D.X.px-u*l.s,dv=v-DR.v,d=Math.hypot(du,dv),r=0.3;let sg=l.sd.get(p);
+    if(d>DR.L+0.75||du<-0.1){l.sd.delete(p);continue;}
+    if(!sg){sg=Math.atan2(dv,du)<l.a?1:-1;l.sd.set(p,sg);}                    // (which face of the leaf they came to)
+    if(D.lock)continue;let need=0;
+    if(d<DR.L+r){const be=d*d<DR.L*DR.L+r*r?Math.asin(Math.min(1,r/Math.max(d,1e-3))):Math.acos(clamp((d*d+DR.L*DR.L-r*r)/(2*d*DR.L),-1,1));
+      need=Math.atan2(dv*sg,du)+be;}                                         // (the body's own width against it)
+    const hu=Math.sin(hd)*-D.fz+Math.cos(hd)*D.fx,hv=Math.sin(hd)*D.fx+Math.cos(hd)*D.fz,G=p.drh&&p.drh.l===l?p.drh:null;
+    if(hv*sg>0.2&&dv*sg<0.35&&(p!==player||G&&G.w>0.55)&&(l.s*u>-0.12)){     // (the arm: the palm kept an arm's length ahead)
+      const su=u+(G?G.lat:0),rho=G?G.rho:DR.L*0.8;let a=Math.max(0,l.a*sg);
+      for(let k=0;k<54&&a<1.5;k++){doorAt(D,l,rho,a*sg,_dp);if(Math.hypot(_dp[0]-su,_dp[1]-v)>0.43)break;a+=0.03;}need=Math.max(need,a);}
+    need=Math.min(need,DR.max);if(need>0&&l.a*sg<need){const s=Math.min(need,l.a*sg+9*dt);l.o=sg*clamp((s-a0*sg)/dt,0,2+sp);l.a=sg*s;}}
+  if(Math.abs(l.a)>DR.max){l.a=Math.sign(l.a)*DR.max;l.o=0;}if(Math.abs(l.a)<0.002&&Math.abs(l.o)<0.02)l.a=l.o=0;}
+// the hands of one who walks at a door: raised to it as it comes near, the palm laid on the leaf and kept there while it
+// turns, let go once past. Only on top of the walk: nothing here moves the one who walks. The free hand, by which leaf
+// and which side of the body; with none free, the shoulder leans into it
+const _dV=new THREE.Vector3(),_dN=new THREE.Vector3(),_dA=new THREE.Vector3(),_dX=new THREE.Vector3(),_dO=new THREE.Vector3(),_dM=new THREE.Matrix4(),_dQ=new THREE.Quaternion(),_dQ2=new THREE.Quaternion(),_dQ3=new THREE.Quaternion();
+function doorHands(q,p,dt,busy){let D=null,k=null;const y=q.y||0,G=q.drh||(q.drh={w:0,sd:'R',l:null,D:null,p:new THREE.Vector3(),lat:0,rho:0.5,lean:0});
+  for(const K of DOORS.list){if(!K.L||K.lock||K.X.kind==='slide'||Math.abs(K.mx-q.x)>2.4||Math.abs(K.mz-q.z)>2.4||Math.abs(K.S.o.y-y)>1)continue;const dx=q.x-K.mx,dz=q.z-K.mz;k=[-dx*K.fz+dz*K.fx,dx*K.fx+dz*K.fz];if(Math.abs(k[0])<K.hw+0.25&&Math.abs(k[1])<1.9)D=K;break;}
+  const fx=Math.sin(q.a),fz=Math.cos(q.a);let want=0,sg=0,l=G.l;
+  if(D){const hv=fx*D.fx+fz*D.fz;sg=Math.sign(hv);
+    if(Math.abs(hv)>0.35&&k[1]*sg<0.42&&!q.act){if(G.w<0.05||G.D!==D){l=G.l=D.lv[k[0]>=0?0:1];G.D=D;}
+      const side=sg;G.lat=0;                                                 // (their right is +u going in, -u coming out)
+      G.rho=clamp(D.X.px-l.s*k[0]+0.02,0.36,DR.L*0.86);const c=doorAt(D,l,G.rho,l.a,_dp),lr=(c[0]-k[0])*side;
+      if(G.w<0.05)G.sd=busy&&busy.R?'L':busy&&busy.L?'R':l.s*side>0&&lr<-0.05?'L':'R';
+      G.lat=(G.sd==='R'?0.17:-0.17)*side;const hd=Math.hypot(c[0]-k[0]-G.lat,c[1]-k[1]),ah=(c[1]-k[1])*sg;
+      want=busy&&busy.R&&busy.L?0:sstep(1.45,0.78,hd)*(l.a*sg>1.38&&ah<0.12?0:1)*sstep(-0.12,0.1,ah)*sstep(0.35,0.6,Math.abs(hv));G.want=want;
+      // (the palm's place on the face they came to, and that face's way)
+      const a=l.a,nu=Math.sin(a)*l.s*sg,nv=Math.cos(a)*sg,ou=c[0]-nu*(DR.T/2+0.004),ov=c[1]-nv*(DR.T/2+0.004);
+      G.t=_dV.set(D.mx-D.fz*ou+D.fx*ov,y+DR.H,D.mz+D.fx*ou+D.fz*ov);G.n=_dN.set(-D.fz*nu+D.fx*nv,0,D.fx*nu+D.fz*nv);}}
+  G.w+=(want-G.w)*(1-Math.exp(-(want>G.w?11:8)*dt));if(G.w<0.004&&!want){G.w=0;G.l=null;}
+  // (the body: a lean into the push, more of it when both hands are full)
+  const psh=D&&l&&want>0.3?clamp(Math.abs(l.o)*0.09,0,0.12):0;G.lean+=((busy&&busy.R&&busy.L?psh*1.6:psh)-G.lean)*(1-Math.exp(-7*dt));
+  if(G.lean>0.003){jsTurn(jsBone(p,'spine02'),fz,0,-fx,G.lean);jsTurn(jsBone(p,'spine03'),0,1,0,(G.sd==='R'?1:-1)*G.lean*0.8);}
+  if(!G.w)return;const sd=G.sd,S=tgSide(sd),h=jsBone(p,'hand_'+sd),la=jsBone(p,'lowerarm_'+sd);if(!h||!la)return;h.updateWorldMatrix(true,true);if(!handBasis(p,sd,_dQ))return;
+  if(!p.hbl)p.hbl={};if(!p.hbl[sd]){h.getWorldQuaternion(_dQ2);p.hbl[sd]=_dQ2.invert().multiply(_dQ).clone();}
+  if(want>0.02||!G.o){G.o=G.o||new THREE.Quaternion();                       // (fingers up and a little in, the palm to the leaf)
+    _dX.set(-fz*S*-0.22+G.n.x*0.22,1,fx*S*-0.22+G.n.z*0.22);_dA.copy(G.n).multiplyScalar(-S);_dX.addScaledVector(G.n,-0.0).normalize();_dA.addScaledVector(_dX,-_dA.dot(_dX)).normalize();
+    _dM.makeBasis(_dX,_dO.crossVectors(_dA,_dX),_dA);G.o.setFromRotationMatrix(_dM);
+    G.p.copy(G.t).addScaledVector(_dX,-0.085).addScaledVector(_dA,S*0.022);G.p.x-=q.x;G.p.y-=y;G.p.z-=q.z;}
+  const w=G.w*G.w*(3-2*G.w),rx=-fz*S,rz=fx*S;ikArm(p,sd,q.x+G.p.x,y+G.p.y,q.z+G.p.z,w,rx*0.55-fx*0.25,-1,rz*0.55-fz*0.25);
+  _dQ.copy(G.o).multiply(_dQ2.copy(p.hbl[sd]).invert());h.getWorldQuaternion(_dQ2);_dQ3.copy(_dQ2).invert().premultiply(_dQ);
+  _dV.setFromMatrixPosition(la.matrixWorld);_dN.setFromMatrixPosition(h.matrixWorld).sub(_dV).normalize();let a=2*Math.atan2(_dQ3.x*_dN.x+_dQ3.y*_dN.y+_dQ3.z*_dN.z,_dQ3.w);a=Math.atan2(Math.sin(a),Math.cos(a));
+  jsTurn(la,_dN.x,_dN.y,_dN.z,a*0.55*w);h.getWorldQuaternion(_dQ2);_dQ2.slerp(_dQ,w);h.parent.getWorldQuaternion(_dQ3).invert();h.quaternion.copy(_dQ3.multiply(_dQ2));h.updateWorldMatrix(false,true);
+  if(w>0.25){const R=fingerRest(p);for(let f=0;f<4;f++)fingerSet(p,R,sd,f,0.16+0.05*f);gripSet(p,R,'thumb01_'+sd,-0.05);}}
 // (a latch and a bell over the old wooden doors; a soft hum for the sliding one)
 function doorSnd(D,op){try{if(typeof AC==='undefined'||!AC||AC.state!=='running')return;const t=AC.currentTime,out=AC.createGain();out.gain.value=0.05;out.connect(AC.destination);
   const bl=(f,at,len,k,ty)=>{const s=AC.createOscillator(),g=AC.createGain();s.type=ty||'sine';s.frequency.value=f;g.gain.setValueAtTime(0,t+at);g.gain.linearRampToValueAtTime(k,t+at+0.006);g.gain.exponentialRampToValueAtTime(0.0008,t+at+len);s.connect(g);g.connect(out);s.start(t+at);s.stop(t+at+len+0.02);};
@@ -2645,12 +2710,18 @@ const TILL_DEF={
   104:{c:[-1.45,4.39],to:'+v',top:1.0,s:[-1.45,4.9],q:[-1.45,3.6],clr:[-1.84,-1.04,4.0,4.62],more:[[-1.35,2.75],[-1.0,1.9]]},
   105:{c:[0.45,6.94],to:'+v',top:1.0,s:[0.45,7.45],q:[0.45,6.14],clr:[0.06,0.95,6.56,7.16],more:[[0.1,5.3]]},
   106:{c:[1.9,4.89],to:'+v',top:0.93,s:[1.9,5.4],q:[1.9,4.04],clr:[1.52,2.32,4.35,5.11],more:[[1.35,3.2]]},
+  107:{c:[1.65,6.61],to:'+v',top:1.0,s:[1.65,7.12],q:[1.65,5.81],clr:[1.32,2.02,6.24,6.8],more:[[1.35,5.0],[1.2,4.2]]},
+  108:{c:[0.85,6.61],to:'+v',top:1.0,s:[0.85,7.12],q:[0.85,5.81],clr:[0.5,1.2,6.24,6.84],more:[[1.55,5.2],[1.7,4.4]]},
+  109:{c:[-1.5,4.39],to:'+v',top:1.0,s:[-1.5,4.9],q:[-1.5,3.6],clr:[-1.86,-1.1,4.0,4.62],more:[[-1.4,2.75],[-1.3,1.95]]},
+  110:{c:[0.4,6.46],to:'+v',top:1.0,s:[0.4,6.97],q:[0.4,5.66],clr:[0.04,0.78,6.05,6.66],more:[[0.45,4.85]]},
   14:{c:[-1.25,7.7],to:'-u',top:1.02,s:[-1.76,7.7],q:[-0.46,7.7],clr:[-1.47,-0.87,7.3,8.25],more:[[-0.3,6.8],[-0.2,5.9]],kind:'cafe'},
   19:{c:[-1.36,9.27],to:'+v',top:1.01,s:[-1.36,9.78],q:[-1.36,8.4],clr:[-1.935,-0.98,8.9,9.5],more:[[-0.5,8.2],[0.2,7.6]],kind:'clothes'},
   20:{c:[0.15,9.52],to:'+v',top:1.09,s:[0.15,10.03],q:[0.15,8.6],clr:[-0.14,0.8,9.16,9.76],more:[[0.15,7.8],[0.15,7.0]],kind:'phones'}};
 const TILL_GOODS={kiosk:[['במבה גדולה',8],['מים מינרליים',6],['מסטיק מנטה',5],['שוקולד',9],['גרעינים',14],['קולה קרה',10]],juice:[['תפוזים סחוט',12],['גזר תפוז',16],['רימונים',22],['לימונענע',14],['שייק בננה',20]],
   falafel:[['פלאפל בפיתה',20],['שווארמה בלאפה',46],['צ׳יפס',15],['לימונדה',10],['חומוס צלחת',32]],bakery:[['בורקס גבינה',9],['רוגלך 100 גר׳',12],['חלה',14],['לחם שאור',26],['עוגיות',18]],
   bikes:[['פנימית 20 אינץ׳',35],['קסדה',149],['מנעול',89],['תיקון פנצ׳ר',50],['פעמון',25]],flowers:[['זר ורדים',89],['חמניות',45],['עציץ',39],['סרט ועטיפה',12],['אגרטל',55]],
+  barber:[['תספורת גבר',70],['זקן ועיצוב',45],['ווקס',39],['שמן זקן',55],['חפיפה',20]],grocery:[['חלב 3%',7],['לחם אחיד',8],['ביצים L',14],['עגבניות ק״ג',7],['פסטה',6],['קוטג׳',6]],
+  icecream:[['גביע שני כדורים',22],['כדור פיסטוק',16],['מילקשייק תות',28],['וופל בלגי',34],['תוספת סוכריות',3]],books:[['רומן יד שנייה',25],['ספר מהארגז',10],['תקליט',40],['אטלס ישן',60],['שלושה ספרים',25]],
   cafe:[['הפוך גדול',15],['אספרסו',9],['קרואסון',14],['קפה קר',18],['עוגת גבינה',34]],clothes:[['חולצת פשתן',129],['ג׳ינס',219],['גרביים',25],['כובע',69],['צעיף',79]],phones:[['כיסוי',59],['מגן מסך',49],['מטען מהיר',89],['אוזניות',199],['כבל',39]]};
 const TILLS={list:null,G:null,busy:false,mat:null,S:[],on:true,force:null};
 const _tM=new THREE.Matrix4(),_tT=new THREE.Vector3(),_tM2=new THREE.Matrix4(),_tQ=new THREE.Quaternion(),_tQ2=new THREE.Quaternion(),_tQ3=new THREE.Quaternion(),_tX=new THREE.Vector3(),_tA=new THREE.Vector3(),_tN=new THREE.Vector3(),
@@ -2678,7 +2749,7 @@ function tillSetup(){                                  // (the shops known: a ti
   for(const S of all){const n=S.o.n,D=TILL_DEF[n];if(!D)continue;const o=S.o,d=D.to==='+v'?o.f:[o.f[1],-o.f[0]],th=Math.atan2(d[0],d[1]),p=stLocal(o,D.c[0],D.c[1]),y=o.y+0.024+D.top;
     const T={n,D,S,th,d,x:p[0],y,z:p[1],q:new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,1,0),th),M:new THREE.Matrix4(),near:false,g:null,mode:'idle',rows:[],cur:'',tot:0,dirty:true,
       dr:{s:0,to:0},pr:{s:0,to:0},hit:new Map(),items:{},ps:{x:0.3,z:0.12,r:0}};
-    T.M.compose(new THREE.Vector3(T.x,y,T.z),T.q,new THREE.Vector3(1,1,1));T.edge=0.23;T.front=-(D.to==='+v'?Math.max(0.2,D.c[1]-0.0-({101:4.83,102:0.48,103:5.8,104:3.98,105:6.53,106:4.33,19:8.9,20:9.07}[n])):0.37);
+    T.M.compose(new THREE.Vector3(T.x,y,T.z),T.q,new THREE.Vector3(1,1,1));T.edge=0.23;T.front=-(D.to==='+v'?Math.max(0.2,D.c[1]-0.0-({101:4.83,102:0.48,103:5.8,104:3.98,105:6.53,106:4.33,107:6.18,108:6.18,109:3.98,110:6.03,19:8.9,20:9.07}[n])):0.37);
     const P=(a,k)=>{const w=stLocal(o,a[0],a[1]);return {x:w[0],y:o.y+0.03,z:w[1],yaw:Math.atan2(k*d[0],k*d[1]),kind:k>0?'queue':'counter'};};
     const old=(o.spots||[]).filter(s=>s.kind==='queue').slice(1),q0=[P(D.q,1)],more=D.more?D.more.map(a=>P(a,1)):old;
     o.spots=(o.spots||[]).filter(s=>s.kind!=='queue'&&s.kind!=='counter').concat([P(D.s,-1)],q0,more);
@@ -2750,6 +2821,7 @@ function sellAway(T){const q=T.a&&T.a.q;if(!q)return 0;const X=T.x+T.d[0]*SELLZ,
 // to walk to behind the counter; z, how far back they may stand to type
 const SELL={101:{w:[[-0.62,-0.85],[0.44,0.12]],s:[[-0.9,0.66],[-1.6,0.7]],z:0.66},102:{w:[[-0.62,-0.85],[0.42,0.1]],s:[[-0.7,0.8],[-1.3,0.9]],z:0.66},103:{w:[[0.6,0.34],[0.42,0.08]],s:[[-1.0,0.58],[-1.6,0.58]],z:0.6},
   104:{w:[[0.5,0.22],[-0.36,-0.6]],s:[[-0.8,0.8],[-1.5,0.9]],z:0.66},105:{w:[[-0.5,-0.72],[0.4,0.06]],s:[[-0.9,0.53],[-1.6,0.5]],z:0.57},106:{w:[[0.42,0.14]],s:[[0.9,0.8],[1.6,0.7]],z:0.66},
+  107:{w:[[0.42,0.1]],s:[[0.7,0.5],[-0.5,0.55]],z:0.58},108:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.9,0.6],[-1.6,0.6]],z:0.62},109:{w:[[-0.5,-0.72],[0.42,0.1]],s:[[-0.8,0.8],[-1.5,0.9]],z:0.66},110:{w:[[0.42,0.1]],s:[[0.55,0.6],[-0.7,0.6]],z:0.62},
   14:{w:[[-0.6,-0.8],[0.42,0.1]],s:[[-0.9,0.55],[-1.5,0.55]],z:0.58},19:{w:[[0.62,0.36],[0.42,0.1]],s:[[-0.7,0.8],[0.6,0.8]],z:0.66},20:{w:[[-0.6,-0.84],[1.0,0.72]],s:[[0.9,0.8],[1.6,0.85]],z:0.66}};
 // where a hand goes: {p:[x,y,z] or fn(t), r: 'palm'|'tip'|'wrist', f: fingers' way and a: from the little finger to the index
 // (in their own right, up, ahead), c: the fingers, om: how briskly}
@@ -3202,7 +3274,7 @@ function tlvMat(){
     s.uniforms.tlvPA={value:TEX.tlvplaster.albedo};s.uniforms.tlvPN={value:TEX.tlvplaster.normal};s.uniforms.tlvNt=NIGHT.U;s.uniforms.tlvSB=TLVST.U;
     s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 sty;attribute vec2 fuv;varying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;')
       .replace('#include <begin_vertex>','#include <begin_vertex>\nvSty=sty;vF=fuv;vWp=(modelMatrix*vec4(transformed,1.)).xyz;vWn=normal;');
-    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;uniform sampler2D tlvPA;uniform sampler2D tlvPN;uniform float tlvNt;uniform vec4 tlvSB[12];\n'+
+    s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying vec4 vSty;varying vec2 vF;varying vec3 vWp;varying vec3 vWn;uniform sampler2D tlvPA;uniform sampler2D tlvPN;uniform float tlvNt;uniform vec4 tlvSB[20];\n'+
 `float tlvR(vec3 p){return fract(sin(dot(p,vec3(12.9898,78.233,37.719)))*43758.5453);}
 float tlvN(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
   return mix(mix(tlvR(vec3(i,1.)),tlvR(vec3(i+vec2(1.,0.),1.)),f.x),mix(tlvR(vec3(i+vec2(0.,1.),1.)),tlvR(vec3(i+1.,1.)),f.x),f.y);}
@@ -3218,7 +3290,7 @@ vec3 tlvRoom(float px,float py,float fh,float vu,float vv,float vn,float D,vec3 
   return c*(1.-.45*clamp(t/D,0.,1.));
 }`)
       .replace('#include <color_fragment>',`#include <color_fragment>
-for(int i=0;i<6;i++){vec4 a=tlvSB[2*i],b=tlvSB[2*i+1];if(b.w<.5)continue;vec2 d=vWp.xz-a.xy;float sv=dot(d,a.zw),su=dot(d,vec2(-a.w,a.z));
+for(int i=0;i<10;i++){vec4 a=tlvSB[2*i],b=tlvSB[2*i+1];if(b.w<.5)continue;vec2 d=vWp.xz-a.xy;float sv=dot(d,a.zw),su=dot(d,vec2(-a.w,a.z));
   if(abs(su)<b.x&&sv>-.6&&sv<b.y&&vWp.y<b.z)discard;}   // (a street shop's opening in its host's wall)
 float tGl=0.,tWl=0.;vec3 tEm=vec3(0.),Uw=vec3(1.,0.,0.);{
   float fh=vSty.x,L=vSty.y,cz=floor(vSty.z+.5),cw=floor(vSty.w+.5);
@@ -4179,7 +4251,7 @@ function tlvProps(){
       for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
       for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+0.55);if(okW(p,1.5,0.3)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}
       if(sw>=4.5)for(let s=S0+20+H(e.k,sg,9)*30;s<S1-10;s+=80*thin){if(!free(s))continue;const p=pt(s,h+sw-0.9);if(okW(p,2.5)){benches.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
-      if(gd>=1.5)for(let s=S0+3;s<S1-3;s+=6*thin){const p=pt(s,h+sw+gd/2);if(!okW(p,2.5))continue;const n=H(p.x,p.z,10)<0.6?'Shrub':'Oleander';
+      if(gd>=1.5)for(let s=S0+3;s<S1-3;s+=6*thin){const p=pt(s,h+sw+gd/2);if(!okW(p,2.5)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+2&&q[1]>-9&&q[1]<1;}))continue;const n=H(p.x,p.z,10)<0.6?'Shrub':'Oleander';
         SH[n].push([p.x,p.y+0.02,p.z,H(p.x,p.z,11)*6.28,0,0.8+0.4*H(p.x,p.z,12)]);put(p.x,p.z);}
     }}
   // the traffic lights
@@ -11520,7 +11592,7 @@ function placePed(q,dt){
   const st=pedState(q);st.far=q.dc>40;
   if(q.stRole==='seller'&&q.dc>26&&!p.fresh&&!p.tsv)return;      // (a seller far off stands still)
   if(p.tsv)tillUnpose(p);
-  if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(ROB.hold&&ROB.hold.q===q)robKeeperPose(q,p);else if(q.keep&&q.keep.cust)keeperServePose(q,p);if(q.shop||q.carry)shopperPose(q,p);}
+  if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(ROB.hold&&ROB.hold.q===q)robKeeperPose(q,p);else if(q.keep&&q.keep.cust)keeperServePose(q,p);if(q.shop||q.carry)shopperPose(q,p);if(q.st&&TLV&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
@@ -13210,7 +13282,7 @@ function updatePlayer(dt){
   if(player.y<gy)player.y=gy;
   m.g.position.set(player.x,player.y,player.z);m.g.rotation.set(0,player.a,0);
   const guard=!player.act&&player.spd<0.3&&clock<player.guardT;
-  if(m.hero){animHero(m,dt,{speed:player.spd,ground:player.onGround,act:player.act,base:guard?'Guard':null});if(ROB.hold)robHeroPose(m,dt);}else animPerson(m,player.onGround?player.spd:0,dt);
+  if(m.hero){animHero(m,dt,{speed:player.spd,ground:player.onGround,act:player.act,base:guard?'Guard':null});if(ROB.hold)robHeroPose(m,dt);else if(TLV)doorHands(player,m,dt,player.onGround&&!player.act?null:DBUSY);}else animPerson(m,player.onGround?player.spd:0,dt);
 }
 
 // =====================================================================================================
@@ -13702,7 +13774,7 @@ function drawMap(){
 // sets a goal, shown on the small map too with the way left to it. On your own the game waits while it is open
 // =====================================================================================================
 const BM={on:false,x:0,z:0,s:1,goal:null,p:new Map(),busy:0,moved:0};
-const BM_KIND={kiosk:['🏪','קיוסק'],juice:['🍊','מיצים'],falafel:['🥙','פלאפל'],bakery:['🥐','מאפייה'],bikes:['🚲','אופניים'],flowers:['💐','פרחים']};
+const BM_KIND={kiosk:['🏪','קיוסק'],juice:['🍊','מיצים'],falafel:['🥙','פלאפל'],bakery:['🥐','מאפייה'],bikes:['🚲','אופניים'],flowers:['💐','פרחים'],barber:['💈','מספרה'],grocery:['🛒','מכולת'],icecream:['🍦','גלידה'],books:['📚','ספרים']};
 function mapPlaces(){if(BM.L)return BM.L;const L=[];if(TLVD){for(const S of TLVST.shops){const k=BM_KIND[S.o.kind];if(k)L.push({x:S.o.outside[0],z:S.o.outside[1],e:k[0],n:k[1]});}
     const E=TLVD.dz&&TLVD.dz.entrances;if(E&&E.length)E.forEach((e,i)=>L.push({x:e.x,z:e.z,e:'🛍️',n:i?'כניסה לסנטר':'דיזנגוף סנטר',big:!i}));}
   return BM.L=L;}

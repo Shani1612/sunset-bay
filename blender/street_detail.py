@@ -23,7 +23,7 @@ def register(M):
 
 def _mats(n, fm):
     def f():
-        fm(); jamb_tex(n); board_tex()
+        fm(); jamb_tex(n); board_tex(); mdef(n, 'ac_out', 'metal', '#e8e8e4', 0.5, lm=False)
         mdef(n, 'jambd_out', 'jambd_%d' % n, '#ffffff', 0.7, lm=False)
         c = MATDEF[n]['board_out'][1]['colour']; mdef(n, 'board_out', 'boardd', c, 0.35, lm=False)
         mdef(n, 'lamp_out', None, '#ffdca8', lit='#ffc98a', lm=False)
@@ -39,9 +39,10 @@ def _build(n, fb):
 
 # (task 4: every shop its own floor, wall paint, dado and light)
 FLOOR = {101: ('cem101', ['#d9d2c2', '#4d6470', '#a9b4b2', '#7a3b30'], 1), 103: ('cem103', ['#e9dcc0', '#a8412f', '#e9dcc0', '#a8412f'], 3), 104: ('cem104', ['#e3d3b4', '#7a4a34', '#c98f4a', '#3f4f46'], 2),
-         105: ('cem105', ['#b9bab4', '#8f9594', '#b9bab4', '#8f9594'], 3), 106: ('cem106', ['#efe6d8', '#6f8f76', '#c98a86', '#46574c'], 0)}
-WALL = {101: ('stucco', '#f0e8d6'), 104: ('stucco', '#f1dfc0'), 105: ('plaster2', '#eceae2'), 106: ('stucco', '#f6ece2')}
-DADO = {101: ('#7d9aa6', 1.25), 104: ('#7f9a80', 1.15), 105: ('#5d82a0', 1.30), 106: ('#e3bdb4', 1.20)}
+         105: ('cem105', ['#b9bab4', '#8f9594', '#b9bab4', '#8f9594'], 3), 106: ('cem106', ['#efe6d8', '#6f8f76', '#c98a86', '#46574c'], 0),
+         107: ('cem107', ['#e9e4d8', '#2b2b2d', '#e9e4d8', '#2b2b2d'], 3), 108: ('terrazzo', '#e6e0d4', None), 109: ('cem109', ['#f6eadf', '#e59aac', '#93cfc0', '#fbf6ee'], 1), 110: ('cem110', ['#dcc7a0', '#6a3a2c', '#8a7a4a', '#3a4238'], 2)}
+WALL = {101: ('stucco', '#f0e8d6'), 104: ('stucco', '#f1dfc0'), 105: ('plaster2', '#eceae2'), 106: ('stucco', '#f6ece2'), 107: ('stucco', '#ece2cf'), 108: ('plaster2', '#efeadd'), 109: ('stucco', '#fdf1ea'), 110: ('plaster2', '#e2cda4')}
+DADO = {101: ('#7d9aa6', 1.25), 104: ('#7f9a80', 1.15), 105: ('#5d82a0', 1.30), 106: ('#e3bdb4', 1.20), 107: ('#7c2f2c', 1.05), 109: ('#9fdccc', 1.05)}
 
 
 def style(n):
@@ -64,7 +65,7 @@ def dado(sb, n):
     if n not in DADO: return
     W, D = sb.P.W, sb.P.D; h = DADO[n][1]
     for wall, L, s in (('L', D - V0 - 0.08, (D + V0) / 2 + 0.04), ('R', D - V0 - 0.08, (D + V0) / 2 + 0.04), ('B', W, 0)):
-        if (n, wall) in ((105, 'L'), (104, 'B')): continue            # (bare brick)
+        if (n, wall) in ((105, 'L'), (104, 'B'), (107, 'L'), (109, 'B')): continue            # (bare brick)
         M = WM(sb, wall, s); sb.add('dado', quad((-L / 2, -0.004, FZ), (L / 2, -0.004, FZ), (L / 2, -0.004, FZ + h), (-L / 2, -0.004, FZ + h)), M, bevel=False); box(sb, 'items', L, 0.006, 0.02, M @ M_at(0, -0.005, FZ + h), 'plastic_grey' if n != 106 else 'plastic_green')
 
 
@@ -248,7 +249,11 @@ CFG = {   # ac: at u (over the sign) · meter/cables on which jamb · planters, 
     103: dict(ac=[-1.2, 1.9], jamb=1, planters=[], tins=[(1.28, -0.35, 2)], cartons=[], lamps=3, bin=(3.02, -0.45), broom=None),
     104: dict(ac=[1.6], jamb=1, planters=[(2.72, -0.95, 0.7)], tins=[(-2.82, -0.40, 1)], cartons=[], lamps=3, bin=(-2.72, -0.95), broom=None),
     105: dict(ac=[-1.8, 1.5], jamb=-1, planters=[], tins=[], cartons=[(-2.75, -1.05)], lamps=3, bin=None, broom=None),
-    106: dict(ac=[-1.9], jamb=-1, planters=[], tins=[(-2.95, -0.40, 3)], cartons=[], lamps=3, bin=None, broom=None)}
+    106: dict(ac=[-1.9], jamb=-1, planters=[], tins=[(-2.95, -0.40, 3)], cartons=[], lamps=3, bin=None, broom=None),
+    107: dict(ac=[1.7], jamb=1, planters=[], tins=[(2.78, -0.42, 2)], cartons=[], lamps=3, bin=(2.72, -0.95), broom=None),
+    108: dict(ac=[-2.2, 1.6], jamb=1, planters=[], tins=[], cartons=[(-3.05, -0.50)], lamps=3, bin=(3.10, -0.50), broom=None),
+    109: dict(ac=[-1.6], jamb=-1, planters=[(-0.55, -0.42, 0.8)], tins=[], cartons=[], lamps=3, bin=(-2.78, -0.45), broom=None),
+    110: dict(ac=[1.9], jamb=-1, planters=[], tins=[(-3.0, -0.45, 1), (-2.95, -0.85, 2)], cartons=[(3.0, -1.12)], lamps=3, bin=None, broom=None)}
 
 
 def front_kit(sb, n):
@@ -311,7 +316,11 @@ IN = {    # indoor unit (wall, s, z) · extinguisher · fan · frames (wall, s, 
     103: dict(ac=('R', 6.2, 2.75), ext=('R', 6.6), fan=('L', 2.4, 2.35), frames=('R', 5.9, 1.75), broom=None, clutter=None),
     104: dict(ac=('L', 4.6, 2.75), ext=('L', 3.75), fan=('L', 5.4, 2.25), frames=('L', 6.4, 1.65), broom=('L', 6.4), clutter=(-2.62, 4.35)),
     105: dict(ac=('R', 2.2, 2.75), ext=('R', 0.75), fan=('B', 1.55, 2.25), frames=('B', 2.35, 1.65), broom=('B', 2.5), clutter=(-0.62, None)),
-    106: dict(ac=('R', 4.6, 2.75), ext=('R', 0.75), fan=('L', 0.75, 2.35), frames=('R', 4.75, 1.65), broom=('R', 6.5), clutter=None)}
+    106: dict(ac=('R', 4.6, 2.75), ext=('R', 0.75), fan=('L', 0.75, 2.35), frames=('R', 4.75, 1.65), broom=('R', 6.5), clutter=None),
+    107: dict(ac=('R', 2.75, 2.70), ext=('R', 1.55), fan=('L', 6.95, 2.35), frames=('B', -0.35, 1.75), broom=('L', 7.35), clutter=(1.15, 6.55)),
+    108: dict(ac=('B', 2.55, 2.75), ext=('R', 1.85), fan=('B', -2.1, 2.35), frames=('B', -1.75, 1.75), broom=('L', 7.55), clutter=(1.05, 6.55)),
+    109: dict(ac=('R', 4.9, 2.75), ext=('L', 3.75), fan=('L', 5.2, 2.35), frames=('L', 5.95, 1.7), broom=('L', 6.35), clutter=(-2.30, 4.38)),
+    110: dict(ac=('R', 1.35, 2.78), ext=('R', 0.62), fan=('B', 2.75, 2.45), frames=('B', 2.3, 1.7), broom=('B', 2.85), clutter=(0.85, 6.42))}
 
 
 def inside_kit(sb, n):
@@ -321,8 +330,8 @@ def inside_kit(sb, n):
     rg = np.random.default_rng(n * 17); Mw = lambda q: WM(sb, q[0], q[1])
     split_ac(sb, Mw(c['ac']) @ M_at(0, 0, c['ac'][2])); extinguisher(sb, Mw(c['ext'])); wall_fan(sb, Mw(c['fan']) @ M_at(0, 0, c['fan'][2]))
     F = Mw(c['frames'])
-    for k, (cell, x, z, w, h) in enumerate((('licence', -0.17, 0, 0.22, 0.30), ('kosher' if n in (101, 102, 103, 104) else 'calendar', 0.12, 0.03, 0.22, 0.30), ('calendar', -0.05, -0.36, 0.24, 0.30))):
-        if k == 2 and n not in (101, 102, 103, 104): continue
+    for k, (cell, x, z, w, h) in enumerate((('licence', -0.17, 0, 0.22, 0.30), ('kosher' if n in (101, 102, 103, 104, 108, 109) else 'calendar', 0.12, 0.03, 0.22, 0.30), ('calendar', -0.05, -0.36, 0.24, 0.30))):
+        if k == 2 and n not in (101, 102, 103, 104, 108, 109): continue
         pic(sb, 'items', w + 0.03, h + 0.03, F @ M_at(x, -0.006, c['frames'][2] + z - 0.015, ry=rg.normal() * 1.2), 'plastic_black' if k < 2 else 'cardboard', 0.012); pic(sb, 'items', w, h, F @ M_at(x, -0.0145, c['frames'][2] + z, ry=0), cell, 0.004)
     if c['broom']: broom(sb, Mw(c['broom']) @ M_at(0, 0, FZ), c=['plastic_red', 'crate_green', 'crate_blue'][n % 3])
     if c['clutter']:

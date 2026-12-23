@@ -6,7 +6,7 @@ In the game's axes about the middle of the doorway on the glass line, on the flo
 the street, y up, z out to the street. Parts: D<n>_L and D<n>_R (each about its own hinge: at the inner edge of the
 frame, so a leaf opened by 90 degrees into the shop lies along the reveal and never enters the frame), D<n>_fix,
 D<n>_curtain (hangs 1 m down from y = 0, scaled in the game), D<n>_open (about its hook, on the right leaf). What the game
-needs to know is in D<n>_fix's extras. Doors: 101, 103, 105 aluminium and glass; 104, 106 old painted wood with panes;
+needs to know is in D<n>_fix's extras. Doors: 101, 103, 105, 107-109 aluminium and glass; 104, 106, 110 old painted wood with panes;
 20 automatic, sliding; 14, 19 glass leaves between two fixed panes; 102 (an open stall) only the shutter."""
 import bpy, bmesh, math, os, json, io, random, sys, urllib.request
 import numpy as np
@@ -26,6 +26,10 @@ SHOPS = {
     104: dict(kind='wood', w=1.4, W=6.0, x0=1.8, col='woodA', H=2.22, stick=['hours2', 'credit'], sign='wood'),
     105: dict(kind='alu', w=1.8, W=6.5, x0=0.0, col='graph', H=2.22, stick=['hours', 'wanted', 'credit'], sign='blue'),
     106: dict(kind='wood', w=1.4, W=6.0, x0=-1.8, col='woodB', H=2.22, stick=['hours2', 'delivery'], sign='wood'),
+    107: dict(kind='alu', w=1.4, W=6.0, x0=-1.7, col='graph', H=2.22, stick=['hours', 'credit', 'camera'], sign='red'),
+    108: dict(kind='alu', w=1.4, W=6.5, x0=-2.25, col='alu', H=2.22, stick=['hours', 'delivery', 'credit'], sign='blue'),
+    109: dict(kind='alu', w=1.4, W=6.0, x0=1.8, col='white', H=2.22, stick=['hours2', 'credit'], sign='red'),
+    110: dict(kind='wood', w=1.4, W=6.5, x0=2.05, col='woodA', H=2.22, stick=['hours2', 'credit'], sign='wood'),
     14: dict(kind='alu', w=2.6, W=5.4, x0=0, col='graph', H=2.5, side=0.36, stick=['hours', 'credit'], sign='wood', mall=1),
     19: dict(kind='alu', w=2.6, W=5.4, x0=0, col='graph', H=2.5, side=0.36, stick=['hours', 'credit'], sign='blue', mall=1),
     20: dict(kind='slide', w=2.6, W=5.4, x0=0, col='alu', H=2.5, stick=['auto', 'credit'], sign='blue', mall=1),

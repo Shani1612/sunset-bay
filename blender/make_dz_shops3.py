@@ -2437,6 +2437,8 @@ def bake_lightmap(sb, path):
             y0, x0 = int(k // cols * c_), int(k % cols * c_); y1, x1 = int((k // cols + 1) * c_), int((k % cols + 1) * c_); q = rgb[y0:y1, x0:x1]; m = cov[y0:y1, x0:x1]
             if m.any():
                 l = q.max(-1); f = 0.42 * float(np.percentile(l[m], 88)); g = np.maximum(l, 1e-4); up = np.where(l < f, f / g, 1.0)[..., None]; t_ = q[m].mean(0); q[:] = np.where(l[..., None] < f * 0.2, t_ / max(1e-4, t_.max()) * f, q * up)
+    if 'gkband' in ob:                           # (goods deep in a shelf: none near black, none burnt out)
+        q = rgb[:int(ob['gkband'] * LM_SIZE)]; m = cov[:len(q)]; l = np.maximum(q.max(-1), 1e-4); md = float(np.median(l[m])); hi = max(md, 0.62); t = np.clip(0.46 * hi + 0.62 * l, 0, 1.75 * hi); q *= (t / l)[..., None]; q[~m] = q[m].mean(0)
     dn = oidn(rgb, cov); rgb = dn if dn is not None else denoise(rgb, cov)
     v = np.clip(rgb / 2.0, 0, 1)
     v = np.where(v <= 0.0031308, v * 12.92, 1.055 * np.power(v, 1 / 2.4) - 0.055)

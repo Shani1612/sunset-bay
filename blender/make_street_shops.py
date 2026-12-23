@@ -7,6 +7,7 @@ Each shop sits in the ground floor of a real OSM building: its glass front on th
 board (and an awning) over it, a direct entrance from the sidewalk, things out on the sidewalk in front.
   1 (101) a kiosk          2 (102) a juice bar      3 (103) falafel and shawarma
   4 (104) a bakery         5 (105) bikes and e-scooters   6 (106) a florist
+and four more in other parts of the city: 107 a barber, 108 a grocery, 109 ice cream, 110 second-hand books
 
   tools/test/bvenv/bin/python blender/make_street_shops.py [--only 101,102] [--nobake] [--quick] [--renders DIR]
 Out: city/assets/st/st_<n>.glb, city/assets/st/lm_<n>.jpg, city/assets/tlv/street_shops.json.txt
@@ -29,7 +30,7 @@ arg = S.arg
 OUT = os.path.join(S.ROOT, 'city', 'assets', 'st')
 RENDERS = S.RENDERS
 NOBAKE = S.NOBAKE
-ONLY = [int(x) for x in arg('--only', '101,102,103,104,105,106').split(',')]
+ONLY = [int(x) for x in arg('--only', '101,102,103,104,105,106,107,108,109,110').split(',')]
 FONTS = os.path.join(os.path.expanduser('~'), '.cache', 'sunset-bay', 'fonts')
 F_HAND = os.path.join(FONTS, 'amatic.ttf')        # (Amatic SC: a hand-lettered face with Hebrew; OFL)
 F_SIGN = os.path.join(FONTS, 'rubik.ttf')         # (Rubik Bold; OFL)
@@ -44,6 +45,10 @@ V0 = 0.14                     # (the room's front, behind the building's wall li
 
 # the sites: the street wall's point o (game x, z), f into the building, the room W wide and D deep; host: the OSM way
 SITES = {
+    107: dict(kind='barber', he='מספרת הסלסול', o=(-226.1, 897.55), f=(0.2676, -0.9635), W=6.0, D=8.0, host='w149963790', side=4.84),
+    108: dict(kind='grocery', he='המכולת בפינה', o=(-196.4, -725.75), f=(-0.9241, -0.3820), W=6.5, D=8.0, host='w149218278', side=4.77),
+    109: dict(kind='icecream', he='גלידת הגל', o=(-864.4, 542.3), f=(0.9500, 0.3122), W=6.0, D=7.5, host='w149751519', side=7.63),
+    110: dict(kind='books', he='ספרים יד שנייה', o=(-632.5, 511.0), f=(0.3569, -0.9342), W=6.5, D=8.0, host='w149745451', side=6.11),
     101: dict(kind='kiosk', he='פיצוציית הכוכב', o=(36.65, 59.35), f=(0.9691, -0.2466), W=6.0, D=7.0, host='w149273934', side=4.05),
     102: dict(kind='juice', he='בר מיצים נענע', o=(32.55, 37.2), f=(0.9765, -0.2154), W=6.0, D=7.0, host='w495912832', side=5.55),
     103: dict(kind='falafel', he='פלאפל שמש', o=(36.9, 150.89), f=(-0.9434, 0.3316), W=6.5, D=8.0, host='w149523875', side=4.55),
@@ -413,7 +418,7 @@ def st_facade(sb, sign_bg, sign_fg, font=None, neon=None, awning=None, awn_proj=
 
 
 # the shop fronts' frames: anodised aluminium, powder-coated colours, painted wood (the same in make_doors.py)
-FRAME = {101: '#b9bdc2', 102: '#3d6b52', 103: '#e4e0d6', 104: '#4a6b62', 105: '#4a4d52', 106: '#7f9aa8'}
+FRAME = {101: '#b9bdc2', 102: '#3d6b52', 103: '#e4e0d6', 104: '#4a6b62', 105: '#4a4d52', 106: '#7f9aa8', 107: '#4a4d52', 108: '#b9bdc2', 109: '#e4e0d6', 110: '#4a6b62'}
 
 
 def common_mats(n, wall_tex='stucco', wall_col='#f3eee6', floor=('terrazzo', '#ffffff'), ceil_col='#f4f1ec', board='#1c1c1c',
@@ -834,8 +839,8 @@ def build_objects(sb, root):
         if bev:
             apply_bevel(ob)
         o = MATDEF[n][k][1]
-        g = 'spin' if k.startswith('spin') else 'glass' if o['glass'] else 'lit' if o['lit'] else 'room' if o['lm'] else 'out'
-        groups[g].append(ob)
+        g = k if k.startswith('swv') else 'spin' if k.startswith('spin') else 'glass' if o['glass'] else 'lit' if o['lit'] else 'room' if o['lm'] else 'out'
+        groups.setdefault(g, []).append(ob)
     grp = bpy.data.objects.new('ST_%d' % n, None); bpy.context.scene.collection.objects.link(grp); grp.parent = root
     out = {}
     for g, obs in groups.items():
@@ -845,9 +850,11 @@ def build_objects(sb, root):
     if 'spin' in out and getattr(sb, 'spin_axis', None):
         p = M @ Vector(sb.spin_axis); ob = out['spin']
         ob.data.transform(Matrix.Translation(-p)); ob.location = p
+    for k, at in getattr(sb, 'swv', {}).items():                 # (what turns on its own post: its origin on it)
+        p = M @ Vector(at); ob = out[k]; ob.data.transform(Matrix.Translation(-p)); ob.location = p
     if 'room' in out:
-        fruit_lm_uvs(out['room']) if any(m and m.name.endswith('_fruit') for m in out['room'].data.materials) else lm_uvs(out['room'], S.LM_SIZE)
-    for g in ('glass', 'lit', 'out', 'spin'):
+        street_shops_new.gk_lm_uvs(out['room'], sb, lm_uvs) if getattr(sb, 'runs', None) else fruit_lm_uvs(out['room']) if any(m and m.name.endswith('_fruit') for m in out['room'].data.materials) else lm_uvs(out['room'], S.LM_SIZE)
+    for g in [g for g in out if g != 'room']:
         if g in out:
             out[g].data.uv_layers.new(name='UVMap_LM'); out[g].data.uv_layers['UVMap'].active_render = True
     sb.objs = out
@@ -869,6 +876,34 @@ def notch_ring(sb):
     return R
 
 
+APRON = {108: 3.2, 109: 6.1, 110: 4.6}     # (paving laid over the garden from the shop's step to the sidewalk: how far out)
+
+
+def apron_tex():
+    """pale concrete slabs 40 cm square, worn: stains, chipped joints, gum"""
+    if 'apron' in GEN: return
+    from PIL import Image, ImageDraw, ImageFilter
+    N = 1024; r = np.random.default_rng(77); k = N // 5; a = np.zeros((N, N), np.float32); h = np.ones((N, N), np.float32)
+    for i in range(5):
+        for j in range(5): a[i * k:(i + 1) * k, j * k:(j + 1) * k] = r.normal(0, 7)
+    nz = sum(np.asarray(Image.fromarray(r.normal(0, 1, (N // f, N // f)).astype(np.float32)).resize((N, N), Image.BICUBIC)) * w for f, w in ((1, 3.5), (8, 4.0), (64, 7.0)))
+    a = 172 + a + nz; m = Image.new('L', (N, N), 0); d = ImageDraw.Draw(m)
+    for i in range(6):
+        d.line((0, i * k, N, i * k), fill=255, width=5); d.line((i * k, 0, i * k, N), fill=255, width=5)
+    j_ = np.asarray(m.filter(ImageFilter.GaussianBlur(1.4)), np.float32) / 255; g = Image.new('L', (N, N), 0); d = ImageDraw.Draw(g)
+    for _ in range(46): x, y, q = r.uniform(0, N), r.uniform(0, N), r.uniform(3, 7); d.ellipse((x - q, y - q * 0.8, x + q, y + q * 0.8), fill=int(r.uniform(60, 150)))
+    g = np.asarray(g.filter(ImageFilter.GaussianBlur(1)), np.float32) / 255; a = a * (1 - 0.42 * j_) * (1 - 0.5 * g); c = np.clip(np.stack([a * 1.02, a * 0.985, a * 0.92], -1), 0, 255).astype(np.uint8)
+    h = 1 - j_ + 0.012 * nz; gy, gx = np.gradient(h); n_ = np.stack([-gx * 2.2, gy * 2.2, np.ones_like(h)], -1); n_ /= np.linalg.norm(n_, axis=-1, keepdims=True); arm = np.stack([255 - 90 * j_, 205 + 6 * nz, 0 * h], -1)
+    out = []
+    for t, q in (('col', c), ('nor', (n_ * 0.5 + 0.5) * 255), ('arm', arm)): p = os.path.join(S.TMP, 'apron_%s.jpg' % t); Image.fromarray(np.clip(q, 0, 255).astype(np.uint8)).save(p, quality=86); out.append(p)
+    GEN['apron'] = tuple(out); S.TEXSIZE['apron'] = 2.0
+
+
+def apron(sb):
+    L = APRON[sb.n]; w = sb.P.W / 2 + 0.9; apron_tex(); mdef(sb.n, 'apron_out', 'apron', '#ffffff', 0.7, lm=False); sb.add('apron_out', p_box(2 * w, L - 0.96, 0.2), M_at(0, -(L + 0.96) / 2, -0.168), bevel=False, grain=0)
+    if sb.n != 108: sb.add('apron_out', p_box(sb.P.W + 0.44, 0.93, 0.02), M_at(0, -0.525, 0.0085), bevel=False, grain=0)   # (over the lawn's level, on the step)
+
+
 def shop_record(sb):
     P = sb.P; n = sb.n; d = SITES[n]
     rect = [[round(c, 3) for c in P.xz(*q)] for q in P.room]
@@ -877,7 +912,7 @@ def shop_record(sb):
     cut = [[round(c, 3) for c in P.xz(*q)] for q in ((-W / 2 - e - 0.22, 0.0), (-W / 2 - e - 0.22, D + e), (W / 2 + e + 0.22, D + e), (W / 2 + e + 0.22, 0.0))]
     return dict(n=n, kind=d['kind'], name_he=d['he'], glb='assets/st/st_%d.glb' % n, lm='assets/st/lm_%d.jpg' % n, mats=lm_mats,
                 o=list(d['o']), f=[round(c, 5) for c in P.f], W=W, D=D, host=d['host'], cut=cut,
-                rect=rect, door=dict(a=[round(c, 3) for c in sb.door[0]], b=[round(c, 3) for c in sb.door[1]]),
+                apron=APRON.get(n), rect=rect, door=dict(a=[round(c, 3) for c in sb.door[0]], b=[round(c, 3) for c in sb.door[1]]),
                 inside=[round(c, 3) for c in P.xz(sb.door_u, 1.4)], outside=[round(c, 3) for c in P.xz(sb.door_u, -1.6)],
                 y=LEV0, h=round(CZ, 3), spin=[round(c, 3) for c in P.xz(*sb.spin_axis[:2])] + [round(sb.spin_axis[2] + LEV0, 3)] if getattr(sb, 'spin_axis', None) else None,
                 solids=sb.solids, walls=sb.walls, spots=sb.spots, front=[[round(c, 3) for c in P.xz(-W / 2 - 0.25, -1.3)], [round(c, 3) for c in P.xz(W / 2 + 0.25, -1.3)]])
@@ -892,6 +927,8 @@ register(sys.modules[__name__])
 import share_tex, street_juice
 street_juice.register(sys.modules[__name__])      # (the juice stall: blender/street_juice.py)
 street_shops_r2.register(sys.modules[__name__])   # (round 2: blender/street_shops_r2.py)
+import street_shops_new
+street_shops_new.register(sys.modules[__name__])   # (107-110: blender/street_shops_new.py)
 import street_detail
 street_detail.register(sys.modules[__name__])     # (the used look, more things outside and in: blender/street_detail.py)
 
@@ -925,10 +962,10 @@ def main():
         if '--noexport' not in ARGS:
             for o in sb.lightobs:
                 bpy.data.objects.remove(o)
-            export(root, os.path.join(OUT, 'st_%d.glb' % n)); share_tex.share(os.path.join(OUT, 'st_%d.glb' % n))
+            export(root, os.path.join(OUT, 'st_%d.glb' % n)); share_tex.share(os.path.join(OUT, 'st_%d.glb' % n)); share_tex.slim(os.path.join(OUT, 'st_%d.glb' % n))
         old[n] = shop_record(sb)
         log('  tris', {g: tris(o) for g, o in sb.objs.items()}, 'total', sum(tris(o) for o in sb.objs.values()))
-    rec = dict(note='Six street shops on Dizengoff Street (blender/make_street_shops.py). Each in the ground floor of its '
+    rec = dict(note='The street shops (blender/make_street_shops.py). Each in the ground floor of its '
                     'host building: cut = the part of the host outline the game takes out of its collision.',
                shops=[old[k] for k in sorted(old)])
     open(rec_path, 'w').write(json.dumps(rec, ensure_ascii=False, separators=(',', ':')))
