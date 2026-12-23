@@ -1498,7 +1498,7 @@ function ctrData(){const O=TLVD.dzo,D=TLVD.dz;if(!O||!D)return;const K=new Set(O
   D.entrances=E.concat(D.entrances.filter(e=>e.name==='main'));
   if(TLVD.cs&&TLVD.cs.shops)TLVD.cs.shops.push(...O.shops);
   // (building B's inside: its upper floors, stairs and escalators, and where people walk in it)
-  if(O.lv){D.levels.push(...O.lv);D.ramps.push(...O.ramps);const k=D.walk.nodes.length;D.walk.nodes.push(...O.walkB.nodes);D.walk.edges.push(...O.walkB.edges.map(e=>[e[0]+k,e[1]+k]));}
+  if(O.lv){D.levels.push(...O.lv);D.ramps.push(...O.ramps);const k=D.walk.nodes.length;D.walk.nodes.push(...O.walkB.nodes);D.walk.edges.push(...O.walkB.edges.map(e=>[e[0]+k,e[1]+k]),...(O.join||[]).map(e=>[e[0]+k,e[1]]));}
   // (the ways in from the gates, joined to the nearest of the inside's own path points)
   const N=D.walk.nodes,L=D.walk.edges,n0=N.length;O.gates.forEach((q,i)=>{let p=-1;for(const w of O.walk[i].slice(1)){N.push([w[0],0.14,w[1]]);if(p>=0)L.push([p,N.length-1]);p=N.length-1;}
     let b=-1,bd=1e9;const e=N[p];for(let k=0;k<n0;k++){const d=Math.hypot(N[k][0]-e[0],N[k][2]-e[2]);if(Math.abs(N[k][1])<1&&d<bd){bd=d;b=k;}}if(b>=0)L.push([p,b]);});}
@@ -1549,7 +1549,7 @@ diffuseColor.rgb*=1.0-0.09*step(0.0,sin(floor(u/2.7+0.5)*7.3+floor(y/0.62)*3.1)-
   else{const A=TEX.asphalt_light;M=S({map:A&&A.albedo.clone(),roughness:0.95});if(M.map){M.map.needsUpdate=true;M.map.repeat.set(1/5,1/5);M.map.wrapS=M.map.wrapT=THREE.RepeatWrapping;}M.color.setRGB(0.95,0.95,0.95);M.polygonOffset=true;M.polygonOffsetFactor=-3;M.polygonOffsetUnits=-6;}
   M.name=n;return CTR.mats[n]=M;}
 function ctrIn(){const O=TLVD.dzo,g=CTR.g;if(!O||!g)return;const C=new THREE.Vector3(),Z=CTR.zone;
-  for(const m of [...g.scene.children]){if(!m.isMesh)continue;const [z,n]=m.name.split('__');m.material=ctrMat(n);const low=/_(low|det)$/.test(z),det=/_det$/.test(z),inn=/^(GA|GB|LEAF)/.test(z),leaf=/^LEAF(\d)(.)/.exec(z);
+  for(const m of [...g.scene.children]){if(!m.isMesh)continue;const [z,n]=m.name.split('__');m.material=ctrMat(n);const low=/_(low|det)$/.test(z),det=/_det$/.test(z),inn=/^(GA|GB|HA|LEAF)/.test(z),leaf=/^LEAF(\d)(.)/.exec(z);
     m.castShadow=!inn&&!/PAVE|BIKE/.test(z)&&/stone|paint|roof|cloth|leaf/.test(n)&&!(MOBILE&&low);m.receiveShadow=!m.material.isMeshBasicMaterial;m.name=(inn?'DZO_':'CTR_')+m.name;
     if(/^(AN|BS)_low$/.test(z)&&!m.material.transparent)m.renderOrder=-10;                 // (drawn before the lids that keep the ground out of the ramps)
     m.geometry.computeBoundingBox();m.geometry.boundingBox.getCenter(C);
@@ -1612,15 +1612,15 @@ function ctrDolls(){const D=TLVD.dzo.dolls,T=s=>NPC_T.find(t=>t.mod&&t.info.mod=
     const G=ppMerge(t,Q,MOBILE?1:0);if(!CTRW.m)CTRW.m=ctrDollMat(0);CTRW.d.push(ctrInst(ctrPose(t,G,cl,at),CTRW.m,D.filter(d=>d[4]===i).length||1,'CTR_doll'+i));CTRW.d[i].userData.c=L;return;}
   const G=ctrPose(T('F'),ppCrowdGeo(T('F'),'crowd_a'),'Idle',0.3);for(const [k,j] of [['aShirt',0],['aPants',1],['aShoes',2]])G.setAttribute(k,new THREE.InstancedBufferAttribute(new Float32Array(D.length*3),3));CTRW.far=ctrInst(G,ctrDollMat(1),D.length,'CTR_dollfar');}
 function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE?9:15,FD=MOBILE?32:80,m=new THREE.Matrix4(),n={};
-  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F||w[2]>4&&!CTR.inB)continue;const k=w[0],l=d<N?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
+  if(CTRW.g){for(const w of O.win){const d=Math.hypot(w[1]-x,w[3]-z);if(d>F||w[2]>4&&!CTR.inB&&!CTR.hull)continue;const k=w[0],l=d<N?0:1,I=CTRW.k[k];if(!I)continue;const c=n[k+l]||0;m.makeRotationY(w[4]).setPosition(w[1],w[2],w[3]);I[l].setMatrixAt(c,m);n[k+l]=c+1;}
     for(const k in CTRW.k)for(const l of [0,1]){const I=CTRW.k[k][l],c=n[k+l]||0;I.count=c;I.visible=c>0;I.instanceMatrix.needsUpdate=true;}}
   ctrDolls();if(!CTRW.far)return;const q=CTRW.d.map(()=>0),R=CTRW.far,A=['aShirt','aPants','aShoes'].map(k=>R.geometry.attributes[k]);let f=0;
-  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD||d[1]>4&&!CTR.inB)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
+  for(const d of O.dolls){const e=Math.hypot(d[0]-x,d[2]-z);if(e>FD||d[1]>4&&!CTR.inB&&!CTR.hull)continue;m.makeRotationY(d[3]).setPosition(d[0],d[1],d[2]);const I=CTRW.d[d[4]];if(e<ND)I.setMatrixAt(q[d[4]]++,m);else{R.setMatrixAt(f,m);A.forEach((a,j)=>a.setXYZ(f,...I.userData.c[j]));f++;}}
   CTRW.d.forEach((I,i)=>{I.count=q[i];I.visible=q[i]>0;I.instanceMatrix.needsUpdate=true;});R.count=f;R.visible=f>0;R.instanceMatrix.needsUpdate=true;for(const a of A)a.needsUpdate=true;}
 // each frame: what of it is near enough to draw, the gates' doors, its lights by night
 function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;
-    for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:/^GB/.test(k)?(inB||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
+  if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.hull=hull;
+    for(const k in CTR.zone){const Z=CTR.zone[k],d=Math.max(0,Math.hypot(Z.x-c.x,Z.z-c.z)-Z.r*0.7);const on=k==='CORE'?!hull:/^HA/.test(k)?(hull||ga<(k!=="HA1"?14:MOBILE?20:30)):/^GB/.test(k)?(inB||gd<(k!=='GB1'?12:MOBILE?28:45)):Z.inn?(inG&&!inB||gd<(MOBILE?28:45)):Z.det?d<(MOBILE?40:95):Z.low?d<(MOBILE?110:190):true;for(const [m,fine] of Z.m)m.visible=on&&(!fine||d<(MOBILE?120:260)||/^TW/.test(k));}
     const up=hull||ga<14;CTR.hy.value=hull?99:12.95;if(CTR.in&&CTR.up!==up){CTR.up=up;for(const m of CTR.in)m.visible=up;}
     if(TLVD.dzo.win&&(!CTRW.far||!CTRW.g||Math.hypot(c.x-CTRW.x,c.z-CTRW.z)>1.5)){CTRW.x=c.x;CTRW.z=c.z;ctrWinTick(c.x,c.z);}
     const nt=Math.max(0,NIGHT.n);for(const k in CTR.mats){const M=CTR.mats[k],u=M.userData;if(u.nt)M.emissiveIntensity=(u.dy||0)+(u.nt-(u.dy||0))*nt;if(u.day!==undefined){const v=u.day+(u.ngt-u.day)*nt;M.color.setRGB(v,v*(1-0.1*nt),v*(1-0.27*nt));}}}
@@ -1679,7 +1679,7 @@ function tlvMallSolids(DZ){const S3=TLVD.dz3&&TLVD.dz3.shops||[];{
     if(DZ.levels){TLVS.dzLv=new Map();for(const L of DZ.levels){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of L.ring){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;(TLVS.dzLv.get(k)||TLVS.dzLv.set(k,[]).get(k)).push(L);}}}
     if(DZ.ramps)for(const R of DZ.ramps){const [ax,ay,az]=R.a,[bx,by,bz]=R.b,L=Math.hypot(bx-ax,bz-az)||1,S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,hw:(R.w||1.2)/2,ha:ay,hb:by,low:true};
-      for(let t=0;t<=L+16;t+=8){const x=ax+S.ux*Math.min(t,L),z=az+S.uz*Math.min(t,L),k=Math.floor(x/16)+'|'+Math.floor(z/16);const l=TLVR.br.get(k)||TLVR.br.set(k,[]).get(k);if(!l.includes(S))l.push(S);}}}
+      for(let i=Math.floor((Math.min(ax,bx)-S.hw)/16);i<=Math.floor((Math.max(ax,bx)+S.hw)/16);i++)for(let j=Math.floor((Math.min(az,bz)-S.hw)/16);j<=Math.floor((Math.max(az,bz)+S.hw)/16);j++){const k=i+'|'+j;(TLVR.br.get(k)||TLVR.br.set(k,[]).get(k)).push(S);}}}
 }
 // the three detailed shops (blender/make_dz_shops3.py, TLVD.dz3): PBR materials (their own normal and roughness maps)
 // lit only by their Cycles lightmaps (uv2, stored halved and sRGB: x2) and by a cube map taken in each room for the
@@ -4212,7 +4212,7 @@ function tlvDzNear(){const cx=camera.position.x,cz=camera.position.z;
 const _mallHid=[];
 function tlvMallCull(){_mallHid.length=0;
   const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
-  if(TLVS.inMall&&c.y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
+  if(TLVS.inMall&&c.y<5&&c.y>-0.5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
   // (deep in building B, on its upper floors or with no gate near ahead: the street and building A go too)
   const O=TLVD.dzo;if(O&&O.hullB&&c.y<14&&ctrIndoors(c.x,c.y,c.z,true)){const e=camera.matrixWorld.elements;
     if(c.y>4.6||c.y<-0.5||!O.gates.some(q=>{const x=q.x-c.x,z=q.z-c.z,d=Math.hypot(x,z);return d<4||d<26&&(-e[8]*x-e[10]*z)/d>0.1;})){
@@ -4222,20 +4222,20 @@ function tlvMallCull(){_mallHid.length=0;
         o.visible=false;_mallHid.push(o);}
       return;}
     }
-  if(O&&O.hullB&&c.y<14&&tlvInPolyXZ(c.x,c.z,O.hullB))for(const o of scene.children)if(o.material===TLVR.groundM&&o.visible){o.visible=false;_mallHid.push(o);}      // (by a gate or in a shop: only the ground, which would close the void to the floor below)
+  if(O&&O.hullB&&c.y<14&&(tlvInPolyXZ(c.x,c.z,O.hullB)||H&&tlvInPolyXZ(c.x,c.z,H)))for(const o of scene.children)if(o.material===TLVR.groundM&&o.visible){o.visible=false;_mallHid.push(o);}      // (by a gate or in a shop: only the ground, which would close the void to the floor below)
  if(!TLVS.inMall)return;
-  for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||DZG&&o===DZG.scene||/^DZ/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints))continue;
+  for(const o of scene.children){if(!o.visible||o.isLight||o.isCamera||DZG&&o===DZG.scene||/^(DZ(?!O_)|DZO_HA|DZO_GA|CTR_ware|CTR_doll)/.test(o.name)||(o.material&&o.material.isShaderMaterial&&!o.isPoints))continue;
     if((o.isGroup||o.type==='Object3D'||o.isSkinnedMesh)&&tlvInPolyXZ(o.position.x,o.position.z,H))continue;
     o.visible=false;_mallHid.push(o);}}
 // inside the mall the sun doesn't reach the player and the shoppers: for the frame the sun fades out and the sky light
 // turns to the mall's warm light (by the doors, part way); put back after the frame
 const _mallL={k:0,hc:new THREE.Color(),hg:new THREE.Color(),wc:lc('#ffe4c4'),wg:lc('#b49a80')};
 function tlvMallLight(){const H=TLVS.dzHull,x=player.x,z=player.z,y=player.y||0;let t=0;
-  if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
+  if(H&&y<24&&tlvInPolyXZ(x,z,H)){t=1;if(y<5&&y>-1&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)t=Math.min(t,Math.max(0,(Math.hypot(e.x-x,e.z-z)-2)/6));}
   if(!t&&ctrIndoors(x,y,z)){t=1;if(y<4&&y>-1)for(const e of TLVD.dzo.gates)t=Math.min(t,Math.max(0,Math.hypot(e.x-x,e.z-z)/5));}
   if(!t&&y<4)for(const S of TLVST.shops)if(S.root&&tlvInPolyXZ(x,z,S.o.rect)){const d=S.o.door,mx=(d.a[0]+d.b[0])/2,mz=(d.a[1]+d.b[1])/2;t=Math.min(1,Math.max(0,(Math.hypot(mx-x,mz-z)-0.4)/2.2));break;}
   _mallL.k+=(t-_mallL.k)*0.15;return _mallL.k;}
-function drawFrame(){let k=0,si=0,hi=0;const B=CTR.inB&&TLVS.dzHull;if(B)tlvMallCull();cubeStep();      // (in building B the reflections are taken without the street too)
+function drawFrame(){let k=0,si=0,hi=0;const B=(CTR.inB||CTR.hull)&&TLVS.dzHull;if(B)tlvMallCull();cubeStep();      // (in building B the reflections are taken without the street too)
   if(TLVS.dzHull){if(!B)tlvMallCull();k=tlvMallLight();
     if(k>0.001){si=sun.intensity;hi=hemi.intensity;_mallL.hc.copy(hemi.color);_mallL.hg.copy(hemi.groundColor);
       sun.intensity=si*(1-0.95*k);hemi.color.lerp(_mallL.wc,k);hemi.groundColor.lerp(_mallL.wg,k);hemi.intensity=hi+(1.1-hi)*k;}}
@@ -6803,9 +6803,10 @@ function updateCamera(dt){
     camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);
     const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
-  // (in building B: under the ceiling of the floor one is on, and short of its walls, pillars and shops)
-  if(!c&&ctrIndoors(player.x,player.y||0,player.z,true)){const dist=camFar?4.6:3.4,cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,0.14,5.12,10.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(F>9?2.8:3.6);
-    const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=clamp(camTarget.y+Math.sin(camPitch)*dist,F+0.3,Math.min(top,12.8)),wz=camTarget.z-Math.cos(camYaw)*cp*dist,hit=(x,y,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>B.y0&&x>B.x0-0.15&&x<B.x1+0.15&&z>B.z0-0.15&&z<B.z1+0.15&&tlvInside(B,x,z));};
+  // (inside the Center: under the ceiling of the floor one is on, and short of its walls, pillars and shops)
+  const inA=!c&&TLVD.dzo&&TLVD.dzo.hullA&&CTR.g&&(player.y||0)<20&&tlvInPolyXZ(player.x,player.z,TLVD.dzo.hullA);
+  if(inA||!c&&ctrIndoors(player.x,player.y||0,player.z,true)){const dist=camFar?4.6:3.4,cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(inA?4:F>9?2.8:3.6);
+    const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=clamp(camTarget.y+Math.sin(camPitch)*dist,F+0.3,Math.min(top,inA?20.4:12.8)),wz=camTarget.z-Math.cos(camYaw)*cp*dist,hit=(x,y,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>B.y0&&x>B.x0-0.15&&x<B.x1+0.15&&z>B.z0-0.15&&z<B.z1+0.15&&tlvInside(B,x,z));};
     let f=1;const n=Math.ceil(dist/0.12);for(let k=2;k<=n;k++){const t=k/n;if(hit(lerp(camTarget.x,wx,t),lerp(camTarget.y,wy,t),lerp(camTarget.z,wz,t))){f=Math.max(0.12,(k-2)/n);break;}}
     camPos.set(lerp(camTarget.x,wx,f),lerp(camTarget.y,wy,f),lerp(camTarget.z,wz,f));camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);
     const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);

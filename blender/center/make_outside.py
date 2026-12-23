@@ -7,6 +7,7 @@ ground to walk on, gates, street shops in the front, paths for people, holes in 
 The outlines are OSM's; the heights and what stands where come from dated photos (CENTER_LOG.md). Game axes: x east,
 y up, z south, metres. The inside of the mall (dizengoff.glb) stays as it is."""
 import json, math, os, random, re, sys
+from shapely import prepare as shapely_prep
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from shapely.geometry import Polygon, LineString, Point, MultiPolygon, MultiLineString, box
 from shapely.ops import unary_union, linemerge, substring
@@ -294,6 +295,7 @@ flat('ctr_roof', RA.difference(core), ROOFY, True); K.zone = 'CORE'; flat('ctr_r
 
 exec(open(os.path.join(HERE, 'street.py')).read())       # the ground floor: gates, shopfronts, passages, ramps, pillars
 exec(open(os.path.join(HERE, 'inside_b.py')).read())     # building B's three floors
+exec(open(os.path.join(HERE, 'inside_a.py')).read())     # building A's hall
 exec(open(os.path.join(HERE, 'towers.py')).read())       # the two towers, what stands on the roofs
 exec(open(os.path.join(HERE, 'details.py')).read())      # pipes, units, cameras, tables, shelters, the bicycle lane
 SG.save(os.path.join(CITY, 'tex', 'ctrsigns.png'))

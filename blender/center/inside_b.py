@@ -1,7 +1,7 @@
 # building B's inside, three floors round their void (run by make_outside.py after street.py, in its names). Everything of an
 # upper floor is made as on the ground one and lifted by K.dy
 TILE = 'ctr_tile'; IN = 'ctr_inb'; CEIL = lin('#efe8dc'); BAND = lin('#e9e4da'); INOX = lin('#b9bdc0'); GLS = lin('#dfeff0')
-STO = [dict(z='GB0', o=OPEN0, v=None, up=V1, y=GYF - 5, c=3.92, yb=2.75), dict(z='GB1', o=OPEN1, v=V1, up=V2, y=GYF, c=3.92, yb=2.95), dict(z='GB2', o=OPEN2, v=V2, up=V3, y=5.12, c=3.78, yb=2.9), dict(z='GB3', o=OPEN3, v=V3, up=V3.difference(NV.buffer(.1)), y=10.12, c=3.02, yb=2.5)]
+STO = [dict(z='GB0', o=OPEN0, v=None, up=V1, y=GYF - 5, c=3.92, yb=2.75), dict(z='GB1', o=OPEN1, v=V1, up=V2, y=GYF, c=3.92, yb=2.95, cols=1), dict(z='GB2', o=OPEN2, v=V2, up=V3, y=5.12, c=3.78, yb=2.9, cols=1, par=1), dict(z='GB3', o=OPEN3, v=V3, up=V3.difference(NV.buffer(.1)), y=10.12, c=3.02, yb=2.5, vine=1)]
 OUT['lv'] = []; OUT['ramps'] = []; rail_gaps = {1: [], 2: [], 3: []}; keepoff = {0: [], 1: [], 2: [], 3: []}
 def rnd2(P): return [[round(x, 2), round(z, 2)] for x, z in P]
 def clad(x, h):
@@ -98,10 +98,10 @@ def vines(run, y, off, k=1.0):
             for i in range(int(L / .11)): leaf((x + d[0] * (w + .05 * math.sin(i * .9)) + e[0] * (off + .05), y - i * .11, z + d[1] * (w + .05 * math.sin(i * .9)) + e[1] * (off + .05)), rnd.uniform(.05, .1), g(cg, rnd.uniform(.8, 1.2)))
 def cafe(p, R):
     """a round café on the lower floor: a pale floor, a counter, tables under lamps, a low rail"""
-    K.zone = 'GB0'; K.dy = STO[0]['y'] - GYF; K.lathe('ctr_gran', p[0], p[1], [(R, .14), (R - .02, .16), (.0001, .16)], 36, lin('#d9d2c6')); a0 = math.atan2(dl0[1], dl0[0])
+    K.zone = STO[0]['z']; K.dy = STO[0]['y'] - GYF; K.lathe('ctr_gran', p[0], p[1], [(R, .14), (R - .02, .16), (.0001, .16)], 36, lin('#d9d2c6')); a0 = math.atan2(dl0[1], dl0[0])
     K.lathe('ctr_wood', p[0], p[1], [(1.3, .15), (1.3, 1.12)], 20, (.95, .9, .84)); K.lathe(IN, p[0], p[1], [(1.38, 1.1), (1.38, 1.17), (.85, 1.17), (.85, 1.1)], 20, lin('#2a2827')); K.lathe(IN, p[0], p[1], [(.85, 1.1), (.85, .15)], 20, lin('#544a40'), inside=True)
     solid([(p[0] + 1.36 * math.cos(t * math.pi / 6), p[1] + 1.36 * math.sin(t * math.pi / 6)) for t in range(12)], 1.2)
-    for i in range(3): t = a0 + i * 2.09; K.box('ctr_metal', (p[0] + 1.1 * math.cos(t), 1.4, p[1] + 1.1 * math.sin(t)), (-math.sin(t), math.cos(t)), (.6, .45, .4), INOX)
+    for i in range(3): t = a0 + i * 2.09; cx, cz = p[0] + 1.1 * math.cos(t), p[1] + 1.1 * math.sin(t); dd = (-math.sin(t), math.cos(t)); K.box(IN, (cx, 1.33, cz), dd, (.5, .3, .32), lin('#2b2d30')); K.box('ctr_metal', (cx, 1.5, cz), dd, (.54, .05, .36), INOX); [K.lathe(IN, cx + dd[0] * u_, cz + dd[1] * u_, [(.03, 1.525), (.04, 1.61), (.0001, 1.61)], 8, WHITE) for u_ in (-.17, -.06, .05, .16)]; K.box('ctr_metal', (cx + math.cos(t) * .18, 1.3, cz + math.sin(t) * .18), dd, (.3, .05, .1), INOX)
     for i in range(8):
         t = a0 + i * math.pi / 4 + .2; x, z = p[0] + (R - 1.05) * math.cos(t), p[1] + (R - 1.05) * math.sin(t); K.lathe('ctr_wood', x, z, [(.34, .86), (.36, .87), (.36, .9), (.0001, .9)], 14, (.8, .7, .6)); K.tube('ctr_metal', (x, .16, z), (x, .87, z), .035, DARK2, 6); K.lathe('ctr_metal', x, z, [(.24, .16), (.22, .19), (.0001, .2)], 10, DARK2); solid([(x + .33 * math.cos(j * 1.05), z + .33 * math.sin(j * 1.05)) for j in range(6)], .95)
         for s_ in (-1, 1):
@@ -123,6 +123,45 @@ for s in STO:
     for u in (-.36, .36): K.box('ctr_metal', (lx + u, y + 1.1, lz + 1.24), (1, 0), (.7, 2.15, .05), lin('#a9aeb2'))
     K.box('ctr_metal', (lx, y + 2.32, lz + 1.26), (1, 0), (1.7, .28, .12), DARK2); K.box('ctr_lamp', (lx, y + 2.32, lz + 1.325), (1, 0), (.3, .12, .01), lin('#ff8a3c'))
 
+AXIS = [(138, 252), v2(pp(850, 165), pp(1100, 250))]
+def dressing(k, s):
+    """a floor's lights in the ceiling, the edge of its void (band, rail or planter) and the round columns along it"""
+    O, V, UP = s['o'], s['v'], s['up']; y = s['y']; dy = y - GYF; walk = O.difference(V) if V is not None else O; cl_ = O.difference(UP); c, dl = AXIS; n = (dl[1], -dl[0])
+    # the ceiling's lights: rows of flat panels, small spots by the shops
+    in2 = cl_.buffer(-.45)
+    for i in range(-50, 51):
+        for j in range(-34, 35):
+            p = along(c, dl, i * 1.8, n, j * 1.8)
+            if in2.contains(Point(p)): K.lathe('ctr_lamp', p[0], p[1], [(.1, s['c'] - .006), (.0001, s['c'] - .008)], 8, (1, .93, .76)); K.lathe(IN, p[0], p[1], [(.3, s['c'] - .003), (.1, s['c'] - .004)], 10, lin('#fff3d6'))
+    # the void's edge: the pale band of the slab, a line of light under it, glass and a rail
+    if V is not None:
+        yc = STO[k - 1]['y'] - GYF + STO[k - 1]['c']; gaps = unary_union(rail_gaps[k]); fr_ = O.buffer(-.12)
+        for q in polys(V):
+            for ln in lm(LineString(orient(q, 1).exterior.coords)):
+                r = Run(dens(list(ln.coords), 2.0)); r = r if q.contains(Point(r.at(r.L * .3)[0][0] + r.at(r.L * .3)[1][0] * .2, r.at(r.L * .3)[0][1] + r.at(r.L * .3)[1][1] * .2)) else Run(r.P[::-1])
+                r.strip(IN, .03, yc - .06, .03, y + .06, col=BAND); r.strip(IN, .03, y + .06, -.1, y + .06, want=(0, 1, 0), col=BAND); r.strip(IN, .03, yc - .06, -.12, yc - .06, want=(0, -1, 0), col=g(BAND, .8)); r.strip('ctr_lamp', .04, yc + .1, .04, yc + .16, col=(1, .9, .72)); r.strip('ctr_metal', .045, y - .1, .045, y - .06, col=INOX)
+                for pc in lm(LineString(r.P).intersection(fr_).difference(gaps)):
+                    if pc.length < .3: continue
+                    if s.get('par'):
+                        x = Run(dens(list(pc.coords), 1.5)); solid_line(x.P, .16, y + 1.05, y - .2)
+                        for a_ in ((.09, y, .16, y + .78), (.16, y + .78, -.22, y + .78), (-.22, y + .78, -.16, y)): x.strip(IN, *a_, want=(0, 1, 0) if a_[1] == a_[3] else None if a_[0] > 0 else (0, .01, 0), col=lin('#f0ede6'))
+                        Run(x.P[::-1]).strip(IN, .16, y, .22, y + .78, col=lin('#e2dfd7')); x.strip(IN, .1, y + .785, -.14, y + .785, want=(0, 1, 0), col=lin('#3a2c20'))
+                        for a, b in zip(x.P, x.P[1:]): K.tube('ctr_metal', P3(a, y + 1.02), P3(b, y + 1.02), .026, INOX, 6)
+                        for a in x.P: K.box('ctr_metal', P3(a, y + .9), (1, 0), (.035, .24, .035), INOX, skip='y+ y-')
+                        vines(x, y + .8, .17); continue
+                    x = Run(list(pc.coords)); x = Run([x.at(x.L * i / max(1, round(x.L / 1.35)))[0] for i in range(max(1, round(x.L / 1.35)) + 1)]); x.strip('ctr_glass', -.03, y + .12, -.03, y + .98)
+                    for a, b in zip(x.P, x.P[1:]): K.tube('ctr_metal', P3(a, y + 1.04), P3(b, y + 1.04), .032, INOX, 8)
+                    for a in x.P: K.box('ctr_metal', P3(a, y + .52), (1, 0), (.045, 1.0, .045), INOX, skip='y+ y-')
+                    solid_line(x.P, .12, y + 1.1, y - .2)
+                    if s.get('vine'): vines(x, y + .1, .1, .5)
+            if s.get('cols'):      # (round columns along the edge, warm under their lamps, a banner on some)
+                r2_ = Run(dens(list(orient(q.buffer(.95), 1).exterior.coords), 1.0)); t = 2.0; kb = 0
+                while t < r2_.L:
+                    (x_, z_), e = r2_.at(t); t += 6.4; h_ = s['c']; K.dy = dy
+                    if not walk.buffer(-.5).contains(Point(x_, z_)) or UP.buffer(.42).contains(Point(x_, z_)) or unary_union(keepoff[k]).buffer(.7).contains(Point(x_, z_)): K.dy = 0; continue
+                    cols = [lin('#cfc4b2'), lin('#ddd0b8'), lin('#f4e2bd'), lin('#fff0cb')]; ys = [0, .9, 2.4, 3.3, h_]
+                    for q_ in range(4): K.lathe(IN, x_, z_, [(.36, ys[q_]), (.36, ys[q_ + 1])], 16, [cols[q_], cols[q_], cols[min(3, q_ + 1)], cols[min(3, q_ + 1)]])
+                    K.lathe(IN, x_, z_, [(.4, 0), (.4, .14), (.36, .16)], 16, lin('#6b6258')); solid([(x_ + .37 * math.cos(a_ * math.pi / 4), z_ + .37 * math.sin(a_ * math.pi / 4)) for a_ in range(8)], h_); K.dy = 0; keepoff[k].append(Point(x_, z_).buffer(.82)); kb += 1
 # ---- the floors
 for k, s in enumerate(STO):
     O, V, UP = s['o'], s['v'], s['up']; K.zone = s['z']; K.dy = 0; y = s['y']; dy = y - GYF; walk = O.difference(V) if V is not None else O
@@ -159,42 +198,8 @@ for k, s in enumerate(STO):
     # (the stairs' shaft in the north: plain walls)
     for ln in lm(LineString(orient(polys(O)[0], 1).exterior.coords).intersection(NT.buffer(.1)).difference(Point(pp(746, 172)).buffer(.1))):
         x = Run(list(ln.coords)); x.strip(IN, .02, 0, .02, 4.98 if k < 3 else s['c'], col=lin('#ddd5c6')); solid_line(x.off(-.12), .25, 4.9)
-    # the ceiling's lights: rows of flat panels, small spots by the shops
-    c = (138, 252); dl = v2(pp(850, 165), pp(1100, 250)); n = (dl[1], -dl[0]); in1, in2 = cl_.buffer(-1.0), cl_.buffer(-.45)
-    for i in range(-50, 51):
-        for j in range(-34, 35):
-            p = along(c, dl, i * 1.8, n, j * 1.8)
-            if in2.contains(Point(p)): K.lathe('ctr_lamp', p[0], p[1], [(.1, s['c'] - .006), (.0001, s['c'] - .008)], 8, (1, .93, .76)); K.lathe(IN, p[0], p[1], [(.3, s['c'] - .003), (.1, s['c'] - .004)], 10, lin('#fff3d6'))
-    # the void's edge: the pale band of the slab, a line of light under it, glass and a rail
-    if V is not None:
-        yc = STO[k - 1]['y'] - GYF + STO[k - 1]['c']; K.dy = 0; gaps = unary_union(rail_gaps[k]); fr_ = O.buffer(-.12)
-        for q in polys(V):
-            for ln in lm(LineString(orient(q, 1).exterior.coords)):
-                r = Run(dens(list(ln.coords), 2.0)); r = r if q.contains(Point(r.at(r.L * .3)[0][0] + r.at(r.L * .3)[1][0] * .2, r.at(r.L * .3)[0][1] + r.at(r.L * .3)[1][1] * .2)) else Run(r.P[::-1])
-                r.strip(IN, .03, yc - .06, .03, y + .06, col=BAND); r.strip(IN, .03, y + .06, -.1, y + .06, want=(0, 1, 0), col=BAND); r.strip(IN, .03, yc - .06, -.12, yc - .06, want=(0, -1, 0), col=g(BAND, .8)); r.strip('ctr_lamp', .04, yc + .1, .04, yc + .16, col=(1, .9, .72)); r.strip('ctr_metal', .045, y - .1, .045, y - .06, col=INOX)
-                for pc in lm(LineString(r.P).intersection(fr_).difference(gaps)):
-                    if pc.length < .3: continue
-                    if k == 2:
-                        x = Run(dens(list(pc.coords), 1.5)); solid_line(x.P, .16, y + 1.05, y - .2)
-                        for a_ in ((.09, y, .16, y + .78), (.16, y + .78, -.22, y + .78), (-.22, y + .78, -.16, y)): x.strip(IN, *a_, want=(0, 1, 0) if a_[1] == a_[3] else None if a_[0] > 0 else (0, .01, 0), col=lin('#f0ede6'))
-                        Run(x.P[::-1]).strip(IN, .16, y, .22, y + .78, col=lin('#e2dfd7')); x.strip(IN, .1, y + .785, -.14, y + .785, want=(0, 1, 0), col=lin('#3a2c20'))
-                        for a, b in zip(x.P, x.P[1:]): K.tube('ctr_metal', P3(a, y + 1.02), P3(b, y + 1.02), .026, INOX, 6)
-                        for a in x.P: K.box('ctr_metal', P3(a, y + .9), (1, 0), (.035, .24, .035), INOX, skip='y+ y-')
-                        vines(x, y + .8, .17); continue
-                    x = Run(list(pc.coords)); x = Run([x.at(x.L * i / max(1, round(x.L / 1.35)))[0] for i in range(max(1, round(x.L / 1.35)) + 1)]); x.strip('ctr_glass', -.03, y + .12, -.03, y + .98)
-                    for a, b in zip(x.P, x.P[1:]): K.tube('ctr_metal', P3(a, y + 1.04), P3(b, y + 1.04), .032, INOX, 8)
-                    for a in x.P: K.box('ctr_metal', P3(a, y + .52), (1, 0), (.045, 1.0, .045), INOX, skip='y+ y-')
-                    solid_line(x.P, .12, y + 1.1, y - .2)
-                    if k == 3: vines(x, y + .1, .1, .5)
-            if k < 3:      # (round columns along the edge, warm under their lamps, a banner on some)
-                r2_ = Run(dens(list(orient(q.buffer(.95), 1).exterior.coords), 1.0)); t = 2.0; kb = 0
-                while t < r2_.L:
-                    (x_, z_), e = r2_.at(t); t += 6.4; h_ = s['c']; K.dy = dy
-                    if not walk.buffer(-.5).contains(Point(x_, z_)) or UP.buffer(.42).contains(Point(x_, z_)) or unary_union(keepoff[k]).buffer(.7).contains(Point(x_, z_)): K.dy = 0; continue
-                    cols = [lin('#cfc4b2'), lin('#ddd0b8'), lin('#f4e2bd'), lin('#fff0cb')]; ys = [0, .9, 2.4, 3.3, h_]
-                    for q_ in range(4): K.lathe(IN, x_, z_, [(.36, ys[q_]), (.36, ys[q_ + 1])], 16, [cols[q_], cols[q_], cols[min(3, q_ + 1)], cols[min(3, q_ + 1)]])
-                    K.lathe(IN, x_, z_, [(.4, 0), (.4, .14), (.36, .16)], 16, lin('#6b6258')); solid([(x_ + .37 * math.cos(a_ * math.pi / 4), z_ + .37 * math.sin(a_ * math.pi / 4)) for a_ in range(8)], h_); K.dy = 0; keepoff[k].append(Point(x_, z_).buffer(.82)); kb += 1
-K.dy = 0; K.zone = 'GB3'
+    dressing(k, s)
+K.dy = 0; K.zone = 'GB3'; c, dl = AXIS; n = (dl[1], -dl[0])
 # over the void: a pale sky of glass between white beams
 sky = V3.difference(NV.buffer(.1)); flat('ctr_lamp', sky, 13.12, False, lin('#dcebf4')); yc = STO[3]['y'] - GYF + STO[3]['c']
 for q in polys(sky):

@@ -1,0 +1,125 @@
+# building A's hall, five floors round one long void, as in the user's photos 1, 2, 4 and 6 (run by make_outside.py after
+# inside_b.py, with its functions). The shopfronts and the shops on both sides are dizengoff.glb's; strip_dz_in.py took the
+# old floors, stairs and galleries from between them. s runs along the hall (0-84 m, north to south), t across it
+HL = {k: [tuple(p) for p in v] for k, v in DZ['hall'].items()}; HW, VW, SL = 11.0, 6.5, 84.0
+def pa(s, t):
+    s = min(max(s, 0), SL - .001) / 3; i = int(s); f = s - i; (ka, ta), (kb, tb) = ((('h0', -HW), ('v0', -VW)) if t < -VW else (('v0', -VW), ('v1', VW)) if t < VW else (('v1', VW), ('h1', HW)))
+    q = lambda k: tuple(HL[k][i][j] + (HL[k][i + 1][j] - HL[k][i][j]) * f for j in (0, 1)); a, b = q(ka), q(kb); m = (t - ta) / (tb - ta); return (a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m)
+def qa(s0, s1, t0, t1):
+    n = max(1, math.ceil((s1 - s0) / 1.5)); S = [s0 + (s1 - s0) * i / n for i in range(n + 1)]; return Polygon([pa(s, t0) for s in S] + [pa(s, t1) for s in S[::-1]]).buffer(0)
+VO = qa(7, 77, -VW, VW); E1, E2, E3 = VW, VW - 3.6, VW - 1.8
+hole = lambda *Q: soft(VO.difference(unary_union([qa(*q) for q in Q]).buffer(.02)), .7)
+HA = qa(0, SL, -HW, HW); STO_B = STO
+STO = [dict(z='HA0', o=qa(4, 80, -VW - .3, VW + .3), v=None, up=hole((35, 45, -9, 9)), y=GYF - 5, c=4.2, yb=2.75),
+       dict(z='HA1', o=HA, v=hole((35, 45, -9, 9)), up=hole((56, 61, -9, 9), (18.6, 22.5, E2 - .2, 9)), y=.12, c=4.4, cols=1),
+       dict(z='HA2', o=HA, v=hole((56, 61, -9, 9), (18.6, 22.5, E2 - .2, 9)), up=hole((22, 27, -9, 9), (39.6, 43.5, -9, -E2 + .2)), y=5.12, c=4.4, cols=1, par=1),
+       dict(z='HA3', o=HA, v=hole((22, 27, -9, 9), (39.6, 43.5, -9, -E2 + .2)), up=hole((39.5, 43.4, -9, -E2 + .2)), y=10.12, c=4.4, cols=1, par=1),
+       dict(z='HA4', o=qa(0, SL, -HW, VW), v=hole((39.5, 43.4, -9, -E2 + .2)), up=qa(0, SL, -VW, VW), y=15.12, c=4.4, vine=1)]
+AXIS = [pa(42, 0), v2(pa(20, 0), pa(64, 0))]; rail_gaps = {k: [] for k in range(1, 5)}; keepoff = {k: [] for k in range(5)}; WHT = lin('#efede8')
+ax = lambda s, sg=1: v2(pa(s - sg * .5, 0), pa(s + sg * .5, 0))
+# ---- the ways up: turning stairs at both ends, escalators from the crossings
+for k in range(4): K.zone = 'HA%d' % (k + 1); stairs(pa(7, 2.9), ax(7), k); stairs(pa(77, -2.9), ax(77, -1), k)
+ESC = [(pa(57.5, -1.6), pa(45, -1.6), 0), (pa(35, E3 - .1), pa(22.5, E3 - .1), 1), (pa(56, -E3 + .1), pa(43.5, -E3 + .1), 2), (pa(27, -E3 + .1), pa(39.5, -E3 + .1), 3)]
+for a, b, k in ESC: K.zone = 'HA%d' % (k + 1); escalator(a, b, k)
+# ---- the floor below: arcs of red and black stone across the hall, a round café, a kiosk, the sunflower, a tree in blossom
+def bands(poly, y):
+    c = Point(along(pa(0, 0), ax(2), -26)); w_ = 1.7
+    for i in range(16, 72):
+        q = c.buffer((i + 1) * w_, quad_segs=64).difference(c.buffer(i * w_, quad_segs=64)).intersection(poly)
+        if not q.is_empty: flat('ctr_gran', q, y, True, lin('#87493d') if i % 2 else lin('#4b494c'), 1 / 1.6)
+def sunflower(p, h=3.1):
+    K.zone = 'HA0'; K.dy = STO[0]['y'] - GYF; x, z = p; K.lathe(IN, x, z, [(1.55, .14), (1.55, .3), (1.45, .34), (.0001, .34)], 32, lin('#3f8a4d')); K.tube(IN, (x, .3, z), (x, h, z), .09, lin('#4d7a33'), 10); solid([(x + 1.5 * math.cos(t * math.pi / 5), z + 1.5 * math.sin(t * math.pi / 5)) for t in range(10)], 1.2); keepoff[0].append(Point(p).buffer(1.9))
+    d = ax(60, -1); u = unit((-d[0] * .75, .66, -d[1] * .75)); X = unit((d[1], 0, -d[0])); Y = unit((u[1] * X[2] - u[2] * X[1], u[2] * X[0] - u[0] * X[2], u[0] * X[1] - u[1] * X[0])); C_ = (x, h, z)
+    at = lambda r, a, o: tuple(C_[i] + X[i] * r * math.cos(a) + Y[i] * r * math.sin(a) + u[i] * o for i in range(3))
+    for ring_, (n_, r1, o, cg) in enumerate(((18, 1.45, .02, '#f2b21c'), (18, 1.25, .1, '#ffcb2e'))):
+        for i in range(n_):
+            a = (i + ring_ * .5) * 2 * math.pi / n_; w = .15; cc = g(lin(cg), rnd.uniform(.88, 1.1)); P = [at(.45, a - w, o), at(r1 * .72, a - w, o + .1), at(r1, a, o - .04), at(r1 * .72, a + w, o + .1), at(.45, a + w, o)]
+            for s_ in (1, -1): K.face(IN, P, tuple(v * s_ for v in u), col=[g(cc, .7), cc, cc, cc, g(cc, .7)])
+    P = [(.56, .06), (.52, .2), (.34, .27), (.0001, .29)]
+    for (r0, o0), (r1, o1) in zip(P, P[1:]):
+        for i in range(20): a, b = i * math.pi / 10, (i + 1) * math.pi / 10; K.face(IN, [at(r0, a, o0), at(r0, b, o0), at(r1, b, o1), at(r1, a, o1)], u, col=lin('#6a3a1c') if r0 > .5 else lin('#8a5226') if r0 > .4 else lin('#4a2812'))
+    for s_ in (-1, 1): q = (x + X[0] * s_ * .1, h * .45, z + X[2] * s_ * .1); K.face(IN, [q, (q[0] + X[0] * s_ * .4, h * .45 + .35, q[2] + X[2] * s_ * .4 + .15), (q[0] + X[0] * s_ * .85, h * .45 + .3, q[2] + X[2] * s_ * .85), (q[0] + X[0] * s_ * .4, h * .45 + .1, q[2] + X[2] * s_ * .4 - .15)], (0, 1, 0), col=lin('#4f8a38'))
+    K.dy = 0
+def blossom(p, h=3.4):
+    K.zone = 'HA0'; K.dy = STO[0]['y'] - GYF; x, z = p; K.lathe(IN, x, z, [(.5, .14), (.62, .7), (.56, .72), (.52, .62), (.0001, .62)], 18, lin('#33302e')); solid([(x + .62 * math.cos(t * math.pi / 4), z + .62 * math.sin(t * math.pi / 4)) for t in range(8)], 1.0); keepoff[0].append(Point(p).buffer(1.1)); br_ = lin('#5a4232'); tips = []
+    K.tube(IN, (x, .6, z), (x + .06, 1.7, z + .04), .07, br_, 8, r2=.055)
+    for i in range(9):
+        a = i * 2.4; r = rnd.uniform(.6, 1.15); m = (x + math.cos(a) * r * .5, rnd.uniform(2.1, 2.6), z + math.sin(a) * r * .5); e = (x + math.cos(a) * r, rnd.uniform(2.6, h), z + math.sin(a) * r); K.tube(IN, (x + .06, 1.65, z + .04), m, .04, br_, 6, r2=.025); K.tube(IN, m, e, .025, br_, 5, r2=.01); tips += [m, e, tuple((m[j] + e[j]) / 2 for j in range(3))]
+    for t in tips:
+        for _ in range(26):
+            c = tuple(t[j] + rnd.gauss(0, .2) for j in range(3)); a = rnd.uniform(0, 6.28); sz = rnd.uniform(.05, .1); u_ = (math.cos(a) * sz, rnd.uniform(-.5, .5) * sz, math.sin(a) * sz); v_ = (-math.sin(a) * sz, sz * .6, math.cos(a) * sz); K.face(IN, [tuple(c[j] - u_[j] for j in range(3)), tuple(c[j] - v_[j] for j in range(3)), tuple(c[j] + u_[j] for j in range(3)), tuple(c[j] + v_[j] for j in range(3))], (0, 1, 0), col=g(lin('#f3c3cf'), rnd.uniform(.8, 1.1)))
+    K.dy = 0
+def kiosk(p, d):
+    K.zone = 'HA0'; K.dy = STO[0]['y'] - GYF; n = (d[1], -d[0]); K.box('ctr_wood', P3(p, .66), d, (3.6, 1.04, 1.9), (.9, .84, .78)); K.box(IN, P3(p, 1.2), d, (3.75, .06, 2.05), lin('#26282a')); K.box('ctr_glass', P3(p, 1.45), d, (3.4, .44, 1.7), skip='y-'); K.box(IN, P3(p, 2.85), d, (3.8, .14, 2.1), WHT); K.box('ctr_lamp', P3(p, 2.775), d, (3.4, .01, 1.7), (1, .92, .76))
+    for a in (-1.8, 1.8):
+        for b in (-.95, .95): q = along(p, d, a, n, b); K.tube('ctr_metal', P3(q, .14), P3(q, 2.8), .035, INOX, 6)
+    for i in range(14): q = along(p, d, -1.5 + i * .23, n, rnd.uniform(-.5, .5)); K.box(IN, P3(q, 1.3), d, (.17, .14, .22), g(lin(rnd.choice(('#d9a35b', '#b6573a', '#e8d6b0', '#7a9a4a', '#c94f6a'))), rnd.uniform(.8, 1.1)))
+    solid([along(p, d, a, n, b) for a, b in ((-1.9, -1.05), (1.9, -1.05), (1.9, 1.05), (-1.9, 1.05))], 3); K.dy = 0; keepoff[0].append(Point(p).buffer(2.5))
+sunflower(pa(66, 2.6)); blossom(pa(33, -2.4)); cafe(pa(22, -.8), 3.6); kiosk(pa(51, 3.2), ax(51))
+for s_, t_ in ((29, 3.6), (39.5, 3.8), (62, -3.9), (16, 4.2)): bench(pa(s_, t_), ax(s_), 0)
+# ---- the floors, their ceilings, the walls of the lowest one, the edges
+galA = rnd2(HA.simplify(.05).exterior.coords[:-1]); OUT['hullA'] = galA; ROOMA = A.buffer(-.75)
+for k, s in enumerate(STO):
+    O, V, UP = s['o'], s['v'], s['up']; K.zone = s['z']; K.dy = 0; y = s['y']; dy = y - GYF; walk = O.difference(V) if V is not None else O
+    if k: flat(TILE, walk, y, True)
+    else: bands(walk, y)
+    cl_ = O.difference(UP); flat('ctr_ceil', cl_, dy + s['c'], False, lin('#fbecd2'), 1 / 2.4); level(walk, y)
+    if k == 0:
+        room = ROOMA.difference(O.buffer(.02)); r0 = orient(polys(O)[0], 1).exterior; K.dy = dy; taken = []; ends = unary_union([Point(pa(s_, 0)).buffer(5.5) for s_ in (4, 80)])
+        for ln in lm(LineString(r0.coords)):
+            for pc, sh in [(q, 1) for q in lm(ln.difference(ends))] + [(q, 0) for q in lm(ln.intersection(ends))]:
+                r = Run(list(pc.coords)); n = max(1, round(r.L / 5.8))
+                for x in [r.sub(r.L * i / n, r.L * (i + 1) / n) for i in range(n)]:
+                    if x.L < .05: continue
+                    bk = Polygon(x.P + x.off(-3.4)[::-1]).buffer(0)
+                    if sh and x.L > 2.6 and not bk.buffer(-.12).intersects(unary_union(taken) if taken else Point(0, 0)): taken.append(bk); FR.update(yb=2.75, room=room, arch=True); FR['in'] = IN; front(x, 3.4, True, s['c']); FR.clear(); arch(x, s['c'])
+                    else: clad(x, s['c']); solid_line(x.off(-.12), .25, s['c'])
+        K.dy = 0
+    dressing(k, s)
+# ---- the big white wall over the void on the top floor: tall windows with cut corners in a row, one large one at its south end
+K.zone = 'HA4'; K.dy = 0; W0, W1 = 14.4, 21.4
+wl = Run([pa(s_, VW) for s_ in [i * 1.5 for i in range(57)]]); wl = wl if (lambda q, e: (q[0] + e[0] - pa(42, 0)[0]) ** 2 + (q[1] + e[1] - pa(42, 0)[1]) ** 2 < (q[0] - pa(42, 0)[0]) ** 2 + (q[1] - pa(42, 0)[1]) ** 2)(*wl.at(42)) else Run(wl.P[::-1])
+fwd = math.dist(wl.at(0)[0], pa(0, VW)) < 1; wl.strip(IN, .02, W0, .02, W1, col=WHT); solid_line(wl.off(-.1), .2, W1, W0)
+def pane(s0, w, y0, h, cut):
+    """a window with cut corners, seen from below: a deep pale frame, dark glass that shows a lit room"""
+    q = lambda s, y, of: (lambda p, e: (p[0] + e[0] * of, y, p[1] + e[1] * of))(*wl.at(s)); OC = lambda m: [(s0 - w / 2 + cut, y0 + m), (s0 + w / 2 - cut, y0 + m), (s0 + w / 2 - m, y0 + cut), (s0 + w / 2 - m, y0 + h - cut), (s0 + w / 2 - cut, y0 + h - m), (s0 - w / 2 + cut, y0 + h - m), (s0 - w / 2 + m, y0 + h - cut), (s0 - w / 2 + m, y0 + cut)]
+    e = wl.at(s0)[1]; a, b = OC(0), OC(.13); wa = (e[0], 0, e[1])
+    for i in range(8): j = (i + 1) % 8; K.face(IN, [q(*a[i], .1), q(*a[j], .1), q(*b[j], .1), q(*b[i], .1)], wa, col=lin('#c9c6c0')); K.face(IN, [q(*a[i], .1), q(*a[j], .1), q(*a[j], .02), q(*a[i], .02)], (0, 1 if a[i][1] > y0 + h / 2 else -1, 0), col=lin('#dad7d1'))
+    n_ = max(1, round(w / 1.6))
+    if n_ == 1: K.face(IN, [q(*v, .035) for v in b], wa, col=[lin('#6d7a84') if v[1] > y0 + h / 2 else lin('#39424a') for v in b])
+    else:
+        for i in range(n_):
+            u0, u1 = s0 - w / 2 + w * i / n_, s0 - w / 2 + w * (i + 1) / n_; P = Polygon(b).intersection(box(u0 + .03, y0, u1 - .03, y0 + h)); K.face(IN, [q(*v, .035) for v in list(P.exterior.coords)[:-1]], wa, col=[lin('#8b9aa6') if v[1] > y0 + h / 2 else lin('#5b6770') for v in list(P.exterior.coords)[:-1]])
+for i in range(17):
+    s_ = 8 + i * 3.1; pane(s_ if fwd else wl.L - s_, 1.15, 17.0, 2.5, .34)
+pane(68 if fwd else wl.L - 68, 12.5, 16.2, 3.6, .9)
+# ---- the roof: pale glass, grey beams across every three metres, thin bars along, lamps that hang from them
+G_ = lin('#8d9296'); flat('ctr_lamp', qa(0, SL, -VW, VW), 21.4, False, lin('#dcebf4'))
+Run([pa(i * 1.5, -VW) for i in range(57)]).strip(IN, 0, 19.52, 0, 21.4, col=WHT, want=(pa(42, 0)[0] - pa(42, -VW)[0], 0, pa(42, 0)[1] - pa(42, -VW)[1]))
+for i in range(1, 28):
+    a, b = pa(i * 3, -VW), pa(i * 3, VW); K.box(IN, ((a[0] + b[0]) / 2, 21.08, (a[1] + b[1]) / 2), v2(a, b), (math.dist(a, b), .62, .26), G_, skip='y+')
+    if i % 3 == 0: q = pa(i * 3, 0); K.tube('ctr_metal', P3(q, 20.3), P3(q, 20.8), .02, G_, 5); K.lathe('ctr_metal', q[0], q[1], [(.3, 20.1), (.12, 20.3), (.0001, 20.32)], 14, INOX); K.lathe('ctr_lamp', q[0], q[1], [(.27, 20.11), (.0001, 20.1)], 12, (1, .95, .86))
+for j in range(-4, 5):
+    P = [pa(i * 6 if i < 14 else SL, j * 1.45) for i in range(15)]
+    for a, b in zip(P, P[1:]): K.box(IN, ((a[0] + b[0]) / 2, 21.32, (a[1] + b[1]) / 2), v2(a, b), (math.dist(a, b), .1, .05), g(WHT, .9), skip='y+')
+# ---- where people walk in it, joined to the path points in the shops and passages beside it
+idx = {}; n0 = len(WN); OUT['join'] = []
+for k, s in enumerate(STO):
+    fl = (s['o'].difference(s['v']) if s['v'] is not None else s['o']).buffer(-.7).difference(unary_union(keepoff[k])); shapely_prep(fl)
+    for i in range(37):
+        for j in range(-4, 5):
+            t = j * 2.25 if abs(j) < 4 else (8.7 if j > 0 else -8.7); p = pa(1.2 + i * 2.27, t)
+            if fl.contains(Point(p)): idx[(k, i, j)] = len(WN); WN.append([round(p[0], 2), s['y'], round(p[1], 2)])
+    for (kk, i, j), a in list(idx.items()):
+        if kk != k: continue
+        for u, v in ((1, 0), (0, 1), (1, 1), (1, -1)):
+            b = idx.get((k, i + u, j + v))
+            if b is not None and fl.buffer(.1).contains(LineString([(WN[a][0], WN[a][2]), (WN[b][0], WN[b][2])])): WE.append([a, b])
+nA = len(WN); near = lambda p, y: min((i for i in range(n0, nA) if abs(WN[i][1] - y) < .5), key=lambda i: math.dist((WN[i][0], WN[i][2]), p))
+for a, b, k in ESC:
+    d = v2(a, b); m = (d[1], -d[0]); L = math.dist(a, b)
+    for o in (-.72, .72): P = [along(a, d, t, m, o) for t in (-1.2, 1.5, L - 1.5, L + 1.2)]; ys = [STO[k]['y']] * 2 + [STO[k + 1]['y']] * 2; i0 = len(WN); WN += [[round(p[0], 2), y_, round(p[1], 2)] for p, y_ in zip(P, ys)]; WE += [[i0 + i, i0 + i + 1] for i in range(3)] + [[near(P[0], ys[0]), i0], [i0 + 3, near(P[3], ys[3])]]
+for c_ in DZ['walk']['cut']:
+    q = DZ['walk']['nodes'][c_]; i = near((q[0], q[2]), q[1])
+    if math.dist((WN[i][0], WN[i][2]), (q[0], q[2])) < 5.5: OUT['join'].append([i, c_])
+print('hall A', nA - n0, 'points', len(OUT['join']), 'joined of', len(DZ['walk']['cut'])); STO = STO_B
