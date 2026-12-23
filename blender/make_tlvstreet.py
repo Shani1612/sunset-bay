@@ -1,0 +1,384 @@
+"""Tel Aviv's street things, for the game's real streets (tlvStreet in city/index.html): what the photos of Dizengoff,
+Rothschild, Allenby, Nahalat Binyamin, Ben Yehuda, Ibn Gabirol and HaYarkon show on their pavements. Made with
+blender/propkit.py (shapes, worn and rusty paints, one baked texture set), exported to city/assets/tlvstreet.glb; the game draws
+each as one instanced mesh. All original designs, no brands.
+
+    python blender/make_tlvstreet.py [--size 2048] [--renders DIR] [--only a,b]
+
+Origin on the ground at the middle, the front toward -y (the game's +z), z up.
+"""
+import bpy, sys, os, math
+import numpy as np
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import propkit as K
+from propkit import Build, RX, RY, RZ
+from mathutils import Vector
+
+A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'city', 'assets')
+SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
+RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
+ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
+rg = np.random.default_rng(5)
+
+K.SPEC.update({
+    'st_grey': ('#8a9094', 0.55, 0.2, 'rusty'), 'st_green': ('#1f6b45', 0.55, 0.0, 'rusty'), 'st_dkgreen': ('#1d3f30', 0.6, 0.0, 'rusty'),
+    'st_beige': ('#cbc3ae', 0.6, 0.0, 'rusty'), 'st_black': ('#232527', 0.6, 0.0, 'rusty'), 'st_orange': ('#d9541e', 0.5, 0.0, 'rusty'),
+    'st_blue': ('#2c5f9c', 0.55, 0.0, 'rusty'), 'st_white': ('#e2e0d8', 0.55, 0.0, 'rusty'), 'st_red': ('#a8281f', 0.5, 0.0, 'rusty'), 'st_yellow': ('#dcae24', 0.55, 0.0, 'rusty'),
+    'bin_green': ('#1f7a48', 0.6, 0.0, 'worn'), 'bin_orange': ('#e8641e', 0.55, 0.0, 'worn'), 'bin_grey': ('#5c6166', 0.6, 0.0, 'worn'), 'moto_red': ('#7d1d22', 0.35, 0.0, 'worn'),
+    'moto_white': ('#e6e6e2', 0.35, 0.0, 'worn'), 'bike_teal': ('#2b8a86', 0.45, 0.0, 'worn'), 'bike_black': ('#26282b', 0.45, 0.0, 'worn'), 'bike_red': ('#a02a26', 0.45, 0.0, 'worn'),
+    'scoot': ('#30b27a', 0.5, 0.0, 'worn'), 'pole_wood': ('#6f5a45', 0.9, 0.0, 'wood'), 'globe': ('#f3efe2', 0.35, 0.0, 'plain'), 'tyre': ('#17181a', 0.9, 0.0, 'rubber'), 'seat': ('#1f1d1c', 0.7, 0.0, 'plastic'),
+    'fur_ginger': ('#b9743a', 0.95, 0.0, 'canvas'), 'fur_grey': ('#6d655b', 0.95, 0.0, 'canvas'), 'fur_white': ('#ddd5c8', 0.95, 0.0, 'canvas'), 'carton': ('#b08a5c', 0.9, 0.0, 'wood'),
+    'bag_black': ('#1b1c1f', 0.35, 0.0, 'plastic'), 'crate_a': ('#2f7d4f', 0.6, 0.0, 'worn'), 'crate_b': ('#2f5fa8', 0.6, 0.0, 'worn'), 'crate_c': ('#b8352c', 0.6, 0.0, 'worn'),
+    'roll_a': ('#c9382f', 0.9, 0.0, 'canvas'), 'roll_b': ('#e9e4d8', 0.9, 0.0, 'canvas'), 'roll_c': ('#2b3f7a', 0.9, 0.0, 'canvas'), 'roll_d': ('#e0b23a', 0.9, 0.0, 'canvas'), 'roll_e': ('#3b8a6a', 0.9, 0.0, 'canvas'),
+    'roll_f': ('#d97fa0', 0.9, 0.0, 'stripes'), 'roll_g': ('#26282c', 0.9, 0.0, 'stripes'), 'root': ('#8d8374', 0.95, 0.0, 'bark'), 'screen_dark': ('#20282c', 0.12, 0.0, 'plain'),
+    'plate_y': ('#e6bd1f', 0.5, 0.0, 'worn'), 'light_red': ('#8f1510', 0.2, 0.0, 'plain'), 'light_clear': ('#dfe6e8', 0.12, 0.0, 'plain'), 'umb': ('#e8e2d2', 0.9, 0.0, 'canvas'), 'umb_g': ('#2d6b4c', 0.9, 0.0, 'canvas'),
+})
+
+
+# ---- every surface from a photograph (Poly Haven's CC0 scans, and those the shops already use): what each paint, plastic, wood or
+# cloth looks like close up, with real rust, dirt and wear on it
+def P(keys, tex, size, **o):
+    for k in keys.split(): v = K.SPEC[k]; K.SPEC[k] = (v[0], v[1], v[2], 'photo', dict(tex=tex, size=size, **o))
+P('st_grey st_green st_dkgreen st_black st_blue st_red st_yellow', 'green_metal_rust', 0.9, k=0.9, rust=0.62, grime=0.45, bump=0.25)
+P('st_beige st_white', 'green_metal_rust', 0.9, k=0.7, rust=0.58, grime=0.5, bump=0.25)
+P('st_orange', 'rusty_painted_metal', 1.5, k=0.85, rust=0.5, grime=0.5, bump=0.35)
+P('bin_green bin_orange bin_grey', 'dirty_concrete', 1.1, k=0.35, grime=0.75, bump=0.08)
+P('moto_red moto_white bike_teal bike_black bike_red scoot', 'green_metal_rust', 0.7, k=0.35, rust=0.30, grime=0.5, bump=0.06)
+P('pole_wood', 'rough_wood', 0.8, mode='raw', grime=0.35, bump=0.9, depth=0.01); P('wood_grey', 'rough_wood', 0.6, mode='raw', along='x', grime=0.3, bump=0.8, depth=0.006); P('wood', 'weathered_planks', 0.9, k=0.9, along='x', grime=0.35, bump=0.5)
+P('concrete concrete_dark', 'dirty_concrete', 1.0, mode='raw', grime=0.35, bump=0.5); P('carton', 'linen', 0.25, k=0.25, grime=0.35, bump=0.1); P('crate_a crate_b crate_c', 'dirty_concrete', 0.8, k=0.35, grime=0.55, bump=0.08)
+P('tyre rubber', 'dirty_concrete', 0.5, k=0.5, grime=0.35, bump=0.25); P('seat', 'leather', 0.35, k=0.7, grime=0.2, bump=0.4); P('globe', 'dirty_concrete', 0.8, k=0.12, grime=0.3, bump=0.0); P('light_clear', 'dirty_concrete', 1.2, k=0.15, grime=0.3, bump=0.0)
+P('roll_a roll_e', 'floral_jacquard', 0.35, k=0.95, grime=0.08, bump=0.4); P('roll_c roll_g', 'denim', 0.30, k=0.9, grime=0.08, bump=0.4); P('roll_b roll_d', 'linen', 0.30, k=0.9, grime=0.1, bump=0.5); K.SPEC['roll_f'] = ('#7b8f84', 0.9, 0.0, 'canvas'); P('roll_f', 'gingham_check', 0.42, mode='raw', grime=0.06, bump=0.2)
+P('umb umb_g', 'linen', 0.40, k=0.7, grime=0.4, bump=0.3); P('fur_ginger fur_grey', 'curly_teddy_natural', 0.16, k=1.0, grime=0.1, bump=0.9, depth=0.004, pat=9.0); P('fur_white', 'curly_teddy_natural', 0.16, k=1.0, grime=0.12, bump=0.9, depth=0.004)
+P('root', 'japanese_camphor_bark', 0.45, mode='raw', grime=0.3, bump=0.9, depth=0.008); P('soil', 'brown_mud_leaves_01', 1.1, mode='raw', grime=0.2, bump=0.9, depth=0.01); P('marble', 'marble', 0.7, k=0.8, grime=0.1, bump=0.0)
+P('galv steel alu', 'metal', 0.5, k=0.7, rust=0.22, grime=0.35, bump=0.15); P('paper', 'linen', 0.5, k=0.3, grime=0.3, bump=0.1); P('bag_black', 'dirty_concrete', 0.4, k=0.4, grime=0.12, bump=0.35, depth=0.012); P('rattan', 'linen', 0.12, k=1.0, grime=0.3, bump=0.9)
+P('plate_y', 'dirty_concrete', 0.5, k=0.2, grime=0.35, bump=0.05)
+
+
+def bollard():
+    b = Build('Bollard'); b.cyl(0.075, 0.075, 0.74, 'st_grey', segs=16, bevel=0.018); b.cyl(0.11, 0.105, 0.02, 'st_grey', segs=16)
+    b.cyl(0.077, 0.077, 0.05, 'reflect', at=(0, 0, 0.60), segs=16, caps=False); return b.done()
+
+
+def rail_low():
+    """the boulevard's low rail between the lawn and the road: two stubs and a beam, 2 m"""
+    b = Build('RailLow')
+    for x in (-0.85, 0.85): b.box((0.09, 0.09, 0.42), 'st_dkgreen', at=(x, 0, 0), bevel=0.008)
+    b.box((2.0, 0.11, 0.09), 'wood_grey', at=(0, 0, 0.40), bevel=0.014); return b.done()
+
+
+def fence():
+    """a crossing's guard rail, 2 m"""
+    b = Build('Fence')
+    for x in (-0.98, 0, 0.98): b.cyl(0.027, 0.027, 1.0, 'st_grey', at=(x, 0, 0), segs=10); b.cyl(0.055, 0.05, 0.012, 'st_grey', at=(x, 0, 0), segs=10)
+    for z in (0.18, 0.60, 1.0): b.tube([(-1.0, 0, z), (1.0, 0, z)], 0.024, 'st_grey', segs=8)
+    return b.done()
+
+
+def pole_wood():
+    """a wooden power pole 8.6 m: a cross arm with insulators, a street-lamp's arm, a fuse box, a cable down its side"""
+    b = Build('PoleWood'); b.cyl(0.15, 0.10, 8.6, 'pole_wood', segs=14); b.cyl(0.101, 0.101, 0.04, 'galv', at=(0, 0, 8.58), segs=12)
+    for z in (7.95, 7.25):
+        b.box((1.7 if z > 7.5 else 1.2, 0.09, 0.11), 'pole_wood', at=(0, -0.13, z), bevel=0.01)
+        for x in ((-0.75, -0.35, 0.35, 0.75) if z > 7.5 else (-0.5, 0.5)): b.lathe([(0, 0.0), (0.012, 0.0), (0.012, 0.05), (0.045, 0.06), (0.03, 0.09), (0.045, 0.10), (0.025, 0.14), (0, 0.145)], 'porcelain_g', 10, at=(x, -0.13, z + 0.11))
+        b.tube([(-0.5, -0.12, z + 0.02), (0, -0.09, z - 0.45)], 0.012, 'galv', segs=6); b.tube([(0.5, -0.12, z + 0.02), (0, -0.09, z - 0.45)], 0.012, 'galv', segs=6)
+    b.box((0.32, 0.18, 0.44), 'st_grey', at=(0.02, -0.23, 3.1), bevel=0.012); b.tube([(0.10, -0.15, 3.5), (0.11, -0.12, 7.9)], 0.016, 'rubber', segs=6); b.tube([(-0.06, -0.15, 0.0), (-0.06, -0.155, 3.1)], 0.028, 'galv', segs=8)
+    for z in (1.2, 2.4, 4.6, 6.0): b.cyl(0.151, 0.150, 0.03, 'galv', at=(0, 0, z), segs=14, caps=False)
+    return b.done()
+
+
+def lamp_globe():
+    """the old twin-globe lamp of the squares, 4.3 m"""
+    b = Build('LampGlobe'); b.lathe([(0, 0), (0.17, 0), (0.17, 0.05), (0.11, 0.12), (0.085, 0.5), (0.065, 0.55), (0.055, 3.6), (0.07, 3.62), (0.07, 3.72), (0.03, 3.8), (0, 3.95)], 'st_grey', 16)
+    for s in (-1, 1): b.tube([(0, 0, 3.62), (s * 0.30, 0, 3.55), (s * 0.55, 0, 3.72), (s * 0.55, 0, 3.86)], 0.028, 'st_grey', segs=8, bend=0.15); b.cyl(0.07, 0.10, 0.07, 'st_grey', at=(s * 0.55, 0, 3.84), segs=12); b.ball(0.21, 'globe', (s * 0.55, 0, 4.09), sub=3)
+    return b.done()
+
+
+def _bin(b, x, y, s, key, rz=0.0, open_=0):
+    M = RZ(rz); at = lambda p: tuple(Vector((x, y, 0)) + M @ Vector(p))
+    w, d, h = 0.62 * s, 0.72 * s, 0.95 * s
+    b.prism([(-w * 0.42, 0.10 * s), (w * 0.42, 0.10 * s), (w * 0.5, h), (-w * 0.5, h)], d * 0.86, key, axis='y', at=at((0, 0, 0)), rot=M, bevel=0.018)
+    b.box((w * 1.06, d * 0.98, 0.035), key, at=at((0, 0, h - 0.01)), bevel=0.012, rot=M); b.box((w * 1.04, d * 0.92, 0.075), key, at=at((0, -0.01, h + 0.022)), bevel=0.03, rot=M if not open_ else M @ RX(-6))
+    b.tube([at((-w * 0.42, d * 0.50, h - 0.03)), at((-w * 0.42, d * 0.60, h - 0.02)), at((w * 0.42, d * 0.60, h - 0.02)), at((w * 0.42, d * 0.50, h - 0.03))], 0.016, key, segs=6)
+    for sx in (-1, 1): b.cyl(0.10 * s, 0.10 * s, 0.05, 'tyre', at=at((sx * w * 0.46 - 0.025, d * 0.36, 0.10 * s)), rot=M @ RY(90), segs=14)
+
+
+def bin_pair():
+    """two household wheelie bins, one's lid not shut, a carton beside them"""
+    b = Build('BinPair'); _bin(b, -0.38, 0, 1.0, 'bin_green', 3); _bin(b, 0.36, 0.03, 1.0, 'bin_green', -5, 1); b.box((0.34, 0.24, 0.30), 'carton', at=(0.95, -0.05, 0), rot=RZ(18), bevel=0.004); return b.done()
+
+
+def bin_big():
+    """the street's 1100 litre container, green, on four wheels"""
+    b = Build('BinBig'); b.prism([(-0.40, 0.20), (0.38, 0.20), (0.52, 1.12), (-0.50, 1.12)], 1.24, 'bin_green', axis='x', bevel=0.03); b.box((1.36, 1.10, 0.05), 'bin_green', at=(0, 0, 1.10), bevel=0.02)
+    b.prism([(-0.54, 1.14), (0.54, 1.14), (0.50, 1.30), (0.1, 1.40), (-0.42, 1.27)], 1.30, 'bin_grey', axis='x', bevel=0.02)
+    for x in (-0.50, 0.50):
+        for y in (-0.30, 0.28): b.cyl(0.09, 0.09, 0.05, 'tyre', at=(x - 0.025, y, 0.09), rot=RY(90), segs=14); b.box((0.08, 0.10, 0.12), 'galv', at=(x, y, 0.12))
+    for x in (-0.72, 0.72): b.tube([(x * 0.93, 0, 1.02), (x, 0, 1.02)], 0.025, 'galv', segs=8)
+    for x in (-0.42, -0.14, 0.14, 0.42): b.box((0.03, 0.03, 0.80), 'bin_green', at=(x, -0.475, 0.24), rot=RX(-6), bevel=0.008)
+    return b.done()
+
+
+def bin_orange():
+    """a packaging cage bin: an orange steel frame with a slot, a bag inside"""
+    b = Build('BinOrange')
+    for x in (-0.36, 0.36):
+        for y in (-0.26, 0.26): b.box((0.05, 0.05, 1.25), 'bin_orange', at=(x, y, 0), bevel=0.006)
+    b.box((0.80, 0.60, 0.09), 'bin_orange', at=(0, 0, 1.22), bevel=0.03); b.box((0.70, 0.50, 0.04), 'bin_orange', at=(0, 0, 0.08))
+    for y in (-0.262, 0.262): b.box((0.70, 0.012, 0.86), 'bin_orange', at=(0, y, 0.10))
+    for x in (-0.362, 0.362): b.box((0.012, 0.50, 0.86), 'bin_orange', at=(x, 0, 0.10))
+    b.box((0.60, 0.42, 0.90), 'bag_black', at=(0, 0, 0.12), bevel=0.08); b.cyl(0.10, 0.10, 0.02, 'st_black', at=(0, -0.275, 0.72), rot=RX(90), segs=16); return b.done()
+
+
+def cabinet():
+    """the pavement's electricity and phone cabinets, two together on a concrete plinth"""
+    b = Build('Cabinet'); b.box((1.62, 0.46, 0.14), 'concrete_dark', at=(0, 0, 0), bevel=0.01)
+    for x, w, h, k in ((-0.38, 0.80, 1.25, 'st_beige'), (0.44, 0.66, 1.02, 'st_grey')):
+        b.box((w, 0.38, h), k, at=(x, 0, 0.14), bevel=0.012); b.prism([(-0.23, 0), (0.22, 0), (0.22, 0.05), (-0.23, 0.025)], w + 0.05, k, axis='x', at=(x, 0, 0.14 + h)); b.box((0.006, 0.012, h - 0.12), 'st_black', at=(x, -0.187, 0.20))
+        for q in range(4): b.box((w * 0.30, 0.012, 0.012), 'st_black', at=(x - w * 0.24, -0.188, 0.14 + h - 0.16 - q * 0.03))
+        b.box((0.03, 0.03, 0.12), 'steel', at=(x + 0.05, -0.20, 0.14 + h * 0.52), bevel=0.006)
+    return b.done()
+
+
+def _wheel(b, c, R, M, t=0.02, seg=20, spokes=8, rim='alu'):
+    P = lambda a, r: tuple(Vector(c) + M @ Vector((r * math.cos(a), 0, r * math.sin(a))))
+    b.tube([P(2 * math.pi * k / seg, R) for k in range(seg)], t, 'tyre', segs=6, closed=True, bend=0.0); b.tube([P(2 * math.pi * k / 16, R - t * 1.5) for k in range(16)], 0.007, rim, segs=4, closed=True, bend=0.0)
+    for k in range(spokes): a = math.pi * k / spokes; b.tube([P(a, R - 0.03), P(a + math.pi, R - 0.03)], 0.0022, 'steel', segs=3, caps=False)
+    b.cyl(0.022, 0.022, 0.08, 'alu', at=tuple(Vector(c) + M @ Vector((0, 0.04, 0))), rot=M @ RX(90), segs=8)
+
+
+def _bike(b, at, rz, frame, lean=0.0, basket=False):
+    M = RZ(rz) @ RX(lean); T = lambda *p: tuple(Vector(at) + M @ Vector(p)); R = 0.335; wb = 0.52
+    for x in (-wb, wb): _wheel(b, T(x, 0, R), R, M)
+    bb, st, ht, hb = (-0.05, 0, 0.29), (-0.19, 0, 0.80), (0.37, 0, 0.88), (0.42, 0, 0.70)
+    for p, q, r in ((bb, st, 0.017), (st, ht, 0.015), (bb, hb, 0.02), (bb, (-wb, 0.03, R), 0.010), (bb, (-wb, -0.03, R), 0.010), (st, (-wb, 0.03, R), 0.009), (st, (-wb, -0.03, R), 0.009), (hb, ht, 0.019), (hb, (wb, 0.035, R), 0.011), (hb, (wb, -0.035, R), 0.011)): b.tube([T(*p), T(*q)], r, frame, segs=6)
+    b.tube([T(*ht), T(0.34, 0, 1.02)], 0.013, 'steel', segs=6); b.tube([T(0.26, -0.29, 1.05), T(0.34, -0.08, 1.02), T(0.34, 0.08, 1.02), T(0.26, 0.29, 1.05)], 0.011, 'steel', segs=6)
+    for s in (-1, 1): b.tube([T(0.26, s * 0.29, 1.05), T(0.21, s * 0.33, 1.05)], 0.016, 'tyre', segs=6); b.box((0.09, 0.05, 0.02), 'tyre', at=T(-0.05 + s * 0.11, s * 0.10, 0.27 + s * 0.10), rot=M)
+    b.tube([T(*st), T(-0.215, 0, 0.90)], 0.013, 'steel', segs=6); b.box((0.25, 0.14, 0.05), 'seat', at=T(-0.23, 0, 0.90), rot=M, bevel=0.022); b.cyl(0.085, 0.085, 0.008, 'st_black', at=T(-0.05, 0.05, 0.29), rot=M @ RX(90), segs=14)
+    b.tube([T(-0.05, 0.05, 0.37), T(-wb, 0.05, R + 0.03)], 0.005, 'st_black', segs=3, caps=False); b.tube([T(-0.05, 0.05, 0.21), T(-wb, 0.05, R - 0.03)], 0.005, 'st_black', segs=3, caps=False)
+    if basket:
+        for z in (0.88, 1.06): q = 0.13 if z < 1 else 0.17; b.tube([T(0.42, -q, z), T(0.42 + 2 * q * 0.8, -q, z), T(0.42 + 2 * q * 0.8, q, z), T(0.42, q, z)], 0.006, 'st_black', segs=4, closed=True, bend=0.02)
+        for k in range(10): a = 2 * math.pi * k / 10; b.tube([T(0.53 + 0.11 * math.cos(a), 0.13 * math.sin(a), 0.88), T(0.55 + 0.14 * math.cos(a), 0.165 * math.sin(a), 1.06)], 0.004, 'st_black', segs=3, caps=False)
+
+
+def rack():
+    """a bicycle rack: three hoops, two bikes locked to them (one's old, without its saddle right)"""
+    b = Build('Rack')
+    for x in (-0.75, 0, 0.75): b.tube([(x, -0.36, 0), (x, -0.36, 0.78), (x, 0.36, 0.78), (x, 0.36, 0)], 0.026, 'st_grey', segs=8, bend=0.16)
+    _bike(b, (-0.65, 0.02, 0), 86, 'bike_teal', 5, True); _bike(b, (0.12, -0.05, 0), -94, 'bike_black', -6); return b.done()
+
+
+def rack_share():
+    """a dock of the city's hire bikes: a rail with posts and three green bikes"""
+    b = Build('RackShare'); b.box((3.0, 0.30, 0.05), 'st_grey', at=(0, 0.62, 0), bevel=0.01)
+    for x in (-1.1, -0.37, 0.37, 1.1): b.box((0.14, 0.20, 0.82), 'st_grey', at=(x, 0.62, 0.04), bevel=0.03); b.box((0.10, 0.012, 0.05), 'bike_teal', at=(x, 0.515, 0.70))
+    for x in (-1.1, -0.37, 1.1): _bike(b, (x, -0.06, 0), 90, 'scoot', 0, True)
+    return b.done()
+
+
+def bike():
+    b = Build('Bike'); _bike(b, (0, 0, 0), 0, 'bike_red', 11, True); return b.done()
+
+
+def scooter():
+    """an electric kick scooter on its stand"""
+    b = Build('Scooter'); M = RX(9); T = lambda *p: tuple(M @ Vector(p))
+    b.box((0.60, 0.15, 0.055), 'st_black', at=T(-0.04, 0, 0.09), rot=M, bevel=0.018); b.box((0.52, 0.13, 0.006), 'tyre', at=T(-0.05, 0, 0.145), rot=M)
+    for x in (-0.44, 0.44): b.cyl(0.11, 0.11, 0.048, 'tyre', at=T(x, 0.024, 0.11), rot=M @ RX(90), segs=16); b.cyl(0.06, 0.06, 0.052, 'alu', at=T(x, 0.026, 0.11), rot=M @ RX(90), segs=12)
+    b.box((0.20, 0.09, 0.02), 'scoot', at=T(-0.42, 0, 0.225), rot=M, bevel=0.008); b.tube([T(0.44, 0, 0.12), T(0.35, 0, 0.24), T(0.27, 0, 1.08)], 0.028, 'scoot', segs=10, bend=0.06); b.tube([T(0.27, -0.24, 1.09), T(0.27, 0.24, 1.09)], 0.014, 'st_black', segs=6)
+    for s in (-1, 1): b.tube([T(0.27, s * 0.15, 1.09), T(0.27, s * 0.25, 1.09)], 0.019, 'tyre', segs=8)
+    b.box((0.09, 0.07, 0.035), 'screen_dark', at=T(0.27, 0, 1.10), rot=M, bevel=0.01); b.tube([T(-0.10, 0.06, 0.10), (-0.14, 0.17, 0.0)], 0.008, 'steel', segs=5); return b.done()
+
+
+def moto():
+    """a big city scooter parked on its stand: a delivery box on the back"""
+    b = Build('Moto'); c = 'moto_white'
+    for x in (-0.62, 0.66): b.cyl(0.255, 0.255, 0.12, 'tyre', at=(x, 0.06, 0.255), rot=RX(90), segs=22, bevel=0.03); b.cyl(0.16, 0.16, 0.124, 'alu', at=(x, 0.062, 0.255), rot=RX(90), segs=16)
+    b.prism([(-0.80, 0.42), (-0.42, 0.34), (-0.30, 0.22), (0.26, 0.20), (0.34, 0.30), (0.24, 0.33), (-0.16, 0.34), (-0.22, 0.66), (-0.62, 0.72), (-0.92, 0.66)], 0.30, c, axis='y', bevel=0.05)
+    b.prism([(0.22, 0.28), (0.38, 0.30), (0.52, 0.62), (0.50, 0.98), (0.38, 1.02), (0.30, 0.70)], 0.40, c, axis='y', bevel=0.05); b.prism([(0.44, 0.50), (0.92, 0.50), (0.86, 0.56), (0.62, 0.62), (0.46, 0.60)], 0.15, c, axis='y', bevel=0.03)
+    b.prism([(-0.88, 0.70), (-0.30, 0.68), (-0.20, 0.74), (-0.30, 0.80), (-0.60, 0.80), (-0.86, 0.86)], 0.28, 'seat', axis='y', bevel=0.03); b.box((0.46, 0.22, 0.02), 'tyre', at=(0.04, 0, 0.335))
+    b.tube([(0.66, 0, 0.27), (0.44, 0, 0.98)], 0.03, 'st_black', segs=8); b.tube([(0.32, -0.36, 1.06), (0.40, -0.12, 1.05), (0.40, 0.12, 1.05), (0.32, 0.36, 1.06)], 0.016, 'st_black', segs=6)
+    for s in (-1, 1): b.tube([(0.34, s * 0.26, 1.06), (0.30, s * 0.37, 1.06)], 0.022, 'tyre', segs=8); b.tube([(0.40, s * 0.18, 1.06), (0.44, s * 0.30, 1.22)], 0.006, 'st_black', segs=4); b.box((0.03, 0.13, 0.08), 'st_black', at=(0.45, s * 0.33, 1.20), bevel=0.012)
+    b.prism([(0.50, 1.00), (0.56, 1.00), (0.42, 1.38), (0.385, 1.38)], 0.36, 'light_clear', axis='y'); b.box((0.05, 0.20, 0.13), 'light_clear', at=(0.535, 0, 0.76), rot=RY(-8), bevel=0.02); b.box((0.04, 0.22, 0.07), 'light_red', at=(-0.915, 0, 0.64), bevel=0.01)
+    b.box((0.012, 0.20, 0.15), 'plate_y', at=(-0.90, 0, 0.42), rot=RY(-14)); b.box((0.40, 0.40, 0.36), 'st_red', at=(-0.86, 0, 0.90), bevel=0.03); b.cyl(0.055, 0.045, 0.42, 'st_black', at=(-0.36, -0.20, 0.28), rot=RY(-80), segs=12)
+    b.tube([(-0.05, 0.14, 0.24), (-0.10, 0.26, 0.0)], 0.013, 'st_black', segs=6); return b.done()
+
+
+def kiosk():
+    """a little street kiosk: an orange-brown steel booth, a hatch with a counter and its flap up, a fridge, papers on a rack"""
+    b = Build('Kiosk'); w, d, h = 2.5, 1.9, 2.45; b.box((w + 0.2, d + 0.2, 0.12), 'concrete_dark', at=(0, 0, 0), bevel=0.01)
+    b.box((w, 0.07, h), 'st_orange', at=(0, d / 2, 0.12)); b.box((0.07, d, h), 'st_orange', at=(-w / 2, 0, 0.12)); b.box((0.07, d, h), 'st_orange', at=(w / 2, 0, 0.12)); b.box((w, 0.07, 0.98), 'st_orange', at=(0, -d / 2, 0.12)); b.box((w, 0.07, 0.42), 'st_orange', at=(0, -d / 2, 2.15))
+    for x in (-1.0, -0.5, 0, 0.5, 1.0): b.box((0.05, 0.03, 0.9), 'st_orange', at=(x, -d / 2 - 0.045, 0.15), bevel=0.006)
+    b.box((w + 0.5, d + 0.5, 0.12), 'st_white', at=(0, 0, h + 0.12), bevel=0.03); b.box((w - 0.4, 0.10, 0.52), 'st_white', at=(0, -d / 2 - 0.12, h + 0.24), bevel=0.02)
+    b.box((w - 0.16, 0.46, 0.05), 'wood', at=(0, -d / 2 - 0.10, 1.10), bevel=0.008); b.box((w - 0.1, 0.92, 0.035), 'st_orange', at=(0, -d / 2 - 0.42, 2.14), rot=RX(10), bevel=0.006)
+    b.box((w - 0.15, d - 0.2, 0.02), 'screen_dark', at=(0, 0, 2.2)); b.box((w - 0.2, 0.30, 0.03), 'wood_grey', at=(0, d / 2 - 0.2, 1.45)); b.box((w - 0.2, 0.30, 0.03), 'wood_grey', at=(0, d / 2 - 0.2, 1.80))
+    for z in (1.48, 1.83):
+        for k in range(15): b.box((0.10, 0.12, rg.uniform(0.16, 0.26)), ('roll_a', 'roll_b', 'roll_d', 'roll_e', 'roll_c')[int(rg.integers(5))], at=(-1.05 + k * 0.15, d / 2 - 0.2, z), bevel=0.01)
+    for k in range(7): b.box((0.16, 0.14, 0.12), ('roll_d', 'roll_a', 'roll_f', 'roll_e')[k % 4], at=(-1.0 + k * 0.33, -d / 2 - 0.02, 1.15), bevel=0.008)
+    b.box((0.62, 0.55, 1.75), 'moto_white', at=(w / 2 + 0.42, -0.45, 0), bevel=0.02); b.box((0.52, 0.02, 1.45), 'screen_dark', at=(w / 2 + 0.42, -0.735, 0.2))
+    for q in range(4):
+        for k in range(5): b.cyl(0.036, 0.036, 0.17, ('roll_a', 'roll_e', 'roll_d', 'roll_c')[q], at=(w / 2 + 0.22 + k * 0.10, -0.755, 0.28 + q * 0.33), segs=8, bevel=0.008)
+    for q in range(5): b.box((0.85, 0.02, 0.24), 'roll_b' if q % 2 else 'paper', at=(-w / 2 - 0.05, -0.30, 0.35 + q * 0.30), rot=RZ(90) @ RX(12))
+    return b.done()
+
+
+def cafe():
+    """a café table on the pavement: a round table, two chairs, a sun umbrella, cups and a sugar jar"""
+    b = Build('Cafe'); b.cyl(0.36, 0.36, 0.03, 'marble', at=(0, 0, 0.72), segs=26, bevel=0.008); b.cyl(0.03, 0.03, 0.70, 'st_black', at=(0, 0, 0.02), segs=10); b.cyl(0.22, 0.20, 0.03, 'st_black', segs=20)
+    for s in (-1, 1):
+        X = lambda x, y, z: (s * (0.62 + x), y, z)
+        b.box((0.42, 0.42, 0.03), 'rattan', at=X(0.10, 0, 0.45), bevel=0.012); b.tube([X(0.30, -0.19, 0.46), X(0.36, -0.19, 0.88), X(0.36, 0.19, 0.88), X(0.30, 0.19, 0.46)], 0.014, 'wood', segs=6, bend=0.10); b.box((0.02, 0.32, 0.22), 'rattan', at=X(0.345, 0, 0.62), rot=RY(s * 8))
+        for x in (-0.08, 0.28):
+            for y in (-0.18, 0.18): b.tube([X(x, y, 0.45), X(x * 1.12, y * 1.08, 0)], 0.013, 'wood', segs=6)
+        b.cyl(0.03, 0.036, 0.07, 'st_white', at=(s * 0.17, -0.07, 0.75), segs=12); b.cyl(0.06, 0.06, 0.008, 'st_white', at=(s * 0.17, -0.07, 0.75), segs=14)
+    b.cyl(0.035, 0.03, 0.12, 'light_clear', at=(0.02, 0.16, 0.75), segs=10)
+    b.cyl(0.24, 0.22, 0.09, 'concrete', at=(0.05, 0.60, 0), segs=18); b.cyl(0.022, 0.022, 2.5, 'wood', at=(0.05, 0.60, 0.05), segs=8); b.lathe([(1.32, 2.12), (1.32, 2.28), (0.7, 2.50), (0.06, 2.68), (0, 2.70)], 'umb', 8, at=(0.05, 0.60, 0), smooth=False)
+    for k in range(8): a = math.pi * k / 4; b.tube([(0.05, 0.60, 2.2), (0.05 + 0.78 * math.cos(a), 0.60 + 0.78 * math.sin(a), 2.42)], 0.006, 'st_black', segs=4)
+    return b.done()
+
+
+def hoard():
+    """a building site's hoarding, one panel 2.4 x 2.3 m of ribbed sheet with its posts and concrete foot"""
+    b = Build('Hoard'); n = 24; P = []
+    for k in range(n + 1): P.append((-1.2 + 2.4 * k / n, 0.018 if k % 2 else -0.018))
+    b.prism(P + [(x, y + 0.012) for x, y in reversed(P)], 2.2, 'st_white', axis='z', at=(0, 0, 1.18))
+    for x in (-1.18, 1.18): b.box((0.06, 0.06, 2.36), 'st_grey', at=(x, 0.06, 0))
+    for z in (0.35, 2.0): b.box((2.4, 0.04, 0.06), 'st_grey', at=(0, 0.05, z))
+    b.box((0.70, 0.36, 0.30), 'concrete_dark', at=(-1.0, 0.24, 0), bevel=0.02); b.box((2.4, 0.03, 0.10), 'st_yellow', at=(0, -0.02, 0.03)); return b.done()
+
+
+def _cat(b, at, rz, fur, lie):
+    M = RZ(rz); T = lambda *p: tuple(Vector(at) + M @ Vector(p)); w = 'fur_white'
+    def ell(p, r, k):
+        vs = b.ball(1.0, k, (0, 0, 0), sub=2, scale=r); b._place(vs, T(*p), M)
+    if lie:
+        ell((0, 0, 0.09), (0.20, 0.10, 0.09), fur); ell((-0.12, 0.01, 0.09), (0.11, 0.10, 0.085), fur); ell((0.20, -0.02, 0.12), (0.075, 0.065, 0.06), fur); h = (0.20, -0.02, 0.12)
+        b.tube([T(-0.20, 0.04, 0.05), T(-0.24, -0.08, 0.03), T(-0.10, -0.14, 0.03), T(0.02, -0.13, 0.03)], 0.019, fur, segs=7, bend=0.05); ell((0.16, -0.09, 0.03), (0.07, 0.025, 0.022), w); ell((0.14, 0.07, 0.03), (0.07, 0.025, 0.022), w)
+    else:
+        ell((-0.03, 0, 0.12), (0.12, 0.085, 0.12), fur); ell((0.03, 0, 0.21), (0.075, 0.068, 0.12), fur); ell((0.075, 0, 0.19), (0.045, 0.05, 0.09), w); ell((0.07, 0, 0.345), (0.065, 0.06, 0.055), fur); h = (0.07, 0, 0.345)
+        for s in (-1, 1): b.tube([T(0.08, s * 0.035, 0.18), T(0.095, s * 0.035, 0.01)], 0.017, w, segs=7); ell((0.11, s * 0.035, 0.014), (0.03, 0.019, 0.014), w); ell((-0.02, s * 0.08, 0.07), (0.075, 0.035, 0.065), fur)
+        b.tube([T(-0.12, 0.02, 0.04), T(-0.18, 0.10, 0.025), T(-0.06, 0.15, 0.025), T(0.04, 0.12, 0.025)], 0.016, fur, segs=7, bend=0.05)
+    ell((h[0] + 0.055, h[1], h[2] - 0.015), (0.027, 0.028, 0.020), w)
+    for s in (-1, 1): b.cyl(0.024, 0.002, 0.045, fur, at=T(h[0] - 0.005, h[1] + s * 0.034, h[2] + 0.04), segs=4, rot=M @ RX(-s * 14)); ell((h[0] + 0.052, h[1] + s * 0.026, h[2] + 0.008), (0.008, 0.008, 0.009), 'st_black')
+
+
+def cat_sit(): b = Build('CatSit'); _cat(b, (0, 0, 0), -90, 'fur_grey', False); return b.done()
+def cat_lie(): b = Build('CatLie'); _cat(b, (0, 0, 0), -90, 'fur_ginger', True); return b.done()
+
+
+def crates():
+    """crates and cartons a shop left by the wall"""
+    b = Build('Crates')
+    def cr(x, y, z, rz, k):
+        M = RZ(rz); T = lambda *p: tuple(Vector((x, y, z)) + M @ Vector(p)); b.box((0.56, 0.38, 0.015), k, at=T(0, 0, 0), rot=M)
+        for sx in (-1, 1): b.box((0.015, 0.38, 0.06), k, at=T(sx * 0.275, 0, 0.21), rot=M); b.box((0.015, 0.38, 0.13), k, at=T(sx * 0.275, 0, 0.0), rot=M)
+        for sy in (-1, 1):
+            for z0 in (0.0, 0.10, 0.20): b.box((0.56, 0.015, 0.065), k, at=T(0, sy * 0.185, z0), rot=M)
+            for sx in (-0.27, 0, 0.27): b.box((0.03, 0.016, 0.27), k, at=T(sx, sy * 0.186, 0), rot=M)
+    for k, (z, rz, c) in enumerate(((0, 2, 'crate_a'), (0.28, -4, 'crate_b'), (0.56, 3, 'crate_a'), (0.84, -9, 'crate_c'))): cr(-0.35, 0, z, rz, c)
+    cr(0.36, 0.02, 0, 12, 'crate_b'); b.box((0.44, 0.34, 0.32), 'carton', at=(0.36, 0.0, 0.28), rot=RZ(-7), bevel=0.004); b.box((0.30, 0.24, 0.20), 'carton', at=(0.32, 0.02, 0.60), rot=RZ(24), bevel=0.004); b.box((0.66, 0.05, 0.86), 'carton', at=(0.95, 0.12, 0), rot=RX(-12), bevel=0.003); return b.done()
+
+
+def bags():
+    """rubbish bags and flattened cartons put out for the night"""
+    b = Build('Bags')
+    for x, y, r, s in ((-0.32, 0, 0.30, 1), (0.22, 0.06, 0.34, 2), (-0.05, -0.28, 0.24, 3)): b.ball(r, 'bag_black', (x, y, r * 0.80), sub=3, scale=(1, 0.92, 0.86), noise=0.09, seed=s); b.lathe([(0.05, 0), (0.025, 0.05), (0.06, 0.12), (0.03, 0.13)], 'bag_black', 9, at=(x * 1.0, y * 0.9, r * 1.50 * 0.98))
+    b.box((0.75, 0.55, 0.03), 'carton', at=(0.75, 0.0, 0.0), rot=RZ(20)); b.box((0.60, 0.42, 0.03), 'carton', at=(0.72, 0.03, 0.035), rot=RZ(-8)); return b.done()
+
+
+def ad_pillar():
+    """a round advertising column, 3 m, a green cap (its posters are the game's decals)"""
+    b = Build('AdPillar'); b.cyl(0.64, 0.62, 0.30, 'st_dkgreen', segs=28, bevel=0.02); b.cyl(0.56, 0.56, 2.15, 'paper', at=(0, 0, 0.30), segs=32, caps=False); b.lathe([(0.56, 2.42), (0.70, 2.46), (0.70, 2.56), (0.60, 2.62), (0.40, 2.84), (0.12, 2.96), (0.05, 3.0), (0.06, 3.08), (0, 3.14)], 'st_dkgreen', 28); return b.done()
+
+
+def bus_stop():
+    """a bus shelter 3.8 m: a dark frame, glass back and side, a bench, a lit poster case, a flat roof"""
+    b = Build('BusStop'); w, d = 3.8, 1.35
+    for x in (-w / 2 + 0.08, w / 2 - 0.08): b.box((0.10, 0.12, 2.45), 'st_black', at=(x, d / 2 - 0.1, 0), bevel=0.01)
+    b.box((w, d + 0.15, 0.13), 'st_grey', at=(0, -0.05, 2.45), bevel=0.03); b.box((w - 0.2, d - 0.1, 0.02), 'st_white', at=(0, -0.05, 2.43))
+    for x in (-1.2, 0.0, 1.2): b.box((1.14, 0.014, 1.85), 'light_clear', at=(x, d / 2 - 0.10, 0.42)); b.box((0.04, 0.05, 2.1), 'st_black', at=(x - 0.6, d / 2 - 0.1, 0.35))
+    b.box((0.16, 1.24, 1.95), 'st_black', at=(w / 2 - 0.10, -0.02, 0.32), bevel=0.02)
+    for s in (-1, 1): b.box((0.01, 1.08, 1.74), 'globe', at=(w / 2 - 0.10 + s * 0.083, -0.02, 0.42))
+    for k in range(4): b.box((2.2, 0.075, 0.03), 'wood_grey', at=(-0.55, 0.10 + k * 0.09, 0.46), bevel=0.006)
+    for x in (-1.45, 0.35): b.box((0.05, 0.36, 0.46), 'st_black', at=(x, 0.24, 0))
+    return b.done()
+
+
+def stop_post():
+    b = Build('StopPost'); b.cyl(0.035, 0.035, 2.9, 'st_grey', segs=10); b.box((0.46, 0.03, 0.62), 'st_yellow', at=(0, -0.045, 2.2), bevel=0.006); b.box((0.34, 0.03, 0.46), 'st_white', at=(0, -0.045, 1.35), bevel=0.004); return b.done()
+
+
+def planter():
+    """a big round concrete planter with a straggling shrub"""
+    b = Build('Planter'); b.lathe([(0, 0), (0.44, 0), (0.56, 0.10), (0.62, 0.52), (0.62, 0.58), (0.55, 0.58), (0.52, 0.50), (0, 0.50)], 'concrete', 26); b.cyl(0.52, 0.52, 0.02, 'soil', at=(0, 0, 0.49), segs=22)
+    for k in range(120):
+        a, e = rg.uniform(0, 6.28), rg.uniform(0.25, 1.45); L = rg.uniform(0.35, 0.75); p = Vector((0.18 * math.cos(a), 0.18 * math.sin(a), 0.52)); q = p + Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))) * L; s = rg.uniform(0.05, 0.10); u = Vector((-math.sin(a), math.cos(a), 0)) * s; m = (p * 0.35 + q * 0.65) + Vector((0, 0, 0.05))
+        vs = [b.bm.verts.new(v) for v in (p, m + u, q, m - u)]; b._set([b.bm.faces.new((vs[0], vs[1], vs[2])), b.bm.faces.new((vs[0], vs[2], vs[3]))], 'leaf' if k % 3 else 'leaf_olive', False)
+    return b.done()
+
+
+def rolls():
+    """the fabric shops' street stand: rolls of cloth leaning in a timber frame and lying on trestles"""
+    b = Build('Rolls'); keys = ['roll_a', 'roll_b', 'roll_c', 'roll_d', 'roll_e', 'roll_f', 'roll_g']
+    for x in (-0.95, 0.95): b.box((0.05, 0.05, 1.15), 'wood', at=(x, 0.28, 0)); b.box((0.05, 0.60, 0.05), 'wood', at=(x, 0, 0.0))
+    b.box((1.95, 0.05, 0.06), 'wood', at=(0, 0.28, 1.08)); b.box((1.95, 0.05, 0.10), 'wood', at=(0, -0.28, 0.0))
+    for k in range(12): r = rg.uniform(0.055, 0.085); h = rg.uniform(1.35, 1.65); k2 = keys[int(rg.integers(7))]; b.cyl(r, r, h, k2, at=(-0.86 + k * 0.155, -0.16 + rg.uniform(-0.04, 0.04), 0.04), rot=RX(-14 + rg.normal() * 2) @ RY(rg.normal() * 3), segs=12); 
+    for k in range(5): r = 0.075; b.cyl(r, r, 1.5, keys[(k * 3) % 7], at=(1.22 + (k % 3) * 0.16 + (0.08 if k > 2 else 0), -0.75, 0.10 + (0.14 if k > 2 else 0)), rot=RX(-90), segs=12)
+    return b.done()
+
+
+def roots():
+    """a ficus's roots out of the pavement round its foot: ridges running out and into the ground, lifted soil between"""
+    b = Build('Roots'); n = 11; ang = [2 * math.pi * (k + rg.uniform(-0.3, 0.3)) / n for k in range(n)]
+    for a in ang:
+        L = rg.uniform(0.55, 1.15); w = rg.normal() * 0.45; f = rg.uniform(4, 8); r0 = rg.uniform(0.05, 0.085); pts = []; m = 13
+        for i in range(m + 1): t = i / m; q = a + w * t * t + 0.07 * math.sin(t * f + a * 3); r = 0.13 + L * t; pts.append(Vector((r * math.cos(q), r * math.sin(q), 0.21 * (1 - t) ** 3 + 0.012 * math.sin(t * 11 + a) - r0 * 0.55 * t - 0.012)))
+        for i in range(m): t = i / m; p, q = pts[i], pts[i + 1]; d = q - p; b.cyl(r0 * (1 - 0.75 * t), r0 * (1 - 0.75 * (t + 1 / m)), d.length * 1.12, 'root', at=tuple(p), rot=d.to_track_quat('Z', 'Y').to_matrix(), segs=7, caps=i == m - 1)
+    return b.done()
+
+
+def barrier():
+    """a road works' plastic barrier, red and white"""
+    b = Build('Barrier')
+    for x, k in ((-0.52, 'st_red'), (0.52, 'moto_white')): b.prism([(-0.22, 0), (0.22, 0), (0.20, 0.14), (0.08, 0.24), (0.06, 0.78), (-0.06, 0.78), (-0.08, 0.24), (-0.20, 0.14)], 1.0, k, axis='x', at=(x, 0, 0), bevel=0.02)
+    return b.done()
+
+
+def street_post():
+    """a street-name post at a corner: two blue plates at right angles (their words are the game's)"""
+    b = Build('StreetPost'); b.cyl(0.032, 0.032, 2.75, 'st_grey', segs=10); b.box((0.90, 0.02, 0.24), 'st_blue', at=(0.42, 0, 2.42), bevel=0.004); b.box((0.02, 0.90, 0.24), 'st_blue', at=(0, 0.42, 2.14), bevel=0.004); return b.done()
+
+
+K.SPEC['porcelain_g'] = ('#6b4a34', 0.25, 0.0, 'plain')
+BIG = {'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'StopPost'}
+PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, roots, barrier]
+TEXEL = {'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.2}
+
+
+def main():
+    bpy.ops.wm.read_factory_settings(use_empty=True); obs = []
+    for fn in PIECES:
+        if ONLY and fn.__name__ not in ONLY: continue
+        ob = fn(); ob['texel'] = TEXEL.get(ob.name, 1.0); obs.append(ob)
+    tot = 0; import gc
+    for n, part in (('tlvstreet', [o for o in obs if o.name not in BIG]), ('tlvstreet2', [o for o in obs if o.name in BIG])):   # (two texture sets: the small things, the big ones)
+        if not part: continue
+        for o in obs: o.hide_render = o not in part
+        out = os.path.abspath(os.path.join(RENDERS if ONLY and RENDERS else OUT, n + '.glb')); rep = K.bake_and_export(part, out, size=SIZE, name='Tlv' + n[3:].title(), samples=16, aux=SIZE // 2)
+        for m, r in rep.items():
+            if isinstance(r, dict): K.log(m, r.get('triangles'), r.get('size')); tot += r.get('triangles', 0)
+    for o in obs: o.hide_render = False
+    K.log('total triangles', tot)
+    if not RENDERS: return
+    os.makedirs(RENDERS, exist_ok=True); sc = bpy.context.scene; sc.cycles.samples = 24; sc.cycles.use_denoising = True; sc.render.resolution_x, sc.render.resolution_y = 1800, 1000; x = y = 0.0; row = 0
+    for ob in sorted(obs, key=lambda o: o.dimensions.z):
+        w = max(ob.dimensions.x, 0.5)
+        if x + w > 15: x = 0; y += row + 1.1; row = 0
+        ob.location = (x + w / 2, y, 0); ob.rotation_euler = (0, 0, math.radians(-24)); x += w + 0.7; row = max(row, ob.dimensions.y)
+    bpy.ops.mesh.primitive_plane_add(size=80); w = sc.world; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (0.75, 0.80, 0.88, 1)
+    sun = bpy.data.objects.new('Sun', bpy.data.lights.new('Sun', 'SUN')); sun.data.energy = 3.2; sun.rotation_euler = (math.radians(48), 0, math.radians(-35)); sc.collection.objects.link(sun); sc.view_settings.view_transform = 'Standard'
+    cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam; cam.location = (7.5, -11, 9.5); cam.data.lens = 30; cam.rotation_euler = (Vector((7.5, y * 0.45, 0.6)) - cam.location).to_track_quat('-Z', 'Y').to_euler()
+    sc.render.filepath = os.path.join(RENDERS, 'tlvstreet.jpg'); sc.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
+
+
+main()

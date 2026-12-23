@@ -1,0 +1,74 @@
+{
+ "PoleWood": {
+  "triangles": 1380,
+  "size": [
+   1.7,
+   0.471,
+   8.62
+  ],
+  "texel": 0.45
+ },
+ "LampGlobe": {
+  "triangles": 1456,
+  "size": [
+   1.52,
+   0.42,
+   4.3
+  ],
+  "texel": 1.0
+ },
+ "Kiosk": {
+  "triangles": 7272,
+  "size": [
+   3.48,
+   3.028,
+   3.21
+  ],
+  "texel": 0.6
+ },
+ "Cafe": {
+  "triangles": 1628,
+  "size": [
+   2.64,
+   2.64,
+   2.701
+  ],
+  "texel": 0.7
+ },
+ "Hoard": {
+  "triangles": 364,
+  "size": [
+   2.56,
+   0.455,
+   2.36
+  ],
+  "texel": 0.6
+ },
+ "AdPillar": {
+  "triangles": 820,
+  "size": [
+   1.4,
+   1.4,
+   3.14
+  ],
+  "texel": 0.55
+ },
+ "BusStop": {
+  "triangles": 996,
+  "size": [
+   3.8,
+   1.5,
+   2.58
+  ],
+  "texel": 0.45
+ },
+ "StopPost": {
+  "triangles": 252,
+  "size": [
+   0.46,
+   0.095,
+   2.9
+  ],
+  "texel": 1.0
+ }
+}

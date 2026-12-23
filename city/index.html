@@ -2207,6 +2207,8 @@ function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
 let TLVKITG=TLV?null:false;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
 if(TLV)gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvkit',e);TLVKITG=false;});
+let TLVSTG=TLV?null:false;       // (the streets' things, blender/make_tlvstreet.py)
+if(TLV){const L=[];for(const n of ['tlvstreet','tlvstreet2'])gltfL.load('assets/'+n+'.glb',g=>{L.push(g);if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap','roughnessMap','metalnessMap'])if(o.material[k])stPhoneTex(o.material[k],1024);});if(L.length===2&&TLVSTG===null)TLVSTG=L;},undefined,e=>{console.warn('tlvstreet',e);TLVSTG=false;});}
 let TLVLMG=TLV?null:false,TLVLMDG=TLV?null:false;   // (the landmarks, blender/make_tlvlandmarks.py: the towers; the detailed pieces)
 if(TLV){gltfL.load('assets/tlvlm.glb',g=>{TLVLMG=g;},undefined,e=>{console.warn('tlvlm',e);TLVLMG=false;});
   gltfL.load('assets/tlvlmd.glb',g=>{TLVLMDG=g;},undefined,e=>{console.warn('tlvlmd',e);TLVLMDG=false;});}
@@ -2219,7 +2221,7 @@ if(TLV){for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;mana
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
     .then(([index,roads,lm,dz,dz3,st])=>{TLVD={index,roads,lm,dz,dz3,st};tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));}
-manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
+manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVLMG===null||TLVLMDG===null||DZG===null||DZ3G===null||!CITY||!ACTORS||!CARSG||!PROPSG||!BEACHG||!PALMSG||ROADSG===null||ROADBG===null||ROADSIDEG===null||ROADSIDEBG===null||AIRPORTG===null||AIRPORTBG===null||AIRPORTGG===null||PLANESG===null||PLANES2G===null||BRIDGEG===null||TRUCKSG===null||FARMG===null||RIVERG===null||BRIDGE2G===null||COUNTRYG===null||TOWNG===null||TREESG===null||POLICEG===null||BUSG===null||RAILG===null||TRAING===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
@@ -3237,6 +3239,7 @@ function tlvTiles(){
       .then(J=>{TLVS.ready=[best,J];}).catch(e=>{console.warn('tlv tile '+best.f,e);best.st=3;}).finally(()=>{TLVS.busy=false;});}
   if(TLVS.kitAt&&Math.hypot(camera.position.x-TLVS.kitAt[0],camera.position.z-TLVS.kitAt[1])>20)TLVS.kitDirty=true;
   if(TLVS.kitDirty&&!TLVS.tiles.some(t=>t.dq))tlvKitRebuild();
+  tlvStreetDraw();
   if(bd){const t0=performance.now();try{tlvDetail(bd,MOBILE?2.5:4);TLVS.td=Math.max(TLVS.td||0,performance.now()-t0);}catch(e){console.warn('tlv detail '+bd.f,e);bd.dq=null;bd.Dc=[x,z];}}
 }
 function tlvInPolyXZ(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
@@ -3626,6 +3629,10 @@ function tlvDetail(t,ms){
         for(let i=0;i<nb;i++){if(rnd()>(with_.has(i)?0.08:0.3))continue;const s=0.5+i*bx+(rnd()<0.5?0.12:bx-0.92),ya=yb+(with_.has(i)?1.3:0.35);if(blk(s,s+0.8))continue;
           if(KIT)P('AC',s+0.4,ya-0.05,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,ya,ya+0.55,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
       }
+      // (the ground floor's wall, between its windows: old plaster, grime, notices, a spray can's tags)
+      if(!pilR&&(st.type===0||st.type===2)&&TLVSTG)for(let i=0;i<=nb;i++){const s=clamp(0.5+i*bx,0.75,L-0.75),q=tlvH(b.id+'g'+k+'_'+i);if(q>0.62)continue;const wd=Math.min(1.5,0.46*bx);
+        if(q<0.13)P('@'+(22+Math.floor(q*46)),s,y0+1.25,0.025,wd,wd*0.8);else if(q<0.25)P('@'+(q<0.2?20:21),s,y0+1.5,0.025,Math.min(1.2,wd),1.25);else if(q<0.36)P('@'+(11+Math.floor((q-0.25)*81)),s,y0+1.6,0.025,0.46,0.62);
+        else if(q<0.47)P('@28',s,y0+st.fh-0.75,0.022,wd*1.2,1.4);else P('@'+(q<0.55?29:30),s,y0+0.35+q,0.02,wd,wd*0.9);}
       if(!pilR&&st.type===0)for(let i=0;i<nb;i++)if(rnd()<0.15){const s=0.5+i*bx+0.15;
         if(KIT)P('AC',s+0.4,y0+0.35,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,y0+0.4,y0+0.95,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
     }
@@ -3700,6 +3707,7 @@ function tlvKitRebuild(){
       M.copy(modM(L[i+1],L[i+2],L[i+3],L[i+4],L[i+5],0,L[i+7],L[i+6]));im.setMatrixAt(j,M);
       if(im.instanceColor){col.setRGB(L[i+8],L[i+9],L[i+10]);im.setColorAt(j,col);}}
     im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}
+  if(TLVSX.K){TLVSX.wall=by;TLVSX.at=null;}
 }
 // (the start: Dizengoff Square, or the nearest place out of a building, on a spiral)
 function tlvStart(x0,z0){x0=x0||0;z0=z0||0;
@@ -4163,6 +4171,7 @@ function tlvGround(){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.computeVertexNormals();
     const m=new THREE.Mesh(g,mat);m.receiveShadow=true;scene.add(m);return m;};
   const groundM=streetAOMat(texMat('sidewalk_light',0.9),false);groundM.color.setRGB(0.78,0.77,0.74);
+  groundM.polygonOffset=true;groundM.polygonOffsetFactor=2;groundM.polygonOffsetUnits=60;      // (its triangles are kilometres long: without a push back it showed over the roads in places)
   mesh(land,groundM,6);
   const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);mesh(sand,sandM,6);
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(Cl,3));
@@ -4251,6 +4260,133 @@ function tlvSignMeshes(SG,SP){if(!SG.length)return;
   const Q=new THREE.InstancedMesh(PG,new THREE.MeshStandardMaterial({color:0x8a8d90,roughness:0.5,metalness:0.6}),SP.length);
   SP.forEach(([x,y,z,h],k)=>{_m4.compose(new THREE.Vector3(x,y,z),_q.identity(),new THREE.Vector3(1,h,1));Q.setMatrixAt(k,_m4);});
   Q.frustumCulled=false;Q.castShadow=!MOBILE;Q.receiveShadow=true;scene.add(Q);TLVS.signMesh=[P,Q];}
+// ---- the streets' things, as in photos of the real ones (NIGHT_LOG.md: which photo, what is in it). Each street has its own
+// mix: what stands by the curb, by the walls, on a boulevard; a street not in the table has the mix of the one it's like.
+// All of it in one kit (assets/tlvstreet.glb: one instanced mesh a piece, only what is within its reach of the camera) and
+// one picture of flat things (assets/tex/stdecals.png, 8 x 5 cells: lids, stains, posters, tags; one instanced mesh)
+const TLVSX={K:null,cells:new Map(),dec:new Map(),wires:null,at:null,wall:{},im:{},n:{}};
+const ST_FAR={PoleWood:[150,280],LampGlobe:[110,200],BusStop:[100,180],Kiosk:[90,170],AdPillar:[90,160],Hoard:[80,150],StreetPost:[60,110],StopPost:[60,110],BinBig:[60,110],Cafe:[55,100],Moto:[50,95],Rolls:[50,90],Planter:[50,95],RackShare:[45,80],Rack:[40,70],Bike:[35,65],Fence:[45,90],RailLow:[45,95],Bollard:[40,80],Cabinet:[50,95]};
+const ST_TINT={Moto:[0xffffff,0xc8ccd0,0x4a4d52,0x8c2a26,0x34507a,0xd8d2c4,0x2c2e31],Bike:[0xffffff,0x9fb8d8,0xc8c8c8,0x8a8a8a],Hoard:[0xffffff,0xffffff,0x9fb7a4,0x8fa3b8,0xd8cbb0],BinPair:[0xffffff,0xc8d4c8,0xe8e4d0],Scooter:[0xffffff,0xffffff,0xf0c060,0xe88070],Planter:[0xffffff,0xd8cfc0],Kiosk:[0xffffff]};
+// (weights: curb: along the road's edge; wall: along the buildings; ev: how far apart the tries, m; fill: how many take)
+const ST_MIX={
+  diz:{like:'דיזנגוף',ev:4.6,fill:0.72,curb:{Moto:4,Scooter:2.6,Bike:1.8,Rack:1.6,RackShare:0.7,BinPair:1.3,BinOrange:0.7,Cabinet:0.8,Planter:1.2},wall:{Cafe:3.2,Crates:1,Bags:0.6,CatSit:0.6,CatLie:0.5,Planter:0.8,Bike:0.8},globe:44,boll:0.5,pillar:150,stop:260,roots:0.42,kiosk:420,dirt:1},
+  roth:{like:'שדרות רוטשילד',ev:5,fill:0.66,curb:{Moto:3,Scooter:3.4,Bike:2,Rack:1.6,RackShare:1,BinPair:1,Cabinet:0.7,Planter:1},wall:{Cafe:2.4,Planter:1.2,CatSit:0.5,CatLie:0.5,Bike:0.6,Bags:0.3},boll:0.8,pillar:190,roots:0.5,rail:1,kiosk:170,med:{Cafe:3,Bike:1.4,Scooter:2,Planter:1.2,Rack:1.2,CatSit:0.6,BinOrange:0.6},dirt:0.8},
+  all:{like:'אלנבי',ev:4.2,fill:0.8,curb:{Moto:4.4,Scooter:1.6,Bike:1.4,Rack:0.8,BinBig:1.6,BinPair:1.8,BinOrange:0.8,Cabinet:1.4,Barrier:0.5},wall:{Crates:3,Bags:2,CatSit:0.7,CatLie:0.7,Cafe:0.8,Bike:0.7},pole:1,boll:0.25,pillar:170,stop:170,fence:1,kiosk:180,hoard:130,roots:0.25,dirt:1.7},
+  nah:{like:'נחלת בנימין',ev:4,fill:0.8,curb:{Moto:1.6,Scooter:1.6,Bike:2.2,Rack:1.4,RackShare:1,BinPair:1.4,Planter:2,Cabinet:0.8},wall:{Rolls:3.4,Cafe:3,Crates:1.6,Bags:0.7,CatSit:0.6,CatLie:0.6,Planter:0.8},globe:36,boll:1,pillar:140,roots:0.3,hoard:260,dirt:1.2},
+  by:{like:'בן יהודה',ev:4.4,fill:0.78,curb:{Moto:4,Scooter:3,Bike:2.4,Rack:1,BinPair:1.8,BinBig:0.9,BinOrange:1.4,Cabinet:1.1,Planter:0.5,Barrier:0.5},wall:{Crates:1.8,Bags:1.2,Cafe:1.6,CatSit:0.7,CatLie:0.6,Bike:1.2},pole:1,boll:0.3,pillar:220,stop:230,hoard:110,roots:0.4,dirt:1.4},
+  ig:{like:'אבן גבירול',ev:4.8,fill:0.72,curb:{Moto:3,Scooter:2.6,Bike:1.8,Rack:2,RackShare:1.4,BinPair:1,BinOrange:1,Cabinet:1.1,Planter:1},wall:{Cafe:4,Planter:1,Crates:0.8,CatSit:0.4,Bike:0.8,Bags:0.4},boll:0.5,pillar:160,stop:170,fence:1,kiosk:320,hoard:300,roots:0.3,dirt:0.9},
+  yar:{like:'הירקון',ev:5.4,fill:0.66,curb:{Moto:2.6,Scooter:3,Bike:1.6,Rack:1.4,RackShare:1.2,BinPair:1.2,BinOrange:0.8,Cabinet:1.3,Planter:1.4,BinBig:0.7},wall:{Planter:2,Cafe:1.4,CatSit:0.8,CatLie:0.8,Bags:0.6,Bike:0.6},pole:1,boll:0.9,stop:230,fence:0.7,hoard:260,roots:0.2,dirt:1},
+  side:{like:'רחוב מגורים',ev:6.4,fill:0.62,curb:{Moto:3,Scooter:1.6,Bike:2,Rack:0.7,BinPair:3,BinBig:1.4,BinOrange:0.8,Cabinet:1.2,Planter:0.4},wall:{Bike:1.6,CatSit:1.3,CatLie:1.2,Bags:1.2,Crates:0.5,Planter:0.8},pole:0.8,boll:0.15,roots:0.4,hoard:420,dirt:1.1}};
+const ST_OF={'דיזנגוף':'diz','שדרות רוטשילד':'roth','אלנבי':'all','נחלת בנימין':'nah','בן יהודה':'by','אבן גבירול':'ig','הירקון':'yar'};
+// (which street's mix: its own, or by its kind: a boulevard, a street of shops, the seaside, a market lane, houses)
+function tlvStKey(e){if(ST_OF[e.name])return ST_OF[e.name];if(/^שדרות/.test(e.name||'')||(e.ml||0)>3&&e.type==='tertiary')return 'roth';if(e.type==='living_street')return 'nah';if(e.type==='secondary')return 'ig';if(e.type==='tertiary')return H01(e.name)<0.5?'diz':'by';return 'side';}
+function H01(n){let h=7;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%100003;return h/100003;}
+function tlvStreetPlace(X){
+  const {E,at,ok,put,H,STF,DZE,cross,TR,freeAt}=X;if(!TLVSTG)return;
+  const K=TLVSX.K={};for(const G of TLVSTG)G.scene.traverse(o=>{if(o.isMesh){const g=dequant(o,o);g.computeBoundingSphere();K[o.name]={geo:g,mat:o.material};}});for(const k in K)if(K[k].mat.map)K[k].mat.map.anisotropy=4;
+  const N=TLVSX.n,cell=(M,x,z)=>{const k=Math.floor(x/48)+'|'+Math.floor(z/48);return M.get(k)||M.set(k,[]).get(k);};
+  const add=(n,p,a,s,r)=>{const T=ST_TINT[n],c=T?T[Math.floor(H(p.x,p.z,31)*T.length)]:0xffffff;cell(TLVSX.cells,p.x,p.z).push([n,p.x,p.y,p.z,a,s||1,c]);N[n]=(N[n]||0)+1;if(r)addPost(p.x,p.z,r);};
+  // (a flat thing: on the ground (a: its turn), or upright (cv: 0 flat, or the radius it bends round), w x h, its cell)
+  const dec=(c,x,y,z,a,w,h,up,cv)=>{cell(TLVSX.dec,x,z).push([c,x,y,z,a,w,h,up?1:0,cv||0]);};
+  const inShop=(p,m)=>STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+0.5+m&&q[1]>-7&&q[1]<1.5;})||DZE.some(e=>Math.hypot(e.x-p.x,e.z-p.z)<8);
+  // (how far each piece comes out from the curb or the wall, its half length, how it's turned: 0 facing the road, 1 the walk, 2 along)
+  const DM={Moto:[0.80,1.0,2],Scooter:[0.6,0.6,2],Bike:[0.65,0.9,0],Rack:[1.75,0.95,1],RackShare:[1.75,1.6,3],BinPair:[0.9,1.0,1],BinBig:[1.1,0.8,1],BinOrange:[0.7,0.5,1],Cabinet:[0.5,0.9,1],Planter:[1.25,0.7,0],Barrier:[0.5,1.05,0],
+    Cafe:[0.85,1.35,0],Crates:[0.55,1.0,0],Bags:[0.8,0.95,0],CatSit:[0.35,0.3,0],CatLie:[0.35,0.4,0],Rolls:[0.95,1.15,0]};
+  const pick2=(W,u)=>{let t=0;for(const k in W)t+=W[k];u*=t;for(const k in W){u-=W[k];if(u<=0)return k;}return null;};
+  const poles=new Map(),names=new Map(),runs=new Map();
+  for(const e of E){if(!e.T||e.br||e.inJ||e.s1-e.s0<10||/^(motorway|service|trunk)/.test(e.type)||/_link$/.test(e.type))continue;
+    const key=tlvStKey(e),M=ST_MIX[key],S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[],free=(s,m)=>s>S0+(m||4)&&s<S1-(m||4)&&!cs.some(c=>Math.abs(c-s)<2.6+(m||0)*0.3)&&!(e.xs||[]).some(x=>s>x.s0-1.6&&s<x.s1+1.6);
+    const run=runs.get(e.name)||0,L=S1-S0;runs.set(e.name,run+L);
+    // (every so many metres along the whole street, not only along this piece of it)
+    const each=(ev,ph)=>{const o=[];if(!ev)return o;for(let k=Math.ceil((run-ph)/ev);k*ev+ph<run+L;k++)o.push(S0+k*ev+ph-run);return o;};
+    e.wf=[[0.3,0.75],[0.3,0.75]];
+    for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml,B=e.wf[sg>0?1:0];
+      const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2]),al:Math.atan2(q[2],q[3])};};
+      const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
+      const turn=(m,p,r)=>m===1?p.in+Math.PI:m===2?p.al+(r<0.5?0:Math.PI)-Math.PI/2+(r-0.5)*0.24:m===3?p.in:p.in;
+      if(md>=2.6){      // ---- the boulevard's middle: low rails by the lawn, a kiosk with tables, what people leave there
+        if(M.rail)for(let s=S0+3;s<S1-3;s+=2){const p=pt(s,h+0.32);if(free(s,3)&&!tlvRoadAt(p.x,p.z,0.12)&&H(p.x,p.z,41)>0.07)add('RailLow',p,p.in+(H(p.x,p.z,42)-0.5)*0.05);}
+        if(M.kiosk&&sg>0||M.kiosk&&!(e.mr>=2.6))for(const s of each(M.kiosk,40)){const p=pt(s,h+md*0.55);if(!free(s,8)||!ok(p.x,p.z,3.2,1.6))continue;add('Kiosk',p,p.in,1,1.5);put(p.x,p.z);dec(35,p.x+Math.sin(p.in)*1.13,p.y+2.83,p.z+Math.cos(p.in)*1.13,p.in,1.5,0.8,1);
+            for(const d of [-4.2,4.4]){const c=pt(s+d,h+md*0.55);if(ok(c.x,c.z,2,1.2)){add('Cafe',c,c.in,1,0.4);put(c.x,c.z);}}}
+        if(M.med)for(let s=S0+6;s<S1-6;s+=7.5){const u=H(e.k*3.1+s,sg,43);if(u>0.55)continue;const n=pick2(M.med,H(s,e.k,44)),p=pt(s,h+md*(0.4+0.4*H(s,e.k,45)));if(free(s,5)&&ok(p.x,p.z,DM[n][1]+0.9,1)){add(n,p,H(p.x,p.z,46)*6.28,1,0.35);put(p.x,p.z);}}
+        for(let s=S0+4;s<S1-4;s+=5){const p=pt(s,h+md*(0.3+0.6*H(s,e.k,47)));if(H(s,e.k,48)<0.6)dec(H(s,e.k,49)<0.6?4:9,p.x,p.y+0.02,p.z,H(s,1,50)*6.28,2.2,2.2);}
+        continue;}
+      if(sw<1.5)continue;
+      let used=0.55,back=0.2;const lim=sw-1.05;      // (at least a metre left to walk in between the two strips)
+      const place=(n,s,wall,rr)=>{const D=DM[n];if(D[0]>(wall?Math.min(lim-used,1.15):Math.min(lim-back,Math.max(0.95,sw*0.5))))return false;
+        for(const ds of [0,1.1,-1.1,2.1]){const S=s+ds;if(!free(S))continue;const o=wall?sw-0.12-D[0]/2:0.16+D[0]/2,p=pt(S,h+o);if(!onWalk(p)||inShop(p,D[1])||!ok(p.x,p.z,D[1]+(wall?0.3:0.5),D[0]/2+0.02))continue;
+          const r=H(p.x,p.z,33);add(n,p,turn(D[2],p,r)+(wall?0:0),1,/^Cat/.test(n)?0:Math.min(0.55,D[1]*0.6));put(p.x,p.z);if(D[1]>0.9){for(const d of [-0.6,0.6]){const q=pt(S+d*D[1],h+o);put(q.x,q.z);}}
+          if(wall)back=Math.max(back,D[0]);else used=Math.max(used,D[0]+0.1);
+          if(n==='Moto'&&!rr&&r<0.65)place(n,S+2.25,wall,1);if(/Bin|Bags|Moto|Kiosk/.test(n))dec(n==='Moto'?5:6,p.x,p.y+0.006,p.z,r*6.28,1.9,1.9);
+          if(n==='Cabinet'){const b2=p.in+Math.PI,z=r<0.5?22+Math.floor(r*12):18;dec(z,p.x+Math.sin(b2)*0.2-Math.cos(b2)*0.38,p.y+0.85,p.z+Math.cos(b2)*0.2+Math.sin(b2)*0.38,b2,0.62,r<0.5?0.55:0.5,1);}
+          return true;}return false;};
+      // the big things first: bus stops, a kiosk, advertising columns, the old lamps, the power poles
+      if(M.stop)for(const s of each(M.stop,sg>0?60:150)){const p=pt(s,h+0.95);if(sw<3||!free(s,8)||inShop(p,2)||!onWalk(p)||!ok(p.x,p.z,2.5,0.5))continue;add('BusStop',p,p.in,1,0);used=Math.max(used,1.75);
+          for(const d of [-1.6,0,1.6]){const q=pt(s+d,h+1.35);addPost(q.x,q.z,0.25);put(q.x,q.z);}for(const d of [1,-1]){const c=Math.cos(p.in),n=Math.sin(p.in);dec(H(p.x,p.z,51)<0.5?32:33,p.x+c*(1.8+d*0.092)+n*0.02,p.y+1.29,p.z-n*(1.8+d*0.092)+c*0.02,p.in+d*Math.PI/2,1.02,1.66,1);}
+          const q=pt(s+3,h+0.4);add('StopPost',q,q.in+Math.PI/2,1,0.1);const b=q.in+Math.PI/2;dec(34,q.x+Math.sin(b)*0.064,q.y+1.58,q.z+Math.cos(b)*0.064,b,0.32,0.44,1);put(q.x,q.z);}
+      if(M.kiosk&&sw>=3.9)for(const s of each(M.kiosk,sg>0?90:210)){const p=pt(s,h+1.2);if(!free(s,8)||inShop(p,3)||!onWalk(p)||!ok(p.x,p.z,2.6,0.9))continue;add('Kiosk',p,p.in+Math.PI,0.86,1.1);put(p.x,p.z);used=Math.max(used,2.3);const b=p.in+Math.PI;dec(35,p.x+Math.sin(b)*0.97,p.y+2.43,p.z+Math.cos(b)*0.97,b,1.3,0.7,1);}
+      if(M.pillar&&sw>=2.8)for(const s of each(M.pillar,sg>0?30:105)){const p=pt(s,h+0.85);if(!free(s,5)||inShop(p,1)||!onWalk(p)||!ok(p.x,p.z,1.7,0.6))continue;add('AdPillar',p,p.in,1,0.6);put(p.x,p.z);used=Math.max(used,1.5);
+          for(let j=0;j<6;j++)for(let i=0;i<2;i++){const u=H(p.x+j,p.z+i,52);if(u<0.12)continue;const a=j*Math.PI/3+u*0.12;dec(11+Math.floor(u*9.99),p.x+Math.sin(a)*0.565,p.y+0.88+i*0.98+u*0.06,p.z+Math.cos(a)*0.565,a,0.54,0.80,1,0.565);}}
+      if(M.globe&&sw>=2.2)for(const s of each(M.globe,sg>0?12:34)){const p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);}
+      if(M.pole&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
+          add('PoleWood',p,p.in+Math.PI/2,1,0.17);put(p.x,p.z);const k=e.name||e.k;(poles.get(k)||poles.set(k,[]).get(k)).push([p.x,p.y,p.z,p.in+Math.PI/2]);if(H(p.x,p.z,53)<0.7){const b=p.in+Math.PI;dec(H(p.x,p.z,54)<0.5?18:17+Math.floor(H(p.x,p.z,55)*3),p.x+Math.sin(b)*0.155,p.y+1.55,p.z+Math.cos(b)*0.155,b,0.26,0.36,1,0.15);}break;}
+      // a building site: its hoarding along the wall, posters and tags on it, a barrier at each end
+      if(M.hoard&&sw>=2.3)for(const s0 of each(M.hoard,sg>0?70:25)){const n=4+Math.floor(H(s0,e.k,56)*3),o=sw-0.35;let good=[];for(let i=0;i<n;i++){const s=s0+i*2.42,p=pt(s,h+o);if(!free(s,3)||inShop(p,1.5)||!onWalk(p)||!ok(p.x,p.z,1.2,0.4))break;good.push(p);}
+          if(good.length<3)continue;back=Math.max(back,0.65);good.forEach((p,i)=>{const c=ST_TINT.Hoard[Math.floor(H(s0,e.k,57)*5)];cell(TLVSX.cells,p.x,p.z).push(['Hoard',p.x,p.y,p.z,p.in,1,c]);N.Hoard=(N.Hoard||0)+1;for(const d of [-0.8,0,0.8])addPost(p.x-Math.cos(p.in)*d,p.z+Math.sin(p.in)*d,0.3);put(p.x,p.z);
+            const u=H(p.x,p.z,58),f=(dx,y,c,w,hh)=>dec(c,p.x+Math.sin(p.in)*0.045+Math.cos(p.in)*dx,p.y+y,p.z+Math.cos(p.in)*0.045-Math.sin(p.in)*dx,p.in,w,hh,1);
+            if(i===1)f(0,1.6,31,0.95,0.95);else if(u<0.45)f((u-0.2)*2,1.25,22+Math.floor(u*13.3),1.7,1.25);else if(u<0.8){for(let j=0;j<3;j++)f(-0.62+j*0.6,1.5,11+Math.floor(H(p.x,j,59)*9.99),0.5,0.7);}else f(0,1.35,20+(i&1),1.5,1.4);});}
+      // the crossings: a guard rail either side; low posts along the curb where cars would climb it
+      if(M.fence&&sw>=2)for(const x of e.xs||[])for(const [s,d] of [[x.s0-1.5,-1],[x.s1+1.5,1]])for(let i=0;i<2;i++){const S=s+d*i*2.02,p=pt(S,h+0.2);if(S>S0+0.6&&S<S1-0.6&&!inShop(p,0)&&onWalk(p)&&ok(p.x,p.z,0.75,0.05)){add('Fence',p,p.in,1,0);for(const q of [-0.7,0,0.7])addPost(p.x+Math.cos(p.in)*q,p.z-Math.sin(p.in)*q,0.08);put(p.x,p.z);}}
+      if(H(e.k,sg,60)<M.boll&&!(M.fence>0.9))for(let s=S0+1.2;s<S1-1.2;s+=1.7){if((e.xs||[]).some(x=>s>x.s0-0.2&&s<x.s1+0.2)&&!(s*10%2<1))continue;const p=pt(s,h+0.28);if(!onWalk(p)||!ok(p.x,p.z,0.6,0.1)||inShop(p,-1))continue;add('Bollard',p,(H(p.x,p.z,61))*0.4,1,0.09);}
+      // then what gathers along the curb and by the walls
+      const curb=()=>{for(let s=S0+4+H(e.k,sg,62)*3;s<S1-4;s+=M.ev){const u=H(s*1.7,e.k*0.37+sg,63);if(u<M.fill)place(pick2(M.curb,H(s,e.k+sg,64)),s,false);}};
+      const walls=()=>{if(gd<1.2)for(let s=S0+5+H(e.k,sg,65)*3;s<S1-4;s+=M.ev*1.15){const u=H(s*1.3,e.k*0.71+sg,66);if(u<M.fill*0.85)place(pick2(M.wall,H(s,e.k+sg,67)),s,true);}};
+      if(key==='nah'){walls();curb();}else{curb();walls();}
+      B[0]=clamp((used+0.32)/sw,0.18,0.62);B[1]=Math.max(B[0]+0.06,1-(back+0.34)/sw);
+      // the ground itself: lids, grates at the curb, stains, gum, patches, leaves
+      for(let s=S0+2+H(e.k,sg,68)*2;s<S1-2;s+=3.1/M.dirt){const u=H(s*2.1,e.k+sg,69),o=0.6+H(s,e.k,70)*(sw-1.2),p=pt(s,h+o);if(!onWalk(p)||inShop(p,-0.3))continue;const c=u<0.10?0:u<0.17?1:u<0.36?6:u<0.58?7:u<0.66?8:u<0.86?4:u<0.94?10:9,w=c===0?0.72:c===1?0.8:c===8?1.6:1.5+H(s,2,71);dec(c,p.x,p.y+0.004+c*0.0004,p.z,c<2||c===8?p.al:u*40,w,w);}
+      for(let s=S0+9+H(e.k,sg,72)*6;s<S1-6;s+=23){const p=pt(s,h-0.26);if(!(e.xs||[]).some(x=>s>x.s0-1&&s<x.s1+1))dec(2,p.x,p.y-0.142,p.z,p.al+Math.PI/2,0.95,0.95);}
+      if(sg>0)for(let s=S0+7;s<S1-6;s+=17/M.dirt){const u=H(s,e.k,73),p=pt(s,(u-0.5)*1.4*h);if((e.xs||[]).some(x=>s>x.s0-1.5&&s<x.s1+1.5))continue;dec(u<0.3?0:u<0.7?5:8,p.x,p.y-0.142,p.z,p.al,u<0.3?0.8:u<0.7?1.3:2.4,u<0.3?0.8:u<0.7?1.6:2.2);}
+    }}
+  // the street trees: each in its square of earth, some ficuses' roots out over the paving
+  for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(!on)continue;
+    let a=0;{const g=tlvNearA(E,x,z);if(g!==null)a=g;}dec(3,x,y+0.012,z,a,1.25,1.25);if(n==='Ficus'&&u<0.42)add('Roots',{x,y:y-0.005,z},u*30,0.66+0.2*u);if(u>0.3)dec(4,x+(u-0.5)*2,y+0.014,z+(u-0.6)*2,u*50,2,2);}
+  // the wires: from each pole to the next one on its street
+  {const V=[],arm=(p,o,hh)=>[p[0]+Math.cos(p[3])*o-Math.sin(p[3])*-0.0,p[1]+hh,p[2]-Math.sin(p[3])*o];
+    for(const P of poles.values()){const left=P.slice();let c=left.shift();while(left.length){let b=-1,bd=46;left.forEach((q,i)=>{const d=Math.hypot(q[0]-c[0],q[2]-c[2]);if(d<bd){bd=d;b=i;}});if(b<0){c=left.shift();continue;}const q=left.splice(b,1)[0];
+        const same=Math.cos(c[3]-q[3])>0?1:-1;for(const [o,hh] of [[-0.75,8.18],[-0.35,8.18],[0.35,8.18],[0.75,8.18],[-0.5,7.48],[0.5,7.48],[0,6.2]]){const A=arm(c,o,hh),Z=arm(q,o*same,hh),sag=bd*(hh<7?0.035:0.022)+Math.abs(o)*0.12,n=7;
+          for(let i=0;i<n;i++){const f=k=>{const t=k/n;return [lerp(A[0],Z[0],t),lerp(A[1],Z[1],t)-sag*4*t*(1-t),lerp(A[2],Z[2],t)];};V.push(...f(i),...f(i+1));}}c=q;}}
+    if(V.length){const by=new Map();for(let i=0;i<V.length;i+=6){const k=Math.floor(V[i]/160)+'|'+Math.floor(V[i+2]/160);(by.get(k)||by.set(k,[]).get(k)).push(...V.slice(i,i+6));}
+      TLVSX.wires=[];const m=new THREE.LineBasicMaterial({color:0x15161a,transparent:true,opacity:0.8});for(const [k,v] of by){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.computeBoundingSphere();const o=new THREE.LineSegments(g,m);scene.add(o);const [i,j]=k.split('|');TLVSX.wires.push([o,(+i+0.5)*160,(+j+0.5)*160]);}}}
+  if(TLVSX.globes)nightPoints([].concat(...TLVSX.globes.map(([x,y,z,a])=>[-1,1].map(s=>[x+Math.cos(a)*0.55*s,y+4.09,z-Math.sin(a)*0.55*s,1,0.78,0.5]))),1.3);
+  if(TLVSX.globes)for(const [x,y,z] of TLVSX.globes)LAMPF.list.push([x,y,z,1,0.78,0.5]);
+  const S1=TLVSX.src=new THREE.TextureLoader().load('assets/tex/stdecals.png',t=>{if(MOBILE&&typeof stPhoneTex==='function')stPhoneTex(t,1024);});S1.encoding=THREE.sRGBEncoding;S1.anisotropy=MOBILE?4:8;
+}
+// (the direction of the street a tree stands by)
+function tlvNearA(E,x,z){if(!TLVSX.eg){const G=TLVSX.eg=new Map();for(const e of E){const P=e.P;if(!P)continue;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<=L;s+=12){const k=Math.floor((a[0]+(b[0]-a[0])*s/(L||1))/24)+'|'+Math.floor((a[1]+(b[1]-a[1])*s/(L||1))/24);(G.get(k)||G.set(k,[]).get(k)).push([a,b,L]);}}}}
+  let best=null,bd=20;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [a,b,L] of TLVSX.eg.get((Math.floor(x/24)+i)+'|'+(Math.floor(z/24)+j))||[]){if(L<0.5)continue;const t=clamp(((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/(L*L),0,1),d=Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z);if(d<bd){bd=d;best=Math.atan2(b[0]-a[0],b[1]-a[1]);}}return best;}
+// (what is in reach, written into the instanced meshes again every 12 m)
+function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;const cx=camera.position.x,cz=camera.position.z;if(X.at&&Math.hypot(cx-X.at[0],cz-X.at[1])<12)return;X.at=[cx,cz];
+  const ph=MOBILE||QI>=3?0:1,by={},c0=Math.floor(cx/48),c1=Math.floor(cz/48),n0=ph?6:4;
+  for(let i=-n0;i<=n0;i++)for(let j=-n0;j<=n0;j++){const l=X.cells.get((c0+i)+'|'+(c1+j));if(l)for(const q of l){const R=(ST_FAR[q[0]]||[30,55])[ph],dx=q[1]-cx,dz=q[3]-cz;if(dx*dx+dz*dz<R*R)(by[q[0]]||(by[q[0]]=[])).push(q);}}
+  const col=new THREE.Color();
+  for(const n in X.K){const L=by[n]||[];let im=X.im[n];if(!L.length){if(im)im.visible=false;continue;}
+    if(!im||im.instanceMatrix.count<L.length){if(im){scene.remove(im);im.dispose();}im=X.im[n]=new THREE.InstancedMesh(X.K[n].geo,X.K[n].mat,Math.max(8,Math.ceil(L.length*1.35)));im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count*3).fill(1),3);
+      im.castShadow=!MOBILE&&/^(Kiosk|BusStop|Hoard|AdPillar|Cafe|Moto|BinBig|PoleWood|Cabinet)$/.test(n);im.receiveShadow=true;im.frustumCulled=false;scene.add(im);}
+    L.forEach((q,k)=>{im.setMatrixAt(k,modM(q[1],q[2],q[3],Math.sin(q[4]),Math.cos(q[4]),0,q[5],q[5],q[5]));im.setColorAt(k,col.setHex(q[6]));});im.count=L.length;im.visible=true;im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;}
+  const D=[],Rg=ph?60:38,Ru=ph?85:50;for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){const l=X.dec.get((c0+i)+'|'+(c1+j));if(l)for(const q of l){const R=q[7]?Ru:Rg,dx=q[1]-cx,dz=q[3]-cz;if(dx*dx+dz*dz<R*R)D.push(q);}}
+  for(const n in X.wall)if(n[0]==='@'){const l=X.wall[n];for(let i=0;i<l.length;i+=2){const k=l[i],L=l[i+1],dx=L[k+1]-cx,dz=L[k+3]-cz;if(dx*dx+dz*dz<Ru*Ru)D.push([+n.slice(1),L[k+1],L[k+2],L[k+3],Math.atan2(-L[k+5],L[k+4]),L[k+6],L[k+7],1,0]);}}
+  let P=X.pm;if(!P||P.instanceMatrix.count<D.length){if(P){scene.remove(P);P.geometry.dispose();P.dispose();}const n=Math.max(64,Math.ceil(D.length*1.4)),G=new THREE.PlaneGeometry(1,1,6,1);G.setAttribute('cell',new THREE.InstancedBufferAttribute(new Float32Array(n*2),2));
+    if(!X.mat){const M=X.mat=new THREE.MeshStandardMaterial({map:X.src,roughness:0.92,transparent:true,alphaTest:0.04,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-7,polygonOffsetUnits:-14});
+      M.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <uv_pars_vertex>','#include <uv_pars_vertex>\nattribute vec2 cell;')
+        .replace('#include <uv_vertex>','#include <uv_vertex>\nvUv=(vUv*0.985+0.0075+vec2(mod(cell.x,8.0),4.0-floor(cell.x/8.0)))*vec2(0.125,0.2);')
+        .replace('#include <begin_vertex>','#include <begin_vertex>\nif(cell.y>0.0){float sw=length(instanceMatrix[0].xyz),th=position.x*sw/cell.y;transformed.x=cell.y*sin(th)/sw;transformed.z=cell.y*(cos(th)-1.0);}');};}
+    P=X.pm=new THREE.InstancedMesh(G,X.mat,n);P.receiveShadow=true;P.frustumCulled=false;P.renderOrder=1;scene.add(P);}
+  const ca=P.geometry.attributes.cell,E9=new THREE.Euler(),Q=new THREE.Quaternion(),V=new THREE.Vector3(),W=new THREE.Vector3(),M=new THREE.Matrix4();
+  D.forEach((q,k)=>{E9.set(q[7]?0:-Math.PI/2,q[4],0,'YXZ');Q.setFromEuler(E9);M.compose(V.set(q[1],q[2],q[3]),Q,W.set(q[5],q[6],1));P.setMatrixAt(k,M);ca.array[k*2]=q[0];ca.array[k*2+1]=q[8];});
+  P.count=D.length;P.visible=D.length>0;P.instanceMatrix.needsUpdate=true;ca.needsUpdate=true;
+  if(X.wires)for(const [o,x,z] of X.wires)o.visible=Math.hypot(x-cx,z-cz)<(ph?330:210);
+}
 function tlvProps(){
   const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   const lamps=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
@@ -4333,6 +4469,7 @@ function tlvProps(){
   for(const c of TLVD.roads.signs||[]){const e=E[c.e];if(!okS(e))continue;const end=c.s>e.L/2?1:0,d=end?1:-1;if(!(d>0?e.lf:e.lb))continue;
     const X=(e.xs||[]).find(x=>x.end===end),S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5);
     if(pole(e,d,S,-d,[[c.t==='stop'?10:11,0.7,t=>[-t[2]*d,-t[3]*d]]]))NS.stop++;}
+  try{tlvStreetPlace({E,ND,at,ok,put,H,STF,DZE,cross,TR,freeAt});}catch(e){console.warn('tlv street',e);}
   tlvSignMeshes(SG,SPo);TLVS.signs=NS;
   thingSet('Lamp',lamps);for(const [x,y,z,a] of lamps)LAMPF.list.push([x+Math.sin(a)*2.05,y,z+Math.cos(a)*2.05,1,0.74,0.46]);
   {const Hh=[],Pp=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);Hh.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
@@ -4448,7 +4585,8 @@ function tlvParkedCars(){const cx=camera.position.x,cz=camera.position.z;
 // onto the next street's sidewalk, or crosses the street (then walks back or turns), or turns back at a dead end
 function tlvSw(e,sg){return sg>0?e.sr:e.sl;}
 function tlvWalkPt(q,e,sg,S,f){const q2=tlvAt(e,S),h=sg>0?e.hr:e.hl,o=sg*(h+tlvSw(e,sg)*f);return {x:q2[0]-q2[3]*o,z:q2[1]+q2[2]*o};}
-function tlvPedRun(q,e,sg,dir,S,pre){const f=q.tw?q.tw.f:rand(0.3,0.75);q.tw={e,sg,dir,f};
+function tlvPedRun(q,e,sg,dir,S,pre){let f=q.tw?q.tw.f:rand(0.3,0.75);const B=e.wf&&e.wf[sg>0?1:0];q.tw={e,sg,dir,f};if(B)f=clamp(f,B[0],B[1]);   // (round what stands on this pavement)
+ 
   const W=pre||[],Se=dir>0?e.s1-2:e.s0+2;W.push(tlvWalkPt(q,e,sg,S,f));
   const T=e.T,idx=T.map((p,i)=>i).filter(i=>dir>0?T[i][2]>S+0.5&&T[i][2]<Se-0.5:T[i][2]<S-0.5&&T[i][2]>Se+0.5);if(dir<0)idx.reverse();
   for(const i of idx)W.push(tlvWalkPt(q,e,sg,T[i][2],f));W.push(tlvWalkPt(q,e,sg,Se,f));

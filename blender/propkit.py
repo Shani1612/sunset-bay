@@ -339,10 +339,22 @@ SPEC = {
 }
 
 
+PHOTO_DIRS = [os.path.expanduser('~/.cache/sunset-bay/' + d) for d in ('street', 'dz_shops3', 'doors')]; _PH = {}
+
+
+def photo(n):
+    """a photographed texture (CC0) and its mean colour, linear"""
+    if n not in _PH:
+        p = next(q for q in (os.path.join(d, n + e) for d in PHOTO_DIRS for e in ('_col.jpg', '.jpg')) if os.path.exists(q)); im = bpy.data.images.load(p)
+        a = np.empty(im.size[0] * im.size[1] * 4, np.float32); im.pixels.foreach_get(a); a = a.reshape(-1, 4)[:, :3]; _PH[n] = (im, tuple(float(v) for v in (np.where(a <= 0.04045, a / 12.92, ((a + 0.055) / 1.055) ** 2.4)).mean(0)))
+    return _PH[n]
+
+
 def material(key):
     if key in MATS:
         return MATS[key]
-    hexc, rough, metal, kind = SPEC[key]
+    hexc, rough, metal, kind = SPEC[key][:4]; opt = SPEC[key][4] if len(SPEC[key]) > 4 else {}
+    mt = metal
     m = bpy.data.materials.new('kit_' + key); m.use_nodes = True
     S = N(m); base = srgb(hexc) + (1.0,)
     col, r, h = base, rough, None
@@ -470,7 +482,7 @@ def material(key):
         var = S.noise(6.0, 3.0)
         col = S.mix(S.math('MULTIPLY', var, 0.12), col, (0.3, 0.3, 0.3, 1))
         S.bump(S.noise(900.0, 2.0), 0.08, 0.001)
-    elif kind == 'worn':
+    elif kind in ('worn', 'rusty'):
         # (a working vehicle's paint: as 'paint', then road grime toward the bottom (its edge ragged), rain streaks
         # down the sides, the edges chipped to dark primer; rougher where dirty)
         peel = S.noise(900.0, 2.0)
@@ -488,8 +500,55 @@ def material(key):
         col = S.mix(dirt, col, (0.15, 0.125, 0.095, 1))
         chip = S.math('MULTIPLY', S.math('SUBTRACT', 1.0, edge), S.math('GREATER_THAN', S.noise(45.0, 3.0), 0.58))
         col = S.mix(chip, col, (0.11, 0.11, 0.115, 1))
+        if kind == 'rusty':
+            # (a street's old paint: flaked off in patches down to rust, more by the ground and on the edges, runs below)
+            low = S.math('MULTIPLY', S.math('SUBTRACT', 1.0, S.ramp(xyz.outputs[2], 0.0, 0.7)), 0.13)
+            pa = S.math('ADD', S.math('ADD', S.noise(7.0, 6.0, rough=0.7), low), S.math('MULTIPLY', S.math('SUBTRACT', 1.0, edge), 0.10))
+            ru = S.ramp(pa, 0.635, 0.665); halo = S.ramp(pa, 0.58, 0.66)
+            col = S.mix(S.math('MULTIPLY', halo, 0.45), col, (0.20, 0.10, 0.045, 1))
+            col = S.mix(ru, col, S.mix(S.noise(40.0, 4.0), (0.10, 0.032, 0.012, 1), (0.30, 0.115, 0.035, 1)))
+            dirt = S.math('ADD', dirt, ru, clamp=True)
         r = S.math('ADD', S.math('ADD', rough, S.math('MULTIPLY', S.math('SUBTRACT', 1.0, edge), 0.25)), S.math('MULTIPLY', dirt, 0.35))
         S.bump(S.math('ADD', S.math('MULTIPLY', peel, 0.3), S.math('MULTIPLY', dirt, 0.4)), 0.08, 0.001)
+    elif kind == 'photo':
+        # (a photographed surface, box-projected: opt tex (its file's name in PHOTO_DIR, without _col.jpg), size (m across),
+        # mode 'tint' (its light and dark on the key's own colour) or 'raw' (its own colours, brought to the key's), k (how
+        # much of it), bump, along ('x': the grain runs along x), rust, grime (0-1: by the ground, in streaks, in the corners))
+        im, mean = photo(opt['tex']); q = S.n('ShaderNodeCombineXYZ'); x3 = S.n('ShaderNodeSeparateXYZ'); S.link(S.co, x3.inputs[0])
+        for i, j in enumerate({'x': (1, 2, 0), 'y': (2, 0, 1)}.get(opt.get('along'), (0, 1, 2))): S.link(S.math('DIVIDE', x3.outputs[j], opt.get('size', 1.0)), q.inputs[i])
+        def tex(im, k=1.0):
+            t = S.n('ShaderNodeTexImage', projection='BOX', projection_blend=0.3); t.image = im
+            v = q.outputs[0]
+            if k != 1.0: sc_ = S.n('ShaderNodeVectorMath', operation='SCALE'); S.link(v, sc_.inputs[0]); sc_.inputs['Scale'].default_value = k; v = sc_.outputs[0]
+            S.link(v, t.inputs['Vector']); return t.outputs['Color']
+        def bw(c): b_ = S.n('ShaderNodeRGBToBW'); S.link(c, b_.inputs[0]); return b_.outputs[0]
+        ph = tex(im); lum = bw(ph); ml = 0.2126 * mean[0] + 0.7152 * mean[1] + 0.0722 * mean[2]; K_ = opt.get('k', 1.0)
+        rel = S.math('ADD', 1.0 - K_, S.math('MULTIPLY', S.math('DIVIDE', lum, ml), K_)) if opt.get('mode', 'tint') == 'tint' else None
+        if rel is not None:
+            v = S.n('ShaderNodeVectorMath', operation='SCALE'); v.inputs[0].default_value = base[:3]; S.link(rel, v.inputs['Scale']); col = v.outputs[0]
+        else:
+            v = S.n('ShaderNodeVectorMath', operation='MULTIPLY'); S.link(ph, v.inputs[0]); v.inputs[1].default_value = tuple(min(3.0, b_ / max(m_, 1e-3)) for b_, m_ in zip(base[:3], mean)); col = v.outputs[0]
+        if opt.get('pat'):                                                  # (a coat's darker bands: a tabby)
+            col = S.mix(S.math('MULTIPLY', S.ramp(S.wave(opt['pat'], distort=5.0, kind='BANDS'), 0.45, 0.7), 0.6), col, tuple(c * 0.35 for c in base[:3]) + (1,))
+        edge = S.ramp(S.ao(0.012, inside=True), 0.55, 0.85); cav = S.ramp(S.ao(0.05), 0.45, 1.0)
+        r = S.math('ADD', rough, S.math('MULTIPLY', S.math('SUBTRACT', S.math('DIVIDE', lum, ml), 1.0), -0.12), clamp=True)
+        g_ = opt.get('grime', 0.4); ru_ = opt.get('rust', 0.0); z_ = x3.outputs[2]
+        if ru_:
+            ri, rm = photo('rusty_metal_02'); rc = tex(ri, opt.get('size', 1.0) / opt.get('rsize', 0.55)); sp = S.n('ShaderNodeSeparateColor'); S.link(rc, sp.inputs[0])
+            sat = S.math('SUBTRACT', sp.outputs[0], sp.outputs[2]); low = S.math('SUBTRACT', 1.0, S.ramp(z_, 0.0, 0.75)); patch = S.ramp(S.noise(3.2, 3.0), 0.42, 0.66)
+            f = S.math('ADD', S.math('ADD', sat, S.math('MULTIPLY', low, 0.16)), S.math('ADD', S.math('MULTIPLY', S.math('SUBTRACT', 1.0, edge), 0.22), S.math('MULTIPLY', patch, 0.16)))
+            t0 = 0.78 - 0.42 * ru_; mk = S.ramp(f, t0, t0 + 0.05); halo = S.ramp(f, t0 - 0.16, t0 + 0.03)
+            col = S.mix(S.math('MULTIPLY', halo, 0.38), col, (0.23, 0.115, 0.05, 1))
+            dk = S.n('ShaderNodeVectorMath', operation='SCALE'); S.link(rc, dk.inputs[0]); dk.inputs['Scale'].default_value = 0.42; col = S.mix(mk, col, dk.outputs[0])
+            r = S.mix(mk, r, 0.95) if False else S.math('ADD', r, S.math('MULTIPLY', mk, 0.4), clamp=True); mt = S.math('MULTIPLY', metal, S.math('SUBTRACT', 1.0, mk)); S.set('Metallic', mt)
+            lum = S.math('SUBTRACT', lum, S.math('MULTIPLY', mk, 0.12))
+        if g_:
+            di, dm = photo('dirty_concrete'); dl = S.math('SUBTRACT', 1.0, S.ramp(bw(tex(di, opt.get('size', 1.0) / 1.3)), 0.12, 0.42))
+            low = S.math('SUBTRACT', 1.0, S.ramp(S.math('ADD', z_, S.math('MULTIPLY', S.noise(4.0, 4.0), 0.4)), 0.22, 1.0))
+            st = S.math('MULTIPLY', S.ramp(S.noise(1.0, 4.0, vec=S.scale_vec((22.0, 22.0, 1.1))), 0.55, 0.72), 0.35)
+            d_ = S.math('MULTIPLY', S.math('ADD', S.math('ADD', S.math('MULTIPLY', dl, 0.55), S.math('MULTIPLY', low, 0.55)), S.math('ADD', st, S.math('MULTIPLY', S.math('SUBTRACT', 1.0, cav), 0.5))), g_, clamp=True)
+            col = S.mix(d_, col, (0.085, 0.072, 0.056, 1)); r = S.math('ADD', r, S.math('MULTIPLY', d_, 0.3), clamp=True)
+        S.bump(lum, opt.get('bump', 0.3), opt.get('depth', 0.004))
     elif kind == 'diamond':
         # (tread plate: raised lozenges 3.5 cm apart in a herringbone, on worn steel)
         xyz = S.n('ShaderNodeSeparateXYZ'); S.link(S.co, xyz.inputs[0])
@@ -619,7 +678,7 @@ def _to_srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
 
 
-def bake_and_export(objects, out_glb, size=2048, name='Props', samples=24, texdir=None, extras=None):
+def bake_and_export(objects, out_glb, size=2048, name='Props', samples=24, texdir=None, extras=None, aux=None):
     sc = bpy.context.scene
     sc.render.engine = 'CYCLES'; sc.cycles.device = 'CPU'; sc.cycles.samples = samples
     sc.render.bake.margin = 6; sc.render.bake.margin_type = 'EXTEND'
@@ -652,7 +711,9 @@ def bake_and_export(objects, out_glb, size=2048, name='Props', samples=24, texdi
         im = bpy.data.images.new('%s_%s_out' % (name, kind), size, size, alpha=False)
         im.colorspace_settings.name = cs
         a = np.ones((size, size, 4), np.float32); a[..., :3] = _to_srgb(px) if cs == 'sRGB' else px
-        im.pixels.foreach_set(a.ravel()); im.pack()
+        im.pixels.foreach_set(a.ravel())
+        if aux and kind != 'color': im.scale(aux, aux)
+        im.pack()
         out_imgs[kind] = im
         if texdir:
             os.makedirs(texdir, exist_ok=True)
