@@ -383,7 +383,16 @@ SAR = []
 for q in parts:
     g = wkb.loads(q['geometry']); c = P((g.centroid.x, g.centroid.y))
     if math.dist(c, (1391, 628)) < 25: SAR += [dict(o=rnd([P(p) for p in a.exterior.coords[:-1]]), y=q.get('min_height') or 0, h=q['height']) for a in rings(g)]
-A = dict(trees=TREES, bays=BAYS, lots=[rp(q) for q in LOTS], earth=[rp(q) for q in EARTH], lines=LINES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
+# (the two tracks the trains run on, by the station's platforms, every 12 m; and where they stop)
+from shapely.ops import linemerge
+tz = Polygon([(1160, -948), (2600, -948), (2600, 1718), (1160, 1718)]); lm = linemerge([LineString(q.coords) for q in rails if q.length > 1]); lm = [q for q in getattr(lm, 'geoms', [lm]) if q.length > 2000]; TRK = []
+for q in lm:
+    c = q.intersection(tz); c = max(c.geoms, key=lambda t: t.length) if c.geom_type[0] == 'M' else c
+    if c.coords[0][1] < c.coords[-1][1]: c = LineString(list(c.coords)[::-1])
+    pc = unary_union([Polygon(t) for t in plat if 300 < Polygon(t).centroid.y < 900]).centroid; n_ = int(c.length / 12)
+    TRK.append(dict(p=[[round(v, 2) for v in c.interpolate(i / n_, normalized=True).coords[0]] for i in range(n_ + 1)], stop=round(c.project(pc), 1), off=round(c.distance(pc), 1)))
+print('tracks', [(len(t['p']), t['stop'], t['off']) for t in TRK])
+A = dict(tracks=TRK, trees=TREES, bays=BAYS, lots=[rp(q) for q in LOTS], earth=[rp(q) for q in EARTH], lines=LINES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
          rails=[rnd(q.simplify(.1).coords) for q in rl], fb=fb, feet=feet, hide=hide)
 json.dump(A, open(OUT + '/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('new edges', len(em), 'nodes', len(N) - n0, 'splits', split, 'buildings', nb, 'tiles', len(tiles), 'walks', len(W), 'parks', len(pk), 'low', len(low), 'links', len(lk), 'sizes', os.path.getsize(OUT + '/roads.json.txt'), os.path.getsize(OUT + '/az.json.txt'))
