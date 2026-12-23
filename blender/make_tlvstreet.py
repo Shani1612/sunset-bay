@@ -358,8 +358,8 @@ def ficus_trunk():
         for i in range(n):
             a = 2 * math.pi * i / n; q = a + 0.55 * t
             lob = 0.5 * abs(math.sin(2.5 * q + ph[0])) + 0.32 * abs(math.sin(4 * q - 0.8 * t + ph[1])) + 0.18 * math.sin(9 * q + ph[2] + 3 * t)
-            r = 0.355 + 0.02 * math.sin(3 * z + ph[3]) + (0.085 * lob) * (1 - 0.35 * t) + 0.20 * (1 - t) ** 7 * (0.55 + lob) + (0.05 * max(0, t - 0.86) / 0.14)
-            if j == m: r = 0.30
+            r = 0.355 + 0.02 * math.sin(3 * z + ph[3]) + (0.085 * lob) * (1 - 0.35 * t) + 0.20 * (1 - t) ** 7 * (0.55 + lob)
+            q = max(0, (t - 0.62) / 0.38); q = q * q * (3 - 2 * q); r = r * (1 - q) + 0.325 * q
             row.append(b.bm.verts.new((r * math.cos(a), r * math.sin(a), z)))
         rows.append(row)
     b._set([b.bm.faces.new((rows[j][i], rows[j][(i + 1) % n], rows[j + 1][(i + 1) % n], rows[j + 1][i])) for j in range(m) for i in range(n)], 'root', True)
