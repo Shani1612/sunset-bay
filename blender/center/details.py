@@ -87,7 +87,7 @@ K.zone = 'AS_det'; bin_(*f_(sA[23] + 12), 1.6)
 # the green bicycle lane along the curb of building A, a dashed white line, the sign painted on it
 # on the sidewalk of both sides, between what stands by the curb and where people walk: its near edge, by the way along the street
 GRN = lin('#4c7a55'); K.zone = 'BIKE'; LW_ = 1.7; YL = GY + .012
-LANES = {'A': [(20.6, 1.5), (166.2, 1.5)], 'B': [(12.6, 1.5), (20, 1.5), (27, 2.2), (100, 2.2), (112, 1.3), (156.2, 1.2)]}
+LANES = {'A': [(20.6, .72), (166.2, .72)], 'B': [(12.6, .72), (156.2, .72)]}
 def lo_(n, s): L = LANES[n]; k = next(k for k in range(len(L) - 1) if s <= L[k + 1][0] + 1e-6); (a, x), (b, y) = L[k], L[k + 1]; t = min(1, max(0, (s - a) / (b - a))); return x + (y - x) * t * t * (3 - 2 * t)
 def lq(n, s, w): return cp(n, s, lo_(n, s) + w)[0]
 for n in LANES:
@@ -103,11 +103,11 @@ for n in LANES:
             l_ = math.hypot(x1 - x0, z1 - z0); px, py = -(z1 - z0) / l_ * .035, (x1 - x0) / l_ * .035; K.face('ctr_lane', [q(x0 + px, z0 + py), q(x1 + px, z1 + py), q(x1 - px, z1 - py), q(x0 - px, z0 - py)], (0, 1, 0), col=WHITE)
 # bicycles, motorbikes, racks and benches in a long row by the curb of building B, as in the pictures: [kind, x, z, turn]
 OUT['things'] = [['Planter', round(p[0] + n[0] * .35, 2), round(p[1] + n[1] * .35, 2), round(math.atan2(n[0], n[1]), 2)] for p, d, n in PLT]; s = 27.5
-while s < 99:
-    t = rnd.choice(('Bike', 'Bike', 'Rack', 'Moto', 'Moto', 'Moto', 'Bike', 'Rack', 'BenchS', 'Scooter')); c, d, n = cp('B', s, {'Moto': 1.2, 'Bike': 1.2, 'Rack': 1.3, 'BenchS': 1.1, 'Scooter': 1.1}[t])
-    y = math.atan2(n[0], n[1]) + {'Moto': 0, 'Bike': 0, 'Rack': 0, 'BenchS': math.pi, 'Scooter': .5}[t] + rnd.uniform(-.14, .14) * (t != 'BenchS')
-    if not any(math.dist(c, (G['x'] + G['e'][0] * 4, G['z'] + G['e'][1] * 4)) < 3.4 for G in OUT['gates']): OUT['things'].append([t, round(c[0], 2), round(c[1], 2), round(y, 2)])
-    s += {'Moto': 1.15, 'Bike': .95, 'Rack': 2.3, 'BenchS': 2.6, 'Scooter': 1.1}[t]
+while s < 99:      # (along the street, on the walkers' side of the cycle lane)
+    t = rnd.choice(('Bike', 'Moto', 'Moto', 'Bike', 'BenchS', 'Scooter', None)); c, d, n = cp('B', s, 3.15); al = math.atan2(d[0], d[1])
+    y = {'Moto': al, 'Bike': al, 'BenchS': math.atan2(n[0], n[1]) + math.pi, 'Scooter': al}.get(t, 0) + (rnd.uniform(-.06, .06) if t != 'BenchS' else 0)
+    if t and not any(math.dist(c, (G['x'] + G['e'][0] * 4, G['z'] + G['e'][1] * 4)) < 4 for G in OUT['gates']): OUT['things'].append([t, round(c[0], 2), round(c[1], 2), round(y, 2)])
+    s += {'Moto': 2.5, 'Bike': 2.2, 'BenchS': 2.8, 'Scooter': 1.7, None: 3.2}[t]
 # spots for the guards, inside the rail of the gates that have one
 OUT['guards'] = []
 for G in OUT['gates']:

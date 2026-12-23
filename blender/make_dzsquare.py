@@ -56,12 +56,26 @@ def concrete():
     return save(np.array([172, 168, 158])[None, None] * (.5 + .5 * L)[..., None] * (.9 + .2 * noise(S, 4, 7))[..., None], W + 'concrete.jpg')
 
 
+def scan(name, k):
+    """a Poly Haven scan's kind k ('col', 'nor'), turned so that the grain runs along u"""
+    a = np.asarray(Image.open(C + name + '_' + k + '.jpg').convert('RGB').resize((512, 512), Image.LANCZOS)).astype(float); a = np.rot90(a).copy()
+    if k == 'nor': a = np.stack([a[..., 1], 255 - a[..., 0], a[..., 2]], -1)      # (the slopes turn with it)
+    return a
+
+
 def wood():
-    S = 512; a = np.zeros((S, S, 3))
-    for k in range(4):
-        y = np.arange(k * 128, k * 128 + 128); q = noise(S, 3 + k, k + 11)[:128]; g = np.sin((np.arange(128)[:, None] * .5 + q * 16)) * .5 + .5; t = R.uniform(.86, 1.08)
-        a[y] = (np.array([122, 88, 60]) * t)[None, None] * (.76 + .24 * g + .1 * (N.random((128, S)) - .5))[..., None]; a[y[:3]] *= .35
-    return save(a, W + 'wood.jpg')
+    """outdoor hardwood boards: the scan's own grain and cracks, oiled brown, greyed in patches by sun and rain"""
+    S = 512; L = scan('rough_wood', 'col').mean(-1); lo = np.asarray(Image.fromarray(L.astype(np.uint8)).filter(ImageFilter.GaussianBlur(40))).astype(float)
+    L = np.clip(L / lo, .45, 1.4); L = L ** .6; g = np.clip(noise(S, 5, 21) * 1.0 - .2, 0, .5)[..., None]
+    a = (np.array([124, 92, 66])[None, None] * (1 - g) + np.array([138, 126, 112])[None, None] * g) * L[..., None] * (.88 + .24 * noise(S, 3, 9))[..., None]
+    save(scan('rough_wood', 'nor'), W + 'wood_n.jpg', 90); return save(a, W + 'wood.jpg', 90)
+
+
+def paint():
+    """painted boards, in white (tinted in the game): the grain under the coat, dust in it, chips down to grey wood"""
+    S = 512; L = scan('rough_wood', 'col').mean(-1); lo = np.asarray(Image.fromarray(L.astype(np.uint8)).filter(ImageFilter.GaussianBlur(24))).astype(float); L = L / lo
+    chip = np.clip((.60 - L) * 7, 0, 1) * (noise(S, 6, 33) > .45); a = np.array([226, 224, 218])[None, None] * np.clip(.80 + .20 * L, .6, 1.05)[..., None] * (.86 + .2 * noise(S, 4, 34))[..., None]
+    a = a * (1 - .75 * chip[..., None]) + np.array([104, 92, 78]) * .75 * chip[..., None]; return save(a, W + 'paint.jpg', 90)
 
 
 def concrete_bark():
@@ -172,11 +186,11 @@ class M:
         return o
 
 
-ST, CO, DK, TI = mat('Steel', steel(), rough=.38, metal=.5), mat('Rim', concrete(), rough=.8), mat('Dark', col=(.02, .02, .022), rough=.7), mat('PoolTile', col=(.09, .42, .55), rough=.35)
-WD, MT, GL = mat('Timber', wood(), rough=.75), mat('MastMetal', col=(.58, .60, .60), rough=.45, metal=.5), mat('MastGlow', col=(.9, .88, .8), rough=.4, emit=(1, .86, .6))
+ST, CO, DK, TI = mat('Steel', steel(), rough=.38, metal=.5), mat('Rim', concrete(), rough=.85), mat('Dark', col=(.02, .02, .022), rough=.7), mat('PoolTile', col=(.09, .42, .55), rough=.35)
+WD, MT, GL = mat('Timber', wood(), rough=.72, nor=W + 'wood_n.jpg'), mat('MastMetal', col=(.58, .60, .60), rough=.45, metal=.5), mat('MastGlow', col=(.9, .88, .8), rough=.4, emit=(1, .86, .6))
 BK, FR, SP = mat('DateBark', bark(), rough=.95, nor=W + 'bark_n.jpg'), mat('DateLeaf', frond(), rough=.7, alpha=True), mat('CypressLeaf', spray(), rough=.85, alpha=True)
 LF, TB = mat('FeatherLeaf', leafy(), rough=.8, alpha=True), mat('FeatherBark', concrete_bark(), rough=.95)
-CH, CI = mat('ChairPaint', col=(1, 1, 1), rough=.5), mat('CypressIn', col=(.018, .028, .012), rough=1)
+CH, CI = mat('ChairPaint', paint(), rough=.62, nor=W + 'wood_n.jpg'), mat('CypressIn', col=(.018, .028, .012), rough=1)
 slabs()
 
 
@@ -266,28 +280,100 @@ def mast():
     return m.done('Mast')
 
 
+def plate(m, O, t, mt, at=(0, 0, 0), ax=((1, 0, 0), (0, 1, 0)), r=.006, seg=2, k=.8, grain=0):
+    """a board cut to the outline O (2D, anticlockwise), t thick (from the plane, along ax0 x ax1), its edges rounded by r;
+    ax: the plane's two directions; grain: which of them the grain follows"""
+    import bmesh
+    from mathutils import Vector as V
+    X, Y = V(ax[0]).normalized(), V(ax[1]).normalized(); Z = X.cross(Y); b = bmesh.new()
+    lo = [b.verts.new((x, y, 0)) for x, y in O]; hi = [b.verts.new((x, y, t)) for x, y in O]; n = len(O)
+    b.faces.new(lo[::-1]); b.faces.new(hi); [b.faces.new((lo[i], lo[(i + 1) % n], hi[(i + 1) % n], hi[i])) for i in range(n)]
+    if r:
+        E = [e for e in b.edges if len(e.link_faces) == 2 and e.calc_face_angle(0) > .7]
+        bmesh.ops.bevel(b, geom=E, offset=r, segments=seg, profile=.5, affect='EDGES', clamp_overlap=True)
+    ou, ov = R.random(), R.random(); b.normal_update()
+    for f in b.faces:
+        nx = f.normal; q = max(range(3), key=lambda i: abs(nx[i])); P, U = [], []
+        for v in f.verts:
+            c = v.co; g, w = (c.x, c.y) if grain == 0 else (c.y, c.x)
+            u_, v_ = (g, w) if q == 2 else (g, c.z) if (q == 1) == (grain == 0) else (c.z * .3, w)
+            P.append(tuple(V(at) + X * c.x + Y * c.y + Z * c.z)); U.append((u_ / k + ou, v_ / k + ov))
+        s_ = m.face(P, U, mt, True)
+    b.free()
+
+
+def rect(w, h, x=0, y=0): return [(x - w / 2, y - h / 2), (x + w / 2, y - h / 2), (x + w / 2, y + h / 2), (x - w / 2, y + h / 2)]
+
+
+def screw(m, p, n, r=.008):
+    """a flat bolt head lying on the face with normal n"""
+    from mathutils import Vector as V
+    n = V(n).normalized(); a = n.orthogonal().normalized(); b = n.cross(a); p = V(p); c = [p + (a * math.cos(i * pi / 3) + b * math.sin(i * pi / 3)) * r + n * .0025 for i in range(6)]
+    m.face([tuple(q) for q in c], [(.5, .5)] * 6, MT)
+
+
 def lounger():
-    """a timber platform with one end raised as a back, 2.4 m"""
-    m = M(); w = .115
-    for k in range(6): m.box((0, -.32 + k * .128, .40), (2.4, w, .07), WD, 1.6)
-    for k in range(3): m.box((0, .40 + .02 * k, .52 + k * .13), (2.4, .045, .118), WD, 1.6)
-    for x in (-.95, .95): m.box((x, 0, .19), (.12, .72, .36), CO, 1.0); m.box((x, .44, .58), (.05, .04, .5), MT)
+    """a park bench: hardwood boards with rounded edges on a steel frame, over two cast concrete feet; 2.4 m"""
+    m = M(); w, g = .096, .014; n = 7; y0 = -.365
+    for k in range(n):       # the seat
+        y = y0 + k * (w + g); plate(m, rect(2.4 + R.uniform(-.004, .004), w, 0, y + w / 2), .042, WD, (0, 0, .398 + R.uniform(0, .0015)), r=.007)
+        for x in (-.95, .95): [screw(m, (x + d, y + w / 2 + e, .4412), (0, 0, 1)) for d, e in ((-.03, .022), (.03, -.022))]
+    lean = math.radians(14); up = (0, math.sin(lean), math.cos(lean)); bk = (0, math.cos(lean), -math.sin(lean)); B0 = (0, .425, .47)
+    for k in range(4):       # the back
+        h = .01 + k * .114; at = tuple(B0[i] + up[i] * h for i in range(3)); plate(m, rect(2.4 + R.uniform(-.004, .004), w, 0, w / 2), .036, WD, at, ((1, 0, 0), up), r=.007)
+        for x in (-.95, .95): [screw(m, tuple(at[i] + up[i] * (w / 2 + e) + (x if i == 0 else 0) - bk[i] * .001 - 0 for i in range(3)), tuple(-q for q in bk), .008) for e in (-.022, .022)]
+    for x in (-.95, .95):
+        for d in (-.045, .045):   # (the flat steel under the boards, turned up behind the back)
+            plate(m, rect(.80, .035, .055, .38), .010, MT, (x + d - .005, 0, 0), ((0, 1, 0), (0, 0, 1)), r=.002, seg=1)
+        at = tuple(B0[i] + (up[i] * -.09) - bk[i] * -.0 for i in range(3)); plate(m, rect(.07, .54, 0, .27), .010, MT, (x, at[1], at[2]), ((-1, 0, 0), up), r=.002, seg=1)
+        # the concrete foot, wider at the top, with a recessed base
+        plate(m, [(-.29, .03), (.29, .03), (.335, .362), (-.335, .362)], .15, CO, (x - .075, 0, 0), ((0, 1, 0), (0, 0, 1)), r=.012, k=1.0); plate(m, rect(.50, .05, 0, .02), .11, DK, (x - .055, 0, 0), ((0, 1, 0), (0, 0, 1)), r=0)
     return m.done('Lounger')
 
 
 def chair():
-    """a low slatted garden chair, one colour all over (tinted in the game)"""
-    m = M()
-    for k in range(5): m.box((0, -.24 + k * .10, .33 - k * .022), (.50, .088, .022), CH)
-    for k in range(5): x = -.21 + k * .105; m.box((x, .37 + .0, .60), (.09, .022, .70 - abs(k - 2) * .05), CH, rot=-.42)
-    for s in (-1, 1): m.box((s * .31, -.02, .52), (.11, .66, .024), CH); m.box((s * .28, -.27, .26), (.03, .09, .52), CH); m.box((s * .27, .12, .19), (.028, .74, .09), CH, rot=-.30)
+    """a slatted garden chair with wide arms: a fanned back of rounded boards, a hollowed seat (painted; tinted in the game)"""
+    m = M(); YZ = ((0, 1, 0), (0, 0, 1)); top = [(-.33, .355), (-.25, .365), (-.10, .325), (.05, .275), (.17, .225)]
+    zt = lambda y: float(np.interp(y, [p[0] for p in top], [p[1] for p in top]))
+    for x in (-.255, .225): plate(m, [(-.335, .235), (-.05, .205), (.18, .115), (.47, 0), (.60, 0), (.62, .035), (.17, .222), (.05, .272), (-.10, .322), (-.25, .362), (-.335, .345)], .030, CH, (x, 0, 0), YZ, r=.004, seg=1)
+    for x in (-.290, .258): plate(m, rect(.095, .545, -.255, .2725), .032, CH, (x, 0, 0), YZ, r=.005, seg=1, grain=1)
+    for sg in (-1, 1):       # the arms, broad in front; a bracket under each
+        O = [(.215, -.36), (.375, -.36), (.392, -.34), (.392, -.12), (.365, .12), (.33, .40), (.27, .40), (.25, .10), (.205, -.10), (.20, -.345)]; O = O if sg > 0 else [(-x, y) for x, y in O[::-1]]
+        plate(m, O, .026, CH, (0, 0, .545), r=.007, grain=1); plate(m, [(-.06, .36), (.02, .545), (-.06, .545)] if 0 else [(0, 0), (.075, .17), (0, .17)] if sg > 0 else [(0, 0), (0, .17), (-.075, .17)], .025, CH, (sg * .291, -.243, .374), ((1, 0, 0), (0, 0, 1)), r=0)
+        for y in (-.275, -.235): screw(m, (sg * .30, y, .5712), (0, 0, 1), .007)
+    ys = -.338
+    for k in range(7):       # the seat's boards, following the hollow
+        w = .066; ya, yb = ys + k * .0725, ys + k * .0725 + w; d = (0, w, zt(yb) - zt(ya)); plate(m, rect(.535, w, 0, w / 2), .020, CH, (0, ya, zt(ya) + .001), ((1, 0, 0), d), r=.005)
+        for x in (-.24, .24): screw(m, (x, (ya + yb) / 2, (zt(ya) + zt(yb)) / 2 + .0225), (0, -d[2], d[1]), .006)
+    lean = math.radians(27)
+    for i in range(7):       # the back, a fan
+        a = (i - 3) * math.radians(2.7); L = .80 - .022 * (i - 3) ** 2; w0, w1 = .056, .083; c, s = math.sin(a), math.cos(a)
+        up = (c, math.sin(lean) * s, math.cos(lean) * s); sd = (s, -math.sin(lean) * c, -math.cos(lean) * c); r1 = w1 / 2
+        O = [(-w0 / 2, 0), (w0 / 2, 0)] + [(r1 * math.cos(q), L - r1 * .8 + r1 * .8 * math.sin(q)) for q in np.linspace(0, pi, 7)]
+        plate(m, [(-x, y) for x, y in O[::-1]], .018, CH, ((i - 3) * .064, .150, .200), (tuple(-q for q in sd), up), r=.005, grain=1)
+        nb = (0, -math.cos(lean), math.sin(lean))
+        for h in (.10, .40): screw(m, ((i - 3) * .064 + up[0] * h, .150 + up[1] * h + nb[1] * .001, .200 + up[2] * h + nb[2] * .001), nb, .006)
+    for h, w in ((.10, .50), (.40, .60)): plate(m, rect(w, .06, 0, h), .024, CH, (0, .150 + .043 * math.cos(lean), .200 - .043 * math.sin(lean)), ((1, 0, 0), (0, math.sin(lean), math.cos(lean))), r=.004, seg=1)
     return m.done('Chair')
 
 
+def shade(o):
+    """the soft shadow in its joints and under it, kept in the vertices"""
+    sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 48; me = o.data; ca = me.color_attributes.new('Col', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ca
+    H_ = [x for x in bpy.data.objects if x is not o]; [setattr(x, 'hide_render', True) for x in H_]
+    g = M(); g.face([(-3, -3, 0), (3, -3, 0), (3, 3, 0), (-3, 3, 0)], [(0, 0)] * 4, DK); go = g.done('shade_ground', False)
+    if not sc.world: sc.world = bpy.data.worlds.new('w')
+    sc.world.light_settings.distance = .35; bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o
+    bpy.ops.object.bake(type='AO', target='VERTEX_COLORS'); v = np.zeros(len(ca.data) * 4, np.float32); ca.data.foreach_get('color', v); v = v.reshape(-1, 4); v[:, :3] = .38 + .62 * np.clip(v[:, :3], 0, 1); v[:, 3] = 1; ca.data.foreach_set('color', v.ravel())
+    bpy.data.objects.remove(go); [setattr(x, 'hide_render', False) for x in H_]
+    for mt in me.materials: mt['vc'] = 1
+
+
 O = [fountain(), date(False), date(True), cypress(False), cypress(True), feather(False), feather(True), mast(), lounger(), chair()]
+for o in O[-2:]: shade(o)
 for o in O: o.data.calc_loop_triangles(); print(o.name, len(o.data.loop_triangles), [round(v, 2) for v in o.dimensions])
 out = os.path.join(A, 'dzsq.glb')
-bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True, export_image_format='AUTO', export_image_quality=86, export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6, export_draco_position_quantization=14)
+bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', export_apply=True, export_yup=True, export_image_format='AUTO', export_image_quality=86, export_vertex_color='ACTIVE', export_draco_mesh_compression_enable=True, export_draco_mesh_compression_level=6, export_draco_position_quantization=14)
 print(os.path.getsize(out) / 1e6, 'MB')
 if RD:
     os.makedirs(RD, exist_ok=True); sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = False; sc.render.resolution_x, sc.render.resolution_y = 900, 560; w = bpy.data.worlds.new('w'); sc.world = w; w.use_nodes = True; w.node_tree.nodes['Background'].inputs[0].default_value = (.55, .68, .9, 1); w.node_tree.nodes['Background'].inputs[1].default_value = .9

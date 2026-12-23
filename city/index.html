@@ -1414,6 +1414,7 @@ function sqTrees(TR){if(!DZSQG)return;const D=[],C=[],F=[],X=DZQ,add=(l,p,k,r)=>
   // (the big dark ficuses across the ring of streets)
   for(let a=0;a<6.28;a+=0.035)for(const r of [39,41,43]){const p={x:X.x+Math.cos(a)*r,z:X.z+Math.sin(a)*r};if(tlvRoadAt(p.x,p.z,1.1)||TR.Ficus.some(q=>Math.hypot(q[0]-p.x,q[2]-p.z)<7.5)||postsNear(p.x,p.z).some(q=>Math.hypot(q.x-p.x,q.z-p.z)<1.3)||tlvStBox(p.x,p.z,3))continue;
     let near=false;for(let k=0;k<8;k++){const x=p.x+Math.cos(k*0.785)*2.6,z=p.z+Math.sin(k*0.785)*2.6;if((TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32))||[]).some(B=>tlvInside(B,x,z)))near=true;}if(near)continue;const gy=tlvGroundY(p.x,p.z,1);add(TR.Ficus,p,0.8+0.2*H(a*9,3),0.3);TR.Ficus[TR.Ficus.length-1][1]=gy;}
+  F.push(...(X.small||[]));
   lodInstanced(tpl(DZSQG.scene,'Feather',false),tpl(DZSQG.scene,'FeatherL',false),F,TSPEC.Feather);lodInstanced(tpl(DZSQG.scene,'Date',false),tpl(DZSQG.scene,'DateL',false),D,TSPEC.Date);lodInstanced(tpl(DZSQG.scene,'Cypress',false),tpl(DZSQG.scene,'CypressL',false),C,TSPEC.Cypress);}
 function tlvSquare(){const X=DZQ,Ls=sqLawns(),V2=THREE.Vector2;
   const mk=(P,U,mat,sh)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));g.computeVertexNormals();const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=!!sh;scene.add(m);return m;};
@@ -1441,12 +1442,12 @@ function tlvSquare(){const X=DZQ,Ls=sqLawns(),V2=THREE.Vector2;
     const ring=[];for(let i=0;i<28;i++)ring.push([X.x+Math.cos(i/28*6.28318)*X.R,X.z+Math.sin(i/28*6.28318)*X.R]);tlvSolid([ring],0.65,0);}
   const inst=(n,list,sh,tint)=>{const T=tpl(S,n,false);for(const p of T.parts){const m=new THREE.InstancedMesh(p.geo,p.mat,list.length);list.forEach(([x,z,a,c],i)=>{_q.setFromAxisAngle(_up,a);_m4.compose(new THREE.Vector3(x,0.012,z),_q,new THREE.Vector3(1,1,1));m.setMatrixAt(i,_m4);if(tint)m.setColorAt(i,new THREE.Color(c).convertSRGBToLinear());});m.castShadow=sh;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);if(p.name==='MastGlow')X.glow=p.mat;}};
   // masts at the lawns' inner corners, loungers along their inner edges facing the water, chairs about the lawns
-  const masts=[],lo=[],ch=[],H=(i,j)=>{const v=Math.sin(i*91.7+j*47.3)*24634.6;return v-Math.floor(v);},HUE=['#f2f1ec','#f2f1ec','#86b82f','#e07a24','#d2457c','#2c2d30'];
+  const masts=[],lo=[],ch=[],H=(i,j)=>{const v=Math.sin(i*91.7+j*47.3)*24634.6;return v-Math.floor(v);},HUE=['#e9e6dc','#e9e6dc','#7d9c3a','#c9702c','#b0476e','#33353a'];
   Ls.forEach((L,i)=>{const p=sqAt(L,-0.93,0,0.2);{const a=p?p.a-0.05:L.a,r=p?p.r-0.9:19;masts.push([X.x+Math.cos(a)*r,X.z+Math.sin(a)*r,0]);}
     for(const u of i%2?[-0.5,0.45]:[0.05,0.62]){const q=sqAt(L,u,0,1);if(!q)continue;const r=q.r-1.35;lo.push([X.x+Math.cos(q.a)*r,X.z+Math.sin(q.a)*r,Math.PI/2-q.a+Math.PI]);}
-    for(let k=0;k<3;k++){const q=sqAt(L,-0.8+1.6*H(i,k),0.3+0.5*H(i,k+5),2);if(q&&!postsNear(q.x,q.z).some(o=>Math.hypot(o.x-q.x,o.z-q.z)<0.8))ch.push([q.x,q.z,Math.PI/2-q.a+Math.PI+(H(i,k+9)-0.5)*2.4,HUE[Math.floor(H(i,k+12)*6)]]);}});
+    for(let k=0;k<3;k++){const q=sqAt(L,-0.8+1.6*H(i,k),0.3+0.5*H(i,k+5),2);if(q&&tlvInPolyXZ(q.x,q.z,L.o)&&!postsNear(q.x,q.z).some(o=>Math.hypot(o.x-q.x,o.z-q.z)<0.8))ch.push([q.x,q.z,Math.PI/2-q.a+Math.PI+(H(i,k+9)-0.5)*2.4,HUE[Math.floor(H(i,k+12)*6)]]);}});
   for(const [x,z] of masts)addPost(x,z,0.16);for(const [x,z,a] of lo)for(const d of [-0.8,0,0.8])addPost(x+Math.cos(a)*d,z-Math.sin(a)*d,0.42);for(const [x,z] of ch)addPost(x,z,0.34);
-  inst('Mast',masts,true);inst('Lounger',lo,true);inst('Chair',ch,!MOBILE,true);
+  X.lo=lo;X.ch=ch;inst('Mast',masts,true);inst('Lounger',lo,true);inst('Chair',ch,!MOBILE,true);
   nightPoints(masts.map(([x,z])=>[x,7.9,z,1,0.82,0.55]),2.4);for(const [x,z] of masts)LAMPF.list.push([x,0,z,1,0.8,0.55]);
   // the water in the pool, and its jets: thin crossed ribbons along each jet's path, a picture of drops running along them
   {const P=[],U=[];disc(X.x,X.z,0,X.R-0.58,0.42,64,3.2,P,U);const N=waterNormals();N.wrapS=N.wrapT=THREE.RepeatWrapping;const M=new THREE.MeshStandardMaterial({color:lc('#2f8fae'),roughness:0.08,metalness:0,normalMap:N,transparent:true,opacity:0.62,envMapIntensity:1.2});M.normalScale.set(0.5,0.5);const m=mk(P,U,M);m.renderOrder=1;X.water=N;}
@@ -3806,7 +3807,7 @@ function tlvStreetPlace(X){
         continue;}
       if(sw<1.5)continue;
       let used=0.55,back=0.2;const lim=sw-1.05;      // (at least a metre left to walk in between the two strips)
-      const place=(n,s,wall,rr)=>{const D=DM[n];if(e.wk&&sg>0&&(wall||D[0]>1.2))return false;if(D[0]>(wall?Math.min(lim-used,1.15):Math.min(lim-back,Math.max(0.95,sw*0.5))))return false;
+      const place=(n,s,wall,rr)=>{const D=DM[n];if(e.wk&&sg>0&&(wall||D[0]>0.5))return false;if(D[0]>(wall?Math.min(lim-used,1.15):Math.min(lim-back,Math.max(0.95,sw*0.5))))return false;
         for(const ds of [0,1.1,-1.1,2.1]){const S=s+ds;if(!free(S))continue;const o=wall?sw-0.12-D[0]/2:0.16+D[0]/2,p=pt(S,h+o);if(!onWalk(p)||inShop(p,D[1])||!ok(p.x,p.z,D[1]+(wall?0.3:0.5),D[0]/2+0.02))continue;
           const r=H(p.x,p.z,33);add(n,p,turn(D[2],p,r)+(wall?0:0),1,/^Cat/.test(n)?0:Math.min(0.55,D[1]*0.6));put(p.x,p.z);if(D[1]>0.9){for(const d of [-0.6,0.6]){const q=pt(S+d*D[1],h+o);put(q.x,q.z);}}
           if(wall)back=Math.max(back,D[0]);else used=Math.max(used,D[0]+0.1);
@@ -3822,7 +3823,7 @@ function tlvStreetPlace(X){
           for(let j=0;j<6;j++)for(let i=0;i<2;i++){const u=H(p.x+j,p.z+i,52);if(u<0.12)continue;const a=j*Math.PI/3+u*0.12;dec(11+Math.floor(u*9.99),p.x+Math.sin(a)*0.565,p.y+0.88+i*0.98+u*0.06,p.z+Math.cos(a)*0.565,a,0.54,0.80,1,0.565);}}
       if(M.ad&&sw>=2.6)for(const s0 of each(M.ad,sg>0?75:18))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.86);if(!free(s,5)||inShop(p,1)||!onWalk(p)||!ok(p.x,p.z,1.3,0.2))continue;const a=p.in+Math.PI/2;add('AdPanel',p,a,1,0.35);for(const d of [-0.5,0.5]){const q=pt(s,h+0.86+d);addPost(q.x,q.z,0.2);}put(p.x,p.z);used=Math.max(used,1.5);
           for(const d of [0,1])dec(32+(H(p.x,p.z+d,51)<0.5?0:1),p.x+Math.sin(a+d*Math.PI)*0.108,p.y+1.43,p.z+Math.cos(a+d*Math.PI)*0.108,a+d*Math.PI,1.18,1.80,1);break;}
-      if(M.globe&&sw>=2.2)for(const s0 of each(M.globe,sg>0?12:34))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);break;}
+      if(M.globe&&sw>=2.2&&!(e.wk&&sg>0))for(const s0 of each(M.globe,sg>0?12:34))for(const ds of TRY){const s=s0+ds,p=pt(s,h+0.42);if(!free(s,3)||inShop(p,0)||!ok(p.x,p.z,1.5,0.2))continue;add('LampGlobe',p,p.al,1,0.15);put(p.x,p.z);TLVSX.globes=(TLVSX.globes||[]);TLVSX.globes.push([p.x,p.y,p.z,p.al]);break;}
       if(M.pole&&!/^כיכר/.test(e.name)&&sg===(H01(e.name)<0.5?1:-1)&&H01(e.name+'p')<M.pole)for(const s0 of each(29,9))for(const ds of [0,1.4,-1.4,2.8]){const s=s0+ds,p=pt(s,h+0.36);if(s<S0+1.5||s>S1-1.5||(e.xs||[]).some(x=>s>x.s0-0.5&&s<x.s1+0.5)||!freeAt(p.x,p.z)||inShop(p,-1.4))continue;
           if(TLVD.dzo&&Math.hypot(p.x-112,p.z-285)<82)break;      // (none by Dizengoff Center)
           add('PoleWood',p,p.in+Math.PI/2,1,0.17);put(p.x,p.z);const k=e.name||e.k;(poles.get(k)||poles.set(k,[]).get(k)).push([p.x,p.y,p.z,p.in+Math.PI/2]);if(H(p.x,p.z,53)<0.7){const b=p.in+Math.PI;dec(H(p.x,p.z,54)<0.5?18:17+Math.floor(H(p.x,p.z,55)*3),p.x+Math.sin(b)*0.155,p.y+1.55,p.z+Math.cos(b)*0.155,b,0.26,0.36,1,0.15);}break;}
@@ -3909,13 +3910,14 @@ function tlvProps(){
           else{const p=pt(s,h+md*0.62);if(ok(p.x,p.z,4))tree(p.x,p.y,p.z,md>6);}}
         if(md>5)for(let s=S0+24;s<S1-10;s+=40*thin){const p=pt(s,h+md*0.3);if(ok(p.x,p.z,2.5)){benches.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
         continue;}
-      if(sw<1.5)continue;
+      if(sw<1.5)continue;const cw=e.wk&&sg>0;       // (by the Center the cycle lane runs 0.7 m from the curb: only thin things stand before it, and small trees)
       const okW=(p,r,m)=>onWalk(p)&&ok(p.x,p.z,r,m);
       // (by the curb: 0.3 m of it is enough for a post, a bin or a hydrant; a narrow street has its lamps on one side)
-      if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+0.5);if(!okW(p,2,0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
-      if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
-      for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
-      for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+0.55);if(okW(p,1.5,0.3)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}
+      if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.5));if(!okW(p,2,cw?0.1:0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
+      if(cw)for(let s=S0+9+H(e.k,sg,6)*4;s<S1-7;s+=15){const p=pt(s,h+0.37);if(!free(s)||!okW(p,3,0.1)||DZE.some(q=>Math.hypot(q.out[0]-p.x,q.out[1]-p.z)<6))continue;(DZQ.small||(DZQ.small=[])).push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,0.66+0.14*H(p.x,p.z,3)]);addPost(p.x,p.z,0.1);put(p.x,p.z);}
+      else if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
+      if(!cw)for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
+      for(let s=S0+30+H(e.k,sg,8)*40;s<S1-8;s+=110){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.55));if(okW(p,1.5,cw?0.1:0.3)){hyd.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}
       if(sw>=4.5&&!(e.wk&&sg>0))for(let s=S0+20+H(e.k,sg,9)*30;s<S1-10;s+=80*thin){if(!free(s))continue;const p=pt(s,h+sw-0.9);if(okW(p,2.5)){benches.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
       if(gd>=1.5)for(let s=S0+3;s<S1-3;s+=6*thin){const p=pt(s,h+sw+gd/2);if(!okW(p,2.5)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<o.W/2+2&&q[1]>-9&&q[1]<1;}))continue;const n=H(p.x,p.z,10)<0.6?'Shrub':'Oleander';
         SH[n].push([p.x,p.y+0.02,p.z,H(p.x,p.z,11)*6.28,0,0.8+0.4*H(p.x,p.z,12)]);put(p.x,p.z);}
@@ -3937,7 +3939,7 @@ function tlvProps(){
       for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<0.7)return false;return true;};
   // (a pole on side sg of e (+1: right of a -> b), from S stepping dir up to 6 m, by the curb, or on a median 1 m wide or
   // more; plates [cell, size, facing normal [nx,nz] or 'r' for both sides' back to back pair])
-  const pole=(e,sg,S,dir,plates)=>{const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,md=sg>0?e.mr:e.ml;let o;if(sw>=1)o=h+0.45;else if(md>=1)o=h+Math.min(0.5,md/2);else return false;
+  const pole=(e,sg,S,dir,plates)=>{const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,md=sg>0?e.mr:e.ml;let o;if(sw>=1)o=h+(e.wk&&sg>0?0.34:0.45);else if(md>=1)o=h+Math.min(0.5,md/2);else return false;
     for(let k=0;k<=12;k++){const S2=S+dir*k*0.5;if(S2<e.s0+0.2||S2>e.s1-0.2)break;const t=tlvAt(e,S2),x=t[0]-t[3]*sg*o,z=t[1]+t[2]*sg*o;if(!freeAt(x,z))continue;
       const y=e.y(S2)+0.15;SPo.push([x,y,z,2.3+0.4]);
       plates.forEach(([c,sz,n,lv],i)=>{const yy=y+2.3-(lv??i)*0.72;const nn=typeof n==='function'?n(t):n;SG.push([x+nn[0]*0.05,yy,z+nn[1]*0.05,Math.atan2(nn[0],nn[1]),c,sz]);});
