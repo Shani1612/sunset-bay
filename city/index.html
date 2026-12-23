@@ -2392,7 +2392,7 @@ function tlvShops3(S3){TLVS.s3=[];const TL=new THREE.TextureLoader(),byN={};
     for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap']){const T=M[k];if(!T)continue;T.anisotropy=MAX_ANISO;
       const I=T.image;if(MOBILE&&I&&I.width>1024&&!T.half){const c=document.createElement('canvas');c.width=I.width>>1;c.height=I.height>>1;c.getContext('2d').drawImage(I,0,0,c.width,c.height);T.image=c;T.half=1;T.needsUpdate=true;}}});
   for(const R of TLVS.s3){const o=R.o;if(!o.lm)continue;
-    TL.load(o.lm,t=>{t.encoding=THREE.sRGBEncoding;t.flipY=false;
+    TL.load(o.lm,t=>{stPhoneTex(t,1024);t.encoding=THREE.sRGBEncoding;t.flipY=false;
       for(const M of R.mats)if(!o.mats||o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;M.needsUpdate=true;}R.lmOk=1;},undefined,e=>console.warn('s3 lightmap',o.n,e));}
   scene.add(root);
   // (their people's places: the café's seats, the counters, the rails and tables to look at)
@@ -2428,13 +2428,25 @@ function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
     TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});}
 // the shops' loader: a picture that several shops use (tex/<name>.jpg beside the .glb) is loaded once and kept (SHTEX)
 const SHTEX={};
+// (a phone: colours at 512 px, the printed goods at 1024, the rest at 256, and nothing of them kept in memory beside the
+// GPU's copy. The page died of its memory: every shop ever passed kept its pictures, up to 1.2 GB)
+function stPhoneTex(t,cap){if(MOBILE)mobShrink(t,cap,true);}
+// (pictures that no loaded shop uses any more are let go, unless a shop is being loaded, which may be about to use them)
+function stSweep(){if(TLVST.shops.some(S=>S.busy))return;const use=new Set();
+  for(const S of TLVST.shops)if(S.root)S.root.traverse(m=>{if(m.isMesh)for(const M of [].concat(m.material))for(const k of ST_MAPS)if(M[k])use.add(M[k]);});
+  for(const u in SHTEX)SHTEX[u].then(t=>{if(use.has(t)||TLVST.shops.some(S=>S.busy)||!SHTEX[u])return;delete SHTEX[u];t.dispose();});}
+const ST_MAPS=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap','lightMap'];
 function stLoader(){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);
   TLVST.L.register(P=>({name:'SB_shared_textures',loadTexture(i){const T=P.json.textures[i],I=P.json.images[T.source];if(!I.uri||I.uri.startsWith('data:'))return null;const u='assets/st/'+I.uri;
-    return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
-function tlvStreetNear(){const cx=player.x,cz=player.z;
-  for(const S of TLVST.shops){const d=Math.hypot(S.x-cx,S.z-cz);
-    if(!S.root&&!S.busy&&d<90){S.busy=true;if(!TLVST.L)stLoader();TLVST.L.load(S.o.glb,g=>{S.busy=false;if(Math.hypot(S.x-player.x,S.z-player.z)>140){tlvDispose(g.scene);return;}tlvStreetIn(S,g.scene);},undefined,e=>{console.warn('street shop',S.o.n,e);});}
-    else if(S.root&&d>140)tlvStreetOut(S);}}
+    return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;t.u=u;stPhoneTex(t,/_col\./.test(u)?(/\/(gk|sg|sign|board)/.test(u)?1024:512):256);ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
+function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?70:90,OUT=MOBILE?95:140,MAX=MOBILE?3:99;let out=false;
+  const L=TLVST.shops.map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).sort((a,b)=>a.d-b.d);     // (a phone holds the three nearest)
+  for(let i=0;i<L.length;i++){const {S,d}=L[i];if(S.root&&(d>OUT||i>=MAX&&d>L[MAX-1].d+6)){tlvStreetOut(S);out=true;}}
+  let n=TLVST.shops.filter(S=>S.root||S.busy).length;
+  for(let i=0;i<Math.min(MAX,L.length);i++){const {S,d}=L[i];if(S.root||S.busy||d>=IN||n>=MAX||(MOBILE&&TLVST.shops.some(q=>q.busy)))continue;   // (a phone: one at a time)
+    n++;S.busy=true;if(!TLVST.L)stLoader();
+    TLVST.L.load(S.o.glb,g=>{S.busy=false;g.parser=null;if(Math.hypot(S.x-player.x,S.z-player.z)>OUT){tlvDispose(g.scene);stSweep();return;}tlvStreetIn(S,g.scene);},undefined,e=>{setTimeout(()=>{S.busy=false;},8000);console.warn('street shop',S.o.n,e);});}
+  if(out)stSweep();}
 function tlvDispose(root){root.traverse(m=>{if(!m.isMesh)return;m.geometry.dispose();for(const M of [].concat(m.material)){for(const k of ['map','normalMap','roughnessMap','metalnessMap','emissiveMap','lightMap'])if(M[k]&&!M[k].shared)M[k].dispose();M.dispose();}});}
 function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R={o,mats,cube:null,x:S.x,z:S.z,y:o.y,h:o.h,solids:o.solids||[],street:true,
     inner:(x,z,m)=>tlvInPolyXZ(x,z,o.rect)&&o.rect.every((a,k)=>{const b=o.rect[(k+1)%4],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((x-a[0])*(b[1]-a[1])-(z-a[1])*(b[0]-a[0]))/L>m;})};
@@ -2451,7 +2463,7 @@ function tlvStreetIn(S,root){const o=S.o,mats=new Set(),SI=S.mI=[],SO=S.mO=[],R=
     (out?SO:SI).push(m);if(!out)mats.add(M);
     // (what stands in front of the shop, under its awning: light thrown back by the pavement by day, the shop's lamps at night)
     else if(!spin&&M.map&&/_(items|gk|fruit|turf|wood|signs|leaves|slab|nose)_out$/.test(M.name)){M.emissiveMap=M.map;(S.outM||(S.outM=[])).push(M);}});
-  new THREE.TextureLoader().load(o.lm,t=>{if(S.root!==root){t.dispose();return;}t.encoding=THREE.sRGBEncoding;t.flipY=false;
+  new THREE.TextureLoader().load(o.lm,t=>{if(S.root!==root){t.dispose();return;}stPhoneTex(t,1024);t.encoding=THREE.sRGBEncoding;t.flipY=false;
     for(const M of mats){if(o.mats&&o.mats.includes(M.name)){M.lightMap=t;M.lightMapIntensity=2;}
       M.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>',S3_LIGHTS);};M.customProgramCacheKey=()=>'s3';M.needsUpdate=true;}
     R.lmOk=1;},undefined,()=>{R.lmOk=1;});      // (no lightmap yet: the live lights, as it is)
