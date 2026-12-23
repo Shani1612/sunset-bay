@@ -4358,9 +4358,9 @@ function tlvStreetPlace(X){
       if(key==='nah'){walls();curb();}else{curb();walls();}
       B[0]=clamp((used+0.32)/sw,0.18,0.62);B[1]=Math.max(B[0]+0.06,1-(back+0.34)/sw);
       // the ground itself: lids, grates at the curb, stains, gum, patches, leaves
-      for(let s=S0+2+H(e.k,sg,68)*2;s<S1-2;s+=3.1/M.dirt){const u=H(s*2.1,e.k+sg,69),o=0.6+H(s,e.k,70)*(sw-1.2),p=pt(s,h+o);if(!onWalk(p)||inShop(p,-0.3))continue;const c=u<0.10?0:u<0.17?1:u<0.36?6:u<0.58?7:u<0.66?8:u<0.86?4:u<0.94?10:9,w=c===0?0.72:c===1?0.8:c===8?1.6:1.5+H(s,2,71);dec(c,p.x,p.y+0.004+c*0.0004,p.z,c<2||c===8?p.al:u*40,w,w);}
+      for(let s=S0+2+H(e.k,sg,68)*2;s<S1-2;s+=3.1/M.dirt){const u=H(s*2.1,e.k+sg,69),o=0.6+H(s,e.k,70)*(sw-1.2),p=pt(s,h+o);if(!onWalk(p)||inShop(p,-0.3))continue;const c=u<0.10?0:u<0.17?1:u<0.36?6:u<0.66?7:u<0.86?4:u<0.94?10:9,w=c===0?0.72:c===1?0.8:1.5+H(s,2,71);dec(c,p.x,p.y+0.004+c*0.0004,p.z,c<2?p.al:u*40,w,w);}   // (no asphalt patch on the pavers: only on the road)
       for(let s=S0+9+H(e.k,sg,72)*6;s<S1-6;s+=23){const p=pt(s,h-0.26);if(!(e.xs||[]).some(x=>s>x.s0-1&&s<x.s1+1))dec(2,p.x,p.y-0.142,p.z,p.al+Math.PI/2,0.95,0.95);}
-      if(sg>0)for(let s=S0+7;s<S1-6;s+=17/M.dirt){const u=H(s,e.k,73),p=pt(s,(u-0.5)*1.4*h);if((e.xs||[]).some(x=>s>x.s0-1.5&&s<x.s1+1.5))continue;dec(u<0.3?0:u<0.7?5:8,p.x,p.y-0.142,p.z,p.al,u<0.3?0.8:u<0.7?1.3:2.4,u<0.3?0.8:u<0.7?1.6:2.2);}
+      if(sg>0)for(let s=S0+7;s<S1-6;s+=17/M.dirt){const u=H(s,e.k,73),p=pt(s,(u-0.5)*1.4*h);if(onWalk(p)||(e.xs||[]).some(x=>s>x.s0-1.5&&s<x.s1+1.5))continue;dec(u<0.3?0:u<0.7?5:8,p.x,p.y-0.142,p.z,p.al,u<0.3?0.8:u<0.7?1.3:2.4,u<0.3?0.8:u<0.7?1.6:2.2);}
     }}
   // the street trees: each in its square of earth, some ficuses' roots out over the paving
   for(const n in TR)for(const t of TR[n]){const [x,y,z]=t,u=H(x,z,74);let on=false;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z)){on=true;break;}if(!on)continue;
