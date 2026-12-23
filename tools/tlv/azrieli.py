@@ -245,10 +245,53 @@ for k in range(e0, len(E)):
         for f in ('ml', 'mr', 'pl', 'pr', 'gl', 'gr'): e.pop(f, None)
         dks.append(q.buffer(e['w'] / 2 + max(e.get('sl', 0), e.get('sr', 0)) + .4, cap_style=2, join_style=2))
 dk = unary_union(dks); dk = unary_union([dk] + [f for f in fbd if f.distance(dk) < 6]).buffer(4, join_style=2).buffer(-4, join_style=2).intersection(allcut.buffer(1.5, join_style=2)); dk = [a.simplify(.1) for a in rings(dk) if a.area > 20]
+SR = [Polygon(a) for n in feet if n.startswith('station') for a in feet[n]]; dk = [a for a in rings(unary_union(dk + [q.buffer(.3, join_style=2) for q in SR]).buffer(1.2, join_style=2).buffer(-1.2, join_style=2))]      # (the station's two halls: floors level with the streets)
 tun_u = unary_union([LineString(t['p']).buffer(t['w'] / 2 + 1, cap_style=2) for t in tnl])
 Z0 = Polygon([(1400, -700), (2600, -700), (2600, 1450), (1400, 1450)]); land = [a for a in rings(Z0.difference(allcut)) if a.area > .5]
 for k in range(e0, len(E)):
     if N[E[k]['a']].get('y') or N[E[k]['b']].get('y'): YR.append(dict(k=k, p=rampy(k), w=E[k]['w'], t=0 if k in low else 2 if k in tun else 3 if E[k].get('yp') else 1))
+# the walls' tops: [ax, az, bx, bz, ya, yb, kind] (0 the trench's edge, 1 an underpass's, 2 a deck's, 3 a ramp's side)
+par = []; dku = unary_union(dk); lows = [(LineString([(a, b) for a, b, _ in q['p']]), q) for q in YR]
+def ylow(x, z, m=.4):                                 # (the highest low street within m of its asphalt at a point)
+    b = None; p = Point(x, z)
+    for l, q in lows:
+        if l.distance(p) < q['w'] / 2 + m: i = min(range(len(q['p'])), key=lambda i: math.dist(q['p'][i][:2], (x, z))); y = q['p'][i][2]; b = y if b is None or y > b else b
+    return b
+def segs(R, step, closed=True):
+    R = list(R); R = R + [R[0]] if closed and R[0] != R[-1] else R
+    for a, b in zip(R, R[1:]):
+        n = max(1, round(math.dist(a[:2], b[:2]) / step))
+        for i in range(n): yield [a[j] + (b[j] - a[j]) * i / n for j in range(len(a))], [a[j] + (b[j] - a[j]) * (i + 1) / n for j in range(len(a))]
+for g, kind in [(tr, 0)] + [(c, 1) for c in cut]:
+    for R in [g.exterior] + list(g.interiors):
+        for a, b in segs(R.coords[:-1], 4):
+            m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if abs(m[1] + 700) < 1 or abs(m[1] - 1450) < 1: continue
+            y = ylow(*m, .1); on = dku.buffer(-.3).contains(Point(m))
+            if y is not None and y > -2.2: continue
+            par.append([*a, *b, 0, 0, kind + (10 if on else 0) + (20 if y is not None else 0)])       # (+10 under a deck, +20 a mouth: a street passes below)
+for g in dk:
+    for R in [g.exterior] + list(g.interiors):
+        for a, b in segs(R.coords[:-1], 4):
+            m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if not allcut.buffer(-.2).contains(m) or any(s.distance(m) < 1 for s in SR): continue
+            par.append([*a, *b, 0, 0, 2])
+for l, q in lows:
+    if q['t'] != 1: continue
+    for sg in (1, -1):
+        o = l.offset_curve(sg * (q['w'] / 2 + .35))
+        for a, b in [t for c in (o.geoms if o.geom_type[0] == 'M' else [o]) for t in segs(c.coords, 6, False)]:
+            m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+            if not tr.buffer(-.5).contains(m) or any(k is not q and l2.distance(m) < k['w'] / 2 + .3 for l2, k in lows): continue
+            ya, yb = (min(q['p'], key=lambda p: math.dist(p[:2], c))[2] for c in (a, b))
+            if (ya + yb) / 2 < YT + .5 or dku.contains(m) and (ya + yb) / 2 > -1: continue
+            par.append([*a, *b, ya, yb, 3])
+par = [[round(v, 2) for v in p] for p in par]
+plat = []
+for q in L('infrastructure'):
+    if 'platform' in q['class'] and wkb.loads(q['geometry']).geom_type == 'Polygon':
+        a = Polygon([P(p) for p in wkb.loads(q['geometry']).exterior.coords])
+        if tr.contains(a.centroid) and a.area > 60: plat.append(rnd(a.exterior.coords[:-1]))
 # (no walking path across the trench or on a bridge: the model has those)
 W = []; edgesNew = unary_union([LineString(M(E[k]['p'])).buffer(.1) for k in range(e0, len(E))])
 old = [LineString(M(w['p'])) for w in base['walk'] if len(w['p']) > 1 and max(p[0] for p in w['p']) > 12000]
@@ -264,21 +307,38 @@ have0 = set()
 for t in ix0['tiles']:
     if t['i'] * t['s'] < 900: continue
     for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings']: have0.add((round(sum(p[0] for p in b['o']) / len(b['o']) / 40), round(sum(p[1] for p in b['o']) / len(b['o']) / 40)))
-nb = 0; tiles = []
+nb = 0; tiles = []; TW = []
 old_b = unary_union([Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(-.5) for t in ix0['tiles'] if t['i'] * t['s'] >= 900 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2])
 for t in IX['tiles']:
     J = json.load(open(f"{T}/{t['f']}.json.txt")); K = []
     for b in J['buildings']:
         q = Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(0)
         if q.centroid.x < 1000 or old_b.intersects(q) and old_b.intersection(q).area > .3 * q.area or q.intersection(tr).area > 30: continue
-        K.append(b)
+        if b['h'] >= 85: TW.append(dict(o=[[x / 10, z / 10] for x, z in b['o']], h=b['h'], y=b.get('base') or 0, n=b.get('name') or ''))      # (the towers round it: in the model, seen from the whole city)
+        else: K.append(b)
     J['buildings'] = K; J['trees'] = []; J['poi'] = []
     if not K: continue
     nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); json.dump(J, open(f'{OUT}/{f}.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
     tiles.append(dict(t, f=f, n=len(K), hmax=round(max(b['h'] for b in K))))
 ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
 json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(base, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
-A = dict(attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
+# (trees where nothing stands: thick in the parks and gardens, thinner between the houses and along the walls)
+import random; rg = random.Random(5); own = unary_union([Polygon([(x, z) for x, z in b]).buffer(3) for v in feet.values() for b in v] + [Polygon(t['o']).buffer(3) for t in TW if len(t['o']) > 2])
+bl = [Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(2.6) for t in tiles + ix0['tiles'] if (t['i'] + 1) * t['s'] > 1300 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2]; bl = unary_union(bl)
+rdz = unary_union([LineString(M(E[k]['p'])).buffer(E[k]['w'] / 2 + max(E[k].get('sl', 0), E[k].get('sr', 0)) + 1.2) for k in range(len(E)) if max(p[0] for p in E[k]['p']) > 12800] + [LineString(M(w['p'])).buffer(1.8) for w in base['walk'] if len(w['p']) > 1 and max(p[0] for p in w['p']) > 12800])
+fr_ = Polygon([(1315, -560), (2440, -560), (2440, 1290), (1315, 1290)]).difference(unary_union([bl, own, rdz, allcut.buffer(3), Point(1734, 219).buffer(44)])); prk = unary_union([Polygon(M(a['o'])).buffer(0) for a in ix0['park']]); import shapely.prepared as SP; ff, pf, nb_ = SP.prep(fr_), SP.prep(prk), SP.prep(bl.buffer(7)); TREES = []
+for i in range(1315, 2440, 9):
+    for j in range(-560, 1290, 9):
+        x, z = i + rg.uniform(-3.5, 3.5), j + rg.uniform(-3.5, 3.5); p = Point(x, z)
+        if not ff.contains(p): continue
+        q = .42 if pf.contains(p) else .30 if nb_.contains(p) else .10
+        if rg.random() < q: TREES.append([round(x, 1), round(z, 1), rg.choice((0, 0, 0, 1, 2, 2))])
+print('trees', len(TREES))
+SAR = []
+for q in parts:
+    g = wkb.loads(q['geometry']); c = P((g.centroid.x, g.centroid.y))
+    if math.dist(c, (1391, 628)) < 25: SAR += [dict(o=rnd([P(p) for p in a.exterior.coords[:-1]]), y=q.get('min_height') or 0, h=q['height']) for a in rings(g)]
+A = dict(trees=TREES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
          rails=[rnd(q.simplify(.1).coords) for q in rl], fb=fb, feet=feet, hide=hide)
 json.dump(A, open(OUT + '/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('new edges', len(em), 'nodes', len(N) - n0, 'splits', split, 'buildings', nb, 'tiles', len(tiles), 'walks', len(W), 'parks', len(pk), 'low', len(low), 'links', len(lk), 'sizes', os.path.getsize(OUT + '/roads.json.txt'), os.path.getsize(OUT + '/az.json.txt'))
