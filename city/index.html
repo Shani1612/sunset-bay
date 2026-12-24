@@ -2888,13 +2888,17 @@ function tlvTiles(){
     }else if(t.st===0&&t.d<900&&(!best||t.d<best.d))best=t;}
   if(TLVS.ready){const [t,J]=TLVS.ready;TLVS.ready=null;const t0=performance.now();try{tlvBuildings(t,J);TLVS.tb=Math.max(TLVS.tb||0,performance.now()-t0);}catch(e){console.warn('tlv tile '+t.f,e);}t.st=2;return;}
   if(best&&!TLVS.busy){TLVS.busy=true;best.st=1;
-    fetch('assets/tlv/'+best.f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();})
+    tlvTileJ(best)
       .then(J=>{TLVS.ready=[best,J];}).catch(e=>{console.warn('tlv tile '+best.f,e);best.st=3;}).finally(()=>{TLVS.busy=false;});}
   if(TLVS.kitAt&&Math.hypot(camera.position.x-TLVS.kitAt[0],camera.position.z-TLVS.kitAt[1])>20)TLVS.kitDirty=true;
   if(TLVS.kitDirty&&!TLVS.tiles.some(t=>t.dq))tlvKitRebuild();
   tlvStreetDraw();
   if(bd){const t0=performance.now();try{tlvDetail(bd,MOBILE?2.5:4);TLVS.td=Math.max(TLVS.td||0,performance.now()-t0);}catch(e){console.warn('tlv detail '+bd.f,e);bd.dq=null;bd.Dc=[x,z];}}
 }
+// (a tile's data: its own file; the Azrieli side's small ones, az_I_J, are together in one, kept as text and read afresh each time)
+let AZT=null;
+function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});if(!/^az_/.test(t.f))return get(t.f);
+  if(!AZT){AZT=get('azt');AZT.catch(()=>{AZT=null;});}return AZT.then(A=>{if(!A[t.f])throw new Error('not in azt');return JSON.parse(A[t.f]);});}
 function tlvInPolyXZ(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
 function tlvInside(B,x,z){if(x<B.x0||x>B.x1||z<B.z0||z>B.z1||!tlvInPolyXZ(x,z,B.rings[0]))return false;for(let k=1;k<B.rings.length;k++)if(tlvInPolyXZ(x,z,B.rings[k]))return false;return true;}
 // ---- (the buildings' look) each building styled from its data alone (kind, height, floors) after Tel Aviv's streets:
@@ -7305,7 +7309,7 @@ function mapBlocks(){const B=BM.b||(BM.b={m:new Map(),busy:0,q:[]});
   const J=B.q.shift();if(J){B.m.set(J[0],mapBlock(J[1]));}
   while(B.busy<(MOBILE?2:4)&&B.q.length<4){let best=null,bd=1e9;for(const t of TLVS.tiles){if(t.st===2||B.m.has(t))continue;const d=Math.hypot(t.x0+t.s/2-BM.x,t.z0+t.s/2-BM.z);if(d<bd){bd=d;best=t;}}
     if(!best)break;const g=B.g=B.g||0;B.busy++;B.m.set(best,null);
-    fetch('assets/tlv/'+best.f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();}).then(J=>{if(B.g===g)B.q.push([best,J]);}).catch(e=>console.warn('map tile '+best.f,e)).finally(()=>B.busy--);}}
+    tlvTileJ(best).then(J=>{if(B.g===g)B.q.push([best,J]);}).catch(e=>console.warn('map tile '+best.f,e)).finally(()=>B.busy--);}}
 function mapBlock(J){const G=tlvG(),V=THREE.Vector2;for(const b of J.buildings){if(TLVLMH&&TLVLMH.has(b.id))continue;const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10])),y1=b.h,y0=b.roofOnly?b.h-0.3:b.base;if(!(y1>y0))continue;
     const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,co=st.type+8*((st.rib?4:0)|(st.stone?16:0));
     if(!b.roofOnly)for(const R of rings)for(let k=0;k<R.length;k++){const [ax,az]=R[k],[cx,cz]=R[(k+1)%R.length],dx=cx-ax,dz=cz-az,L=Math.hypot(dx,dz);if(L<0.05)continue;

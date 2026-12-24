@@ -333,7 +333,7 @@ have0 = set()
 for t in ix0['tiles']:
     if t['i'] * t['s'] < 900: continue
     for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings']: have0.add((round(sum(p[0] for p in b['o']) / len(b['o']) / 40), round(sum(p[1] for p in b['o']) / len(b['o']) / 40)))
-nb = 0; tiles = []; TW = []
+nb = 0; tiles = []; TW = []; AZT = {}      # (one file for all: the published page holds at most 512 files)
 old_b = unary_union([Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(-.5) for t in ix0['tiles'] if t['i'] * t['s'] >= 900 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2])
 for t in IX['tiles']:
     J = json.load(open(f"{T}/{t['f']}.json.txt")); K = []
@@ -344,9 +344,9 @@ for t in IX['tiles']:
         else: K.append(b)
     J['buildings'] = K; J['trees'] = []; J['poi'] = []
     if not K: continue
-    nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); json.dump(J, open(f'{OUT}/{f}.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+    nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); AZT[f] = json.dumps(J, ensure_ascii=False, separators=(',', ':'))
     tiles.append(dict(t, f=f, n=len(K), hmax=round(max(b['h'] for b in K))))
-ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
+json.dump(AZT, open(OUT + '/azt.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
 json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(base, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 # (trees where nothing stands: thick in the parks and gardens, thinner between the houses and along the walls)
 import random; rg = random.Random(5); own = unary_union([Polygon([(x, z) for x, z in b]).buffer(3) for v in feet.values() for b in v] + [Polygon(t['o']).buffer(3) for t in TW if len(t['o']) > 2])
