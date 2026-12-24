@@ -204,4 +204,5 @@ for k in sorted(F, key=lambda k: -len(F[k])):
     for x in (F[k] if '-v' in sys.argv else F[k][:3]): print('          (%s, %s) %s' % x)
 print('roads', len(E), 'markings', len(J['mk']), 'junctions', len(NJ), '| ERRORS', tot, '| %.0f s' % (time.time() - t0))
 if '-o' in sys.argv: json.dump(F, open(sys.argv[sys.argv.index('-o') + 1], 'w'), ensure_ascii=False)
+if '-t' not in sys.argv: json.dump(F, open(os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/roads_faults.json', 'w'), ensure_ascii=False)      # (for the game's ?roads=1)
 sys.exit(1 if tot else 0)

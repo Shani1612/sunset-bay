@@ -210,7 +210,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.25:1.5));
 renderer.outputEncoding=THREE.sRGBEncoding;
 // (test parameters, for comparing looks: ?tone=agx|aces&exp=..&hemi=..&sun=..)
 const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOKQ.get(k):d;
-const MAPONLY=LOOKQ.get('map')==='1'||!!window.SB_MAP;      // (the page of the map alone: no player, people or play; ?map=1)
+const ROADS=LOOKQ.get('roads')==='1',MAPONLY=LOOKQ.get('map')==='1'||ROADS||!!window.SB_MAP;      // (the page of the map alone: no player, people or play; ?map=1)
 if(MAPONLY)document.body.classList.add('maponly');
 const CITY_TONE=LOOKQ.get('tone')||'aces';
 // (?city=tlv: Tel Aviv 1:1 from OpenStreetMap, tools/tlv/build.mjs's city/assets/tlv; without it nothing changes)
@@ -7219,7 +7219,21 @@ function mapOpen(){if(BM.on||!TLVD||state!=='play')return;
 // the page of the map alone (?map=1, or window.SB_MAP): straight to the map, buttons to the known places
 const MAPGO=[['כיכר דיזנגוף',12,-10,330],['דיזנגוף סנטר',85,296,380],['עזריאלי',1665,390,620],['איילון והשלום',1830,470,420],['החוף',-560,60,420],['כל העיר',560,120,2600]];
 function mapGo(x,z,d){if(BM.fly)return;BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;const D=Math.hypot(x-BM.x,z-BM.z);BM.fly={t:0,T:clamp(0.9+D/1500,0.9,2.2),to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[x,z,d,wrapA(Math.PI-BM.yaw),0.96],up:clamp(D/1500,0,0.8)};}
-function mapOnly(){state='play';$('start').hidden=true;player.model&&player.model.g&&(player.model.g.visible=false);mapOpen();BM.yaw=Math.PI;BM.x=12;BM.z=0;   // (north up)
+// ?roads=1: the roads from above with their rules drawn over them: each road's line (blue; the low ones orange), its lanes' borders (yellow), its kerbs
+// (light blue), where its own lines end and a junction or a taper begins (green), and in red what tools/tlv/roads_check.py found (roads_faults.json)
+function roadsDebug(){const V={},add=(k,P,y)=>{const a=V[k]||(V[k]=[]);for(let i=1;i<P.length;i++)a.push(P[i-1][0],y(P[i-1][2])+0.35,P[i-1][1],P[i][0],y(P[i][2])+0.35,P[i][1]);};
+  for(const e of TLVR.edges){if(!e.draw||e.P.length<2)continue;const L=tlvCut(e.P,0,e.L);add(e.lo?'l':'c',L,e.y);if(!e.T||e.T.length<2||e.inJ)continue;
+    const N=tlvNorms(e.T),off=o=>e.T.map((p,i)=>{const f=e.tpf?e.tpf(p[2]):1;return [p[0]+N[i][0]*o*f,p[1]+N[i][1]*o*f,p[2]];}),n=Math.max(1,e.lf+e.lb);
+    for(let k=0;k<=n;k++)add('b',off(-e.LW/2+k*e.LW/n),e.y);if(!e.lo){add('k',off(-e.hl),e.y);add('k',off(e.hr),e.y);}
+    for(const i of [0,e.T.length-1]){const p=e.T[i];if(p[2]>0.3&&p[2]<e.L-0.3)add('j',[[p[0]-N[i][0]*e.hl,p[1]-N[i][1]*e.hl,p[2]],[p[0]+N[i][0]*e.hr,p[1]+N[i][1]*e.hr,p[2]]],e.y);}}
+  const put=(k,c)=>{if(!V[k])return;const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(V[k],3));const m=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:c,depthTest:false,transparent:true,fog:false,toneMapped:false}));m.frustumCulled=false;m.renderOrder=k==='x'?999:998;scene.add(m);};
+  for(const [k,c] of [['k',0x35d6ff],['b',0xffd21f],['j',0x30ff60],['l',0xff9020],['c',0x2060ff]])put(k,c);
+  const box=document.createElement('div');box.style.cssText='position:absolute;left:12px;bottom:46px;z-index:60;background:#000b;color:#fff;font:600 14px/1.5 var(--font);padding:8px 12px;border-radius:10px;max-height:40vh;overflow:auto;max-width:80vw';document.body.appendChild(box);
+  fetch('assets/tlv/roads_faults.json').then(r=>r.json()).catch(()=>null).then(F=>{let n=0;const R=[];for(const k in F||{})for(const [x,z,w] of F[k]){n++;R.push([k,x,z,w]);
+      const C=[];for(let i=0;i<=20;i++)C.push([x+4*Math.cos(i*Math.PI/10),z+4*Math.sin(i*Math.PI/10),0]);add('x',C,()=>0);add('x',[[x-4,z-4,0],[x+4,z+4,0]],()=>0);add('x',[[x-4,z+4,0],[x+4,z-4,0]],()=>0);}
+    put('x',0xff1010);const h=document.createElement('div');h.textContent=F?`כבישים ${TLVR.edges.length} · שגיאות ${n}`:'אין קובץ שגיאות: להריץ את tools/test/roads_check.sh';h.style.color=n?'#ff6060':'#7dff9a';box.appendChild(h);
+    for(const [k,x,z,w] of R.slice(0,60)){const b=document.createElement('div');b.textContent=`${k} · ${w}`;b.style.cssText='cursor:pointer;color:#ff9a9a;font-weight:400';b.addEventListener('click',()=>mapGo(x,z,60));box.appendChild(b);}});}
+function mapOnly(){state='play';$('start').hidden=true;player.model&&player.model.g&&(player.model.g.visible=false);mapOpen();BM.yaw=Math.PI;BM.x=12;BM.z=0;if(ROADS)roadsDebug();   // (north up)
  
   for(const [n,x,z,d] of MAPGO){const b=document.createElement('button');b.textContent=n;b.addEventListener('click',e=>{e.stopPropagation();mapGo(x,z,MOBILE?d*0.9:d);});$('bmGo').appendChild(b);}}
 function mapClose(){if(MAPONLY||!BM.on||BM.fly&&BM.fly.to===0)return;BM.p.clear();BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;keys.clear();
