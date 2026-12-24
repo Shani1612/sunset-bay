@@ -101,7 +101,7 @@ rule(["מגדל אקסצ'יינג' משרדים"], k='az_glassB', tone=.5, crown
 rule(["מגדל אקסצ'יינג' מגורים"], k='tw_balc', tone=.6, crown='screen', bands=1)
 rule(['מגדל ספיר', 'מגדל אמות אטריום', 'מגדל ONE', 'בית מנורה מבטחים'], k='az_glassD', tone=.5, crown='screen')
 rule(['מגדל בני ברק סנטרל', 'מגדל נמרודי', 'LYFE A', 'LYFE B', "מגדל צ'מפיון מוטורס"], k='az_glassB', tone=.5, crown='screen')
-rule(['מגדל הארבעה הדרומי', 'מגדל הארבעה הצפוני'], k='tw_fin', tone=.55, crown='screen')
+rule(['מגדל הארבעה הדרומי', 'מגדל הארבעה הצפוני'], k='az_glassD', tone=.5, crown='screen')
 rule(['מגדלי דה וינצ\'י'], k='tw_white', tone=.7, crown='screen', bands=1)
 rule(['מגדלי TOU'], k='tw_white', tone=.55, crown='screen')
 rule(['מגדל דיזנגוף'], k='tw_white', tone=.5, crown='plant')
@@ -175,6 +175,8 @@ for t in T:
         e = g.minimum_rotated_rectangle.exterior.coords[:-1]
         for p in ((e[0], e[2]) if top > 100 else ()): red.append([round(c.x + (p[0] - c.x) * .8, 1), round(y + .6, 1), round(c.y + (p[1] - c.y) * .8, 1)])
         red.append([round(c.x, 1), round(y + 6, 1), round(c.y, 1)])
+for t in json.load(open(ROOT + '/tools/tlv/towers.json')):         # (the lights of those other models draw)
+    if t['where'] in ('azrieli', 'landmark') and t['h'] > 85: red += [[t['x'] + d, t['h'] + 5, t['z'] + d * .6] for d in (-8, 8)]
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     for m, b in B.items():
