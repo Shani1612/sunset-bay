@@ -253,12 +253,16 @@ for k, e in E.items():
     if joined: ex_['beside the road they join'] += 1
     if worst[0] > 1: bad('off its OSM line', worst[1].x, worst[1].y, 'edge %d %s %.1f m' % (k, e['name'] or e['type'], worst[0]))
 print('bends as sharp as OSM draws them, under the class radius:', len(SHARP)); print('OSM:', len(OW), 'roads on a line of their own;', dict(ex_))
+LOT_ = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/az.json.txt')).get('lot2', [])])
+ENDS = STRtree([Point(N[n][:2]) for n, L in inc.items() if len(L) == 1])      # (where a road ends its asphalt just stops)
 # ---- a step in the kerb: out and back within 4.5 m, by a junction
 for n, L in inc.items():
     if len(L) < 3 or any(e['lo'] for e in L): continue
-    d = Point(N[n][:2]).buffer(26); g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
+    d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
+    f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g)) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
     for _, b, _, w, _ in RR.steps(g):
-        if w > .95 and edge.distance(Point(b)) > 5: STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
+        if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
+        if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
 for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
 # ---- a marking with a hook in it
 for m_ in J['mk']:

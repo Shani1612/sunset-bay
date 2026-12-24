@@ -23,6 +23,14 @@ How it stays smooth (`city/index.html`): before Play only what the start needs i
 frame (`cubeLater`) in the screen's own encoding, so they need no shaders of their own. On a phone every loaded model goes through
 `mobScene`: without it the memory doubles and the page dies (check with `mem_phone.js`, under about 680 MB).
 
+## כבישים
+לפני **כל** עבודה על כבישים, צמתים, כיכרות, רמפות, מדרכות או סימונים:
+1. לקרוא את `ROADS_RULES.md`. החוקים שם מחייבים, והמספרים ב-`tools/tlv/road_rules.py`.
+2. המקור היחיד למקום ולמסלול של כביש הוא OpenStreetMap (`tools/tlv/osm_ref.py`). לא מזיזים כביש ולא מציירים נתיב או סימון ביד.
+3. לבנות רק דרך המערכת: `python tools/tlv/roads_build.py -v` (פייתון עם shapely, scipy ו-numpy; כ-5 דקות; ממשיך מהשלב שהשתנה). אף פעם לא שתי בניות במקביל. אחריה `tools/tlv/towers.py` ו-`blender/make_towers.py`.
+4. להריץ את הבודק עד **0 שגיאות** לפני commit: `python tools/tlv/roads_check.py tools/tlv/raw-roads-dump.json -v`, ואחריו במשחק עצמו `tools/test/roads_check.sh`. תקלה מסוג חדש: קודם להוסיף אותה לבודק, ואז לתקן את החוק, לא את הכביש הבודד.
+5. לראות את הקווים, גבולות הנתיבים והשגיאות (באדום): `?roads=1`. מה נעשה ולמה: `ROADS_LOG.md`.
+
 ## Test tools (`tools/test/`)
 Run these once:
 - `tools/test/setup.sh`, which fetches three.js and makes a `bvenv` with bpy;

@@ -285,7 +285,14 @@ for it_ in range(4):
     nst += len(ad) + len(cu); R = BU(unary_union([R] + ad), .35, -.35)
     if cu: R = R.difference(unary_union(cu))
     R = BU(R, -.6, .6).simplify(.03)
-say('steps in the kerb drawn in', nst)
+nt_ = 0; ad = []; RT_ = Cut(R, 60)
+for p_ in [Point(XY[n]) for n in legs if len(legs[n]) > 2 and not any(e['lo'] for e in legs[n])]:      # (a tooth of kerb at a mouth, narrower than 3.3 m: off)
+    d_ = p_.buffer(24); l_ = RT_.at(d_).intersection(d_); f_ = unary_union([q for q in polys(d_.difference(l_)) if q.area > 60 and q.distance(d_.exterior) < .1])      # (the blocks; an island or a car park's divider keeps its shape)
+    if f_.is_empty: continue
+    for q in polys(l_.buffer(1.65).buffer(-1.65).difference(l_).intersection(d_.buffer(-2.5))):
+        if .12 < q.area < 8 and not LOT.intersects(q) and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03)); nt_ += 1
+R = BU(unary_union([R] + ad), -.6, .6).simplify(.03)
+say('steps in the kerb drawn in', nst, 'teeth', nt_)
 OLD = Polygon(); dk = unary_union([Polygon(d) for d in AZ['deck']]); opened = unary_union([Polygon(c) for c in AZ['cut']] + [Polygon(AZ['trench'][0], AZ['trench'][1:])]).difference(unary_union([Polygon(d).buffer(.3) for d in AZ['deck']]))
 # @step islands
 # ---- the islands: the holes between two carriageways, and the narrow strips between them
