@@ -1293,8 +1293,8 @@ function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parse
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs};ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr};ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!CARSG||!BEACHG||BUSG===null)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -3432,14 +3432,14 @@ function azGround(x,z,hint){if(AZ.wk&&hint!==undefined){let w=null;for(const S o
   if(best!==null)return best;return (k&3)===1?TLVD.az.yt-0.05:(k&3)===2?TLVD.az.yu:null;}
 function tlvInQuad(P,x,z){let s=0;for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length],c=(b[0]-a[0])*(z-a[1])-(b[1]-a[1])*(x-a[0]);if(Math.abs(c)<1e-9)continue;
   const sg=c>0?1:-1;if(!s)s=sg;else if(sg!==s)return false;}return true;}
-function tlvGyAdd(P,y){if(y<-0.4)return;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-  const q={p:P,y};for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;if(!TLVR.gy.has(k))TLVR.gy.set(k,[]);TLVR.gy.get(k).push(q);}}
+function tlvGyAdd(P,y,is){if(y<-0.4)return;let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of P){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
+  const q={p:P,y,is};for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i+'|'+j;if(!TLVR.gy.has(k))TLVR.gy.set(k,[]);TLVR.gy.get(k).push(q);}}
 function tlvBrAdd(ax,az,bx,bz,ha,hb,hw){const L=Math.hypot(bx-ax,bz-az);if(L<0.05)return;const S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,ha,hb,hw};
   for(let i=Math.floor((Math.min(ax,bx)-hw)/16);i<=Math.floor((Math.max(ax,bx)+hw)/16);i++)for(let j=Math.floor((Math.min(az,bz)-hw)/16);j<=Math.floor((Math.max(az,bz)+hw)/16);j++){
     const k=i+'|'+j;if(!TLVR.br.has(k))TLVR.br.set(k,[]);TLVR.br.get(k).push(S);}}
 // a cell's buckets of triangles, one a material
 function tlvCell(x,z){const k=Math.floor(x/500)+'|'+Math.floor(z/500);let c=TLVR.cells.get(k);
-  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],zebra:[],path:[],park:[],cbw:[],crw:[],bike:[],roadL:[]},m:[]});return c;}
+  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],zebra:[],path:[],park:[],cbw:[],crw:[],bike:[],yel:[],stone:[],roadL:[]},m:[]});return c;}
 function tlvTri(B,a,b,c){   // (a triangle, wound to face up or out as given; uv: the world's x, z or as given in [4])
   for(const p of [a,b,c])B.push(p[0],p[1],p[2],p[3]!==undefined?p[3]:p[0],p[4]!==undefined?p[4]:p[2]);}
 function tlvTriUp(B,a,b,c){if(((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))>=0)tlvTri(B,a,b,c);else tlvTri(B,a,c,b);}
@@ -3515,10 +3515,11 @@ function tlvCrossings(E,ND,R){const XS=[];TLVR.xs=XS;
   const cand=[];
   for(const e of E){if(!okE(e))continue;const L=(by.get(e)||[]).sort((a,b)=>a.s-b.s),W=/^(primary|secondary|tertiary)/.test(e.type)?4:3,out=[];e.xs=out;e.stops=[];
     const j0=ND[e.a].e.length>=3,j1=ND[e.b].e.length>=3;
+    const zs=TLVD.azr&&(e.az||e.sf)&&e.s1-e.s0>W+12?3:0;   // (round Azrieli: back from the corners' curve)
     if(e.s1-e.s0>=W+1)for(const x of L){let a=x.s-W/2;
       // (by a junction, within 8 m of its mouth, or inside its trim: at the mouth, 0.5 m from the junction's edge)
-      if(x.end===0||a<e.s0+0.5||(j0&&a<e.s0+8&&x.end!==1)){a=e.s0+0.5;x.end=0;}
-      else if(x.end===1||a+W>e.s1-0.5||(j1&&a+W>e.s1-8)){a=e.s1-0.5-W;x.end=1;}
+      if(x.end===0||a<e.s0+0.5||(j0&&a<e.s0+8&&x.end!==1)){a=e.s0+0.5+zs;x.end=0;}
+      else if(x.end===1||a+W>e.s1-0.5||(j1&&a+W>e.s1-8)){a=e.s1-0.5-zs-W;x.end=1;}
       if(a<e.s0+0.2||a+W>e.s1-0.2)continue;
       let ok=!bend(e,a,a+W);
       if(!ok)for(const d of [1.5,3,4.5,6]){for(const sgn of (x.end===0?[1]:x.end===1?[-1]:[1,-1])){const b=a+sgn*d;if(!ok&&b>=e.s0+0.2&&b+W<=e.s1-0.2&&!bend(e,b,b+W)){a=b;ok=true;}}if(ok)break;}
@@ -3592,7 +3593,7 @@ function tlvRoads(){
     const lw=e.lw||Math.max(3,e.w||6)/n,LW=n*lw,pl=e.pl||0,pr=e.pr||0,cl=e.cl||0,cr=e.cr||0,hl=LW/2+cl+pl,hr=LW/2+cr+pr;
     const side=!/^(motorway|trunk)/.test(e.type)&&e.sidewalk!=='no';
     return {k,a:e.a,b:e.b,P,L:tlvLen(P),w:hl+hr,hl,hr,LW,lw,pl,pr,cl,cr,ml:e.ml||0,mr:e.mr||0,gl:e.gl||0,gr:e.gr||0,
-      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,wk:e.wk,mp:e.mp||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,maxspeed:e.maxspeed,az:e.az,dk:e.dk,tn:e.tn,yp:e.yp,lo:lo?1:0,
+      sl:old?(side?3:0):(e.ml?0:e.sl||0),sr:old?(side?3:0):(e.mr?0:e.sr||0),ct:e.ct||0,wk:e.wk,mp:e.mp||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,maxspeed:e.maxspeed,az:e.az,sf:e.sf,bl:e.bl,tl:e.tl,dk:e.dk,tn:e.tn,yp:e.yp,lo:lo?1:0,
       br:e.bridge&&(e.layer||0)>=1?(e.layer||1)*6:0,side};});
   TLVR.edges=E;TLVR.nodes=NODES_;
   TLVR.main=new Map();      // (the main streets, by 32 m cells reaching their shops: the buildings' shop fronts)
@@ -3641,14 +3642,14 @@ function tlvRoads(){
       let c=tlvMeet(pA,A.u,pB,B.u);if(!c||Math.hypot(c[0]-pA[0],c[1]-pA[1])>1.5*(A.hP+B.hM+A.hM+B.hP))c=null;
       const curve=c?tlvBez(pA,c,pB,6):[pA,pB];for(let k=1;k<curve.length-1;k++)poly.push(curve[k]);cs.push({A,B,c,curve,pA,pB});}
     return {poly,cs};};
-  const pave=(poly,y,cx,cz,deg)=>{const C=tlvCell(cx,cz);let ix=null;
+  let jOff=false;const pave=(poly,y,cx,cz,deg)=>{const C=jOff?trash(tlvCell(cx,cz)):tlvCell(cx,cz);let ix=null;
     if(poly.length>=3&&simple(poly)){try{ix=THREE.ShapeUtils.triangulateShape(poly.map(p=>new THREE.Vector2(p[0],p[1])),[]);}catch(err){ix=null;}}
     if(ix&&ix.length)for(const [a,b,c] of ix)road3(C,[poly[a][0],y,poly[a][1]],[poly[b][0],y,poly[b][1]],[poly[c][0],y,poly[c][1]]);
     else for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];road3(C,[cx,y,cz],[a[0],y,a[1]],[b[0],y,b[1]]);}
     if(y<-2.5)return;const P2=poly.map(p=>[p[0],p[1]]);tlvRqAdd(P2,'j',{jd:deg||9});tlvRqAdd(P2,'c',null);};   // (jd: its streets, 2 at a mere bend)
   // (the sidewalk's corner: from the curb's curve out to the two sidewalks' outer edges; straight where the street runs
   // on; none where it would lie on another street)
-  const corner=(k,y,cx,cz,skip)=>{const {A,B,c,curve,pA,pB}=k;if(!A.sP||!B.sM||A.e===B.e&&A.atA===B.atA)return;
+  const corner=(k,y,cx,cz,skip)=>{const {A,B,c,curve,pA,pB}=k;if(jOff)return;if(!A.sP||!B.sM||A.e===B.e&&A.atA===B.atA)return;
     if(!c&&A.u[0]*B.u[0]+A.u[1]*B.u[1]>-0.7)return;
     const qA=[A.p[0]+A.r[0]*(A.hP+A.sP),A.p[1]+A.r[1]*(A.hP+A.sP)],qB=[B.p[0]-B.r[0]*(B.hM+B.sM),B.p[1]-B.r[1]*(B.hM+B.sM)];
     let outer;if(c){let c2=tlvMeet(qA,A.u,qB,B.u);if(!c2||Math.hypot(c2[0]-qA[0],c2[1]-qA[1])>1.5*(A.hP+B.hM+A.hM+B.hP)+2*(A.sP+B.sM))c2=[(qA[0]+qB[0])/2,(qA[1]+qB[1])/2];outer=tlvBez(qA,c2,qB,curve.length-1);}
@@ -3662,10 +3663,13 @@ function tlvRoads(){
       const dx=b[0]-a[0],dz=b[1]-a[1],ox=(o0[0]+o1[0])/2-(a[0]+b[0])/2,oz=(o0[1]+o1[1])/2-(a[1]+b[1])/2,A0=[a[0],y,a[1],0,0],B0=[b[0],y,b[1],1,0],A1=[a[0],ys,a[1],0,0.15],B1=[b[0],ys,b[1],1,0.15];
       const nx=-(ys-y)*dz,nz=(ys-y)*dx;if(nx*ox+nz*oz>=0)tlvTri(C.b.curb,A0,A1,B0),tlvTri(C.b.curb,B0,A1,B1);else tlvTri(C.b.curb,A0,B0,A1),tlvTri(C.b.curb,B0,B1,A1);}};
   TLVR.jfb=0;TLVR.jn=0;TLVR.jmulti=0;
+  const RS=TLVD.azr,sf=e=>!!(RS&&(e.az||e.sf)&&!e.lo&&!e.br);      // (the streets whose surface is azr.json.txt's)
+  const jsf=ids=>RS&&ids.every(i=>{const n=NODES_[i];return n.h===0&&n.e.some(sf)&&n.e.every(e=>sf(e)||e.lo&&(e.az||e.sf));});
+  let TB=null;const trash=C=>{TB={};for(const k in C.b)TB[k]=[];return {b:TB};};
   const single=(ni,withJ,skip)=>{const nd=NODES_[ni],ends=nd.e.filter(e=>e.T&&e.a!==e.b&&(withJ||!e.inJ)).map(e=>endOf(e,ni));if(ends.length<2)return;
     const {poly,cs}=outline(ends,o=>o.ang);pave(poly,nd.h,nd.x,nd.z,ends.length);for(const k of cs)corner(k,nd.h,nd.x,nd.z,skip);
     if(nd.h<0)azLow(nd.x-0.01,nd.z,nd.x+0.01,nd.z,nd.h,nd.h,nd.r+1);else if(nd.h>0.3)tlvBrAdd(nd.x-0.01,nd.z,nd.x+0.01,nd.z,nd.h,nd.h,nd.r+1);};
-  for(const ids of CL.values()){TLVR.jn++;
+  for(const ids of CL.values()){TLVR.jn++;jOff=!!jsf(ids);
     if(ids.length===1){single(ids[0],true,null);continue;}
     let cx=0,cz=0;for(const ni of ids){cx+=NODES_[ni].x;cz+=NODES_[ni].z;}cx/=ids.length;cz/=ids.length;
     const ends=[];for(const ni of ids)for(const e of NODES_[ni].e)if(e.T&&e.a!==e.b&&!e.inJ)ends.push(endOf(e,ni));
@@ -3681,13 +3685,31 @@ function tlvRoads(){
     const inH=m=>hulls.some(H=>tlvInPoly(H,m[0],m[1]));
     for(const ni of ids)single(ni,true,inH);
     for(const H of hulls){let hx=0,hz=0;for(const p of H){hx+=p[0];hz+=p[1];}pave(H,-0.005,hx/H.length,hz/H.length);}}
+  if(RS)azSurf(RS);
   tlvCrossings(E,NODES_,R);
   // (a point in another edge's crossing: no stop line there)
   const inOtherX=(x,z,e)=>{const l=TLVR.rq.get(Math.floor(x/16)+'|'+Math.floor(z/16));return !!l&&l.some(q=>q.k==='x'&&q.e!==e&&tlvInPoly(q.p,x,z));};
   const kindAt=(x,z,ks)=>{const l=TLVR.rq.get(Math.floor(x/16)+'|'+Math.floor(z/16));return !!l&&l.some(q=>ks.includes(q.k)&&!(q.k==='j'&&q.e&&q.e.jd<=2)&&tlvInPoly(q.p,x,z));};   // (a bend's little junction not counted)
+  const ND_=i=>NODES_[i];
+  // (round Azrieli: what each lane may do at its junction, from OSM's turn:lanes or from where the streets out of it go: 'l', 's', 'r';
+  // lane 0 on the right)
+  const moves=(e,ni,f,nL)=>{const has={l:0,s:0,r:0},ids=CL.get(fd(ni))||[ni];
+    if(e.tl&&e.one){const t=e.tl.split('|');if(t.length===nL)return t.reverse().map(v=>(/left/.test(v)?'l':'')+(/through|merge/.test(v)?'s':'')+(/right/.test(v)?'r':''));}
+    for(const i of ids)for(const o of NODES_[i].e){if(o===e||o.inJ||!o.T||o.type==='service')continue;const d=o.a===i?1:-1;if(!(d>0?o.lf:o.lb))continue;if((e.rs||[]).some(q=>q.v===ni&&!q.only&&q.t===o))continue;
+      const t=tlvAt(o,d>0?o.s0+1:o.s1-1),g=[t[2]*d,t[3]*d],c=g[0]*f[0]+g[1]*f[1],lt=-g[0]*f[1]+g[1]*f[0];if(c>0.8)has.s=1;else if(c>-0.88)has[lt>0?'r':'l']=1;}
+    const {l,s,r}=has,o=[];if(!l&&!s&&!r)return null;
+    for(let k=0;k<nL;k++){const R=k===0,L=k===nL-1;let v='';
+      if(nL===1)v=(l?'l':'')+(s?'s':'')+(r?'r':'');
+      else if(!s)v=l&&r?(k<nL/2-0.01||R?'r':'l'):l?'l':'r';
+      else if(L&&l)v=nL>2?'l':'ls';else if(l&&nL>=5&&k===nL-2)v='l';else if(R&&r)v=nL>=5?'r':'sr';else v='s';
+      o.push(v);}
+    return o;};
+  const arrow=(B,pt,m)=>{const S=m.includes('s'),q=(a0,b0,a1,b1,a2,b2,a3,b3)=>tlvQuadUp(B,pt(a0,b0),pt(a1,b1),pt(a2,b2),pt(a3,b3));q(-2.8,-0.08,S?0.9:0,-0.08,S?0.9:0,0.08,-2.8,0.08);
+    if(S)tlvTriUp(B,pt(0.9,-0.36),pt(2.4,0),pt(0.9,0.36));
+    for(const [k,g] of [['l',-1],['r',1]])if(m.includes(k)){const d=S?-1.3:0;let p=[d-0.08,0];q(d-0.12,0,d+0.55,g*0.42,d+0.72,g*0.34,d+0.12,0);q(d+0.52,g*0.36,d+0.52,g*0.55,d+0.70,g*0.55,d+0.70,g*0.32);tlvTriUp(B,pt(d+0.18,g*0.5),pt(d+1.04,g*0.5),pt(d+0.61,g*1.2));}};
   for(const e of E){if(!e.draw||!e.T||e.inJ)continue;   // (a piece inside a junction: under the junction's surface)
     const P=e.T,N=e.N;
-    const C=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2];
+    const C0=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),S_=sf(e),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2],C=S_?{b:Object.assign(trash(C0).b,{road:C0.b.road,roadL:C0.b.roadL,paint:C0.b.paint,zebra:C0.b.zebra,yel:C0.b.yel})}:C0;
     // (the asphalt: its texture by the world's x, z as the junctions'; the lanes' wear by the lane, across t and along s,
     // fading out toward the junctions)
     {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,0);
@@ -3775,13 +3797,14 @@ function tlvRoads(){
           tlvFace(B,Q,QN,sg*h,e.y,-sg);
           if(k)for(let i=1;i<Q.length;i++){const a=Q[i-1],b=Q[i],na=QN[i-1],nb=QN[i],o0=sg*h,o1=sg*(h+0.22),ya=e.y(a[2])+0.152,yb=e.y(b[2])+0.152;
             tlvQuadUp(B,[a[0]+na[0]*o0,ya,a[1]+na[1]*o0,a[2],0],[b[0]+nb[0]*o0,yb,b[1]+nb[1]*o0,b[2],0],[b[0]+nb[0]*o1,yb,b[1]+nb[1]*o1,b[2],0.1],[a[0]+na[0]*o1,ya,a[1]+na[1]*o1,a[2],0.1]);}}}
-      for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],o0=sg*h,o1=sg*(h+sw+gd);
+      if(!S_)for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],o0=sg*h,o1=sg*(h+sw+gd);
         tlvGyAdd([[a[0]+na[0]*o0,a[1]+na[1]*o0],[b[0]+nb[0]*o0,b[1]+nb[1]*o0],[b[0]+nb[0]*o1,b[1]+nb[1]*o1],[a[0]+na[0]*o1,a[1]+na[1]*o1]],e.y((a[2]+b[2])/2)+0.15);}}}
     if(e.lo){for(let i=1;i<P.length;i++)azLow(P[i-1][0],P[i-1][1],P[i][0],P[i][1],e.y(P[i-1][2]),e.y(P[i][2]),Math.max(hl,hr)+0.4,e.tn);}
     else if(e.br||NODES_[e.a].h||NODES_[e.b].h)for(let i=1;i<P.length;i++)tlvBrAdd(P[i-1][0],P[i-1][1],P[i][0],P[i][1],e.y(P[i-1][2]),e.y(P[i][2]),Math.max(hl+e.sl,hr+e.sr));
     // the markings: between the directions (solid with two lanes or more each way, else dashed), between lanes (dashed),
     // the lanes' edge by the parking and the bike lane (solid), the bike lane's own line. Each line ends at the stop
     // line (or the crossing, or 0.5 m short of the junction) and starts again after the crossing on the way out
+    if(e.lo&&e.one&&e.az&&/^motorway|link$/.test(e.type)&&!e.tn){azMark(e,E,NODES_,C,white);continue;}
     const n=Math.max(1,e.lf+e.lb),lw=e.lw,oc=LH-e.lf*lw,XS=e.xs||[],st=e.stops||[];
     const xA=XS.find(x=>x.end===0),xB=XS.find(x=>x.end===1);
     // (a stop line's place: 0.5 m clear of every other crossing and off the junctions; moved back up to 1.5 m, else none)
@@ -3793,11 +3816,12 @@ function tlvRoads(){
     const gA=x=>x.kA!=null?2.5-x.kA:0.5,gB=x=>x.kB!=null?2.5+x.kB:0.5;
     const L0=xA?xA.s1+gB(xA):st.includes(0)?S0+1.3:S0+0.5,L1=xB?xB.s0-gA(xB):st.includes(1)?S1-1.3:S1-0.5;
     const gaps=XS.filter(x=>x!==xA&&x!==xB).map(x=>[x.s0-gA(x),x.s1+gB(x)]).sort((a,b)=>a[0]-b[0]);
-    const line=(s0,s1,o0,o1,mn)=>{mn=mn||1;s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<mn)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>mn)white.push([e,a,g0,o0,o1]);a=Math.max(a,g1);}if(s1-a>mn)white.push([e,a,s1,o0,o1]);};
+    const line=(s0,s1,o0,o1,mn,z)=>{mn=mn||1;s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<mn)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>mn)white.push([e,a,g0,o0,o1,z]);a=Math.max(a,g1);}if(s1-a>mn)white.push([e,a,s1,o0,o1,z]);};
     const dash=(o,w)=>{for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06),1.5);};   // (no stub under 1.5 m by a cut)
     if(!e.one&&e.lf>=2&&e.lb>=2)line(S0,S1,oc-0.08,oc+0.08);else if(!e.one&&e.lf&&e.lb)dash(oc,0.07);
     if(e.mp)line(S0,S1,-hl-e.ml+0.07,-hl-e.ml+0.2);       // (no island between the two directions: each paints its half of a double white line)
-    for(let k=1;k<e.lf;k++)dash(LH-k*lw);for(let k=1;k<e.lb;k++)dash(-LH+k*lw);
+    for(let k=1;k<e.lf;k++)if(k===1&&e.bl&&S_&&S1-S0>14){for(let s=S0+1;s<S1;s+=6)if(ND_(e.b).e.length<3||s<S1-24)line(s,Math.min(S1,s+4.5),LH-lw-0.09,LH-lw+0.09,1.5,3);else line(s,s+3,LH-lw-0.06,LH-lw+0.06,1.5);}   // (a bus lane: long yellow dashes, white where cars cross it to turn right)
+      else dash(LH-k*lw);for(let k=1;k<e.lb;k++)dash(-LH+k*lw);
     for(const sg of [1,-1]){const c=sg>0?e.cr:e.cl,pk=sg>0?e.pr:e.pl;
       if(c){line(S0,S1,sg*LH-0.06,sg*LH+0.06);line(S0,S1,sg*(LH+c)-0.05,sg*(LH+c)+0.05);}
       else if(pk&&main)line(S0,S1,sg*LH-0.06,sg*LH+0.06);}
@@ -3806,24 +3830,28 @@ function tlvRoads(){
     // to it, none where it would lie on another street's crossing. Clean paint, not worn.
     const stop=(s0,s1,o0,o1,d)=>{if(d!=null)white.push([e,s0+d,s1+d,o0,o1,2]);};
     const so0=E=>{const m=Math.max(1,Math.floor((E.hl+E.hr-0.1)/1.0));return -E.hl+(E.hl+E.hr-(m-0.5))/2;};
-    for(const x of XS){let o0=so0(e);const lo=-hl-(x.mL||0)+0.25,hi=hr+(x.mR||0)-0.25;
+    const XO=S_&&RS.xo||{},xr=x=>XO[x.e.k+'|'+Math.round(x.s0*10)];
+    for(const x of XS){let o0=so0(e);const xo=xr(x),lo=xo?xo[0]+0.1:-hl-(x.mL||0)+0.25,hi=xo?xo[1]-0.1:hr+(x.mR||0)-0.25;
       const pr=x.sub&&x.tw&&!x.tw.drop?x.tw:null;
       // (a pair's second: its stripes in step with the first's, none where the first's are)
       if(pr){const tp=tlvAt(pr.e,(pr.s0+pr.s1)/2),q=tlvAt(e,(x.s0+x.s1)/2),op=so0(pr.e),W=[tp[0]-tp[3]*op,tp[1]+tp[2]*op],lw=(W[0]-q[0])*-q[3]+(W[1]-q[1])*q[2],ph=tp[2]*q[2]+tp[3]*q[3]>0?lw:lw-0.5;o0+=(((ph-o0)%1)+1)%1;}
-      let pA=0,pB=-1,tq=null;if(pr){const pe=pr.e,op=so0(pe),plo=-pe.hl-(pr.mL||0)+0.25,phi=pe.hr+(pr.mR||0)-0.25;pA=op+Math.ceil(plo-op);pB=pA;while(pB+1+0.5<=phi)pB++;pB+=0.5;tq=tlvAt(pe,(pr.s0+pr.s1)/2);}
+      let pA=0,pB=-1,tq=null;if(pr){const pe=pr.e,op=so0(pe),po=xr(pr),plo=po?po[0]+0.1:-pe.hl-(pr.mL||0)+0.25,phi=po?po[1]-0.1:pe.hr+(pr.mR||0)-0.25;pA=op+Math.ceil(plo-op);pB=pA;while(pB+1+0.5<=phi)pB++;pB+=0.5;tq=tlvAt(pe,(pr.s0+pr.s1)/2);}
       for(let i=Math.ceil(lo-o0);o0+i+0.5<=hi;i++){if(tq){const [px,pz]=at((x.s0+x.s1)/2,o0+i+0.25),l=(px-tq[0])*-tq[3]+(pz-tq[1])*tq[2];if(l-0.25>=pA-0.05&&l+0.25<=pB+0.05)continue;}white.push([e,x.s0,x.s1,o0+i,o0+i+0.5,1]);}
-      stop(x.s0-2,x.s0-1.5,oA0,hr-0.2,x.kA);    // (the traffic a -> b, on the right)
-      stop(x.s1+1.5,x.s1+2,-hl+0.2,oB1,x.kB);}  // (b -> a)
+      const sA=xo&&xo[3]&&xo[3]<hr+5,sB=xo&&xo[4]&&xo[4]>-hl-5;
+      stop(x.s0-2,x.s0-1.5,sA&&e.one&&-xo[2]<hl+5?xo[2]+0.2:oA0,sA?xo[3]-0.2:hr-0.2,x.kA);    // (the traffic a -> b, on the right)
+      stop(x.s1+1.5,x.s1+2,sB?xo[4]+0.2:-hl+0.2,sB&&e.one&&xo[5]<hr+5?xo[5]-0.2:oB1,x.kB);}  // (b -> a)
     for(const end of st){if(end&&e.lf&&S1-S0>3)stop(S1-0.8,S1-0.3,oA0,hr-0.2,stopAt(S1-0.8,S1-0.3,oA0,hr-0.2,-1));if(!end&&e.lb&&S1-S0>3)stop(S0+0.3,S0+0.8,-hl+0.2,oB1,stopAt(S0+0.3,S0+0.8,-hl+0.2,oB1,1));}
     // at a junction with lights: an arrow in each lane coming to it, 10 m before its crossing's stop line
     for(const [end,nd] of [[1,NODES_[e.b]],[0,NODES_[e.a]]]){if(!nd.sig||nd.e.length<3||S1-S0<20)continue;
       const xe=XS.find(x=>x.end===end),ref=xe?(end?xe.s0-2:xe.s1+2):(end?S1:S0);
       {const nL=end?e.lf:e.lb,sA=end?ref-10:ref+10,Q=nL&&sA>S0+4&&sA<S1-4&&!XS.some(x=>sA+3>x.s0-2.5&&sA-3<x.s1+2.5)?tlvCut(e.P,sA-0.5,sA+0.5):[];
         if(Q.length>=2){const p=Q[0],q=Q[Q.length-1],l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,sg=end?1:-1,f=[(q[0]-p[0])/l*sg,(q[1]-p[1])/l*sg],r=[-(q[1]-p[1])/l,(q[0]-p[0])/l],gv=[-f[1],f[0]],y=e.y(sA)+0.025;
+          const mv=S_?moves(e,end?e.b:e.a,f,nL):null;
           for(let k=0;k<nL;k++){const o=end?LH-(k+0.5)*lw:-LH+(k+0.5)*lw,c=[p[0]+r[0]*o,p[1]+r[1]*o],pt=(a,b)=>[c[0]+f[0]*a+gv[0]*b,y,c[1]+f[1]*a+gv[1]*b];
+            if(mv){if(mv[k])arrow(C.b.paint,pt,mv[k]);continue;}
             tlvQuadUp(C.b.paint,pt(-2.6,-0.12),pt(0.6,-0.12),pt(0.6,0.12),pt(-2.6,0.12));tlvTriUp(C.b.paint,pt(0.6,-0.45),pt(2.1,0),pt(0.6,0.45));}}}}
   }
-  for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
+  for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z===3?C.b.yel:z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
   // the walk layer: footways, cycleways and pedestrian streets (the promenade among them), flat on the ground
   // (in pieces: none on the asphalt; a footway on a sidewalk or garden left to it, a cycleway there raised onto it)
   const gyAt=(x,z)=>{const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;return null;};
@@ -3838,6 +3866,44 @@ function tlvRoads(){
       i=j+1;}}
   TLVR.names=E.filter(e=>e.name&&e.T&&e.L>40).map(e=>{const m=e.P[Math.floor(e.P.length/2)],q=e.P[Math.min(e.P.length-1,Math.floor(e.P.length/2)+1)],p=e.P[Math.max(0,Math.floor(e.P.length/2)-1)];
     return {x:m[0],z:m[1],a:Math.atan2(q[1]-p[1],q[0]-p[0]),n:e.name};});
+}
+// the Ayalon and its ramps, as in the photographs: a yellow line on the right, a white one on the left, dashes between the lanes;
+// where a ramp leaves or joins, wide short dashes along the through lanes, then a striped wedge between the two
+function azMark(e,E,ND,C,white){const S0=e.s0,S1=e.s1,LH=e.LW/2,n=Math.max(1,e.lf+e.lb),d=e.lb&&!e.lf?-1:1,rank=o=>/^motorway$/.test(o.type)?2:/link/.test(o.type)?0:1;
+  if(!TLVR.loE)TLVR.loE=E.filter(o=>o.lo&&o.T&&!o.tn).map(o=>{const X=o.P.map(p=>p[0]),Z=o.P.map(p=>p[1]);return {o,x0:Math.min(...X)-14,x1:Math.max(...X)+14,z0:Math.min(...Z)-14,z1:Math.max(...Z)+14};});
+  const near=TLVR.loE.filter(q=>q.o!==e&&e.P.some(p=>p[0]>q.x0-40&&p[0]<q.x1+40&&p[1]>q.z0-40&&p[1]<q.z1+40));
+  const proj=(o,x,z)=>{let b=null,s=0;for(let i=1;i<o.P.length;i++){const a=o.P[i-1],c=o.P[i],X=c[0]-a[0],Z=c[1]-a[1],L=Math.hypot(X,Z)||1,t=clamp(((x-a[0])*X+(z-a[1])*Z)/L/L,0,1),dx=x-a[0]-X*t,dz=z-a[1]-Z*t,D=Math.hypot(dx,dz);
+      if(!b||D<b.D)b={D,s:s+L*t,lat:(-dx*Z+dz*X)/L,end:(t<=0&&i===1)||(t>=1&&i===o.P.length-1)};s+=L;}return b;};
+  const at=(S,o)=>{const t=tlvAt(e,S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
+  const over=(x,z,y,up,m)=>{for(const q of near){const o=q.o;if(x<q.x0||x>q.x1||z<q.z0||z>q.z1||(up&&!(rank(o)>rank(e)||rank(o)===rank(e)&&o.k<e.k)))continue;const b=proj(o,x,z);if(!b.end&&b.lat<o.hr-m&&b.lat>-o.hl+m&&Math.abs(o.y(b.s)-y)<1.2)return o;}return null;};
+  // (a line along offset o: solid; where it lies on another road's lanes none, or, on the through road, the wide dashes)
+  const run=(o,w,z,wide)=>{let a=null,k0=0;for(let S=S0;;S=Math.min(S1,S+1.5)){const [x,zz]=at(S,o),y=e.y(S),k=over(x,zz,y,false,0.3)?1:0;if(a===null){a=S;k0=k;}
+      if(k!==k0||S>=S1){if(!k0)white.push([e,a,S,o-w,o+w,z]);else if(wide)for(let q=a;q+1.5<S;q+=4.5)white.push([e,q,q+1.5,o-0.13,o+0.13]);a=S;k0=k;}if(S>=S1)break;}};
+  const main=rank(e)>0;run(d*(LH-0.22),0.09,3,main);run(-d*(LH-0.22),0.08,undefined,main);
+  for(let k=1;k<n;k++)for(let s=S0+1;s+3<S1;s+=9){const o=LH-k*e.lw,[x,z]=at(s+1.5,o);if(!over(x,z,e.y(s+1.5),true,0.2))white.push([e,s,s+3,o-0.07,o+0.07]);}
+  // (the wedge: this ramp's side by the through road it leaves or joins)
+  for(const [ni,dir] of [[e.a,1],[e.b,-1]])for(const M of ND[ni].e){if(M===e||!M.lo||!M.T||M.tn||!(rank(M)>rank(e)||rank(M)===rank(e)&&M.k<e.k))continue;
+    const rows=[];for(let i=0;i<=160;i++){const S=dir>0?i:e.L-i;if(S<0||S>e.L)break;const c=at(S,0),b=proj(M,c[0],c[1]);if(b.end&&i>4)break;const sg=Math.sign(b.lat)||1,g=Math.abs(b.lat)-(sg>0?M.hr:M.hl);
+        const t=tlvAt(M,b.s),mo=sg*(sg>0?M.hr:M.hl),A=[t[0]-t[3]*mo,t[1]+t[2]*mo],q=tlvAt(e,S),rx=-q[3],rz=q[2],es=((A[0]-c[0])*rx+(A[1]-c[1])*rz)>0?1:-1,B=at(S,es*(es>0?e.hr:e.hl)),w=g-(es>0?e.hr:e.hl);
+        if(w>4.2||Math.abs(M.y(b.s)-e.y(S))>0.9)break;if(w>0.12)rows.push({A,B,ya:M.y(b.s),yb:e.y(S)});}
+    if(rows.length<5)continue;const V=(p,y)=>[p[0],y,p[1],p[0],p[1]];TLVR.gore=(TLVR.gore||0)+1;
+    for(let i=1;i<rows.length;i++){const p=rows[i-1],q=rows[i],n0=C.b.road.length;tlvQuadUp(C.b.road,V(p.A,p.ya),V(q.A,q.ya),V(q.B,q.yb),V(p.B,p.yb));for(let j=n0;j<C.b.road.length;j+=5)C.b.roadL.push(0,0,0,0,0);}
+    const L=(r,f)=>{const i=clamp(r,0,rows.length-1),k=Math.min(rows.length-2,Math.floor(i)),u=i-k,p=rows[k],q=rows[k+1],m=(a,b)=>a+(b-a)*u,A=[m(p.A[0],q.A[0]),m(p.A[1],q.A[1])],B=[m(p.B[0],q.B[0]),m(p.B[1],q.B[1])];
+      return [A[0]+(B[0]-A[0])*f,m(p.ya,q.ya)+(m(p.yb,q.yb)-m(p.ya,q.ya))*f+0.024,A[1]+(B[1]-A[1])*f];};
+    for(let r=3;r+2.2<rows.length-1;r+=3.2)for(const [f0,f1] of [[0.06,0.5],[0.5,0.94]]){const k=f=>1.6*Math.abs(f-0.5)*2;tlvQuadUp(C.b.zebra,L(r+k(f0),f0),L(r+k(f1),f1),L(r+k(f1)+0.7,f1),L(r+k(f0)+0.7,f0));}}
+}
+// the streets' surface round Azrieli (tools/tlv/az_surf.py): the junctions' asphalt, the pavements, islands, kerbs and dropped kerbs,
+// computed as one drawing; the streets there keep their lanes' asphalt and markings from tlvRoads
+function azSurf(D){const dec=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);},TI=TLVR.azW=new Map(),y0=()=>0;
+  const put=(L,k,y,gy,is)=>{for(const [cx,cz,vs,xs] of L){const V=dec(vs,Int16Array),X=dec(xs,Uint16Array),B=tlvCell(cx,cz).b,at=i=>[cx+V[i*2]/100,y,cz+V[i*2+1]/100];
+    for(let i=0;i<X.length;i+=3){const a=at(X[i]),b=at(X[i+1]),c=at(X[i+2]);tlvTriUp(B[k],a,b,c);if(k==='road')for(let j=0;j<15;j++)B.roadL.push(0);
+      if(gy)tlvGyAdd([[a[0],a[2]],[b[0],b[2]],[c[0],c[2]]],gy,is);}}};
+  put(D.road,'road',0,0);put(D.walk,'walk',0.15,0.15);put(D.isw,'walk',0.15,0.15,1);put(D.grass,'park',0.15,0.15,1);put(D.flush,'walk',0.015,0);
+  for(const [k,c] of D.kerb){const P=[];let x=0,z=0,s=0;for(let i=0;i<c.length;i+=2){const px=x,pz=z;x+=c[i];z+=c[i+1];if(i)s+=Math.hypot(x-px,z-pz)/100;P.push([x/100,z/100,s]);}
+    const N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b,rw=k==='rw';tlvFace(rw?B.crw:B.curb,P,N,0,y0,-1);
+    for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],w=0.18;tlvQuadUp(rw?B.crw:B.stone,[a[0],0.152,a[1],a[2],0],[b[0],0.152,b[1],b[2],0],[b[0]+nb[0]*w,0.152,b[1]+nb[1]*w,b[2],0.18],[a[0]+na[0]*w,0.152,a[1]+na[1]*w,a[2],0.18]);}}
+  for(const q of D.ramp){const p=i=>[q[i*2],q[i*2+1]],[a,b,c,d]=[0,1,2,3].map(p),B=tlvCell(a[0],a[1]).b.walk,v=(p,y)=>[p[0],y,p[1]];tlvQuadUp(B,v(a,0.02),v(b,0.02),v(c,0.15),v(d,0.15));
+    for(const [m,n] of [[a,d],[b,c]]){tlvTri(B,v(m,0.02),v(m,0.15),v(n,0.15));tlvTri(B,v(m,0.02),v(n,0.15),v(m,0.15));}}
 }
 // the ground: the land (a strip a row, from the beach's top inland), the beach's sand down into the water, the sea
 // (turquoise in the shallows, deep further out), the parks' lawns
@@ -3900,7 +3966,9 @@ function tlvRoadMeshes(grassM){
     return new THREE.MeshStandardMaterial({map:t,roughness:0.7,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});};
   const bikeM=new THREE.MeshStandardMaterial({color:lc('#985f54'),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const zebra=new THREE.MeshStandardMaterial({color:lc('#ebe8de'),roughness:0.55,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the crossings and stop lines: clean)
-  TLVR.walkM=walkM;const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6]};
+  const yel=new THREE.MeshStandardMaterial({color:lc('#d9a520'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the bus lanes' and the motorway's right edge)
+  const stoneM=texMat('curb',0.8);stoneM.polygonOffset=true;stoneM.polygonOffsetFactor=-1;stoneM.polygonOffsetUnits=-2;
+  TLVR.walkM=walkM;const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6],yel:[yel,1],stone:[stoneM,2]};
   if(WEAR)paint.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=0.7*wfbm(vWp.xz*1.3)+0.3*wn(vWp.xz*9.0);if(n>0.64)discard;diffuseColor.rgb*=1.0-0.22*smoothstep(0.42,0.64,n);}');};
   for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
@@ -4053,7 +4121,7 @@ function tlvStreetPlace(X){
     e.wf=[[0.3,0.75],e.wk||[0.3,0.75]];
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml,B=e.wf[sg>0?1:0];
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2]),al:Math.atan2(q[2],q[3])};};
-      const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
+      const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return !q.is;return false;};
       const turn=(m,p,r)=>m===1?p.in+Math.PI:m===2?p.al+(r<0.5?0:Math.PI)-Math.PI/2+(r-0.5)*0.24:m===3?p.in:p.in;
       if(md>=2.6){      // ---- the boulevard's middle: low rails by the lawn, a kiosk with tables, what people leave there
         if(M.rail)for(let s=S0+3;s<S1-3;s+=2){const p=pt(s,h+0.32);if(free(s,3)&&!tlvRoadAt(p.x,p.z,0.12)&&H(p.x,p.z,41)>0.07)add('RailLow',p,p.in+(H(p.x,p.z,42)-0.5)*0.05);}
@@ -4157,22 +4225,23 @@ function tlvProps(){
   const tree=(x,y,z,big)=>{if(DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
   for(const e of E)if(e.lo&&!e.tn&&e.T&&/^motorway/.test(e.type)&&e.L>60)for(let S=e.s0+14;S<e.s1-8;S+=34){const q=at(e,S);     // (along the Ayalon, down in its bed: on the right, or on the left where there's no room)
     for(const [o,k] of [[e.hr+0.9,1],[-e.hl-0.9,-1]]){const x=q[0]-q[3]*o,z=q[1]+q[2]*o;if(tlvRoadAt(x,z,0.2)||azGround(x,z,-5)>-1||azGround(x-q[3]*k,z+q[2]*k,-5)>-1)continue;if(E.some(o=>o!==e&&o.lo&&o.T&&o.T.some((p,i)=>{if(!i)return false;const a=o.T[i-1],X=p[0]-a[0],Z=p[1]-a[1],t=clamp(((x-a[0])*X+(z-a[1])*Z)/(X*X+Z*Z||1),0,1);return Math.hypot(x-a[0]-X*t,z-a[1]-Z*t)<Math.max(o.hr,o.hl)+0.6;})))continue;lamps.push([x,e.y(S),z,Math.atan2(k*q[3],-k*q[2])]);addPost(x,z,0.25).lo=true;break;}}
-  for(const e of E){if(!e.T||e.br||e.lo||e.dk)continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
+  for(const e of E){const zs=TLVD.azr&&(e.az||e.sf);if(!e.T||e.br||e.lo||(e.dk&&!zs))continue;const S0=e.s0,S1=e.s1,cs=cross.get(e.k)||[];
     const free=s=>s>S0+8&&s<S1-8&&!cs.some(c=>Math.abs(c-s)<3.5);
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2])};};
-      const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return true;return false;};
-      if(md){if(e.mp&&sg<0)continue;       // (only paint there)
+      const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return !q.is;return false;};
+      if(md){if(e.mp&&sg<0||zs)continue;       // (only paint there)
         for(let s=S0+(sg>0?8:19);s<S1-6;s+=24){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2,0.3))continue;if(ctrUnder(p.x,p.z))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
         for(let s=S0+5;s<S1-5;s+=8*thin){if(!free(s))continue;
           if(md<2.6){const p=pt(s,h+md);if(ok(p.x,p.z,5)){const k=Math.floor(H(p.x,p.z,4)*3);palms[k].push([p.x,p.y,p.z,H(p.x,p.z,5)*6.28,k]);addPost(p.x,p.z,0.3);put(p.x,p.z);}}
           else{const p=pt(s,h+md*0.62);if(ok(p.x,p.z,4))tree(p.x,p.y,p.z,md>6);}}
         if(md>5)for(let s=S0+24;s<S1-10;s+=40*thin){const p=pt(s,h+md*0.3);if(ok(p.x,p.z,2.5)){benches.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
         continue;}
-      if(sw<1.5)continue;const cw=e.wk&&sg>0;       // (by the Center the cycle lane runs 0.7 m from the curb: only thin things stand before it, and small trees)
+      if(sw<1.5&&!zs||e.inJ)continue;const cw=e.wk&&sg>0;       // (by the Center the cycle lane runs 0.7 m from the curb: only thin things stand before it, and small trees)
       const okW=(p,r,m)=>onWalk(p)&&ok(p.x,p.z,r,m);
       // (by the curb: 0.3 m of it is enough for a post, a bin or a hydrant; a narrow street has its lamps on one side)
       if(sg>0||e.hl+e.hr>8)for(let s=S0+(sg>0?8:19);s<S1-6;s+=22){if(!free(s))continue;const p=pt(s,h+(cw?0.34:0.5));if(!okW(p,2,cw?0.1:0.3)||STF.some(o=>{const q=stUV(o,p.x,p.z);return Math.abs(q[0])<1.6&&q[1]>-7&&q[1]<1;}))continue;if(ctrUnder(p.x,p.z))continue;lamps.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}   // (a lamp every 22 m, the two sides staggered)
+      if(e.dk)continue;
       if(cw)for(let s=S0+19;s<S1-7;s+=22){const p=pt(s,h+0.37);if(!free(s)||!okW(p,3,0.1)||DZE.some(q=>Math.hypot(q.out[0]-p.x,q.out[1]-p.z)<6))continue;(DZQ.small||(DZQ.small=[])).push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,0.66+0.14*H(p.x,p.z,3)]);addPost(p.x,p.z,0.1);put(p.x,p.z);}
       else if(sw>=2.5)for(let s=S0+5+H(e.k,sg,6)*4;s<S1-5;s+=10*thin){if(!free(s))continue;const p=pt(s,h+Math.min(1.1,sw/2));if(okW(p,4))tree(p.x,p.y,p.z,sw>5);}
       if(!cw)for(let s=S0+15+H(e.k,sg,7)*20;s<S1-8;s+=60){if(!free(s))continue;const p=pt(s,h+0.6);if(okW(p,1.5,0.3)){bins.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.33);put(p.x,p.z);}}
@@ -4182,12 +4251,18 @@ function tlvProps(){
         SH[n].push([p.x,p.y+0.02,p.z,H(p.x,p.z,11)*6.28,0,0.8+0.4*H(p.x,p.z,12)]);put(p.x,p.z);}
     }}
   // the traffic lights
+  const freeS=(x,z)=>!sig.some(s=>Math.hypot(s[0]-x,s[2]-z)<1.2);
   ND.forEach((nd,ni)=>{if(!nd.sig||nd.e.length<3)return;const N0={signal:true,t0:H(nd.x,nd.z,13)*26};nd.L=N0;let a0=null;
     for(const e of nd.e){if(!e.T||e.a===e.b)continue;const atA=e.a===ni,P=e.T,p=atA?P[0]:P[P.length-1],q=atA?P[Math.min(1,P.length-1)]:P[Math.max(0,P.length-2)];
       const l=Math.hypot(q[0]-p[0],q[1]-p[1])||1,u=[(q[0]-p[0])/l,(q[1]-p[1])/l],r=[-u[1],u[0]],ang=Math.atan2(u[1],u[0]);if(a0===null)a0=ang;
       let d=Math.abs(ang-a0)%Math.PI;const ax=d<Math.PI/4||d>3*Math.PI/4?'x':'z';
       if(atA)e.sigA={n:N0,ax};else e.sigB={n:N0,ax};
-      if(!(atA?e.lb:e.lf))continue;const hM=atA?e.hl:e.hr,x=p[0]-r[0]*(hM+0.6),z=p[1]-r[1]*(hM+0.6);
+      if(!(atA?e.lb:e.lf))continue;const hM=atA?e.hl:e.hr;let x=p[0]-r[0]*(hM+0.6),z=p[1]-r[1]*(hM+0.6);
+      if(TLVD.azr&&(e.az||e.sf)&&nd.h===0){if(e.inJ)continue;   // (round Azrieli: by the crossing's stop line, on the pavement or an island right of the lanes; on a wide street a second one on the left)
+        const X=(e.xs||[]).find(q=>q.end===(atA?0:1)),t=at(e,X?(atA?X.s1+0.8:X.s0-0.8):atA?e.s0+1:e.s1-1),w=atA?1:-1,rr=[t[3]*w,-t[2]*w],hL=atA?e.hr:e.hl;let nP=0;
+        for(const [g,h] of [[1,hM],[-1,hL]]){if(g<0&&(atA?e.lb:e.lf)<3)continue;for(let o=h-0.4;o<h+9;o+=0.2){const X0=t[0]+rr[0]*g*o,Z0=t[1]+rr[1]*g*o,on=(a,b)=>{const l=TLVR.gy.get(Math.floor(a/8)+'|'+Math.floor(b/8));return !!l&&l.some(q=>tlvInQuad(q.p,a,b));};
+            if(on(X0,Z0)&&on(X0-rr[0]*g*0.4,Z0-rr[1]*g*0.4)){if(freeS(X0,Z0)){sig.push([X0,0.15,Z0,Math.atan2(u[0],u[1])]);SIGNALS.push({n:N0,ax});addPost(X0,Z0,0.15);put(X0,Z0);nP++;}break;}}}
+        continue;}
       sig.push([x,nd.h+0.15,z,Math.atan2(u[0],u[1])]);SIGNALS.push({n:N0,ax});addPost(x,z,0.15);}});
   // ---- the road signs, as in reality: 'no entry' where a one-way street's traffic leaves it (both curbs on a wide
   // one, facing the junction it would be entered from); 'one-way' arrows at the junction where it starts, back to
@@ -4199,7 +4274,9 @@ function tlvProps(){
   // (a pole on side sg of e (+1: right of a -> b), from S stepping dir up to 6 m, by the curb, or on a median 1 m wide or
   // more; plates [cell, size, facing normal [nx,nz] or 'r' for both sides' back to back pair])
   const pole=(e,sg,S,dir,plates)=>{const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,md=sg>0?e.mr:e.ml;let o;if(sw>=1)o=h+(e.wk&&sg>0?0.34:0.45);else if(md>=1)o=h+Math.min(0.5,md/2);else return false;
-    for(let k=0;k<=12;k++){const S2=S+dir*k*0.5;if(S2<e.s0+0.2||S2>e.s1-0.2)break;const t=tlvAt(e,S2),x=t[0]-t[3]*sg*o,z=t[1]+t[2]*sg*o;if(!freeAt(x,z))continue;
+    for(let k=0;k<=12;k++){const S2=S+dir*k*0.5;if(S2<e.s0+0.2||S2>e.s1-0.2)break;const t=tlvAt(e,S2);let x=t[0]-t[3]*sg*o,z=t[1]+t[2]*sg*o;
+      if(TLVD.azr&&(e.az||e.sf)&&!e.lo){let f=false;for(let q=o-0.2;q<o+3.5;q+=0.25){x=t[0]-t[3]*sg*q;z=t[1]+t[2]*sg*q;const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l&&l.some(w=>tlvInQuad(w.p,x,z))){x-=t[3]*sg*0.3;z+=t[2]*sg*0.3;f=true;break;}}if(!f)continue;}
+      if(!freeAt(x,z))continue;
       const y=e.y(S2)+0.15;SPo.push([x,y,z,2.3+0.4]);
       plates.forEach(([c,sz,n,lv],i)=>{const yy=y+2.3-(lv??i)*0.72;const nn=typeof n==='function'?n(t):n;SG.push([x+nn[0]*0.05,yy,z+nn[1]*0.05,Math.atan2(nn[0],nn[1]),c,sz]);});
       addPost(x,z,0.08);put(x,z);return true;}NS.miss++;return false;};
@@ -4234,6 +4311,7 @@ function tlvProps(){
       Pp.push([x+sx*3.4,y-0.1,z+cz*3.4,9.5]);NIGHT.refl.push([x+sx*2.05,y,z+cz*2.05,7.3,1,0.72,0.42]);}
     nightPoints(Hh,2.2);}      // (their light on the ground: LAMPF)
   thingSet('Hydrant',hyd);thingSet('StreetBin',bins);thingSet('Bench',benches);
+  if(TLVD.azr)for(const [x,z] of TLVD.azr.palm){if(!ok(x,z,4))continue;const k=Math.floor(H(x,z,4)*3);palms[k].push([x,0.15,z,H(x,z,5)*6.28,k]);addPost(x,z,0.3);put(x,z);}
   for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
   if(TLVD.az)for(const [x,z,k] of TLVD.az.trees||[]){if(MOBILE&&H(x,z,5)>0.5||tlvRoadAt(x,z,1.4))continue;const n=['Ficus','Jacaranda','Plane'][k];TR[n].push([x,groundY(x,z,1),z,H(x,z,2)*6.28,0,(k===2?0.7:0.8)+0.3*H(x,z,3)]);addPost(x,z,0.3);}
   try{sqTrees(TR);}catch(e){console.warn('square trees',e);}

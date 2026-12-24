@@ -64,6 +64,8 @@ def lanes(cl, link, name, one, ln):
     if cl in ('secondary', 'primary'): return 3
     if cl == 'tertiary': return 3 if name and ('קפלן' in name or 'שאול המלך' in name) else 2
     return 1
+OSM = json.load(open(os.path.join(D, 'raw-az-osm.json')))      # (the streets' real lanes, tools/tlv/osm_ways.py)
+def osm(r): i = rid(r); return OSM.get(i[1:]) or {} if i[0] == 'w' else {}
 foot = []; rails = []; info = {}
 for r in L('segment'):
     cl = r['class']; name = nm(r); link = r.get('subclass') == 'link'
@@ -83,7 +85,10 @@ for r in L('segment'):
             continue
         if cl not in ('motorway', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service'): continue
         if cl == 'service' and (r.get('subclass') in ('parking_aisle', 'driveway') or q.length < 15) or q.intersection(mask).length > 2: continue
-        n = lanes(cl, link, name, ow, q.length); t = {'highway': cl + ('_link' if link else ''), 'name': name, 'oneway': 'yes' if ow else None, 'lanes': n if ow else 2 * n, 'maxspeed': 80 if cl == 'motorway' and not link else None, 'turn:lanes': 'TN' if tn else None}
+        o_ = osm(r); n = lanes(cl, link, name, ow, q.length); nl = int(o_['lanes']) if o_.get('lanes', '').isdigit() else 0; bus = 1 if o_.get('lanes:psv') else 0
+        if nl: n = nl if ow else max(1, nl // 2)
+        TG = 'TN' if tn else 'B%d|%s' % (bus, o_.get('turn:lanes', '')) if bus or o_.get('turn:lanes') else None
+        t = {'highway': cl + ('_link' if link else ''), 'name': name, 'oneway': 'yes' if ow else None, 'lanes': n if ow else 2 * n, 'maxspeed': 80 if cl == 'motorway' and not link else None, 'turn:lanes': TG, 'sidewalk': o_.get('sidewalk') if o_.get('sidewalk') in ('no', 'none', 'left', 'right') else None}
         if 'is_bridge' in fl and not cl == 'service': t['bridge'] = 'yes'; t['layer'] = 1
         way(co, t); info[wid[0]] = 1
 for r in L('infrastructure'):
@@ -168,6 +173,15 @@ for k in range(len(E)):
     if k not in low and k not in lk or E[k].get('bridge'):
         for s in 'ab':
             if k not in low: Y.setdefault(E[k][s], 0.)
+for k in range(e0, len(E)):                       # (a bus lane, the lanes' arrows)
+    t = E[k].get('turn') or ''
+    if t[:1] == 'B':
+        E[k].pop('turn'); b, tl = t[1:].split('|', 1)
+        if b == '1': E[k]['bl'] = 1
+        if tl: E[k]['tl'] = tl
+for e in E:                                        # (Kaplan's and the HaShalom bridge's bus lanes, on the right)
+    n_ = e.get('name') or ''; x_ = [p[0] / 10 for p in e['p']]
+    if e.get('oneway') and (e.get('lf') or 0) >= 3 and ('קפלן' in n_ and max(x_) > 700 or 'גבעת התחמושת' in n_ or n_ == 'השלום' and max(x_) > 1560) and 'link' not in e['type']: e['bl'] = 1
 tun = {k for k in range(e0, len(E)) if E[k].get('turn') == 'TN'}; YU = -5.8
 for k in tun: E[k].pop('turn'); E[k]['tn'] = 1; Y[E[k]['a']] = Y[E[k]['b']] = YU
 free = {E[k][s] for k in lk for s in 'ab'} - set(Y); H = {i: -3. for i in free}
@@ -198,6 +212,45 @@ for k in range(len(E)):
 for a, b, f in (((2149, -508), (2095, -150), [(0, -.08), (25, -.5), (150, -6.1), (1, -6.37)]), ((2129, -100), (2278, -303), [(0, -6.33), (212, -5.4), (1, -1.51)]), ((1276, 1633), (1094, 2035), [(0, -6.35), (98, 0), (1, 0)])):
     k = next(k for k in range(len(E)) if E[k]['type'] == 'motorway_link' and math.dist([v / 10 for v in E[k]['p'][0]], a) < 25 and math.dist([v / 10 for v in E[k]['p'][-1]], b) < 25); L_ = LineString(M(E[k]['p'])).length
     E[k]['yl'] = 1; E[k]['yp'] = [[round(L_ if s_ == 1 else s_, 1), y] for s_, y in f]
+# (Kaplan and Begin west of the area, laid out before it: no parking on them either, and their surface drawn with the area's, 'sf')
+for e in E[:e0]:
+    x_ = [p[0] / 10 for p in e['p']]
+    if min(x_) > 1080 and max(p[1] for p in e['p']) < 17000 and any(n_ in (e.get('name') or '') for n_ in ('קפלן', 'בגין')):
+        for f in 'pl', 'pr': e['w'] = round(e['w'] - e.pop(f, 0), 1)
+        e['sf'] = 1
+# (the two carriageways of a street: no pavement on their inner sides, the lanes no wider than leaves 0.6 m between them;
+# beside the underpass a narrow kerb)
+from shapely import STRtree
+zk = [k for k in range(len(E)) if E[k].get('az') or E[k].get('sf')]; zl = [LineString(M(E[k]['p'])) for k in zk]; zt = STRtree(zl); inner = shr = 0
+hd = lambda q, s: (lambda a, b: ((b.x - a.x), (b.y - a.y)))(q.interpolate(max(0, s - .5)), q.interpolate(min(q.length, s + .5)))
+low2 = lambda k: k in low or k in tun or bool(E[k].get('yp')) or k in lk
+gapw = {}
+for k, q in zip(zk, zl):
+    e = E[k]; n = max(3, int(q.length / 5)); hit = {1: 0, -1: 0}; lowhit = {1: 0, -1: 0}; near_ = {}
+    if q.length < 3: continue
+    for i in range(1, n):
+        s = q.length * i / n; p = q.interpolate(s); u = hd(q, s); L_ = math.hypot(*u) or 1; got = {}
+        for j in zt.query(p.buffer(32)):
+            m = zk[j]
+            if m == k or zl[j].length < 3: continue
+            t = zl[j].project(p); c = zl[j].interpolate(t); d = c.distance(p); v = hd(zl[j], t); L2 = math.hypot(*v) or 1; ct = (u[0] * v[0] + u[1] * v[1]) / L_ / L2
+            if t <= 0 or t >= zl[j].length or d < 1 or abs(ct) < .94: continue
+            lat = (u[0] * (c.y - p.y) - u[1] * (c.x - p.x)) / L_; sg = 1 if lat > 0 else -1
+            if low2(k) == low2(m) and k not in low: got[m] = min(got.get(m, 99), d)
+            if e.get('oneway') and E[m].get('oneway') and ct < 0 and (E[m].get('name') or 0) == (e.get('name') or 0) and not low2(k) and not low2(m): hit[sg] = hit[sg] + (1 if d < 30 else 0)
+            if not low2(k) and (m in tun or E[m].get('yp')) and d < 14: lowhit[sg] += 1
+        for m, d in got.items(): near_.setdefault(m, []).append(d)
+    for m, ds in near_.items():
+        if len(ds) >= max(2, .3 * n): gapw.setdefault((min(k, m), max(k, m)), []).append(min(ds))
+    for sg, f in ((1, 'sr'), (-1, 'sl')):
+        if hit[sg] > .5 * (n - 1) and e.get(f): e[f] = 0; inner += 1
+        elif lowhit[sg] > .4 * (n - 1) and e.get(f): e[f] = 1.0
+for (k, m), ds in sorted(gapw.items()):
+    d = min(ds); a, b = E[k], E[m]; o = a['w'] / 2 + b['w'] / 2 + .6 - d
+    if o <= 0 or a['lw'] < 2.7 and b['lw'] < 2.7: continue
+    f = max(.79, (d - .6) / (a['w'] / 2 + b['w'] / 2))
+    for e in a, b: e['lw'] = round(max(2.6, e['lw'] * f), 2); n_ = (e.get('lf') or 0) + (e.get('lb') or 0); e['w'] = round(n_ * e['lw'] + sum(e.get(x, 0) for x in ('pl', 'pr', 'cl', 'cr')), 1); shr += 1
+print('inner sides', inner, 'narrowed', shr, 'bus lanes', sum(1 for e in E if e.get('bl')))
 # ---- 4. the trench: round everything that runs below the streets
 yk = lambda k: (N[E[k]['a']].get('y', 0) + N[E[k]['b']].get('y', 0)) / 2
 sh = []; ramps = []; YR = []
