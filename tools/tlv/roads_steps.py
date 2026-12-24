@@ -538,6 +538,7 @@ grass = []; dk1 = dk.buffer(1); PS16 = PS.buffer(1.6)
 for g in polys(I):
     if g.intersection(dk1).area > .15 * g.area or g.buffer(-1.05).is_empty: continue
     q = g.buffer(-.3).difference(PS16).buffer(-.5, join_style=1).buffer(.5, join_style=1); grass += [a for a in polys(q) if a.area > 5]
+BARE = Polygon([(1500, 470), (1768, 470), (1768, 514), (1500, 514)]); grass = [b for a in grass for b in polys(a.difference(BARE)) if b.area > 5]      # (Kaplan's islands by the Azrieli Center are paved, no grass and no palms: the municipality's picture of 2023, photographs of 2023 and 2025)
 say('lawns'); GR = unary_union(grass); IP = I.difference(GR); GT = [Point(g['x'], g['z']).buffer(16) for g in json.load(open(OUT + '/dzout.json.txt')).get('gates', [])]
 GD = [side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + s_ + g_).difference(side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + s_ - .02)) for e in flat if not e['inJ'] for sg, s_, g_ in ((1, e['sr'], e['gr']), (-1, e['sl'], e['gl'])) if g_]
 CX = [Cut(g, 60) for g in (W, ALL, isl, opened, BL.buffer(.02))]; GO = []

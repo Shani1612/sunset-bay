@@ -232,7 +232,6 @@ grass = []
 for g in polys(I):
     if g.intersection(dk.buffer(1)).area > .15 * g.area or g.buffer(-1.05).is_empty: continue
     q = g.buffer(-.3).difference(PS.buffer(1.6)).buffer(-.5, join_style=1).buffer(.5, join_style=1); grass += [a for a in polys(q) if a.area > 5]
-BARE = box(1500, 470, 1768, 514); grass = [b for a in grass for b in polys(a.difference(BARE))]      # (Kaplan's islands by the Azrieli Center are paved, no grass and no palms: the municipality's picture of 2023, photographs of 2023 and 2025)
 GR = unary_union(grass); IP = I.difference(GR)
 if '-v' in sys.argv: print(round(time.time() - t0, 1), 'the kerbs')
 # ---- the kerbs, each a line with the pavement on its right: 'k' plain stone, 'rw' red-white

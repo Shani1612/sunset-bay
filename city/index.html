@@ -1466,7 +1466,7 @@ vec3 aRefl(vec3 V,vec3 N,float f0,vec3 tint){vec3 R=reflect(-V,N);float f=f0+(1.
 `;
 // (each kind: the window's width and height, frame each side as a part of it, depth, the frame's and the glass's colours, how much it mirrors, the rooms' share lit)
 const AZ_KIND={
-  az_grid:{w:1.5625,h:1.925,a:0.145,b:0.135,d:0.30,cf:[0.66,0.645,0.60],cg:[0.55,0.86,1.35],f:0.13,lit:0.33,tall:1,span:0,fl:2},
+  az_grid:{w:1.5625,h:1.925,a:0.145,b:0.135,d:0.30,cf:[0.66,0.645,0.60],cg:[0.55,0.86,1.35],f:0.13,lit:0.13,tall:1,span:0,fl:2},
   az_fin:{w:1.2,h:3.85,a:0.13,b:0.02,d:0.42,cf:[0.60,0.64,0.67],cg:[0.76,0.92,1.02],f:0.30,lit:0.0,tall:0,span:0.10,fl:1},
   az_glassB:{w:1.5,h:3.8,a:0.028,b:0.012,d:0.06,cf:[0.34,0.37,0.40],cg:[0.74,0.93,1.08],f:0.30,lit:0.30,tall:0,span:0.24,fl:1},
   az_glassD:{w:1.6,h:3.85,a:0.022,b:0.014,d:0.08,cf:[0.13,0.14,0.15],cg:[0.72,0.80,0.86],f:0.24,lit:0.30,tall:0,span:0.2,fl:1},
@@ -1496,12 +1496,12 @@ diffuseColor.rgb=cf*dirt*(1.0-op)+cf*0.40*(op-gl)+gl*mix(vec3(0.016,0.022,0.025)
 ${K.res?'float rl=gl*bal*aP(y,0.60,0.91,wy);diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.16,0.20,0.21),cf*0.8,step(0.6,fract(aC.g*13.7))),rl*0.75);gl*=1.0-rl*0.6;':''}
 ${K.tall?`{float jx=1.0-aP(x,0.011,0.989,wx),jy=1.0-aP(y,0.011,0.989,wy);diffuseColor.rgb*=1.0-0.5*(1.0-op)*(1.0-far)*max(jx,jy);}float teal=step(0.80,h1)*(1.0-cr)*(1.0-far);diffuseColor.rgb+=gl*(vec3(0.0,0.006,0.022)+teal*vec3(0.010,0.095,0.120)*(0.4+h2));`:''}float blind=step(0.80,h2)*(1.0-far)+0.20*far;diffuseColor.rgb+=gl*(1.0-sp)*(1.0-cr)*blind*vec3(0.085,0.090,0.082)*(0.4+0.6*h1)${K.tall?'*0.35':''};
 aEm+=gl*aRefl(V,nn,${f(K.f)}*(1.0-0.45*cr),cg)*(1.0-0.30*sp);
-float fl=floor(c.y/${f(K.fl)}),r2=aH(vec2(fl,s)*7.7),gw=2.0+floor(r2*5.0),gx=floor((c.x+floor(r2*31.0))/gw),r1=aH(vec2(gx,fl)*3.1+s),sh=${f(K.lit)}*(1.0-0.62*aLate)*(0.35+1.3*aH(vec2(fl*0.31,s)+2.0)),on=step(1.0-sh,r1)*(0.35+0.65*h1)*(0.55+0.45*aH(vec2(gx,fl)+9.0));
+float fl=floor(c.y/${f(K.fl)}),r2=aH(vec2(fl,s)*7.7),gw=${K.tall?'5.0+floor(r2*14.0)':'2.0+floor(r2*5.0)'},gx=floor((c.x+floor(r2*31.0))/gw),r1=aH(vec2(gx,fl)*3.1+s),sh=${f(K.lit)}*(1.0-0.62*aLate)*(0.35+1.3*aH(vec2(fl*0.31,s)+2.0)),on=step(1.0-sh,r1)*(0.35+0.65*h1)*(0.55+0.45*aH(vec2(gx,fl)+9.0));
 on+=(1.0-step(1.0-sh,r1))*step(0.93,h3)*0.16;on=mix(on,sh*0.52,far2*0.85);
 vec3 lc_=mix(vec3(1.0,0.76,0.48),vec3(0.90,0.95,1.0),step(0.5,aH(vec2(gx*0.5,fl)*1.3+s+3.0)));lc_=mix(lc_,vec3(0.96,0.86,0.72),far2);
 aEm+=gl*(1.0-sp)*(1.0-cr)*aN*on*lc_*(0.50+0.55*smoothstep(500.0,2600.0,distance(cameraPosition,aW)))*(0.62+0.6*(1.0-fract(y))*(1.0-far));
 aEm+=aN*(1.0-cr)*((1.0-op)*cf+gl*0.05)*(vec3(0.115,0.082,0.050)*exp(-max(aW.y,0.0)/38.0)+vec3(0.016,0.019,0.027));   // (the city's own glow on it, from below)
-aEm+=cr*aN*(op*vec3(0.62,0.78,1.0)*(0.40+0.85*y)+(1.0-op)*vec3(0.20,0.25,0.32));
+${K.tall?`aEm+=aN*(1.0-op)*cf*vec3(0.62,0.66,0.92)*(0.20+0.30*exp(-max(aW.y-4.0,0.0)/16.0)+0.17*exp(-t/16.0))*(1.0-0.25*far);aEm+=aN*(op-gl)*vec3(0.05,0.055,0.08);`:'aEm+=cr*aN*(op*vec3(0.62,0.78,1.0)*(0.40+0.85*y)+(1.0-op)*vec3(0.20,0.25,0.32));'}
 }`).replace('#include <emissivemap_fragment>','totalEmissiveRadiance+=aEm;').replace('#include <fog_fragment>',AZ_FOG).replace('void main()',`float aV(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(aH(i),aH(i+vec2(1,0)),f.x),mix(aH(i+vec2(0,1)),aH(i+vec2(1,1)),f.x),f.y);}
 float wfbm2(vec2 p){return aV(p)*0.6+aV(p*3.1)*0.4;}\nvoid main()`);};
   M.customProgramCacheKey=()=>n;return M;}
@@ -1527,14 +1527,14 @@ float c=floor(mod(u/4.4,5.0)),w=c<2.0?1.0:0.0,hole=AP(u/4.4,0.36,0.64,fx)*AP(aW.
     I.onload=()=>{const g=T.image.getContext('2d'),P=[[512,512],[1280,1024],[512,0],[512,1024],[1280,512],[512,512]];P.forEach(([x,y],i)=>{g.drawImage(I,x,y,256,256,i*256,0,256,256);g.fillStyle='#2a2c2f';g.fillRect(i*256,0,7,256);g.fillRect(i*256+128,0,2,256);});g.fillRect(0,0,1536,5);g.fillRect(0,250,1536,6);T.needsUpdate=true;};I.src='assets/tex/shops.jpg';
     const M=S({color:0x3a3d40,map:T,emissive:0xffffff,emissiveMap:T,emissiveIntensity:0.4,roughness:0.08,metalness:0});M.userData.ngt=[0.32,0.95];return azGlassy(M,0.07,'shop');}
   if(n==='az_win'){const T=azCan(256,64,g=>{g.fillStyle='#1b2226';g.fillRect(0,0,256,64);g.fillStyle='#4d5357';for(let i=0;i<4;i++)g.fillRect(i*64,0,3,64);g.fillRect(0,0,256,3);},9.6,4);return azGlassy(S({map:T,roughness:0.12}),0.16,'win');}
-  if(n==='az_glass'){const M=S({color:lc('#29413d'),roughness:0.06,transparent:true,opacity:0.5,depthWrite:false});return azGlassy(M,0.16,'glass');}
+  if(n==='az_glass'){const M=S({color:lc('#29413d'),roughness:0.06,transparent:true,opacity:0.5,depthWrite:false,emissive:lc('#a9c8d8'),emissiveIntensity:0});M.userData.ngt=[0,0.10];return azGlassy(M,0.16,'glass');}
   if(n==='az_canopy'){const M=S({color:lc('#7f948a'),roughness:0.42,metalness:0.35,side:THREE.DoubleSide,emissive:lc('#bfe8d8'),emissiveIntensity:0});M.userData.ngt=[0,0.22];return M;}
   if(n==='az_yel'){const M=S({map:azCan(512,128,g=>{for(let i=0;i<16;i++)for(let j=0;j<3;j++){g.fillStyle=r()<0.42?['#d9b41c','#e8c62e','#c99f12'][r()*3|0]:['#15181a','#1d2225','#23292c'][r()*3|0];g.fillRect(i*32+1,j*43+1,30,41);}g.strokeStyle='#8a8c8c';for(let i=0;i<=16;i++)g.strokeRect(i*32,-2,0.1,140);},24,4.6),roughness:0.2});return azGlassy(M,0.07,'yel');}
   if(n==='az_net')return S({map:azCan(128,128,g=>{g.fillStyle='#12151a';g.fillRect(0,0,128,128);g.fillStyle='#2a3038';for(let i=0;i<4;i++)g.fillRect(i*32,0,3,128);g.fillRect(0,0,128,4);g.fillRect(0,64,128,3);},4,4),roughness:0.85});
   if(n==='az_scr')return S({map:azCan(128,128,g=>{g.fillStyle='#d69a14';g.fillRect(0,0,128,128);g.fillStyle='#a87408';for(let i=0;i<8;i++)g.fillRect(i*16,0,2,128);g.fillStyle='#8c6108';g.fillRect(0,0,128,4);g.fillRect(0,62,128,4);},5,5.6),roughness:0.7});
   if(n==='az_clad'){const M=S({vertexColors:true,roughness:0.36,metalness:0.35,map:azCan(512,128,g=>{for(let i=0;i<8;i++){const v=226+r()*16|0,G=g.createLinearGradient(0,0,0,128);G.addColorStop(0,'rgb('+(v+8)+','+(v+7)+','+(v+4)+')');G.addColorStop(1,'rgb('+(v-12)+','+(v-13)+','+(v-15)+')');g.fillStyle=G;g.fillRect(i*64,0,64,128);g.fillStyle='rgba(90,86,80,0.55)';g.fillRect(i*64,0,1,128);g.fillStyle='rgba(255,255,255,0.5)';g.fillRect(i*64+1,0,1,128);}},9.6,1.73)});M.emissive.setRGB(1,0.88,0.72);M.emissiveMap=M.map;M.emissiveIntensity=0;M.userData.ngt=[0,0.07];return azGlassy(M,0.035,'clad');}
   if(n==='az_joint')return S({color:lc('#4a4033'),roughness:0.6,metalness:0.4});
-  if(n==='az_soff'){const M=S({vertexColors:true,roughness:0.6,map:azCan(256,256,g=>{g.fillStyle='#e6e4de';g.fillRect(0,0,256,256);g.fillStyle='#bdbab2';for(let i=0;i<4;i++){g.fillRect(i*64,0,2,256);g.fillRect(0,i*64,256,2);}g.fillStyle='#fff8e4';for(const [x,y] of [[32,32],[160,160]]){g.beginPath();g.arc(x,y,7,0,7);g.fill();}},9.6,9.6),emissive:lc('#ffdcae')});M.userData.ngt=[0.10,0.55];return M;}
+  if(n==='az_soff'){const M=S({vertexColors:true,roughness:0.6,map:azCan(256,256,g=>{g.fillStyle='#dcdbd7';g.fillRect(0,0,256,256);g.fillStyle='#bdbab2';for(let i=0;i<4;i++){g.fillRect(i*64,0,2,256);g.fillRect(0,i*64,256,2);}g.fillStyle='#fff8e4';for(const [x,y] of [[32,32],[160,160]]){g.beginPath();g.arc(x,y,7,0,7);g.fill();}},9.6,9.6),emissive:lc('#ffe6c4')});M.userData.ngt=[0.02,0.42];return M;}
   if(n==='az_lawn')return S({vertexColors:true,roughness:0.95,map:azCan(256,256,g=>{g.fillStyle='#5b7f3a';g.fillRect(0,0,256,256);for(let i=0;i<5200;i++){const v=r();g.fillStyle='rgb('+(66+v*44|0)+','+(100+v*50|0)+','+(40+v*30|0)+')';g.fillRect(r()*256,r()*256,1.5,3);}},4,4)});
   if(n==='az_dome'){const M=S({color:lc('#3f5f78'),roughness:0.08,metalness:0.1,transparent:true,opacity:0.86,depthWrite:true,emissive:lc('#ffdba6')});M.userData.ngt=[0,0.35];return azGlassy(M,0.22,'dome');}
   if(n==='az_name'){const T=azCan(1024,1024,g=>{g.clearRect(0,0,1024,1024);const L=[['מלון השער','900 118px'],['אופק','900 124px'],['מרכז עזריאלי','800 118px'],['בית אורן','800 112px'],['סטודיו מרום','800 104px'],['קפה רציף','800 112px'],['ספרי הגשר','800 108px'],['','']];g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.direction='rtl';L.forEach(([t,f],i)=>{if(!t)return;g.font=f+' Heebo, Arial';const w=g.measureText(t).width;g.save();g.translate(512,i*128+68);g.scale(980/w,1);g.fillText(t,0,0);g.restore();});});
@@ -4158,7 +4158,7 @@ function tlvProps(){
   for(const c of TLVD.roads.signs||[]){const e=E[c.e];if(!okS(e))continue;const end=c.s>e.L/2?1:0,d=end?1:-1;if(!(d>0?e.lf:e.lb))continue;
     const X=(e.xs||[]).find(x=>x.end===end),S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5);
     if(pole(e,d,S,-d,[[c.t==='stop'?10:11,0.7,t=>[-t[2]*d,-t[3]*d]]]))NS.stop++;}
-  try{tlvStreetPlace({E,ND,at,ok,put,H,STF,DZE,cross,TR,freeAt});}catch(e){console.warn('tlv street',e);}
+  try{const near=(x,z)=>!!(TLVD.az&&TLVD.az.rt)&&x>1555&&x<1775&&z>205&&z<478;tlvStreetPlace({E,ND,at,ok:(x,z,r,m)=>!near(x,z)&&ok(x,z,r,m),put,H,STF,DZE,cross,TR,freeAt:(x,z)=>!near(x,z)&&freeAt(x,z)});}catch(e){console.warn('tlv street',e);}
   tlvSignMeshes(SG,SPo);TLVS.signs=NS;
   thingSet('Lamp',lamps);for(const [x,y,z,a] of lamps)LAMPF.list.push([x+Math.sin(a)*2.05,y,z+Math.cos(a)*2.05,1,0.74,0.46]);
   {const Hh=[],Pp=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);Hh.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);

@@ -226,7 +226,7 @@ near(1660, 390); M_ = Polygon(MU['mall']).buffer(0); T3 = [Polygon(TR), Polygon(
 OR = lambda x, z: (x, z + (480 - z) * .017); PXR = lambda i, j: OR(1545 + i * .14706, 200 + j * .14706); PXG = lambda i, j: (1545 + i * .14706, 200 + j * .14706)
 gbox = [(1596.3, 435.9), (1604.8, 421.2), (1618.6, 429.1), (1610.1, 443.8)]; GB = Polygon(gbox); prism = [(1709.6, 290.5), (1722.1, 299.2), (1709.6, 306.4)]
 body = M_.difference(unary_union([GB.buffer(.05, join_style=2), Polygon(prism).buffer(.02, join_style=2)])); body = max(body.geoms, key=lambda g: g.area) if body.geom_type[0] == 'M' else body
-low = M_.union(U3.buffer(.05)).buffer(.02).buffer(-3.2, join_style=2).difference(U3).difference(GB); low = max(low.geoms, key=lambda g: g.area) if low.geom_type[0] == 'M' else low
+low = M_.union(U3.buffer(.05)).buffer(.02).buffer(-3.2, join_style=2).difference(U3).difference(GB); LOW = [g for g in getattr(low, 'geoms', [low]) if g.area > 12]; low = unary_union(LOW)
 def nrm(a, b): d = (np.array(b, float) - np.array(a, float)); d /= np.linalg.norm(d); return np.array((d[1], -d[0]))
 off = lambda p, n, d: (p[0] + n[0] * d, p[1] + n[1] * d)
 def zone(x, z):                                                     # (which front this piece of the edge is)
@@ -244,25 +244,25 @@ r = [p for i, p in enumerate(r) if math.dist(p, r[i - 1]) > .02]
 for a, b in zip(r, r[1:] + [r[0]]):
     l = math.dist(a, b); m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zz = zone(m.x, m.y)
     if l < .05 or U3.buffer(.5).contains(m) or sbox(1694, 340, 1718, 388).contains(m) or GB.buffer(.3).contains(m) or Polygon(prism).buffer(.3).contains(m): s += l; continue
-    n = nrm(a, b); EDGE.append((a, b, zz)); y0 = 0 if zz == 'flank' else 6.2 if zz == 'led' else GF
+    n = nrm(a, b); EDGE.append((a, b, zz)); y0 = 0 if zz == 'flank' else 6.2 if zz == 'led' else GF; k0 = 3 if zz == 'prow' else 0       # (at Begin the lowest panel is one tall plain sheet: 12.3.2026)
     if zz != 'led':
-        for k in range(-3 if y0 == 0 else 0, 8):                    # (a band: it leans out a little at its foot; the joint under it is dark and deep)
-            yb = max(y0, GF + k * BH); yt = GF + (k + 1) * BH - .22
+        for k in range(-3 if y0 == 0 else k0, 8):                    # (a band: it leans out a little at its foot; the joint under it is dark and deep)
+            yb = GF if k0 and k == k0 else max(y0, GF + k * BH); yt = GF + (k + 1) * BH - .22
             if yt < .3: continue
             P = [(*off(b, n, .10),), (*off(a, n, .10),)]; quadw('az_clad', P[1], P[0], yb, yt, s, s + l, 0, yt - yb, C_); quadw('az_joint', a, b, yt, yt + .22, s, s + l, 0, .22); poly('az_paint', [(P[0][0], yt, P[0][1]), (P[1][0], yt, P[1][1]), (a[0], yt, a[1]), (b[0], yt, b[1])][::-1], [(0, 0)] * 4, (.5, .49, .46)); poly('az_paint', [(P[0][0], yb, P[0][1]), (P[1][0], yb, P[1][1]), (a[0], yb, a[1]), (b[0], yb, b[1])], [(0, 0)] * 4, (.3, .29, .27))
     quadw('az_glass', off(a, n, -.1), off(b, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); quadw('az_glass', off(b, n, -.1), off(a, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); beam('az_paint', (*off(a, n, -.1)[:1], TOP + 1.17, off(a, n, -.1)[1]), (off(b, n, -.1)[0], TOP + 1.17, off(b, n, -.1)[1]), .06, STEEL)
     quadw('az_panel', off(b, n, -.45), off(a, n, -.45), HM, TOP, 0, l, 0, .6, (.7, .69, .66)); poly('az_panel', [(b[0], TOP, b[1]), (a[0], TOP, a[1]), (*off(a, n, -.45)[:1], TOP, off(a, n, -.45)[1]), (off(b, n, -.45)[0], TOP, off(b, n, -.45)[1])], [(0, 0)] * 4, (.85, .84, .81))
     s += l
 cap('az_soff', body, GF, False, (.86, .85, .82))
-for q in ([low.exterior] + list(low.interiors)):                     # (the ground floor behind the columns: shop fronts, dark glass, bare wall)
-    rr = pos(q.coords[:-1]); rr = rr if q is low.exterior else rr[::-1]; s = 0
+for q, q0 in [(q, g) for g in LOW for q in [g.exterior] + list(g.interiors)]:                     # (the ground floor behind the columns: shop fronts, dark glass, bare wall)
+    rr = pos(q.coords[:-1]); rr = rr if q is q0.exterior else rr[::-1]; s = 0
     for a, b in zip(rr, rr[1:] + [rr[0]]):
         l = math.dist(a, b); m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
         if l < .05: continue
         if U3.distance(m) < .3: s += l; continue
         zz = zone(m.x, m.y); mt = 'az_conc' if zz == 'flank' or zz == 'south' and m.x > 1630 else 'az_shop'
         quadw(mt, a, b, 0, GF, s, s + l, 0, 5.6 if mt == 'az_shop' else GF, W if mt == 'az_shop' else (.7, .68, .64)); s += l
-solids.append([[list(p) for p in low.exterior.coords[:-1]], HM, 0])
+solids += [[[list(p) for p in g.exterior.coords[:-1]], HM, 0] for g in LOW]
 ce = M_.union(U3).buffer(-.95).exterior; k = round(ce.length / 8.2)
 for i in range(k):
     p = ce.interpolate(i / k, normalized=True)
@@ -280,10 +280,10 @@ wall('az_yel', pos(scale(prism, -1.4)), 0, 21.6); glassbox(prism, 22, 2.6, FRM, 
 # (the round screen on the corner: 26 m by 11.6, a dark back, the open hall under it)
 arc = [np.array(a) for a, b, z in EDGE if z == 'led'] + [np.array([b for a, b, z in EDGE if z == 'led'][-1])]; al = LineString(arc); al = LineString([al.interpolate(i / 26, normalized=True) for i in range(27)]); pp = [np.array(p) for p in al.coords]; tot = al.length; s = 0; ns = [nrm(a, b) for a, b in zip(pp, pp[1:])]; ns = [ns[0]] + [(u + v) / np.linalg.norm(u + v) for u, v in zip(ns, ns[1:])] + [ns[-1]]
 for i, (a, b) in enumerate(zip(pp, pp[1:])):
-    l = math.dist(a, b); f = lambda p, k, d: off(p, ns[k], d); u0, u1 = 1 - s / tot, 1 - (s + l) / tot; quadw('az_led', f(a, i, .6), f(b, i + 1, .6), 6.5, 18.4, u0, u1, 0, 1); s += l
-    for y0, y1 in ((6.1, 6.5), (18.4, 18.9)): quadw('az_paint', f(a, i, .7), f(b, i + 1, .7), y0, y1, 0, 1, 0, 1, (.20, .20, .21))
-    for y, up in ((18.9, 1), (6.1, 0)): P = [(f(b, i + 1, .7)[0], y, f(b, i + 1, .7)[1]), (f(a, i, .7)[0], y, f(a, i, .7)[1]), (f(a, i, -1)[0], y, f(a, i, -1)[1]), (f(b, i + 1, -1)[0], y, f(b, i + 1, -1)[1])]; poly('az_paint', P if up else P[::-1], [(0, 0)] * 4, (.75, .74, .72))
-    quadw('az_panel', a, b, 18.9, TOP, 0, l, 0, 1.3, (.8, .79, .76)); quadw('az_panel', a, b, GF, 6.1, 0, l, 0, 1.5, (.7, .69, .66))
+    l = math.dist(a, b); f = lambda p, k, d: off(p, ns[k], d); u0, u1 = 1 - s / tot, 1 - (s + l) / tot; quadw('az_led', f(a, i, .6), f(b, i + 1, .6), 5.0, 18.4, u0, u1, 0, 1); s += l
+    for y0, y1 in ((4.6, 5.0), (18.4, 18.9)): quadw('az_paint', f(a, i, .7), f(b, i + 1, .7), y0, y1, 0, 1, 0, 1, (.20, .20, .21))
+    for y, up in ((18.9, 1), (4.6, 0)): P = [(f(b, i + 1, .7)[0], y, f(b, i + 1, .7)[1]), (f(a, i, .7)[0], y, f(a, i, .7)[1]), (f(a, i, -1)[0], y, f(a, i, -1)[1]), (f(b, i + 1, -1)[0], y, f(b, i + 1, -1)[1])]; poly('az_paint', P if up else P[::-1], [(0, 0)] * 4, (.75, .74, .72))
+    quadw('az_panel', a, b, 18.9, TOP, 0, l, 0, 1.3, (.8, .79, .76))
 # (words on the walls: made-up names; the mall's own name and the station's are real place names)
 def onwall(z, t0, t1, y0, y1, row, C=W, m='az_name', pick=None, rows=8):
     E = [(a, b) for a, b, k in EDGE if k == z and math.dist(a, b) > 4]; E = [e for e in E if not pick or pick(e)]; a, b = max(E, key=lambda e: math.dist(*e)); a, b = np.array(a), np.array(b); letters(a + (b - a) * t0, a + (b - a) * t1, y0, y1, row, C, .3, rows, m)
@@ -295,13 +295,13 @@ e_ = [(a, b) for a, b, k in EDGE if k == 'east' and max(a[1], b[1]) < 296 and ma
 e_ = [(a, b) for a, b, k in EDGE if k == 'bowl' and 1744 < (a[0] + b[0]) / 2 < 1746.5 and math.dist(a, b) > 6]; e_ and screen(*[off(p, nrm(*e_[0]), .1) for p in e_[0]], 5.4, 18.2)
 # (doors: glass leaves in a white frame, set in the ground floor)
 def door(p, n, w, row=None):
-    p, n = np.array(p, float), np.array(n, float) / np.linalg.norm(n); t = np.array((n[1], -n[0])); q = low.exterior.interpolate(low.exterior.project(Point(p))); p = np.array((q.x, q.y)); an = math.atan2(t[1], t[0]); f = lambda u, v: p + t * u + n * v
+    p, n = np.array(p, float), np.array(n, float) / np.linalg.norm(n); t = np.array((n[1], -n[0])); g_ = min(LOW, key=lambda g: g.distance(Point(p))).exterior; q = g_.interpolate(g_.project(Point(p))); p = np.array((q.x, q.y)); an = math.atan2(t[1], t[0]); f = lambda u, v: p + t * u + n * v
     bx('az_paint', *f(0, .25), w + .8, .5, 3.1, 4.3, an, WHITE, True); [bx('az_paint', *f(sg * (w / 2 + .2), .25), .4, .5, 0, 3.1, an, WHITE) for sg in (-1, 1)]; k = round(w / 1.25)
     for i in range(k + 1): e = f(-w / 2 + w * i / k, .3); beam('az_paint', (e[0], 0, e[1]), (e[0], 3.1, e[1]), .08, STEEL)
     a, b = (f(w / 2, .02), f(-w / 2, .02)); a, b = (a, b) if np.dot(nrm(a, b), n) > 0 else (b, a); quadw('az_shop', tuple(a + n * .08), tuple(b + n * .08), .05, 3.1, 0, w, 0, 5)
     if row is not None: quadw('az_sign', tuple(a + n * .52), tuple(b + n * .52), 3.2, 4.2, .5 + w / 14, .5 - w / 14, 1 - (row + 1) / 4, 1 - row / 4)
     bx('az_paint', *f(0, 1.6), w, 2.2, .012, .03, an, (.10, .10, .11))
-for p, n, w, k in (((1612, 449), (-.8, .6), 10, 0), ((1611, 414), (-1, 0), 7.5, 0), ((1665.7, 276), (-1, 0), 7.5, 0), ((1688, 248), (0, -1), 7.5, 0), ((1711.3, 322), (1, 0), 10, 0), ((1711.3, 268), (1, 0), 6, 1), ((1705, 424.5), (-.49, .87), 10, 0), ((1729, 427.5), (.7, .7), 6, 2)): door(p, n, w, k)
+for p, n, w, k in (((1612, 449), (-.8, .6), 10, 0), ((1611, 414), (-1, 0), 7.5, None), ((1665.7, 276), (-1, 0), 7.5, 0), ((1688, 248), (0, -1), 7.5, 0), ((1711.3, 322), (1, 0), 10, 0), ((1711.3, 268), (1, 0), 6, 1), ((1705, 424.5), (-.49, .87), 10, 0), ((1729, 427.5), (.7, .7), 6, 2)): door(p, n, w, k)
 # (the roof: gardens, the white ring, shades, stars, the dome in its ring of triangles, the court, the bowl)
 roof = body.difference(U3.buffer(.05)); dome = PXR(975, 1262); ringc = PXR(968, 452); bowl = PXR(1205, 1400); court = PXR(581, 1387); inn = roof.buffer(-.5)
 terr = inn.intersection(Polygon([PXR(*p) for p in ((400, 1370), (700, 1260), (860, 1240), (880, 1440), (640, 1700), (480, 1790), (380, 1650))])); se = inn.intersection(sbox(1682, 386, 1760, 445)).difference(terr); nor = inn.difference(terr).difference(se); dm = Point(dome).buffer(19.4, 24)
@@ -398,7 +398,7 @@ x, z = PXG(1168, 1707); wall('az_panel', circ(x, z, 2.8, 24), 0, .6, WHITE); cap
 x, z = PXG(1190, 1788); pv = shapely.affinity.scale(Point(x, z).buffer(1, 20), 7, 3.8); wall('az_glass', pv.exterior.coords[:-1], 0, 3); wall('az_shop', scale(pv.exterior.coords[:-1], -.5), 0, 3); slab('az_paint', shapely.affinity.scale(pv, 1.12, 1.18), 3, 3.35, WHITE); solids.append([[list(p) for p in pv.exterior.coords[:-1:3]], 3.3, 0])
 for i, j, k in ((1175, 1860, .75), (1210, 1875, .6), (1280, 1850, .85), (1262, 1872, .7), (1245, 1770, .75), (1110, 1795, .5), (1122, 1822, .5)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 0, 0, k])
 hedge_([PXG(*p) for p in ((1090, 1800), (1100, 1770), (1140, 1768))], .9, False); hedge_([PXG(*p) for p in ((1150, 1840), (1165, 1880), (1210, 1900), (1290, 1885))], .8, False)
-for i, j in ((548, 1770), (600, 1778), (650, 1786), (590, 1795), (712, 1822), (745, 1838), (822, 1845), (850, 1850), (880, 1856), (518, 870), (476, 960), (490, 942), (433, 1080), (428, 1112), (396, 1180), (385, 1210), (352, 1330), (349, 1355), (330, 1420), (1100, 1880), (1140, 1890), (1185, 1935)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 2, 0, .42])
+for i, j in ((548, 1770), (600, 1778), (650, 1786), (590, 1795), (712, 1822), (745, 1838), (822, 1845), (850, 1850), (880, 1856), (518, 870), (476, 960), (490, 942), (433, 1080), (428, 1112), (396, 1180), (385, 1210), (352, 1330), (349, 1355), (330, 1420), (1100, 1880), (1140, 1890), (1185, 1935)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 2, 0, .33])
 A['rt'] = RT + GT; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
 json.dump(A, open(ROOT + '/city/assets/tlv/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 def bench(x, z, an): bx('az_paint', x, z, 1.9, .5, .40, .47, an, (.36, .22, .12), True); ca, sa = math.cos(an), math.sin(an); bx('az_paint', x - sa * .27, z + ca * .27, 1.9, .06, .55, .9, an, (.36, .22, .12), True); [bx('az_paint', x + ca * u, z + sa * u, .07, .5, 0, .42, an, DARK) for u in (-.75, .75)]
@@ -407,6 +407,20 @@ for x, z, an in ((1597, 449, 2.3), (1601, 455.5, 2.4), (1592, 412, 1.9), (1595, 
 for x, z in ((1594, 446), (1593.5, 408), (1614, 464.5), (1699, 457), (1716, 330)): bin_(x, z)
 x, z = 1598.5, 446.5; [beam('az_paint', (x + u, 0, z + v), (x + u, 2.4, z + v), .09, WHITE) for u in (-1.6, 1.6) for v in (-1.6, 1.6)]; [poly('az_paint', [(x + a[0] * 1.8, 2.4, z + a[1] * 1.8), (x + b[0] * 1.8, 2.4, z + b[1] * 1.8), (x, 3.3, z)][::k], [(0, 0)] * 3, (.88, .88, .87)) for k in (1, -1) for a, b in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ((1, -1), (1, 1), (-1, 1), (-1, -1)))]       # (the white kiosk at the main doors)
 for i in range(9): x, z = 1609.5 + .3 * i, 451 + i * .75; beam('az_paint', (x - .4, 0, z), (x - .4, .8, z), .05, STEEL); beam('az_paint', (x + .4, 0, z), (x + .4, .8, z), .05, STEEL); beam('az_paint', (x - .4, .8, z), (x + .4, .8, z), .05, STEEL)          # (stands for bicycles under the screen)
+KB = json.load(open(ROOT + '/city/assets/tlv/azr.json.txt'))['kerb']; nb = 0      # (steel bollards along the corner's kerb, 0.7 m in: 18.7.2023, 21.3.2025)
+for k_, *c in KB:
+    P_ = [(c[0] / 100, c[1] / 100)]
+    for i in range(2, len(c) - 1, 2): P_.append((P_[-1][0] + c[i] / 100, P_[-1][1] + c[i + 1] / 100))
+    if not any(1575 < x < 1650 and 415 < z < 480 for x, z in P_): continue
+    l_ = LineString(P_)
+    for sg in (1, -1):
+        o_ = l_.offset_curve(.7 * sg)
+        for g in getattr(o_, 'geoms', [o_]):
+            for t in np.arange(.8, g.length - .8, 1.9):
+                p = g.interpolate(t)
+                if 1578 < p.x < 1645 and 418 < p.y < 478 and M_.distance(p) < l_.interpolate(l_.project(p)).distance(M_) and M_.distance(p) < 22: wall('az_paint', circ(p.x, p.y, .08, 8), 0, .82, (.62, .63, .64)); cap('az_paint', circ(p.x, p.y, .08, 8), .82, True, (.7, .7, .7)); lines.append(['post', p.x, p.y, .1]); nb += 1
+print('bollards', nb); drv = Polygon([PXG(*p) for p in ((1162, 350), (1222, 362), (1256, 640), (1330, 700), (1440, 655), (1520, 600), (1558, 565), (1588, 600), (1520, 740), (1480, 800), (1440, 828), (1395, 760), (1250, 748), (1168, 706))]).buffer(1).difference(M_.buffer(.4)).difference(Point(PXG(1497, 668)).buffer(1.4)); cap('az_asph', drv, .034)
+isl_ = Polygon([PXG(*p) for p in ((1262, 715), (1300, 722), (1380, 750), (1330, 775), (1270, 760))]); slab('az_conc', isl_, 0, .16, (.8, .79, .76), False, mt='az_dirt')
 # (the east side: the drop-off under a white disc hung on a mast, the car park's mouth)
 x, z = PXG(1497, 668); wall('az_paint', circ(x, z, .35, 10), 0, 6.4, WHITE); n = 20; f = lambda a, r_, y: (x + r_ * math.cos(a), y, z + r_ * math.sin(a))
 for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; poly('az_paint', [f(b, .4, 4.5), f(a, .4, 4.5), f(a, 5.4, 5.7), f(b, 5.4, 5.7)], [(0, 0)] * 4, (.86, .86, .85)); poly('az_paint', [f(b, .4, 5.4), f(a, .4, 5.4), f(a, 5.4, 5.85), f(b, 5.4, 5.85)][::-1], [(0, 0)] * 4, (.30, .42, .62)); poly('az_paint', [f(b, 5.4, 5.7), f(a, 5.4, 5.7), f(a, 5.4, 5.85), f(b, 5.4, 5.85)], [(0, 0)] * 4, WHITE)
@@ -456,7 +470,7 @@ for a in ((1748, 888.7), (1779.5, 884.5), (1817, 883), (1843, 885)): bx('az_conc
 T = Polygon(A['trench'][0], A['trench'][1:]); rails = [g for q in A['rails'] for g in (lambda c: list(getattr(c, 'geoms', [c])))(LineString(q).intersection(sbox(1165, -950, 2700, 1720))) if g.length > 3]; RP = A['ramps']; lows = [(LineString([(x, z) for x, z, y in q['p']]), q) for q in RP]; deck = [Polygon(d) for d in A['deck']]; dk = unary_union(deck)
 rz = unary_union([q.buffer(3.4) for q in rails]); road = unary_union([l.buffer(q['w'] / 2, cap_style=2) for l, q in lows if q['t'] < 2]); sh_ = unary_union([l.buffer(q['w'] / 2 + 2.6, cap_style=2) for l, q in lows if q['t'] == 0])
 rv = unary_union([Polygon(r).buffer(0) for r in A['river']]).intersection(T.buffer(-1)).difference(sh_.buffer(.3)).difference(rz.buffer(.3)).buffer(-1.2).buffer(1.2); rest = T.difference(rv)
-st_ = rv.buffer(-7).buffer(4).buffer(-1.5)      # (the river in the dry season, as in the photographs of 2024: a brown bed, a narrow stream on its middle)
+st_ = rv.buffer(-.05)      # (the river fills its channel from wall to wall: photographs of 30.11.2024 and 10.3.2025)
 parts_ = [('az_ballast', rest.intersection(rz), YT - .06), ('az_asph', rest.difference(rz).intersection(sh_), YT - .07), ('az_dirt', rest.difference(rz).difference(sh_), YT - .07), ('az_dirt', rv.difference(st_), YT - 2.6), ('az_water', st_, YT - 2.66)]
 def cells(g):
     for i in range(10):
@@ -597,7 +611,7 @@ for nme in ('station0', 'station1'):
     N_ = 14                                                          # (the roof: an arch across, green glass between white ribs)
     lo = g.buffer(1.6, join_style=2); zs = np.linspace(z0 - 1.4, z1 + 1.4, 1 + round((z1 - z0) / 4)); row = []
     for z in zs:
-        t = lo.intersection(LineString([(1700, z), (1900, z)])); 
+        zc = min(max(z, z0 + 2.5), z1 - 2.5); t = lo.intersection(LineString([(1700, zc), (1900, zc)]))      # (at the ends the width a little way in, so the roof ends straight)
         if t.is_empty: t = lo.intersection(LineString([(1700, z + (1 if z < c.y else -1) * 1.5), (1900, z + (1 if z < c.y else -1) * 1.5)]))
         x0, x1 = t.bounds[0], t.bounds[2]; row.append([(x0 + (x1 - x0) * i / N_, 4.5 + 2.6 * math.sin(math.pi * i / N_), z) for i in range(N_ + 1)])
     for i in range(len(row) - 1):
