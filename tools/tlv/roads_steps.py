@@ -77,6 +77,14 @@ def band(e, q=None, g=0): q = q or e['q']; return unary_union([side(q, 1, e['hr'
 def side_pt(q, s, o): a, b = q.interpolate(max(0, s - .3)), q.interpolate(min(q.length, s + .3)); l = math.dist((a.x, a.y), (b.x, b.y)) or 1; p = q.interpolate(s); return (p.x - (b.y - a.y) / l * o, p.y + (b.x - a.x) / l * o)
 def outward(e, n):                                 # (a leg seen going out of node n: its line, right and left half widths, lanes on its right and left)
     f = e['a'] == n; return dict(e=e, f=f, q=e['q'] if f else LineString(list(e['q'].coords)[::-1]), r=e['hr'] if f else e['hl'], l=e['hl'] if f else e['hr'], nr=e['lf'] if f else e['lb'], nl=e['lb'] if f else e['lf'])
+# ---- no parking along the island of a divided main road: the island takes that room
+npm = 0
+for e in E.values():
+    if e['lo'] or e['mp'] or e['c'] != 'arterial': continue
+    for m, h, w in (('ml', 'hl', 'pl'), ('mr', 'hr', 'pr')):
+        if e[m] and e[w]: e[h] -= e[w]; e[w] = 0; e['src'][w] = 0; npm += 1
+    e['h'] = max(e['hl'], e['hr'])
+say('no parking at an island', npm)
 # ---- the profile fits between the houses: where one stands nearer than the kerb and a narrow pavement, the parked cars go first, then the lanes come down to the class's least
 HSF = D + '/raw-houses.pkl'; HS = pickle.load(open(HSF, 'rb')) if os.path.exists(HSF) else {os.path.basename(f): open(f).read() for f in glob.glob(OUT + '/t_*.json.txt') + [OUT + '/azt.json.txt']}      # (as muni_apply.py left them)
 def tiles(s): T = json.loads(s); return T, ({'': T} if 'buildings' in T else {k: json.loads(v) for k, v in T.items()})
@@ -380,6 +388,14 @@ def same(me, u, W_=4):                             # (one like it is there alrea
     return any(abs(u[0] * z[2] + u[1] * z[3]) > .8 and rect(z[:2], z[2:4], max(.5, (z[5] - z[4]) / 2 - .5), z[6] + 19).intersection(me).area > .3 * me.area for z in ZQ)
 def lay(b, W_, sig):
     _, q, u, v, h, me = b; ZX.append(me); LQ.append((me, sig)); ZQ.append([round(t, 3) for t in (*q, *u, -h, h, W_)])
+def whole(c):                                     # (the junction with the nodes its own short pieces lead to, where a street narrows or splits: the street goes on from there)
+    c = set(c); q = list(c)
+    while q:
+        for e in legs[q.pop()]:
+            if e['inJ']:
+                for m in (e['a'], e['b']):
+                    if m not in c: c.add(m); q.append(m)
+    return sorted(c)
 CAND = []
 for l in RUN:
     if not len(AT.query(l)): continue
@@ -411,7 +427,7 @@ def full(c):                                      # (no lights, but a crossing o
 def atlights(walk):                               # (walk: only from pavement to pavement)
     nl = 0; nol = []
     rn = {n for k in RJ['ring'] if k in E for n in (E[k]['a'], E[k]['b'])}      # (a roundabout: across every arm)
-    for n, sg_ in sorted([(n, any(N[m].get('sig') for m in c)) for c in JCL if any(N[n].get('sig') for n in c) or full(c) or rn & set(c) for n in c]):      # (a junction of several nodes: every street into it)
+    for n, sg_ in sorted([(n, any(N[m].get('sig') for m in c)) for c in JCL if any(N[n].get('sig') for n in c) or full(c) or rn & set(c) for n in whole(c)]):      # (a junction of several nodes: every street into it)
         for e in legs[n]:
             if e['lo'] or e['inJ'] or e['c'] == 'service' or e['k'] in RJ['ring']: continue
             at = e['a'] == n; s0, d_ = (e['s0'], 1) if at else (e['s1'], -1); q = substring(e['q'], *sorted((min(e['L'], max(0, s0 - 9 * d_)), min(e['L'], max(0, s0 + 26 * d_)))))
@@ -585,6 +601,12 @@ def emit(kd, P, k):                                # (what is left of a line bet
     g = shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g
     for h in getattr(g, 'geoms', [g]):
         if h.geom_type != 'LineString' or h.length < 1.5: continue
+        P_ = list(h.coords)                        # (no hook at its ends)
+        for _ in (0, 1):
+            while len(P_) > 2 and abs(RR.turn(*P_[:3])) > 18: P_.pop(0)
+            P_.reverse()
+        h = LineString(P_)
+        if h.length < 1.5: continue
         pt = PAT[kd]
         if pt:
             n = int((h.length + pt[1]) / sum(pt))

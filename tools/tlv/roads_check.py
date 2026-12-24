@@ -208,6 +208,11 @@ for e in E.values():
     if abs(g[i]) > RR.GRADE[e['c']] + .005: q = pt.interpolate(i * 3); bad('too steep', q.x, q.y, '%s %.0f%%' % (e['name'], abs(g[i]) * 100))
     for i in range(len(g) - 1):
         if abs(g[i + 1] - g[i]) > max(.013, 3.0 / RR.VR[e['c']] * 1.35): q = pt.interpolate(i * 3 + 3); bad('grade breaks', q.x, q.y, '%s %.1f%% in 3 m' % (e['name'], 100 * abs(g[i + 1] - g[i]))); break
+# ---- a marking with a hook in it
+for m_ in J['mk']:
+    if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:
+        for a_, b_, c_ in zip(m_[3], m_[3][1:], m_[3][2:]):
+            if abs(RR.turn(a_, b_, c_)) > 20 and min(math.dist(a_, b_), math.dist(b_, c_)) > .3: bad('hook in a marking', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:
