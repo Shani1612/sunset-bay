@@ -36,6 +36,9 @@ for r in B:
     g = wkb.loads(r['geometry']); c = P((g.centroid.x, g.centroid.y)); q = [Polygon([P(p) for p in a.exterior.coords]) for a in rings(g)]
     st = r.get('class') == 'train_station' or r.get('subtype') == 'transportation'
     if nm(r) in HIDE_NAMES or st and abs(c[0] - 1800) < 40 and 420 < c[1] < 660 or math.dist(c, (1686, 222)) < 14: hide.append(rid(r)); specials += q; feet[nm(r) or ('wing' if c[1] < 300 else 'station%d' % (c[1] > 560))] = [list(map(lambda p: [round(p[0], 2), round(p[1], 2)], a.exterior.coords[:-1])) for a in q]
+# (the Center's four outlines: the municipality's. OpenStreetMap's round tower was drawn from its leaning top, 15 m too far north, and its mall lacks the corner of Begin)
+MU = json.load(open(os.path.join(D, 'azrieli_mun.json'))); cr = MU['round']
+for k_, v_ in (('מרכז עזריאלי', MU['mall']), ('עזריאלי מרובע', MU['square']), ('עזריאלי משולש', MU['triangle']), ('עזריאלי עגול', [[round(cr[0] + cr[2] * math.cos(i * math.pi / 22), 2), round(cr[1] + cr[2] * math.sin(i * math.pi / 22), 2)] for i in range(44)])): feet[k_] = [v_]; specials.append(Polygon(v_).buffer(0))
 mask = unary_union([s.buffer(.5) for s in specials])
 for t, part in ((B, 0), (parts, 1)):
     for r in t:

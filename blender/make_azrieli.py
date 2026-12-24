@@ -9,7 +9,7 @@ import bpy, json, math, os, subprocess, sys, random
 import numpy as np
 from shapely.geometry import Polygon, LineString, Point, box as sbox
 from shapely.ops import unary_union
-import shapely
+import shapely, shapely.affinity
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); A = json.load(open(ROOT + '/city/assets/tlv/az.json.txt'))
 YT = A['yt']; YU = A['yu']; W = (1, 1, 1); R = random.Random(7)
 B = {}                                                            # (object, material) -> [pos, uv, color, normal]
@@ -68,8 +68,10 @@ def lattice(m, p, q, w, t, C=W, step=None):                       # a square lat
 circ = lambda x, z, r, n, a0=0.: [(x + r * math.cos(a0 + 2 * math.pi * i / n), z + r * math.sin(a0 + 2 * math.pi * i / n)) for i in range(n)]
 def scale(r, d): g = Polygon(r).buffer(d, join_style=2); return list(g.exterior.coords[:-1])
 WHITE, STEEL, DARK, RED, YEL = (.86, .86, .84), (.42, .43, .45), (.05, .055, .06), (.62, .07, .04), (.80, .50, .04); lines = []; solids = []; walks = []
-# ======== the three towers
-def facade(m, ring, y0, H, seed, tall=3, w=1.73, one=False):      # (windows of w across: a whole number on each side; one: round, counted once)
+# ======== the three towers (187, 169 and 154 m; the window's module counted in photographs of 10.3.2025 and 12.3.2026: 24 across a side of 37.5 m,
+# two rows a floor of 3.85 m, three or four rows of tall windows at the top, a crown of 7.2 m; roofs by the municipality's picture of 2023)
+MW = 1.5625; FH = 3.85; CROWN = 7.2; MU = json.load(open(ROOT + '/tools/tlv/azrieli_mun.json'))
+def facade(m, ring, y0, H, seed, tall=3, w=MW, one=False):         # (windows of w across: a whole number on each side; one: round, counted once)
     r = pos(ring); c = (tall / 8, seed, 0); u = 0; cx = sum(p[0] for p in r) / len(r); cz = sum(p[1] for p in r) / len(r)
     for a, b in zip(r, r[1:] + [r[0]]):
         l = math.dist(a, b)
@@ -77,23 +79,47 @@ def facade(m, ring, y0, H, seed, tall=3, w=1.73, one=False):      # (windows of 
         n = 1 if one else max(1, round(l / w)); N = None
         if one: N = [tuple(np.array((p[0] - cx, 0, p[1] - cz)) / math.dist(p, (cx, cz))) for p in (a, b)]
         quadw(m, a, b, y0, H, u, u + n, H - y0, 0, c, N); u += n
-def tower(ring, H, seed, tall, one=False, lift=8.):
-    facade('az_grid', ring, lift, H, seed, tall, one=one); g = Polygon(ring); inn = g.buffer(-.7, join_style=2)
-    slab('az_panel', g.difference(inn), H - .02, H + .35, WHITE, False); wall('az_panel', inn.exterior.coords[:-1], H - 4.2, H + .3, WHITE, inside=True); cap('az_roof', inn, H - 4.2)
-    lob = g.buffer(-2.2, join_style=2); wall('az_glass', lob.exterior.coords[:-1], 0, lift); cap('az_panel', g, lift, False, WHITE); solids.append([[list(p) for p in lob.exterior.coords[:-1]], H, 0])
-    ln = g.exterior; n = round(ln.length / 5.2)
-    for i in range(n): p = g.buffer(-.55).exterior.interpolate(i / n, normalized=True); q = circ(p.x, p.y, .45, 8); wall('az_panel', q, 0, lift, WHITE)
-    c = g.centroid; k = 1 if one else .9; core = rect(c.x, c.y, 17 * k, 12 * k, .5 if not one else 0)
-    slab('az_panel', core, H - 4.2, H + 1.6, (.62, .63, .64), False, mt='az_roof')
-    for i in range(7): a = i * 2.4 + seed * 5; d = 9.5 + 2.4 * (i % 3); bx('az_paint', c.x + math.cos(a) * d * .8, c.y + math.sin(a) * d * .8, 2.6 + i % 2, 2, H - 4.2, H - 1.9, a, (.55, .56, .57))
-    for i, h in enumerate((9, 6.5, 12)):                          # (thin aerials, a building maintenance arm)
-        a = i * 2.1 + seed; x, z = c.x + math.cos(a) * 6, c.y + math.sin(a) * 5; beam('az_paint', (x, H + 1, z), (x, H + 1 + h, z), .16, WHITE)
-        for j in range(3): beam('az_paint', (x - .7, H + h - j, z), (x + .7, H + h - j, z), .06, WHITE)
-    beam('az_paint', (c.x - 5, H + 2.6, c.y + 5), (c.x + 6, H + 3.4, c.y + 9), .5, (.7, .7, .68)); bx('az_paint', c.x - 4, c.y + 5, 2.4, 2, H - 4, H + 2.9, 0, (.7, .7, .68))
+CREAM = (.62, .54, .42); GREY = (.50, .51, .52); PLANT = (.40, .41, .42)
+def fan(x, z, y, s=1.7, h=1.5, a=0):                               # (a cooler: a white box with its dark fan)
+    bx('az_paint', x, z, s, s, y, y + h, a, (.72, .73, .73)); cap('az_paint', circ(x, z, s * .38, 8), y + h + .02, True, (.10, .11, .12))
+def tower(ring, H, seed, tall, one=False, pad=None):
+    n = math.floor((H - CROWN - tall * FH - .1) / (FH / 2)); lift = H - CROWN - tall * FH - n * FH / 2          # (whole rows down to the pavement: the towers stand on the ground beside the mall)
+    facade('az_grid', ring, lift, H, seed, tall, one=one); g = Polygon(ring); wall('az_conc', ring, 0, lift, (.6, .59, .56))
+    rim = g.buffer(-.9, join_style=2); walk = g.buffer(-3.4, join_style=2); D_ = 4.6                              # (the crown's back, a walk along it, the machines' pit)
+    slab('az_panel', g.difference(rim), H - .02, H + .12, WHITE, False); wall('az_panel', rim.exterior.coords[:-1], H - 1.4, H + .1, WHITE, inside=True)
+    cap('az_roof', rim.difference(walk), H - 1.4, True, CREAM); wall('az_panel', walk.exterior.coords[:-1], H - D_, H - 1.4, CREAM, inside=True); cap('az_roof', walk, H - D_, True, PLANT)
+    solids.append([[list(p) for p in g.buffer(-.1, join_style=2).exterior.coords[:-1]], H, 0]); c = g.centroid
+    if one:
+        disc = circ(c.x, c.y, 12.4, 44); slab('az_roof', disc, H - D_, H - .5, (.80, .80, .80), False)
+        for i in range(44): a = 2 * math.pi * i / 44; beam('az_paint', (c.x + 12.6 * math.cos(a), H - 1.3, c.y + 12.6 * math.sin(a)), (c.x + 18 * math.cos(a), H - 1.3, c.y + 18 * math.sin(a)), .16, WHITE)
+        for i in range(30):
+            a = 2 * math.pi * i / 30
+            if i % 6 != 5: fan(c.x + 15.2 * math.cos(a), c.y + 15.2 * math.sin(a), H - D_, 2.1, 1.9, a)
+    elif len(ring) == 3:
+        q = g.buffer(-9.2, join_style=2); slab('az_roof', q, H - D_, H - .5, (.80, .80, .80), False); L_ = g.buffer(-6.3, join_style=2).exterior; k = round(L_.length / 2.7)
+        for i in range(k): p = L_.interpolate(i / k, normalized=True); i % 9 < 7 and fan(p.x, p.y, H - D_, 2, 1.8)
+    else:
+        a0 = math.atan2(ring[1][1] - ring[0][1], ring[1][0] - ring[0][0]); q = rect(c.x, c.y, 19, 17, a0); slab('az_roof', q, H - D_, H - .3, (.50, .51, .52), False); ca, sa = math.cos(a0), math.sin(a0)
+        for i in range(5):
+            for j in range(4): u, v = -7.2 + i * 3.6, -5.8 + j * 3.8; fan(c.x + ca * u - sa * v, c.y + sa * u + ca * v, H - .3, 2.4, 1.7, a0)
+        L_ = g.buffer(-5.6, join_style=2).exterior; k = round(L_.length / 2.7)
+        for i in range(k): p = L_.interpolate(i / k, normalized=True); i % 8 < 6 and fan(p.x, p.y, H - D_, 2, 1.8, a0)
+    if pad: cap('az_paint', circ(pad[0], pad[1], 3.6, 24), H - .47, True, (.86, .86, .85)); cap('az_paint', circ(pad[0], pad[1], 3.0, 24), H - .45, True, (.72, .72, .72)); [bx('az_paint', pad[0] + x, pad[1] + z, w, d, H - .45, H - .43, 0, (.86, .86, .85)) for x, z, w, d in ((-1, 0, .4, 2.8), (1, 0, .4, 2.8), (0, 0, 1.6, .4))]
+def letters(a, b, y0, y1, row, C=W, out=.35, rows=8, m='az_name'):   # (words on a wall that goes a to b in a ring's order; the row of the sheet of names)
+    a, b = np.array(a, float), np.array(b, float); d = (b - a) / math.dist(a, b); n = np.array((d[1], -d[0])) * out; quadw(m, tuple(a + n), tuple(b + n), y0, y1, 1, 0, 1 - (row + 1) / rows, 1 - row / rows, C)
 F = {k: v[0] for k, v in A['feet'].items()}
-ctr = Polygon(F['עזריאלי עגול']).centroid; TR = circ(ctr.x, ctr.y, 21.6, 78); tower(TR, 187, .13, 3, True)
-tr = [(1628.6, 429), (1631, 431.4), (1677.6, 462.4), (1680.4, 461), (1680.4, 405.2), (1677.6, 403.6), (1628.8, 426.4)]; tower(tr, 169, .47, 4)
-sq = [tuple(p) for p in F['עזריאלי מרובע']]; q4 = Polygon(sq).minimum_rotated_rectangle.exterior.coords[:-1]; tower(q4, 154, .81, 3)
+cx_, cz_, cr_ = MU['round']; TR = circ(cx_, cz_, cr_, 88); tower(TR, 187, .13, 3, True, (cx_, cz_))
+tr = pos([tuple(max(MU['triangle'], key=lambda p: p[0] * k[0] + p[1] * k[1])) for k in ((0, -1), (1, 2), (-1, 0))]); tower(tr, 169, .47, 4, pad=tuple(np.mean(tr, 0)))
+q4 = pos([(1695.7, 354.3), (1728.2, 335.4), (1747.1, 367.8), (1714.6, 386.7)]); tower(q4, 154, .81, 3)
+def side(r, i): return np.array(r[i], float), np.array(r[(i + 1) % len(r)], float)
+def oncrown(r, i, t0, t1, H, row, C, h=4.6, y=-1.0): a, b = side(r, i); letters(a + (b - a) * t0, a + (b - a) * t1, H + y - h, H + y, row, C)
+for i in range(4):
+    a, b = side(q4, i); n = (b - a) / math.dist(a, b)
+    if n[0] < -.5 and n[1] > 0 or n[1] < -.5 and abs(n[0]) < .6 or n[1] > .5: oncrown(q4, i, .22, .82, 154, 0, (.72, .05, .04))
+for i in range(3): oncrown(tr, i, .03, .27, 169, 1, WHITE, 3.6, -1.4); oncrown(tr, i, .74, .97, 169, 1, WHITE, 3.6, -1.4)
+for a, b, t in ((*side(q4, 1), .33), (*side(q4, 3), .5)):              # (the square tower's own door: a white portal, dark glass)
+    d = (b - a) / math.dist(a, b); n = np.array((d[1], -d[0])); p = a + (b - a) * t; an = math.atan2(d[1], d[0])
+    bx('az_panel', *(p + n * .5), 11, 1.6, 0, 4.4, an, WHITE); f = lambda u, v: tuple(p + d * u + n * v); quadw('az_shop', f(-4.6, 1.34), f(4.6, 1.34), .1, 3.5, 0, 9.2, 0, 4.4); bx('az_panel', *(p + n * 2.4), 12, 4, 4.4, 4.75, an, WHITE, True)
 # ======== the towers round it: their own outlines and heights (OSM), one of three kinds of front
 At.o = 'AZF_round'
 KIND = ['az_glassB', 'az_band', 'az_glassD', 'az_band', 'az_glassB']
@@ -121,47 +147,53 @@ skin('az_glassD', r1, r1, 22.2, 46.3, 231, .3); skin('az_glassD', big, r2, 46.3,
 mid = [((p[0] + q.x) / 2, (p[1] + q.y) / 2) for p in Polygon(r2).exterior.coords[:-1] for q in [Polygon(r3).exterior.interpolate(Polygon(r3).exterior.project(Point(p)))]]
 skin('az_glassD', r2, r2, 138.8, 185, 231, .3); cap('az_roof', r2, 185); skin('az_glassD', Polygon(mid).convex_hull.exterior.coords[:-1], r3, 185, 231.3, 231.3, .3); cap('az_roof', r3, 231.3)
 slab('az_panel', scale(r3, -3), 231.3, 235.8, (.35, .36, .38), False); solids.append([r2, 231, 22])
-# ======== the tower in construction: the core at floor 88, the floors at 70, the fins to 45 (floors and fins: estimated)
-At.o = 'AZF_spiral'; sc = Polygon(F['מגדל הספירלה']).centroid; X, Z = sc.x, sc.y; FL = 3.85; NF = 70; NC = 88
-def fr(i): return 32.2 - 5.2 * min(1, i / 9) + (1.2 if i < 9 and i % 3 == 0 else 0)
-def ring(i, d=0, n=48): r = fr(i) + d; return [(X + (r + (1.1 * math.sin(2 * a + i * .11))) * math.cos(a), Z + (r + (1.1 * math.sin(2 * a + i * .11))) * math.sin(a)) for a in (2 * math.pi * k / n for k in range(n))]
+# ======== the Spiral, in construction (photographs of 27.7.2026 and 26.9.2026, carried on at the pace of the year before to December 2026: the core at
+# about 308 m, floors to 246, the skin of silver fins to about 195, its edge climbing round the tower as open steps; the lowest floors bare)
+At.o = 'AZF_spiral'; sc = Polygon(F['מגדל הספירלה']).centroid; X, Z = sc.x, sc.y; FL = 3.85; NF = 64; NC = 80; NA = 72; SK0 = 8; SKT = 50
+def step(i, k): t = (k / NA + .10) % 1; return i > 18 + 34 * t                    # (above the climbing edge the floors stand back)
+def fr(i, k=0): return (30.5 + (1.6 if i % 2 else 0) - .22 * i if i < SK0 else 27.6) - (1.9 if step(i, k) else 0)
+def ring(i, d=0): return [(X + (fr(i, k) + d) * math.cos(2 * math.pi * k / NA), Z + (fr(i, k) + d) * math.sin(2 * math.pi * k / NA)) for k in range(NA)]
+def clad(i, k): return SK0 <= i < SKT - (6 if (k // 6) % 3 == 0 else 0) and not 34 <= k < 38          # (the hoist's strip on the west stays open)
 for i in range(1, NF + 1):
-    y = i * FL; r = ring(i); wall('az_concRaw', r, y - .45, y, (1, .99, .95)); cap('az_concRaw', r, y - .45, False, (.52, .51, .5))
-    if i == NF or i < 10: cap('az_concRaw', r, y, True, (.7, .69, .67))
-    if i < NF:
+    y = i * FL; r = ring(i); vis = i < SK0 + 1 or i >= SKT - 8
+    if vis: wall('az_concRaw', r, y - .42, y, (1, .99, .95)); cap('az_concRaw', r, y - .42, False, (.52, .51, .5))
+    if i == NF or i < 9: cap('az_concRaw', r, y, True, (.7, .69, .67))
+    elif not vis:                                                  # (only the strip by the hoist)
+        for k in range(33, 38): a, b = r[k], r[k + 1]; quadw('az_concRaw', a, b, y - .42, y, 0, 2.4, 0, .42, (1, .99, .95))
+    if i < NF and vis:
         for k in range(18):
-            a = 2 * math.pi * (k + .5) / 18; rr = min(fr(i), fr(i + 1)) - 1.6; q = circ(X + rr * math.cos(a), Z + rr * math.sin(a), .42, 5); wall('az_concRaw', q, y, y + FL - .32, (.62, .61, .6))
-        if i % 2 == 0 and i > 45:                                  # (the edge rails of the open floors)
-            for a, b in zip(r[::2], r[2::2] + r[:1]): beam('az_paint', (a[0], y + 1.05, a[1]), (b[0], y + 1.05, b[1]), .07, YEL)
-for k in range(18): a = 2 * math.pi * (k + .5) / 18; q = circ(X + 30 * math.cos(a), Z + 30 * math.sin(a), .6, 8); wall('az_concRaw', q, 0, FL, (.62, .61, .6))
+            a = 2 * math.pi * (k + .5) / 18; rr = fr(i, round((k + .5) * 4)) - 1.7; q = circ(X + rr * math.cos(a), Z + rr * math.sin(a), .42, 6); wall('az_concRaw', q, y, y + FL - .32, (.62, .61, .6))
+        if i >= SKT: [beam('az_paint', (a[0], y + 1.05, a[1]), (b[0], y + 1.05, b[1]), .07, YEL) for a, b in zip(r[::3], r[3::3] + r[:1])]
+for k in range(18): a = 2 * math.pi * (k + .5) / 18; wall('az_concRaw', circ(X + 27.5 * math.cos(a), Z + 27.5 * math.sin(a), .6, 8), 0, FL, (.62, .61, .6))
+for i in range(SK0, SKT):
+    p, q = ring(i, .25), ring(i, .25)
+    for k in range(NA):
+        if not clad(i, k): continue
+        j = (k + 1) % NA; rk = fr(i, k) + .25; P0 = (X + rk * math.cos(2 * math.pi * k / NA), Z + rk * math.sin(2 * math.pi * k / NA)); P1 = (X + rk * math.cos(2 * math.pi * (k + 1) / NA), Z + rk * math.sin(2 * math.pi * (k + 1) / NA)); T = NC * FL
+        N_ = [(math.cos(2 * math.pi * e / NA), 0, math.sin(2 * math.pi * e / NA)) for e in (k, k + 1)]
+        poly('az_fin', [(P1[0], i * FL, P1[1]), (P0[0], i * FL, P0[1]), (P0[0], (i + 1) * FL, P0[1]), (P1[0], (i + 1) * FL, P1[1])], [((k + 1) * 2, T - i * FL), (k * 2, T - i * FL), (k * 2, T - (i + 1) * FL), ((k + 1) * 2, T - (i + 1) * FL)], (0, .6, 0), [N_[1], N_[0], N_[0], N_[1]])
+        if not step(i, k) and step(i + 1, k):                      # (the open step: a ledge with its slab's edge and rail)
+            f = lambda r_, e, y: (X + r_ * math.cos(2 * math.pi * e / NA), y, Z + r_ * math.sin(2 * math.pi * e / NA)); y = (i + 1) * FL
+            for r0, r1, y0, y1 in ((25.4, 29.4, y - .4, y), (25.4, 28.6, y + FL - .4, y + FL)):
+                poly('az_concRaw', [f(r0, k, y1), f(r0, k + 1, y1), f(r1, k + 1, y1), f(r1, k, y1)], [(0, 0), (2, 0), (2, 3), (0, 3)], (.72, .70, .66)); poly('az_concRaw', [f(r0, k, y0), f(r0, k + 1, y0), f(r1, k + 1, y0), f(r1, k, y0)][::-1], [(0, 0), (2, 0), (2, 3), (0, 3)], (.45, .44, .42))
+                poly('az_concRaw', [f(r1, k + 1, y0), f(r1, k, y0), f(r1, k, y1), f(r1, k + 1, y1)], [(2, 0), (0, 0), (0, .4), (2, .4)], (.9, .87, .82))
+            beam('az_paint', f(29.3, k, y + 1.05), f(29.3, k + 1, y + 1.05), .07, YEL)
 core = rect(X, Z, 27, 24, .25)
-wall('az_core', core, 0, NC * FL, (1, .99, .96)); solids.append([[list(p) for p in core], 330, 0]); cap('az_concRaw', core, NC * FL)
-for i, d in ((62, 1.8), (75, .9)): slab('az_concRaw', scale(core, d), i * FL - 9, i * FL, (.72, .71, .69), False)      # (thicker lower down)
-wall('az_net', scale(core, 2.2), NC * FL - 5.5, NC * FL + 6.2); wall('az_net', scale(core, 1.9), NC * FL - 5.5, NC * FL + 6.2, inside=True); slab('az_paint', Polygon(scale(core, 2.4)).difference(Polygon(core)), NC * FL - 5.8, NC * FL - 5.4, DARK)
-for d, y in ((1.3, 0), (1.3, 3)): slab('az_paint', Polygon(scale(core, 2.1)).difference(Polygon(scale(core, .2))), NC * FL + y, NC * FL + y + .2, STEEL)
-r = ring(NF, 1.0); wall('az_scr', r, (NF - 2) * FL - .5, NF * FL + 3.6); wall('az_scr', ring(NF, .8), (NF - 2) * FL - .5, NF * FL + 3.6, inside=True)
-def loft(m, i0, i1, d, C, a0=0, a1=48):                            # (the finished skin: floors i0 to i1, between two of the 48 parts round)
-    for i in range(i0, i1):
-        p, q = ring(i, d), ring(i + 1, d)
-        for k in range(a0, a1):
-            j = (k + 1) % 48; k %= 48; s = 2 * math.pi * fr(i) / 48 / 1.5; T = NC * FL
-            poly(m, [(p[j][0], i * FL, p[j][1]), (p[k][0], i * FL, p[k][1]), (q[k][0], (i + 1) * FL, q[k][1]), (q[j][0], (i + 1) * FL, q[j][1])], [((k + 1) * 2, T - i * FL), (k * 2, T - i * FL), (k * 2, T - (i + 1) * FL), ((k + 1) * 2, T - (i + 1) * FL)], (0, .6, 0))
-loft('az_glassB', 10, 38, .1, W); loft('az_glassB', 38, 45, .1, W, 20, 44)
-for k in range(0, 48):                                             # (the white fins that turn round the tower)
-    for i in range(10, 38, 2):
-        p, q = ring(i, .55), ring(i + 2, .55); t0, t1 = k + (i - 10) * .22, k + (i - 8) * .22; f = lambda R_, t: tuple(np.array(R_[int(t) % 48]) * (1 - t % 1) + np.array(R_[(int(t) + 1) % 48]) * (t % 1)); a, b = f(p, t0), f(q, t1)
-        beam('az_paint', (a[0], i * FL, a[1]), (b[0], (i + 2) * FL, b[1]), .28, (.9, .9, .88), .5)
-hx, hz = X - fr(20) - 2.2, Z + 3                                    # (the hoist outside: its mast, two red cars, ties)
-lattice('az_paint', (hx, 0, hz), (hx, NF * FL + 6, hz), 1.1, .12, RED, 3)
-for y in (62, 171): bx('az_paint', hx - 1.4, hz, 1.6, 3.4, y, y + 2.9, 0, RED, True)
-for i in range(3, NF, 6): beam('az_paint', (hx, i * FL, hz), (hx + 3, i * FL, hz), .12, STEEL)
+wall('az_core', core, SKT * FL - 30, NC * FL, (1, .99, .96)); wall('az_core', core, 0, SK0 * FL + 4, (1, .99, .96)); solids.append([[list(p) for p in core], 308, 0]); cap('az_concRaw', core, NC * FL)
+wall('az_net', scale(core, 2.2), NC * FL - 7, NC * FL + 5); wall('az_net', scale(core, 1.9), NC * FL - 7, NC * FL + 5, inside=True); slab('az_paint', Polygon(scale(core, 2.4)).difference(Polygon(core)), NC * FL - 7.3, NC * FL - 6.9, DARK)
+for y in (0, 3): slab('az_paint', Polygon(scale(core, 2.1)).difference(Polygon(scale(core, .2))), NC * FL + y, NC * FL + y + .2, STEEL)
+r = ring(NF, .9); wall('az_scr', r, (NF - 3) * FL - .5, NF * FL + 3.4); wall('az_scr', ring(NF, .7), (NF - 3) * FL - .5, NF * FL + 3.4, inside=True)
+hx, hz = X - 28.8, Z + 1                                            # (the hoist outside: its mast, two orange cars, ties)
+lattice('az_paint', (hx, 0, hz), (hx, NF * FL + 6, hz), 1.6, .14, (.70, .20, .06), 3)
+for y in (62, 171): bx('az_paint', hx - 1.7, hz, 1.7, 3.6, y, y + 3, 0, (.72, .19, .05), True)
+for i in range(3, NF, 6): beam('az_paint', (hx, i * FL, hz), (hx + 4, i * FL, hz), .14, STEEL)
 def crane(x, z, y0, h, yaw, jib, lift, C=RED):                     # a luffing crane: its mast, slewing deck and cab, the jib up at an angle, the counterweight, ropes
     lattice('az_paint', (x, y0, z), (x, y0 + h, z), 2, .2, C, 2.6); c, s = math.cos(yaw), math.sin(yaw); T = y0 + h; at = lambda a, y: (x + c * a, T + y, z + s * a)
     bx('az_paint', x, z, 10, 2.4, T, T + .8, yaw, WHITE, True); bx('az_paint', x - c * 5, z - s * 5, 2.6, 2.4, T - 1.4, T + 2.2, yaw, (.3, .3, .3), True); bx('az_paint', x + c * 2.4 - s * 1.7, z + s * 2.4 + c * 1.7, 2, 1.4, T + .8, T + 2.9, yaw, WHITE)
     e = at(3 + jib * math.cos(lift), 1 + jib * math.sin(lift)); n = 7
     for i in range(n): p, q = [np.array(at(3, 1)) * (1 - k / n) + np.array(e) * (k / n) for k in (i, i + 1)]; lattice('az_paint', p, q, 1.5 - .1 * i, .15, C if i % 2 else WHITE, 2.4)
     top = at(-2, 9); beam('az_paint', at(1, .8), top, .3, C); beam('az_paint', at(-4.5, .8), top, .3, C); beam('az_paint', top, e, .09, DARK); beam('az_paint', top, at(-5, 1), .09, DARK); beam('az_paint', e, (e[0], max(y0 - 10, e[1] - 38), e[2]), .07, DARK); bx('az_paint', e[0], e[2], .8, .8, max(y0 - 10, e[1] - 39), max(y0 - 10, e[1] - 38), 0, YEL, True)
-crane(X - 6, Z - 5, NC * FL - 6, 22, 2.5, 38, 1.05); crane(X + 7, Z + 5, NC * FL - 6, 28, -.6, 38, 1.2); crane(X + 25, Z + 27, 0, 74, .9, 34, .5, (.72, .36, .04)); crane(X - 30, Z - 24, 0, 46, 3.6, 30, .75, (.72, .36, .04))
+crane(X - 7, Z - 5, NC * FL - 6, 20, 2.5, 34, 1.1); crane(X + 8, Z + 5, NC * FL - 6, 26, -.6, 34, 1.2); crane(X + 22, Z + 31, 0, 52, .9, 30, .8, (.72, .36, .04))
 # the open ground: earth with low shrubs, asphalt lots with their bays
 rg_ = __import__('random').Random(9)
 for k_, m_, C_ in (('earth', 'az_dirt', (.8, .78, .73)), ('lots', 'az_asph', W)):
@@ -187,78 +219,203 @@ for r_ in Polygon(A['trench'][0]).buffer(2).intersection(yard).geoms if False el
 hoard = yard.difference(Polygon(A['trench'][0]).buffer(1.5)).difference(Polygon(F['מרכז עזריאלי']).buffer(6.5)); hoard = max(hoard.geoms, key=lambda g: g.area) if hoard.geom_type[0] == 'M' else hoard
 wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.80, .82, .82)); wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.6, .62, .62), inside=True); solids.append([[list(p) for p in hoard.exterior.coords[:-1]], 2.6, 0]); cap('az_dirt', hoard, .03)
 for i in range(9): a = i * .71; x, z = X + 35 * math.cos(a), Z + 35 * math.sin(a); (hoard.contains(Point(x, z)) and bx('az_paint', x, z, 6, 2.4, 0, 2.6 * (1 + i % 2), a + 1.57, [(.85, .85, .83), (.12, .25, .5), (.75, .4, .08)][i % 3]))
-# ======== the mall
-near(1660, 390); M_ = Polygon(F['מרכז עזריאלי']).buffer(0); T3 = [Polygon(TR), Polygon(tr), Polygon(q4)]; HM = 21.; GF = 5.6
-body = M_.difference(unary_union([t.buffer(.6) for t in T3])); body = max(body.geoms, key=lambda g: g.area) if body.geom_type[0] == 'M' else body
-gl = body.buffer(-1.6, join_style=2); gl = max(gl.geoms, key=lambda g: g.area) if gl.geom_type[0] == 'M' else gl
-wall('az_shop', gl.exterior.coords[:-1], 0, GF); cap('az_panel', body, GF, False, (.8, .8, .78)); solids.append([[list(p) for p in gl.exterior.coords[:-1]], HM, 0])
-corner = Polygon([(1590, 368), (1626, 366), (1632, 384), (1614, 412), (1598, 418), (1590, 400)]); north = Polygon([(1640, 200), (1720, 200), (1720, 262), (1640, 262)]); led = Polygon([(1590, 412), (1630, 412), (1634, 450), (1590, 450)])
-r = pos(list(body.exterior.coords[:-1])); s = 0
+# ======== the mall (outline: the municipality; heights and fronts: photographs of 2022-2026, see AZRIELI2_LOG.md; the roof: the municipality's picture of
+# 2023, OR() undoes its lean). Pale panels in eight bands with dark joints, over an open ground floor on round columns; no two sides alike:
+# the glass box and the round screen at Begin and Kaplan, the hollow front with the bicycles, shops along Begin, a drop-off under a white disc on the east
+near(1660, 390); M_ = Polygon(MU['mall']).buffer(0); T3 = [Polygon(TR), Polygon(tr), Polygon(q4)]; U3 = unary_union(T3); HM = 19.6; GF = 4.6; BH = 1.95; TOP = GF + 8 * BH
+OR = lambda x, z: (x, z + (480 - z) * .017); PXR = lambda i, j: OR(1545 + i * .14706, 200 + j * .14706); PXG = lambda i, j: (1545 + i * .14706, 200 + j * .14706)
+gbox = [(1596.3, 435.9), (1604.8, 421.2), (1618.6, 429.1), (1610.1, 443.8)]; GB = Polygon(gbox); prism = [(1709.6, 290.5), (1722.1, 299.2), (1709.6, 306.4)]
+body = M_.difference(unary_union([GB.buffer(.05, join_style=2), Polygon(prism).buffer(.02, join_style=2)])); body = max(body.geoms, key=lambda g: g.area) if body.geom_type[0] == 'M' else body
+low = M_.union(U3.buffer(.05)).buffer(.02).buffer(-3.2, join_style=2).difference(U3).difference(GB); low = max(low.geoms, key=lambda g: g.area) if low.geom_type[0] == 'M' else low
+def nrm(a, b): d = (np.array(b, float) - np.array(a, float)); d /= np.linalg.norm(d); return np.array((d[1], -d[0]))
+off = lambda p, n, d: (p[0] + n[0] * d, p[1] + n[1] * d)
+def zone(x, z):                                                     # (which front this piece of the edge is)
+    if z > 439 and x < 1618.5: return 'led'
+    if x < 1611 and 405 < z < 424: return 'prow'
+    if z > 444 and x < 1645: return 'south'
+    if 386 < z < 408 and x < 1642: return 'flank'
+    if x < 1664 and z < 350: return 'begin'
+    if z < 251: return 'north'
+    if x > 1713 and z < 345: return 'east'
+    if x > 1716 and z > 390: return 'bowl'
+    return 'gate'
+C_ = (.93, .92, .885); r = pos(list(body.exterior.coords[:-1])); s = 0; EDGE = []
+r = [p for i, p in enumerate(r) if math.dist(p, r[i - 1]) > .02]
 for a, b in zip(r, r[1:] + [r[0]]):
-    l = math.dist(a, b); m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    if l < .01: continue
-    if corner.contains(m): pass
-    elif north.contains(m):                                        # (the later wing: dark glass, a band of yellow panes, white panels in steps)
-        quadw('az_win', a, b, GF, 8.6, s, s + l, GF, 8.6); quadw('az_yel', a, b, 8.6, 13.2, s, s + l, 8.6, 13.2); quadw('az_win', a, b, 13.2, 15, s, s + l, 13.2, 15); quadw('az_panel', a, b, 15, HM + 2, s, s + l, 15, HM + 2, (.95, .95, .94))
-    else:
-        quadw('az_panel', a, b, GF, 14, s, s + l, GF, 14, (.80, .80, .78)); quadw('az_win', a, b, 14, 15.2, s, s + l, 14, 15.2); quadw('az_panel', a, b, 15.2, HM + 1.1, s, s + l, 15.2, HM + 1.1, (.80, .80, .78))
+    l = math.dist(a, b); m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); zz = zone(m.x, m.y)
+    if l < .05 or U3.buffer(.5).contains(m) or sbox(1694, 340, 1718, 388).contains(m) or GB.buffer(.3).contains(m) or Polygon(prism).buffer(.3).contains(m): s += l; continue
+    n = nrm(a, b); EDGE.append((a, b, zz)); y0 = 0 if zz == 'flank' else 6.2 if zz == 'led' else GF
+    if zz != 'led':
+        for k in range(-3 if y0 == 0 else 0, 8):                    # (a band: it leans out a little at its foot; the joint under it is dark and deep)
+            yb = max(y0, GF + k * BH); yt = GF + (k + 1) * BH - .22
+            if yt < .3: continue
+            P = [(*off(b, n, .10),), (*off(a, n, .10),)]; quadw('az_clad', P[1], P[0], yb, yt, s, s + l, 0, yt - yb, C_); quadw('az_joint', a, b, yt, yt + .22, s, s + l, 0, .22); poly('az_paint', [(P[0][0], yt, P[0][1]), (P[1][0], yt, P[1][1]), (a[0], yt, a[1]), (b[0], yt, b[1])][::-1], [(0, 0)] * 4, (.5, .49, .46)); poly('az_paint', [(P[0][0], yb, P[0][1]), (P[1][0], yb, P[1][1]), (a[0], yb, a[1]), (b[0], yb, b[1])], [(0, 0)] * 4, (.3, .29, .27))
+    quadw('az_glass', off(a, n, -.1), off(b, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); quadw('az_glass', off(b, n, -.1), off(a, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); beam('az_paint', (*off(a, n, -.1)[:1], TOP + 1.17, off(a, n, -.1)[1]), (off(b, n, -.1)[0], TOP + 1.17, off(b, n, -.1)[1]), .06, STEEL)
+    quadw('az_panel', off(b, n, -.45), off(a, n, -.45), HM, TOP, 0, l, 0, .6, (.7, .69, .66)); poly('az_panel', [(b[0], TOP, b[1]), (a[0], TOP, a[1]), (*off(a, n, -.45)[:1], TOP, off(a, n, -.45)[1]), (off(b, n, -.45)[0], TOP, off(b, n, -.45)[1])], [(0, 0)] * 4, (.85, .84, .81))
     s += l
-wall('az_panel', gl.exterior.coords[:-1], HM, HM + 1.05, (.7, .7, .69), inside=True); slab('az_panel', body.difference(gl), HM + 1.05, HM + 1.1, (.86, .86, .84), False)
-n = round(body.exterior.length / 8)
-for i in range(n):
-    p = body.buffer(-.9).exterior.interpolate(i / n, normalized=True) if body.buffer(-.9).geom_type == 'Polygon' else None
-    if p and body.exterior.distance(p) < 1.2: wall('az_panel', circ(p.x, p.y, .38, 8), 0, GF, (.85, .85, .83))
-# (the roof: gravel, a garden along its edge, the white ring over the food hall, the glass dome, air plant)
-ringc, dome = (1688, 289), (1686, 382); cap('az_roof', gl.difference(Point(dome).buffer(13.4)), HM)
-g0 = gl.buffer(-.8); g1 = gl.buffer(-3.2)
-for q in (g0.difference(g1).geoms if g0.difference(g1).geom_type[0] == 'M' else [g0.difference(g1)]): slab('az_paint', q, HM, HM + .75, (.55, .54, .52), False, mt='az_dirt')
-hedge = gl.buffer(-2).exterior; n = int(hedge.length / 1.5)
-for i in range(n):
-    p = hedge.interpolate(i / n, normalized=True); k = .7 + .9 * R.random()
-    if i % 9 < 7:
-        for a in (R.random() * 3, R.random() * 3 + 1.5): c, s_ = math.cos(a) * 1.1, math.sin(a) * 1.1; [poly('az_green', P, [(0, 0), (1, 0), (1, 1), (0, 1)], (k * .55,) * 3) for P in ([(p.x - c, HM + .6, p.y - s_), (p.x + c, HM + .6, p.y + s_), (p.x + c, HM + .9 + k * 1.4, p.y + s_), (p.x - c, HM + .9 + k * 1.4, p.y - s_)],)]
+cap('az_soff', body, GF, False, (.86, .85, .82))
+for q in ([low.exterior] + list(low.interiors)):                     # (the ground floor behind the columns: shop fronts, dark glass, bare wall)
+    rr = pos(q.coords[:-1]); rr = rr if q is low.exterior else rr[::-1]; s = 0
+    for a, b in zip(rr, rr[1:] + [rr[0]]):
+        l = math.dist(a, b); m = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+        if l < .05: continue
+        if U3.distance(m) < .3: s += l; continue
+        zz = zone(m.x, m.y); mt = 'az_conc' if zz == 'flank' or zz == 'south' and m.x > 1630 else 'az_shop'
+        quadw(mt, a, b, 0, GF, s, s + l, 0, 5.6 if mt == 'az_shop' else GF, W if mt == 'az_shop' else (.7, .68, .64)); s += l
+solids.append([[list(p) for p in low.exterior.coords[:-1]], HM, 0])
+ce = M_.union(U3).buffer(-.95).exterior; k = round(ce.length / 8.2)
+for i in range(k):
+    p = ce.interpolate(i / k, normalized=True)
+    if M_.contains(p) and U3.distance(p) > 1.4 and GB.distance(p) > .6 and zone(p.x, p.y) not in ('flank',) and M_.exterior.distance(p) < 1.2: wall('az_panel', circ(p.x, p.y, .42, 12), 0, GF, (.88, .87, .84)); lines.append(['post', p.x, p.y, .45])
+# (the glass box, 24.5 m, to the pavement; its frame; the prism of yellow glass on the east with its stair)
+def glassbox(r, y1, st, C, m='az_glass', hs=3.5, inside=True):
+    r = pos(r); wall(m, r, .1, y1); cap(m, r, y1); inside and wall(m, scale(r, -.35), .1, y1 - .1, inside=True); L_ = Polygon(r).exterior
+    for i in range(round(L_.length / st)): p = L_.interpolate(i / round(L_.length / st), normalized=True); beam('az_paint', (p.x, 0, p.y), (p.x, y1 + .1, p.y), .13, C)
+    y = .15
+    while y < y1 + .2: [beam('az_paint', (a[0], y, a[1]), (b[0], y, b[1]), .13 if y < y1 - .5 else .24, C) for a, b in zip(r, r[1:] + r[:1])]; y += hs
+FRM = (.60, .64, .64); glassbox(gbox, 24.5, 2.45, FRM); solids.append([[list(p) for p in gbox], 24.5, 0]); gin = scale(gbox, -2.6)
+for y in (4.6, 9.4, 14.2, 19): slab('az_panel', scale(gbox, -.5), y - .35, y, (.72, .71, .68)); [bx('az_lamp', x, z, 2.2, .3, y - .42, y - .36, .5, W, True) for x, z in [(1603.5 + i * 3, 428 + i * 1.7 + j * 5) for i in range(3) for j in (0, 1)]] if y > 5 else 0
+wall('az_shop', gin, 0, 4.2)
+wall('az_yel', pos(scale(prism, -1.4)), 0, 21.6); glassbox(prism, 22, 2.6, FRM, inside=False); solids.append([[list(p) for p in prism], 22, 0])
+# (the round screen on the corner: 26 m by 11.6, a dark back, the open hall under it)
+arc = [np.array(a) for a, b, z in EDGE if z == 'led'] + [np.array([b for a, b, z in EDGE if z == 'led'][-1])]; al = LineString(arc); al = LineString([al.interpolate(i / 26, normalized=True) for i in range(27)]); pp = [np.array(p) for p in al.coords]; tot = al.length; s = 0; ns = [nrm(a, b) for a, b in zip(pp, pp[1:])]; ns = [ns[0]] + [(u + v) / np.linalg.norm(u + v) for u, v in zip(ns, ns[1:])] + [ns[-1]]
+for i, (a, b) in enumerate(zip(pp, pp[1:])):
+    l = math.dist(a, b); f = lambda p, k, d: off(p, ns[k], d); u0, u1 = 1 - s / tot, 1 - (s + l) / tot; quadw('az_led', f(a, i, .6), f(b, i + 1, .6), 6.5, 18.4, u0, u1, 0, 1); s += l
+    for y0, y1 in ((6.1, 6.5), (18.4, 18.9)): quadw('az_paint', f(a, i, .7), f(b, i + 1, .7), y0, y1, 0, 1, 0, 1, (.20, .20, .21))
+    for y, up in ((18.9, 1), (6.1, 0)): P = [(f(b, i + 1, .7)[0], y, f(b, i + 1, .7)[1]), (f(a, i, .7)[0], y, f(a, i, .7)[1]), (f(a, i, -1)[0], y, f(a, i, -1)[1]), (f(b, i + 1, -1)[0], y, f(b, i + 1, -1)[1])]; poly('az_paint', P if up else P[::-1], [(0, 0)] * 4, (.75, .74, .72))
+    quadw('az_panel', a, b, 18.9, TOP, 0, l, 0, 1.3, (.8, .79, .76)); quadw('az_panel', a, b, GF, 6.1, 0, l, 0, 1.5, (.7, .69, .66))
+# (words on the walls: made-up names; the mall's own name and the station's are real place names)
+def onwall(z, t0, t1, y0, y1, row, C=W, m='az_name', pick=None, rows=8):
+    E = [(a, b) for a, b, k in EDGE if k == z and math.dist(a, b) > 4]; E = [e for e in E if not pick or pick(e)]; a, b = max(E, key=lambda e: math.dist(*e)); a, b = np.array(a), np.array(b); letters(a + (b - a) * t0, a + (b - a) * t1, y0, y1, row, C, .3, rows, m)
+onwall('begin', .30, .50, 14.6, 17.6, 3, (.17, .18, .19)); onwall('begin', .54, .70, 11.0, 13.4, 4, (.62, .10, .06)); onwall('begin', .30, .42, 8.2, 10.2, 5, (.10, .25, .45)); onwall('begin', .73, .90, 8.4, 10.6, 6, (.10, .10, .11))
+onwall('gate', .08, .46, 12.4, 15.8, 2, W); 
+onwall('bowl', .1, .9, 6.6, 9.4, 2, (.95, .95, .94), pick=lambda e: e[0][0] > 1724 and min(e[0][1], e[1][1]) < 392.9)
+def screen(a, b, y0, y1): letters(a, b, y0, y1, 0, W, .55, 1, 'az_led'); a, b = np.array(a, float), np.array(b, float); d = (b - a) / math.dist(a, b); n = np.array((d[1], -d[0])); an = math.atan2(d[1], d[0]); bx('az_paint', *((a + b) / 2 + n * .3), math.dist(a, b) + .5, .44, y0 - .25, y1 + .25, an, (.12, .12, .13), True)
+e_ = [(a, b) for a, b, k in EDGE if k == 'east' and max(a[1], b[1]) < 296 and math.dist(a, b) > 20][0]; a, b = np.array(e_[0]), np.array(e_[1]); screen(a + (b - a) * .30, a + (b - a) * .80, 7.0, 18.6)
+e_ = [(a, b) for a, b, k in EDGE if k == 'bowl' and 1744 < (a[0] + b[0]) / 2 < 1746.5 and math.dist(a, b) > 6]; e_ and screen(*[off(p, nrm(*e_[0]), .1) for p in e_[0]], 5.4, 18.2)
+# (doors: glass leaves in a white frame, set in the ground floor)
+def door(p, n, w, row=None):
+    p, n = np.array(p, float), np.array(n, float) / np.linalg.norm(n); t = np.array((n[1], -n[0])); q = low.exterior.interpolate(low.exterior.project(Point(p))); p = np.array((q.x, q.y)); an = math.atan2(t[1], t[0]); f = lambda u, v: p + t * u + n * v
+    bx('az_paint', *f(0, .25), w + .8, .5, 3.1, 4.3, an, WHITE, True); [bx('az_paint', *f(sg * (w / 2 + .2), .25), .4, .5, 0, 3.1, an, WHITE) for sg in (-1, 1)]; k = round(w / 1.25)
+    for i in range(k + 1): e = f(-w / 2 + w * i / k, .3); beam('az_paint', (e[0], 0, e[1]), (e[0], 3.1, e[1]), .08, STEEL)
+    a, b = (f(w / 2, .02), f(-w / 2, .02)); a, b = (a, b) if np.dot(nrm(a, b), n) > 0 else (b, a); quadw('az_shop', tuple(a + n * .08), tuple(b + n * .08), .05, 3.1, 0, w, 0, 5)
+    if row is not None: quadw('az_sign', tuple(a + n * .52), tuple(b + n * .52), 3.2, 4.2, .5 + w / 14, .5 - w / 14, 1 - (row + 1) / 4, 1 - row / 4)
+    bx('az_paint', *f(0, 1.6), w, 2.2, .012, .03, an, (.10, .10, .11))
+for p, n, w, k in (((1612, 449), (-.8, .6), 10, 0), ((1611, 414), (-1, 0), 7.5, 0), ((1665.7, 276), (-1, 0), 7.5, 0), ((1688, 248), (0, -1), 7.5, 0), ((1711.3, 322), (1, 0), 10, 0), ((1711.3, 268), (1, 0), 6, 1), ((1705, 424.5), (-.49, .87), 10, 0), ((1729, 427.5), (.7, .7), 6, 2)): door(p, n, w, k)
+# (the roof: gardens, the white ring, shades, stars, the dome in its ring of triangles, the court, the bowl)
+roof = body.difference(U3.buffer(.05)); dome = PXR(975, 1262); ringc = PXR(968, 452); bowl = PXR(1205, 1400); court = PXR(581, 1387); inn = roof.buffer(-.5)
+terr = inn.intersection(Polygon([PXR(*p) for p in ((400, 1370), (700, 1260), (860, 1240), (880, 1440), (640, 1700), (480, 1790), (380, 1650))])); se = inn.intersection(sbox(1682, 386, 1760, 445)).difference(terr); nor = inn.difference(terr).difference(se); dm = Point(dome).buffer(19.4, 24)
+beds = [Polygon([PXR(*p) for p in q]) for q in (((812, 345), (890, 345), (880, 400), (850, 470), (812, 470)), ((812, 480), (838, 480), (850, 560), (868, 600), (866, 780), (812, 740)), ((1000, 330), (1060, 330), (1120, 350), (1145, 460), (1090, 450), (1040, 370)), ((1100, 480), (1145, 480), (1145, 570), (1100, 600)), ((1090, 700), (1145, 700), (1145, 830), (1090, 800)), ((812, 800), (840, 800), (838, 890), (812, 890)))]
+gbelt = Polygon([PXR(*p) for p in ((560, 1330), (650, 1285), (800, 1275), (850, 1310), (840, 1350), (720, 1370), (650, 1420), (640, 1330))]); bd = unary_union(beds + [gbelt.difference(Polygon(rect(*court, 17.6, 15.6, -.27)))]).intersection(inn).difference(dm.buffer(.5)).difference(U3.buffer(1))
+cap('az_pave', nor.difference(bd).difference(dm), HM, True, (.98, .84, .70)); cap('az_pave', terr.difference(bd).difference(dm).difference(Polygon(rect(*court, 16, 14, -.27))), HM, True, (.95, .92, .85)); bw = Point(bowl).buffer(1, 24); bw = shapely.affinity.scale(bw, 17, 13.5); cap('az_lawn', se.difference(dm).difference(bw), HM); cap('az_lawn', inn.intersection(sbox(1674, 330, 1700, 372)).difference(dm).difference(bd), HM + .02)
+RT = []; At_ = None
+for g in getattr(bd, 'geoms', [bd]):
+    if g.area < 3: continue
+    slab('az_panel', g, HM, HM + .55, (.78, .72, .62), False, mt='az_dirt'); n = int(g.area / 2.1); x0, z0, x1, z1 = g.bounds
+    for _ in range(n * 2):
+        x, z = R.uniform(x0, x1), R.uniform(z0, z1)
+        if not g.buffer(-.4).contains(Point(x, z)): continue
+        a = R.random() * 3; k = .8 + R.random() * .9
+        for e in (a, a + 1.57): c, s_ = math.cos(e) * k * .8, math.sin(e) * k * .8; poly('az_green', [(x - c, HM + .5, z - s_), (x + c, HM + .5, z + s_), (x + c, HM + .5 + k, z + s_), (x - c, HM + .5 + k, z - s_)], [(0, 0), (1, 0), (1, 1), (0, 1)], (.35 + .25 * k,) * 3)
+        if R.random() < .16 and all(math.dist((x, z), t[:2]) > 3.6 for t in RT): RT.append([round(x, 1), round(z, 1), R.choice((0, 0, 2)), HM + .4, round(R.uniform(.38, .55), 2)])
+hedge = [q for z in ('led', 'prow', 'south', 'flank') for a, b, k in EDGE if k == z for q in (a, b)]       # (greenery behind the glass rail, along the corner)
+for a, b, k in EDGE:
+    if k not in ('led', 'south', 'flank'): continue
+    l = math.dist(a, b); n = nrm(a, b); d = (np.array(b) - np.array(a)) / l
+    for i in range(max(1, round(l / .8))):
+        p = off(np.array(a) + d * (i + .5) * .8, n, -1.5 - R.random() * .5); h = 1.3 + R.random() * 1.1
+        for e in (R.random() * 3, R.random() * 3 + 1.5): c, s_ = math.cos(e) * 1.1, math.sin(e) * 1.1; poly('az_green', [(p[0] - c, HM, p[1] - s_), (p[0] + c, HM, p[1] + s_), (p[0] + c, HM + h, p[1] + s_), (p[0] - c, HM + h, p[1] - s_)], [(0, 0), (1, 0), (1, 1), (0, 1)], (.5,) * 3)
+        if R.random() < .18 and all(math.dist(p, t[:2]) > 3 for t in RT): RT.append([round(p[0], 1), round(p[1], 1), 0, HM, round(R.uniform(.34, .46), 2)])
 def torus(m, c, r, y, rt, h, C, n=56, k=8, wob=0):
     P = lambda i, j: (c[0] + (r + rt * math.cos(2 * math.pi * j / k)) * math.cos(2 * math.pi * i / n), y + h * math.sin(2 * math.pi * j / k) + wob * math.sin(2 * math.pi * i / n + .6), c[1] + (r + rt * math.cos(2 * math.pi * j / k)) * math.sin(2 * math.pi * i / n))
     for i in range(n):
         for j in range(k): poly(m, [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)], [(i, j), (i, j + 1), (i + 1, j + 1), (i + 1, j)], C, None)
-torus('az_paint', ringc, 14.5, HM + 6.2, 4.2, .75, (.92, .92, .9), wob=.9); wall('az_win', circ(*ringc, 11.5, 40), HM, HM + 6)
-for i in range(14): a = i / 14 * 6.283; beam('az_paint', (ringc[0] + 15 * math.cos(a), HM, ringc[1] + 15 * math.sin(a)), (ringc[0] + 15.6 * math.cos(a), HM + 6, ringc[1] + 15.6 * math.sin(a)), .4, WHITE)
-for i in range(16):                                                 # (its wing: a white blade swept out to the south)
-    a0, a1 = [1.2 + k * .06 for k in (i, i + 1)]; f = lambda a, r, y: (ringc[0] + r * math.cos(a), y, ringc[1] + r * math.sin(a)); o0, o1 = [18 + 9 * math.sin(math.pi * k / 16) for k in (i, i + 1)]
-    P = [f(a0, 15, HM + 7), f(a1, 15, HM + 7), f(a1, o1, HM + 9.4), f(a0, o0, HM + 9.4)]; poly('az_paint', P[::-1], [(0, 0)] * 4, (.92, .92, .9)); poly('az_paint', [(p[0], p[1] - .3, p[2]) for p in P], [(0, 0)] * 4, (.8, .8, .79))
-wall('az_panel', circ(*dome, 13.6, 48), HM - 1, HM + 1.4, WHITE); nd = 24
-for j in range(7):
-    t0, t1 = j / 7 * 1.35, (j + 1) / 7 * 1.35; y = lambda t: HM + 1.4 + 6.2 * math.sin(t); q = lambda t, i: (dome[0] + 13.6 * math.cos(t) * math.cos(2 * math.pi * i / nd), y(t), dome[1] + 13.6 * math.cos(t) * math.sin(2 * math.pi * i / nd))
-    for i in range(nd): poly('az_glass', [q(t0, i + 1), q(t0, i), q(t1, i), q(t1, i + 1)], [(i + 1, j), (i, j), (i, j + 1), (i + 1, j + 1)]); beam('az_paint', q(t0, i), q(t1, i), .16, WHITE); beam('az_paint', q(t0, i), q(t0, i + 1), .13, WHITE)
-cap('az_paint', circ(dome[0], dome[1], 13.6 * math.cos(1.35), nd), HM + 1.4 + 6.2 * math.sin(1.35), True, WHITE)
-for x, z, w, d in ((1692, 262, 9, 5), (1701, 330, 8, 14), (1690, 412, 12, 5), (1640, 398, 8, 6), (1668, 392, 7, 7)):
-    if gl.buffer(-3).contains(Polygon(rect(x, z, w, d))): bx('az_panel', x, z, w, d, HM, HM + 2.8, 0, (.6, .61, .62)); [bx('az_paint', x - w / 2 + 1.5 + i * 2.6, z, 1.7, 1.7, HM + 2.8, HM + 3.3, 0, (.25, .25, .26)) for i in range(int(w / 2.6))]
-# (the corner of Begin and Kaplan: the tall glass box, and the curved screen over the main doors)
-cg = corner.intersection(M_.buffer(.4)).difference(T3[0].buffer(.6)); cg = max(cg.geoms, key=lambda g: g.area) if cg.geom_type[0] == 'M' else cg; r = list(cg.exterior.coords[:-1])
-wall('az_glass', r, GF, 25.5); cap('az_glass', r, 25.5); wall('az_glass', scale(r, -.5), GF, 25.4, inside=True); cap('az_panel', scale(r, -.1), HM + .02)
-rr = pos(r); L_ = Polygon(rr).exterior
-for i in range(round(L_.length / 2.6)): p = L_.interpolate(i * 2.6); beam('az_paint', (p.x, GF, p.y), (p.x, 25.6, p.y), .14, (.6, .62, .63))
-for y in (GF, 9.5, 13.5, 17.5, 21.5, 25.5): [beam('az_paint', (a[0], y, a[1]), (b[0], y, b[1]), .16, (.6, .62, .63)) for a, b in zip(rr, rr[1:] + rr[:1])]
-arc = [q for q in pos(F['מרכז עזריאלי']) if led.contains(Point(q))]; al = LineString(arc if len(arc) > 2 else [(1604, 416), (1629, 438)]); al = LineString([al.interpolate(i / 26, normalized=True) for i in range(27)]); al = al.simplify(0)
-pp = [np.array(p) for p in al.coords]; cc = np.array([1625, 415]); out = lambda p, d: tuple(p + (p - cc) / np.linalg.norm(p - cc) * d); s = 0; tot = al.length; ccw = area([tuple(p) for p in pp] + [tuple(cc)]) > 0; pp = pp if ccw else pp[::-1]
-for a, b in zip(pp, pp[1:]):
-    l = math.dist(a, b); a1, b1 = out(a, 1.4), out(b, 1.4); u0, u1 = 1 - s / tot, 1 - (s + l) / tot; quadw('az_led', a1, b1, 8.4, 19.6, u0, u1, 0, 1); s += l
-    for y0, y1, e in ((7.9, 8.4, 1.6), (19.6, 20.1, 1.6)): quadw('az_paint', out(a, e), out(b, e), y0, y1, 0, 1, 0, 1, (.12, .12, .13)); P = [(*out(a, e), 0), (*out(b, e), 0)]; poly('az_paint', [(b[0], y1, b[1]), (P[1][0], y1, P[1][1]), (P[0][0], y1, P[0][1]), (a[0], y1, a[1])][::1], [(0, 0)] * 4, (.2, .2, .2))
-    cano = [out(a, -1), out(b, -1), out(b, 5.5), out(a, 5.5)]; slab('az_paint', cano, 4.7, 5.0, (.85, .85, .84))
-for t in (.1, .3, .5, .7, .9): p = out(np.array(al.interpolate(t, normalized=True).coords[0]), 4.9); wall('az_paint', circ(*p, .14, 8), 0, 4.7, STEEL); lines.append(['post', *p, .2])
-def door(p, n, w, name):                                            # an entrance: glass doors in a white portal, a canopy, a lit sign
-    p, n = np.array(p, float), np.array(n, float) / np.linalg.norm(n); t = np.array((-n[1], n[0])); q = lambda a, d: tuple(p + t * a + n * d); a = math.atan2(t[1], t[0])
-    for sg in (-1, 1): bx('az_paint', *q(sg * (w / 2 + .3), .2), .6, 1.6, 0, 4.9, a, WHITE)
-    bx('az_paint', *q(0, .2), w + 1.2, 1.6, 4.2, 4.9, a, WHITE, True); bx('az_paint', *q(0, 2.4), w + 2.4, 3.6, 4.9, 5.2, a, WHITE, True)
-    c = [q(w / 2, .95), q(-w / 2, .95)]; c = c if (c[1][0] - c[0][0]) * n[1] - (c[1][1] - c[0][1]) * n[0] < 0 else c[::-1]
-    k = 'az_sign'; a_, b_ = [np.array(v) + n * 3.3 for v in c]; v0 = {'main': 0, 'park': 1, 'rail': 2}[name] / 4; quadw(k, tuple(a_), tuple(b_), 5.2, 6.5, 0, 1, 1 - v0 - .25, 1 - v0) if (b_[0] - a_[0]) * -n[1] + (b_[1] - a_[1]) * n[0] < 0 or True else None
-    for i in range(int(w / 1.5)): x = -w / 2 + (i + .5) * 1.5; beam('az_paint', (*q(x, .5)[:1], 0, q(x, .5)[1]), (q(x, .5)[0], 4.2, q(x, .5)[1]), .1, STEEL)
-door((1609.5, 389), (-1, -.15), 9, 'main'); door((1661, 322), (-1, 0), 7.5, 'main'); door((1684, 240), (0, -1), 9, 'main'); door((1711, 300), (1, 0), 7.5, 'rail'); door((1708, 418.5), (-.46, .89), 7.5, 'main')
-for x, z, a in ((1713.5, 270, 0), (1650, 440, 0)):                   # (the car park's ramps: a dark mouth in the wall, stripes, a height bar)
-    pass
-w_ = F['wing']; slab('az_panel', w_, 0, 9.5, (.75, .75, .73), False, mt='az_roof'); ww_ = Polygon(w_).buffer(.04, join_style=2).exterior.coords[:-1]; wall('az_shop', ww_, .3, 4.2); wall('az_win', ww_, 5.6, 8.2); solids.append([w_, 9.5, 0])
-# (the car park's way in, on the mall's east side by the ramp from the Ayalon)
-bx('az_paint', 1713.2, 272, 4, 11, 0, 5, 0, (.62, .62, .6)); quadw('az_dark', (1715.25, 267.6), (1715.25, 276.4), 0, 3.6, 0, 8.8, 0, 3.6); quadw('az_sign', (1715.3, 267.6), (1715.3, 276.4), 3.7, 4.95, 0, 1, .5, .75)
+torus('az_paint', ringc, 13.7, HM + 5.2, 2.2, .55, (.90, .91, .92)); wall('az_win', circ(*ringc, 12.4, 40), HM, HM + 5.1); cap('az_roof', circ(*ringc, 12.4, 40), HM + 4.4, True, PLANT); wall('az_panel', circ(*ringc, 12.0, 40), HM + 4.4, HM + 5.4, WHITE, inside=True); bx('az_panel', ringc[0], ringc[1], 7, 11, HM + 4.4, HM + 6.6, 0, (.62, .55, .47))
+for i in range(12): a = i / 12 * 6.283; beam('az_paint', (ringc[0] + 11.6 * math.cos(a), HM + 5.3, ringc[1] + 11.6 * math.sin(a)), (ringc[0] + 6 * math.cos(a), HM + 5.3, ringc[1] + 6 * math.sin(a)), .28, WHITE); beam('az_paint', (ringc[0] + 14.6 * math.cos(a), HM, ringc[1] + 14.6 * math.sin(a)), (ringc[0] + 14.6 * math.cos(a), HM + 4.8, ringc[1] + 14.6 * math.sin(a)), .2, WHITE)
+[fan(ringc[0] + 6 + (i % 2) * 2.6, ringc[1] - 5 + i // 2 * 2.8, HM + 4.4, 2.2) for i in range(8)]
+def sail(x0, z0, x1, z1, C, nx, nz):                                # (stretched cloth on thin poles, sagging between them)
+    P = lambda i, j: (x0 + (x1 - x0) * i / nx, HM + 4.3 - .55 * math.sin(math.pi * (i / nx)) * .8 + .45 * abs(math.cos(math.pi * j / 2)), z0 + (z1 - z0) * j / nz)
+    for i in range(nx):
+        for j in range(nz): q = [P(i, j), P(i, j + 1), P(i + 1, j + 1), P(i + 1, j)]; poly('az_paint', q, [(0, 0)] * 4, C); poly('az_paint', [(x, y - .05, z) for x, y, z in q][::-1], [(0, 0)] * 4, tuple(v * .8 for v in C))
+    for j in range(0, nz + 1, 2):
+        for i in (0, nx): p = P(i, j); beam('az_paint', (p[0], HM, p[2]), p, .1, WHITE)
+(xa, za), (xb, zb), (xc, zc), (xd, zd) = PXR(872, 648), PXR(920, 1008), PXR(872, 575), PXR(1010, 646); sail(xa, za, xb, zb, (.80, .80, .80), 3, 12); sail(xc, zc, xd, zd, (.80, .80, .80), 6, 3); (xa, za), (xb, zb) = PXR(1012, 575), PXR(1085, 868); sail(xa, za, xb, zb, (.72, .63, .50), 4, 10)
+for j in (705, 830, 955, 1080):                                     # (six-pointed glass stars over the hall, in a green ring)
+    c = PXR(970, j); wall('az_panel', circ(*c, 5.6, 24), HM, HM + .7, (.5, .55, .42)); cap('az_lawn', circ(*c, 5.6, 24), HM + .7, True, (.7, .8, .6)); pts = [(c[0] + (4.7 if i % 2 == 0 else 2.7) * math.cos(i * math.pi / 6), c[1] + (4.7 if i % 2 == 0 else 2.7) * math.sin(i * math.pi / 6)) for i in range(12)]
+    for a, b in zip(pts, pts[1:] + pts[:1]): poly('az_glass', [(b[0], HM + .8, b[1]), (a[0], HM + .8, a[1]), (c[0], HM + 2.1, c[1])], [(1, 0), (0, 0), (.5, 1)]); beam('az_paint', (a[0], HM + .8, a[1]), (c[0], HM + 2.1, c[1]), .1, WHITE); beam('az_paint', (a[0], HM + .8, a[1]), (b[0], HM + .8, b[1]), .14, WHITE)
+slab('az_panel', Polygon(circ(*dome, 19.4, 64)).difference(Polygon(circ(*dome, 13.2, 48))).difference(U3.buffer(.05)), HM, HM + 1.5, (.88, .85, .78), False)
+for i in range(22):                                                 # (the ring's white triangles over dark glass)
+    a0, a1, a2 = [2 * math.pi * (i + k) / 22 for k in (.1, .5, .9)]; f = lambda r_, a, y: (dome[0] + r_ * math.cos(a), HM + y, dome[1] + r_ * math.sin(a))
+    if U3.buffer(1).contains(Point(f(17, a1, 0)[0], f(17, a1, 0)[2])): continue
+    poly('az_dark', [f(18.6, a0, 1.53), f(15, a1, 1.53), f(18.6, a2, 1.53)], [(0, 0)] * 3) if False else poly('az_paint', [f(18.6, a2, 1.54), f(15, a1, 1.54), f(18.6, a0, 1.54)][::-1], [(0, 0)] * 3, (.10, .11, .12))
+nd = 32
+for j in range(8):
+    t0, t1 = j / 8 * 1.5, (j + 1) / 8 * 1.5; q = lambda t, i: (dome[0] + 13.2 * math.cos(t) * math.cos(2 * math.pi * i / nd), HM + 1.5 + 5.4 * math.sin(t), dome[1] + 13.2 * math.cos(t) * math.sin(2 * math.pi * i / nd))
+    for i in range(nd): poly('az_dome', [q(t0, i + 1), q(t0, i), q(t1, i), q(t1, i + 1)], [(i + 1, j), (i, j), (i, j + 1), (i + 1, j + 1)]); beam('az_paint', q(t0, i), q(t0, i + 1), .1, (.62, .66, .68)); (j < 5 or i % 2 == 0) and beam('az_paint', q(t0, i), q(t1, i), .1, (.62, .66, .68))
+cap('az_paint', circ(*dome, 1.1, 16), HM + 6.92, True, (.62, .66, .68))
+q_ = rect(*court, 16, 14, -.27); ca, sa = math.cos(-.27), math.sin(-.27); cf = lambda u, v: (court[0] + ca * u - sa * v, court[1] + sa * u + ca * v)        # (the ball court)
+cap('az_paint', q_, HM + .03, True, (.05, .22, .46)); cap('az_paint', [cf(*p) for p in ((-7.6, -2.4), (-2, -2.4), (-2, 2.4), (-7.6, 2.4))], HM + .05, True, (.60, .10, .08)); cap('az_paint', circ(*cf(5.4, 0), 2.6, 20), HM + .05, True, (.62, .20, .14))
+for u0, v0, u1, v1 in ((-7.6, -6.6, 7.6, -6.6), (-7.6, 6.6, 7.6, 6.6), (-7.6, -6.6, -7.6, 6.6), (7.6, -6.6, 7.6, 6.6), (-2, -2.4, -2, 2.4)): a, b = cf(u0, v0), cf(u1, v1); beam('az_paint', (a[0], HM + .05, a[1]), (b[0], HM + .05, b[1]), .1, WHITE, .02)
+for u, v in [(-8 + i * 2.67, sg * 7) for i in range(7) for sg in (-1, 1)] + [(sg * 8, -7 + i * 2.8) for i in range(1, 5) for sg in (-1, 1)]: a = cf(u, v); beam('az_paint', (a[0], HM, a[1]), (a[0], HM + 4, a[1]), .09, (.12, .13, .14))
+for y in (1.2, 2.6, 4): [beam('az_paint', (a[0], HM + y, a[1]), (b[0], HM + y, b[1]), .06, (.12, .13, .14)) for a, b in zip(q_, q_[1:] + q_[:1])]
+for u in (-7, 7): a = cf(u, 0); beam('az_paint', (a[0], HM, a[1]), (a[0], HM + 3.4, a[1]), .16, DARK); bx('az_paint', *a, .1, 1.8, HM + 2.8, HM + 3.9, -.27, WHITE, True)
+for i in range(6):                                                  # (the open-air bowl: six curved steps down to a stage, a white shell round it)
+    k0, k1 = 1 - i * .1, 1 - (i + 1) * .1; g = shapely.affinity.scale(Point(bowl).buffer(1, 24), 17 * k0, 13.5 * k0).difference(shapely.affinity.scale(Point(bowl).buffer(1, 24), 17 * k1, 13.5 * k1)); slab('az_panel', g.intersection(inn), HM, HM + 2.7 - i * .45, (.70, .68, .64) if i % 2 else (.78, .76, .72), False)
+cap('az_paint', shapely.affinity.scale(Point(bowl).buffer(1, 24), 6.9, 5.5), HM + .1, True, (.42, .40, .38))
+for t in np.linspace(.2, 2.6, 13): f = lambda t, k, y: (bowl[0] + 17 * k * math.cos(t + 2.6), HM + y, bowl[1] + 13.5 * k * math.sin(t + 2.6)); d = .2; poly('az_paint', [f(t, 1.0, 2.7), f(t + d, 1.0, 2.7), f(t + d, .84, 5.6), f(t, .84, 5.6)], [(0, 0)] * 4, (.80, .79, .77)); poly('az_paint', [f(t, 1.0, 2.7), f(t + d, 1.0, 2.7), f(t + d, .84, 5.6), f(t, .84, 5.6)][::-1], [(0, 0)] * 4, (.86, .85, .83))
+c = PXR(478, 1400); cap('az_paint', circ(*c, 3.7, 24), HM + .03, True, (.40, .37, .34)); bx('az_paint', *c, 2.6, 2, HM, HM + 2.5, .3, (.55, .40, .24)); c = PXR(468, 1680); cap('az_paint', circ(*c, 4, 24), HM + .03, True, (.38, .36, .34)); c = PXR(548, 1692); bx('az_paint', *c, 5.6, 2.3, HM + .4, HM + 2.7, -.5, (.80, .56, .06), True)
+for i in range(16):                                                 # (tables and seats about the terrace)
+    x, z = PXR(500 + R.random() * 110, 1510 + R.random() * 190)
+    if inn.buffer(-2.5).contains(Point(x, z)) and U3.distance(Point(x, z)) > 1.5: cap('az_paint', circ(x, z, .5, 10), HM + .74, True, [(.75, .5, .1), (.6, .6, .58), (.35, .25, .18)][i % 3]); beam('az_paint', (x, HM, z), (x, HM + .74, z), .1, DARK); [bx('az_paint', x + .85 * math.cos(e), z + .85 * math.sin(e), .42, .42, HM, HM + .45, e, [(.7, .45, .1), (.3, .32, .34)][i % 2]) for e in (0, 2.1, 4.2)]
+# ---- on the ground round it, by the same picture (2023) and the photographs of the street
+near(1660, 390)
+def shelter(x, z, an, C=(.80, .81, .80)):                           # (a bus shelter: a roof on posts, glass behind, a bench, a lit panel)
+    ca, sa = math.cos(an), math.sin(an); f = lambda u, v: (x + ca * u - sa * v, z + sa * u + ca * v); bx('az_paint', x, z, 6.2, 2, 2.55, 2.72, an, C, True)
+    for u in (-2.8, 0, 2.8): p = f(u, .8); bx('az_paint', *p, .09, .09, 0, 2.55, an, STEEL)
+    a, b = f(-2.9, .85), f(1.6, .85); quadw('az_glass', a, b, .25, 2.3, 0, 4, 0, 2); quadw('az_glass', b, a, .25, 2.3, 0, 4, 0, 2); bx('az_paint', *f(-.8, .45), 3, .42, .42, .5, an, (.34, .22, .13), True); [bx('az_paint', *f(u, .45), .08, .36, 0, .42, an, STEEL) for u in (-2, .4)]
+    p = f(2.55, .1); bx('az_paint', *p, .16, 1.3, .3, 2.2, an, (.14, .15, .16), True); lines.append(['wall', *f(-2.9, .85), *f(2.9, .85), 0, 2.4])
+SH = [(537, 800, 0), (460, 1015, 0), (407, 1148, 0), (367, 1275, 0), (687, 370, 0), (721, 290, 0)]
+for i, j, _ in SH: x, z = PXG(i, j); shelter(x, z, math.atan2(-160, 62) + math.pi)
+for i, j in ((675, 1815), (775, 1833)): x, z = PXG(i, j); shelter(x, z, .11 + math.pi, (.30, .48, .50))
+for q in (((440, 1080), (482, 1080), (470, 1160), (440, 1255), (422, 1250)), ((690, 480), (715, 425), (748, 450), (735, 520), (705, 560), (685, 540)), ((590, 745), (610, 705), (645, 700), (630, 768), (590, 768))): g = Polygon([PXG(*p) for p in q]); cap('az_paint', g, .03, True, (.20, .24, .25)); [cap('az_paint', g.intersection(sbox(g.bounds[0], z, g.bounds[2], z + .09)), .04, True, (.50, .52, .52)) for z in np.arange(g.bounds[1], g.bounds[3], .8)]
+def hedge_(P, h=1.5, fence=True):
+    for a, b in zip(P, P[1:]):
+        a, b = np.array(a), np.array(b); l = math.dist(a, b); d = (b - a) / l; lines.append(['wall', *a, *b, 0, 2])
+        for i in range(max(1, round(l / .7))):
+            p = a + d * (i + .5) * .7; k = h * (.85 + R.random() * .4)
+            for e in (R.random() * 3, R.random() * 3 + 1.5): c, s_ = math.cos(e) * .9, math.sin(e) * .9; poly('az_green', [(p[0] - c, 0, p[1] - s_), (p[0] + c, 0, p[1] + s_), (p[0] + c, k, p[1] + s_), (p[0] - c, k, p[1] - s_)], [(0, 0), (1, 0), (1, 1), (0, 1)], (.55,) * 3)
+        if fence:
+            for i in range(round(l / 2.4) + 1): p = a + d * min(l, i * 2.4); beam('az_paint', (p[0], 0, p[1]), (p[0], 1.9, p[1]), .06, DARK)
+            [beam('az_paint', (a[0], y, a[1]), (b[0], y, b[1]), .04, DARK) for y in (.2, 1.0, 1.85)]
+hedge_([PXG(*p) for p in ((520, 1085), (490, 1130), (468, 1190), (462, 1250), (470, 1300), (488, 1340))], 1.7); hedge_([PXG(*p) for p in ((612, 1722), (618, 1748), (650, 1772), (720, 1790), (795, 1812), (808, 1775))], 1.3)
+yard = Polygon([PXG(*p) for p in ((525, 1090), (495, 1130), (474, 1190), (468, 1250), (476, 1300), (492, 1335), (640, 1270), (560, 1200))]).difference(U3.buffer(.1)).difference(M_); cap('az_asph', yard, .035); yard2 = Polygon([PXG(*p) for p in ((650, 1690), (620, 1730), (655, 1765), (800, 1805), (840, 1790))]).difference(U3.buffer(.1)).difference(M_); cap('az_asph', yard2, .035)
+for i in range(4):
+    for j in range(5): x, z = PXG(530 + i * 18 - j * 0 + j * 8, 1228 - i * 6 + j * 17); yard.buffer(-.8).contains(Point(x, z)) and fan(x, z, .04, 2, 2.1, -.3)
+GT = []                                                             # (the south-east square: round stone seats with a tree in each, the garden round the small pavilion)
+for i, j, r_ in ((1115, 1612, 2.7), (1165, 1648, 2.7), (1278, 1588, 3), (1227, 1627, 2.5), (1275, 1660, 2.7), (1113, 1675, 2.7)):
+    x, z = PXG(i, j); wall('az_panel', circ(x, z, r_, 24), 0, .48, (.72, .70, .66)); slab('az_panel', Polygon(circ(x, z, r_, 24)).difference(Polygon(circ(x, z, r_ - .55, 24))), .47, .48, (.80, .78, .74), False); cap('az_dirt', circ(x, z, r_ - .5, 20), .40); GT.append([round(x, 1), round(z, 1), 0, .4, .5]); solids.append([[list(p) for p in circ(x, z, r_, 8)], .48, 0])
+x, z = PXG(1168, 1707); wall('az_panel', circ(x, z, 2.8, 24), 0, .6, WHITE); cap('az_paint', circ(x, z, 2.8, 24), .6, True, (.55, .60, .62))
+x, z = PXG(1190, 1788); pv = shapely.affinity.scale(Point(x, z).buffer(1, 20), 7, 3.8); wall('az_glass', pv.exterior.coords[:-1], 0, 3); wall('az_shop', scale(pv.exterior.coords[:-1], -.5), 0, 3); slab('az_paint', shapely.affinity.scale(pv, 1.12, 1.18), 3, 3.35, WHITE); solids.append([[list(p) for p in pv.exterior.coords[:-1:3]], 3.3, 0])
+for i, j, k in ((1175, 1860, .75), (1210, 1875, .6), (1280, 1850, .85), (1262, 1872, .7), (1245, 1770, .75), (1110, 1795, .5), (1122, 1822, .5)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 0, 0, k])
+hedge_([PXG(*p) for p in ((1090, 1800), (1100, 1770), (1140, 1768))], .9, False); hedge_([PXG(*p) for p in ((1150, 1840), (1165, 1880), (1210, 1900), (1290, 1885))], .8, False)
+for i, j in ((548, 1770), (600, 1778), (650, 1786), (590, 1795), (712, 1822), (745, 1838), (822, 1845), (850, 1850), (880, 1856), (518, 870), (476, 960), (490, 942), (433, 1080), (428, 1112), (396, 1180), (385, 1210), (352, 1330), (349, 1355), (330, 1420), (1100, 1880), (1140, 1890), (1185, 1935)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 2, 0, .42])
+A['rt'] = RT + GT; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
+json.dump(A, open(ROOT + '/city/assets/tlv/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+def bench(x, z, an): bx('az_paint', x, z, 1.9, .5, .40, .47, an, (.36, .22, .12), True); ca, sa = math.cos(an), math.sin(an); bx('az_paint', x - sa * .27, z + ca * .27, 1.9, .06, .55, .9, an, (.36, .22, .12), True); [bx('az_paint', x + ca * u, z + sa * u, .07, .5, 0, .42, an, DARK) for u in (-.75, .75)]
+def bin_(x, z): bx('az_paint', x, z, .55, .45, 0, 1.05, .3, (.33, .20, .12)); bx('az_paint', x, z, .6, .5, 1.05, 1.12, .3, DARK, True)
+for x, z, an in ((1597, 449, 2.3), (1601, 455.5, 2.4), (1592, 412, 1.9), (1595, 404, 1.9), (1611, 463, 2.9), (1703, 455, .3), (1696, 430, 2.6), (1700, 432.5, 2.6)): bench(x, z, an)
+for x, z in ((1594, 446), (1593.5, 408), (1614, 464.5), (1699, 457), (1716, 330)): bin_(x, z)
+x, z = 1598.5, 446.5; [beam('az_paint', (x + u, 0, z + v), (x + u, 2.4, z + v), .09, WHITE) for u in (-1.6, 1.6) for v in (-1.6, 1.6)]; [poly('az_paint', [(x + a[0] * 1.8, 2.4, z + a[1] * 1.8), (x + b[0] * 1.8, 2.4, z + b[1] * 1.8), (x, 3.3, z)][::k], [(0, 0)] * 3, (.88, .88, .87)) for k in (1, -1) for a, b in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ((1, -1), (1, 1), (-1, 1), (-1, -1)))]       # (the white kiosk at the main doors)
+for i in range(9): x, z = 1609.5 + .3 * i, 451 + i * .75; beam('az_paint', (x - .4, 0, z), (x - .4, .8, z), .05, STEEL); beam('az_paint', (x + .4, 0, z), (x + .4, .8, z), .05, STEEL); beam('az_paint', (x - .4, .8, z), (x + .4, .8, z), .05, STEEL)          # (stands for bicycles under the screen)
+# (the east side: the drop-off under a white disc hung on a mast, the car park's mouth)
+x, z = PXG(1497, 668); wall('az_paint', circ(x, z, .35, 10), 0, 6.4, WHITE); n = 20; f = lambda a, r_, y: (x + r_ * math.cos(a), y, z + r_ * math.sin(a))
+for i in range(n): a, b = 2 * math.pi * i / n, 2 * math.pi * (i + 1) / n; poly('az_paint', [f(b, .4, 4.5), f(a, .4, 4.5), f(a, 5.4, 5.7), f(b, 5.4, 5.7)], [(0, 0)] * 4, (.86, .86, .85)); poly('az_paint', [f(b, .4, 5.4), f(a, .4, 5.4), f(a, 5.4, 5.85), f(b, 5.4, 5.85)][::-1], [(0, 0)] * 4, (.30, .42, .62)); poly('az_paint', [f(b, 5.4, 5.7), f(a, 5.4, 5.7), f(a, 5.4, 5.85), f(b, 5.4, 5.85)], [(0, 0)] * 4, WHITE)
+for i in range(6): a = i * math.pi / 3; beam('az_paint', (x, 8.6, z), f(a, 4.6, 5.8), .12, WHITE)
+beam('az_paint', (x, 6, z), (x, 8.7, z), .3, WHITE); lines.append(['post', x, z, .5])
+quadw('az_dark', (1714.62, 282), (1714.62, 274), 0, 3.4, 0, 8, 0, 3.4); bx('az_paint', 1715.6, 278, 2.4, 9.4, 3.5, 4.5, 0, (.78, .77, .74), True); quadw('az_sign', (1716.85, 282), (1716.85, 274), 3.5, 4.5, 0, 1, .5, .75) if False else letters((1716.8, 274), (1716.8, 282), 3.5, 4.5, 1, W, .05, 4, 'az_sign')
+w_ = F['wing']                                                      # (north of it, the building site's yard: white tents and sheds, as in the picture of 2023)
+for x, z, w, d, a, C in ((1674, 219, 9, 7, .45, WHITE), (1684, 224, 8, 7, .05, (.50, .52, .54)), (1669, 231, 6, 8, .5, WHITE), (1677, 233, 4.5, 9, 0, (.80, .78, .72)), (1691, 235, 5, 8, 0, WHITE), (1698, 232, 4.5, 8, -.2, WHITE), (1692, 219, 14, 5, .15, (.75, .74, .71))):
+    x, z = OR(x, z); r_ = rect(x, z, w, d, a); wall('az_paint', r_, 0, 2.7, C); [poly('az_paint', [(b[0], 2.7, b[1]), (a_[0], 2.7, a_[1]), (x, 4.1, z)], [(0, 0)] * 3, C) for a_, b in zip(pos(r_), pos(r_)[1:] + pos(r_)[:1])]; solids.append([[list(p) for p in r_], 3, 0])
 # ======== the foot bridges
 def deckway(p, q, y0, y1, w, C=(.6, .6, .59)):                       # (a walked deck: its slab, glass sides with a rail)
     p, q = np.array(p, float), np.array(q, float); d = (q - p) / np.linalg.norm(q - p); n = np.array((-d[1], d[0])); L = np.linalg.norm(q - p); walks.append([*p, *q, y0, y1, w / 2])
@@ -274,16 +431,17 @@ def stairs(p, q, y0, y1, w):
     for i in range(n): c = p + d * L * (i + .5) / n; y = y0 + (y1 - y0) * (i + (1 if y1 > y0 else 0)) / n; bx('az_paint', *c, L / n + .02, w, y - .35, y, a, (.55, .55, .54), True)
     m = np.array((-d[1], d[0]))
     for sg in (-1, 1): e0, e1 = p + m * sg * w / 2, q + m * sg * w / 2; beam('az_paint', (e0[0], y0 - .2, e0[1]), (e1[0], y1 - .2, e1[1]), .3, WHITE); beam('az_paint', (e0[0], y0 + 1.05, e0[1]), (e1[0], y1 + 1.05, e1[1]), .07, STEEL); lines.append(['wall', *e0, *e1, min(y0, y1) + .3, max(y0, y1) + 1.5]); [beam('az_paint', (*(e0 + (e1 - e0) * t)[:1], y0 + (y1 - y0) * t, (e0 + (e1 - e0) * t)[1]), ((e0 + (e1 - e0) * t)[0], y0 + (y1 - y0) * t + 1.05, (e0 + (e1 - e0) * t)[1]), .05, STEEL) for t in (0, .25, .5, .75, 1)]
-YB = 6.4; near(1620, 280); p, q = np.array((1586., 262.)), np.array((1660., 303.5)); deckway(p, q, YB, YB, 4.2); d = (q - p) / np.linalg.norm(q - p); m = np.array((-d[1], d[0])); L = np.linalg.norm(q - p)
-for sg in (-1, 1):                                                   # (the arch: two white lattice ribs leaning over it, with hangers)
-    def rib(t, k): c = p + d * L * t + m * sg * (2.9 - .9 * math.sin(math.pi * t)); return (c[0], YB - .3 + (9.2 + k) * math.sin(math.pi * t), c[1])
-    N_ = 22
-    for i in range(N_):
-        a, b = i / N_, (i + 1) / N_; beam('az_paint', rib(a, 0), rib(b, 0), .32, WHITE); beam('az_paint', rib(a, 1.5), rib(b, 1.5), .26, WHITE); beam('az_paint', rib(a, 0) if i % 2 else rib(a, 1.5), rib(b, 1.5) if i % 2 else rib(b, 0), .12, WHITE)
-        if 0 < i: c = p + d * L * a + m * sg * 2.1; beam('az_paint', rib(a, 0), (c[0], YB, c[1]), .06, WHITE)
-for i in range(3, 20): a = i / 22; u, v = [(p + d * L * a + m * sg * (2.9 - .9 * math.sin(math.pi * a))) for sg in (-1, 1)]; y = YB - .3 + 10.7 * math.sin(math.pi * a); beam('az_paint', (u[0], y, u[1]), (v[0], y, v[1]), .12, WHITE)
+YB = 6.4; near(1620, 280); p, q = np.array((1586., 262.)), np.array((1662.4, 305.)); deckway(p, q, YB, YB, 4.2, (.40, .41, .42)); d = (q - p) / np.linalg.norm(q - p); m = np.array((-d[1], d[0])); L = np.linalg.norm(q - p)
+def rib(t, k=0): u = min(1, t / .80); c = p + d * L * .76 * t - m * (2.3 + 5.6 * math.sin(math.pi * t ** .8)); return (c[0], YB - .2 + (10.5 + k) * math.sin(math.pi * t ** .8), c[1])      # (one white arch leaning out to the north, highest near Begin's west side, a rung to the deck every 2 m: orthophoto of 2023)
+N_ = 30
+for i in range(N_):
+    a, b = i / N_, (i + 1) / N_; beam('az_paint', rib(a), rib(b), .55, WHITE)
+    if i: c = p + d * L * .76 * a + m * 2.2; beam('az_paint', rib(a), (c[0], YB - .15, c[1]), .13, WHITE)
+wall('az_panel', circ(1658, 285.6, 1.7, 20), 0, YB + 4.2, WHITE); cap('az_paint', circ(1658, 285.6, 1.9, 20), YB + 4.2, True, WHITE); solids.append([rect(1658, 285.6, 3, 3), 10, 0]); deckway((1649.5, 297.2), (1656.2, 286.8), YB, YB, 2.2, (.40, .41, .42))      # (the lift, the small deck to it, a winding stair)
+for i in range(38): a = i * .33 + 1; c0 = (1652.2 + 1.7 * math.cos(a), 283.4 + 1.7 * math.sin(a)); bx('az_paint', *c0, 1.6, .5, i * YB / 38, i * YB / 38 + .1, a, (.55, .55, .54), True); i % 2 or beam('az_paint', (1652.2 + 2.5 * math.cos(a), i * YB / 38, 283.4 + 2.5 * math.sin(a)), (1652.2 + 2.5 * math.cos(a), i * YB / 38 + 1, 283.4 + 2.5 * math.sin(a)), .05, STEEL)
+wall('az_paint', circ(1652.2, 283.4, .18, 8), 0, YB + 1, WHITE)
 stairs((1586, 262), (1571.5, 254), YB, .1, 3); bx('az_conc', 1587, 262.6, 1.6, 4.4, 0, YB - .4, .5, (.8, .8, .78)); lines.append(['wall', 1586.2, 261, 1587.8, 264, 0, YB - .6]); bx('az_panel', 1591, 270, 3.4, 3.4, 0, YB + 4, .5, WHITE); solids.append([rect(1591, 270, 3.4, 3.4, .5), 10, 0])
-near(1760, 440); st = np.array((1768., 446.)); deckway((1741, 414.5), st, YB, YB, 4.2); stairs((1768, 446), (1789.5, 468.5), YB, .02, 4)
+near(1760, 440); st = np.array((1768., 446.)); deckway((1741.6, 416.8), st, YB, YB, 4.2); stairs((1768, 446), (1789.5, 468.5), YB, .02, 4)
 P0, P1 = np.array((1741., 414.5)), st; d = (P1 - P0) / np.linalg.norm(P1 - P0); m = np.array((-d[1], d[0])); L = np.linalg.norm(P1 - P0)
 for sg in (-1, 1):                                                   # (a truss each side, a light roof)
     f = lambda t, y: (*(P0 + d * L * t + m * sg * 2.25)[:1], y, (P0 + d * L * t + m * sg * 2.25)[1])
@@ -444,8 +602,8 @@ for nme in ('station0', 'station1'):
         x0, x1 = t.bounds[0], t.bounds[2]; row.append([(x0 + (x1 - x0) * i / N_, 4.5 + 2.6 * math.sin(math.pi * i / N_), z) for i in range(N_ + 1)])
     for i in range(len(row) - 1):
         for j in range(N_):
-            P = [row[i][j], row[i + 1][j], row[i + 1][j + 1], row[i][j + 1]]; m = 'az_canopy' if 3 <= j <= 10 else 'az_paint'; poly(m, P, [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)], W if m == 'az_canopy' else WHITE); poly('az_paint', [(x, y - .12, z) for x, y, z in P][::-1], [(0, 0)] * 4, (.7, .72, .71)) if m == 'az_paint' else poly(m, P[::-1], [(0, 0)] * 4)
-        for j in range(N_): beam('az_paint', row[i][j], row[i][j + 1], .16, WHITE)
+            P = [row[i][j], row[i + 1][j], row[i + 1][j + 1], row[i][j + 1]]; poly('az_canopy', P, [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)], W); poly('az_paint', [(x, y - .12, z) for x, y, z in P][::-1], [(0, 0)] * 4, (.62, .65, .63))
+        for j in range(N_): beam('az_paint', row[i][j], row[i][j + 1], .16, (.36, .43, .40))      # (ribbed green-grey metal, photographs of 5.10.2024 and 27.7.2026)
     for i, x in enumerate((-4, 4)): bx('az_paint', c.x + x, c.y, 2.6, 1.1, 0, 1.25, 1.57, (.30, .33, .36))       # (the ticket gates' block, a board)
     bx('az_paint', c.x, c.y - 4, 5, .3, 2.7, 3.9, 0, DARK, True); quadw('az_sign', (c.x + 2.4, c.y - 3.84), (c.x - 2.4, c.y - 3.84), 2.8, 3.8, 0, 1, .25, .5) if False else None
     for s_ in (z0, z1): quadw('az_sign', (c.x + 5, s_ + (1.75 if s_ == z1 else -1.75)), (c.x - 5, s_ + (1.75 if s_ == z1 else -1.75)), 4.7, 6.3, 0, 1, .25, .5) if s_ == z1 else quadw('az_sign', (c.x - 5, s_ - 1.75), (c.x + 5, s_ - 1.75), 4.7, 6.3, 0, 1, .25, .5)
