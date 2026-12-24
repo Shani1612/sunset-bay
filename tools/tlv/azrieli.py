@@ -164,6 +164,7 @@ for key in 'crossings', 'signs':
 for s in RD['signals']:
     if s['j'] in mp and mp[s['j']] >= n0: base['signals'].append(dict(s, j=mp[s['j']]))
 # ---- 3. the levels
+np_ = lambda v: (v[0] / (math.hypot(*v) or 1), v[1] / (math.hypot(*v) or 1))
 low = {k for k in range(len(E)) if E[k]['type'] == 'motorway'}; lk = {k for k in range(len(E)) if E[k].get('az') and E[k]['type'] == 'motorway_link'}
 Y = {}
 for k in range(len(E)):
@@ -209,9 +210,64 @@ for k in range(len(E)):
             for f in ('sl', 'sr', 'ml', 'mr'): e.pop(f, None)
         n = (e.get('lf') or 0) + (e.get('lb') or 0); e['w'] = round(n * e['lw'] + e.get('cl', 0) + e.get('cr', 0), 1)
 # (three slip roads that pass under a street: down before it, 'yl')
-for a, b, f in (((2149, -508), (2095, -150), [(0, -.08), (25, -.5), (150, -6.1), (1, -6.37)]), ((2129, -100), (2278, -303), [(0, -6.33), (212, -5.4), (1, -1.51)]), ((1276, 1633), (1094, 2035), [(0, -6.35), (98, 0), (1, 0)])):
+for a, b, f in (((2149, -508), (2095, -150), [(0, -.08), (25, -.5), (150, -6.3), (175, -6.5), (1, -6.5)]), ((2129, -100), (2278, -303), [(0, -6.5), (122, -6.5), (145, -6.35), (205, -4.6), (250, -2.1), (1, -1.51)]), ((1276, 1633), (1094, 2035), [(0, -6.5), (22, -6.4), (60, -3.1), (98, 0), (1, 0)])):
     k = next(k for k in range(len(E)) if E[k]['type'] == 'motorway_link' and math.dist([v / 10 for v in E[k]['p'][0]], a) < 25 and math.dist([v / 10 for v in E[k]['p'][-1]], b) < 25); L_ = LineString(M(E[k]['p'])).length
     E[k]['yl'] = 1; E[k]['yp'] = [[round(L_ if s_ == 1 else s_, 1), y] for s_, y in f]
+# (where the Ayalon or a ramp splits or joins: the lanes run on in line. The branch on the left keeps the wide road's left edge, the one on the
+# right its right edge; both come back to their own lines within 80 m)
+for k in range(len(E)):                            # (the slip road south of the Halacha bridge: two lanes)
+    if E[k]['type'] == 'motorway_link' and E[k].get('yp') and (E[k].get('lf') or 0) > 3: E[k]['lf'] = 2; E[k]['w'] = round(2 * E[k]['lw'], 1)
+mwy = [k for k in range(len(E)) if E[k]['type'] in ('motorway', 'motorway_link') and E[k].get('oneway') and (N[E[k]['a']].get('y') or N[E[k]['b']].get('y'))]; IN, OU, SH = {}, {}, {}
+for k in mwy: IN.setdefault(E[k]['b'], []).append(k); OU.setdefault(E[k]['a'], []).append(k)
+def ahead(k, i, d):                                # (a point d metres along edge k from node i)
+    l = LineString(M(E[k]['p'])); return l.interpolate(min(d, l.length) if E[k]['a'] == i else max(0, l.length - d))
+nsp = 0
+for i in set(IN) | set(OU):
+    for P1, C_ in ((IN.get(i, []), OU.get(i, [])), (OU.get(i, []), IN.get(i, []))):
+        if len(P1) != 1 or len(C_) != 2: continue
+        k = P1[0]; o, a = ahead(k, i, 0), ahead(k, i, 12); u = np_((o.x - a.x, o.y - a.y)); fwd = 1 if P1 is IN.get(i, []) else -1; lat = lambda c: (lambda q: (u[0] * (q.y - o.y) - u[1] * (q.x - o.x)))(ahead(c, i, 45)); C2 = sorted(C_, key=lat)
+        for c, sg in ((C2[0], -1), (C2[1], 1)): SH.setdefault(c, {})[i] = sg * fwd * max(0, (E[k]['w'] - E[c]['w']) / 2); nsp += 1      # (to the right of the traffic: positive)
+for k, sh_ in SH.items():
+    e = E[k]; l = LineString(M(e['p'])); n = max(3, int(l.length / 6)); D_ = min(80, l.length * (.9 if len(sh_) < 2 else .45)); out_ = []
+    for j in range(n + 1):
+        t = l.length * j / n; p, q0, q1 = l.interpolate(t), l.interpolate(max(0, t - 1)), l.interpolate(min(l.length, t + 1)); u = np_((q1.x - q0.x, q1.y - q0.y)); o_ = 0
+        for i, v in sh_.items(): f = min(1, (t if e['a'] == i else l.length - t) / D_); o_ += v * (1 - f * f * (3 - 2 * f))
+        out_.append([round((p.x - u[1] * o_) * 10), round((p.y + u[0] * o_) * 10)])
+    e['p'] = [a for a, b in zip(out_, out_[1:] + [None]) if a != b]
+print('branches in line', nsp)
+# (the other ramps: level with the road they leave until they are clear of its lanes, then up (or down) in an even curve)
+EL = {k: LineString(M(E[k]['p'])) for k in range(len(E)) if k in low or E[k]['type'] == 'motorway_link'}
+for k in EL:
+    e = E[k]
+    if e['type'] != 'motorway_link' or not e.get('az') or e.get('yp') or e.get('dk'): continue
+    ya, yb = N[e['a']].get('y', 0), N[e['b']].get('y', 0); ln = EL[k].length
+    if abs(ya - yb) < 1 or ln < 60: continue
+    hold = {}
+    for s_ in 'ab':
+        q = EL[k] if s_ == 'a' else LineString(list(EL[k].coords)[::-1]); hold[s_] = 0
+        for j in EL:
+            if j == k or e[s_] not in (E[j]['a'], E[j]['b']): continue
+            d = next((d for d in range(0, int(ln)) if EL[j].distance(q.interpolate(d)) > (E[j]['w'] + e['w']) / 2 + .3), int(ln)); t_ = EL[j].project(q.interpolate(min(d, 5) + 1))
+            if .5 < t_ < EL[j].length - .5: hold[s_] = max(hold[s_], d + 3)
+    a_, b_ = hold['a'], hold['b']; f_ = min(1, max(0, ln - 80) / (a_ + b_ or 1)); a_, b_ = a_ * f_, b_ * f_; n = max(8, int((ln - a_ - b_) / 7)); sm = lambda t: t * t * (3 - 2 * t) * .5 + t * .5
+    e['yp'] = [[0, ya]] * (a_ > 1) + [[round(a_ + (ln - a_ - b_) * u / n, 1), round(ya + (yb - ya) * sm(u / n), 2)] for u in range(n + 1)] + [[round(ln, 1), yb]] * (b_ > 1); e['yl'] = 1
+yat = lambda e, d: next((a[1] + (b[1] - a[1]) * (d - a[0]) / (b[0] - a[0]) for a, b in zip(e['yp'], e['yp'][1:]) if a[0] <= d <= b[0] + .06 and b[0] > a[0]), e['yp'][-1][1])
+for k in EL:                                       # (a ramp still over the Ayalon's lanes when it is above them: moved aside, clear of them)
+    e = E[k]
+    if e['type'] != 'motorway_link' or not e.get('yp'): continue
+    q = EL[k]; n = max(3, int(q.length / 6)); P_ = [q.interpolate(i / n, normalized=True) for i in range(n + 1)]; mvx = [(0., 0.)] * (n + 1)
+    for j in low:
+        if EL[j].distance(q) > 14: continue
+        for i in range(1, n):
+            p = P_[i]; d = EL[j].distance(p); t_ = EL[j].project(p); need = (E[j]['w'] + e['w']) / 2 + .5; dy = abs(yat(e, q.length * i / n) - YT)
+            if not .5 < t_ < EL[j].length - .5 or d >= need or dy < .3 or d < 1 or dy > 4.5: continue
+            c = EL[j].interpolate(t_); m = (need - d) * min(1, (dy - .3) / .5 + .3)
+            if m > math.hypot(*mvx[i]): mvx[i] = ((p.x - c.x) / d * m, (p.y - c.y) / d * m)
+    if not e.get('az'): continue
+    if not any(math.hypot(*m) > .05 for m in mvx): continue
+    for _ in range(14): mvx = [(0., 0.)] + [max(mvx[i], tuple((mvx[i - 1][z] + mvx[i + 1][z]) / 2 for z in (0, 1)), key=lambda v: math.hypot(*v)) for i in range(1, n)] + [(0., 0.)]
+    e['p'] = [[round((p.x + m[0]) * 10), round((p.y + m[1]) * 10)] for p, m in zip(P_, mvx)]; f_ = LineString(M(e['p'])).length / q.length; e['yp'] = [[round(a * f_, 1), b] for a, b in e['yp']]
+    print('ramp', k, 'moved', round(max(math.hypot(*m) for m in mvx), 1))
 # (Kaplan and Begin west of the area, laid out before it: no parking on them either, and their surface drawn with the area's, 'sf')
 for e in E[:e0]:
     x_ = [p[0] / 10 for p in e['p']]
@@ -247,7 +303,7 @@ for k, q in zip(zk, zl):
         elif lowhit[sg] > .4 * (n - 1) and e.get(f): e[f] = 1.0
 for (k, m), ds in sorted(gapw.items()):
     d = min(ds); a, b = E[k], E[m]; o = a['w'] / 2 + b['w'] / 2 + .6 - d
-    if o <= 0 or a['lw'] < 2.7 and b['lw'] < 2.7: continue
+    if o <= 0 or a['lw'] < 2.7 and b['lw'] < 2.7 or k in low or m in low or k in lk or m in lk or {a['a'], a['b']} & {b['a'], b['b']}: continue
     f = max(.79, (d - .6) / (a['w'] / 2 + b['w'] / 2))
     for e in a, b: e['lw'] = round(max(2.6, e['lw'] * f), 2); n_ = (e.get('lf') or 0) + (e.get('lb') or 0); e['w'] = round(n_ * e['lw'] + sum(e.get(x, 0) for x in ('pl', 'pr', 'cl', 'cr')), 1); shr += 1
 print('inner sides', inner, 'narrowed', shr, 'bus lanes', sum(1 for e in E if e.get('bl')))
@@ -282,6 +338,9 @@ river = unary_union(river); zone = Polygon([(1170, -950), (2600, -950), (2600, 1
 rl = [q for q in rails if q.length > 5]; sh += [q.buffer(4.2) for q in rl]; sh.append(river.buffer(1.2))
 tr = unary_union(sh).buffer(7, join_style=2).buffer(-7, join_style=2).intersection(zone); tr = max(rings(tr), key=lambda a: a.area).simplify(.25)
 tr = Polygon(tr.exterior, [h for h in tr.interiors if Polygon(h).area > 250])
+# (no steps in its walls where a road gets wider: the notches filled over 40 m, short of the streets above)
+up_ = unary_union([LineString(M(e['p'])).buffer(e['w'] / 2 + 2.6) for e in E if e.get('az') and not N[e['a']].get('y') and not N[e['b']].get('y')])
+fl_ = tr.buffer(60, join_style=1, quad_segs=24).buffer(-60, join_style=1, quad_segs=24).intersection(tr.buffer(2.3)).difference(up_).intersection(zone); tr = unary_union([tr, fl_]).buffer(.4).buffer(-.4); tr = max(rings(tr), key=lambda a: a.area); tr = Polygon(tr.exterior, [h for h in tr.interiors if Polygon(h).area > 250]).simplify(.12)
 rnd = lambda q: [[round(a, 2), round(b, 2)] for a, b in q]
 cut = []; tnl = []
 for k in range(e0, len(E)):
@@ -417,19 +476,35 @@ rdz = unary_union([LineString(M(E[k]['p'])).buffer(E[k]['w'] / 2 + max(E[k].get(
 fr_ = Polygon([(1315, -560), (2440, -560), (2440, 1290), (1315, 1290)]).difference(unary_union([bl, own, rdz, allcut.buffer(3), Point(1734, 219).buffer(44)])); prk = unary_union([Polygon(M(a['o'])).buffer(0) for a in ix0['park']]); import shapely.prepared as SP; # (the open ground between the houses: strips of earth and shrubs along the trench, asphalt lots with marked bays, bare earth; the rest is paved)
 mal = [Polygon(o) for k, v in feet.items() if k in ('מרכז עזריאלי',) for o in v] or [Point(1660, 390).buffer(60)]
 op_ = fr_.difference(unary_union([m.buffer(48) for m in mal])).difference(prk.buffer(1.5)); op_ = op_.buffer(-3.2).buffer(3.2); strip = op_.intersection(allcut.buffer(26)); rest = op_.difference(allcut.buffer(27.5)).difference(bl.buffer(1.6)).buffer(-5.5).buffer(5.5)
-sim = lambda g, a: [q for q in (getattr(g, 'geoms', [g])) if q.geom_type == 'Polygon' and q.area > a]; EARTH, LOTS, BAYS, LINES = [], [], [], []
+sim = lambda g, a: [q for q in (getattr(g, 'geoms', [g])) if q.geom_type == 'Polygon' and q.area > a]; EARTH, LOTS, BAYS, LINES, DRV, LTR = [], [], [], [], [], []
+from shapely.ops import nearest_points
 EARTH += [q.simplify(.4) for q in sim(strip, 60)]
 for q in sim(rest, 220):
     mr = q.minimum_rotated_rectangle.exterior.coords; e_ = max(zip(mr, mr[1:]), key=lambda t: math.dist(*t)); an = math.atan2(e_[1][1] - e_[0][1], e_[1][0] - e_[0][0]); c_ = q.centroid
     if rg.random() < (.35 if q.area < 6000 else 0): EARTH.append(q.simplify(.4)); continue
-    q = q.simplify(.4); LOTS.append(q); inn = q.buffer(-.6); R_ = math.dist((q.bounds[0], q.bounds[1]), (q.bounds[2], q.bounds[3])) / 2 + 5; ca, sa = math.cos(an), math.sin(an)
-    for j in range(-int(R_ / 17) - 1, int(R_ / 17) + 2):
-        for sd in (-2.6, 2.6):
+    # (a car park: squared to its own axis, rows of bays 5 m deep on both sides of 6.4 m lanes, a planted island every ninth bay, a way out to the nearest street)
+    R_ = math.dist((q.bounds[0], q.bounds[1]), (q.bounds[2], q.bounds[3])) / 2 + 9; ca, sa = math.cos(an), math.sin(an); W_ = lambda u, v: (c_.x + ca * u - sa * v, c_.y + sa * u + ca * v); rc = lambda u0, v0, u1, v1: Polygon([W_(u0, v0), W_(u1, v0), W_(u1, v1), W_(u0, v1)]); inn = SP.prep(q.buffer(.5)); cel = []
+    for j in range(-int(R_ / 16.4) - 1, int(R_ / 16.4) + 2):
+        for v0, v1 in ((-3.2, 3.2), (3.2, 8.2), (-8.2, -3.2)):
             for i in range(-int(R_ / 2.6), int(R_ / 2.6) + 1):
-                u, v = i * 2.6, j * 17 + sd; bx_ = Polygon([(c_.x + ca * (u + a) - sa * (v + b), c_.y + sa * (u + a) + ca * (v + b)) for a, b in ((-1.3, -2.5), (1.3, -2.5), (1.3, 2.5), (-1.3, 2.5))])
-                if i % 9 == 8 or not inn.contains(bx_): continue
-                k_ = bx_.exterior.coords; LINES.append([round(t, 2) for p_ in (k_[0], k_[3]) for t in p_]); LINES.append([round(t, 2) for p_ in (k_[1], k_[2]) for t in p_])
-                m_ = bx_.centroid; BAYS.append([round(m_.x, 1), round(m_.y, 1), round(math.atan2(-sa, ca), 3)])
+                r_ = rc(i * 2.6 - .01, j * 16.4 + v0 - .01, i * 2.6 + 2.61, j * 16.4 + v1 + .01)
+                if inn.contains(r_): cel.append(r_)
+    lot = unary_union(cel).buffer(-3.9, join_style=2).buffer(3.9, join_style=2) if cel else Polygon(); lot = [g for g in rings(lot) if g.area > 330] if not lot.is_empty else []
+    if not lot: EARTH.append(q.simplify(.4)); continue
+    for g in lot:
+        k = min((k for k in range(len(E)) if not N[E[k]['a']].get('y') and not N[E[k]['b']].get('y') and E[k]['type'] != 'motorway' and not E[k].get('dk')), key=lambda k: LineString(M(E[k]['p'])).distance(g)); l_ = LineString(M(E[k]['p'])); a_, b_ = nearest_points(g.exterior, l_); o_ = np_((b_.x - a_.x, b_.y - a_.y)); D_ = a_.distance(b_)
+        drv = Polygon([(a_.x - o_[0] * 3 + o_[1] * 3.1 * t, a_.y - o_[1] * 3 - o_[0] * 3.1 * t) for t in (1, -1)] + [(b_.x + o_[1] * 3.1 * t, b_.y - o_[0] * 3.1 * t) for t in (-1, 1)])
+        if D_ < 60 and not drv.intersects(bl.buffer(-1.5)) and not drv.intersects(allcut): DRV.append(drv)
+        dz = unary_union(DRV) if DRV else Polygon(); ins = SP.prep(g.buffer(-.1)); isl_ = []
+        for j in range(-int(R_ / 16.4) - 1, int(R_ / 16.4) + 2):
+            for v0, v1, sd in ((3.2, 8.2, 1), (-8.2, -3.2, -1)):
+                for i in range(-int(R_ / 2.6), int(R_ / 2.6) + 1):
+                    u, v = i * 2.6 + 1.3, j * 16.4; b_x = rc(i * 2.6, v + v0, i * 2.6 + 2.6, v + v1)
+                    if not ins.contains(b_x.buffer(-.15)) or b_x.intersects(dz): continue
+                    if i % 9 == 8: isl_.append(rc(i * 2.6 + .3, v + v0 + .3, i * 2.6 + 2.3, v + v1 - (0 if sd < 0 else .3)).buffer(-.5).buffer(.5)); m_ = b_x.centroid; LTR.append([round(m_.x, 1), round(m_.y, 1), 0]); continue
+                    for u_ in (i * 2.6, i * 2.6 + 2.6): LINES.append([round(t, 2) for p_ in (W_(u_, v + v0 + .1), W_(u_, v + v1 - .1)) for t in p_])
+                    m_ = b_x.centroid; BAYS.append([round(m_.x, 1), round(m_.y, 1), round(math.atan2(-sa, ca), 3)])
+        LOTS.append(g.difference(unary_union(isl_)) if isl_ else g)
 LINES = [list(t) for t in dict.fromkeys(map(tuple, LINES))]; bayz = unary_union([Point(b[0], b[1]).buffer(2.6) for b in BAYS]); print('earth', len(EARTH), 'lots', len(LOTS), 'bays', len(BAYS))
 rp = lambda q: [[[round(x, 2), round(z, 2)] for x, z in list(h.coords)[:-1]] for h in [q.exterior] + list(q.interiors)]; eu = SP.prep(unary_union(EARTH)); lu = SP.prep(bayz); LT = SP.prep(unary_union(LOTS))
 ff, pf, nb_ = SP.prep(fr_), SP.prep(prk), SP.prep(bl.buffer(7)); TREES = []
@@ -440,7 +515,7 @@ for i in range(1315, 2440, 9):
         if lu.contains(p): continue
         q = .46 if eu.contains(p) else .07 if LT.contains(p) else .42 if pf.contains(p) else .30 if nb_.contains(p) else .10
         if rg.random() < q: TREES.append([round(x, 1), round(z, 1), rg.choice((0, 0, 0, 1, 2, 2))])
-print('trees', len(TREES))
+TREES = [t for t in TREES if not any(Point(t[0], t[1]).within(d) for d in DRV)] + [[x, z, rg.choice((0, 1, 2))] for x, z, _ in LTR]; print('trees', len(TREES), 'ways in', len(DRV))
 SAR = []
 for q in parts:
     g = wkb.loads(q['geometry']); c = P((g.centroid.x, g.centroid.y))
@@ -454,7 +529,7 @@ for q in lm:
     pc = unary_union([Polygon(t) for t in plat if 300 < Polygon(t).centroid.y < 900]).centroid; n_ = int(c.length / 12)
     TRK.append(dict(p=[[round(v, 2) for v in c.interpolate(i / n_, normalized=True).coords[0]] for i in range(n_ + 1)], stop=round(c.project(pc), 1), off=round(c.distance(pc), 1)))
 print('tracks', [(len(t['p']), t['stop'], t['off']) for t in TRK])
-A = dict(tracks=TRK, trees=TREES, bays=BAYS, lots=[rp(q) for q in LOTS], earth=[rp(q) for q in EARTH], lines=LINES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
+A = dict(tracks=TRK, trees=TREES, bays=BAYS, lots=[], lot2=[rp(q) for q in LOTS], drv=[rp(q) for q in DRV], earth=[rp(q) for q in EARTH], lines=LINES, par=par, plat=plat, tw=TW, sar=SAR, attribution='© OpenStreetMap contributors (ODbL), Overture Maps Foundation', yt=YT, yu=YU, cut=[rnd(c.exterior.coords[:-1]) for c in cut], tn=tnl, land=[[rnd(a.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in a.interiors] for a in land], deck=[rnd(a.exterior.coords[:-1]) for a in dk], ramps=YR, trench=[rnd(tr.exterior.coords[:-1])] + [rnd(h.coords[:-1]) for h in tr.interiors], river=[rnd(a.exterior.coords[:-1]) for a in rings(river)],
          rails=[rnd(q.simplify(.1).coords) for q in rl], fb=fb, feet=feet, hide=hide)
 json.dump(A, open(OUT + '/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('new edges', len(em), 'nodes', len(N) - n0, 'splits', split, 'buildings', nb, 'tiles', len(tiles), 'walks', len(W), 'parks', len(pk), 'low', len(low), 'links', len(lk), 'sizes', os.path.getsize(OUT + '/roads.json.txt'), os.path.getsize(OUT + '/az.json.txt'))

@@ -298,7 +298,8 @@ for a in ((1748, 888.7), (1779.5, 884.5), (1817, 883), (1843, 885)): bx('az_conc
 T = Polygon(A['trench'][0], A['trench'][1:]); rails = [g for q in A['rails'] for g in (lambda c: list(getattr(c, 'geoms', [c])))(LineString(q).intersection(sbox(1165, -950, 2700, 1720))) if g.length > 3]; RP = A['ramps']; lows = [(LineString([(x, z) for x, z, y in q['p']]), q) for q in RP]; deck = [Polygon(d) for d in A['deck']]; dk = unary_union(deck)
 rz = unary_union([q.buffer(3.4) for q in rails]); road = unary_union([l.buffer(q['w'] / 2, cap_style=2) for l, q in lows if q['t'] < 2]); sh_ = unary_union([l.buffer(q['w'] / 2 + 2.6, cap_style=2) for l, q in lows if q['t'] == 0])
 rv = unary_union([Polygon(r).buffer(0) for r in A['river']]).intersection(T.buffer(-1)).difference(sh_.buffer(.3)).difference(rz.buffer(.3)).buffer(-1.2).buffer(1.2); rest = T.difference(rv)
-parts_ = [('az_ballast', rest.intersection(rz), YT - .06), ('az_asph', rest.difference(rz).intersection(sh_), YT - .07), ('az_dirt', rest.difference(rz).difference(sh_), YT - .07), ('az_water', rv, YT - 2.6)]
+st_ = rv.buffer(-7).buffer(4).buffer(-1.5)      # (the river in the dry season, as in the photographs of 2024: a brown bed, a narrow stream on its middle)
+parts_ = [('az_ballast', rest.intersection(rz), YT - .06), ('az_asph', rest.difference(rz).intersection(sh_), YT - .07), ('az_dirt', rest.difference(rz).difference(sh_), YT - .07), ('az_dirt', rv.difference(st_), YT - 2.6), ('az_water', st_, YT - 2.66)]
 def cells(g):
     for i in range(10):
         z0 = -1050 + 300 * i; q = g.intersection(sbox(1100, z0, 2700, z0 + 300))
@@ -318,6 +319,18 @@ def para(a, b, ya, yb, h, k=0, y0=None, tall=0):                     # (a parape
     if tall:
         for h_ in (.35, .8, tall): beam('az_paint', (a[0], ya + h + h_, a[1]), (b[0], yb + h + h_, b[1]), .05, STEEL)
         beam('az_paint', (a[0], ya + h, a[1]), (a[0], ya + h + tall, a[1]), .07, STEEL)
+# (concrete barriers along the Ayalon's inner sides, towards the rails and the river)
+for l, q in lows:
+    if q['t'] != 0: continue
+    s = 0
+    for sd in (q['w'] / 2 + 1.0, -(q['w'] / 2 + 1.0)):
+        c_ = l.offset_curve(sd).segmentize(12)
+        for g_ in getattr(c_, 'geoms', [c_]):
+            P_ = list(g_.coords)
+            for a, b in zip(P_, P_[1:]):
+                m_ = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); L = math.dist(a, b)
+                if L < .3 or not T.buffer(-.6).contains(m_) or road.buffer(.5).distance(m_) < .05 or T.exterior.distance(m_) < 5 or min(rz.distance(m_), rv.distance(m_)) > 9: s += L; continue
+                near(*a); para(a, b, YT - .05, YT - .05, .85, s % 40, y0=YT - .1); lines.append(['wall', *a, *b, YT - .5, YT + 1.1]); s += L
 S_ = {}
 for ax, az, bx_, bz, ya, yb, kd in A['par']:
     bare = kd >= 100; kd %= 100; near(ax, az); under = 10 <= kd % 20 or False; mouth = kd >= 20; k = kd % 10; L = math.dist((ax, az), (bx_, bz)); s = S_.get(k, 0) % 60; S_[k] = s + L
@@ -341,6 +354,8 @@ for l, q in lows:                                                    # (a concre
         d /= L; n = np.array((-d[1], d[0]))
         for sg in (1, -1):
             i0, i1 = q['w'] / 2, q['w'] / 2 + (1.4 if q['t'] == 3 else .35 if q['t'] == 1 else .5); f = lambda c, o, y: (c[0] + n[0] * sg * o, c[2] + y, c[1] + n[1] * sg * o); y = .14
+            m_ = f([(u + v) / 2 for u, v in zip(a, b)], i0 + .2, 0); mp = Point(m_[0], m_[2])
+            if any(k_ is not q and l_.distance(mp) < k_['w'] / 2 + 2.6 and abs(min(k_['p'], key=lambda t: math.dist(t[:2], (mp.x, mp.y)))[2] - m_[1]) < .7 for l_, k_ in lows): continue      # (no kerb where a ramp joins, nor across the wedge between)
             F_ = [f(a, i0, y), f(b, i0, y), f(b, i1, y), f(a, i1, y)]; G_ = [f(a, i0, 0), f(b, i0, 0), f(b, i0, y), f(a, i0, y)]; U = [(s, 0), (s + L, 0), (s + L, .5), (s, .5)]
             poly('az_conc', F_ if sg > 0 else F_[::-1], U, (.75, .74, .71)); poly('az_conc', G_ if sg < 0 else G_[::-1], U, (.75, .74, .71))
         s = (s + L) % 60

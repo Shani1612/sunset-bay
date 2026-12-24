@@ -3603,7 +3603,7 @@ function tlvRoads(){
         const q=i+'|'+j;if(!TLVR.main.has(q))TLVR.main.set(q,[]);TLVR.main.get(q).push(sg);}}}
   for(const e of E)if(e.draw){NODES_[e.a].e.push(e);NODES_[e.b].e.push(e);if(e.br){NODES_[e.a].h=Math.max(NODES_[e.a].h,e.br);NODES_[e.b].h=Math.max(NODES_[e.b].h,e.br);}}
   for(const n of NODES_)if(n.y)n.h=n.y;
-  for(const n of NODES_){const d=n.e.length,mh=Math.max(0,...n.e.map(e=>Math.max(e.hl,e.hr)));n.r=d>=3?mh+2:d===2?1:0;}
+  for(const n of NODES_){const d=n.e.length,mh=Math.max(0,...n.e.map(e=>Math.max(e.hl,e.hr)));n.r=d>=3?mh+2:d===2?1:0;if(d>=2&&n.y&&n.e.every(e=>e.lo&&/^motorway/.test(e.type)))n.r=0.6;}   // (the Ayalon's branches: the lanes run on through)
   // (a short street between two junctions is paved over as one junction, below: no markings on it)
   // (a piece shorter than its two ends' trims and 8 m: inside the junction, with no sidewalk, median or garden of its own)
   for(const e of E){e.inJ=e.draw&&!e.br&&e.a!==e.b&&NODES_[e.a].e.length>=3&&NODES_[e.b].e.length>=3&&!NODES_[e.a].h&&!NODES_[e.b].h&&e.L<NODES_[e.a].r+NODES_[e.b].r+8;
@@ -3712,13 +3712,14 @@ function tlvRoads(){
     const C0=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),S_=sf(e),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2],C=S_?{b:Object.assign(trash(C0).b,{road:C0.b.road,roadL:C0.b.roadL,paint:C0.b.paint,zebra:C0.b.zebra,yel:C0.b.yel})}:C0;
     // (the asphalt: its texture by the world's x, z as the junctions'; the lanes' wear by the lane, across t and along s,
     // fading out toward the junctions)
-    {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,0);
+    {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,e.lo&&e.az&&/_link$/.test(e.type)?-0.02:0);      // (a ramp's asphalt just under the through road's, where they overlap)
       for(let i=n0;i<C.b.road.length;i+=5){const t=C.b.road[i+3],sa=C.b.road[i+4];C.b.roadL.push(e.lw,LH,t,sa,Math.min(sa-S0,S1-sa));C.b.road[i+3]=C.b.road[i];C.b.road[i+4]=C.b.road[i+2];}}
     const at=(S,o)=>{const t=tlvAt(e,S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
     // each side: the sidewalk (its curb striped: blue-white by paid parking, red-white where there's none on a main
     // street and by the junctions), the front garden behind it; or the median's half, a lawn behind a curb
     const main=/^(primary|secondary|tertiary)/.test(e.type);
     for(const sg of [1,-1]){const h=sg>0?hr:hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml,pk=sg>0?e.pr:e.pl;
+      if(md&&S_)continue;       // (azr.json.txt's islands)
       if(md){   // (the median's half: islands with rounded ends, asphalt between them)
         const narrow=md*2<=6,R0=Math.min(md,2.5),SA=Math.max(0,S0-3),SB=Math.min(e.L,S1+3);
         const free=S=>{if(S<S0+0.5||S>S1-0.5)return false;for(const o of [h+0.3,h+md*0.5,h+md]){const [x,z]=at(S,sg*o);if(tlvOnOther(x,z,e)||kindAt(x,z,narrow?['x','j']:['j']))return false;}return true;};
@@ -4341,6 +4342,9 @@ function tlvNext(e,dir,k){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
   if(!C.length)return tlvLanesN(e,-dir)>0&&e.s1-e.s0>4?{e,dir:-dir,k:0}:null;
   // (OSM's turn restrictions at this node: none onto a 'no_' edge, only onto an 'only_' one; kept if it leaves none)
   let C2=C;if(e.rs){for(const r of e.rs)if(r.v===ni)C2=r.only?C2.filter(o=>o===r.t):C2.filter(o=>o!==r.t);if(!C2.length)C2=C;}
+  if(e.lo&&/^motorway/.test(e.type)){const p=tlvPos(e,dir,k,e.s1-e.s0),L=[];     // (the Ayalon: on in the same lane, into whichever road it becomes)
+    for(const o of C2){const d=o.a===ni?1:-1;for(let j=0;j<tlvLanesN(o,d);j++){const q=tlvPos(o,d,j,0);L.push([Math.hypot(q.x-p.x,q.z-p.z),o,d,j]);}}
+    if(L.length){const m=Math.min(...L.map(q=>q[0])),q=pick(L.filter(q=>q[0]<m+0.8));return {e:q[1],dir:q[2],k:q[3]};}}
   const o=pick(C2),d2=o.a===ni?1:-1;return {e:o,dir:d2,k:Math.min(k,tlvLanesN(o,d2)-1)};}
 function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=null;T.next=tlvNext(e,dir,k);
   T.main=/^(primary|secondary|tertiary)/.test(e.type);}

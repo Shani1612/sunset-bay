@@ -47,7 +47,10 @@ for n, L in legs.items():
     if len(F) < 2 or not any(e['az'] for e in F): continue
     p = Point(G['n'][str(n)]); mh = max(e['h'] for e in F); r = 6 if any(e['type'] in MAIN or e['type'] == 'tertiary' for e in F) else 4
     u = unary_union([band(e) for e in F]).intersection(p.buffer(mh + 26)); fills.append(u.buffer(r, join_style=1).buffer(-r, join_style=1).intersection(p.buffer(mh + r + 3)))
-R = unary_union(list(BA.values()) + fills).buffer(.35, join_style=1).buffer(-.35, join_style=1)
+PG = lambda a: Polygon(a[0], a[1:]).buffer(0); LOT = unary_union([PG(a) for a in AZ.get('lot2', [])]); DRV = unary_union([PG(a) for a in AZ.get('drv', [])])
+R0_ = unary_union(list(BA.values()) + fills)
+DV = DRV.difference(R0_.buffer(-.5)); DV = unary_union([DV, unary_union([DRV, R0_]).buffer(3.5, join_style=1).buffer(-3.5, join_style=1).intersection(DRV.buffer(3.6)).difference(R0_)]) if not DRV.is_empty else DV      # (the ways into the car parks, their mouths rounded)
+R = unary_union([R0_, DV, LOT]).buffer(.35, join_style=1).buffer(-.35, join_style=1)
 def holes(R):                                      # (slivers between lanes: asphalt; the rest are islands or blocks)
     out = []
     for g in polys(R): out.append(Polygon(g.exterior, [h for h in g.interiors if not (Polygon(h).area < 6 or Polygon(h).buffer(-.55).is_empty)]))
@@ -74,6 +77,7 @@ for e in flat:
     q = ext(e['q'], 7 if len(legs[e['a']]) > 1 else 0, 7 if len(legs[e['b']]) > 1 else 0)
     for sg, s in ((1, e['sr']), (-1, e['sl'])):
         if s > .5: SB.append(side(q, sg, (e['hr'] if sg > 0 else e['hl']) + s))
+SB.append(unary_union([LOT, DRV]).buffer(1.5, join_style=1))                                # (a path round each car park)
 W = unary_union(SB).difference(unary_union([ALL, isl.buffer(.01), opened]))
 W = W.buffer(1.2, join_style=1).buffer(-1.2, join_style=1).difference(unary_union([ALL, isl.buffer(.01), opened])).buffer(-.45, join_style=1).buffer(.45, join_style=1).intersection(Z0)
 W = unary_union([g for g in polys(W.simplify(.04).difference(ALL)) if g.area > 4])
@@ -119,7 +123,7 @@ GR = unary_union(grass); IP = I.difference(GR)
 if '-v' in sys.argv: print(round(time.time() - t0, 1), 'the kerbs')
 # ---- the kerbs, each a line with the pavement on its right: 'k' plain stone, 'rw' red-white
 jn = [Point(G['n'][str(n)]) for n, L in legs.items() if len([e for e in L if not e['lo']]) >= 3]; jt = STRtree(jn); et = STRtree([e['q'] for e in flat]); kerb = []
-face = unary_union([ALL, PS, rest]).buffer(.07); inI = I.buffer(.05); prepare(face); prepare(inI)
+face = unary_union([ALL, PS, rest]).buffer(.07); inI = I.buffer(.05); LK = LOT.buffer(1); prepare(LK); prepare(face); prepare(inI)
 for g in polys(W) + polys(I):
     for rg, hole in [(g.exterior, False)] + [(h, True) for h in g.interiors]:
         c = list(rg.coords); ccw = rg.is_ccw
@@ -128,7 +132,7 @@ for g in polys(W) + polys(I):
         for p, q in zip(ln, ln[1:]):
             m = Point((p[0] + q[0]) / 2, (p[1] + q[1]) / 2); on = face.contains(m)
             e = flat[et.nearest(m)] if on else None; island = inI.contains(m)
-            k = None if not on else 'k' if island or e['type'] in MAIN or 'קפלן' in (e['name'] or '') or 'מוזס' in (e['name'] or '') else 'rw' if e['type'] == 'tertiary' or jn[jt.nearest(m)].distance(m) < 17 else 'k'
+            k = None if not on else 'k' if island or LK.contains(m) or e['type'] in MAIN or 'קפלן' in (e['name'] or '') or 'מוזס' in (e['name'] or '') else 'rw' if e['type'] == 'tertiary' or jn[jt.nearest(m)].distance(m) < 17 else 'k'
             if k != kd:
                 if run and kd: kerb.append([kd, run])
                 run = [p]; kd = k
