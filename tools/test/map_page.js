@@ -1,0 +1,13 @@
+// The page of the map alone: node tools/test/map_page.js URL OUTDIR [phone]  -> pictures, errors, the files it asked for
+const {chromium}=require('playwright');(async()=>{const [,,url,out,ph]=process.argv,fs=require('fs');fs.mkdirSync(out,{recursive:true});
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--ignore-gpu-blocklist','--enable-unsafe-swiftshader']});
+const p=await b.newPage(ph?{viewport:{width:844,height:390},hasTouch:true,isMobile:true}:{viewport:{width:1100,height:620}}),err=[],files=new Set();
+p.on('pageerror',e=>err.push(String(e.message)));p.on('console',m=>{if(m.type()==='error'||m.type()==='warning'&&!/GPU stall|GL Driver/.test(m.text()))err.push(m.text().slice(0,200));});
+const T=__dirname+'/three/package/';await p.route(/cdnjs\.cloudflare|jsdelivr|unpkg/,r=>{const u=r.request().url(),m=u.match(/examples\/.*$/),f=/three\.min\.js/.test(u)?T+'build/three.min.js':m?T+m[0].split('?')[0]:'';return f&&fs.existsSync(f)?r.fulfill({path:f,contentType:'application/javascript'}):r.abort();});
+await p.route(u=>/\/(index\.html)?(\?.*)?$/.test(u.pathname),async r=>{const q=await r.fetch();const h=(await q.text()).replace('window.__city={','window.__city={dev:s=>eval(s),');r.fulfill({response:q,body:h,contentType:'text/html; charset=utf-8'});});
+p.on('response',r=>{const u=new URL(r.url());if(u.port&&r.status()===200)files.add(decodeURIComponent(u.pathname.slice(1)));});
+await p.goto(url);const sec=+process.env.SEC||60,t0=Date.now();
+await p.waitForFunction(()=>document.body.classList.contains('mapon'),null,{timeout:80000}).catch(async e=>{console.log(err,await p.evaluate(()=>[document.getElementById('status').textContent,document.getElementById('err').textContent,document.body.className]),[...files].length);throw e;});console.log('map open',Math.round((Date.now()-t0)/1000)+'s');
+const go=(process.env.GO||'').split(',').filter(Boolean);await p.waitForTimeout(sec*1000);await p.screenshot({path:out+'/0.png',timeout:60000});
+for(const i of go){await p.evaluate(()=>window.__city.dev('BM.fly&&(BM.fly.t=BM.fly.T-0.02)'));await p.waitForFunction(()=>window.__city.dev('!BM.fly'),null,{timeout:60000});await p.locator('#bmGo button').nth(+i).click({timeout:60000,force:true});await p.evaluate(()=>{const g=window.__city;g.dev('BM.fly&&(BM.fly.t=BM.fly.T-0.02)');});await p.waitForTimeout((+process.env.WAIT||25)*1000);await p.screenshot({path:out+'/'+(+i+1)+'.png',timeout:60000});}
+fs.writeFileSync(out+'/files.json',JSON.stringify([...files].sort()));console.log(files.size,'files, errors',JSON.stringify(err.slice(0,6)));await b.close();})().catch(e=>{console.log('FAIL',e.message);process.exit(1);});

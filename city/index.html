@@ -74,6 +74,10 @@ body.touch #help{display:none}
 #mapwrap::after{content:'מפה ⤢';position:absolute;top:6px;right:8px;font:800 12px var(--font);color:#fff;background:#0008;border-radius:8px;padding:2px 7px}
 #bigmap{position:fixed;inset:0;z-index:40;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--font)}
 #bigmap[hidden]{display:none}
+body.maponly #mpName,body.maponly #mpModes,body.maponly #mpCreated,body.maponly #play,body.maponly #start p,body.maponly #bmX,body.maponly #bmMe{display:none}
+#bmGo{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:8px;direction:rtl;max-width:calc(100% - 20px);overflow-x:auto}
+body.maponly #bmGo{display:flex}
+#bigmap #bmGo button{width:auto;height:44px;border-radius:22px;padding:0 16px;font:700 15px/1 var(--font);white-space:nowrap;flex:none}
 body.mapon #hud,body.mapon #touch,body.mapon #msg{visibility:hidden}
 #bigmap canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
 #bigmap .bmB{position:absolute;right:max(14px,env(safe-area-inset-right));top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px}
@@ -115,6 +119,7 @@ body.touch #mpLog{bottom:300px}
 <canvas id="c"></canvas>
 <div id="bigmap" hidden><canvas id="bmC"></canvas><div class="bmT" id="bmT"></div>
   <div class="bmB"><button id="bmIn" title="הגדלה">+</button><button id="bmOut" title="הקטנה">−</button><button id="bmN" title="צפון למעלה"><span id="bmNi" style="display:block;font-size:20px">▲</span></button><button id="bmMe" title="חזרה אליי">◎</button></div>
+  <div id="bmGo"></div>
   <button id="bmX" title="סגירה (M)">✕</button><div class="bmA">© OpenStreetMap contributors (ODbL)</div></div>
 <div id="hud" hidden>
   <div id="money">₪0</div>
@@ -205,6 +210,8 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.25:1.5));
 renderer.outputEncoding=THREE.sRGBEncoding;
 // (test parameters, for comparing looks: ?tone=agx|aces&exp=..&hemi=..&sun=..)
 const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOKQ.get(k):d;
+const MAPONLY=LOOKQ.get('map')==='1'||!!window.SB_MAP;      // (the page of the map alone: no player, people or play; ?map=1)
+if(MAPONLY)document.body.classList.add('maponly');
 const CITY_TONE=LOOKQ.get('tone')||'aces';
 // (?city=tlv: Tel Aviv 1:1 from OpenStreetMap, tools/tlv/build.mjs's city/assets/tlv; without it nothing changes)
 // (Tel Aviv: ?city=tlv, or chosen on the start screen: kept for this tab, the page loaded again)
@@ -702,7 +709,7 @@ function ppRender(sc,cam){
   PP.n=0;
   const want=!PP.off&&QUAL&&QUAL.pp>0&&!(typeof STUDIO!=='undefined'&&STUDIO);
   if(want&&!PP.ok&&PP.ok!==null)PP.ok=ppInit()||null;
-  const wm=state==='play'?WARM.ms:30;
+  const wm=state==='play'?(MAPONLY?16:WARM.ms):30;
   if(!want||!PP.ok){warmStep(wm);renderer.render(sc,cam);return renderer.info.render.calls;}
   ppSize();renderer.setRenderTarget(PP.rt);warmStep(wm);renderer.setRenderTarget(PP.rt);renderer.render(sc,cam);const calls=renderer.info.render.calls;
   const U=PP.U,w=PP.w,h=PP.h;U.time.value=clock%100;
@@ -1004,9 +1011,10 @@ mobLoader(gltfL);
 if(MOBILE){const L0=texL.load.bind(texL);texL.load=(u,ok,pr,er)=>L0(u,t=>{mobShrink(t,1024,false);if(ok)ok(t);},pr,er);}   // (the textures of their own: 1024 px at most)
 const _relArr=function(){this.array=null;};
 // (and its normals in a byte each, not a float: a quarter less of the city's geometry)
-function packNormals(g){const N=g.attributes.normal;if(!N||!N.array||N.array instanceof Int8Array)return;const a=N.array,q=new Int8Array(a.length);
+function packNormals(g){const N=g.attributes.normal;if(!N||N.isInterleavedBufferAttribute||!N.array||N.array instanceof Int8Array)return;const a=N.array,q=new Int8Array(a.length);
   for(let i=0;i<a.length;i++)q[i]=Math.round(Math.max(-1,Math.min(1,a[i]))*127);g.setAttribute('normal',new THREE.BufferAttribute(q,3,true));}
-function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes)g.attributes[k].onUpload(_relArr);if(g.index)g.index.onUpload(_relArr);}
+function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes){const a=g.attributes[k];(a.isInterleavedBufferAttribute?a.data:a).onUpload(_relArr);}   // (the published page's models: interleaved)
+  if(g.index)g.index.onUpload(_relArr);}
 let BITSG=null,CARSG=null,BEACHG=null,loadFailed=false;
 function fail(e){
   if(loadFailed)return;loadFailed=true;console.error(e);
@@ -1288,7 +1296,7 @@ let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.p
 // (both come once the game is ready, not before it: 29 MB that the start, 300 m away, doesn't show; tlvMallLoad)
 function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if(n<3)setTimeout(()=>get(f,ok,n+1),6000*(n+1));},n);
   if(TLVD.az)get('assets/azrieli.glb',g=>{try{azIn(g);}catch(e){console.warn('azrieli',e);}},0);
-  if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn();}catch(e){console.warn('center',e);}if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);},0);}
+  if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn();}catch(e){console.warn('center',e);}if(MAPONLY)return;if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);},0);}
 function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
@@ -1301,6 +1309,7 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
     try{buildWorld();}catch(e){fail(e);return;}
     $('status').textContent='מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
+    if(MAPONLY){tlvMallLoad();mapOnly();return;}
     startNPCs();TLVST.go=true;tlvMallLoad();});};
 
 // a node's meshes as templates: geometry (optionally turned into game axes) and material per part
@@ -7369,7 +7378,7 @@ const BM_KIND={kiosk:['🏪','קיוסק'],juice:['🍊','מיצים'],falafel:[
 function mapPlaces(){if(BM.L)return BM.L;const L=[];if(TLVD){for(const S of TLVST.shops){const k=BM_KIND[S.o.kind];if(k)L.push({x:S.o.outside[0],z:S.o.outside[1],e:k[0],n:k[1]});}
     const E=TLVD.dz&&TLVD.dz.entrances;if(E&&E.length)E.forEach((e,i)=>L.push({x:e.x,z:e.z,e:'🛍️',n:i?'כניסה לסנטר':'דיזנגוף סנטר',big:!i}));}
   return BM.L=L;}
-function mapText(){BM.ui=null;const G=BM.goal;$('bmT').textContent=G?'היעד במרחק '+mapDist(BM.way?BM.way.L:Math.hypot(G.x-player.x,G.z-player.z))+' · לחיצה עליו מבטלת':'לחיצה על המפה מסמנת יעד';}
+function mapText(){BM.ui=null;if(MAPONLY){$('bmT').textContent='תל אביב מלמעלה: גררו, הטו וקרבו';return;}const G=BM.goal;$('bmT').textContent=G?'היעד במרחק '+mapDist(BM.way?BM.way.L:Math.hypot(G.x-player.x,G.z-player.z))+' · לחיצה עליו מבטלת':'לחיצה על המפה מסמנת יעד';}
 function mapDist(d){return d<1000?Math.round(d/10)*10+' מ׳':(d/1000).toFixed(1)+' ק״מ';}
 const _mapA=new THREE.Vector2(0.72,1.03);
 const MAPN=[[180,-1010,'הצפון הישן'],[-250,820,'לב העיר'],[-760,930,'כרם התימנים'],[-800,1540,'נווה צדק'],[1130,-900,'הצפון החדש'],[1160,420,'הקריה']],
@@ -7400,7 +7409,13 @@ function mapOpen(){if(BM.on||!TLVD||state!=='play')return;
   BM.x=player.x;BM.z=player.z;BM.yaw=camYaw;BM.pit=0.96;BM.d=MOBILE?300:330;BM.ld=BM.vx=BM.vz=BM.vy=BM.vp=0;BM.k=0;BM.fill=1.6;BM.p.clear();BM.L=null;BM.fly={t:0,T:1.2,to:1};BM.cand=null;BM.hud=0;BM.lt=0;BM.lab=new Map();
   if(MOBILE){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1));resize();}
   mapFx();mapRoute();BM.fx.visible=true;$('bigmap').hidden=false;document.body.classList.add('mapon');mapText();}
-function mapClose(){if(!BM.on||BM.fly&&BM.fly.to===0)return;BM.p.clear();BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;keys.clear();
+// the page of the map alone (?map=1, or window.SB_MAP): straight to the map, buttons to the known places
+const MAPGO=[['כיכר דיזנגוף',12,-10,330],['דיזנגוף סנטר',85,296,380],['עזריאלי',1665,390,620],['איילון והשלום',1830,470,420],['החוף',-560,60,420],['כל העיר',560,120,2600]];
+function mapGo(x,z,d){if(BM.fly)return;BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;const D=Math.hypot(x-BM.x,z-BM.z);BM.fly={t:0,T:clamp(0.9+D/1500,0.9,2.2),to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[x,z,d,wrapA(Math.PI-BM.yaw),0.96],up:clamp(D/1500,0,0.8)};}
+function mapOnly(){state='play';$('start').hidden=true;player.model&&player.model.g&&(player.model.g.visible=false);mapOpen();BM.yaw=Math.PI;BM.x=12;BM.z=0;   // (north up)
+ 
+  for(const [n,x,z,d] of MAPGO){const b=document.createElement('button');b.textContent=n;b.addEventListener('click',e=>{e.stopPropagation();mapGo(x,z,MOBILE?d*0.9:d);});$('bmGo').appendChild(b);}}
+function mapClose(){if(MAPONLY||!BM.on||BM.fly&&BM.fly.to===0)return;BM.p.clear();BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;keys.clear();
   const t=BM.fly?BM.fly.T-BM.fly.t:0;BM.fly={t:0,T:1.2-Math.min(0.6,Math.max(0,t)*0.5),to:0,p:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,k:BM.k};}
 function mapEnd(){const S=BM.show;BM.on=false;BM.fly=null;BM.k=0;if(BM.solo){mapBack(BM.snap);paused=BM.was;}BM.snap=null;BM.solo=false;mapCamTo(BM.cam);BM.cam=null;
   sky.scale.setScalar(S.sc);sky.position.copy(camera.position);SC.left=SC.bottom=-(SC.right=SC.top=-S.SC[0]);SC.near=S.SC[1];SC.far=S.SC[2];SC.updateProjectionMatrix();sun.shadow.normalBias=S.bias;
@@ -7496,7 +7511,7 @@ function mapAt(cx,cy){mapPose(_mo.position,_mq);_mo.quaternion.copy(_mq);_mo.fov
   _mw.set(cx/innerWidth*2-1,1-cy/innerHeight*2,0.5).unproject(_mo).sub(_mo.position);if(_mw.y>-0.02*_mw.length())return null;const t=-_mo.position.y/_mw.y;return {x:_mo.position.x+_mw.x*t,z:_mo.position.z+_mw.z*t};}
 function mapMe(){if(BM.fly)return;BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;const D=Math.hypot(player.x-BM.x,player.z-BM.z);BM.fly={t:0,T:clamp(0.7+D/1800,0.7,1.8),to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[player.x,player.z,MOBILE?300:330,0,0.96],up:clamp(D/1500,0,0.8)};}
 function mapNorth(){if(BM.fly)return;BM.vy=0;BM.fly={t:0,T:0.6,to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[BM.x,BM.z,BM.d,wrapA(Math.PI-BM.yaw),BM.pit],up:0};}
-function mapTap(cx,cy){const G=BM.goal;if(G){const p=mapPx(G.x,0,G.z);if(p&&Math.hypot(p[0]-cx,p[1]-cy)<28){BM.goal=null;mapRoute();mapText();return;}}
+function mapTap(cx,cy){if(MAPONLY)return;const G=BM.goal;if(G){const p=mapPx(G.x,0,G.z);if(p&&Math.hypot(p[0]-cx,p[1]-cy)<28){BM.goal=null;mapRoute();mapText();return;}}
   const a=mapAt(cx,cy);if(!a||a.x<tlvShoreAt(a.z)-5||a.x>1330||a.z<-1480||a.z>1650)return;BM.goal={x:a.x,z:a.z};BM.gt=performance.now();mapRoute();mapText();}
 // ---- the way along the roads: the shortest over the street graph (with the one-ways, in a car)
 function mapNear(x,z){let b=null,bd=1e9;for(const e of TLVR.edges){if(e.a===e.b)continue;const P=e.P,no=e.s0===undefined;let s=0;for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1e-6,t=clamp(((x-a[0])*ux+(z-a[1])*uz)/(L*L),0,1),d=Math.hypot(a[0]+ux*t-x,a[1]+uz*t-z)+(e.type==='service'?25:0);
@@ -7548,7 +7563,7 @@ function mapWayMesh(){const g=BM.fx;if(!g||!g.way)return;const W=BM.way;for(cons
   g.way[0].geometry.dispose();for(const m of g.way)m.geometry=G;BM.wayS=s;BM.wayT=performance.now();}
 function mapFxTick(){const g=BM.fx,U=BM.U,d=camera.position.distanceTo(_mv.set(BM.x,0,BM.z)),k=BM.k;U.t.value=(performance.now()/1000)%600;U.k.value=k;U.glow.value=1+0.9*Math.max(0,NIGHT.n);U.w.value=Math.max(3.4,d*0.013);U.len.value=Math.max(45,d*0.22);U.gone.value=BM.way?BM.wayS*Math.min(1,(performance.now()-BM.wayT)/900):0;
   const px=JSR?JSR.x:player.x,pz=JSR?JSR.z:player.z,pa=JSR?JSR.a:player.car?player.car.a:player.a,py=(player.y||0),s=Math.max(0.01,d*0.021*smoothS(0.15,0.8,k));
-  g.ar.position.set(px,py+2.4+s*0.5,pz);g.ar.rotation.y=pa;g.ar.scale.setScalar(s);g.pr.position.set(px,py+0.4,pz);g.pr.scale.setScalar(s*3.1);g.ar.visible=g.pr.visible=k>0.1;
+  g.ar.position.set(px,py+2.4+s*0.5,pz);g.ar.rotation.y=pa;g.ar.scale.setScalar(s);g.pr.position.set(px,py+0.4,pz);g.pr.scale.setScalar(s*3.1);g.ar.visible=g.pr.visible=k>0.1&&!MAPONLY;
   if(!BM.solo&&BM.goal&&Math.hypot(player.x-BM.wx,player.z-BM.wz)>25){mapRoute();BM.wayT=0;mapText();}
   const G=BM.goal;g.pil.visible=g.gr.visible=!!G;if(G){const q=Math.min(1,(performance.now()-(BM.gt||0))/600),h=1-Math.pow(1-q,3);g.pil.position.set(G.x,0,G.z);g.pil.scale.set(d*0.0085+1,Math.max(1,(d*0.36+70)*h*k*(1-0.75*smoothS(1200,2600,BM.d))),d*0.0085+1);g.gr.position.set(G.x,0.6,G.z);g.gr.scale.setScalar(d*0.05*k+0.01);}}
 // ---- the names and the small pictures, always facing: a layer of their own over the picture
@@ -7579,7 +7594,7 @@ function mapDraw(){if(!BM.on)return;const cv=$('bmC'),dpr=BM.dpr=Math.min(2,wind
   // the other players
   if(MP.on)for(const [,A] of MP.av)if(A.cur){const p=mapPx(A.cur.x,2,A.cur.z);if(!p)continue;m.fillStyle=MP_COLS[A.col]||'#fff';m.strokeStyle='#fff';m.lineWidth=3;m.beginPath();m.arc(p[0],p[1],8,0,7);m.fill();m.stroke();if(A.name){m.font='700 13px Heebo, sans-serif';m.textAlign='center';m.lineWidth=4;m.strokeStyle='#0009';m.strokeText(A.name,p[0],p[1]-15);m.fillStyle='#fff';m.fillText(A.name,p[0],p[1]-15);}}
   // (the player out of the picture: an arrow at its edge)
-  {const p=mapPx(player.x,0,player.z);if(!p||p[0]<0||p[1]<0||p[0]>W||p[1]>H){_mw.set(player.x,0,player.z).applyMatrix4(camera.matrixWorldInverse);const a=Math.atan2(-_mw.y,_mw.x),k=Math.min((W/2-34)/Math.max(1e-6,Math.abs(Math.cos(a))),(H/2-34)/Math.max(1e-6,Math.abs(Math.sin(a))));
+  if(!MAPONLY){const p=mapPx(player.x,0,player.z);if(!p||p[0]<0||p[1]<0||p[0]>W||p[1]>H){_mw.set(player.x,0,player.z).applyMatrix4(camera.matrixWorldInverse);const a=Math.atan2(-_mw.y,_mw.x),k=Math.min((W/2-34)/Math.max(1e-6,Math.abs(Math.cos(a))),(H/2-34)/Math.max(1e-6,Math.abs(Math.sin(a))));
     m.save();m.translate(W/2+Math.cos(a)*k,H/2+Math.sin(a)*k);m.rotate(a);m.fillStyle='#36c5ff';m.strokeStyle='#fff';m.lineWidth=3;m.beginPath();m.moveTo(17,0);m.lineTo(-10,-12);m.lineTo(-4,0);m.lineTo(-10,12);m.closePath();m.fill();m.stroke();m.restore();}}
   const n=$('bmNi');if(n)n.style.transform='rotate('+(BM.yaw-Math.PI).toFixed(3)+'rad)';}
 {const c=$('bmC'),P=BM.p;let two=null,hist=[];
@@ -8173,7 +8188,7 @@ function mpReadPlayer(A,s,now){if(typeof s!=='string'||s.length>400)return;const
   else if(mode===3){S.js=R.u8();S.pitch=R.f32();S.roll=R.f32();}
   if(!R.ok||mode>4)return;
   mpSample(A,t,S);mpOff(A,t,now);A.cur=S;}
-function mpOwnedWrite(){const W=mpW(6*22+9),L=[];
+function mpOwnedWrite(){const W=mpW(6*22+10),L=[];
   if(MP.guest)for(const c of ALLCARS){if(c===player.car||c.hidden||c.puppet||c.mpHid||c.mode==='remote')continue;if(Math.hypot(c.x-player.x,c.z-player.z)<220)L.push(c);}
   L.sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z));
   const n=Math.min(6,L.length);if(!n)return '';W.u8(MP_PROTO);W.f64(mpNow());W.u8(n);for(let i=0;i<n;i++)mpCarWrite(W,L[i].nid,L[i]);return W.b64();}
