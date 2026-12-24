@@ -1,0 +1,159 @@
+"""Step 1 of the road system (ROADS_RULES.md): the map's lines made into smooth roads with one steady profile.
+In: roads_src.json.gz (the streets as the map and the survey have them; never drawn as they are). Out: align() -> the same network with
+  p    the line, smooth (the least radius of its class), in decimetres with a fraction; the nodes moved onto it
+  lw.. the lanes' widths inside the class's range; short pieces with a stray number of lanes put right
+Several streets that run on into one another are smoothed as one line, the bigger ones first; a roundabout is a true circle."""
+import collections, gzip, json, math, os, sys
+import numpy as np
+from scipy.linalg import solveh_banded
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import road_rules as RR
+D = os.path.dirname(os.path.abspath(__file__)); dist = math.dist
+RANK = dict(motorway=0, arterial=1, link=2, collector=3, local=4, service=5)
+def smooth(P0, fix, rmin, rcorner, lim, lam0):
+    """The curve nearest to P0 (its points about 1.5 m apart) with no radius under the least; fix: {i: weight}; lim: how far it may go."""
+    P0 = np.asarray(P0, float); n = len(P0)
+    if n < 4: return P0
+    h = np.hypot(*np.diff(P0, axis=0).T); h = np.maximum(h, .2); w = np.ones(n) * 1.0
+    for i, v in fix.items(): w[i] = v
+    H = float(np.median(h)); a, b = h[:-1], h[1:]; c0, c1, c2 = 2 / (a * (a + b)) * H * H, -2 / (a * b) * H * H, 2 / (b * (a + b)) * H * H
+    lam = np.ones(n - 2) * (lam0 / H) ** 4
+    def solve(lam):
+        A = np.zeros((3, n)); A[2] = w
+        for r, u, v in ((0, c0, c0), (1, c1, c1), (2, c2, c2)): np.add.at(A[2], np.arange(n - 2) + r, lam * u * v)
+        np.add.at(A[1], np.arange(n - 2) + 1, lam * c0 * c1); np.add.at(A[1], np.arange(n - 2) + 2, lam * c1 * c2); np.add.at(A[0], np.arange(n - 2) + 2, lam * c0 * c2)
+        return solveh_banded(A, P0 * w[:, None])
+    Q = solve(lam); pin = np.zeros(n, bool); pin[[0, -1]] = True
+    for i, v in fix.items(): pin[i] = v > 1e4 or pin[i]
+    win = max(3, int(24 / H)) | 1; free = ~pin
+    # (then only where it still bends too sharply: each such point moved to where its bend is just the least radius, until none is left)
+    for it in range(4000):
+        d = np.diff(Q, axis=0); t = np.arctan2(d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0], (d[:-1] * d[1:]).sum(1)); l = np.hypot(*d.T); s = (l[:-1] + l[1:]) / 2; k = np.abs(t) / np.maximum(s, .05)
+        if it % 50 == 0: tot = np.abs(np.convolve(t, np.ones(win), 'same')) if len(t) > win else np.full(len(t), abs(t.sum())); R = np.where(tot > math.radians(RR.BEND), rcorner, rmin)
+        over = k * R > 1.02
+        if not over.any(): break
+        m = (Q[:-2] * l[1:, None] + Q[2:] * l[:-1, None]) / np.maximum(l[:-1] + l[1:], 1e-6)[:, None] - Q[1:-1]; mv = np.zeros_like(Q); g = np.where(over, .8 * (1 - 1 / np.maximum(k * R, 1.0001)), 0)[:, None] * m
+        f = free[1:-1][:, None]; mv[1:-1] += g * f; mv[:-2] -= g * ~f / 2; mv[2:] -= g * ~f / 2; mv[pin] = 0; Q = Q + mv
+        if lim < 100: e = Q - P0; r = np.hypot(*e.T); o = r > lim; Q[o] = P0[o] + e[o] * (lim / r[o])[:, None]
+    return Q
+def resample(P, h=1.5):
+    o = [P[0]]
+    for a, b in zip(P, P[1:]):
+        n = max(1, round(dist(a, b) / h)); o += [(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n) for k in range(1, n + 1)]
+    return o
+def thin(P, tol=.006):                             # (points only where the line bends: at most 6 mm off, no two pieces more than 4 degrees apart)
+    keep = [0]; i = 0; n = len(P); A = np.asarray(P)
+    while i < n - 1:
+        j = i + 1
+        while j + 1 < n and dist(P[i], P[j + 1]) < 60:
+            a, b = A[i], A[j + 1]; d = b - a; l = math.hypot(*d) or 1; q = A[i + 1:j + 1] - a
+            if np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]).max() / l > tol * (4 if l > 6 else 1): break
+            j += 1
+        keep.append(j); i = j
+    return [P[k] for k in keep]
+def rings(E):
+    out = collections.defaultdict(list); L = lambda i: sum(dist(a, b) for a, b in zip(E[i]['P'], E[i]['P'][1:])); res = []; seen = set()
+    for i, e in enumerate(E):
+        if e.get('oneway') and not e.get('lo') and e['a'] != e['b']: f = e['lf'] > 0; out[e['a'] if f else e['b']].append((e['b'] if f else e['a'], i))
+    def go(s, n, path, l):
+        if l > 210 or len(path) > 10: return
+        for m, i in out[n]:
+            if i in path: continue
+            if m == s:
+                k = frozenset(path + [i])
+                if k in seen: continue
+                seen.add(k); pts = [p for j in path + [i] for p in (E[j]['P'] if E[j]['lf'] > 0 else E[j]['P'][::-1])[:-1]]; per = l + L(i); A = abs(sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(pts, pts[1:] + pts[:1]))) / 2
+                if per > 20 and A / (per * per / 12.57) > .93: res.append((path + [i], pts))
+            else: go(s, m, path + [i], l + L(i))
+    for s in list(out): go(s, s, [], 0)
+    return res
+def align(verbose=False):
+    J = json.loads(gzip.open(D + '/roads_src.json.gz').read()); E, N = J['edges'], J['nodes']; XY = [(n['x'] / 10, n['z'] / 10) for n in N]
+    inc = collections.defaultdict(list)
+    for i, e in enumerate(E):
+        e['P'] = [XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]; e['c'] = RR.klass(e['type']); e['P0'] = e['P']
+        e['lo'] = bool(e.get('yp') or N[e['a']].get('y') or N[e['b']].get('y'))
+        if e.get('bridge') and not e.get('az'): e.pop('bridge')        # (three driveways a few metres long: level)
+        if not e.get('tunnel') and e['a'] != e['b']: inc[e['a']].append(i); inc[e['b']].append(i)
+    # ---- the profile
+    for e in E:
+        lo, hi = RR.LANE[e['c']]
+        if e['lw'] < lo or e['lw'] > hi: old = e['lw']; e['lw'] = max(lo, min(hi, RR.LANE_SET[e['c']])) if e['lw'] < lo else hi; e['w'] = round(e['w'] + (e['lw'] - old) * max(1, e['lf'] + e['lb']), 2)
+    LEN = lambda e: sum(dist(a, b) for a, b in zip(e['P'], e['P'][1:])); KP = ('pl', 'pr', 'cl', 'cr', 'ml', 'mr'); fixed = 0
+    def prof(e, n, out):                           # (the profile seen going out of node n (or into it))
+        f = (e['a'] == n) == out; return (e['lf'], e['lb'], e['lw'], *[e.get(k, 0) for k in KP]) if f else (e['lb'], e['lf'], e['lw'], *[e.get(k, 0) for k in ('pr', 'pl', 'cr', 'cl', 'mr', 'ml')])
+    def take(e, n, pr):                            # (e, going out of n, takes the profile pr)
+        f = e['a'] == n; v = dict(zip(('lf', 'lb', 'lw') + KP, pr if f else (pr[1], pr[0], pr[2], pr[4], pr[3], pr[6], pr[5], pr[8], pr[7])))
+        for k, x in v.items():
+            if x or k in ('lf', 'lb', 'lw'): e[k] = x
+            else: e.pop(k, None)
+        e['w'] = round((e['lf'] + e['lb']) * e['lw'] + sum(e.get(k, 0) for k in ('pl', 'pr', 'cl', 'cr')), 2)
+    for rnd in range(4):
+        for i, e in enumerate(E):
+            if e['lo'] or e.get('mp') or len(inc[e['a']]) != 2 or len(inc[e['b']]) != 2: continue
+            A, B = (E[next((j for j in inc[n] if j != i), i)] for n in (e['a'], e['b']))
+            if A is e or B is e or A.get('mp') or B.get('mp'): continue
+            me, pa, pb = prof(e, e['a'], True), prof(A, e['a'], False), prof(B, e['b'], True); L = LEN(e)
+            if me[:2] != pa[:2] and me[:2] != pb[:2] and pa[:2] == pb[:2] and L < 40 or L < 14 and me != pa and (e.get('oneway') or 0) == (A.get('oneway') or 0): take(e, e['a'], pa); fixed += 1
+    # ---- roundabouts: circles
+    pin = {}; RING = {}
+    for path, pts in rings(E):
+        if any(i in RING for i in path): continue
+        ps = resample(pts + pts[:1], 1)[:-1]; cx, cz = (sum(p[k] for p in ps) / len(ps) for k in (0, 1)); r = sum(dist(p, (cx, cz)) for p in ps) / len(ps); r = max(r, 6.5)
+        for i in path:
+            for n in (E[i]['a'], E[i]['b']): a = math.atan2(XY[n][1] - cz, XY[n][0] - cx); XY[n] = (cx + r * math.cos(a), cz + r * math.sin(a)); pin[n] = 1
+        for i in path:
+            e = E[i]; m = e['P'][len(e['P']) // 2] if len(e['P']) > 2 else ((e['P'][0][0] + e['P'][-1][0]) / 2, (e['P'][0][1] + e['P'][-1][1]) / 2); a0, a1 = (math.atan2(XY[n][1] - cz, XY[n][0] - cx) for n in (e['a'], e['b'])); d = (a1 - a0) % (2 * math.pi)
+            am = (math.atan2(m[1] - cz, m[0] - cx) - a0) % (2 * math.pi); d = d if am < d else d - 2 * math.pi; k = max(2, math.ceil(abs(d) * r / 1.2)); e['P'] = [(cx + r * math.cos(a0 + d * t / k), cz + r * math.sin(a0 + d * t / k)) for t in range(k + 1)]; RING[i] = (cx, cz, r)
+    # ---- the strokes: streets that run on into one another
+    nxt = {}
+    ang = lambda i, n: (lambda P: math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]))((lambda P: [P[0], next((p for p in P[1:] if dist(p, P[0]) > 6), P[-1])])(E[i]['P'] if E[i]['a'] == n else E[i]['P'][::-1]))
+    for n, L in inc.items():
+        C = []
+        for x in range(len(L)):
+            for y in range(x + 1, len(L)):
+                i, j = L[x], L[y]
+                if i == j or i in RING or j in RING or E[i]['lo'] != E[j]['lo']: continue
+                d = abs((ang(i, n) - ang(j, n)) % (2 * math.pi) - math.pi); A, B = E[i], E[j]
+                if len(L) > 2 and (d > .6 or abs(RANK[A['c']] - RANK[B['c']]) > 1): continue
+                C.append((d + .5 * (A.get('name') != B.get('name')) + .3 * abs(RANK[A['c']] - RANK[B['c']]), i, j))
+        used = set()
+        for _, i, j in sorted(C):
+            if i in used or j in used: continue
+            used |= {i, j}; nxt[(i, n)] = j; nxt[(j, n)] = i
+    seen = set(); ST = []
+    for i, e in enumerate(E):
+        if i in seen or i in RING or e.get('tunnel') or e['a'] == e['b']: continue
+        S = [(i, True)]; seen.add(i)
+        for way in (1, 0):
+            k, n = (i, e['b']) if way else (i, e['a'])
+            while (j := nxt.get((k, n))) is not None and j not in seen:
+                seen.add(j); f = E[j]['a'] == n
+                if way: S.append((j, f))
+                else: S.insert(0, (j, not f))
+                n = E[j]['b'] if f else E[j]['a']; k = j
+        ST.append(S)
+    ST.sort(key=lambda S: (min(RANK[E[i]['c']] for i, _ in S), not any(E[i]['lo'] or E[i].get('dk') for i, _ in S), -sum(LEN(E[i]) for i, _ in S))); mx = collections.Counter(); far = []
+    for S in ST:
+        P = []; at = {}; cut = [0]
+        for i, f in S:
+            e = E[i]; Q = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]; Q = [q for k, q in enumerate(Q) if k == 0 or k == len(Q) - 1 or dist(q, Q[k - 1]) > .3 and dist(q, Q[-1]) > .3]; Q = resample(Q if f else Q[::-1])
+            if P: P += Q[1:]
+            else: P = Q; at[0] = e['a'] if f else e['b']
+            at[len(P) - 1] = e['b'] if f else e['a']; cut.append(len(P) - 1)
+        c = min((E[i]['c'] for i, _ in S), key=lambda c: RANK[c]); c = max((E[i]['c'] for i, _ in S), key=lambda k: sum(LEN(E[i]) for i, _ in S if E[i]['c'] == k)); held = any(E[i]['lo'] or E[i].get('dk') for i, _ in S)
+        fix = {k: (1e5 if n in pin else 60 if k in (0, len(P) - 1) else 1.5) for k, n in at.items()}
+        r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); Q = smooth(P, fix, r1 * 1.1, r2 * 1.1, .45 if held else 1e9, 3.5 if c == 'service' else 5); Q = [tuple(q) for q in Q]; dv = max(dist(a, b) for a, b in zip(P, Q))
+        if dv > 2.5: far.append((round(dv, 1), round(Q[len(Q) // 2][0]), round(Q[len(Q) // 2][1]), E[S[0][0]].get('name')))
+        for k, n in at.items():
+            if n not in pin: XY[n] = Q[k]; pin[n] = 1
+            else: Q[k] = XY[n]
+        for (i, f), a, b in zip(S, cut, cut[1:]): R = Q[a:b + 1]; E[i]['P'] = R if f else R[::-1]
+    for i, e in enumerate(E):
+        if e['a'] == e['b'] or e.get('tunnel'): e['P'] = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]
+    if verbose: print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
+    for n, p in zip(N, XY): n['x'], n['z'] = p[0] * 10, p[1] * 10
+    J['ring'] = RING; J['XY'] = XY; J['inc'] = inc
+    return J
+if __name__ == '__main__':
+    import time; t = time.time(); J = align(True); print(round(time.time() - t, 1), 's')

@@ -3,8 +3,11 @@
 (() => { const R = g.dev('TLVR'), r = v => Math.round(v * 1000) / 1000, cut = g.dev('tlvCut'), nor = g.dev('tlvNorms'), gy = g.dev('tlvGroundY'), D = g.dev('TLVD');
   const E = R.edges.filter(e => e.draw && e.T), P = {}, seen = new Set(), mk = [];
   for (const l of R.rq.values()) for (const q of l) if (!seen.has(q)) { seen.add(q); if ('jgx'.includes(q.k)) (P[q.k] || (P[q.k] = [])).push(q.p.map(p => [r(p[0]), r(p[1])])); }
-  const dec = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
-  for (const [cx, cz, vs, xs] of (D.azr && D.azr.road) || []) { const V = dec(vs, Int16Array), X = dec(xs, Uint16Array); for (let i = 0; i < X.length; i += 3) (P.t || (P.t = [])).push([0, 1, 2].map(k => [r(cx + V[X[i + k] * 2] / 100), r(cz + V[X[i + k] * 2 + 1] / 100)])); }
+  const Z = D.azr;
+  for (const c of Z.mk) { const Q = []; let x = 0, z = 0; for (let i = 2; i < c.length; i += 2) { x += c[i]; z += c[i + 1]; Q.push([r(x / 100), r(z / 100)]); } mk.push([[0, 0, 0, 0, 0, 3, 8][c[0]], c[1], [.1, .1, .3, .15, .1, .15, .3][c[0]], Q]); }
+  for (const q of Z.zs) mk.push([2, -1, .3, [[r((q[0] + q[6]) / 2), r((q[1] + q[7]) / 2)], [r((q[2] + q[4]) / 2), r((q[3] + q[5]) / 2)]]]);
+  for (const z of Z.zq) { const c = (z[4] + z[5]) / 2, h = (z[5] - z[4]) / 2; mk.push([1, -1, z[6], [-h + .2, h - .2].map(o => [r(z[0] - z[3] * (c + o)), r(z[1] + z[2] * (c + o))])]); }
+  for (const a of Z.ar) mk.push([4, -1, 1, [-1.2, 1.2].map(d => [r(a[0] + a[2] * d * a[4]), r(a[1] + a[3] * d * a[4])])]);
   for (const [e, s0, s1, o0, o1, z] of R.white) { const Q = cut(e.P, s0, s1); if (Q.length < 2) continue; const N = nor(Q), o = (o0 + o1) / 2; mk.push([z || 0, e.k, r(o1 - o0), Q.map((p, i) => [r(p[0] + N[i][0] * o), r(p[1] + N[i][1] * o)])]); }
-  return JSON.stringify({ e: E.map(e => ({ k: e.k, a: e.a, b: e.b, P: e.P.map(p => [r(p[0]), r(p[1])]), y: e.lo || e.br || R.nodes[e.a].h || R.nodes[e.b].h ? Array.from({ length: Math.ceil(e.L / 3) + 1 }, (_, i) => r(e.y(Math.min(e.L, i * 3)))) : 0, L: r(e.L), s0: r(e.s0), s1: r(e.s1), hl: r(e.hl), hr: r(e.hr), sl: r(e.sl), sr: r(e.sr), lf: e.lf, lb: e.lb, lw: e.lw, LW: r(e.LW), type: e.type, name: e.name || '', one: e.one ? 1 : 0, lo: e.lo, tn: e.tn ? 1 : 0, inJ: e.inJ ? 1 : 0, az: e.az ? 1 : 0, tp: e.tp || 0, mp: e.mp || 0 })),
+  return JSON.stringify({ e: E.map(e => ({ k: e.k, a: e.a, b: e.b, P: e.P.map(p => [r(p[0]), r(p[1])]), y: e.lo ? Array.from({ length: Math.ceil(e.L / 3) + 1 }, (_, i) => r(e.y(Math.min(e.L, i * 3)))) : 0, L: r(e.L), s0: r(e.s0), s1: r(e.s1), hl: r(e.hl), hr: r(e.hr), sl: r(e.sl), sr: r(e.sr), lf: e.lf, lb: e.lb, lw: e.lw, LW: r(e.LW), type: e.type, name: e.name || '', one: e.one ? 1 : 0, lo: e.lo, tn: e.tn ? 1 : 0, inJ: e.inJ ? 1 : 0, az: e.az ? 1 : 0, tp: e.tp || 0, mp: e.mp || 0 })),
     n: R.nodes.map(n => [r(n.x), r(n.z), r(n.h)]), P, mk, lines: R.lines || 0 }); })()

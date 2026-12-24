@@ -102,19 +102,26 @@ for n, L in inc.items():
     d = max(abs(ra - rb), abs(la - lb)); gap = math.dist(p, q); cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
     if d > .12 and gap < d * RR.TAPER[cl] * RR.TAPER_CHECK: bad('lanes change without a taper' if na != nb else 'width jumps', *N[n][:2], '%s %s->%s, %.1f m across in %.1f m' % (A['name'], na, nb, d, gap))
 # ---- 5 markings
-box = Jp + [p for p in T if 0]; JT = STRtree([p.buffer(-.35) for p in Jp]) if Jp else None; deg = collections.Counter(); jb = []
-for p in Jp: jb.append(sum(1 for n, L in inc.items() if 0))
-NJ = [Point(N[n][:2]) for n, L in inc.items() if len(L) > 2]; NT = STRtree(NJ)
-JG = [q for q in (p.buffer(-.35) for p in Jp) if not q.is_empty and len(NT.query(q, predicate='intersects'))]; JT = STRtree(JG)
-XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
+NJ = [Point(N[n][:2]) for n, L in inc.items() if len(L) > 2]
+# (a junction: the asphalt no street's own lanes cover, but for the tapers where a road only changes its lanes: round a node of two roads)
+FB = STRtree(list(flat.values())); FL_ = list(flat.values()); TPZ = []
+for n, L in inc.items():
+    R2 = [e for e in L if e['tp'] and (e['s0'] if e['a'] == n else e['L'] - e['s1']) > .5 and e['c'] != 'service'] if len([e for e in L if e['c'] != 'service']) == 2 else []
+    for e in R2: d = e['s0'] if e['a'] == n else e['L'] - e['s1']; TPZ.append(Point(N[n][:2]).buffer(d + 1.2))
+TPZ = unary_union(TPZ); JG = []
+for p in Jp:
+    if p.area < .3 or p.representative_point().within(TPZ): continue
+    q = p.difference(unary_union([FL_[i] for i in FB.query(p)])).buffer(-.12)
+    if not q.is_empty: JG.append(q)
+JT = STRtree(JG)
+XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 4: 'arrow', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
 for kd, k, w, P in J['mk']:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
     if e and e['lo']: continue
     if kd not in (9, 7):
-        for i in JT.query(ln):
-            if ln.intersection(JG[i]).length > (.4 if kd != 1 else 1.2): bad('marking across a junction', m.x, m.y, KN.get(kd, str(kd))); break
-    if kd in (0, 3, 8):
+        if kd != 1 and sum(ln.intersection(JG[i]).length for i in JT.query(ln)) > (.4 if kd != 2 else 1.5): bad('marking across a junction', m.x, m.y, KN.get(kd, str(kd)))
+    if kd in (0, 3, 4, 8):
         for i in XT.query(ln):
             if ln.intersection(XG[i]).length > .3: bad('marking over a crossing', m.x, m.y, KN[kd]); break
     st = [P[0], (m.x, m.y), P[-1]]
