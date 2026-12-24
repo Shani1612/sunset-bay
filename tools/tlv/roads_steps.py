@@ -270,6 +270,22 @@ R1_ = R0_.intersection(DRV.buffer(20)); DV = DRV.difference(R1_.buffer(-.5)); DV
 R = BU(unary_union([R0_, DV, LOT]), .35, -.35); say('closed')
 RC = [Point(c[0], c[1]).buffer(c[2] - 2.6) for c in set(RJ['ring'].values())]
 R = unary_union([Polygon(g.exterior, [h for h in g.interiors if not (Polygon(h).area < 6 or Polygon(h).buffer(-.55).is_empty)]) for g in polys(R)]); R = BU(R, -.6, .6).simplify(.03)      # (slivers between lanes: asphalt)
+# (a step in the kerb by a junction, where a street parts in two or a bay ends: drawn in over three times its size)
+J3_ = STRtree([Point(XY[n]) for n in legs if len(legs[n]) > 2]); nst = 0
+for it_ in range(4):
+    ad = []; cu = []
+    for c_, x_, y_, w_, b_ in RR.steps(R):
+        p_ = Point(x_)
+        if not len(J3_.query(p_.buffer(26), predicate='intersects')): continue
+        tri = lambda o, q: (lambda l: Polygon([c_, x_, (o[0] + (q[0] - o[0]) * min(w_ * RR.PARK_TAPER, l * .9) / l, o[1] + (q[1] - o[1]) * min(w_ * RR.PARK_TAPER, l * .9) / l)]))(math.dist(o, q)).buffer(.12, join_style=2)
+        if it_ == 3: cu.append(tri(c_, b_)); continue      # (a house stands there: the wider side drawn in instead)
+        d_ = p_.buffer(7); l_ = R.intersection(d_.buffer(3)); tooth = [q for q in polys(l_.buffer(1.2).buffer(-1.2).difference(l_).intersection(d_)) if q.area < 5]      # (and a tooth of kerb left between two such places)
+        g = unary_union([tri(x_, y_)] + [q.buffer(.05) for q in tooth]).difference(unary_union([HOUSE[i].buffer(.6) for i in HOT.query(p_.buffer(14))]))
+        if not g.is_empty: ad.append(g)
+    nst += len(ad) + len(cu); R = BU(unary_union([R] + ad), .35, -.35)
+    if cu: R = R.difference(unary_union(cu))
+    R = BU(R, -.6, .6).simplify(.03)
+say('steps in the kerb drawn in', nst)
 OLD = Polygon(); dk = unary_union([Polygon(d) for d in AZ['deck']]); opened = unary_union([Polygon(c) for c in AZ['cut']] + [Polygon(AZ['trench'][0], AZ['trench'][1:])]).difference(unary_union([Polygon(d).buffer(.3) for d in AZ['deck']]))
 # @step islands
 # ---- the islands: the holes between two carriageways, and the narrow strips between them

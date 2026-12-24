@@ -36,6 +36,21 @@ def untwist(T, L, os_):                                                         
         o = [p for p, w in zip(L, os_) if q.distance(shapely.Point(p)) > abs(w) - tol]
         if len(o) > 1 and shapely.LineString(o).is_simple: return o
     return o if len(o) > 1 else L
+def steps(R):                                                                                # (the steps in a kerb: out and back within 4.5 m. -> [(the asphalt's corner, the kerb's corner, a point along the kerb, the step's size, a point back along the asphalt)])
+    from shapely.geometry.polygon import orient
+    o = []
+    for g in getattr(R, 'geoms', [R]):
+        if g.geom_type != 'Polygon' or g.is_empty: continue
+        g = orient(g)
+        for ring in (g.exterior, *g.interiors):
+            c = list(ring.simplify(.3).coords)[:-1]; m = len(c)
+            for i in range(m if m > 4 else 0):
+                a, b, u, v = c[i - 1], c[i], c[(i + 1) % m], c[(i + 2) % m]; w = math.dist(b, u)
+                if not .65 < w < 4.5 or math.dist(a, b) < 1 or math.dist(u, v) < 1: continue
+                X = lambda p, q, r: math.degrees(math.atan2((q[0] - p[0]) * (r[1] - q[1]) - (q[1] - p[1]) * (r[0] - q[0]), (q[0] - p[0]) * (r[0] - q[0]) + (q[1] - p[1]) * (r[1] - q[1])))
+                t1, t2 = X(a, b, u), X(b, u, v)
+                if t1 * t2 < 0 and min(abs(t1), abs(t2)) > 40 and abs(t1 + t2) < 35: o.append((b, u, v, w, a) if t1 > 0 else (u, b, a, w, v))
+    return o
 KINK = 5                                                                                    # degrees between two pieces of a line: more is a break
 def turn(a, b, c):
     t = math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0]); return math.degrees((t + math.pi) % (2 * math.pi) - math.pi)

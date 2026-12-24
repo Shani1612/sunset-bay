@@ -89,7 +89,7 @@ def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
             if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
         i = j + 1
 OW = {int(k): v for k, v in json.load(__import__('gzip').open(os.path.dirname(os.path.abspath(__file__)) + '/../../tools/tlv/osm_edges.json.gz')).items()}; OL = {k: LineString(v['P']) for k, v in OW.items()}
-CUR = []                                           # (OSM's lines of the road looked at)
+STEP = {}; CUR = []                                           # (OSM's lines of the road looked at)
 SHARP = set()
 def reach(P, k, lim):                              # (the widest bend a line can make here within 1 m of OSM's corner; under the class's radius: a corner as sharp as OSM draws it)
     q = LineString(P); s = q.project(Point(P[k])); f = lambda a: q.interpolate(max(0, min(q.length, a))); m = 1e9
@@ -253,6 +253,13 @@ for k, e in E.items():
     if joined: ex_['beside the road they join'] += 1
     if worst[0] > 1: bad('off its OSM line', worst[1].x, worst[1].y, 'edge %d %s %.1f m' % (k, e['name'] or e['type'], worst[0]))
 print('bends as sharp as OSM draws them, under the class radius:', len(SHARP)); print('OSM:', len(OW), 'roads on a line of their own;', dict(ex_))
+# ---- a step in the kerb: out and back within 4.5 m, by a junction
+for n, L in inc.items():
+    if len(L) < 3 or any(e['lo'] for e in L): continue
+    d = Point(N[n][:2]).buffer(26); g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
+    for _, b, _, w, _ in RR.steps(g):
+        if w > .95 and edge.distance(Point(b)) > 5: STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
+for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:

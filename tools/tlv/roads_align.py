@@ -162,6 +162,10 @@ def align(verbose=False):
         for i in path:
             e = E[i]; m = e['P'][len(e['P']) // 2] if len(e['P']) > 2 else ((e['P'][0][0] + e['P'][-1][0]) / 2, (e['P'][0][1] + e['P'][-1][1]) / 2); a0, a1 = (math.atan2(XY[n][1] - cz, XY[n][0] - cx) for n in (e['a'], e['b'])); d = (a1 - a0) % (2 * math.pi)
             am = (math.atan2(m[1] - cz, m[0] - cx) - a0) % (2 * math.pi); d = d if am < d else d - 2 * math.pi; k = max(2, math.ceil(abs(d) * r / 1.2)); e['P'] = [(cx + r * math.cos(a0 + d * t / k), cz + r * math.sin(a0 + d * t / k)) for t in range(k + 1)]; RING[i] = (cx, cz, r)
+    RN_ = {n for i in RING for n in (E[i]['a'], E[i]['b'])}
+    for i, e in enumerate(E):                      # (the arm of a roundabout, where the street parts in two: no parking, its kerb runs on with the street's)
+        if i not in RING and e.get('oneway') and not e['lo'] and not e.get('mp') and (e['a'] in RN_ or e['b'] in RN_) and len(inc[e['a']]) > 2 and len(inc[e['b']]) > 2 and LEN(e) < 45:
+            e['w'] -= e.get('pl', 0) + e.get('pr', 0); e['pl'] = e['pr'] = 0
     # ---- the strokes: streets that run on into one another
     nxt = {}; APART = set()
     ang = lambda i, n: (lambda P: math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]))((lambda P: [P[0], next((p for p in P[1:] if dist(p, P[0]) > 6), P[-1])])(E[i]['P'] if E[i]['a'] == n else E[i]['P'][::-1]))
