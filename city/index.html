@@ -6358,6 +6358,9 @@ function carCircles(c){const f={x:Math.sin(c.a),z:Math.cos(c.a)},o=c.len/2-c.hw;
 function suspension(c,dt){
   const S=c.susp,X=CARS[c.kind].x,sa=Math.sin(c.a),ca=Math.cos(c.a);
   for(const W of S.w){W.g=groundY(c.x+sa*W.z+ca*W.x,c.z+ca*W.z-sa*W.x,c.y);}
+  // (a wheel can't stand a metre off the others: over an edge, under a bridge or by a wall a point can read another level's ground)
+  {let q=0,n=0;for(const W of S.w)if(Math.abs(W.g-c.y)<0.9){q+=W.g;n++;}if(n&&n<4){q/=n;for(const W of S.w)if(Math.abs(W.g-c.y)>=0.9)W.g=q;}
+    else if(!n){const g=groundY(c.x,c.z,c.y);for(const W of S.w)if(Math.abs(W.g-g)>=0.9)W.g=g;}}
   const base=(S.w[0].g+S.w[1].g+S.w[2].g+S.w[3].g)/4;
   c.y+=(base-c.y)*Math.min(1,dt*25);
   const zf=X.wheels_front,zr=X.wheels_rear,t=X.track;
@@ -6370,6 +6373,7 @@ function suspension(c,dt){
   S.hv+=((tH-S.h)*w0*w0-2*z0*w0*S.hv)*sh;S.h+=S.hv*sh;
   S.pv+=((tP-S.p)*w0*w0-2*z0*w0*S.pv)*sh;S.p+=S.pv*sh;
   S.rv+=((tR-S.r)*w0*w0-2*z0*w0*S.rv)*sh;S.r+=S.rv*sh;
+  if(!(Math.abs(S.p)<0.5)){S.p=clamp(S.p||0,-0.5,0.5);S.pv=0;}if(!(Math.abs(S.r)<0.4)){S.r=clamp(S.r||0,-0.4,0.4);S.rv=0;}if(!(Math.abs(S.h)<1.2)){S.h=clamp(S.h||0,-1.2,1.2);S.hv=0;}
   // a wheel at its bump stop lifts the body there
   let lift=0;
   for(const W of S.w){const d=S.h-W.z*S.p+W.x*S.r,rel=(W.g-c.y)-d;if(rel>X.bump)lift=Math.max(lift,rel-X.bump);}
@@ -7147,17 +7151,17 @@ function puff(x,y,z,kind){
   if(!PUF.pts){const g=new THREE.BufferGeometry(),P=new Float32Array(PUF.n*3).fill(-9999),C=new Float32Array(PUF.n*3);
     g.setAttribute('position',new THREE.BufferAttribute(P,3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(C,3).setUsage(THREE.DynamicDrawUsage));
     const cv=document.createElement('canvas');cv.width=cv.height=64;const x2=cv.getContext('2d'),gr=x2.createRadialGradient(32,32,0,32,32,32);
-    gr.addColorStop(0,'rgba(255,255,255,0.9)');gr.addColorStop(0.5,'rgba(255,255,255,0.35)');gr.addColorStop(1,'rgba(255,255,255,0)');x2.fillStyle=gr;x2.fillRect(0,0,64,64);
-    PUF.pts=new THREE.Points(g,new THREE.PointsMaterial({size:1.4,map:new THREE.CanvasTexture(cv),vertexColors:true,transparent:true,opacity:0.7,depthWrite:false,sizeAttenuation:true}));
+    gr.addColorStop(0,'rgba(255,255,255,0.55)');gr.addColorStop(0.5,'rgba(255,255,255,0.2)');gr.addColorStop(1,'rgba(255,255,255,0)');x2.fillStyle=gr;x2.fillRect(0,0,64,64);
+    PUF.pts=new THREE.Points(g,new THREE.PointsMaterial({size:1.4,map:new THREE.CanvasTexture(cv),vertexColors:true,transparent:true,opacity:0.5,depthWrite:false,sizeAttenuation:true}));
     PUF.pts.frustumCulled=false;scene.add(PUF.pts);PUF.a=Array.from({length:PUF.n},()=>({t:0,x:0,y:0,z:0,vy:0,k:0}));}
-  const q=PUF.a[PUF.i=(PUF.i+1)%PUF.n];q.t=kind?0.9:2.6;q.x=x;q.y=y;q.z=z;q.k=kind;q.vy=kind?-2.5:0.9;
+  const q=PUF.a[PUF.i=(PUF.i+1)%PUF.n];q.t=kind?0.9:1.7+Math.random()*0.9;q.x=x;q.y=y;q.z=z;q.k=kind;q.vy=kind?-2.5:0.9;
 }
 function puffs(dt){
-  for(const c of ALLCARS)if(c.vis&&c.health<0.45&&Math.random()<dt*(7+20*(0.45-c.health))){const T=CARS[c.kind],f=c.len/2-0.7;
-    puff(c.x+Math.sin(c.a)*f,(c.y||0)+T.x.wheel_r+0.75,c.z+Math.cos(c.a)*f,0);}
+  for(const c of ALLCARS)if(c.vis&&c.health<0.45&&Math.random()<dt*(7+20*(0.45-c.health))/(1+Math.abs(c.v||0)*0.25)){const T=CARS[c.kind],f=c.len/2-0.7;      // (less of it at speed: the wind takes it)
+    puff(c.x+Math.sin(c.a)*f+(Math.random()-0.5)*0.7,(c.y||0)+T.x.wheel_r+0.65+Math.random()*0.2,c.z+Math.cos(c.a)*f+(Math.random()-0.5)*0.7,0);}
   if(!PUF.pts)return;const P=PUF.pts.geometry.attributes.position,C=PUF.pts.geometry.attributes.color;let live=0;
   for(let i=0;i<PUF.n;i++){const q=PUF.a[i];if(q.t<=0){P.setXYZ(i,0,-9999,0);continue;}live++;q.t-=dt;
-    q.y+=q.vy*dt;if(!q.k){q.x+=0.35*dt;q.z+=0.2*dt;}const g=q.k?0.85:0.28+0.1*(2.6-q.t);P.setXYZ(i,q.x,q.y,q.z);
+    q.y+=q.vy*dt;if(!q.k){q.x+=0.35*dt;q.z+=0.2*dt;}const g=q.k?0.85:(0.05+0.02*(2.6-q.t))*(1-0.8*Math.max(0,NIGHT.n));P.setXYZ(i,q.x,q.y,q.z);
     if(q.k)C.setXYZ(i,0.75,0.88,1.0);else C.setXYZ(i,g,g,g*1.02);}
   P.needsUpdate=true;C.needsUpdate=true;PUF.pts.visible=live>0;
 }

@@ -547,6 +547,13 @@ for ax, az, bx_, bz, ya, yb, kd in A['par']:
     elif bare: pass
     elif k == 2: para((ax, az), (bx_, bz), 0, 0, 1.0, s, tall=.55); lines.append(['wall', ax, az, bx_, bz, -1.2, 3])
     else: para((ax, az), (bx_, bz), ya, yb, .85, s, y0=YT - .2); lines.append(['wall', ax, az, bx_, bz, min(ya, yb) - 1, max(ya, yb) + 2.5])
+for r in json.load(open(ROOT + '/tools/tlv/az_gaps.json')):             # (the ramps' sides nothing closed: found in the game itself, tools/test/az_gaps.js)
+    s = 0
+    for a, b in zip(r, r[1:]):
+        near(a[0], a[1])
+        if a[3] < a[2]: para(a[:2], b[:2], a[2], b[2], .85, s % 60, y0=min(a[3], b[3]) - .1); lines.append(['wall', a[0], a[1], b[0], b[1], min(a[2], b[2]) - 1, max(a[2], b[2]) + 2.5])
+        else: lines.append(['wall', a[0], a[1], b[0], b[1], min(a[2], b[2]) - .5, max(a[2], b[2]) + 2.5])
+        s += math.dist(a[:2], b[:2])
 for l, q in lows:                                                    # (a concrete kerb strip along each low street)
     if q['t'] == 2: continue
     P = q['p']; s = 0
