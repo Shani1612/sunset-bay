@@ -3836,7 +3836,8 @@ function tlvRoads(){
     const L0=xA?xA.s1+gB(xA):st.includes(0)?S0+1.3:S0+0.5,L1=xB?xB.s0-gA(xB):st.includes(1)?S1-1.3:S1-0.5;
     const gaps=XS.filter(x=>x!==xA&&x!==xB).map(x=>[x.s0-gA(x),x.s1+gB(x)]).sort((a,b)=>a[0]-b[0]);
     const line=(s0,s1,o0,o1,mn,z)=>{mn=mn||1;s0=Math.max(s0,L0);s1=Math.min(s1,L1);if(s1-s0<mn)return;let a=s0;for(const [g0,g1] of gaps){if(g1<=a||g0>=s1)continue;if(g0-a>mn)white.push([e,a,g0,o0,o1,z]);a=Math.max(a,g1);}if(s1-a>mn)white.push([e,a,s1,o0,o1,z]);};
-    const dash=(o,w)=>{for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06),1.5);};   // (no stub under 1.5 m by a cut)
+    const jB=S_&&S1-S0<20&&NODES_[e.a].e.length>2&&NODES_[e.b].e.length>2;      // (a short piece between two junctions: open asphalt)
+    const dash=(o,w)=>{if(!jB)for(let s=S0+1;s+3<S1;s+=9)line(s,s+3,o-(w||0.06),o+(w||0.06),1.5);};   // (no stub under 1.5 m by a cut)
     if(!e.one&&e.lf>=2&&e.lb>=2)line(S0,S1,oc-0.08,oc+0.08);else if(!e.one&&e.lf&&e.lb)dash(oc,0.07);
     if(e.mp)line(S0,S1,-hl-e.ml+0.07,-hl-e.ml+0.2);       // (no island between the two directions: each paints its half of a double white line)
     for(let k=1;k<e.lf;k++)if(k===1&&e.bl&&S_&&S1-S0>14){for(let s=S0+1;s<S1;s+=6)if(ND_(e.b).e.length<3||s<S1-24)line(s,Math.min(S1,s+4.5),LH-lw-0.09,LH-lw+0.09,1.5,3);else line(s,s+3,LH-lw-0.06,LH-lw+0.06,1.5);}   // (a bus lane: long yellow dashes, white where cars cross it to turn right)
@@ -3870,6 +3871,13 @@ function tlvRoads(){
             if(mv){if(mv[k])arrow(C.b.paint,pt,mv[k]);continue;}
             tlvQuadUp(C.b.paint,pt(-2.6,-0.12),pt(0.6,-0.12),pt(0.6,0.12),pt(-2.6,0.12));tlvTriUp(C.b.paint,pt(0.6,-0.45),pt(2.1,0),pt(0.6,0.45));}}}}
   }
+  // (round Azrieli no lane line runs into a crossing or its stop line: each is cut 2.6 m clear of it)
+  const ZQ_=TLVD.azr&&TLVD.azr.zq||[],zqG=new Map();ZQ_.forEach(q=>{const k=(q[0]>>5)+'|'+(q[1]>>5);(zqG.get(k)||zqG.set(k,[]).get(k)).push(q);});
+  const inZ=(x,z)=>{for(let i=(x>>5)-1;i<=(x>>5)+1;i++)for(let j=(z>>5)-1;j<=(z>>5)+1;j++)for(const q of zqG.get(i+'|'+j)||[]){const dx=x-q[0],dz=z-q[1],a=dx*q[2]+dz*q[3],b=dz*q[2]-dx*q[3];if(Math.abs(a)<q[6]/2+2.6&&b>q[4]-0.4&&b<q[5]+0.4)return true;}return false;};
+  if(ZQ_.length)for(let i=white.length-1;i>=0;i--){const [e,s0,s1,o0,o1,z]=white[i];if(z===1||e.lo&&!NODES_[e.a].e.some(o=>!o.lo)&&!NODES_[e.b].e.some(o=>!o.lo))continue;const o=(o0+o1)/2,n=Math.max(1,Math.ceil((s1-s0)/0.5)),hit=[];let any=false;
+    for(let k=0;k<=n;k++){const q=tlvAt(e,s0+(s1-s0)*k/n);any=(hit[k]=inZ(q[0]-q[3]*o,q[1]+q[2]*o))||any;}
+    if(!any)continue;const out=[];if(z!==2){let a=-1;for(let k=0;k<=n+1;k++){const f=k<=n&&!hit[k];if(f&&a<0)a=k;if(!f&&a>=0){const l=(k-1-a)*(s1-s0)/n;if(l>=1.4)out.push([e,s0+(s1-s0)*a/n,s0+(s1-s0)*(k-1)/n,o0,o1,z]);a=-1;}}}
+    white.splice(i,1,...out);}
   for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z===3?C.b.yel:z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
   // the walk layer: footways, cycleways and pedestrian streets (the promenade among them), flat on the ground
   // (in pieces: none on the asphalt; a footway on a sidewalk or garden left to it, a cycleway there raised onto it)

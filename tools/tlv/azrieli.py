@@ -128,7 +128,56 @@ big = [(k, LineString(M(RD['edges'][k]['p'])).buffer(RD['edges'][k]['w'] / 2, ca
 def dup(k):
     e = RD['edges'][k]; q = LineString(M(e['p']))
     return (e['type'].endswith('_link') and e['type'][0] != 'm' or e['type'] == 'service') and sum(b.intersection(q).length for j, b in big if b.intersects(q)) > .6 * q.length
-new = [k for k in new if not dup(k)]
+dp = {k for k in new if dup(k)}
+while True:                                        # (but not one without which a street would end in nothing)
+    dg = collections.Counter(RD['edges'][k][s_] for k in new if k not in dp for s_ in 'ab'); old_ = lambda i: any(ls(j).distance(Point(RD['nodes'][i]['x'] / 10, RD['nodes'][i]['z'] / 10)) < 1.2 for j in G[int(RD['nodes'][i]['x'] / 10 // 50), int(RD['nodes'][i]['z'] / 10 // 50)] if j < e0)
+    back = [k for k in dp if RD['edges'][k]['type'] != 'service' and any(dg[RD['edges'][k][s_]] == 1 and not old_(RD['edges'][k][s_]) for s_ in 'ab')]
+    if not back: break
+    dp -= set(back); print('links put back', [tuple(v // 10 for v in RD['edges'][k]['p'][0]) for k in back])
+new = [k for k in new if k not in dp]
+# (a street drawn a second time beside itself, a few metres off, where the city's old data ends: the old one stays, the new ones around it go to its nodes)
+force = {}; RP = lambda i: (RD['nodes'][i]['x'] / 10, RD['nodes'][i]['z'] / 10); NP = lambda j: (N[j]['x'] / 10, N[j]['z'] / 10); twin = []
+def head(q, s): a, b = q.interpolate(max(0, s - 2)), q.interpolate(min(q.length, s + 2)); return np0((b.x - a.x, b.y - a.y))
+np0 = lambda v: (v[0] / (math.hypot(*v) or 1), v[1] / (math.hypot(*v) or 1))
+for k in new:
+    e = RD['edges'][k]; q = LineString(M(e['p']))
+    if q.length < 14 or not e.get('name') or e['type'].startswith('motorway'): continue
+    hit = []; ok = 0
+    for t in range(9):
+        s_ = q.length * (t + .5) / 9; p = q.interpolate(s_); u = head(q, s_)
+        c = min(((ls(j).distance(p), j) for j in G[int(p.x // 50), int(p.y // 50)] if j < e0 and E[j].get('name') == e['name'] and abs(sum(a * b for a, b in zip(u, head(ls(j), ls(j).project(p))))) > .9), default=(99, 0))
+        if c[0] < 5.5: ok += 1; hit.append(c[1])
+    ends = {i: min((math.dist(RP(i), NP(E[j][s_])), E[j][s_]) for j in hit for s_ in 'ab') for i in (e['a'], e['b'])} if ok >= 7 else {}
+    on = {i for i in ends if min(ls(j).distance(Point(RP(i))) for j in hit) < .7}      # (on the old street's line: it is cut there, below)
+    if ends and all(d < 9 or i in on for i, (d, _) in ends.items()): twin.append(k); force |= {i: j for i, (d, j) in ends.items() if d < 9 and i not in on}
+for j in range(n0):                                # (the motorway: the new one stops where the old one begins)
+    if len(N[j]['e']) != 1 or E[N[j]['e'][0]]['type'] != 'motorway': continue
+    o = ls(N[j]['e'][0])
+    for k in new:
+        e = RD['edges'][k]; q = LineString(M(e['p'])); s_ = q.project(Point(NP(j)))
+        if e['type'] != 'motorway' or q.distance(Point(NP(j))) > 4 or not 9 < s_ < q.length - 9: continue
+        a, b = substring(q, 0, s_), substring(q, s_, q.length); at_b = b.interpolate(.5, normalized=True).distance(o) < a.interpolate(.5, normalized=True).distance(o); c = list((a if at_b else b).coords); RD['nodes'].append(dict(x=N[j]['x'], z=N[j]['z'], e=[])); i = len(RD['nodes']) - 1
+        if at_b: c[-1] = NP(j); e['b'] = i
+        else: c[0] = NP(j); e['a'] = i
+        e['p'] = [[round(x * 10), round(z * 10)] for x, z in c]; print('motorway cut at', NP(j), 'left', round(LineString(c).length))
+print('drawn twice', [(RD['edges'][k]['name'], RP(RD['edges'][k]['a'])) for k in twin]); new = [k for k in new if k not in twin]
+# (two streets that stop a few metres from each other, face to face: one street; a ramp that stops beside the motorway runs into its end)
+dg = collections.Counter(RD['edges'][k][s_] for k in new for s_ in 'ab'); ONE = {}
+for k in new:
+    for s_ in 'ab':
+        i = RD['edges'][k][s_]
+        if dg[i] == 1 and i not in force and not any(ls(j).distance(Point(RP(i))) < 1.2 for j in G[int(RP(i)[0] // 50), int(RP(i)[1] // 50)] if j < e0): ONE[i] = (k, s_)
+def outw(i): k, s_ = ONE[i]; q = LineString(M(RD['edges'][k]['p'])); u = head(q, 0 if s_ == 'a' else q.length); return (-u[0], -u[1]) if s_ == 'a' else u
+def go(i, p): k, s_ = ONE[i]; c = RD['edges'][k]['p']; c[0 if s_ == 'a' else -1:0 if s_ == 'a' else len(c)] = [[round(v * 10) for v in p]]
+CL = lambda i: RD['edges'][ONE[i][0]]['type']; prs = sorted((math.dist(RP(i), RP(j)), i, j) for i in ONE for j in ONE if i < j and math.dist(RP(i), RP(j)) < 22 and ONE[i][0] != ONE[j][0]); dn = set()
+for d, i, j in prs:
+    v = np0((RP(j)[0] - RP(i)[0], RP(j)[1] - RP(i)[1])); f = sum(a * b for a, b in zip(v, outw(i))), -sum(a * b for a, b in zip(v, outw(j)))
+    if {i, j} & dn or CL(i).startswith('motorway') or CL(j).startswith('motorway') or not (d < 5.5 and min(f) > -.3 or d < 11 and min(f) > .8 or math.dist(RP(i), (2452, -382)) < 6 or math.dist(RP(j), (2452, -382)) < 6): continue
+    m = tuple((a + b) / 2 for a, b in zip(RP(i), RP(j))); go(i, m); go(j, m); RD['nodes'][i].update(x=round(m[0] * 10), z=round(m[1] * 10)); ej = RD['edges'][ONE[j][0]]; ej[ONE[j][1]] = i; dn |= {i, j}; print('joined', tuple(round(v) for v in m), CL(i))
+for i in ONE:
+    if CL(i) == 'motorway_link' and i not in dn:
+        c = [(math.dist(RP(i), RP(j)), j) for j in ONE if CL(j) == 'motorway' and sum(a * b for a, b in zip(np0((RP(j)[0] - RP(i)[0], RP(j)[1] - RP(i)[1])), outw(i))) > .9]
+        if c and min(c)[0] < 170: j = min(c)[1]; go(i, RP(j)); RD['edges'][ONE[i][0]][ONE[i][1]] = j; print('ramp to the motorway', RP(i), RP(j))
 for k in new:                                     # (Begin, HaShalom, Shaul HaMelech: no parking along them)
     e = RD['edges'][k]
     if e['type'] in ('secondary', 'primary', 'tertiary'):
@@ -136,6 +185,7 @@ for k in new:                                     # (Begin, HaShalom, Shaul HaMe
 used = {RD['edges'][k][s] for k in new for s in 'ab'}; mp = {}; split = 0
 for i in sorted(used):
     n = RD['nodes'][i]; p = Point(n['x'] / 10, n['z'] / 10); b = min(((math.hypot(m['x'] / 10 - p.x, m['z'] / 10 - p.y), j) for j, m in enumerate(N[:n0])), default=(9, 0))
+    if i in force: mp[i] = force[i]; continue
     if b[0] < 1.2: mp[i] = b[1]; continue
     N.append(dict(x=n['x'], z=n['z'], e=[], az=1, **({'sig': 1} if n.get('sig') else {}))); j = mp[i] = len(N) - 1
     for k in list(G[int(p.x // 50), int(p.y // 50)]):            # (on an old street's line: the street cut there)
@@ -155,7 +205,9 @@ for i in sorted(used):
         break
 em = {}
 for k in new:
-    e = dict(RD['edges'][k]); e['a'] = mp[e['a']]; e['b'] = mp[e['b']]; e['az'] = 1
+    e = dict(RD['edges'][k]); e['a'] = mp[e['a']]; e['b'] = mp[e['b']]; e['az'] = 1; e['p'] = [list(q) for q in e['p']]
+    for s_, u in (('a', 0), ('b', -1)):
+        if RD['edges'][k][s_] in force: e['p'][u] = [N[e[s_]]['x'], N[e[s_]]['z']]
     if e['a'] == e['b'] and len(e['p']) < 4: continue
     E.append(e); em[k] = len(E) - 1; N[e['a']]['e'].append(em[k]); N[e['b']]['e'].append(em[k])
 for key in 'crossings', 'signs':
@@ -489,7 +541,7 @@ for q in sim(rest, 220):
             for i in range(-int(R_ / 2.6), int(R_ / 2.6) + 1):
                 r_ = rc(i * 2.6 - .01, j * 16.4 + v0 - .01, i * 2.6 + 2.61, j * 16.4 + v1 + .01)
                 if inn.contains(r_): cel.append(r_)
-    lot = unary_union(cel).buffer(-3.9, join_style=2).buffer(3.9, join_style=2) if cel else Polygon(); lot = [g for g in rings(lot) if g.area > 330] if not lot.is_empty else []
+    lot = unary_union(cel).buffer(-3.9, join_style=2).buffer(3.9, join_style=2) if cel else Polygon(); lot = [g for g in sim(lot.buffer(9).buffer(-9).intersection(q.buffer(.3)).simplify(.5).buffer(-1.5).buffer(1.5).simplify(.05), 330)] if not lot.is_empty else []      # (its stepped sides straightened)
     if not lot: EARTH.append(q.simplify(.4)); continue
     for g in lot:
         k = min((k for k in range(len(E)) if not N[E[k]['a']].get('y') and not N[E[k]['b']].get('y') and E[k]['type'] != 'motorway' and not E[k].get('dk')), key=lambda k: LineString(M(E[k]['p'])).distance(g)); l_ = LineString(M(E[k]['p'])); a_, b_ = nearest_points(g.exterior, l_); o_ = np_((b_.x - a_.x, b_.y - a_.y)); D_ = a_.distance(b_)
@@ -506,6 +558,7 @@ for q in sim(rest, 220):
                     m_ = b_x.centroid; BAYS.append([round(m_.x, 1), round(m_.y, 1), round(math.atan2(-sa, ca), 3)])
         LOTS.append(g.difference(unary_union(isl_)) if isl_ else g)
 LINES = [list(t) for t in dict.fromkeys(map(tuple, LINES))]; bayz = unary_union([Point(b[0], b[1]).buffer(2.6) for b in BAYS]); print('earth', len(EARTH), 'lots', len(LOTS), 'bays', len(BAYS))
+json.dump([[[round(x, 2), round(z, 2)] for x, z in q.exterior.coords] for q in rings(bl.buffer(-2.6, join_style=2))], open(os.path.join(D, 'raw-az-bl.json'), 'w'))      # (the houses, for az_surf.py)
 rp = lambda q: [[[round(x, 2), round(z, 2)] for x, z in list(h.coords)[:-1]] for h in [q.exterior] + list(q.interiors)]; eu = SP.prep(unary_union(EARTH)); lu = SP.prep(bayz); LT = SP.prep(unary_union(LOTS))
 ff, pf, nb_ = SP.prep(fr_), SP.prep(prk), SP.prep(bl.buffer(7)); TREES = []
 for i in range(1315, 2440, 9):
