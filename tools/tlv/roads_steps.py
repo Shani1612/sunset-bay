@@ -846,6 +846,7 @@ for k, e in enumerate(J0['edges']):
         if a in s: e[a] = s[a]
         else: e.pop(a, None)
     e['p'] = [[f1(x), f1(z)] for x, z in (o['P'] if o else s['P'])]
+    if o and k in RJ['ring']: e.pop('pl', None); e.pop('pr', None); e['w'] = round(o['hl'] + o['hr'], 2); e['cl'], e['cr'] = round(o['hl'] - o['LW'] / 2, 2), round(o['hr'] - o['LW'] / 2, 2)      # (a ring: one lane with room beside it, no parking)
     if o and not o['lo'] and o['draw']:
         e['sf'] = 1; e['s0'], e['s1'] = round(o['s0'], 2), round(o['s1'], 2)
         if o['inJ']: e['j'] = 1
