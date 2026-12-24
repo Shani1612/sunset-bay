@@ -6,14 +6,16 @@ Several streets that run on into one another are smoothed as one line, the bigge
 import collections, gzip, json, math, os, sys
 import numpy as np
 from scipy.linalg import solveh_banded
+from scipy.ndimage import maximum_filter1d
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import road_rules as RR
 D = os.path.dirname(os.path.abspath(__file__)); dist = math.dist
 RANK = dict(motorway=0, arterial=1, link=2, collector=3, local=4, service=5)
-def smooth(P0, fix, rmin, rcorner, lim, lam0):
+STIFF = []                                         # (bends that could not reach the least radius)
+def smooth(P0, fix, rmin, rcorner, rhair, lim, lam0, spread=True):
     """The curve nearest to P0 (its points about 1.5 m apart) with no radius under the least; fix: {i: weight}; lim: how far it may go."""
     P0 = np.asarray(P0, float); n = len(P0)
-    if n < 4: return P0
+    if n < 4: return P0, None
     h = np.hypot(*np.diff(P0, axis=0).T); h = np.maximum(h, .2); w = np.ones(n) * 1.0
     for i, v in fix.items(): w[i] = v
     H = float(np.median(h)); a, b = h[:-1], h[1:]; c0, c1, c2 = 2 / (a * (a + b)) * H * H, -2 / (a * b) * H * H, 2 / (b * (a + b)) * H * H
@@ -27,15 +29,20 @@ def smooth(P0, fix, rmin, rcorner, lim, lam0):
     for i, v in fix.items(): pin[i] = v > 1e4 or pin[i]
     win = max(3, int(24 / H)) | 1; free = ~pin
     # (then only where it still bends too sharply: each such point moved to where its bend is just the least radius, until none is left)
-    for it in range(4000):
+    for it in range(2000):
         d = np.diff(Q, axis=0); t = np.arctan2(d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0], (d[:-1] * d[1:]).sum(1)); l = np.hypot(*d.T); s = (l[:-1] + l[1:]) / 2; k = np.abs(t) / np.maximum(s, .05)
-        if it % 50 == 0: tot = np.abs(np.convolve(t, np.ones(win), 'same')) if len(t) > win else np.full(len(t), abs(t.sum())); R = np.where(tot > math.radians(RR.BEND + 6), rcorner, rmin)
+        if it % 50 == 0: tot = np.abs(np.convolve(t, np.ones(win), 'same')) if len(t) > win else np.full(len(t), abs(t.sum())); tot = maximum_filter1d(tot, win); R = np.where(tot > math.radians(RR.HAIR + 5), rhair, np.where(tot > math.radians(RR.BEND + 6), rcorner, rmin))
+        if spread and it % 20 == 19 and l.min() < .75 * np.median(l):      # (the points spread evenly again between those that stay: they gather in a bend)
+            I = np.flatnonzero(pin); o = Q.copy(); c = np.concatenate([[0], np.cumsum(l)])
+            for a_, b_ in zip(I, I[1:]):
+                if b_ - a_ > 1: g = np.linspace(c[a_], c[b_], b_ - a_ + 1); Q[a_:b_ + 1] = np.stack([np.interp(g, c[a_:b_ + 1], o[a_:b_ + 1, j]) for j in (0, 1)], 1)
+            continue
         over = k * R > 1.02
         if not over.any(): break
         m = (Q[:-2] * l[1:, None] + Q[2:] * l[:-1, None]) / np.maximum(l[:-1] + l[1:], 1e-6)[:, None] - Q[1:-1]; mv = np.zeros_like(Q); g = np.where(over, .8 * (1 - 1 / np.maximum(k * R, 1.0001)), 0)[:, None] * m
         f = free[1:-1][:, None]; mv[1:-1] += g * f; mv[:-2] -= g * ~f / 2; mv[2:] -= g * ~f / 2; mv[pin] = 0; Q = Q + mv
-        if lim < 100: e = Q - P0; r = np.hypot(*e.T); o = r > lim; Q[o] = P0[o] + e[o] * (lim / r[o])[:, None]
-    return Q
+        if np.ndim(lim): e = Q - P0; r = np.hypot(*e.T); o = r > lim; Q[o] = P0[o] + e[o] * (lim[o] / r[o])[:, None]
+    return Q, (float((k * R).max()), *np.round(Q[int((k * R).argmax()) + 1], 0)) if it > 1990 else None
 def resample(P, h=1.5):
     o = [P[0]]
     for a, b in zip(P, P[1:]):
@@ -103,6 +110,14 @@ def align(verbose=False):
             if A is e or B is e or A.get('mp') or B.get('mp'): continue
             me, pa, pb = prof(e, e['a'], True), prof(A, e['a'], False), prof(B, e['b'], True); L = LEN(e)
             if me[:2] != pa[:2] and me[:2] != pb[:2] and pa[:2] == pb[:2] and L < 40 or L < 14 and me != pa and (e.get('oneway') or 0) == (A.get('oneway') or 0): take(e, e['a'], pa); fixed += 1
+    for i, e in enumerate(E):                      # (a short piece between a junction and the street's full width: the full width from the junction on, there is no room to widen)
+        if e['lo'] or e.get('mp') or LEN(e) > 26 or 'link' in e['type'] or e['c'] == 'service': continue
+        for n, m in ((e['a'], e['b']), (e['b'], e['a'])):
+            if len(inc[n]) != 2 or len(inc[m]) < 3: continue
+            f = E[next((j for j in inc[n] if j != i), i)]
+            if f is e or f['lo'] or f.get('mp') or f.get('name') != e.get('name') or f['type'] != e['type'] or (f.get('oneway') or 0) != (e.get('oneway') or 0): continue
+            me, pa = prof(e, n, True), prof(f, n, False)
+            if abs(f['lf'] + f['lb'] - e['lf'] - e['lb']) > 1: take(e, n, pa); fixed += 1
     OFF = {}                                       # (a line's end that stands beside its node, not on it: {(road, node): point})
     for i, e in enumerate(E):                      # (the Ayalon's: a ramp by the lanes it leaves)
         for n, p in ((e['a'], e['p'][0]), (e['b'], e['p'][-1])):
@@ -119,16 +134,17 @@ def align(verbose=False):
             e = E[i]; m = e['P'][len(e['P']) // 2] if len(e['P']) > 2 else ((e['P'][0][0] + e['P'][-1][0]) / 2, (e['P'][0][1] + e['P'][-1][1]) / 2); a0, a1 = (math.atan2(XY[n][1] - cz, XY[n][0] - cx) for n in (e['a'], e['b'])); d = (a1 - a0) % (2 * math.pi)
             am = (math.atan2(m[1] - cz, m[0] - cx) - a0) % (2 * math.pi); d = d if am < d else d - 2 * math.pi; k = max(2, math.ceil(abs(d) * r / 1.2)); e['P'] = [(cx + r * math.cos(a0 + d * t / k), cz + r * math.sin(a0 + d * t / k)) for t in range(k + 1)]; RING[i] = (cx, cz, r)
     # ---- the strokes: streets that run on into one another
-    nxt = {}
+    nxt = {}; APART = set()
     ang = lambda i, n: (lambda P: math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]))((lambda P: [P[0], next((p for p in P[1:] if dist(p, P[0]) > 6), P[-1])])(E[i]['P'] if E[i]['a'] == n else E[i]['P'][::-1]))
     for n, L in inc.items():
         C = []
         for x in range(len(L)):
             for y in range(x + 1, len(L)):
                 i, j = L[x], L[y]
-                if i == j or i in RING or j in RING or E[i]['lo'] != E[j]['lo']: continue
+                if i == j or i in RING or j in RING or E[i]['lo'] != E[j]['lo'] and len(L) > 2: continue
                 d = abs((ang(i, n) - ang(j, n)) % (2 * math.pi) - math.pi); A, B = E[i], E[j]
                 if (i, n) in OFF or (j, n) in OFF: continue
+                if len(L) == 2 and A.get('oneway') and B.get('oneway') and ((A['lf'] > 0) == (A['b'] == n)) == ((B['lf'] > 0) == (B['b'] == n)) and RR.APART(math.degrees(d), LEN(A), LEN(B)): APART.add(n); continue      # (both come, or both go: no road that runs on)
                 if len(L) > 2 and (d > .6 or abs(RANK[A['c']] - RANK[B['c']]) > 1): continue
                 C.append((d + .5 * (A.get('name') != B.get('name')) + .3 * abs(RANK[A['c']] - RANK[B['c']]), i, j))
         used = set()
@@ -173,7 +189,7 @@ def align(verbose=False):
                 if nxt.get((i, n)) is None or nxt.get((j, n)) is not None: continue
                 nd = half(E[i], n, sd) - half(E[j], n, sd); FORK[n] = (i, nxt[(i, n)], j); used |= {i, j}
                 if nd > .2: off(j, n, shift(q, p, sd, nd, 1))
-    seen = set(); ST = []
+    seen = set(); ST = []; LOOP = set()
     for i, e in enumerate(E):
         if i in seen or i in RING or e.get('tunnel') or e['a'] == e['b']: continue
         S = [(i, True)]; seen.add(i)
@@ -184,6 +200,8 @@ def align(verbose=False):
                 if way: S.append((j, f))
                 else: S.insert(0, (j, not f))
                 n = E[j]['b'] if f else E[j]['a']; k = j
+        n0, n1 = (E[S[0][0]]['a'] if S[0][1] else E[S[0][0]]['b']), (E[S[-1][0]]['b'] if S[-1][1] else E[S[-1][0]]['a'])
+        if n0 == n1 and len(S) > 1 and nxt.get((S[-1][0], n1)) == S[0][0]: LOOP.add(id(S))      # (a street that comes back into itself: smoothed round, with no end)
         ST.append(S)
     ST.sort(key=lambda S: (min(RANK[E[i]['c']] for i, _ in S), not any(E[i]['lo'] or E[i].get('dk') for i, _ in S), -sum(LEN(E[i]) for i, _ in S))); mx = collections.Counter(); far = []
     for S in ST:
@@ -200,7 +218,20 @@ def align(verbose=False):
             cut.append(len(P) - 1)
         c = min((E[i]['c'] for i, _ in S), key=lambda c: RANK[c]); c = max((E[i]['c'] for i, _ in S), key=lambda k: sum(LEN(E[i]) for i, _ in S if E[i]['c'] == k)); held = any(E[i]['lo'] or E[i].get('dk') for i, _ in S)
         fix = {k: (1e5 if n in pin else 60 if k in (0, len(P) - 1) else 1.5) for k, n in at.items()}; fix.update({k: 1e5 for k in held0})
-        r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); Q = smooth(P, fix, r1 * 1.1, r2 * 1.1, .45 if held and any(E[i]['lo'] for i, _ in S) else 1.6 if held else 1e9, 3.5 if c == 'service' else 5); Q = [tuple(q) for q in Q]; dv = max(dist(a, b) for a, b in zip(P, Q))
+        r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5)
+        LM = np.full(len(P), 1.6)                  # (how far the line may go: the sunken roads between their walls hardly, streets by a bridge a little)
+        for (i, _), a, b in zip(S, cut, cut[1:]):
+            if E[i]['lo'] and max(abs(v[1]) for v in E[i].get('yp') or [[0, -9]]) > 1.6: LM[a:b + 1] = .45
+        n_ = len(P) - 1; lp = id(S) in LOOP; fix = {k + n_ * j: v if v > 1e4 else 1.5 for k, v in fix.items() for j in range(3)} if lp else fix
+        r3 = max(RR.R_HAIR[c], max(E[i]['w'] for i, _ in S) / 2 + 1.2); X = P[:-1] * 3 + P[:1] if lp else P; lim = np.tile(LM, 3)[:3 * n_ + 1] if held and lp else LM if held else np.full(3 * n_ + 1 if lp else n_ + 1, 9.); best = None
+        for sp in (True, False):                   # (points spread evenly, or left where they gather: the better of the two)
+            Q, bad_ = smooth(X, fix, r1 * 1.1, r2 * 1.1, r3 * 1.1, lim, 3.5 if c == 'service' else 5, sp)
+            if best is None or not bad_ or bad_[0] < best[1][0]: best = (Q, bad_)
+            if not bad_: break
+        Q, bad_ = best
+        if bad_: STIFF.append(bad_)
+        if lp: Q = Q[n_:2 * n_ + 1]; Q[-1] = Q[0]
+        Q = [tuple(q) for q in Q]; dv = max(dist(a, b) for a, b in zip(P, Q))
         if dv > 2.5: far.append((round(dv, 1), round(Q[len(Q) // 2][0]), round(Q[len(Q) // 2][1]), E[S[0][0]].get('name')))
         for k, n in at.items():
             if n not in pin: XY[n] = Q[k]; pin[n] = 1
@@ -208,9 +239,9 @@ def align(verbose=False):
         for (i, f), a, b in zip(S, cut, cut[1:]): R = Q[a:b + 1]; E[i]['P'] = R if f else R[::-1]
     for i, e in enumerate(E):
         if e['a'] == e['b'] or e.get('tunnel'): e['P'] = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]
-    if verbose: print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'side by side', len(OFF), 'forks', len(FORK), 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
+    if verbose: print('not reached', sorted(STIFF)[::-1][:30]); print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'side by side', len(OFF), 'forks', len(FORK), 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
     for n, p in zip(N, XY): n['x'], n['z'] = p[0] * 10, p[1] * 10
-    J['ring'] = RING; J['XY'] = XY; J['inc'] = inc; J['fork'] = FORK; J['off'] = OFF
+    J['ring'] = RING; J['XY'] = XY; J['inc'] = inc; J['fork'] = FORK; J['off'] = OFF; J['apart'] = APART
     return J
 if __name__ == '__main__':
     import time; t = time.time(); J = align(True); print(round(time.time() - t, 1), 's')

@@ -28,12 +28,20 @@ def cut(P, s0, s1):
                 p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
                 if not o or math.dist(o[-1], p) > 1e-4: o.append(p)
         s += L
+    if len(o) > 2 and math.dist(o[0], o[1]) < .06: del o[1]
+    if len(o) > 2 and math.dist(o[-1], o[-2]) < .06: del o[-2]
     return o
 inc = collections.defaultdict(list)
 for e in E.values():
     e['c'] = RR.klass(e['type']); e['T'] = cut(e['P'], e['s0'], e['s1']); e['N'] = norms(e['T']) if len(e['T']) > 1 else []
     if e['a'] != e['b']: inc[e['a']].append(e); inc[e['b']].append(e)
-off = lambda e, o: [(p[0] + n[0] * o, p[1] + n[1] * o) for p, n in zip(e['T'], e['N'])]
+def wf(e):                                         # (a ramp drawn in to its neighbour's lanes at an end: its width at each point, a share of the whole)
+    tw = e.get('tw')
+    if not tw: return [1] * len(e['T'])
+    s = e['s0']; o = []; sm = lambda t: (lambda t: t * t * (3 - 2 * t))(max(0, min(1, t)))
+    for i, p in enumerate(e['T']): s += math.dist(p, e['T'][i - 1]) if i else 0; o.append(min(tw[1] + (1 - tw[1]) * sm(s / tw[0]) if tw[0] else 1, tw[3] + (1 - tw[3]) * sm((e['L'] - s) / tw[2]) if tw[2] else 1))
+    return o
+off = lambda e, o: [(p[0] + n[0] * o * f, p[1] + n[1] * o * f) for p, n, f in zip(e['T'], e['N'], wf(e))]
 # ---- the roadway: every band and junction
 band = {}
 for k, e in E.items():
@@ -63,7 +71,7 @@ def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
         if abs(t[i]) < .05: i += 1; continue
         j = i
         while j + 1 < len(P) - 1 and t[j + 1] * t[i] > 0 and L[j] < 12: j += 1
-        tot = abs(sum(t[i:j + 1])); lim = (RR.R_CORNER if tot > RR.BEND else RR.R_MIN)[c]; w = None
+        tot = abs(sum(t[i:j + 1])); lim = (RR.R_HAIR if tot > RR.HAIR else RR.R_CORNER if tot > RR.BEND else RR.R_MIN)[c]; w = None
         for k in range(i, j + 1):
             a = abs(t[k]); s = (L[k - 1] + L[k]) / 2
             if a > RR.KINK and min(L[k - 1], L[k]) > 2.5: w = (k, 'break', a); break
@@ -79,11 +87,15 @@ def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
             k, kd, v = w
             if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
         i = j + 1
+into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
+def apart(n):                                      # (two one-way pieces that both come to n or both leave it)
+    A, B = inc[n]; far = lambda e: LineString(e['P'] if e['a'] == n else e['P'][::-1]).interpolate(min(6, e['L'])); a, b = far(A), far(B)
+    return A['one'] and B['one'] and into(A, n) == into(B, n) and RR.APART(abs(RR.turn((a.x, a.y), N[n][:2], (b.x, b.y))), A['L'], B['L'])
 def ext(e, n, d=40):                               # (the road's line for 40 m past n, where it only runs on into the next piece)
     o = []; l = 0
-    while l < d and len(inc[n]) == 2 and inc[n][0] is not inc[n][1]:
+    while l < d and len(inc[n]) == 2 and inc[n][0] is not inc[n][1] and not apart(n):
         f = inc[n][0] if inc[n][1] is e else inc[n][1]; Q = [tuple(p) for p in (f['P'] if f['a'] == n else f['P'][::-1])]
-        if math.dist(Q[0], tuple((o or [e['P'][0] if e['a'] == n else e['P'][-1]])[-1])) > .15 or f['c'] != e['c']: break
+        if math.dist(Q[0], tuple((o or [e['P'][0] if e['a'] == n else e['P'][-1]])[-1])) > .15: break
         for p, q in zip(Q, Q[1:]):
             l += math.dist(p, q); o.append(q)
             if l > d: break
@@ -95,10 +107,11 @@ for e in E.values():
 into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1]: continue
-    if all(e['lo'] and e['one'] for e in L) and into(L[0], n) == into(L[1], n): continue      # (at the map's edge: a ramp and the Ayalon side by side, no road that runs on)
+    if apart(n): continue      # (at the map's edge: a ramp and the Ayalon side by side, no road that runs on)
     A, B = L; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
     if len(pa) > 1 and len(pb) > 1:
         a = abs(RR.turn(pa[-2], pa[-1], pb[1])); s = (math.dist(pa[-2], pa[-1]) + math.dist(pb[0], pb[1])) / 2; c = max(A['c'], B['c'], key=lambda k: RR.R_MIN[k])
+        if A['one'] and B['one'] and math.dist(pa[-1], pb[0]) > 1 and not A['lo']: continue      # (the same: the two carriageways side by side)
         if a > (125 if not (A['one'] and B['one']) else 95) and math.dist(pa[-1], pb[0]) > .15: continue      # (a turning head: the two ways side by side, asphalt round their ends)
         if A['lo'] and .15 < math.dist(pa[-1], pb[0]) < 5.5: continue      # (the Ayalon where it gains or loses a lane: its middle moves, its lanes run on)
         if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
@@ -112,10 +125,13 @@ for e in E.values():
 endp = lambda e, n: (e['T'][-1], e['N'][-1], 1) if e['b'] == n else (e['T'][0], e['N'][0], -1)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1] or any(len(e['T']) < 2 for e in L): continue
-    if all(e['lo'] and e['one'] for e in L) and into(L[0], n) == into(L[1], n): continue
+    if apart(n) or all(e['inJ'] for e in L): continue
     A, B = L; (p, u, sa), (q, v, sb) = endp(A, n), endp(B, n); ra, la = (A['hr'], A['hl']) if sa > 0 else (A['hl'], A['hr']); rb, lb = (B['hr'], B['hl']) if sb < 0 else (B['hl'], B['hr'])
     d = max(abs(ra - rb), abs(la - lb)); gap = math.dist(p, q); cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
     dw = abs(A['LW'] - B['LW']) / 2
+    for e in L:                                    # (a ramp's own taper)
+        t = e.get('tw'); i = 0 if e['a'] == n else 2
+        if t and t[i] and abs(max(e['hl'], e['hr']) * t[i + 1] - min(max(o['hl'], o['hr']) for o in L)) < .06: gap += t[i]
     if d > .12 and gap < max(dw * RR.TAPER[cl], (d - dw) * RR.PARK_TAPER) * RR.TAPER_CHECK - .1: bad('lanes change without a taper' if na != nb else 'width jumps', *N[n][:2], '%s %s->%s, %.1f m across in %.1f m' % (A['name'], na, nb, d, gap))
 # ---- 5 markings
 NJ = [Point(N[n][:2]) for n, L in inc.items() if len(L) > 2]
@@ -124,7 +140,12 @@ FB = STRtree(list(flat.values())); FL_ = list(flat.values()); TPZ = []
 for n, L in inc.items():
     R2 = [e for e in L if e['tp'] and (e['s0'] if e['a'] == n else e['L'] - e['s1']) > .5 and e['c'] != 'service'] if len([e for e in L if e['c'] != 'service']) == 2 else []
     for e in R2: d = e['s0'] if e['a'] == n else e['L'] - e['s1']; TPZ.append(Point(N[n][:2]).buffer(d + 1.2))
-TPZ = unary_union(TPZ); JG = []
+TPZ = unary_union(TPZ); JG = []; TZ = {}
+for e in E.values():                                # (a road's own lines run on through its tapers, where it gains or loses a lane)
+    q = [LineString(p).buffer(max(e['hl'], e['hr']) + 1.2) for b, p in ((1, cut(e['P'], 0, e['s0'])), (2, cut(e['P'], e['s1'], e['L']))) if e['tp'] & b and len(p) > 1]
+    if q:
+        for m, b in ((e['a'], 1), (e['b'], 2)):
+            if e['tp'] & b: TZ.setdefault(m, []).extend(q)
 for p in Jp:
     if p.area < .3 or p.representative_point().within(TPZ): continue
     q = p.difference(unary_union([FL_[i] for i in FB.query(p)])).buffer(-.12)
@@ -141,7 +162,7 @@ for kd, k, w, P in J['mk']:
             for i in FQ.query(ln, predicate='intersects'):
                 q = FULL[i][0]; t = q.project(m); a, b = q.interpolate(max(0, t - 1)), q.interpolate(min(q.length, t + 1)); v = (b.x - a.x, b.y - a.y)
                 if abs(u[0] * v[0] + u[1] * v[1]) / lu / (math.hypot(*v) or 1) > .8 and ln.intersection(FULL[i][1]).length > 1.5: bad('marking across a junction', m.x, m.y, 'stop line'); break
-        elif kd != 1 and sum(ln.intersection(JG[i]).length for i in JT.query(ln)) > .4: bad('marking across a junction', m.x, m.y, '%s of %s' % (KN.get(kd, str(kd)), k))
+        elif kd != 1 and (lambda l: sum(l.intersection(JG[i]).length for i in JT.query(l)))(ln.difference(unary_union(TZ.get(e['a'], []) + TZ.get(e['b'], []))) if e else ln) > .4: bad('marking across a junction', m.x, m.y, '%s of %s' % (KN.get(kd, str(kd)), k))
     if kd in (0, 3, 4, 8):
         for i in XT.query(ln):
             if ln.intersection(XG[i]).length > .3: bad('marking over a crossing', m.x, m.y, KN[kd]); break
@@ -151,7 +172,7 @@ for kd, k, w, P in J['mk']:
         c = LineString(e['T']); s = c.project(m)
         if 1 < s < c.length - 1:
             a, b = c.interpolate(s - .5), c.interpolate(s + .5); o = ((b.x - a.x) * (m.y - a.y) - (b.y - a.y) * (m.x - a.x)) / (math.dist((a.x, a.y), (b.x, b.y)) or 1); n_ = max(1, e['lf'] + e['lb']); H = e['LW'] / 2
-            if min(abs(o - q) for q in [-H + i * e['LW'] / n_ for i in range(n_ + 1)] + [-e['hl'], e['hr'], -e['hl'] - .2]) > .35: bad('marking not on its lane', m.x, m.y, '%s %.2f' % (e['name'], o))
+            if min(abs(o - q) for q in [-H + i * e['LW'] / n_ for i in range(n_ + 1)] + [-e['hl'], e['hr'], -e['hl'] - .2, H + e.get('cr', 0), -H - e.get('cl', 0)]) > .35: bad('marking not on its lane', m.x, m.y, '%s %.2f' % (e['name'], o))
 # ---- 6 every road's end meets the junction or the next road
 RB = STRtree(ROAD)
 for e in E.values():

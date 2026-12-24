@@ -76,7 +76,7 @@ def outward(e, n):                                 # (a leg seen going out of no
 real = lambda n: [e for e in legs[n] if e['c'] != 'service']
 def through(n):                                    # (the two legs that are one road here, or None)
     L = [e for e in legs[n] if not e['lo']]
-    if len(L) == 2 and len(legs[n]) == 2 and L[0] is not L[1]: return None if (L[0]['k'], n) in RJ['off'] else L      # (two ways that turn back into one another: a turning head)
+    if len(L) == 2 and len(legs[n]) == 2 and L[0] is not L[1]: return None if (L[0]['k'], n) in RJ['off'] or n in RJ['apart'] else L      # (two ways that turn back into one another: a turning head)
     f = RJ['fork'].get(n)                          # (a branch leaves from the side of the road that runs on, or joins it)
     if f and len(L) == 3 == len(legs[n]) and all(i in E for i in f): return [E[f[0]], E[f[1]]]
     R = [e for e in real(n) if not e['lo']]
@@ -84,13 +84,21 @@ def through(n):                                    # (the two legs that are one 
         a, b = outward(R[0], n), outward(R[1], n); p = XY[n]; u, v = (side_pt(o['q'], min(6, o['q'].length), 0) for o in (a, b)); c = ((u[0] - p[0]) * (v[0] - p[0]) + (u[1] - p[1]) * (v[1] - p[1])) / ((math.dist(u, p) * math.dist(v, p)) or 1)
         if c < -.9: return R
 # ---- the tapers: where a road's width or lanes change, over the length the rules ask
-TAP = []
+TAP = []; TW = {}
+def lowjoin(n):                                    # (two low roads that run on into one another, or a street into the ramp down)
+    L = legs[n]; return L if len(L) == 2 and L[0] is not L[1] and any(e['lo'] for e in L) and not all((e['k'], n) in RJ['off'] for e in L) and n not in RJ['apart'] else None
 for n in list(legs):
     T = through(n)
+    if not T and (T := lowjoin(n)):
+        if all(e['lo'] for e in T):                # (a ramp gains or loses a lane: the wider one drawn in to the other's width; the game does it)
+            a, b = sorted(T, key=lambda e: e['h'])
+            if b['h'] - a['h'] > .1: TW.setdefault(b['k'], [0, 1, 0, 1]); i = 0 if b['a'] == n else 2; TW[b['k']][i:i + 2] = [round(min(b['L'] * .45, (b['h'] - a['h']) * RR.TAPER[a['c']]), 1), round(a['h'] / b['h'], 4)]
+            continue
+        T = sorted(T, key=lambda e: e['lo'])
     if not T: continue
     A, B = outward(T[0], n), outward(T[1], n); dr, dl = A['r'] - B['l'], A['l'] - B['r']; d = max(abs(dr), abs(dl)); dw = abs(A['e']['LW'] - B['e']['LW']) / 2
     if d < .1 and dw < .1: continue
-    c = min((A['e']['c'], B['e']['c']), key=lambda c: RR.TAPER[c]); need = max(dw * RR.TAPER[c], (d - dw) * RR.PARK_TAPER, 3); la, lb = A['e']['L'] * .45, B['e']['L'] * .45; ta = min(la, need / 2); tb = min(lb, need - ta); ta = min(la, need - tb)
+    c = min((A['e']['c'], B['e']['c']), key=lambda c: RR.TAPER[c]); need = max(dw * RR.TAPER[c], (d - dw) * RR.PARK_TAPER, 3); la, lb = A['e']['L'] * .45, B['e']['L'] * (0 if B['e']['lo'] else .45); ta = min(la, need / 2); tb = min(lb, need - ta); ta = min(la, need - tb)
     A['e']['t'][n] = max(A['e']['t'][n], ta); B['e']['t'][n] = max(B['e']['t'][n], tb); TAP.append((n, A, B, ta, tb, need))
 say('tapers', len(TAP), 'too short', [(round(XY[n][0]), round(XY[n][1]), round(ta + tb, 1), round(q, 1)) for n, A, B, ta, tb, q in TAP if ta + tb < q * .8][:20])
 # ---- the junctions: the corners' curves, and how far each street's own lines come
@@ -155,6 +163,12 @@ def main():
     for e in flat:
         a, b = e['t'][e['a']], e['t'][e['b']]
         if a + b > e['L'] - 2.5 and e['a'] != e['b'] and e['k'] not in RJ['ring'] and (e['a'] in JS_ or e['b'] in JS_): e['inJ'] = 1
+        if a + b > e['L'] - .6: f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
+        cs = []; s = 0
+        for u, v in zip(e['P'], e['P'][1:]): s += math.dist(u, v); cs.append(s)
+        def snap(v, up):                           # (a trim no nearer than .7 m to the line's next point: the band's end would fold)
+            c = next((c for c in (cs[:-1] if up else cs[-2::-1]) if (0 <= c - v < .7 if up else 0 <= v - c < .7)), v); return c
+        a, b = (snap(a, True) if a > 0 else a), (e['L'] - snap(e['L'] - b, False) if b > 0 else b)
         if a + b > e['L'] - .6: f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
         e['s0'], e['s1'] = a, e['L'] - b
     say('junctions', len(JCL), 'of several nodes', len(many))
@@ -441,6 +455,12 @@ def comes(e, s, way):                            # (does a car that goes this wa
     n0, d0, d1 = (e['a'], s, e['L'] - s) if way > 0 else (e['b'], e['L'] - s, s)
     if e['inJ']: return d0 < 14 and any(o is not e and not o['inJ'] and (o['lf'] if o['b'] == n0 else o['lb']) and o['c'] != 'service' and abs(math.cos(math.radians(RR.turn(*((side_pt(o['q'], v, 0) for v in ((o['L'] - 6, o['L'])[0:2] if o['b'] == n0 else (6, 0)))), side_pt(e['q'], min(6, e['L']) if way > 0 else max(0, e['L'] - 6), 0))))) > .8 for o in legs[n0])
     return not (n0 in JNS and d0 < 30 and d0 < d1 + 4)
+SLN = [(e, e['q'].buffer(max(.3, min(e['hl'], e['hr']) - .5), cap_style=2)) for e in flat if e['L'] > 3 and e['c'] != 'service']; SLT = STRtree([b for _, b in SLN])
+def lies(x0, y0, x1, y1):                          # (would the line lie in a street that runs along it?)
+    l = LineString([(x0, y0), (x1, y1)]); m = l.interpolate(.5, normalized=True); L = l.length or 1
+    for i in SLT.query(l, predicate='intersects'):
+        e, b = SLN[int(i)]; t = e['q'].project(m); p, r = e['q'].interpolate(max(0, t - 1)), e['q'].interpolate(min(e['L'], t + 1)); v = (r.x - p.x, r.y - p.y)
+        if abs((x1 - x0) * v[0] + (y1 - y0) * v[1]) / L / (math.hypot(*v) or 1) > .75 and l.intersection(b).length > 1.2: return True
 ZS = []; ZSQ = []; SE = flat + [e for e in low if not G['y'].get(str(e['a']), 0) or not G['y'].get(str(e['b']), 0)]; SQ_ = STRtree([e['q'] for e in SE])
 for (me, sig), z in zip(LQ, ZQ):
     if not sig: continue
@@ -463,7 +483,7 @@ for (me, sig), z in zip(LQ, ZQ):
             else: M_.append([a, b])
         for a, b in M_:
             k = kw * (z[6] / 2 + 1.75); (x0, y0), (x1, y1) = [(z[0] + z[2] * k - z[3] * h, z[1] + z[3] * k + z[2] * h) for h in (a, b)]; q = LineString([(x0, y0), (x1, y1)]).buffer(.25, cap_style=2)
-            if any(ZX[int(i)].intersection(q.buffer(.5)).area > .05 for i in ZT.query(q.buffer(.5))) or R.intersection(q).area < .97 * q.area or any(o.buffer(1).intersects(q) for o in ZSQ): continue
+            if any(ZX[int(i)].intersection(q.buffer(.5)).area > .05 for i in ZT.query(q.buffer(.5))) or R.intersection(q).area < .97 * q.area or any(o.buffer(1).intersects(q) for o in ZSQ) or lies(x0, y0, x1, y1): continue
             ZSQ.append(q); ZS.append([round(v, 2) for i_, o in ((0, -.15), (1, -.15), (1, .15), (0, .15)) for v in ((x1 if i_ else x0) + z[2] * o, (y1 if i_ else y0) + z[3] * o)])
 for c in RJ['signs']:
     e = E.get(c['e'])
@@ -645,6 +665,7 @@ def rings_(g, a=125):                              # (a shape in squares: [squar
 O = dict(attribution='© OpenStreetMap contributors (ODbL)', road=rings_(Jc), walk=rings_(W), isw=rings_(IP), grass=rings_(GR), gard=rings_(GD), flush=rings_(PS), palm=palm, zq=[z + [1 if q[1] else 0] for z, q in zip(ZQ, LQ)], zs=ZS, mk=[[kd, k] + cm(h.simplify(.01).coords) for kd, k, h in MK], ar=AR,
          kerb=[[k] + cm(LineString(c).simplify(.012).coords) for k, c in kerb], ramp=[[round(v, 2) for p in q for v in p] for q in ramps])
 json.dump(O, open(OUT + '/azr.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); say({k: (len(v), len(json.dumps(v, separators=(',', ':'))) >> 10) for k, v in O.items() if k != 'attribution'})
+tpe = lambda e: sum(b for n, b in ((e['a'], 1), (e['b'], 2)) if n in TN and any(o['e'] is e for o in TN[n][1:3]))      # (which of its ends lie in a taper: 1 the start, 2 the end)
 J0 = json.load(__import__('gzip').open(D + '/roads_src.json.gz')); f1 = lambda v: (lambda r: int(r) if r == int(r) else r)(round(v * 10, 1))
 for n, p in zip(J0['nodes'], XY): n['x'], n['z'] = f1(p[0]), f1(p[1])
 for k, e in enumerate(J0['edges']):
@@ -656,7 +677,9 @@ for k, e in enumerate(J0['edges']):
     if o and not o['lo'] and o['draw']:
         e['sf'] = 1; e['s0'], e['s1'] = round(o['s0'], 2), round(o['s1'], 2)
         if o['inJ']: e['j'] = 1
-        if o['a'] in TN or o['b'] in TN: e['tp'] = 1
+        if tpe(o): e['tp'] = tpe(o)
+    e.pop('tw', None)
+    if k in TW: e['tw'] = TW[k]
 J0['crossings'] = [dict(c, s=round(c['s'], 1)) for c in RJ['crossings']]; J0['signs'] = RJ['signs']
 for c in J0['signs']: c['s'] = round(c['s'], 1)
 json.dump(J0, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); say('sizes', os.path.getsize(OUT + '/azr.json.txt') >> 10, os.path.getsize(OUT + '/roads.json.txt') >> 10, 'KB')
@@ -668,7 +691,7 @@ rn = lambda n: 0 if len(nd_[n]) < 2 else (.6 if N[n].get('y') and all(e['lo'] an
 for e in E.values():
     if not e['draw']: continue
     s0, s1 = (min(rn(e['a']), e['L'] / 2), e['L'] - min(rn(e['b']), e['L'] / 2)) if e['lo'] else (e['s0'], e['s1']); yp = e['src'].get('yp') or [[0, N[e['a']].get('y') or 0], [e['L'], N[e['b']].get('y') or 0]]
-    ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=1 if e['a'] in TN or e['b'] in TN else 0, mp=e['mp']))
+    ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp']))
 mk_ = [[(0, 0, 0, 0, 0, 3, 8)[kd], k, (.1, .1, .3, .15, .1, .15, .3)[kd], r3(h.coords)] for kd, k, h in MK] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)])] for a in AR]
 json.dump(dict(e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))
