@@ -7,9 +7,15 @@ deg = {}
 for e in J['e']:
     for n in (e['a'], e['b']): deg[n] = deg.get(n, 0) + 1
 flat = [i for i, e in enumerate(J['e']) if not e['lo'] and e['L'] > 90 and e['s0'] > 3 and not e['inJ'] and e['type'] in ('residential', 'tertiary') and not e['tp']]
-mid = lambda e, f=.5: (lambda P: P[int(len(P) * f)])([(a[0] + (b[0] - a[0]) * t / 9, a[1] + (b[1] - a[1]) * t / 9) for a, b in zip(e['P'], e['P'][1:]) for t in range(9)])
+def mid(e, f=.5):      # (the point at f of the road's length)
+    d = f * e['L']
+    for a, b in zip(e['P'], e['P'][1:]):
+        l = math.dist(a, b)
+        if d <= l: return (a[0] + (b[0] - a[0]) * d / l, a[1] + (b[1] - a[1]) * d / l)
+        d -= l
+    return tuple(e['P'][-1])
 def near(J, i): return J['e'][i]
-def kink(J): e = J['e'][flat[3]]; m = mid(e); k = min(range(1, len(e['P'])), key=lambda k: math.dist(e['P'][k], m)); e['P'].insert(k, [m[0] + 3, m[1] + 3]); return 'break in the line|radius too small|lane crosses itself'
+def kink(J): e = J['e'][flat[3]]; m = mid(e); k = next(k for k in range(1, len(e['P'])) if math.dist(e['P'][k - 1], m) + math.dist(m, e['P'][k]) < math.dist(e['P'][k - 1], e['P'][k]) + .01); e['P'].insert(k, [m[0] + 3, m[1] + 3]); return 'break in the line|radius too small|lane crosses itself'
 def width(J): J['e'][flat[5]]['lw'] = 4.6; return 'lane width'
 def lanes(J):
     for n, d in deg.items():

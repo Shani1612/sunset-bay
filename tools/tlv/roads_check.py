@@ -83,20 +83,26 @@ def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
                     if a0 > i: a0 -= 1; g += abs(t[a0]); s += (L[a0 - 1] + L[a0]) / 2
                     if s < 4 and b0 < j: b0 += 1; g += abs(t[b0]); s += (L[b0 - 1] + L[b0]) / 2
                 r = s / math.radians(g) if g > 1 else 1e9
-                if r < lim * .8 and g > RR.KINK and r < reach(P, k, lim) * .8: w = (k, 'radius', r); break
+                if r < lim * .8 and g > RR.KINK and r < reach(P, k, lim) * .75: w = (k, 'radius', r); break
         if w:
             k, kd, v = w
-            if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
+            if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d, %.1f within 1 m of OSM, %d°' % (lim, reach(P, k, lim), tot)))
         i = j + 1
 OW = {int(k): v for k, v in json.load(__import__('gzip').open(os.path.dirname(os.path.abspath(__file__)) + '/../../tools/tlv/osm_edges.json.gz')).items()}; OL = {k: LineString(v['P']) for k, v in OW.items()}
 STEP = {}; CUR = []                                           # (OSM's lines of the road looked at)
 SHARP = set()
 def reach(P, k, lim):                              # (the widest bend a line can make here within 1 m of OSM's corner; under the class's radius: a corner as sharp as OSM draws it)
-    q = LineString(P); s = q.project(Point(P[k])); f = lambda a: q.interpolate(max(0, min(q.length, a))); m = 1e9
+    pk = Point(P[k]); o_ = min(CUR, key=lambda o: o.distance(pk), default=None)
+    if o_ is not None and o_.distance(pk) > 1.05: return lim      # (off OSM's line: no excuse)
+    q = o_ if o_ is not None and 1 < o_.project(pk) < o_.length - 1 else LineString(P); s = q.project(pk); f = lambda a: q.interpolate(max(0, min(q.length, a))); m = 1e9
     for d in (2, 3.5, 7, 10):
         u, v = min(d, s * .6), min(d, (q.length - s) * .6)
         if min(u, v) < .5: continue
         a, b, c, e = f(s - u * 1.5), f(s - u), f(s + v), f(s + v * 1.5); w = (e.x - c.x, e.y - c.y); z = (b.x - a.x, b.y - a.y); g = min(2.6, abs(math.atan2(z[0] * w[1] - z[1] * w[0], z[0] * w[0] + z[1] * w[1]))); m = min(m, .75 / max(1e-9, 1 / math.cos(g / 2) - 1))
+    if q is o_ and len(q.coords) > 2:              # (a bend one way and at once one the other way, in OSM: half the piece between them is all each has)
+        c = list(q.coords); i = min(range(1, len(c) - 1), key=lambda i: math.dist(c[i], P[k])); t = [RR.turn(*c[j - 1:j + 2]) if 0 < j < len(c) - 1 else 0 for j in (i - 1, i, i + 1)]
+        for j, l in ((0, math.dist(c[i - 1], c[i])), (2, math.dist(c[i], c[i + 1]))):
+            if t[j] * t[1] < 0 and min(abs(t[j]), abs(t[1])) > 15: m = min(m, .6 * l / math.tan(math.radians(min(150, abs(t[1])) / 2)))
     if any(1.05 > o.distance(p) > .45 for o in CUR for p in (f(s + t) for t in np_(-6, 6.1, .5))): m = .35       # (the line stands as far off OSM's as it may: wider it cannot be)
     if m < lim: SHARP.add((round(P[k][0] / 6), round(P[k][1] / 6)))
     return min(lim, max(.35, m))
@@ -104,24 +110,27 @@ into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 def apart(n):                                      # (two one-way pieces that both come to n or both leave it)
     A, B = inc[n]; far = lambda e: LineString(e['P'] if e['a'] == n else e['P'][::-1]).interpolate(min(6, e['L'])); a, b = far(A), far(B)
     return A['one'] and B['one'] and into(A, n) == into(B, n) and RR.APART(abs(RR.turn((a.x, a.y), N[n][:2], (b.x, b.y))), A['L'], B['L'])
-def ext(e, n, d=40):                               # (the road's line for 40 m past n, where it only runs on into the next piece)
+def ext(e, n, d=40, src=lambda e: e['P'], tol=.15):                               # (the road's line for 40 m past n, where it only runs on into the next piece)
     o = []; l = 0
     while l < d and len(inc[n]) == 2 and inc[n][0] is not inc[n][1] and not apart(n):
-        f = inc[n][0] if inc[n][1] is e else inc[n][1]; Q = [tuple(p) for p in (f['P'] if f['a'] == n else f['P'][::-1])]
-        if math.dist(Q[0], tuple((o or [e['P'][0] if e['a'] == n else e['P'][-1]])[-1])) > .15: break
+        f = inc[n][0] if inc[n][1] is e else inc[n][1]; Q = [tuple(p) for p in (src(f) if f['a'] == n else src(f)[::-1])]
+        if math.dist(Q[0], tuple((o or [src(e)[0] if e['a'] == n else src(e)[-1]])[-1])) > tol: break
         for p, q in zip(Q, Q[1:]):
             l += math.dist(p, q); o.append(q)
             if l > d: break
         n = f['b'] if f['a'] == n else f['a']; e = f
     return o
+osm_ = lambda e: list(OL[e['k']].coords) if e['k'] in OL else e['P']
+def osml(e): P = ext(e, e['a'], src=osm_, tol=2)[::-1] + osm_(e) + ext(e, e['b'], src=osm_, tol=2); return LineString([p for i, p in enumerate(P) if i == 0 or math.dist(p, P[i - 1]) > .05])      # (OSM's line of the road, on past its ends)
 for e in E.values():
     if e['inJ']: continue
-    CUR[:] = [OL[k] for k in (e['k'],) if k in OL]; P = [tuple(p) for p in e['P']]; xa, xb = ext(e, e['a']), ext(e, e['b']); P = xa[::-1] + P + xb; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk, len(xa), len(P) - len(xb))
+    CUR[:] = [osml(e)] if e['k'] in OL else []; P = [tuple(p) for p in e['P']]; xa, xb = ext(e, e['a']), ext(e, e['b']); P = xa[::-1] + P + xb; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk, len(xa), len(P) - len(xb))
 into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1]: continue
     if apart(n): continue      # (at the map's edge: a ramp and the Ayalon side by side, no road that runs on)
-    A, B = L; CUR[:] = [OL[e['k']] for e in L if e['k'] in OL]; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
+    if all((e['s0'] if e['a'] == n else e['L'] - e['s1']) > 2.5 for e in L) and any(0 < math.dist(N[n][:2], N[m][:2]) < 6 and not set(id(e) for e in M) & set(id(e) for e in L) for m, M in inc.items()): continue      # (a third road ends beside it: a junction, its lines stop before it)
+    A, B = L; CUR[:] = [osml(A)] if A['k'] in OL else []; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
     pa = [p for p in pa[:-1] if math.dist(p, pa[-1]) > .1] + pa[-1:]; pb = pb[:1] + [p for p in pb[1:] if math.dist(p, pb[0]) > .1]
     if len(pa) > 1 and len(pb) > 1:
         a = abs(RR.turn(pa[-2], pa[-1], pb[1])); s = (math.dist(pa[-2], pa[-1]) + math.dist(pb[0], pb[1])) / 2; c = max(A['c'], B['c'], key=lambda k: RR.R_MIN[k])
@@ -248,7 +257,7 @@ for k, e in E.items():
         p = q.interpolate(i * 1.5); d = OL[k].distance(p)
         if d <= 1: continue
         o = OL[k].interpolate(OL[k].project(p)); h = max(e['hl'], e['hr'])
-        if any(OL[j].distance(o) < h + max(E[j]['hl'], E[j]['hr']) + 1.5 for j in near): joined = 1; continue
+        if d < 1 + max([max(E[j]['hl'], E[j]['hr']) for j in near if OL[j].distance(o) < h + max(E[j]['hl'], E[j]['hr']) + 1.5], default=0): joined = 1; continue
         if d > worst[0]: worst = (d, p)
     if joined: ex_['beside the road they join'] += 1
     if worst[0] > 1: bad('off its OSM line', worst[1].x, worst[1].y, 'edge %d %s %.1f m' % (k, e['name'] or e['type'], worst[0]))
