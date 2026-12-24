@@ -96,6 +96,11 @@ W = unary_union(SB).difference(unary_union([ALL, isl.buffer(.01), opened]))
 W = W.buffer(1.2, join_style=1).buffer(-1.2, join_style=1).difference(unary_union([ALL, isl.buffer(.01), opened])).buffer(-.45, join_style=1).buffer(.45, join_style=1).intersection(Z0)
 W = unary_union([Polygon(g.exterior, [h for h in g.interiors if Polygon(h).area > 90 or len(BP.query(Polygon(h), predicate='contains'))]) for g in polys(W.buffer(1.3).buffer(-1.3))]).difference(unary_union([ALL, isl.buffer(.01), opened, BL.buffer(.02)])).buffer(-.4, join_style=1).buffer(.4, join_style=1)      # (no crumbs of earth in it, and round the houses)
 W = unary_union([g for g in polys(W.simplify(.04).difference(ALL)) if g.area > 12])
+# (at a junction the pavement goes on round the corner: a gap between two of its ends is closed along the kerb)
+J4 = unary_union([p.buffer(24) for p in jn3 if not opened.buffer(1).contains(p) and W.distance(p) < 24]); st_ = R.buffer(2.6, join_style=1).difference(unary_union([ALL, isl.buffer(.7), opened.buffer(.6), W, BL.buffer(.02)])).intersection(J4).intersection(Z0)
+gap = [g for g in polys(st_.buffer(-.4, join_style=1).buffer(.42, join_style=1)) if g.area > 3 and (lambda t: t.length > 2 or t.area > .02)(g.buffer(.15).intersection(W))]
+if gap: W = unary_union([W] + gap).buffer(.3, join_style=1).buffer(-.7, join_style=1).buffer(.4, join_style=1).difference(unary_union([ALL, isl.buffer(.01), opened, BL.buffer(.02)])); W = unary_union([g for g in polys(W.simplify(.04).difference(ALL)) if g.area > 12])
+if '-v' in sys.argv: print('pavement gaps closed', len(gap), round(sum(g.area for g in gap)))
 if '-v' in sys.argv: print(round(time.time() - t0, 1), 'the crossings')
 # ---- the crossings: a flush passage through an island, a dropped kerb on each side
 XR = {}; XI = {}; passg = []; ramps = []; rampcut = []; AP = []
