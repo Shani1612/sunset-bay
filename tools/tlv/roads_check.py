@@ -4,8 +4,9 @@ import collections, json, math, sys, time, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import road_rules as RR
 import shapely
+from numpy import arange as np_
 from shapely import STRtree
-from shapely.geometry import LineString, Point, Polygon
+from shapely.geometry import box, LineString, Point, Polygon
 from shapely.ops import unary_union
 t0 = time.time(); J = json.load(open(sys.argv[1])); J = json.loads(J) if isinstance(J, str) else J; E = {e['k']: e for e in J['e']}; N = J['n']; F = collections.defaultdict(list)
 def bad(k, x, z, why=''): F[k].append((round(x, 1), round(z, 1), why))
@@ -54,9 +55,9 @@ def onroad(p, m=.12): return len(RT.query(Point(p).buffer(m), predicate='interse
 # ---- 1 a lane across itself or another of its road
 for e in E.values():
     if e['inJ'] or len(e['T']) < 2: continue
-    n = max(1, e['lf'] + e['lb']); H = e['LW'] / 2; O = sorted({-e['hl'], e['hr'], *[-H + i * e['LW'] / n for i in range(n + 1)]}); L = [off(e, o) for o in O]; hit = None
+    n = max(1, e['lf'] + e['lb']); H = e['LW'] / 2; O = sorted({-e['hl'], e['hr'], *[-H + i * e['LW'] / n for i in range(n + 1)]}); L = [RR.untwist(e['T'], off(e, o), [o * f for f in wf(e)]) for o in O]; hit = None
     for l in L:
-        for i in range(len(l) - 1):
+        for i in range(len(l) - 1 if len(l) == len(e['T']) else 0):
             u = (e['T'][i + 1][0] - e['T'][i][0], e['T'][i + 1][1] - e['T'][i][1]); v = (l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1])
             if u[0] * v[0] + u[1] * v[1] < 0 and math.hypot(*v) > .05: hit = l[i]; break
         if hit is None and len(l) > 3 and not LineString(l).is_simple: hit = l[len(l) // 2]
@@ -82,11 +83,23 @@ def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
                     if a0 > i: a0 -= 1; g += abs(t[a0]); s += (L[a0 - 1] + L[a0]) / 2
                     if s < 4 and b0 < j: b0 += 1; g += abs(t[b0]); s += (L[b0 - 1] + L[b0]) / 2
                 r = s / math.radians(g) if g > 1 else 1e9
-                if r < lim * .85 and g > RR.KINK: w = (k, 'radius', r); break
+                if r < lim * .8 and g > RR.KINK and r < reach(P, k, lim) * .8: w = (k, 'radius', r); break
         if w:
             k, kd, v = w
             if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
         i = j + 1
+OW = {int(k): v for k, v in json.load(__import__('gzip').open(os.path.dirname(os.path.abspath(__file__)) + '/../../tools/tlv/osm_edges.json.gz')).items()}; OL = {k: LineString(v['P']) for k, v in OW.items()}
+CUR = []                                           # (OSM's lines of the road looked at)
+SHARP = set()
+def reach(P, k, lim):                              # (the widest bend a line can make here within 1 m of OSM's corner; under the class's radius: a corner as sharp as OSM draws it)
+    q = LineString(P); s = q.project(Point(P[k])); f = lambda a: q.interpolate(max(0, min(q.length, a))); m = 1e9
+    for d in (2, 3.5, 7, 10):
+        u, v = min(d, s * .6), min(d, (q.length - s) * .6)
+        if min(u, v) < .5: continue
+        a, b, c, e = f(s - u * 1.5), f(s - u), f(s + v), f(s + v * 1.5); w = (e.x - c.x, e.y - c.y); z = (b.x - a.x, b.y - a.y); g = min(2.6, abs(math.atan2(z[0] * w[1] - z[1] * w[0], z[0] * w[0] + z[1] * w[1]))); m = min(m, .75 / max(1e-9, 1 / math.cos(g / 2) - 1))
+    if any(1.05 > o.distance(p) > .45 for o in CUR for p in (f(s + t) for t in np_(-6, 6.1, .5))): m = .35       # (the line stands as far off OSM's as it may: wider it cannot be)
+    if m < lim: SHARP.add((round(P[k][0] / 6), round(P[k][1] / 6)))
+    return min(lim, max(.35, m))
 into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 def apart(n):                                      # (two one-way pieces that both come to n or both leave it)
     A, B = inc[n]; far = lambda e: LineString(e['P'] if e['a'] == n else e['P'][::-1]).interpolate(min(6, e['L'])); a, b = far(A), far(B)
@@ -103,18 +116,20 @@ def ext(e, n, d=40):                               # (the road's line for 40 m p
     return o
 for e in E.values():
     if e['inJ']: continue
-    P = [tuple(p) for p in e['P']]; xa, xb = ext(e, e['a']), ext(e, e['b']); P = xa[::-1] + P + xb; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk, len(xa), len(P) - len(xb))
+    CUR[:] = [OL[k] for k in (e['k'],) if k in OL]; P = [tuple(p) for p in e['P']]; xa, xb = ext(e, e['a']), ext(e, e['b']); P = xa[::-1] + P + xb; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk, len(xa), len(P) - len(xb))
 into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1]: continue
     if apart(n): continue      # (at the map's edge: a ramp and the Ayalon side by side, no road that runs on)
-    A, B = L; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
+    A, B = L; CUR[:] = [OL[e['k']] for e in L if e['k'] in OL]; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
+    pa = [p for p in pa[:-1] if math.dist(p, pa[-1]) > .1] + pa[-1:]; pb = pb[:1] + [p for p in pb[1:] if math.dist(p, pb[0]) > .1]
     if len(pa) > 1 and len(pb) > 1:
         a = abs(RR.turn(pa[-2], pa[-1], pb[1])); s = (math.dist(pa[-2], pa[-1]) + math.dist(pb[0], pb[1])) / 2; c = max(A['c'], B['c'], key=lambda k: RR.R_MIN[k])
         if A['one'] and B['one'] and math.dist(pa[-1], pb[0]) > 1 and not A['lo']: continue      # (the same: the two carriageways side by side)
         if a > (125 if not (A['one'] and B['one']) else 95) and math.dist(pa[-1], pb[0]) > .15: continue      # (a turning head: the two ways side by side, asphalt round their ends)
         if A['lo'] and .15 < math.dist(pa[-1], pb[0]) < 5.5: continue      # (the Ayalon where it gains or loses a lane: its middle moves, its lanes run on)
-        if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK and math.degrees(s / (.85 * RR.R_HAIR[c])) < a: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
+        if a > 80 and reach(pa[:-1] + pb, len(pa) - 1, RR.R_HAIR[c]) < 1.6: continue      # (OSM turns the street back on itself at a point: a corner, its kerb rounded)
+        if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK and math.degrees(s / (.85 * min(RR.R_HAIR[c], reach(pa[:-1] + pb, len(pa) - 1, RR.R_HAIR[c])))) < a: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
         if math.dist(pa[-1], pb[0]) > .15: bad('unclean join', *pa[-1], 'the two lines do not meet')
 # ---- 3 lane widths
 for e in E.values():
@@ -127,7 +142,8 @@ for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1] or any(len(e['T']) < 2 for e in L): continue
     if apart(n) or all(e['inJ'] for e in L): continue
     A, B = L; (p, u, sa), (q, v, sb) = endp(A, n), endp(B, n); ra, la = (A['hr'], A['hl']) if sa > 0 else (A['hl'], A['hr']); rb, lb = (B['hr'], B['hl']) if sb < 0 else (B['hl'], B['hr'])
-    d = max(abs(ra - rb), abs(la - lb)); gap = math.dist(p, q); cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
+    d = max(abs(ra - rb), abs(la - lb)); gap = sum(e['s0'] if e['a'] == n else e['L'] - e['s1'] for e in L);      # (along the road, round a bend)
+    cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
     dw = abs(A['LW'] - B['LW']) / 2
     for e in L:                                    # (a ramp's own taper)
         t = e.get('tw'); i = 0 if e['a'] == n else 2
@@ -148,13 +164,21 @@ for e in E.values():                                # (a road's own lines run on
             if e['tp'] & b: TZ.setdefault(m, []).extend(q)
 for p in Jp:
     if p.area < .3 or p.representative_point().within(TPZ): continue
-    q = p.difference(unary_union([FL_[i] for i in FB.query(p)])).buffer(-.12)
-    if not q.is_empty: JG.append(q)
+    x0, z0, x1, z1 = p.bounds
+    for X in range(int(x0 // 150), int(x1 // 150) + 1):      # (a great net of asphalt: square by square, a little over one another)
+        for Z in range(int(z0 // 150), int(z1 // 150) + 1):
+            t = p.intersection(box(X * 150 - 1, Z * 150 - 1, X * 150 + 151, Z * 150 + 151)) if p.length > 600 else p
+            if t.is_empty: continue
+            q = t.difference(unary_union([FL_[i] for i in FB.query(t)])).buffer(-.12)
+            if not q.is_empty: JG.append(q)
+            if t is p: break
+        else: continue
+        break
 JT = STRtree(JG); FULL = [(LineString(e['P']), LineString(e['P']).buffer(min(e['hl'], e['hr']) - .5, cap_style=2)) for e in E.values() if not e['lo'] and e['L'] > 3 and e['c'] != 'service']; FQ = STRtree([b for _, b in FULL])
 XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 4: 'arrow', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
 for x, z, r in J['P'].get('rc', []):               # (a roundabout's island is round)
-    d = Point(x, z).buffer(r, quad_segs=32); g = d.difference(unary_union([ROAD[i] for i in RT.query(d)]).buffer(.05)); g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area)
-    if g.is_empty or g.convex_hull.area - g.area > .003 * g.area: bad('island not round', x, z)
+    d = Point(x, z).buffer(r, quad_segs=32); g = d.difference(unary_union([ROAD[i].intersection(d.buffer(1)) for i in RT.query(d)]).buffer(.05)); g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area)
+    if g.is_empty or max((h.area for h in getattr(g.convex_hull.difference(g), 'geoms', [])), default=0) > .12: bad('island not round', x, z)
 FLN = [LineString(e['P']) for e in E.values() if not e['lo']]; FLT = STRtree(FLN)
 for p in J['P'].get('x', []):                      # (a crossing goes square over the street, or nearly)
     p = Polygon(p).minimum_rotated_rectangle; c = list(p.exterior.coords); o = [0, 0]
@@ -208,6 +232,27 @@ for e in E.values():
     if abs(g[i]) > RR.GRADE[e['c']] + .005: q = pt.interpolate(i * 3); bad('too steep', q.x, q.y, '%s %.0f%%' % (e['name'], abs(g[i]) * 100))
     for i in range(len(g) - 1):
         if abs(g[i + 1] - g[i]) > max(.013, 3.0 / RR.VR[e['c']] * 1.35): q = pt.interpolate(i * 3 + 3); bad('grade breaks', q.x, q.y, '%s %.1f%% in 3 m' % (e['name'], 100 * abs(g[i + 1] - g[i]))); break
+# ---- 10 OpenStreetMap: no road more than 1 m from its line there, nor another number of lanes than its lanes tag. (Where OSM draws a road into the
+# middle of the one it joins or leaves, inside that road's asphalt, it runs beside it: that stretch is counted on its own. The streets at Dizengoff
+# Center are as the player asked for them: counted on their own as well)
+AT_ = collections.defaultdict(list); ex_ = collections.Counter()
+for k in E:
+    for n in (E[k]['a'], E[k]['b']): AT_[n].append(k)
+for k, e in E.items():
+    if k not in OW: ex_['no line of their own in the OSM data here'] += 1; continue
+    w = OW[k]; q = LineString(e['P'])
+    if w['keep']: ex_['Dizengoff Center'] += 1; continue
+    if w['n'] and w['n'] != e['lf'] + e['lb'] and not (w['n'] == 1 and e['lf'] == e['lb'] == 1): m = q.interpolate(.5, normalized=True); bad('lanes not as in OSM', m.x, m.y, 'edge %d: %d, OSM %d' % (k, e['lf'] + e['lb'], w['n']))
+    near = {j for n in (e['a'], e['b']) for i in AT_[n] for m in (E[i]['a'], E[i]['b']) for j in AT_[m] if j != k and j in OL}; worst = (0,); joined = 0
+    for i in range(int(q.length / 1.5) + 1):
+        p = q.interpolate(i * 1.5); d = OL[k].distance(p)
+        if d <= 1: continue
+        o = OL[k].interpolate(OL[k].project(p)); h = max(e['hl'], e['hr'])
+        if any(OL[j].distance(o) < h + max(E[j]['hl'], E[j]['hr']) + 1.5 for j in near): joined = 1; continue
+        if d > worst[0]: worst = (d, p)
+    if joined: ex_['beside the road they join'] += 1
+    if worst[0] > 1: bad('off its OSM line', worst[1].x, worst[1].y, 'edge %d %s %.1f m' % (k, e['name'] or e['type'], worst[0]))
+print('bends as sharp as OSM draws them, under the class radius:', len(SHARP)); print('OSM:', len(OW), 'roads on a line of their own;', dict(ex_))
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:

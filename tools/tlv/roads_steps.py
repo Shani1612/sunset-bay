@@ -49,7 +49,7 @@ class Cut:                                         # (a big shape in squares, to
     def area(s, h): return sum(s.p[i].intersection(h).area for i in s.t.query(h))
     def at(s, h): return unary_union([s.p[i] for i in s.t.query(h)])
 # @step junctions
-AZ = json.load(open(OUT + '/az.json.txt')); RJ = cached('align', ('roads_src.json.gz', 'roads_align.py', 'road_rules.py'), lambda: roads_align.align('-v' in sys.argv)); N = RJ['nodes']; XY = RJ['XY']; say('lines')
+AZ = json.load(open(OUT + '/az.json.txt')); RJ = cached('align', ('roads_src.json.gz', 'osm_ref.py', 'osm_ref.json.gz', 'roads_align.py', 'road_rules.py'), lambda: roads_align.align('-v' in sys.argv)); N = RJ['nodes']; XY = RJ['XY']; say('lines')
 # ---- the roads
 E = {}
 for k, e in enumerate(RJ['edges']):
@@ -60,8 +60,9 @@ for k, e in enumerate(RJ['edges']):
                 pl=g('pl', 0), pr=g('pr', 0), cl=g('cl', 0), cr=g('cr', 0), type=e['type'], c=e['c'], name=g('name') or '', az=1, lo=1 if e['lo'] else 0, tn=g('tn'), one=1 if g('oneway') else 0, mp=g('mp', 0), bl=g('bl'), tl=g('tl'), dk=g('dk'), real=g('az') or g('sf'), s0=0., s1=0., inJ=0, src=e, draw=not g('tunnel'))
 for c in set(RJ['ring'].values()):               # (a roundabout has one width all the way round)
     g = [E[k] for k, v in RJ['ring'].items() if v == c and k in E]
+    for e in g: e['pl'] = e['pr'] = e['cl'] = e['cr'] = 0      # (no parking in a ring: one wide lane, 5 m)
     for w in ('hl', 'hr'):
-        m = max(e[w] for e in g)
+        m = max(2.5, *[e['LW'] / 2 for e in g])
         for e in g: e[w] = m
 for e in E.values(): e['L'] = e['q'].length; e['h'] = max(e['hl'], e['hr']); e['s1'] = e['L']; e['t'] = {e['a']: 0., e['b']: 0.}
 legs = collections.defaultdict(list)
@@ -115,7 +116,7 @@ def through(n):                                    # (the two legs that are one 
 # ---- the tapers: where a road's width or lanes change, over the length the rules ask
 TAP = []; TW = {}
 def lowjoin(n):                                    # (two low roads that run on into one another, or a street into the ramp down)
-    L = legs[n]; return L if len(L) == 2 and L[0] is not L[1] and any(e['lo'] for e in L) and not all((e['k'], n) in RJ['off'] for e in L) and n not in RJ['apart'] else None
+    L = legs[n]; return L if len(L) == 2 and L[0] is not L[1] and any(e['lo'] for e in L) and not (all((e['k'], n) in RJ['off'] for e in L) and math.dist(*[RJ['off'][(e['k'], n)][:2] for e in L]) > .3) and n not in RJ['apart'] else None
 for n in list(legs):
     T = through(n)
     if not T and (T := lowjoin(n)):
@@ -196,13 +197,13 @@ def main():
     for e in flat:
         a, b = e['t'][e['a']], e['t'][e['b']]
         if a + b > e['L'] - 2.5 and e['a'] != e['b'] and e['k'] not in RJ['ring'] and (e['a'] in JS_ or e['b'] in JS_): e['inJ'] = 1
-        if a + b > e['L'] - .6: f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
+        if a + b > max(1e-6, e['L'] - .6): f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
         cs = []; s = 0
         for u, v in zip(e['P'], e['P'][1:]): s += math.dist(u, v); cs.append(s)
         def snap(v, up):                           # (a trim no nearer than .7 m to the line's next point: the band's end would fold)
             c = next((c for c in (cs[:-1] if up else cs[-2::-1]) if (0 <= c - v < .7 if up else 0 <= v - c < .7)), v); return c
         a, b = (snap(a, True) if a > 0 else a), (e['L'] - snap(e['L'] - b, False) if b > 0 else b)
-        if a + b > e['L'] - .6: f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
+        if a + b > max(1e-6, e['L'] - .6): f = max(0, e['L'] - .6) / (a + b); a *= f; b *= f
         e['s0'], e['s1'] = a, e['L'] - b
     say('junctions', len(JCL), 'of several nodes', len(many))
 main()
@@ -221,6 +222,29 @@ BA = {}
 for e in flat:
     inT = lambda n: n in TN and any(o['e'] is e for o in TN[n][1:3]); a = e['t'][e['a']] if inT(e['a']) else 0; b = e['t'][e['b']] if inT(e['b']) else 0; BA[e['k']] = band(e, substring(e['q'], a, max(a + .05, e['L'] - b)) if a or b else e['q'])
 fills = [f for L in FIL.values() for f in L] + TB
+# (a bend as sharp as OSM draws it: the line keeps to the map, the inner kerb is rounded as at a corner)
+def spots():
+    dr = lambda q, s: (lambda a, b: math.atan2(b.y - a.y, b.x - a.x))(q.interpolate(max(0, s - 1.5)), q.interpolate(min(q.length, s + 1.5)))
+    for e in flat:
+        P_ = [(e['q'], 0, e['L'])]
+        for n in (e['a'], e['b']):
+            L_ = [o for o in legs[n] if not o['lo']]
+            if len(L_) == 2 and L_[0] is not L_[1] and e is L_[0]: A, B = L_; a = list((A['q'] if A['b'] == n else A['q'].reverse()).coords); b = list((B['q'] if B['a'] == n else B['q'].reverse()).coords); P_.append((LineString(a + b[1:]) if math.dist(a[-1], b[0]) < .2 else None, A['L'] - 7, A['L'] + 7))
+        for q, a, b in P_:
+            if q is None or q.length < 12: continue
+            s = max(a, 5); best = None
+            while s < min(b, q.length - 5):
+                g = abs((dr(q, s + 5) - dr(q, s - 5) + math.pi) % (2 * math.pi) - math.pi)
+                if g > .6 and (best is None or g > best[0]): best = (g, s)
+                if best and s - best[1] > 12: yield q.interpolate(best[1]), e; best = None
+                s += 2
+            if best: yield q.interpolate(best[1]), e
+BAT = STRtree([BA[e['k']] for e in flat]); BAL = [BA[e['k']] for e in flat]; nsp = 0
+for p, e in spots():
+    d_ = p.buffer(15); g = unary_union([BAL[i] for i in BAT.query(d_)]).intersection(d_); r_ = RR.KERB_R[e['c']]; f = g.buffer(r_).buffer(-r_).difference(g).intersection(p.buffer(10)); f = f.difference(unary_union([HOUSE[i].buffer(.9) for i in HOT.query(d_)]))
+    for q in polys(f):
+        if .05 < q.area < 25: fills.append(q.buffer(.02)); nsp += 1
+say('bends with a rounded inner kerb', nsp)
 for n in THR + JN: fills.append(Point(XY[n]).buffer(min(max(e['h'] for e in legs[n] if not e['lo']), 3) * .8))      # (no notch at the node itself)
 for n in legs:
     T = through(n)
@@ -524,6 +548,7 @@ def jarea(i, a=125):
     return o
 LAY = [(STRtree(q), q) for q in (Cut(R, 125).p, polys(rest), gb, polys(W) + polys(I))]
 with Pool(4) as p_: Jc = [q for o in p_.map(jarea, range(-11, 22), 1) for q in o]
+Jc = [(i_, Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > .15])) for i_, q in Jc]      # (no cracks between the pieces)
 LAY = None; say('junction asphalt', len(Jc))
 # @step marks
 # ---- each crossing's stop lines, then those at the stop and give-way signs
@@ -590,7 +615,7 @@ def norms(P):
     return o
 def offl(q, a, b, o):                              # (the line along q from a to b, o to its right)
     if b - a < .05: return []
-    P = list(substring(q, a, b).coords); return [(p[0] + n[0] * o, p[1] + n[1] * o) for p, n in zip(P, norms(P))]
+    P = list(substring(q, a, b).coords); return RR.untwist(P, [(p[0] + n[0] * o, p[1] + n[1] * o) for p, n in zip(P, norms(P))], [o] * len(P))
 CLR = [rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2 + .6, z[6] + (5.2 if q[1] else 2)) for z, q in zip(ZQ, LQ)] + [q.buffer(.5) for q in ZSQ]; CT = STRtree(CLR); MK = []; RI = BU(R, -.12); RI_ = Cut(RI, 60)
 def emit(kd, P, k):                                # (what is left of a line between the crossings, whole dashes only)
     if len(P) < 2: return
@@ -647,7 +672,7 @@ for e0 in MKE:
             zl.append((kk, b - m, b)); b -= m
         for kk, u, v in zl + [(kd, a, b)]:
             if kk is not None: emit(kk, line(o, u, v), k_)
-    oc = H - nf * lw; two = nf and nb and not e['one']
+    oc = H - nf * lw; two = nf and nb and not e['one'] and not e['src'].get('sh')      # (sh: one lane for both ways, no line in it)
     if two and nf + nb >= 2 and 2 * H >= 5:
         if nf >= 2 or nb >= 2: zones(2, oc, [], [])
         elif c == 'local': zones(0, oc, [(1, 15)] if fa else [], [(1, 15)] if fb else [])

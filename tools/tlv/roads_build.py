@@ -8,7 +8,7 @@ D_ = os.path.dirname(os.path.abspath(__file__)); SRC_ = open(D_ + '/roads_steps.
 MK_ = [(1, 'start')] + [(SRC_[:m.start()].count('\n') + 1, m.group(1)) for m in re.finditer(r'^# @step (\w+)', SRC_, re.M)]
 NOT_ = {'SRC_', 'TREE_', 'MK_', 'SEC_', 'LN_', 'KEY_', 'NOT_', 'DRV_I', 'at_', 'G_', 'keep_', 'D_', 'p_', 'h_'}
 def files_():                                      # (what the steps read)
-    o = [D_ + '/' + f for f in ('roads_src.json.gz', 'roads_align.py', 'road_rules.py', 'raw-az-bl.json', 'raw-az-segment.pkl')] + [D_ + '/../../city/assets/tlv/az.json.txt', D_ + '/../../city/assets/tlv/index.json.txt']
+    o = [D_ + '/' + f for f in ('roads_src.json.gz', 'osm_ref.py', 'osm_ref.json.gz', 'roads_align.py', 'road_rules.py', 'raw-az-bl.json', 'raw-az-segment.pkl')] + [D_ + '/../../city/assets/tlv/az.json.txt', D_ + '/../../city/assets/tlv/index.json.txt']
     return b''.join(hashlib.md5(open(f, 'rb').read()).digest() for f in o if os.path.exists(f))
 SEC_ = [[n for n in TREE_.body if a <= n.lineno < (MK_[i + 1][0] if i + 1 < len(MK_) else 1 << 30)] for i, (a, _) in enumerate(MK_)]
 LN_ = SRC_.split('\n'); KEY_ = []; h_ = hashlib.md5(files_())
