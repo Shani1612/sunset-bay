@@ -162,6 +162,13 @@ for j in range(n0):                                # (the motorway: the new one 
         e['p'] = [[round(x * 10), round(z * 10)] for x, z in c]; print('motorway cut at', NP(j), 'left', round(LineString(c).length))
 print('drawn twice', [(RD['edges'][k]['name'], RP(RD['edges'][k]['a'])) for k in twin]); new = [k for k in new if k not in twin]
 # (two streets that stop a few metres from each other, face to face: one street; a ramp that stops beside the motorway runs into its end)
+# (Namir's northbound carriageway stops at the survey's edge while the southbound one goes on: carried on beside it)
+nk = next((k for k in new if 'נמיר' in (RD['edges'][k].get('name') or '') and math.dist(RP(RD['edges'][k]['b']), (1949, -575)) < 3), None); sk = next((k for k in new if 'נמיר' in (RD['edges'][k].get('name') or '') and math.dist(RP(RD['edges'][k]['a']), (1979, -853)) < 3), None)
+if nk is not None and sk is not None:
+    e = RD['edges'][nk]; q = LineString(M(RD['edges'][sk]['p'])); o = Point(RP(e['b'])); s0_ = q.project(o); D_ = q.distance(o); pt = []
+    for t in range(0, 41):
+        s_ = s0_ * (1 - t / 40); a = q.interpolate(s_); u = head(q, s_); pt.append([round((a.x - u[1] * D_) * 10), round((a.y + u[0] * D_) * 10)] if (o.x - q.interpolate(s0_).x) * -u[1] > 0 else [round((a.x + u[1] * D_) * 10), round((a.y - u[0] * D_) * 10)])
+    pt[0] = [round(v * 10) for v in RP(e['b'])]; RD['nodes'].append(dict(x=pt[-1][0], z=pt[-1][1], e=[])); f = dict(e, a=e['b'], b=len(RD['nodes']) - 1, p=pt); RD['edges'].append(f); new.append(len(RD['edges']) - 1); print('Namir north', pt[0], pt[-1], round(D_, 1))
 dg = collections.Counter(RD['edges'][k][s_] for k in new for s_ in 'ab'); ONE = {}
 for k in new:
     for s_ in 'ab':
@@ -520,6 +527,13 @@ for t in IX['tiles']:
     nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); AZT[f] = json.dumps(J, ensure_ascii=False, separators=(',', ':'))
     tiles.append(dict(t, f=f, n=len(K), hmax=round(max(b['h'] for b in K))))
 print('cut back', NT); json.dump(AZT, open(OUT + '/azt.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
+rda = unary_union([LineString(M(E[k]['p'])).buffer(E[k]['w'] / 2 + .6) for k in range(len(E)) if E[k].get('az') or E[k].get('sf')]).buffer(3).buffer(-3); pk2 = []      # (the parks keep off the new streets)
+for a in ix0['park']:
+    g = Polygon(M(a['o']), [M(h) for h in a.get('h') or []]).buffer(0)
+    if not g.intersects(rda): pk2.append(a); continue
+    for q in rings(g.difference(rda).buffer(-.8).buffer(.8)):
+        if q.geom_type == 'Polygon' and q.area > 25: q = q.simplify(.1); pk2.append(dict({k_: v for k_, v in a.items() if k_ not in 'oh'}, o=[[round(x * 10), round(z * 10)] for x, z in q.exterior.coords[:-1]], **({'h': [[[round(x * 10), round(z * 10)] for x, z in h.coords[:-1]] for h in q.interiors]} if q.interiors else {})))
+print('parks', len(ix0['park']), 'to', len(pk2)); ix0['park'] = pk2
 json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(base, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 # (trees where nothing stands: thick in the parks and gardens, thinner between the houses and along the walls)
 import random; rg = random.Random(5); own = unary_union([Polygon([(x, z) for x, z in b]).buffer(3) for v in feet.values() for b in v] + [Polygon(t['o']).buffer(3) for t in TW if len(t['o']) > 2])

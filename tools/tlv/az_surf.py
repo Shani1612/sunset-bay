@@ -74,7 +74,7 @@ for h in cand:
     for h in ([h] if h.intersection(opened).area < .01 * h.area else polys(h.difference(opened.buffer(.25)))):      # (beside an underpass: what is left of it)
         if (h.buffer(-6.5).is_empty or h.area < 450) and h.area < 6000 and not len(BP.query(h, predicate='contains')): isl.append(h.buffer(-.02))
 isl = unary_union(isl).difference(opened) if isl else Polygon()
-isl0 = isl; isl = unary_union([g for g in polys(isl.buffer(-.65, join_style=1).buffer(.65, join_style=1).intersection(isl)) if g.area > 3])      # (no island's tail thinner than 1.3 m: asphalt)
+isl0 = isl; isl = unary_union([g for g in polys(isl.buffer(-.65, join_style=1).buffer(.65, join_style=1).intersection(isl)) if g.area > (3 if not g.buffer(-.95).is_empty else 60)])      # (no island's tail thinner than 1.3 m: asphalt)
 midJ += [g.buffer(.06) for g in polys(isl0.difference(isl)) if g.area > .3]
 J3 = unary_union([p.buffer(17) for p in jn3])      # (a notch or a tongue of pavement between two lanes at a junction: asphalt)
 midJ += [g.buffer(.06) for g in polys(R.buffer(1.7, join_style=1).buffer(-1.7, join_style=1).difference(unary_union([ALL.buffer(.01), isl.buffer(.4)])).intersection(J3)) if 1.5 < g.area < 45 and not opened.intersects(g)]

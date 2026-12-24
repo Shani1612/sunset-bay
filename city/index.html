@@ -3884,8 +3884,9 @@ function tlvRoads(){
   // (round Azrieli no lane line runs into a crossing or its stop line: each is cut 2.6 m clear of it)
   const ZQ_=TLVD.azr&&TLVD.azr.zq||[],zqG=new Map();ZQ_.forEach(q=>{const k=(q[0]>>5)+'|'+(q[1]>>5);(zqG.get(k)||zqG.set(k,[]).get(k)).push(q);});
   const inZ=(x,z)=>{for(let i=(x>>5)-1;i<=(x>>5)+1;i++)for(let j=(z>>5)-1;j<=(z>>5)+1;j++)for(const q of zqG.get(i+'|'+j)||[]){const dx=x-q[0],dz=z-q[1],a=dx*q[2]+dz*q[3],b=dz*q[2]-dx*q[3];if(Math.abs(a)<q[6]/2+2.6&&b>q[4]-0.4&&b<q[5]+0.4)return true;}return false;};
+  const inX2=(x,z,e,ux,uz)=>(TLVR.rq.get(Math.floor(x/16)+'|'+Math.floor(z/16))||[]).some(q=>{if(q.k!=='r'||!q.e||q.e===e||!tlvInPoly(q.p,x,z))return false;const a=q.p[0],b=q.p[1],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1;return Math.abs((b[0]-a[0])*ux+(b[1]-a[1])*uz)/l<0.82;});      // (another street running across: no lane line through it)
   if(ZQ_.length)for(let i=white.length-1;i>=0;i--){const [e,s0,s1,o0,o1,z]=white[i];if(z===1||e.lo&&!NODES_[e.a].e.some(o=>!o.lo)&&!NODES_[e.b].e.some(o=>!o.lo))continue;const o=(o0+o1)/2,n=Math.max(1,Math.ceil((s1-s0)/0.5)),hit=[];let any=false;
-    for(let k=0;k<=n;k++){const q=tlvAt(e,s0+(s1-s0)*k/n);any=(hit[k]=inZ(q[0]-q[3]*o,q[1]+q[2]*o))||any;}
+    for(let k=0;k<=n;k++){const q=tlvAt(e,s0+(s1-s0)*k/n);const X=q[0]-q[3]*o,Z=q[1]+q[2]*o;any=(hit[k]=inZ(X,Z)||(e.az||e.sf)&&!e.lo&&inX2(X,Z,e,q[2],q[3]))||any;}
     if(!any)continue;const out=[];if(z!==2){let a=-1;for(let k=0;k<=n+1;k++){const f=k<=n&&!hit[k];if(f&&a<0)a=k;if(!f&&a>=0){const l=(k-1-a)*(s1-s0)/n;if(l>=1.4)out.push([e,s0+(s1-s0)*a/n,s0+(s1-s0)*(k-1)/n,o0,o1,z]);a=-1;}}}
     white.splice(i,1,...out);}
   for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z===3?C.b.yel:z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02);}
@@ -3895,7 +3896,7 @@ function tlvRoads(){
   for(const w of R.walk||[]){const P0=tlvM(w.p);if(P0.length<2)continue;let s=0;const P=P0.map((p,i)=>{if(i)s+=Math.hypot(p[0]-P0[i-1][0],p[1]-P0[i-1][1]);return [p[0],p[1],s];});
     const hw=Math.max(1,(w.w||2.5)/2),bike=w.type==='cycleway',L=P[P.length-1][2],cls=[];
     for(let S=0;S<=L+1e-6;S+=1){const q=tlvCut(P,Math.max(0,S-0.01),Math.min(L,S+0.01))[0]||P[0],x=q[0],z=q[1];
-      if(tlvRoadAt(x,z,Math.min(hw,1.2)))cls.push(['r',0]);else{const y=gyAt(x,z);cls.push(y!==null?['s',y]:['g',0]);}}
+      if(tlvRoadAt(x,z,Math.min(hw,1.2))||azOn(x,z))cls.push(['r',0]);else{const y=gyAt(x,z);cls.push(y!==null?['s',y]:['g',0]);}}
     let i=0;while(i<cls.length){let j=i;while(j+1<cls.length&&cls[j+1][0]===cls[i][0])j++;const k=cls[i][0];
       if(!bike&&j-i>=2&&k!=='r'&&k!=='s'){   // (no cycleways: their red paths taken off at the user's ask)
         const Q=tlvCut(P,i,Math.min(L,j));if(Q.length>=2){let y=0;for(let m=i;m<=j;m++)y=Math.max(y,cls[m][1]);
@@ -4260,14 +4261,15 @@ function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;const cx=camera.position.x
   P.count=D.length;P.visible=D.length>0;P.instanceMatrix.needsUpdate=true;ca.needsUpdate=true;
   if(X.wires)for(const [o,x,z] of X.wires)o.visible=Math.hypot(x-cx,z-cz)<(ph?330:210);
 }
+// (round Azrieli: a junction's asphalt, a crossing or the pavement right before it at (x, z): nothing stands there)
+let AZG=null;
+function azOn(x,z){if(!TLVD||!TLVD.azr)return false;if(!AZG){AZG=new Map();const AZZ=TLVD.azr.zq||[];const dec=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);},put8=(P,x0,x1,z0,z1)=>{for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i*4096+j;(AZG.get(k)||AZG.set(k,[]).get(k)).push(P);}};
+    for(const [cx,cz,vs,xs] of TLVD.azr.road){const V=dec(vs,Int16Array),X=dec(xs,Uint16Array);for(let i=0;i<X.length;i+=3){const P=[0,1,2].map(q=>[cx+V[X[i+q]*2]/100,cz+V[X[i+q]*2+1]/100]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
+    for(const z of AZZ){const w=z[6]/2+0.3,P=[[-w,z[4]-2.2],[w,z[4]-2.2],[w,z[5]+2.2],[-w,z[5]+2.2]].map(([s,o])=>[z[0]+z[2]*s-z[3]*o,z[1]+z[3]*s+z[2]*o]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
+  const l=AZG.get(Math.floor(x/8)*4096+Math.floor(z/8));return !!l&&l.some(P=>tlvInPoly(P,x,z));}
 function tlvProps(){
   const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   const lamps=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
-  // (round Azrieli nothing stands on a junction's asphalt, on a crossing or right before it)
-  const AZG=new Map(),AZZ=TLVD.azr&&TLVD.azr.zq||[];if(TLVD.azr){const dec=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);},put8=(P,x0,x1,z0,z1)=>{for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i*4096+j;(AZG.get(k)||AZG.set(k,[]).get(k)).push(P);}};
-    for(const [cx,cz,vs,xs] of TLVD.azr.road){const V=dec(vs,Int16Array),X=dec(xs,Uint16Array);for(let i=0;i<X.length;i+=3){const P=[0,1,2].map(q=>[cx+V[X[i+q]*2]/100,cz+V[X[i+q]*2+1]/100]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
-    for(const z of AZZ){const w=z[6]/2+0.3,P=[[-w,z[4]-2.2],[w,z[4]-2.2],[w,z[5]+2.2],[-w,z[5]+2.2]].map(([s,o])=>[z[0]+z[2]*s-z[3]*o,z[1]+z[3]*s+z[2]*o]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
-  const azOn=(x,z)=>{const l=AZG.get(Math.floor(x/8)*4096+Math.floor(z/8));return !!l&&l.some(P=>tlvInPoly(P,x,z));};
   const OCC=new Map(),ok=(x,z,r,m)=>{if(tlvRoadAt(x,z,m||0.8)||azOn(x,z))return false;for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
       for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return false;return true;},
     put=(x,z)=>{const k=Math.floor(x/4)+'|'+Math.floor(z/4);(OCC.get(k)||OCC.set(k,[]).get(k)).push([x,z]);};
