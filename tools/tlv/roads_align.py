@@ -151,6 +151,20 @@ def align(verbose=False):
     for i, e in enumerate(E):                      # (the Ayalon's: a ramp by the lanes it leaves)
         for n, p in ((e['a'], e['p'][0]), (e['b'], e['p'][-1])):
             if e['lo'] and e['a'] != e['b'] and dist((p[0] / 10, p[1] / 10), XY[n]) > .3: OFF[(i, n)] = (p[0] / 10, p[1] / 10)
+    HW = lambda e: ((e['lf'] + e['lb']) * (e.get('lw') or 3.5) + e.get('cl', 0) + e.get('cr', 0) + e.get('pl', 0) + e.get('pr', 0)) / 2
+    for i, e in enumerate(E):                      # (a ramp keeps the height of the road it leaves or joins until the two are side by side, and only then climbs)
+        ya, yb = N[e['a']].get('y') or 0, N[e['b']].get('y') or 0
+        if e['lo'] and e['type'].endswith('_link') and abs(ya - yb) > 3:
+            low = e['a'] if ya < yb else e['b']; P = e['P'] if low == e['a'] else e['P'][::-1]; q = LineString([p for k, p in enumerate(P) if k == 0 or dist(p, P[k - 1]) > .01]); hold = 0
+            for j in inc[low]:
+                f = E[j]
+                if f is e or f['type'] != 'motorway' or not f['lo'] or len(inc[f['a']]) < 2 or len(inc[f['b']]) < 2: continue
+                m = LineString(f['P']); g = HW(e) + HW(f); s = 0
+                while s < q.length * .7 and m.distance(q.interpolate(s)) < g - .5: s += 1
+                if s > 12: hold = max(hold, s)
+            if hold and not e.get('yp'):           # (one with heights of its own keeps them)
+                yl, yh = min(ya, yb), max(ya, yb); Y = [[0, yl], [hold + 2, yl], [q.length, yh]]; e['yp'] = [[round(s, 1), y] for s, y in (Y if low == e['a'] else [[q.length - s, y] for s, y in Y[::-1]])]
+                if verbose: print('ramp', i, 'level for', round(hold), 'of', round(q.length), 'm, then', round(100 * (yh - yl) / (q.length - hold - 2), 1), '%')
         if e.get('yp'): e['yp'] = grade(e, N)
     # ---- roundabouts: circles
     pin = {}; RING = {}

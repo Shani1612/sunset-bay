@@ -838,7 +838,7 @@ for f, s_ in HS.items():
         if 'buildings' in t: t['buildings'] = [b for b in t['buildings'] if b['h']] + add
     open(OUT + '/' + f, 'w').write(json.dumps(T if '' in S else {k: json.dumps(t, separators=(',', ':'), ensure_ascii=False) for k, t in S.items()}, separators=(',', ':'), ensure_ascii=False))
 say('houses at the kerb', dict(nh), 'left, with a shop or a model of their own', left)
-J0 = json.load(__import__('gzip').open(D + '/roads_src.json.gz')); f1 = lambda v: (lambda r: int(r) if r == int(r) else r)(round(v * 10, 1))
+J0 = json.load(__import__('gzip').open(D + '/roads_src.json.gz')); f1 = lambda v: (lambda r: int(r) if r == int(r) else r)(round(v * 10, 2))
 for n, p in zip(J0['nodes'], XY): n['x'], n['z'] = f1(p[0]), f1(p[1])
 for k, e in enumerate(J0['edges']):
     s = RJ['edges'][k]; o = E.get(k)

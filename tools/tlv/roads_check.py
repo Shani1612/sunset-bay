@@ -241,6 +241,21 @@ for e in E.values():
     if abs(g[i]) > RR.GRADE[e['c']] + .005: q = pt.interpolate(i * 3); bad('too steep', q.x, q.y, '%s %.0f%%' % (e['name'], abs(g[i]) * 100))
     for i in range(len(g) - 1):
         if abs(g[i + 1] - g[i]) > max(.013, 3.0 / RR.VR[e['c']] * 1.35): q = pt.interpolate(i * 3 + 3); bad('grade breaks', q.x, q.y, '%s %.1f%% in 3 m' % (e['name'], 100 * abs(g[i + 1] - g[i]))); break
+# ---- 9b two low roads one inside the other at different heights (a ramp that climbs before it has left the road)
+LW_ = [e for e in E.values() if e['lo'] and e['y'] and len(e['P']) > 1]; LQ_ = [LineString(e['P']) for e in LW_]; LB_ = STRtree([q.buffer(max(e['hl'], e['hr']) - .9, cap_style=2) for q, e in zip(LQ_, LW_)]); TWO = {}; edge_n = 0
+yat = lambda e, s: (lambda Y, i: Y[int(i)] + (Y[min(int(i) + 1, len(Y) - 1)] - Y[int(i)]) * (i - int(i)))(e['y'], min(max(s / 3, 0), len(e['y']) - 1))
+for i, (e, q) in enumerate(zip(LW_, LQ_)):
+    for k in range(int(q.length / 3) + 1):
+        a, b, p = q.interpolate(max(0, k * 3 - .5)), q.interpolate(min(q.length, k * 3 + .5)), q.interpolate(k * 3); l = math.dist((a.x, a.y), (b.x, b.y)) or 1; h = max(e['hl'], e['hr']) - .9      # (in the lanes, not on the shoulder)
+        for o in (-h, 0, h):
+            w = Point(p.x - (b.y - a.y) / l * o, p.y + (b.x - a.x) / l * o)
+            for j in LB_.query(w, predicate='intersects'):
+                d = abs(yat(e, k * 3) - yat(LW_[j], LQ_[j].project(w))) if j != i else 0
+                if .35 < d < 3.8: TWO[(min(i, j), max(i, j))] = max(TWO.get((min(i, j), max(i, j)), (0,)), (d, w.x, w.y))
+for (i, j), (d, x, z) in TWO.items():
+    if any(len(inc[n]) == 1 for e in (LW_[i], LW_[j]) if e['type'] == 'motorway' for n in (e['a'], e['b'])): edge_n += 1; continue      # (the stub of the Ayalon at the map's edge)
+    bad('height jumps', x, z, 'roads %d and %d one inside the other, %.1f m apart in height' % (LW_[i]['k'], LW_[j]['k'], d))
+if edge_n: print('ramps inside a road that ends at the map\'s edge:', edge_n)
 # ---- 10 OpenStreetMap: no road more than 1 m from its line there, nor another number of lanes than its lanes tag. (Where OSM draws a road into the
 # middle of the one it joins or leaves, inside that road's asphalt, it runs beside it: that stretch is counted on its own. The streets at Dizengoff
 # Center are as the player asked for them: counted on their own as well)
