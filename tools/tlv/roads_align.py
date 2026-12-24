@@ -82,8 +82,13 @@ def rings(E):
             else: go(s, m, path + [i], l + L(i))
     for s in list(out): go(s, s, [], 0)
     return res
+SRC_FIX = {1397: (992., -891.5)}                              # גבעת המורה: the map ran its end through a tower
 def align(verbose=False):
     J = json.loads(gzip.open(D + '/roads_src.json.gz').read()); E, N = J['edges'], J['nodes']; XY = [(n['x'] / 10, n['z'] / 10) for n in N]
+    for n, q in SRC_FIX.items():                                  # (put right against the city's aerial photograph)
+        XY[n] = q
+        for e in E:
+            if n in (e['a'], e['b']): e['p'] = [e['p'][0], e['p'][-1]]
     inc = collections.defaultdict(list)
     for i, e in enumerate(E):
         e['P'] = [XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]; e['c'] = RR.klass(e['type']); e['P0'] = e['P']

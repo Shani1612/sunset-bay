@@ -152,6 +152,16 @@ for p in Jp:
     if not q.is_empty: JG.append(q)
 JT = STRtree(JG); FULL = [(LineString(e['P']), LineString(e['P']).buffer(min(e['hl'], e['hr']) - .5, cap_style=2)) for e in E.values() if not e['lo'] and e['L'] > 3 and e['c'] != 'service']; FQ = STRtree([b for _, b in FULL])
 XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 4: 'arrow', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
+for x, z, r in J['P'].get('rc', []):               # (a roundabout's island is round)
+    d = Point(x, z).buffer(r, quad_segs=32); g = d.difference(unary_union([ROAD[i] for i in RT.query(d)]).buffer(.05)); g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area)
+    if g.is_empty or g.convex_hull.area - g.area > .003 * g.area: bad('island not round', x, z)
+FLN = [LineString(e['P']) for e in E.values() if not e['lo']]; FLT = STRtree(FLN)
+for p in J['P'].get('x', []):                      # (a crossing goes square over the street, or nearly)
+    p = Polygon(p).minimum_rotated_rectangle; c = list(p.exterior.coords); o = [0, 0]
+    for i in FLT.query(p.buffer(-.6), predicate='intersects'):
+        q = FLN[i].intersection(p).centroid; t = FLN[i].project(q); a, b = FLN[i].interpolate(max(0, t - 2)), FLN[i].interpolate(min(FLN[i].length, t + 2)); m = math.dist((a.x, a.y), (b.x, b.y)) or 1
+        for k in (0, 1): d = math.dist(c[k], c[k + 1]) or 1; o[k] = max(o[k], abs((c[k + 1][0] - c[k][0]) * (b.x - a.x) + (c[k + 1][1] - c[k][1]) * (b.y - a.y)) / d / m)
+    if min(o) > RR.SLANT + .06: bad('slanting crossing', p.centroid.x, p.centroid.y, '%.0f deg' % (math.degrees(math.asin(min(1, min(o))))))
 for kd, k, w, P in J['mk']:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
@@ -198,6 +208,17 @@ for e in E.values():
     if abs(g[i]) > RR.GRADE[e['c']] + .005: q = pt.interpolate(i * 3); bad('too steep', q.x, q.y, '%s %.0f%%' % (e['name'], abs(g[i]) * 100))
     for i in range(len(g) - 1):
         if abs(g[i + 1] - g[i]) > max(.013, 3.0 / RR.VR[e['c']] * 1.35): q = pt.interpolate(i * 3 + 3); bad('grade breaks', q.x, q.y, '%s %.1f%% in 3 m' % (e['name'], 100 * abs(g[i + 1] - g[i]))); break
+# ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
+ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
+for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:
+    T_ = json.load(open(f))
+    for t in ([T_] if 'buildings' in T_ else map(json.loads, T_.values())):
+        for b in t.get('buildings', []):
+            if len(b['o']) < 3 or (b.get('base') or 0) > 4 or b.get('roofOnly'): continue
+            g = Polygon([(x / 10, z / 10) for x, z in b['o']], [[(x / 10, z / 10) for x, z in h] for h in b.get('holes', [])]).buffer(0)
+            for i in HT.query(g):
+                q = g.intersection(HB[i])
+                if q.area > 3 and not q.buffer(-.6).is_empty: bad('house on the road', q.centroid.x, q.centroid.y, '%s %.0f m2' % (b['id'], q.area)); break
 tot = sum(map(len, F.values()))
 for k in sorted(F, key=lambda k: -len(F[k])):
     print('%5d  %s' % (len(F[k]), k))

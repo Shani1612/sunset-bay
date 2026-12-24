@@ -137,6 +137,13 @@ for b in B:
     far = max(-1200 - c.x, c.x - 2600, -1500 - c.y, c.y - 1750, 0); h = H(b) or guess(b)
     if g.area < (70 if far < 900 else 160 if far < 2000 else 330) and h < 20: continue
     box(g, h, 255)
+# (a box is only a house's rough outline: the solid ones, in no tile, never stand on a road or over the Ayalon's trench)
+RD = [__import__('shapely').geometry.LineString([(x / 10, z / 10) for x, z in e['p']]).buffer((e['lf'] + e['lb']) * (e.get('lw') or 3.2) / 2 + .5, cap_style=2) for e in json.load(open(C + '/roads.json.txt'))['edges'] if len(e['p']) > 1 and not e.get('tunnel')]; AZ_ = json.load(open(C + '/az.json.txt')); RD += [__import__('shapely').geometry.Polygon(AZ_['trench'][0], AZ_['trench'][1:]).buffer(0)]; RT_ = __import__('shapely').STRtree(RD); n0 = len(X)
+def clear(q):
+    if q[7] < 255: return True
+    c, s_ = math.cos(q[5]), math.sin(q[5]); g = __import__('shapely').geometry.Polygon([(q[1] + a * c - b * s_, q[2] + a * s_ + b * c) for a, b in ((-q[3] / 2, -q[4] / 2), (q[3] / 2, -q[4] / 2), (q[3] / 2, q[4] / 2), (-q[3] / 2, q[4] / 2))])
+    return not any(RD[i].intersection(g).area > 4 for i in RT_.query(g))
+X = [q for q in X if clear(q)]; print('boxes that stood on a road, taken out', n0 - len(X))
 X.sort(key=lambda q: -q[0]); print('boxes', nin, 'in the map,', len(X), 'all')
 a = np.zeros((len(X), 7), np.int16)
 for i, (_, x, z, w, d, t, h, k) in enumerate(X): a[i] = [round(x * 4), round(z * 4), round(w * 10), round(d * 10), round(t * 5000), round(h * 10), k]

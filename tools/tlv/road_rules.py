@@ -17,6 +17,7 @@ LANE = dict(service=(2.75, 3.6), local=(2.75, 3.6), collector=(3.0, 3.6), link=(
 LANE_SET = dict(service=3.0, local=3.0, collector=3.25, link=3.5, arterial=3.25, motorway=3.6)       # what a lane under the range gets
 TAPER = dict(service=5, local=8, collector=10, link=10, arterial=10, motorway=45)            # metres along for a metre across (L/W)
 APART = lambda turn, la, lb: turn > 95 or min(la, lb) < 12                                 # two one-way pieces that both come to a point, or both leave it (the map's edge): no road that runs on
+SLANT = .5                                         # a crossing goes over the street within 30 degrees of square
 PARK_TAPER = 3                                                                            # a parking bay's end: a short slant in the kerb
 TAPER_CHECK = .8                                                                            # (the least a taper may have of it: short pieces)
 KERB_R = dict(service=5, local=8, collector=10, link=12, arterial=15, motorway=15)           # the kerb's radius at a corner; between two classes the lower's

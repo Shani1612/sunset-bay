@@ -20,7 +20,11 @@ def ids(o):
 for f in ('street_shops', 'city_shops', 'dz', 'dzout', 'lm'): ids(json.load(open(C + f + '.json.txt')))
 pg = lambda o: Polygon([(x / 10, z / 10) for x, z in o]).buffer(0); out = lambda g: [[round(x * 10), round(z * 10)] for x, z in list(g.exterior.coords)[:-1]]
 NO = []; N = collections.Counter(); D_ = []; split = set()
+PB = [b for T in list(F.values()) + list(AT.values()) for b in T['buildings'] if len(b['o']) > 2]; PG_ = [pg(b['o']) for b in PB]; PT = STRtree(PG_)
+def podium(b, g):                                  # (a tower's base, the tower standing on it as parts of its own: the survey's height here is the tower's)
+    return not b.get('base') and any(PB[j].get('base', 0) > 2.5 and PG_[j].intersection(g).area > .6 * PG_[j].area for j in PT.query(g))
 def one(b):
+    if podium(b, pg(b['o'])): N['base of a tower'] += 1; return [b]
     g = pg(b['o']); L = [(R[i]['g'].intersection(g).area, i) for i in tr.query(g)]; L = [(a, i) for a, i in L if a > .12 * g.area or a > .5 * R[i]['g'].area and a > 25]; s = sum(a for a, _ in L)
     if s < .35 * g.area or b.get('roofOnly') or b.get('base'): N['kept'] += 1; return [b]
     hs = [R[i]['h'] for _, i in L]
@@ -51,7 +55,7 @@ for i, r in enumerate(R):
     g = r['g']; c = g.representative_point(); k = (math.floor(c.x / 250), math.floor(c.y / 250))
     if i in split or g.area < 40 or r['h'] < 3 or k not in key and k not in key2 or r['kind'] == 'מבנה בבנייה' and r['h'] < 12: continue
     hit = unary_union([block[j] for j in bt.query(g) if not (r['h'] > 25 and j in SERV)]); o_ = hit.intersection(g).area
-    if o_ > .08 * g.area:                                         # (it touches a street or a neighbour: what is clear of them, when that is most of it)
+    if o_ > min(.08 * g.area, 6):                                         # (it touches a street or a neighbour: what is clear of them, when that is most of it)
         q = g.difference(hit.buffer(.3)).buffer(-1).buffer(1, join_style=2); q = max(getattr(q, 'geoms', [q]), key=lambda v: v.area)
         if q.is_empty or q.area < 45 or q.area < .5 * g.area: N['no room'] += 1; NO.append((r['h'], round(g.area), round(c.x), round(c.y), round(o_ / g.area, 2))); continue
         g = q; r = dict(r, g=g)
@@ -65,4 +69,5 @@ for t in I['tiles']:
     T = [q for q in (key.get((t['i'], t['j'])), key2.get((t['i'], t['j']))) if q]; L = [b for q in T for b in q['buildings']]
     if L: t['n'] = len(L); t['hmax'] = max(b['h'] for b in L)
 open(C + 'index.json.txt', 'w').write(json.dumps(I, separators=(',', ':'), ensure_ascii=False))
+pickle.dump({os.path.basename(f): open(f).read() for f in glob.glob(C + 't_*.json.txt') + [C + 'azt.json.txt']}, open(D + '/raw-houses.pkl', 'wb'))      # (roads_build.py fits the streets between them, and cuts what still reaches over a kerb)
 print('no room', sorted(NO, reverse=True)[:20]); D_.sort(); print(N, 'mean change', round(sum(D_) / len(D_), 2), 'median', D_[len(D_) // 2], 'by over 4 m', sum(abs(d) > 4 for d in D_), 'taller by over 4', sum(d > 4 for d in D_), 'added', add, 'over 25 m', tallnew)

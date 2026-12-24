@@ -1144,7 +1144,7 @@
 "col": null,
 "src": "muni",
 "id": "w495740600",
-"was": 136.5,
+"was": 7,
 "where": "map"
 },
 {
@@ -1158,7 +1158,7 @@
 "col": null,
 "src": "muni",
 "id": "w495737343",
-"was": 136.5,
+"was": 132,
 "where": "map"
 },
 {
@@ -1564,7 +1564,7 @@
 "col": null,
 "src": "muni",
 "id": "w180627242",
-"was": 120.2,
+"was": 115,
 "where": "map"
 },
 {
@@ -1900,7 +1900,7 @@
 "col": null,
 "src": "muni",
 "id": "w1286773379",
-"was": 110.6,
+"was": 102,
 "where": "map"
 },
 {
@@ -2768,7 +2768,7 @@
 "col": "#778899",
 "src": "muni",
 "id": "w198774062",
-"was": 96.8,
+"was": 96.5,
 "where": "azrieli"
 },
 {
@@ -4000,7 +4000,7 @@
 "col": null,
 "src": "muni",
 "id": "w539793996",
-"was": 64,
+"was": 71,
 "where": "map"
 },
 {
@@ -4462,7 +4462,7 @@
 "col": "#F2E1D6",
 "src": "muni",
 "id": "w491198729",
-"was": 35.5,
+"was": 22,
 "where": "map"
 },
 {
@@ -4882,7 +4882,7 @@
 "col": null,
 "src": "muni",
 "id": "w90846144",
-"was": 65.4,
+"was": 64,
 "where": "map"
 },
 {
@@ -5246,7 +5246,7 @@
 "col": "#FFFFFF",
 "src": "muni",
 "id": "w492073131",
-"was": 60.9,
+"was": 59,
 "where": "map"
 },
 {
@@ -5260,7 +5260,7 @@
 "col": null,
 "src": "muni",
 "id": "m29592",
-"was": 34.3,
+"was": 10,
 "where": "new"
 },
 {
@@ -5554,7 +5554,7 @@
 "col": null,
 "src": "muni",
 "id": "w506062949",
-"was": 61,
+"was": 46,
 "where": "map"
 },
 {
@@ -6002,7 +6002,7 @@
 "col": null,
 "src": "muni",
 "id": "w365392882",
-"was": 56.1,
+"was": 55.3,
 "where": "map"
 },
 {
@@ -6856,7 +6856,7 @@
 "col": null,
 "src": "muni",
 "id": "w149733612",
-"was": 52.3,
+"was": 46,
 "where": "map"
 },
 {

@@ -1623,7 +1623,14 @@ diffuseColor.rgb=c;}`).replace('#include <emissivemap_fragment>','totalEmissiveR
   const m=SKYL.m=new THREE.Mesh(g,M);m.frustumCulled=false;m.name='SKYLINE';scene.add(m);
   // (the land under it, out to the horizon, from the sea's edge)
   const V=[],K=[],E=S.coast;E.forEach(([x,z],i)=>{for(let k=0;k<8;k++)V.push(x+k*k*220,-0.35,z);if(i)for(let k=0;k<7;k++){const a=(i-1)*8+k,b=i*8+k;K.push(a,b,a+1,a+1,b,b+1);}});
-  const L=new THREE.BufferGeometry();L.setAttribute('position',new THREE.Float32BufferAttribute(V,3));L.setIndex(K);L.computeVertexNormals();const l=SKYL.land=new THREE.Mesh(L,azFarM(Object.assign(new THREE.MeshLambertMaterial({color:lc('#a8a08d')}),{name:'skyland'})));l.frustumCulled=false;scene.add(l);}
+  const L=new THREE.BufferGeometry();L.setAttribute('position',new THREE.Float32BufferAttribute(V,3));L.setIndex(K);L.computeVertexNormals();const l=SKYL.land=new THREE.Mesh(L,azFarM(Object.assign(new THREE.MeshLambertMaterial({color:lc('#a8a08d')}),{name:'skyland'})));l.frustumCulled=false;scene.add(l);
+  // (open over the Ayalon's trench, 3 m past its edge: the walls' tops and the pavements cover that)
+  const R=TLVD.az&&TLVD.az.trench;if(R){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,z] of R[0]){a=Math.min(a,x-9);b=Math.min(b,z-9);c=Math.max(c,x+9);d=Math.max(d,z+9);}
+    const W=512,H=1024,cv=document.createElement('canvas');cv.width=W;cv.height=H;const q=cv.getContext('2d'),path=r=>{q.beginPath();for(const [x,z] of r)q.lineTo((x-a)/(c-a)*W,(z-b)/(d-b)*H);q.closePath();};
+    q.fillStyle='#000';q.fillRect(0,0,W,H);q.fillStyle=q.strokeStyle='#fff';q.lineWidth=2.4;path(R[0]);q.fill();q.stroke();
+    const t=new THREE.CanvasTexture(cv);t.flipY=false;t.generateMipmaps=false;t.minFilter=THREE.LinearFilter;const o=l.material.onBeforeCompile;
+    l.material.onBeforeCompile=s=>{o.call(l.material,s);s.uniforms.tH={value:t};s.uniforms.uH={value:new THREE.Vector4(a,b,1/(c-a),1/(d-b))};s.vertexShader='varying vec2 vH;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvH=position.xz;');
+      s.fragmentShader='varying vec2 vH;uniform sampler2D tH;uniform vec4 uH;\n'+s.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n{vec2 h=(vH-uH.xy)*uH.zw;if(h.x>0.0&&h.y>0.0&&h.x<1.0&&h.y<1.0&&texture2D(tH,h).r>0.5)discard;}');};l.material.customProgramCacheKey=()=>'skyland';}}
 function skyTick(){AZ.u.aFar.value=BM.on?1e9:1700;const T=SKYL.red;if(T){T.visible=AZ.u.aN.value>0.02;T.material.uniforms.t.value=performance.now()/1000%600;T.material.uniforms.h.value=renderer.domElement.height;}
   if(SKYL.tx){let c=false;TLVS.tiles.forEach((t,i)=>{const v=t.st===2?255:0;if(SKYL.on[i]!==v){SKYL.on[i]=v;c=true;}});if(c)SKYL.tx.needsUpdate=true;}}
 function azSolids(){if(TLVD.towers)for(const s of TLVD.towers.solids)tlvSolid([s[0]],s[1],0,0);const S=TLVD.azs;if(!S)return;for(const [r,h,y] of S.solids)tlvSolid([r],h,y>2?y:0,y);
