@@ -3609,7 +3609,7 @@ function tlvRoads(){
   for(const n of NODES_){const d=n.e.length,mh=Math.max(0,...n.e.map(e=>Math.max(e.hl,e.hr)));n.r=d>=3?mh+2:d===2?1:0;if(d>=2&&n.y&&n.e.every(e=>e.lo&&/^motorway/.test(e.type)))n.r=0.6;}   // (the Ayalon's branches: the lanes run on through)
   for(const e of E)if(e.inJ)e.sl=e.sr=e.ml=e.mr=e.gl=e.gr=0;
   // heights along an edge: the low roads' by the build
-  for(const e of E){const w=e.tw,sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};if(w)e.wf=s=>Math.min(w[0]?w[1]+(1-w[1])*sm(s/w[0]):1,w[2]?w[3]+(1-w[3])*sm((e.L-s)/w[2]):1);const ha=NODES_[e.a].h,hb=NODES_[e.b].h;e.y=e.yp?(s=>{const Q=e.yp;let i=1;while(i<Q.length-1&&Q[i][0]<s)i++;const a=Q[i-1],b=Q[i];return a[1]+(b[1]-a[1])*clamp((s-a[0])/(b[0]-a[0]),0,1);}):e.lo?(s=>ha+(hb-ha)*clamp(s/e.L,0,1)):()=>0;}
+  for(const e of E){const w=e.tw,sm=t=>{t=clamp(t,0,1);return t*t*(3-2*t);};if(w)e.tpf=s=>Math.min(w[0]?w[1]+(1-w[1])*sm(s/w[0]):1,w[2]?w[3]+(1-w[3])*sm((e.L-s)/w[2]):1);const ha=NODES_[e.a].h,hb=NODES_[e.b].h;e.y=e.yp?(s=>{const Q=e.yp;let i=1;while(i<Q.length-1&&Q[i][0]<s)i++;const a=Q[i-1],b=Q[i];return a[1]+(b[1]-a[1])*clamp((s-a[0])/(b[0]-a[0]),0,1);}):e.lo?(s=>ha+(hb-ha)*clamp(s/e.L,0,1)):()=>0;}
   const white=TLVR.white=[];   // (marks: [edge, s0, s1, o0, o1, clean: 1 a crossing's stripe, 2 a stop line])
   TLVR.isl=[];
   // (first every edge's trimmed line and its asphalt's outline, so a side's sidewalk can keep off another street)
@@ -3631,7 +3631,7 @@ function tlvRoads(){
       let c=tlvMeet(pA,A.u,pB,B.u);if(!c||Math.hypot(c[0]-pA[0],c[1]-pA[1])>1.5*(A.hP+B.hM+A.hM+B.hP))c=null;
       const curve=c?tlvBez(pA,c,pB,6):[pA,pB];for(let k=1;k<curve.length-1;k++)poly.push(curve[k]);cs.push({A,B,c,curve,pA,pB});}
     return {poly,cs};};
-  const pave=(poly,y,cx,cz,deg)=>{const C=tlvCell(cx,cz);let ix=null;
+  const pave=(poly,y,cx,cz,deg)=>{const C=tlvCell(cx,cz);let ix=null;if(!simple(poly))poly=tlvHull(poly);      // (ramps that meet at a hair's angle: their ends' outline crosses itself)
     if(poly.length>=3&&simple(poly)){try{ix=THREE.ShapeUtils.triangulateShape(poly.map(p=>new THREE.Vector2(p[0],p[1])),[]);}catch(err){ix=null;}}
     if(ix&&ix.length)for(const [a,b,c] of ix)road3(C,[poly[a][0],y,poly[a][1]],[poly[b][0],y,poly[b][1]],[poly[c][0],y,poly[c][1]]);
     else for(let i=0;i<poly.length;i++){const a=poly[i],b=poly[(i+1)%poly.length];road3(C,[cx,y,cz],[a[0],y,a[1]],[b[0],y,b[1]]);}
@@ -3646,7 +3646,7 @@ function tlvRoads(){
     const C=tlvCell(P[Math.floor(P.length/2)][0],P[Math.floor(P.length/2)][1]),hl=e.hl,hr=e.hr,LH=e.LW/2,S0=P[0][2],S1=P[P.length-1][2];
     // (the asphalt: its texture by the world's x, z as the junctions'; the lanes' wear by the lane, across t and along s,
     // fading out toward the junctions)
-    {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,e.lo&&e.az&&/_link$/.test(e.type)?-0.02:0,e.wf);      // (a ramp's asphalt just under the through road's, where they overlap)
+    {const n0=C.b.road.length;tlvBand(C.b.road,P,N,-hl,hr,e.y,e.lo&&e.az&&/_link$/.test(e.type)?-0.02:0,e.tpf);      // (a ramp's asphalt just under the through road's, where they overlap)
       for(let i=n0;i<C.b.road.length;i+=5){const t=C.b.road[i+3],sa=C.b.road[i+4];C.b.roadL.push(e.lw,LH,t,sa,Math.min(sa-S0,S1-sa));C.b.road[i+3]=C.b.road[i];C.b.road[i+4]=C.b.road[i+2];}}
     if(!e.lo)continue;
     for(let i=1;i<P.length;i++)azLow(P[i-1][0],P[i-1][1],P[i][0],P[i][1],e.y(P[i-1][2]),e.y(P[i][2]),Math.max(hl,hr)+0.4,e.tn);
@@ -3661,7 +3661,7 @@ function tlvRoads(){
     for(let k=0;k<=n;k++){const q=tlvAt(e,s0+(s1-s0)*k/n);const X=q[0]-q[3]*o,Z=q[1]+q[2]*o;any=(hit[k]=inZ(X,Z))||any;}
     if(!any)continue;const out=[];if(z!==2){let a=-1;for(let k=0;k<=n+1;k++){const f=k<=n&&!hit[k];if(f&&a<0)a=k;if(!f&&a>=0){const l=(k-1-a)*(s1-s0)/n;if(l>=1.4)out.push([e,s0+(s1-s0)*a/n,s0+(s1-s0)*(k-1)/n,o0,o1,z]);a=-1;}}}
     white.splice(i,1,...out);}
-  for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z===3?C.b.yel:z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02,e.wf,(o0+o1)/2);}
+  for(const [e,s0,s1,o0,o1,z] of white){const P=tlvCut(e.P,s0,s1);if(P.length<2)continue;const C=tlvCell(P[0][0],P[0][1]);tlvBand(z===3?C.b.yel:z?C.b.zebra:C.b.paint,P,tlvNorms(P),o0,o1,e.y,0.02,e.tpf,(o0+o1)/2);}
   // the walk layer: footways, cycleways and pedestrian streets (the promenade among them), flat on the ground
   // (in pieces: none on the asphalt; a footway on a sidewalk or garden left to it, a cycleway there raised onto it)
   const gyAt=(x,z)=>{const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;return null;};
@@ -3684,7 +3684,7 @@ function azMark(e,E,ND,C,white){const S0=e.s0,S1=e.s1,LH=e.LW/2,n=Math.max(1,e.l
   const near=TLVR.loE.filter(q=>q.o!==e&&e.P.some(p=>p[0]>q.x0-40&&p[0]<q.x1+40&&p[1]>q.z0-40&&p[1]<q.z1+40));
   const proj=(o,x,z)=>{let b=null,s=0;for(let i=1;i<o.P.length;i++){const a=o.P[i-1],c=o.P[i],X=c[0]-a[0],Z=c[1]-a[1],L=Math.hypot(X,Z)||1,t=clamp(((x-a[0])*X+(z-a[1])*Z)/L/L,0,1),dx=x-a[0]-X*t,dz=z-a[1]-Z*t,D=Math.hypot(dx,dz);
       if(!b||D<b.D)b={D,s:s+L*t,lat:(-dx*Z+dz*X)/L,end:(t<=0&&i===1)||(t>=1&&i===o.P.length-1)};s+=L;}return b;};
-  const at=(S,o)=>{const t=tlvAt(e,S);if(e.wf)o*=e.wf(S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
+  const at=(S,o)=>{const t=tlvAt(e,S);if(e.tpf)o*=e.tpf(S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
   const over=(x,z,y,up,m)=>{for(const q of near){const o=q.o;if(x<q.x0||x>q.x1||z<q.z0||z>q.z1||(up&&!(rank(o)>rank(e)||rank(o)===rank(e)&&o.k<e.k)))continue;const b=proj(o,x,z);if(!b.end&&b.lat<o.hr-m&&b.lat>-o.hl+m&&Math.abs(o.y(b.s)-y)<1.2)return o;}return null;};
   // (a line along offset o: solid; where it lies on another road's lanes none, or, on the through road, the wide dashes)
   const run=(o,w,z,wide)=>{let a=null,k0=0;for(let S=S0;;S=Math.min(S1,S+1.5)){const [x,zz]=at(S,o),y=e.y(S),k=over(x,zz,y,false,0.3)?1:0;if(a===null){a=S;k0=k;}
@@ -3700,7 +3700,7 @@ function azMark(e,E,ND,C,white){const S0=e.s0,S1=e.s1,LH=e.LW/2,n=Math.max(1,e.l
           const c=f=>[-2.6+3.9*Math.sin(f*1.05)/Math.sin(1.05),g*(-0.5+1.15*(1-Math.cos(f*1.05))/(1-Math.cos(1.05)))],nr_=f=>{const a=c(Math.max(0,f-0.05)),b=c(Math.min(1,f+0.05)),x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y)||1;return [x/l,y/l];};
           for(let i=0;i<7;i++){const f=i/7,f2=(i+1)/7,A=c(f),B=c(f2),u=nr_(f),v=nr_(f2),w=0.11+0.05*f;tlvQuadUp(W,V(A[0]+u[1]*w,A[1]-u[0]*w),V(B[0]+v[1]*w,B[1]-v[0]*w),V(B[0]-v[1]*w,B[1]+v[0]*w),V(A[0]-u[1]*w,A[1]+u[0]*w));}
           const E1=c(1),u=nr_(1);tlvTriUp(W,V(E1[0]+u[1]*0.45,E1[1]-u[0]*0.45),V(E1[0]+u[0]*1.5,E1[1]+u[1]*1.5),V(E1[0]-u[1]*0.45,E1[1]+u[0]*0.45));}}}}
-  const mw=e.type==='motorway',dl=mw?3:1,dp=mw?15:3,dw=mw?0.075:0.05;for(let k=1;k<n;k++)for(let s=S0+1;s+dl<S1;s+=dp){if(k===kx&&s>S1-63||e.wf&&e.wf(s+dl/2)<0.8)continue;const o=LH-k*e.lw,[x,z]=at(s+dl/2,o);if(!over(x,z,e.y(s+dl/2),true,0.2))white.push([e,s,s+dl,o-dw,o+dw]);}
+  const mw=e.type==='motorway',dl=mw?3:1,dp=mw?15:3,dw=mw?0.075:0.05;for(let k=1;k<n;k++)for(let s=S0+1;s+dl<S1;s+=dp){if(k===kx&&s>S1-63||e.tpf&&e.tpf(s+dl/2)<0.8)continue;const o=LH-k*e.lw,[x,z]=at(s+dl/2,o);if(!over(x,z,e.y(s+dl/2),true,0.2))white.push([e,s,s+dl,o-dw,o+dw]);}
   // (the wedge: this ramp's side by the through road it leaves or joins)
   for(const [ni,dir] of [[e.a,1],[e.b,-1]])for(const M of ND[ni].e){if(M===e||!M.lo||!M.T||M.tn||!(rank(M)>rank(e)||rank(M)===rank(e)&&M.k<e.k))continue;
     const rows=[];for(let i=0;i<=160;i++){const S=dir>0?i:e.L-i;if(S<0||S>e.L)break;const c=at(S,0),b=proj(M,c[0],c[1]);if(b.end&&i>4)break;const sg=Math.sign(b.lat)||1,g=Math.abs(b.lat)-(sg>0?M.hr:M.hl);
@@ -4174,7 +4174,7 @@ function tlvAt(e,S){const P=e.P;let acc=0;for(let i=1;i<P.length;i++){const a=P[
   if(acc+L>=S||i===P.length-1){const t=L?clamp((S-acc)/L,0,1):0,ux=(b[0]-a[0])/(L||1),uz=(b[1]-a[1])/(L||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,ux,uz];}acc+=L;}
   return [P[0][0],P[0][1],1,0];}
 const tlvLanesN=(e,dir)=>dir>0?e.lf:e.lb;
-function tlvPos(e,dir,k,s){const S=dir>0?e.s0+s:e.s1-s,q=tlvAt(e,S),o=dir*(e.LW/2-(k+0.5)*e.lw)*(e.wf?e.wf(S):1);return {x:q[0]-q[3]*o,z:q[1]+q[2]*o,a:Math.atan2(q[2]*dir,q[3]*dir)};}
+function tlvPos(e,dir,k,s){const S=dir>0?e.s0+s:e.s1-s,q=tlvAt(e,S),o=dir*(e.LW/2-(k+0.5)*e.lw)*(e.tpf?e.tpf(S):1);return {x:q[0]-q[3]*o,z:q[1]+q[2]*o,a:Math.atan2(q[2]*dir,q[3]*dir)};}
 function tlvNext(e,dir,k){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
   const C=nd.e.filter(o=>o!==e&&o.s0!==undefined&&o.a!==o.b&&o.type!=='service'&&tlvLanesN(o,o.a===ni?1:-1)>0);
   if(!C.length)return tlvLanesN(e,-dir)>0&&e.s1-e.s0>4?{e,dir:-dir,k:0}:null;
