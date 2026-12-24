@@ -36,6 +36,7 @@ def untwist(T, L, os_):                                                         
         o = [p for p, w in zip(L, os_) if q.distance(shapely.Point(p)) > abs(w) - tol]
         if len(o) > 1 and shapely.LineString(o).is_simple: return o
     return o if len(o) > 1 else L
+import shapely
 def steps(R):                                                                                # (the steps in a kerb: out and back within 4.5 m. -> [(the asphalt's corner, the kerb's corner, a point along the kerb, the step's size, a point back along the asphalt)])
     from shapely.geometry.polygon import orient
     o = []
@@ -43,7 +44,7 @@ def steps(R):                                                                   
         if g.geom_type != 'Polygon' or g.is_empty: continue
         g = orient(g)
         for ring in (g.exterior, *g.interiors):
-            c = list(ring.simplify(.3).coords)[:-1]; m = len(c)
+            c = list(ring.coords)[:-1]; k = max(range(len(c)), key=lambda i: c[i][0] + c[i][1]); c = list(shapely.LinearRing(c[k:] + c[:k]).simplify(.3).coords)[:-1]; m = len(c)      # (from the same corner always)
             for i in range(m if m > 4 else 0):
                 a, b, u, v = c[i - 1], c[i], c[(i + 1) % m], c[(i + 2) % m]; w = math.dist(b, u)
                 if not .65 < w < 4.5 or math.dist(a, b) < 1 or math.dist(u, v) < 1: continue
