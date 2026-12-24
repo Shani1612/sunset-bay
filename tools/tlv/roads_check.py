@@ -48,7 +48,7 @@ band = {}
 for k, e in E.items():
     if len(e['T']) > 1:
         A, B = off(e, -e['hl']), off(e, e['hr']); q = [Polygon([A[i], A[i + 1], B[i + 1], B[i]]).buffer(0) for i in range(len(A) - 1)]; band[k] = unary_union(q).buffer(.01)
-Jp = [Polygon(p).buffer(0) for p in J['P'].get('j', []) if len(p) > 2] + [Polygon(r[0], r[1:]).buffer(0) for r in J['P'].get('jr', [])]; T = [Polygon(p) for p in J['P'].get('t', [])]
+Jp = [Polygon(p).buffer(0) for p in J['P'].get('j', []) if len(p) > 2] + [shapely.make_valid(Polygon(r[0], r[1:])).buffer(0) for r in J['P'].get('jr', [])]; T = [Polygon(p) for p in J['P'].get('t', [])]
 flat = {k: b for k, b in band.items() if not E[k]['lo']}
 ROAD = list(flat.values()) + Jp + T + [Polygon(p).buffer(0) for p in J['P'].get('g', []) if len(p) > 2]; ROAD = [p for p in ROAD if not p.is_empty]; RT = STRtree(ROAD)
 def onroad(p, m=.12): return len(RT.query(Point(p).buffer(m), predicate='intersects')) > 0
@@ -259,11 +259,17 @@ ENDS = STRtree([Point(N[n][:2]) for n, L in inc.items() if len(L) == 1])      # 
 for n, L in inc.items():
     if len(L) < 3 or any(e['lo'] for e in L): continue
     d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
-    f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g)) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
+    f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
     for _, b, _, w, _ in RR.steps(g):
         if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
         if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
 for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
+# ---- a park's lawn over the asphalt
+for r in J.get('pk', []):
+    k = shapely.make_valid(Polygon(r[0], r[1:])).buffer(-.25)
+    for q in getattr(k, 'geoms', [k]):
+        o_ = unary_union([ROAD[i].intersection(q) for i in RT.query(q)]) if not q.is_empty else q
+        if o_.area > 3: c_ = o_.representative_point(); bad('grass over a road', c_.x, c_.y, '%d m2' % o_.area)
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:
