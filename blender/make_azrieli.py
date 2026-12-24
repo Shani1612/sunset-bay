@@ -331,8 +331,38 @@ for l, q in lows:
                 m_ = Point((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); L = math.dist(a, b)
                 if L < .3 or not T.buffer(-.6).contains(m_) or road.buffer(.5).distance(m_) < .05 or T.exterior.distance(m_) < 5 or min(rz.distance(m_), rv.distance(m_)) > 9: s += L; continue
                 near(*a); para(a, b, YT - .05, YT - .05, .85, s % 40, y0=YT - .1); lines.append(['wall', *a, *b, YT - .5, YT + 1.1]); s += L
+# (the wedge between two ramps near their head: closed by an island on their slope, in place of an open pit with walls)
+rb_ = [(l.buffer(q['w'] / 2 + .05, cap_style=2), l, q) for l, q in lows if q['t'] in (0, 1, 3)]; WED = []; ry = lambda l, q, p: min(q['p'], key=lambda t: math.dist(t[:2], p))[2]
+def ryi(l, q, p):                                                    # (the ramp's own height beside a point)
+    s = l.project(Point(p)); c = q['p']; t = 0
+    for a, b in zip(c, c[1:]):
+        L = math.dist(a[:2], b[:2])
+        if t + L >= s: return a[2] + (b[2] - a[2]) * (s - t) / max(L, 1e-6)
+        t += L
+    return c[-1][2]
+all_ = unary_union([b for b, _, _ in rb_]); done_ = Polygon()
+for i, (b1, l1, q1) in enumerate(rb_):
+    for b2, l2, q2 in rb_[i + 1:]:
+        if b1.distance(b2) > 9: continue
+        g = b1.buffer(7).intersection(b2.buffer(7)).difference(all_).difference(dk).difference(done_).intersection(T)
+        for h in getattr(g, 'geoms', [g]):
+            if h.geom_type != 'Polygon' or h.area < .5 or h.area > 220: continue
+            c = h.centroid; n1, n2 = l1.interpolate(l1.project(c)), l2.interpolate(l2.project(c)); v1, v2 = (n1.x - c.x, n1.y - c.y), (n2.x - c.x, n2.y - c.y); m_ = math.hypot(*v1) * math.hypot(*v2)
+            if not m_ or (v1[0] * v2[0] + v1[1] * v2[1]) / m_ > -.45: continue      # (between them, not beside both)
+            y1, y2 = ryi(l1, q1, (c.x, c.y)), ryi(l2, q2, (c.x, c.y))
+            if abs(y1 - y2) < 1.3 and max(y1, y2) > -4.6: WED.append((h.buffer(.05), [(l1, q1), (l2, q2)])); done_ = done_.union(h.buffer(.05))
+for h, nb in WED:
+    lift = .15 if h.area > 12 else .005; near(0, h.centroid.y); h2 = shapely.segmentize(h.simplify(.05), 1.2)
+    def yv(p):
+        d = [(max(.05, l.distance(Point(p)) - q['w'] / 2), ryi(l, q, p)) for l, q in nb]; return min(lift, sum(y / a for a, y in d) / sum(1 / a for a, y in d) + lift)
+    for t in shapely.constrained_delaunay_triangles(h2).geoms:
+        r_ = pos(t.exterior.coords[:-1])[::-1]; poly('az_conc' if lift > .1 else 'az_asph', [(x, yv((x, z)), z) for x, z in r_], [(x, z) for x, z in r_], (.80, .79, .75))
+    e_ = pos(h2.exterior.coords[:-1])
+    for a, b in zip(e_, e_[1:] + e_[:1]): quadw('az_conc', a, b, (yv(a) - .5, yv(b) - .5), (yv(a), yv(b)), 0, math.dist(a, b), 0, .5, (.72, .71, .68))
+WU = unary_union([h for h, _ in WED]).buffer(.45) if WED else Polygon(); print('wedges closed', len(WED), [(round(h.centroid.x), round(h.centroid.y), round(h.area)) for h, _ in WED])
 S_ = {}
 for ax, az, bx_, bz, ya, yb, kd in A['par']:
+    if WU.contains(Point((ax + bx_) / 2, (az + bz) / 2)): continue
     bare = kd >= 100; kd %= 100; near(ax, az); under = 10 <= kd % 20 or False; mouth = kd >= 20; k = kd % 10; L = math.dist((ax, az), (bx_, bz)); s = S_.get(k, 0) % 60; S_[k] = s + L
     if k in (0, 1):
         g = T if k == 0 else None; fl = YT - .3 if k == 0 else YU - .3
@@ -356,6 +386,8 @@ for l, q in lows:                                                    # (a concre
             i0, i1 = q['w'] / 2, q['w'] / 2 + (1.4 if q['t'] == 3 else .35 if q['t'] == 1 else .5); f = lambda c, o, y: (c[0] + n[0] * sg * o, c[2] + y, c[1] + n[1] * sg * o); y = .14
             m_ = f([(u + v) / 2 for u, v in zip(a, b)], i0 + .2, 0); mp = Point(m_[0], m_[2])
             if any(k_ is not q and l_.distance(mp) < k_['w'] / 2 + 2.6 and abs(min(k_['p'], key=lambda t: math.dist(t[:2], (mp.x, mp.y)))[2] - m_[1]) < .7 for l_, k_ in lows): continue      # (no kerb where a ramp joins, nor across the wedge between)
+            
+            if WU.contains(mp): continue
             F_ = [f(a, i0, y), f(b, i0, y), f(b, i1, y), f(a, i1, y)]; G_ = [f(a, i0, 0), f(b, i0, 0), f(b, i0, y), f(a, i0, y)]; U = [(s, 0), (s + L, 0), (s + L, .5), (s, .5)]
             poly('az_conc', F_ if sg > 0 else F_[::-1], U, (.75, .74, .71)); poly('az_conc', G_ if sg < 0 else G_[::-1], U, (.75, .74, .71))
         s = (s + L) % 60
