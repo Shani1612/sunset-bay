@@ -1,0 +1,158 @@
+"""Checks every road the game draws against ROADS_RULES.md and prints each fault with its place.
+Run: tools/test/roads_check.sh, or: python tools/tlv/roads_check.py DUMP.json [-v] [-o faults.json]   (DUMP: tools/test/roads_dump.js's value)"""
+import collections, json, math, sys, time, os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import road_rules as RR
+import shapely
+from shapely import STRtree
+from shapely.geometry import LineString, Point, Polygon
+from shapely.ops import unary_union
+t0 = time.time(); J = json.load(open(sys.argv[1])); J = json.loads(J) if isinstance(J, str) else J; E = {e['k']: e for e in J['e']}; N = J['n']; F = collections.defaultdict(list)
+def bad(k, x, z, why=''): F[k].append((round(x, 1), round(z, 1), why))
+def norms(P):                                      # (as tlvNorms)
+    o = []
+    for i, p in enumerate(P):
+        a, b = P[max(0, i - 1)], P[min(len(P) - 1, i + 1)]
+        if 0 < i < len(P) - 1:
+            d1, d2 = (p[0] - a[0], p[1] - a[1]), (b[0] - p[0], b[1] - p[1]); l1, l2 = math.hypot(*d1) or 1, math.hypot(*d2) or 1
+            n1, n2 = (-d1[1] / l1, d1[0] / l1), (-d2[1] / l2, d2[0] / l2); m = (n1[0] + n2[0], n1[1] + n2[1]); ml = math.hypot(*m) or 1; c = max(.5, (m[0] * n1[0] + m[1] * n1[1]) / ml); o.append((m[0] / ml / c, m[1] / ml / c))
+        else: d = (b[0] - a[0], b[1] - a[1]); l = math.hypot(*d) or 1; o.append((-d[1] / l, d[0] / l))
+    return o
+def cut(P, s0, s1):
+    o = []; s = 0
+    for a, b in zip(P, P[1:]):
+        L = math.dist(a, b)
+        if L < 1e-9: continue
+        if s + L >= s0 and s <= s1:
+            for t in (max(0, min(1, (s0 - s) / L)), max(0, min(1, (s1 - s) / L))):
+                p = (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+                if not o or math.dist(o[-1], p) > 1e-4: o.append(p)
+        s += L
+    return o
+inc = collections.defaultdict(list)
+for e in E.values():
+    e['c'] = RR.klass(e['type']); e['T'] = cut(e['P'], e['s0'], e['s1']); e['N'] = norms(e['T']) if len(e['T']) > 1 else []
+    if e['a'] != e['b']: inc[e['a']].append(e); inc[e['b']].append(e)
+off = lambda e, o: [(p[0] + n[0] * o, p[1] + n[1] * o) for p, n in zip(e['T'], e['N'])]
+# ---- the roadway: every band and junction
+band = {}
+for k, e in E.items():
+    if len(e['T']) > 1:
+        A, B = off(e, -e['hl']), off(e, e['hr']); q = [Polygon([A[i], A[i + 1], B[i + 1], B[i]]).buffer(0) for i in range(len(A) - 1)]; band[k] = unary_union(q).buffer(.01)
+Jp = [Polygon(p).buffer(0) for p in J['P'].get('j', []) if len(p) > 2]; T = [Polygon(p) for p in J['P'].get('t', [])]
+flat = {k: b for k, b in band.items() if not E[k]['lo']}
+ROAD = list(flat.values()) + Jp + T + [Polygon(p).buffer(0) for p in J['P'].get('g', []) if len(p) > 2]; ROAD = [p for p in ROAD if not p.is_empty]; RT = STRtree(ROAD)
+def onroad(p, m=.12): return len(RT.query(Point(p).buffer(m), predicate='intersects')) > 0
+# ---- 1 a lane across itself or another of its road
+for e in E.values():
+    if e['inJ'] or len(e['T']) < 2: continue
+    n = max(1, e['lf'] + e['lb']); H = e['LW'] / 2; O = sorted({-e['hl'], e['hr'], *[-H + i * e['LW'] / n for i in range(n + 1)]}); L = [off(e, o) for o in O]; hit = None
+    for l in L:
+        for i in range(len(l) - 1):
+            u = (e['T'][i + 1][0] - e['T'][i][0], e['T'][i + 1][1] - e['T'][i][1]); v = (l[i + 1][0] - l[i][0], l[i + 1][1] - l[i][1])
+            if u[0] * v[0] + u[1] * v[1] < 0 and math.hypot(*v) > .05: hit = l[i]; break
+        if hit is None and len(l) > 3 and not LineString(l).is_simple: hit = l[len(l) // 2]
+        if hit: break
+    if hit: bad('lane crosses itself', *hit, e['name'])
+# ---- 2 radius and breaks (inside a road, and where a road runs on into the next)
+def line_check(P, c, nm, skip=()):
+    # the whole turn of a bend: the summed angle of the pieces turning one way
+    P = [p for i, p in enumerate(P) if i == 0 or math.dist(p, P[i - 1]) > .02]; t = [0] + [RR.turn(a, b, d) for a, b, d in zip(P, P[1:], P[2:])] + [0]; L = [math.dist(a, b) for a, b in zip(P, P[1:])]; i = 1; nb = 0
+    while i < len(P) - 1:
+        if abs(t[i]) < .05: i += 1; continue
+        j = i
+        while j + 1 < len(P) - 1 and t[j + 1] * t[i] > 0 and L[j] < 12: j += 1
+        tot = abs(sum(t[i:j + 1])); lim = (RR.R_CORNER if tot > RR.BEND else RR.R_MIN)[c]; w = None
+        for k in range(i, j + 1):
+            a = abs(t[k]); s = (L[k - 1] + L[k]) / 2
+            if a > RR.KINK and min(L[k - 1], L[k]) > 2.5: w = (k, 'break', a); break
+        if not w and tot > RR.KINK:
+            for k in range(i, j + 1):              # (the radius over about 4 m)
+                a0 = k; b0 = k; g = abs(t[k]); s = (L[k - 1] + L[k]) / 2
+                while s < 4 and (a0 > i or b0 < j):
+                    if a0 > i: a0 -= 1; g += abs(t[a0]); s += (L[a0 - 1] + L[a0]) / 2
+                    if s < 4 and b0 < j: b0 += 1; g += abs(t[b0]); s += (L[b0 - 1] + L[b0]) / 2
+                r = s / math.radians(g) if g > 1 else 1e9
+                if r < lim * .85 and g > RR.KINK: w = (k, 'radius', r); break
+        if w:
+            k, kd, v = w
+            if not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
+        i = j + 1
+done2 = set()
+for e in E.values():
+    if e['inJ']: continue
+    P = [tuple(p) for p in e['P']]; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk)
+for n, L in inc.items():
+    if len(L) != 2 or L[0] is L[1]: continue
+    A, B = L; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
+    if len(pa) > 1 and len(pb) > 1:
+        a = abs(RR.turn(pa[-2], pa[-1], pb[1])); s = (math.dist(pa[-2], pa[-1]) + math.dist(pb[0], pb[1])) / 2; c = max(A['c'], B['c'], key=lambda k: RR.R_MIN[k])
+        if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
+        if math.dist(pa[-1], pb[0]) > .15: bad('unclean join', *pa[-1], 'the two lines do not meet')
+# ---- 3 lane widths
+for e in E.values():
+    lo, hi = RR.LANE[e['c']]
+    if e['inJ'] or not e['T']: continue
+    if not lo - .01 <= e['lw'] <= hi + .01: bad('lane width', *e['T'][len(e['T']) // 2], '%s %.2f not in %.2f-%.2f' % (e['name'], e['lw'], lo, hi))
+# ---- 4 a change of lanes or width without a taper (two pieces of one road)
+endp = lambda e, n: (e['T'][-1], e['N'][-1], 1) if e['b'] == n else (e['T'][0], e['N'][0], -1)
+for n, L in inc.items():
+    if len(L) != 2 or L[0] is L[1] or any(len(e['T']) < 2 for e in L): continue
+    A, B = L; (p, u, sa), (q, v, sb) = endp(A, n), endp(B, n); ra, la = (A['hr'], A['hl']) if sa > 0 else (A['hl'], A['hr']); rb, lb = (B['hr'], B['hl']) if sb < 0 else (B['hl'], B['hr'])
+    d = max(abs(ra - rb), abs(la - lb)); gap = math.dist(p, q); cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
+    if d > .12 and gap < d * RR.TAPER[cl] * RR.TAPER_CHECK: bad('lanes change without a taper' if na != nb else 'width jumps', *N[n][:2], '%s %s->%s, %.1f m across in %.1f m' % (A['name'], na, nb, d, gap))
+# ---- 5 markings
+box = Jp + [p for p in T if 0]; JT = STRtree([p.buffer(-.35) for p in Jp]) if Jp else None; deg = collections.Counter(); jb = []
+for p in Jp: jb.append(sum(1 for n, L in inc.items() if 0))
+NJ = [Point(N[n][:2]) for n, L in inc.items() if len(L) > 2]; NT = STRtree(NJ)
+JG = [q for q in (p.buffer(-.35) for p in Jp) if not q.is_empty and len(NT.query(q, predicate='intersects'))]; JT = STRtree(JG)
+XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
+for kd, k, w, P in J['mk']:
+    if len(P) < 2: continue
+    e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
+    if e and e['lo']: continue
+    if kd not in (9, 7):
+        for i in JT.query(ln):
+            if ln.intersection(JG[i]).length > (.4 if kd != 1 else 1.2): bad('marking across a junction', m.x, m.y, KN.get(kd, str(kd))); break
+    if kd in (0, 3, 8):
+        for i in XT.query(ln):
+            if ln.intersection(XG[i]).length > .3: bad('marking over a crossing', m.x, m.y, KN[kd]); break
+    st = [P[0], (m.x, m.y), P[-1]]
+    if any(not onroad(q) for q in st): bad('marking off the road', m.x, m.y, KN.get(kd, str(kd)))
+    if e and kd in (0, 3) and e['T'] and len(e['T']) > 1 and not e['tp']:
+        c = LineString(e['T']); s = c.project(m)
+        if 1 < s < c.length - 1:
+            a, b = c.interpolate(s - .5), c.interpolate(s + .5); o = ((b.x - a.x) * (m.y - a.y) - (b.y - a.y) * (m.x - a.x)) / (math.dist((a.x, a.y), (b.x, b.y)) or 1); n_ = max(1, e['lf'] + e['lb']); H = e['LW'] / 2
+            if min(abs(o - q) for q in [-H + i * e['LW'] / n_ for i in range(n_ + 1)] + [-e['hl'], e['hr'], -e['hl'] - .2]) > .35: bad('marking not on its lane', m.x, m.y, '%s %.2f' % (e['name'], o))
+# ---- 6 every road's end meets the junction or the next road
+RB = STRtree(ROAD)
+for e in E.values():
+    if len(e['T']) < 2 or e['lo'] or e['inJ']: continue
+    for n, i, d in ((e['a'], 0, -1), (e['b'], -1, 1)):
+        if len(inc[n]) < 2: continue
+        p, u = e['T'][i], e['N'][i]; f = (u[1] * d, -u[0] * d); miss = 0
+        for o in (-e['hl'] + .25, 0, e['hr'] - .25):
+            q = Point(p[0] + u[0] * o + f[0] * .35, p[1] + u[1] * o + f[1] * .35)
+            if not any(ROAD[j] is not band.get(e['k']) for j in RB.query(q.buffer(.1), predicate='intersects')): miss += 1
+        if miss: bad('unclean join', *p, '%s: %d of 3 points of its end on no road' % (e['name'], miss))
+for p in J['P'].get('j', []):
+    if len(p) > 3 and not Polygon(p).is_valid: bad('unclean join', p[0][0], p[0][1], 'the junction\'s outline crosses itself')
+# ---- 7 heights
+yend = lambda e, n: (e['y'][0] if e['a'] == n else e['y'][-1]) if e['y'] else 0
+for n, L in inc.items():
+    y = [yend(e, n) for e in L]
+    if y and max(y) - min(y) > .06: bad('height jumps', *N[n][:2], '%.2f m' % (max(y) - min(y)))
+for e in E.values():
+    if not e['y'] or len(e['y']) < 3: continue
+    Y = e['y']; ds = [min(e['L'], (i + 1) * 3) - i * 3 for i in range(len(Y) - 1)]; g = [(b - a) / d for a, b, d in zip(Y, Y[1:], ds) if d > .5]; pt = LineString(e['P'])
+    i = max(range(len(g)), key=lambda i: abs(g[i]))
+    if abs(g[i]) > RR.GRADE[e['c']] + .005: q = pt.interpolate(i * 3); bad('too steep', q.x, q.y, '%s %.0f%%' % (e['name'], abs(g[i]) * 100))
+    for i in range(len(g) - 1):
+        if abs(g[i + 1] - g[i]) > max(.013, 3.0 / RR.VR[e['c']] * 1.35): q = pt.interpolate(i * 3 + 3); bad('grade breaks', q.x, q.y, '%s %.1f%% in 3 m' % (e['name'], 100 * abs(g[i + 1] - g[i]))); break
+tot = sum(map(len, F.values()))
+for k in sorted(F, key=lambda k: -len(F[k])):
+    print('%5d  %s' % (len(F[k]), k))
+    for x in (F[k] if '-v' in sys.argv else F[k][:3]): print('          (%s, %s) %s' % x)
+print('roads', len(E), 'markings', len(J['mk']), 'junctions', len(NJ), '| ERRORS', tot, '| %.0f s' % (time.time() - t0))
+if '-o' in sys.argv: json.dump(F, open(sys.argv[sys.argv.index('-o') + 1], 'w'), ensure_ascii=False)
+sys.exit(1 if tot else 0)
