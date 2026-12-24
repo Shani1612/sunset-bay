@@ -76,16 +76,12 @@ def flare(g, h, a, k, n=5):                                      # (wider at its
     c = g.centroid; f = lambda t: 1 + (k - 1) * (1 - t) ** 2; at = lambda t: affinity.scale(g, f(t), f(t), origin=c); o = []
     for i in range(n): o.append((at(i / n), h * a * i / n, h * a * (i + 1) / n, at((i + 1) / n)))
     return o + [(g, h * a, h, None)]
-def pair(g, h, h2):                                              # (a site drawn as one outline: two towers on their podium)
-    u = axis(g); c = g.centroid; q = g.minimum_rotated_rectangle.exterior.coords; l = max(math.dist(a, b) for a, b in zip(q, q[1:])); a = math.atan2(u[1], u[0]); w = l * .37; o = [(g, 0, 14, None)]
-    for sg, hh in ((-1, h), (1, h2)): o.append((g.buffer(-3).intersection(rect(c.x + u[0] * sg * l * .29, c.y + u[1] * sg * l * .29, w, 200, a)), 14, hh, None))
-    return o
 SHAPE = {'מגדל ONE': lambda g, h: stack(g, h, [.36, .70], [(0, 0), (2.4, 1.6), (-1.4, -1.0)]), 'מגדל הארבעה הדרומי': lambda g, h: stack(g, h, [.44, .78], [(0, 0), (1.8, 0), (-1.2, 0)]), 'מגדל הארבעה הצפוני': lambda g, h: stack(g, h, [.40, .82], [(0, 0), (-1.8, 0), (1.2, 0)]),
-         "מגדל אקסצ'יינג' משרדים": lambda g, h: ogive(g, h, .70, .72), "מגדל אקסצ'יינג' מגורים": lambda g, h: ogive(g, h, .74, .76), 'מגדל אמות': lambda g, h: flare(g, h, .35, 1.3), 'מגדלי ארניה – לנדמרק': lambda g, h: pair(g, h, 162)}
+         "מגדל אקסצ'יינג' משרדים": lambda g, h: ogive(g, h, .70, .72), "מגדל אקסצ'יינג' מגורים": lambda g, h: ogive(g, h, .74, .76), 'מגדל אמות': lambda g, h: flare(g, h, .35, 1.3), 'מגדלי ארניה – לנדמרק': lambda g, h: [(g, 0, 14, None), (affinity.scale(g, .72, .72, origin=g.centroid), 14, h, None)], 'לנדמרק B': lambda g, h: [(g, 0, 14, None), (affinity.scale(g, .82, .82, origin=g.centroid), 14, h, None)]}
 def rule(names, **k):
     for n in names: NAMED[n] = k
 rule(['מגדל משה אביב'], k='tw_silver', tone=.42, crown='lantern')
-rule(['מגדלי ארניה – לנדמרק'], k='az_glassB', tone=.5, crown='screen')
+rule(['מגדלי ארניה – לנדמרק', 'לנדמרק B'], k='az_glassB', tone=.5, crown='screen')
 rule(['מגדל היובל'], k='tw_fin', tone=.7, crown='screen')
 rule(['מגדל נווה צדק'], k='tw_balc', tone=.62, crown='pergola', bands=1)
 rule(['מגדל מאייר ברוטשילד'], k='tw_white', tone=.75, crown='screen', bands=1)

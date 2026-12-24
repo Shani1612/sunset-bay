@@ -3,23 +3,43 @@
 Writes city/assets/tlv/sky.json.txt (every other building as a box, for the view from afar; what the tiles no longer draw, 'cut'; the
 land's edge), tools/tlv/raw-tw-model.json (each tower's bodies, for blender/make_towers.py) and tools/tlv/towers.json (the table).
 Sources and decisions: TOWERS_LOG.md. x east, z south, metres."""
-import base64, collections, glob, json, math, os, pickle, zlib
+import base64, collections, glob, json, math, os, pickle, sys, zlib
 import numpy as np, shapely
 from shapely import wkb, STRtree
 from shapely.geometry import Point, Polygon
 from shapely.ops import unary_union
-D = os.path.dirname(os.path.abspath(__file__)); C = os.path.join(D, '../../city/assets/tlv'); kx = 111320 * math.cos(math.radians(32.0778)); TALL = 45
+D = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, D); import muni
+D = muni.D; C = os.path.join(D, '../../city/assets/tlv'); kx = 111320 * math.cos(math.radians(32.0778)); TALL = 45
 geo = lambda b: shapely.transform(wkb.loads(b['geometry']), lambda a: (a - [34.7741, 32.0778]) * [kx, -110574])
 osm = lambda b: next((s['record_id'].split('@')[0] for s in b['sources'] if s['dataset'] == 'OpenStreetMap' and s.get('record_id')), None)
 nm = lambda b: (b.get('names') or {}).get('primary') or ''
 rnd = lambda s: zlib.crc32(s.encode()) / 2 ** 32
 # what the data lacks or has too low (x, z near its middle; height, storeys, name): Wikipedia's list of 2025-2026 and others, in TOWERS_LOG.md
-FIX = [(1439, -931, 156, 42, 'מגדל כיכר המדינה 1'), (1463, -987, 156, 42, 'מגדל כיכר המדינה 2'), (1469, -1053, 156, 42, 'מגדל כיכר המדינה 3'), (831, -841, 194, 54, 'דואו 2'), (842, -894, 194, 54, 'דואו 1'),
-       (2094, 469, 152.5, 37, ''), (1041, 760, 205, 45, ''), (4587, -2029, 175, 42, ''), (4597, -2085, 160, 37, '')]
+FIX = [(831, -841, 194, 54, 'דואו 2'), (842, -894, 194, 54, 'דואו 1'), (2094, 469, 152.5, 37, ''), (1041, 760, 162, 42, ''), (4587, -2029, 175, 42, ''), (4597, -2085, 160, 37, '')]
+NAMES = [(1440, -931, 'מגדל כיכר המדינה 1'), (1542, -945, 'מגדל כיכר המדינה 2'), (1519, -1054, 'מגדל כיכר המדינה 3'), (1098, 780, 'לנדמרק B')]; OVER = [(1098, 780, 205, 45)]      # (the second is finished since the survey, by its published height)
 B = pickle.load(open(D + '/raw-tw-building.pkl', 'rb')); Q = pickle.load(open(D + '/raw-tw-building_part.pkl', 'rb')); parts = collections.defaultdict(list)
 for q in Q: parts[q['building_id']].append(q)
 for b in B: b['g'] = geo(b).buffer(0); b['o'] = osm(b) or b['id']; b['c'] = b['g'].representative_point()
 H = lambda b: b['height'] or ((b['num_floors'] or 0) * (3.7 if b.get('class') in ('office', 'commercial') else 3.3) + 2 if b['num_floors'] else 0)
+# ---- the municipality's survey over it (muni.py): in Tel Aviv itself its measured heights go before the map's
+R = muni.load(); mt = STRtree([q['g'] for q in R]); got = set()
+for x, z, h, n in OVER: q = min(R, key=lambda q: q['g'].centroid.distance(Point(x, z))); q.update(h=h, k=n, over=1)
+chg = collections.Counter()
+for b in B:
+    g = b['g']; L = [(R[i]['g'].intersection(g).area, i) for i in mt.query(g)]; L = [(a, i) for a, i in L if a > .12 * g.area or a > .5 * R[i]['g'].area and a > 25]; s = sum(a for a, _ in L)
+    if s < .35 * g.area: continue
+    h0 = H(b); m = sum(a * R[i]['h'] for a, i in L) / s; k = R[max(L)[1]]['k']; tops = [(max(muni.tall(R[i]['raw']), R[i]['h']), i) for a, i in L if .3 < R[i]['g'].area / g.area < 3.4 and (a > .3 * g.area or a > .5 * R[i]['g'].area)]
+    if h0 >= 45 and tops:
+        t, i = max(tops); r_ = R[i]
+        m = t if t > .45 * h0 and not (g.area > 5000 and r_['raw']['dsm_mean'] and r_['raw']['dsm_mean'] < .55 * t) else m
+        if m < 10 < h0: continue                                  # (only a hole in the ground when it was surveyed)
+    got |= {i for a, i in L if a > .5 * R[i]['g'].area and R[i]['h'] < 1.25 * m}
+    if m > 2.5: chg['taller' if m > h0 + 3 and h0 else 'lower' if h0 and m < h0 - 3 else 'new' if not h0 else 'same'] += 1; b['mk'] = m / h0 if h0 else 1; b['height'] = round(m, 1); b['num_floors'] = k or b['num_floors']
+for i, q in enumerate(R):                                         # (and the buildings the map lacks)
+    if i in got or q['h'] < 3 or q['g'].area < 40: continue
+    if q['g'].area > 2500 and q['h'] >= 45 and q['raw']['dsm_mean'] and q['raw']['dsm_mean'] < .6 * q['h']: q['h'] = round(q['raw']['dsm_mean'] * 1.1, 1)
+    chg['added'] += 1; B.append(dict(id=q['id'], o=q['id'], g=q['g'], c=q['g'].representative_point(), height=q['h'], num_floors=q['k'], names=dict(primary=q['name']) if q['name'] else None, subtype=None, facade_color=None, min_height=0, has_parts=False, sources=[dict(dataset='municipality')], **{'class': 'apartments'}, r=1))
+print('survey', chg)
 fixed = {}
 for x, z, h, n, name in FIX:
     b = min((b for b in B if b['g'].area > 300), key=lambda b: b['g'].distance(Point(x, z)) + .01 * b['g'].centroid.distance(Point(x, z))); fixed[b['o']] = (h, n, name)
@@ -53,15 +73,20 @@ r1 = lambda c: [[round(float(x), 2), round(float(z), 2)] for x, z in list(c)[:-1
 T = []; cut = {}; used = set()
 for b in B:
     h = H(b); n = b['num_floors']; name = nm(b); P_ = [dict(g=geo(q).buffer(0), y=q['min_height'] or (q['min_floor'] or 0) * 3.4, h=H(q), n=q['num_floors'], o=osm(q)) for q in parts.get(b['id'], [])]
+    mk = b.get('mk', 1)
+    if .55 < mk < 1.9 and b['o'] not in fixed:
+        for q in P_: q['h'] *= mk; q['y'] *= mk
+    elif mk != 1: P_ = []
     if b['o'] in fixed: h, n, nn = fixed[b['o']]; name = name or nn
-    top = max([h] + [q['h'] for q in P_])
+    top = max([h] + [q['h'] for q in P_]) if 'mk' not in b else h
     if top < TALL or b['g'].area < 90 and not P_: continue
     c = b['g'].centroid
+    name = next((k for x, z, k in NAMES if math.hypot(c.x - x, c.y - z) < 25), name)
     if not (-4000 < c.x < 7200 and -4700 < c.y < 6200): continue
     bod = [q for q in P_ if q['h'] > q['y'] + .5 and q['g'].area > 3]
     if b['o'] in fixed or not bod or unary_union([q['g'] for q in bod if q['y'] < 8] or [Point(0, 0)]).area < .5 * b['g'].area and h > .9 * top: bod = [dict(g=b['g'], y=b['min_height'] or 0, h=h, n=n, o=b['o'])] + [q for q in bod if q['h'] > h + 1]
     where = 'azrieli' if own.context.intersection(b['g']).area > .35 * b['g'].area or spiral.contains(b['c']) else 'landmark' if b['o'] in DRAWN else 'new' if b['o'] not in G else 'map'
-    t = dict(name=name, h=round(top, 1), n=n or 0, x=round(c.x, 1), z=round(c.y, 1), a=round(b['g'].area), kind=b['class'] or b['subtype'] or '', col=b['facade_color'], id=b['o'], was=round(ingame(b['g']), 1), where=where, b=[])
+    t = dict(name=name, h=round(top, 1), n=n or 0, x=round(c.x, 1), z=round(c.y, 1), a=round(b['g'].area), kind=b['class'] or b['subtype'] or '', col=b['facade_color'], src='muni' if 'mk' in b or b.get('r') else 'osm', id=b['o'], was=round(ingame(b['g']), 1), where=where, b=[])
     T.append(t); used.add(b['o'])
     if where in ('azrieli', 'landmark'): continue
     for q in bod:
@@ -108,7 +133,7 @@ game = shapely.prepared.prep(unary_union([Polygon([(t['i'] * 250, t['j'] * 250),
 nin = len(X)
 for b in B:
     c = b['c']; g = b['g']
-    if b['o'] in used or b['o'] in G or b['o'] in DRAWN or game.contains(c) or own.contains(c) or not (-4000 < c.x < 6200 and -4300 < c.y < 5600): continue
+    if b['o'] in used or b['o'] in G or b.get('r') and len(gt.query(g)) and sum(gp[i][0].intersection(g).area for i in gt.query(g)) > .2 * g.area or b['o'] in DRAWN or game.contains(c) or own.contains(c) or not (-4000 < c.x < 6200 and -4300 < c.y < 5600): continue
     far = max(-1200 - c.x, c.x - 2600, -1500 - c.y, c.y - 1750, 0); h = H(b) or guess(b)
     if g.area < (70 if far < 900 else 160 if far < 2000 else 330) and h < 20: continue
     box(g, h, 255)
