@@ -14,7 +14,7 @@ for f in json.load(open(lst)):
         want.add(f + '.txt' if f.endswith('.glb') else f)
 want = {f for f in want if not f.startswith('assets/tlv/t_')}
 tiles = {os.path.basename(p)[:-9]: json.load(open(p)) for p in sorted(glob.glob(pub + '/assets/tlv/t_*.json.txt'))}
-want.add('assets/tlv/azt.json.txt')
+want |= {'assets/tlv/azt.json.txt', 'assets/tlv/towers.json.txt', 'assets/tlv/sky.json.txt', 'assets/towers.glb.txt'}
 want.discard('assets/ctrware.glb.txt')
 os.makedirs(out + '/assets', exist_ok=True)
 json.dump(tiles, open(out + '/assets/tiles.json.txt', 'w'), separators=(',', ':'), ensure_ascii=False)
