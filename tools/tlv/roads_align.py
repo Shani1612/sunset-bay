@@ -29,7 +29,7 @@ def smooth(P0, fix, rmin, rcorner, lim, lam0):
     # (then only where it still bends too sharply: each such point moved to where its bend is just the least radius, until none is left)
     for it in range(4000):
         d = np.diff(Q, axis=0); t = np.arctan2(d[:-1, 0] * d[1:, 1] - d[:-1, 1] * d[1:, 0], (d[:-1] * d[1:]).sum(1)); l = np.hypot(*d.T); s = (l[:-1] + l[1:]) / 2; k = np.abs(t) / np.maximum(s, .05)
-        if it % 50 == 0: tot = np.abs(np.convolve(t, np.ones(win), 'same')) if len(t) > win else np.full(len(t), abs(t.sum())); R = np.where(tot > math.radians(RR.BEND), rcorner, rmin)
+        if it % 50 == 0: tot = np.abs(np.convolve(t, np.ones(win), 'same')) if len(t) > win else np.full(len(t), abs(t.sum())); R = np.where(tot > math.radians(RR.BEND + 6), rcorner, rmin)
         over = k * R > 1.02
         if not over.any(): break
         m = (Q[:-2] * l[1:, None] + Q[2:] * l[:-1, None]) / np.maximum(l[:-1] + l[1:], 1e-6)[:, None] - Q[1:-1]; mv = np.zeros_like(Q); g = np.where(over, .8 * (1 - 1 / np.maximum(k * R, 1.0001)), 0)[:, None] * m
@@ -51,6 +51,14 @@ def thin(P, tol=.006):                             # (points only where the line
             j += 1
         keep.append(j); i = j
     return [P[k] for k in keep]
+def grade(e, N):                                   # (a low road's heights every 3 m, each change of slope an even curve of at least the class's radius)
+    Y = e['yp']; L = sum(dist(a, b) for a, b in zip(e['P'], e['P'][1:])); n = max(3, round(L / 3)); h = L / n; f = L / (Y[-1][0] or L)
+    y = np.interp(np.arange(n + 1) * h / f, [p[0] for p in Y], [p[1] for p in Y]); y[0], y[-1] = N[e['a']].get('y') or 0, N[e['b']].get('y') or 0; lim = h * h / RR.VR[e['c']] / 1.15
+    for _ in range(6000):
+        d = (y[:-2] + y[2:]) / 2 - y[1:-1]; o = np.abs(d) * 2 > lim
+        if not o.any(): break
+        m = np.where(o, d - np.sign(d) * lim / 2 * .98, 0) * .7; y[1:-1] += m; y[1:-2] -= m[1:] / 2; y[2:-1] -= m[:-1] / 2
+    return [[round(k * h, 1), round(float(v), 2 if n < 4 else 3)] for k, v in enumerate(y)]
 def rings(E):
     out = collections.defaultdict(list); L = lambda i: sum(dist(a, b) for a, b in zip(E[i]['P'], E[i]['P'][1:])); res = []; seen = set()
     for i, e in enumerate(E):
@@ -95,6 +103,11 @@ def align(verbose=False):
             if A is e or B is e or A.get('mp') or B.get('mp'): continue
             me, pa, pb = prof(e, e['a'], True), prof(A, e['a'], False), prof(B, e['b'], True); L = LEN(e)
             if me[:2] != pa[:2] and me[:2] != pb[:2] and pa[:2] == pb[:2] and L < 40 or L < 14 and me != pa and (e.get('oneway') or 0) == (A.get('oneway') or 0): take(e, e['a'], pa); fixed += 1
+    OFF = {}                                       # (a line's end that stands beside its node, not on it: {(road, node): point})
+    for i, e in enumerate(E):                      # (the Ayalon's: a ramp by the lanes it leaves)
+        for n, p in ((e['a'], e['p'][0]), (e['b'], e['p'][-1])):
+            if e['lo'] and e['a'] != e['b'] and dist((p[0] / 10, p[1] / 10), XY[n]) > .3: OFF[(i, n)] = (p[0] / 10, p[1] / 10)
+        if e.get('yp'): e['yp'] = grade(e, N)
     # ---- roundabouts: circles
     pin = {}; RING = {}
     for path, pts in rings(E):
@@ -115,12 +128,51 @@ def align(verbose=False):
                 i, j = L[x], L[y]
                 if i == j or i in RING or j in RING or E[i]['lo'] != E[j]['lo']: continue
                 d = abs((ang(i, n) - ang(j, n)) % (2 * math.pi) - math.pi); A, B = E[i], E[j]
+                if (i, n) in OFF or (j, n) in OFF: continue
                 if len(L) > 2 and (d > .6 or abs(RANK[A['c']] - RANK[B['c']]) > 1): continue
                 C.append((d + .5 * (A.get('name') != B.get('name')) + .3 * abs(RANK[A['c']] - RANK[B['c']]), i, j))
         used = set()
         for _, i, j in sorted(C):
             if i in used or j in used: continue
             used |= {i, j}; nxt[(i, n)] = j; nxt[(j, n)] = i
+    # ---- where two of a node's roads leave side by side: each on its own ground from the start. A street's two carriageways (one comes, one
+    # goes) stand kerb to kerb; a branch leaves from the outer lane of the road that runs on. (Without it they lay over one another for 30 m)
+    FORK = {}
+    def half(e, n, sg):                            # (the half width on side sg, right +1, seen going out of n)
+        r = (e['a'] == n) == (sg > 0); return (e['lf'] + e['lb']) * e['lw'] / 2 + e.get('cr' if r else 'cl', 0) + e.get('pr' if r else 'pl', 0)
+    out = lambda i, n: resample(E[i]['P'] if E[i]['a'] == n else E[i]['P'][::-1], 1.5)
+    def off(i, n, P):                              # (i's line out of n becomes P)
+        OFF[(i, n)] = P[0]; E[i]['P'] = list(P) if E[i]['a'] == n else list(P)[::-1]
+    for n, L in sorted(inc.items()):
+        O = [i for i in L if not E[i]['lo'] and i not in RING and not (E[i].get('mp') and E[i].get('ctr'))]; pr = []
+        for x in range(len(O)):
+            for y in range(x + 1, len(O)):
+                i, j = O[x], O[y]; e, f = E[i], E[j]; d = abs((ang(i, n) - ang(j, n) + math.pi) % (2 * math.pi) - math.pi)
+                if e['a'] == e['b'] or f['a'] == f['b'] or d > .87: continue
+                if e.get('oneway') and f.get('oneway') and ((e['lf'] > 0) == (e['b'] == n)) != ((f['lf'] > 0) == (f['b'] == n)):
+                    if e.get('name') == f.get('name') or len(L) == 3: pr.append((0, d, i, j))
+                elif 'service' not in (e['c'], f['c']) and len(L) == 3 and not N[n].get('sig'): pr.append((1, d, i, j))
+        used = set()
+        for k, d, i, j in sorted(pr):
+            if i in used or j in used: continue
+            p, q = out(i, n), out(j, n); m = min(len(p), len(q), 40)
+            if m < 5: continue
+            u = (p[min(9, m - 1)][0] - p[0][0], p[min(9, m - 1)][1] - p[0][1]); v = (q[min(9, m - 1)][0] - q[0][0], q[min(9, m - 1)][1] - q[0][1]); sd = 1 if u[0] * v[1] - u[1] * v[0] > 0 else -1      # (j on i's right: +1)
+            def shift(P, Q, sg, need, share):      # (P pushed to the side sg until it is 'need' off Q)
+                o = []
+                for t in range(len(P)):
+                    a, b = P[max(0, t - 1)], P[min(len(P) - 1, t + 1)]; l = dist(a, b) or 1; r = (-(b[1] - a[1]) / l, (b[0] - a[0]) / l); g = max(0, need - (dist(P[t], Q[t]) if t < m else 1e9)) * share; o.append((P[t][0] + r[0] * g * sg, P[t][1] + r[1] * g * sg))
+                return o
+            if k == 0:
+                nd = half(E[i], n, sd) + half(E[j], n, -sd) + .3; a, b = shift(p, q, -sd, nd, .5), shift(q, p, sd, nd, .5); off(i, n, a); off(j, n, b); used |= {i, j}
+                for z in (i, j):
+                    o = nxt.pop((z, n), None)
+                    if o is not None: nxt.pop((o, n), None)
+            else:                                  # (the one that runs on keeps its line, the other leaves from its side)
+                if nxt.get((j, n)) is not None and nxt.get((i, n)) is None: i, j, p, q, sd = j, i, q, p, -sd
+                if nxt.get((i, n)) is None or nxt.get((j, n)) is not None: continue
+                nd = half(E[i], n, sd) - half(E[j], n, sd); FORK[n] = (i, nxt[(i, n)], j); used |= {i, j}
+                if nd > .2: off(j, n, shift(q, p, sd, nd, 1))
     seen = set(); ST = []
     for i, e in enumerate(E):
         if i in seen or i in RING or e.get('tunnel') or e['a'] == e['b']: continue
@@ -135,15 +187,20 @@ def align(verbose=False):
         ST.append(S)
     ST.sort(key=lambda S: (min(RANK[E[i]['c']] for i, _ in S), not any(E[i]['lo'] or E[i].get('dk') for i, _ in S), -sum(LEN(E[i]) for i, _ in S))); mx = collections.Counter(); far = []
     for S in ST:
-        P = []; at = {}; cut = [0]
+        P = []; at = {}; cut = [0]; held0 = set()
         for i, f in S:
-            e = E[i]; Q = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]; Q = [q for k, q in enumerate(Q) if k == 0 or k == len(Q) - 1 or dist(q, Q[k - 1]) > .3 and dist(q, Q[-1]) > .3]; Q = resample(Q if f else Q[::-1])
+            e = E[i]; pa, pb = OFF.get((i, e['a'])), OFF.get((i, e['b'])); Q = [pa or XY[e['a']]] + list(e['P'][1:-1]) + [pb or XY[e['b']]]; Q = [q for k, q in enumerate(Q) if k == 0 or k == len(Q) - 1 or dist(q, Q[k - 1]) > .3 and dist(q, Q[-1]) > .3]; Q = resample(Q if f else Q[::-1])
             if P: P += Q[1:]
-            else: P = Q; at[0] = e['a'] if f else e['b']
-            at[len(P) - 1] = e['b'] if f else e['a']; cut.append(len(P) - 1)
+            else:
+                P = Q
+                if (i, e['a'] if f else e['b']) in OFF: held0.add(0)
+                else: at[0] = e['a'] if f else e['b']
+            if (i, e['b'] if f else e['a']) in OFF: held0.add(len(P) - 1)
+            else: at[len(P) - 1] = e['b'] if f else e['a']
+            cut.append(len(P) - 1)
         c = min((E[i]['c'] for i, _ in S), key=lambda c: RANK[c]); c = max((E[i]['c'] for i, _ in S), key=lambda k: sum(LEN(E[i]) for i, _ in S if E[i]['c'] == k)); held = any(E[i]['lo'] or E[i].get('dk') for i, _ in S)
-        fix = {k: (1e5 if n in pin else 60 if k in (0, len(P) - 1) else 1.5) for k, n in at.items()}
-        r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); Q = smooth(P, fix, r1 * 1.1, r2 * 1.1, .45 if held else 1e9, 3.5 if c == 'service' else 5); Q = [tuple(q) for q in Q]; dv = max(dist(a, b) for a, b in zip(P, Q))
+        fix = {k: (1e5 if n in pin else 60 if k in (0, len(P) - 1) else 1.5) for k, n in at.items()}; fix.update({k: 1e5 for k in held0})
+        r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); Q = smooth(P, fix, r1 * 1.1, r2 * 1.1, .45 if held and any(E[i]['lo'] for i, _ in S) else 1.6 if held else 1e9, 3.5 if c == 'service' else 5); Q = [tuple(q) for q in Q]; dv = max(dist(a, b) for a, b in zip(P, Q))
         if dv > 2.5: far.append((round(dv, 1), round(Q[len(Q) // 2][0]), round(Q[len(Q) // 2][1]), E[S[0][0]].get('name')))
         for k, n in at.items():
             if n not in pin: XY[n] = Q[k]; pin[n] = 1
@@ -151,9 +208,9 @@ def align(verbose=False):
         for (i, f), a, b in zip(S, cut, cut[1:]): R = Q[a:b + 1]; E[i]['P'] = R if f else R[::-1]
     for i, e in enumerate(E):
         if e['a'] == e['b'] or e.get('tunnel'): e['P'] = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]
-    if verbose: print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
+    if verbose: print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'side by side', len(OFF), 'forks', len(FORK), 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
     for n, p in zip(N, XY): n['x'], n['z'] = p[0] * 10, p[1] * 10
-    J['ring'] = RING; J['XY'] = XY; J['inc'] = inc
+    J['ring'] = RING; J['XY'] = XY; J['inc'] = inc; J['fork'] = FORK; J['off'] = OFF
     return J
 if __name__ == '__main__':
     import time; t = time.time(); J = align(True); print(round(time.time() - t, 1), 's')

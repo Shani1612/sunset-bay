@@ -39,7 +39,7 @@ band = {}
 for k, e in E.items():
     if len(e['T']) > 1:
         A, B = off(e, -e['hl']), off(e, e['hr']); q = [Polygon([A[i], A[i + 1], B[i + 1], B[i]]).buffer(0) for i in range(len(A) - 1)]; band[k] = unary_union(q).buffer(.01)
-Jp = [Polygon(p).buffer(0) for p in J['P'].get('j', []) if len(p) > 2]; T = [Polygon(p) for p in J['P'].get('t', [])]
+Jp = [Polygon(p).buffer(0) for p in J['P'].get('j', []) if len(p) > 2] + [Polygon(r[0], r[1:]).buffer(0) for r in J['P'].get('jr', [])]; T = [Polygon(p) for p in J['P'].get('t', [])]
 flat = {k: b for k, b in band.items() if not E[k]['lo']}
 ROAD = list(flat.values()) + Jp + T + [Polygon(p).buffer(0) for p in J['P'].get('g', []) if len(p) > 2]; ROAD = [p for p in ROAD if not p.is_empty]; RT = STRtree(ROAD)
 def onroad(p, m=.12): return len(RT.query(Point(p).buffer(m), predicate='intersects')) > 0
@@ -55,7 +55,8 @@ for e in E.values():
         if hit: break
     if hit: bad('lane crosses itself', *hit, e['name'])
 # ---- 2 radius and breaks (inside a road, and where a road runs on into the next)
-def line_check(P, c, nm, skip=()):
+def line_check(P, c, nm, skip=(), k0=0, k1=1 << 30):
+    KP = set(map(tuple, P[k0:k1]))
     # the whole turn of a bend: the summed angle of the pieces turning one way
     P = [p for i, p in enumerate(P) if i == 0 or math.dist(p, P[i - 1]) > .02]; t = [0] + [RR.turn(a, b, d) for a, b, d in zip(P, P[1:], P[2:])] + [0]; L = [math.dist(a, b) for a, b in zip(P, P[1:])]; i = 1; nb = 0
     while i < len(P) - 1:
@@ -76,17 +77,30 @@ def line_check(P, c, nm, skip=()):
                 if r < lim * .85 and g > RR.KINK: w = (k, 'radius', r); break
         if w:
             k, kd, v = w
-            if not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
+            if P[k] in KP and not any(math.dist(P[k], q) < d for q, d in skip): bad('break in the line' if kd == 'break' else 'radius too small', *P[k], '%s %.0f%s' % (nm, v, '°' if kd == 'break' else ' m < %d' % lim))
         i = j + 1
-done2 = set()
+def ext(e, n, d=40):                               # (the road's line for 40 m past n, where it only runs on into the next piece)
+    o = []; l = 0
+    while l < d and len(inc[n]) == 2 and inc[n][0] is not inc[n][1]:
+        f = inc[n][0] if inc[n][1] is e else inc[n][1]; Q = [tuple(p) for p in (f['P'] if f['a'] == n else f['P'][::-1])]
+        if math.dist(Q[0], tuple((o or [e['P'][0] if e['a'] == n else e['P'][-1]])[-1])) > .15 or f['c'] != e['c']: break
+        for p, q in zip(Q, Q[1:]):
+            l += math.dist(p, q); o.append(q)
+            if l > d: break
+        n = f['b'] if f['a'] == n else f['a']; e = f
+    return o
 for e in E.values():
     if e['inJ']: continue
-    P = [tuple(p) for p in e['P']]; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk)
+    P = [tuple(p) for p in e['P']]; xa, xb = ext(e, e['a']), ext(e, e['b']); P = xa[::-1] + P + xb; sk = [(N[n][:2], (e['s0'] if n == e['a'] else e['L'] - e['s1']) + .3) for n in (e['a'], e['b']) if len(inc[n]) > 2]; line_check(P, e['c'], e['name'], sk, len(xa), len(P) - len(xb))
+into = lambda e, n: (e['lf'] > 0) == (e['b'] == n)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1]: continue
+    if all(e['lo'] and e['one'] for e in L) and into(L[0], n) == into(L[1], n): continue      # (at the map's edge: a ramp and the Ayalon side by side, no road that runs on)
     A, B = L; pa = [tuple(p) for p in (A['P'] if A['b'] == n else A['P'][::-1])]; pb = [tuple(p) for p in (B['P'] if B['a'] == n else B['P'][::-1])]
     if len(pa) > 1 and len(pb) > 1:
         a = abs(RR.turn(pa[-2], pa[-1], pb[1])); s = (math.dist(pa[-2], pa[-1]) + math.dist(pb[0], pb[1])) / 2; c = max(A['c'], B['c'], key=lambda k: RR.R_MIN[k])
+        if a > (125 if not (A['one'] and B['one']) else 95) and math.dist(pa[-1], pb[0]) > .15: continue      # (a turning head: the two ways side by side, asphalt round their ends)
+        if A['lo'] and .15 < math.dist(pa[-1], pb[0]) < 5.5: continue      # (the Ayalon where it gains or loses a lane: its middle moves, its lanes run on)
         if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
         if math.dist(pa[-1], pb[0]) > .15: bad('unclean join', *pa[-1], 'the two lines do not meet')
 # ---- 3 lane widths
@@ -98,9 +112,11 @@ for e in E.values():
 endp = lambda e, n: (e['T'][-1], e['N'][-1], 1) if e['b'] == n else (e['T'][0], e['N'][0], -1)
 for n, L in inc.items():
     if len(L) != 2 or L[0] is L[1] or any(len(e['T']) < 2 for e in L): continue
+    if all(e['lo'] and e['one'] for e in L) and into(L[0], n) == into(L[1], n): continue
     A, B = L; (p, u, sa), (q, v, sb) = endp(A, n), endp(B, n); ra, la = (A['hr'], A['hl']) if sa > 0 else (A['hl'], A['hr']); rb, lb = (B['hr'], B['hl']) if sb < 0 else (B['hl'], B['hr'])
     d = max(abs(ra - rb), abs(la - lb)); gap = math.dist(p, q); cl = min((A['c'], B['c']), key=lambda k: RR.TAPER[k]); na = (A['lf'], A['lb']) if sa > 0 else (A['lb'], A['lf']); nb = (B['lf'], B['lb']) if sb < 0 else (B['lb'], B['lf'])
-    if d > .12 and gap < d * RR.TAPER[cl] * RR.TAPER_CHECK: bad('lanes change without a taper' if na != nb else 'width jumps', *N[n][:2], '%s %s->%s, %.1f m across in %.1f m' % (A['name'], na, nb, d, gap))
+    dw = abs(A['LW'] - B['LW']) / 2
+    if d > .12 and gap < max(dw * RR.TAPER[cl], (d - dw) * RR.PARK_TAPER) * RR.TAPER_CHECK - .1: bad('lanes change without a taper' if na != nb else 'width jumps', *N[n][:2], '%s %s->%s, %.1f m across in %.1f m' % (A['name'], na, nb, d, gap))
 # ---- 5 markings
 NJ = [Point(N[n][:2]) for n, L in inc.items() if len(L) > 2]
 # (a junction: the asphalt no street's own lanes cover, but for the tapers where a road only changes its lanes: round a node of two roads)
@@ -113,14 +129,19 @@ for p in Jp:
     if p.area < .3 or p.representative_point().within(TPZ): continue
     q = p.difference(unary_union([FL_[i] for i in FB.query(p)])).buffer(-.12)
     if not q.is_empty: JG.append(q)
-JT = STRtree(JG)
+JT = STRtree(JG); FULL = [(LineString(e['P']), LineString(e['P']).buffer(min(e['hl'], e['hr']) - .5, cap_style=2)) for e in E.values() if not e['lo'] and e['L'] > 3 and e['c'] != 'service']; FQ = STRtree([b for _, b in FULL])
 XG = [Polygon(p).buffer(-.05) for p in J['P'].get('x', [])]; XT = STRtree(XG); KN = {0: 'lane line', 1: 'crossing', 2: 'stop line', 3: 'yellow line', 4: 'arrow', 9: 'turn guide', 8: 'blocks', 7: 'island hatching'}
 for kd, k, w, P in J['mk']:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
     if e and e['lo']: continue
     if kd not in (9, 7):
-        if kd != 1 and sum(ln.intersection(JG[i]).length for i in JT.query(ln)) > (.4 if kd != 2 else 1.5): bad('marking across a junction', m.x, m.y, KN.get(kd, str(kd)))
+        if kd == 2:                                # (a stop line: across its own street, never in another that runs along it)
+            u = (P[-1][0] - P[0][0], P[-1][1] - P[0][1]); lu = math.hypot(*u) or 1
+            for i in FQ.query(ln, predicate='intersects'):
+                q = FULL[i][0]; t = q.project(m); a, b = q.interpolate(max(0, t - 1)), q.interpolate(min(q.length, t + 1)); v = (b.x - a.x, b.y - a.y)
+                if abs(u[0] * v[0] + u[1] * v[1]) / lu / (math.hypot(*v) or 1) > .8 and ln.intersection(FULL[i][1]).length > 1.5: bad('marking across a junction', m.x, m.y, 'stop line'); break
+        elif kd != 1 and sum(ln.intersection(JG[i]).length for i in JT.query(ln)) > .4: bad('marking across a junction', m.x, m.y, '%s of %s' % (KN.get(kd, str(kd)), k))
     if kd in (0, 3, 4, 8):
         for i in XT.query(ln):
             if ln.intersection(XG[i]).length > .3: bad('marking over a crossing', m.x, m.y, KN[kd]); break
