@@ -1523,7 +1523,7 @@ function azIn(gl){if(!TLVD.az)return;const G=gl.scene,M={};AZ.near=[];AZ.lit=[];
   for(const o of G.children.slice()){const N=/^AZN/.test(o.name);if(!N||!MOBILE)AZ.dress(o);
     if(/^AZN/.test(o.name)){const B=new THREE.Box3().setFromObject(o);AZ.near.push({o,B,late:MOBILE});o.visible=false;if(MOBILE)G.remove(o);}}      // (a phone: the near parts come in, with their textures, only when one gets there)
   AZ.M=M;G.name='AZRIELI';scene.add(G);AZ.g=G;{const i=WARM.q.findIndex(j=>j.o===G);if(i>0)WARM.q.unshift(WARM.q.splice(i,1)[0]);}      // (ahead of the Center's 900 pieces: without it the Ayalon's bed is a hole)
-  try{azTrains();}catch(e){console.warn('trains',e);}try{azNight();}catch(e){console.warn('azrieli lights',e);}}
+  try{azTrains();}catch(e){console.warn('trains',e);}try{azLid();azNight();}catch(e){console.warn('azrieli lights',e);}}
 // (the trains: eight double-deck cars, a stop at HaShalom, then on; each track its own way and its own wait. Colours and marks made up)
 function azTrains(){const D=TLVD.az;if(!D.tracks||D.tracks.length<2)return;const L=25.4,P=[],U=[],I=[],q=(a,b,c,d,u)=>{const n=P.length/3;P.push(...a,...b,...c,...d);U.push(...u);I.push(n,n+1,n+2,n,n+2,n+3);};
   const X=[[1.25,0.35],[1.47,0.7],[1.47,3.3],[1.3,4.05],[0.8,4.5]],h=L/2-0.35,V=y=>0.27+(y-0.35)/4.15*0.73;
@@ -1541,6 +1541,10 @@ function azTrains(){const D=TLVD.az;if(!D.tracks||D.tracks.length<2)return;const
   const N=MOBILE?5:8,im=new THREE.InstancedMesh(G,M,N*2);im.frustumCulled=false;im.castShadow=im.receiveShadow=true;im.name='AZ_trains';im.instanceMatrix.setUsage(THREE.DynamicDrawUsage);AZ.g.add(im);
   const tr=D.tracks.slice().sort((a,b)=>a.off-b.off).slice(0,2).map((t,i)=>{const p=i?t.p.slice().reverse():t.p,S=[0];for(let k=1;k<p.length;k++)S.push(S[k-1]+Math.hypot(p[k][0]-p[k-1][0],p[k][1]-p[k-1][1]));const E=S[S.length-1];return {p,S,E,st:(i?E-t.stop:t.stop)+N*L/2,s:i?-300:E*0.3,v:24,w:0,done:false};});
   AZ.tr={im,tr,N,L,m:new THREE.Matrix4(),q:new THREE.Quaternion(),e:new THREE.Euler(),v:new THREE.Vector3(),o:new THREE.Vector3(1,1,1)};}
+// (the Ayalon's bed from far off, where the near parts are not drawn or not loaded: plain ground under it all, no hole to the sky)
+function azLid(){const V=THREE.Vector2,P=[],A=TLVD.az,o=A.trench[0].map(p=>new V(p[0],p[1]));if(THREE.ShapeUtils.isClockWise(o))o.reverse();const H=A.trench.slice(1).map(h=>{const q=h.map(p=>new V(p[0],p[1]));if(!THREE.ShapeUtils.isClockWise(q))q.reverse();return q;}),L=o.concat(...H);
+  for(const t of THREE.ShapeUtils.triangulateShape(o,H))for(const k of [0,2,1])P.push(L[t[k]].x,A.yt-3.1,L[t[k]].y);const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.computeVertexNormals();
+  const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:lc('#8f8a7c'),roughness:1}));m.name='AZ_lid';m.receiveShadow=true;AZ.g.add(m);}
 function azTrainTick(dt,d){const T=AZ.tr;if(!T)return;T.im.visible=d<1700&&!BM.on;if(!T.im.visible)return;let n=0;
   for(const t of T.tr){const far=t.st-t.s;if(t.w>0){t.w-=dt;t.v=0;if(t.w<=0)t.done=true;}
     else{const goal=!t.done&&far>0?Math.min(24,Math.sqrt(2*0.8*Math.max(0,far))+0.15):24;t.v+=clamp(goal-t.v,-1.4*dt,0.7*dt);if(!t.done&&far>0&&goal<24&&t.v>goal)t.v=goal;t.s+=t.v*dt;if(!t.done&&t.st-t.s<0.3)t.w=24;}
@@ -1562,7 +1566,7 @@ function azSolids(){const S=TLVD.azs;if(!S)return;for(const [r,h,y] of S.solids)
 // (each frame, from tlvLife: which near parts show, the hour, the reflections again when the light has changed)
 function azTick(dt){if(!AZ.g)return;const c=camera.position,U=AZ.u,R=MOBILE?330:520,d=Math.hypot(c.x-1660,c.z-390),n=Math.max(0,NIGHT.n);
   for(const N of AZ.near)if(N.late&&d<1500&&N.B.distanceToPoint(c)<600){N.late=false;AZ.dress(N.o);AZ.g.add(N.o);break;}
-  for(const N of AZ.near)N.o.visible=BM.draw&&BM.on?BM.d<900:N.B.distanceToPoint(c)<R;
+  for(const N of AZ.near)N.o.visible=!N.late&&(BM.draw&&BM.on||N.B.distanceToPoint(c)<R);
   U.aN.value=smoothS(0.15,0.85,n);U.aLate.value=SKY.h<5||SKY.h>23.5?1:0;U.aSun.value.copy(SUN);U.aSunC.value.copy(sun.color).multiplyScalar(clamp(sun.intensity*0.33,0,1.4)*smoothS(-0.02,0.05,SUN.y)*(1-n));
   for(const M of AZ.lit)M.emissiveIntensity=lerp(M.userData.ngt[0],M.userData.ngt[1],n);
   if(AZ.water&&d<900){AZ.water.normalMap.offset.y=(performance.now()/9000)%1;}
@@ -7324,6 +7328,7 @@ function mapVis(){const cx=camera.position.x,cz=camera.position.z,cy=camera.posi
   for(const c of TLVR.cells.values()){const d=Math.hypot(c.x-BM.x,c.z-BM.z);for(const m of c.m){const k=m.userData.k;m.visible=/^(road|walk|park)$/.test(k)?d<R:k==='zebra'||k==='path'?cy<700&&d<700:cy<240&&d<360;}}
   for(const t of TLVS.tiles){if(t.near){t.near.visible=true;t.near.castShadow=tlvTileD(t,BM.x,BM.z)<BM.sh*1.2;}if(t.far)t.far.visible=false;if(t.D)t.D.visible=cy<320;}
   if(BM.b)for(const m of BM.b.m.values())if(m)m.visible=true;
+  if(AZ.near)for(const N of AZ.near)N.o.visible=!N.late;      // (Azrieli's mall, the Ayalon's walls and rails; azTick sets them back)
   // (from high up, nothing of what is inside the shops and the mall; then the signs, the shops' fronts, the mall's street details)
   if(BM.cand&&BM.candT<performance.now()&&(BM.candK!==scene.children.length)){mapShow();BM.cand=null;}      // (more of the mall came in meanwhile)
   if(!BM.cand){BM.candK=scene.children.length;BM.candT=performance.now()+1500;const A=[[],[],[]],put=(m,k)=>{if(m)A[k].push(m);};
@@ -7427,7 +7432,7 @@ function mapFx(){if(BM.fx)return;const g=BM.fx=new THREE.Group(),U=BM.U={t:{valu
   g.ar=add(ag,mat('varying vec3 vN;void main(){vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}','varying vec3 vN;void main(){float l=0.55+0.45*max(0.0,vN.y);gl_FragColor=vec4(mix(vec3(0.0,0.36,0.75),vec3(0.80,0.97,1.0),l*l)*(0.95+0.1*glow),1.0);}',{},{depthTest:false,side:THREE.FrontSide}),25);
   // (the end of the built city: a mist over the ground past it, in the haze's colour)
   g.mist=add(new THREE.PlaneGeometry(16000,16000).rotateX(-Math.PI/2).translate(0,3,0),mat('varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    'uniform vec3 fc;uniform float k;varying vec2 vP;void main(){vec2 a=vec2(max(vP.x-1240.0,-2600.0-vP.x),max(vP.y-1560.0,-1420.0-vP.y)),b=max(a,0.0);float d=length(b);gl_FragColor=vec4(fc,smoothstep(0.0,620.0,d)*k);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',{fc:{value:scene.fog.color},k:U.k},{toneMapped:true}),4);
+    'uniform vec3 fc;uniform float k;varying vec2 vP;void main(){vec2 a=vec2(max(vP.x-'+(TLVD&&TLVD.az?'2420.0':'1240.0')+',-2600.0-vP.x),max(vP.y-1600.0,-mix(1420.0,'+(TLVD&&TLVD.az?'660.0':'1420.0')+',smoothstep(1250.0,1600.0,vP.x))-vP.y)),b=max(a,0.0);float d=length(b);gl_FragColor=vec4(fc,smoothstep(0.0,620.0,d)*k);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',{fc:{value:scene.fog.color},k:U.k},{toneMapped:true}),4);
   scene.add(g);mapWayMesh();}
 function mapWayMesh(){const g=BM.fx;if(!g||!g.way)return;const W=BM.way;for(const m of g.way)m.visible=!!W;if(!W){BM.wayN=0;return;}
   // (the corners rounded, then a point every few metres, on the road's own height)

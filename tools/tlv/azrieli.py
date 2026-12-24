@@ -335,22 +335,31 @@ for t in ix0['tiles']:
     for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings']: have0.add((round(sum(p[0] for p in b['o']) / len(b['o']) / 40), round(sum(p[1] for p in b['o']) / len(b['o']) / 40)))
 nb = 0; tiles = []; TW = []; AZT = {}      # (one file for all: the published page holds at most 512 files)
 old_b = unary_union([Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(-.5) for t in ix0['tiles'] if t['i'] * t['s'] >= 900 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2])
+# (a house that stands into a street, by the map's own small errors, is cut back to 1.4 m from the asphalt)
+from shapely import STRtree
+RZ = [LineString(M(e['p'])).buffer(e['w'] / 2 + 1.4, cap_style=2) for e in E if not e.get('lo') and not e.get('yp') and max(p[0] for p in e['p']) > 12800]; RT = STRtree(RZ); NT = [0, 0.0]
+def trim(b):
+    q = Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(0); z_ = [RZ[i] for i in RT.query(q) if RZ[i].intersects(q)]
+    if not z_: return
+    d = q.difference(unary_union(z_)).buffer(-.4, join_style=2).buffer(.4, join_style=2); d = max(getattr(d, 'geoms', [d]), key=lambda g: g.area)
+    if d.is_empty or q.area - d.area < .3 or d.area < .55 * q.area: return
+    b['o'] = [[round(x * 10), round(z * 10)] for x, z in d.simplify(.15).exterior.coords[:-1]]; NT[0] += 1; NT[1] = max(NT[1], 1 - d.area / q.area)
 for t in IX['tiles']:
     J = json.load(open(f"{T}/{t['f']}.json.txt")); K = []
     for b in J['buildings']:
         q = Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(0)
         if q.centroid.x < 1000 or old_b.intersects(q) and old_b.intersection(q).area > .3 * q.area or q.intersection(tr).area > 30: continue
         if b['h'] >= 85: TW.append(dict(o=[[x / 10, z / 10] for x, z in b['o']], h=b['h'], y=b.get('base') or 0, n=b.get('name') or ''))      # (the towers round it: in the model, seen from the whole city)
-        else: K.append(b)
+        else: trim(b); K.append(b)
     J['buildings'] = K; J['trees'] = []; J['poi'] = []
     if not K: continue
     nb += len(K); f = 'az_%d_%d' % (t['i'], t['j']) + ('' if t['s'] == 250 else 's'); AZT[f] = json.dumps(J, ensure_ascii=False, separators=(',', ':'))
     tiles.append(dict(t, f=f, n=len(K), hmax=round(max(b['h'] for b in K))))
-json.dump(AZT, open(OUT + '/azt.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
+print('cut back', NT); json.dump(AZT, open(OUT + '/azt.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); ix0['tiles'] += tiles; pk = [a for a in IX['park'] if not Polygon(M(a['o'])).buffer(0).intersects(tr) and min(p[0] for p in a['o']) > 13000]; ix0['park'] += pk; ix0['azX'] = 1300
 json.dump(ix0, open(OUT + '/index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); json.dump(base, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 # (trees where nothing stands: thick in the parks and gardens, thinner between the houses and along the walls)
 import random; rg = random.Random(5); own = unary_union([Polygon([(x, z) for x, z in b]).buffer(3) for v in feet.values() for b in v] + [Polygon(t['o']).buffer(3) for t in TW if len(t['o']) > 2])
-bl = [Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(2.6) for t in tiles + ix0['tiles'] if (t['i'] + 1) * t['s'] > 1300 for b in json.load(open(f"{OUT}/{t['f']}.json.txt"))['buildings'] if len(b['o']) > 2]; bl = unary_union(bl)
+bl = [Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(2.6) for t in tiles + ix0['tiles'] if (t['i'] + 1) * t['s'] > 1300 for b in (json.loads(AZT[t['f']]) if t['f'] in AZT else json.load(open(f"{OUT}/{t['f']}.json.txt")))['buildings'] if len(b['o']) > 2]; bl = unary_union(bl)
 rdz = unary_union([LineString(M(E[k]['p'])).buffer(E[k]['w'] / 2 + max(E[k].get('sl', 0), E[k].get('sr', 0)) + 1.2) for k in range(len(E)) if max(p[0] for p in E[k]['p']) > 12800] + [LineString(M(w['p'])).buffer(1.8) for w in base['walk'] if len(w['p']) > 1 and max(p[0] for p in w['p']) > 12800])
 fr_ = Polygon([(1315, -560), (2440, -560), (2440, 1290), (1315, 1290)]).difference(unary_union([bl, own, rdz, allcut.buffer(3), Point(1734, 219).buffer(44)])); prk = unary_union([Polygon(M(a['o'])).buffer(0) for a in ix0['park']]); import shapely.prepared as SP; # (the open ground between the houses: strips of earth and shrubs along the trench, asphalt lots with marked bays, bare earth; the rest is paved)
 mal = [Polygon(o) for k, v in feet.items() if k in ('מרכז עזריאלי',) for o in v] or [Point(1660, 390).buffer(60)]
