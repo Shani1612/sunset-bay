@@ -289,15 +289,15 @@ nt_ = 0; ad = []; RT_ = Cut(R, 60)
 for p_ in [Point(XY[n]) for n in legs if len(legs[n]) > 2 and not any(e['lo'] for e in legs[n])]:      # (a tooth of kerb at a mouth, narrower than 3.3 m: off)
     d_ = p_.buffer(24); l_ = RT_.at(d_).intersection(d_); f_ = unary_union([q for q in polys(d_.difference(l_)) if q.area > 60 and q.distance(d_.exterior) < .1])      # (the blocks; an island or a car park's divider keeps its shape)
     if f_.is_empty: continue
-    for q in polys(l_.buffer(1.65).buffer(-1.65).difference(l_).intersection(d_.buffer(-2.5))):
-        if .12 < q.area < 8 and not LOT.intersects(q) and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03)); nt_ += 1
+    for q in polys(l_.buffer(1.65).buffer(-1.65).difference(l_).intersection(d_)):      # (whole ones only)
+        if q.distance(d_.exterior) > 2.5 and .12 < q.area < 8 and not LOT.intersects(q) and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03)); nt_ += 1
 R = BU(unary_union([R] + ad), -.6, .6).simplify(.03)
 ad = []; RT_ = Cut(R, 60)
 for p_ in J3_.geometries:      # (a bump of kerb up to 8 m along the road and deep enough to be seen: off too)
     d_ = p_.buffer(24); l_ = RT_.at(d_).intersection(d_); f_ = unary_union([q for q in polys(d_.difference(l_)) if q.area > 60 and q.distance(d_.exterior) < .1])
     if f_.is_empty or LOT.distance(p_) < 24: continue
-    for q in polys(l_.buffer(4).buffer(-4).difference(l_).intersection(d_.buffer(-4.5))):
-        if .8 < q.area < 9 and not q.buffer(-.35).is_empty and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03).difference(unary_union([HOUSE[i].buffer(.6) for i in HOT.query(q.buffer(2))]))); nt_ += 1
+    for q in polys(l_.buffer(4).buffer(-4).difference(l_).intersection(d_)):
+        if q.distance(d_.exterior) > 4.5 and .8 < q.area < 9 and not q.buffer(-.35).is_empty and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03).difference(unary_union([HOUSE[i].buffer(.6) for i in HOT.query(q.buffer(2))]))); nt_ += 1
 R = BU(unary_union([R] + ad), -.6, .6).simplify(.03)
 say('steps in the kerb drawn in', nst, 'teeth', nt_)
 OLD = Polygon(); dk = unary_union([Polygon(d) for d in AZ['deck']]); opened = unary_union([Polygon(c) for c in AZ['cut']] + [Polygon(AZ['trench'][0], AZ['trench'][1:])]).difference(unary_union([Polygon(d).buffer(.3) for d in AZ['deck']]))
