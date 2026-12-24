@@ -3596,6 +3596,16 @@ function tlvCrossings(E,ND,R){const XS=[];TLVR.xs=XS;
     x.s0=a;x.s1=a+x.W;x.placed=true;const Q=quad(x,a),r={x,Q};x.r=r;for(const p of Q){const k=Math.floor(p[0]/16)+'|'+Math.floor(p[1]/16);(AQ.get(k)||AQ.set(k,[]).get(k)).push(r);}}
   for(const x of EX){const e=x.e,sg=signs.get(e)||new Set();e.xs=(e.xs||[]).filter(o=>o.ex||o.s1<x.s0-8||o.s0>x.s1+8);if(e.xs.some(o=>o.ex&&o.s0<x.s1+1&&o.s1>x.s0-1))continue;
     x.stA=(x.sig&&x.end!==0)||(x.end===1&&sg.has(1));x.stB=(x.sig&&x.end!==1)||(x.end===0&&sg.has(0));e.stops=(e.stops||[]).filter(q=>q!==x.end);e.xs.push(x);}
+  // (round Azrieli the crossings are azr.json.txt's own: each street has the ones that lie over it, for the walkers, the cars and the lights)
+  const ZQ=TLVD.azr&&TLVD.azr.zq||[];if(ZQ.length){const old=new Map();for(const e of E)if(EXA(e)&&e.xs){old.set(e,e.xs);e.xs=[];}
+    const zg=new Map();for(const z of ZQ){const c=[z[0]-z[3]*(z[4]+z[5])/2,z[1]+z[2]*(z[4]+z[5])/2];for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=(Math.floor(c[0]/32)+i)+'|'+(Math.floor(c[1]/32)+j);(zg.get(k)||zg.set(k,new Set()).get(k)).add(z);}}
+    for(const e of E){if(!EXA(e)||!okE(e))continue;let acc=0;const P=e.P,L=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(l<1e-4)continue;const u=[(b[0]-a[0])/l,(b[1]-a[1])/l],S=new Set();
+        for(let t=0;;t=Math.min(l,t+30)){for(const z of zg.get(Math.floor((a[0]+u[0]*t)/32)+'|'+Math.floor((a[1]+u[1]*t)/32))||[])S.add(z);if(t>=l)break;}
+        for(const z of S){const c=u[0]*z[2]+u[1]*z[3];if(Math.abs(c)<0.6)continue;const t=((z[0]-a[0])*z[2]+(z[1]-a[1])*z[3])/c;if(t<0||t>=l)continue;const o=(a[0]+u[0]*t-z[0])*-z[3]+(a[1]+u[1]*t-z[1])*z[2];if(o>z[4]-0.5&&o<z[5]+0.5)L.push([acc+t,z[6]]);}
+        acc+=l;}
+      const sg=signs.get(e)||new Set();for(const [s,W] of L.sort((a,b)=>a[0]-b[0])){const a=Math.min(Math.max(s-W/2,e.s0+0.05),e.s1-0.05-W);if(a<e.s0||Math.abs(a+W/2-s)>3.5||e.xs&&e.xs.some(x=>a<x.s1+1&&a+W>x.s0-1))continue;
+        const d0=s-e.s0,d1=e.s1-s,near=Math.min(d0,d1)<30&&ND[d0<d1?e.a:e.b].e.length>=3,end=near?(d0<d1?0:1):null,x={e,s0:a,s1:a+W,W,end:(e.xs||[]).some(y=>y.end===end)?null:end,mL:0,mR:0,ex:1,zq:1};
+        x.sig=end!=null&&!!ND[end?e.b:e.a].sig||(old.get(e)||[]).some(y=>y.sig&&Math.abs(y.s0-a)<14);x.stA=(x.sig&&x.end!==0)||(x.end===1&&sg.has(1));x.stB=(x.sig&&x.end!==1)||(x.end===0&&sg.has(0));e.stops=(e.stops||[]).filter(q=>q!==x.end);(e.xs||(e.xs=[])).push(x);}}}
   for(const e of E)if(e.xs){e.xs=e.xs.filter(x=>!x.drop).sort((a,b)=>a.s0-b.s0);{const k=[];for(const x of e.xs){const p=k[k.length-1];if(p&&x.s0<p.s1+5){dr('dup',e);continue;}k.push(x);}e.xs=k;}
     for(const x of e.xs){XS.push(x);const q=(S,o)=>{const t=tlvAt(e,S);return [t[0]-t[3]*o,t[1]+t[2]*o];};
       tlvRqAdd([q(x.s0,-e.hl-x.mL),q(x.s1,-e.hl-x.mL),q(x.s1,e.hr+x.mR),q(x.s0,e.hr+x.mR)],'x',e).x=x;
@@ -3856,7 +3866,7 @@ function tlvRoads(){
       // (a pair's second: its stripes in step with the first's, none where the first's are)
       if(pr){const tp=tlvAt(pr.e,(pr.s0+pr.s1)/2),q=tlvAt(e,(x.s0+x.s1)/2),op=so0(pr.e),W=[tp[0]-tp[3]*op,tp[1]+tp[2]*op],lw=(W[0]-q[0])*-q[3]+(W[1]-q[1])*q[2],ph=tp[2]*q[2]+tp[3]*q[3]>0?lw:lw-0.5;o0+=(((ph-o0)%1)+1)%1;}
       let pA=0,pB=-1,tq=null;if(pr){const pe=pr.e,op=so0(pe),po=xr(pr),plo=po?po[0]+0.1:-pe.hl-(pr.mL||0)+0.25,phi=po?po[1]-0.1:pe.hr+(pr.mR||0)-0.25;pA=op+Math.ceil(plo-op);pB=pA;while(pB+1+0.5<=phi)pB++;pB+=0.5;tq=tlvAt(pe,(pr.s0+pr.s1)/2);}
-      const fx=xo&&xo[6]||0;if(!(fx&1))for(let i=Math.ceil(lo-o0);o0+i+0.5<=hi;i++){if(tq){const [px,pz]=at((x.s0+x.s1)/2,o0+i+0.25),l=(px-tq[0])*-tq[3]+(pz-tq[1])*tq[2];if(l-0.25>=pA-0.05&&l+0.25<=pB+0.05)continue;}white.push([e,x.s0,x.s1,o0+i,o0+i+0.5,1]);}
+      const fx=x.zq?7:xo&&xo[6]||0;if(!(fx&1))for(let i=Math.ceil(lo-o0);o0+i+0.5<=hi;i++){if(tq){const [px,pz]=at((x.s0+x.s1)/2,o0+i+0.25),l=(px-tq[0])*-tq[3]+(pz-tq[1])*tq[2];if(l-0.25>=pA-0.05&&l+0.25<=pB+0.05)continue;}white.push([e,x.s0,x.s1,o0+i,o0+i+0.5,1]);}
       const sA=xo&&xo[3]&&xo[3]<hr+5,sB=xo&&xo[4]&&xo[4]>-hl-5;
       if(!(fx&2))stop(x.s0-2,x.s0-1.5,sA&&e.one&&-xo[2]<hl+5?xo[2]+0.2:oA0,sA?xo[3]-0.2:hr-0.2,x.kA);    // (the traffic a -> b, on the right)
       if(!(fx&4))stop(x.s1+1.5,x.s1+2,sB?xo[4]+0.2:-hl+0.2,sB&&e.one&&xo[5]<hr+5?xo[5]-0.2:oB1,x.kB);}  // (b -> a)
@@ -4253,7 +4263,12 @@ function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;const cx=camera.position.x
 function tlvProps(){
   const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   const lamps=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
-  const OCC=new Map(),ok=(x,z,r,m)=>{if(tlvRoadAt(x,z,m||0.8))return false;for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
+  // (round Azrieli nothing stands on a junction's asphalt, on a crossing or right before it)
+  const AZG=new Map(),AZZ=TLVD.azr&&TLVD.azr.zq||[];if(TLVD.azr){const dec=(s,T)=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new T(u.buffer);},put8=(P,x0,x1,z0,z1)=>{for(let i=Math.floor(x0/8);i<=Math.floor(x1/8);i++)for(let j=Math.floor(z0/8);j<=Math.floor(z1/8);j++){const k=i*4096+j;(AZG.get(k)||AZG.set(k,[]).get(k)).push(P);}};
+    for(const [cx,cz,vs,xs] of TLVD.azr.road){const V=dec(vs,Int16Array),X=dec(xs,Uint16Array);for(let i=0;i<X.length;i+=3){const P=[0,1,2].map(q=>[cx+V[X[i+q]*2]/100,cz+V[X[i+q]*2+1]/100]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
+    for(const z of AZZ){const w=z[6]/2+0.3,P=[[-w,z[4]-2.2],[w,z[4]-2.2],[w,z[5]+2.2],[-w,z[5]+2.2]].map(([s,o])=>[z[0]+z[2]*s-z[3]*o,z[1]+z[3]*s+z[2]*o]),a=P.map(p=>p[0]),b=P.map(p=>p[1]);put8(P,Math.min(...a),Math.max(...a),Math.min(...b),Math.max(...b));}}
+  const azOn=(x,z)=>{const l=AZG.get(Math.floor(x/8)*4096+Math.floor(z/8));return !!l&&l.some(P=>tlvInPoly(P,x,z));};
+  const OCC=new Map(),ok=(x,z,r,m)=>{if(tlvRoadAt(x,z,m||0.8)||azOn(x,z))return false;for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
       for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return false;return true;},
     put=(x,z)=>{const k=Math.floor(x/4)+'|'+Math.floor(z/4);(OCC.get(k)||OCC.set(k,[]).get(k)).push([x,z]);};
   const cross=new Map();for(const c of TLVD.roads.crossings||[])(cross.get(c.e)||cross.set(c.e,[]).get(c.e)).push(c.s);
@@ -4309,7 +4324,7 @@ function tlvProps(){
   // back for the street crossing it; OSM's turn restrictions (TLVD.roads.restr) on the right before their junction,
   // facing the traffic coming up to it; and OSM's stop and give-way signs. The cars keep to the restrictions (tlvNext)
   const SG=[],SPo=[],NS={noEntry:0,oneWay:0,restr:0,stop:0,miss:0,rx:[]};
-  const freeAt=(x,z)=>{if(tlvRoadAt(x,z,0.3))return false;for(let i=Math.floor((x-1)/4);i<=Math.floor((x+1)/4);i++)for(let j=Math.floor((z-1)/4);j<=Math.floor((z+1)/4);j++)
+  const freeAt=(x,z)=>{if(tlvRoadAt(x,z,0.3)||azOn(x,z))return false;for(let i=Math.floor((x-1)/4);i<=Math.floor((x+1)/4);i++)for(let j=Math.floor((z-1)/4);j<=Math.floor((z+1)/4);j++)
       for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<0.7)return false;return true;};
   // (a pole on side sg of e (+1: right of a -> b), from S stepping dir up to 6 m, by the curb, or on a median 1 m wide or
   // more; plates [cell, size, facing normal [nx,nz] or 'r' for both sides' back to back pair])
