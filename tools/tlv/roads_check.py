@@ -114,7 +114,7 @@ for n, L in inc.items():
         if A['one'] and B['one'] and math.dist(pa[-1], pb[0]) > 1 and not A['lo']: continue      # (the same: the two carriageways side by side)
         if a > (125 if not (A['one'] and B['one']) else 95) and math.dist(pa[-1], pb[0]) > .15: continue      # (a turning head: the two ways side by side, asphalt round their ends)
         if A['lo'] and .15 < math.dist(pa[-1], pb[0]) < 5.5: continue      # (the Ayalon where it gains or loses a lane: its middle moves, its lanes run on)
-        if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
+        if a > RR.KINK and s > 2.5 or a > 2 * RR.KINK and math.degrees(s / (.85 * RR.R_HAIR[c])) < a: bad('break in the line', *pa[-1], 'between two pieces of %s %.0f°' % (A['name'], a))
         if math.dist(pa[-1], pb[0]) > .15: bad('unclean join', *pa[-1], 'the two lines do not meet')
 # ---- 3 lane widths
 for e in E.values():

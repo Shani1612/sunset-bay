@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import road_rules as RR, roads_align
 import shapely
 from shapely import wkb, STRtree, prepare
-from shapely.geometry import LineString, Point, Polygon, box
+from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
 from shapely.ops import substring, unary_union
 D = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(D, '../../city/assets/tlv'); say = lambda *a: print(round(time.time() - t0, 1), *a, flush=True) if '-v' in sys.argv else None
 polys = lambda g: [q for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and not q.is_empty]; MAIN = ('primary', 'secondary'); XL = lambda lon: (lon - 34.7741) * 111320 * math.cos(math.radians(32.0778)); Zl = lambda lat: (32.0778 - lat) * 110574; X = XL
@@ -180,7 +180,10 @@ def joined(A, B, ta, tb):                          # (the two roads' lines acros
     return LineString([p for i, p in enumerate(P) if i == 0 or math.dist(p, P[i - 1]) > 1e-3])
 TB = []; TN = {}
 for n, A, B, ta, tb, need in TAP:
-    q = joined(A, B, ta, tb); L_ = q.length; pr = tpiece(q, 1, A['l'], B['r'], 0, L_); pl = tpiece(q, -1, A['r'], B['l'], 0, L_); g = Polygon(pl + pr[::-1]).buffer(0); TB.append(g); TN[n] = (q, A, B, g)
+    q = joined(A, B, ta, tb); L_ = q.length; pr = tpiece(q, 1, A['l'], B['r'], 0, L_); pl = tpiece(q, -1, A['r'], B['l'], 0, L_); g = Polygon(pl + pr[::-1]).buffer(0)
+    for o, t, i in ((A, ta, 0), (B, tb, -1)):      # (its ends meet the bands' ends with no wedge between them)
+        if o['q'].length > t + .5: m = substring(o['q'], t, min(t + 3, o['q'].length)); g = g.union(MultiPoint([side_pt(m, 0, o['r']), side_pt(m, 0, -o['l']), pr[i], pl[i], side_pt(m, .1, 0)]).convex_hull.buffer(.02))
+    TB.append(g); TN[n] = (q, A, B, g)
 BA = {}
 for e in flat:
     inT = lambda n: n in TN and any(o['e'] is e for o in TN[n][1:3]); a = e['t'][e['a']] if inT(e['a']) else 0; b = e['t'][e['b']] if inT(e['b']) else 0; BA[e['k']] = band(e, substring(e['q'], a, max(a + .05, e['L'] - b)) if a or b else e['q'])

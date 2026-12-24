@@ -11,7 +11,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import road_rules as RR
 D = os.path.dirname(os.path.abspath(__file__)); dist = math.dist
 RANK = dict(motorway=0, arterial=1, link=2, collector=3, local=4, service=5)
-STIFF = []                                         # (bends that could not reach the least radius)
+TIPS = []; STIFF = []                                         # (bends that could not reach the least radius)
 def smooth(P0, fix, rmin, rcorner, rhair, lim, lam0, spread=True):
     """The curve nearest to P0 (its points about 1.5 m apart) with no radius under the least; fix: {i: weight}; lim: how far it may go."""
     P0 = np.asarray(P0, float); n = len(P0)
@@ -191,8 +191,11 @@ def align(verbose=False):
                 if nd > .2: off(j, n, shift(q, p, sd, nd, 1))
     seen = set(); ST = []; LOOP = set()
     for i, e in enumerate(E):
-        if i in seen or i in RING or e.get('tunnel') or e['a'] == e['b']: continue
+        if i in seen or i in RING or e.get('tunnel'): continue
         S = [(i, True)]; seen.add(i)
+        if e['a'] == e['b']:                       # (a loop on its own: smoothed round; one that hangs on another road stays)
+            if not inc[e['a']] and not e['lo'] and len(e['P']) > 4: LOOP.add(id(S)); ST.append(S)
+            continue
         for way in (1, 0):
             k, n = (i, e['b']) if way else (i, e['a'])
             while (j := nxt.get((k, n))) is not None and j not in seen:
@@ -219,11 +222,22 @@ def align(verbose=False):
         c = min((E[i]['c'] for i, _ in S), key=lambda c: RANK[c]); c = max((E[i]['c'] for i, _ in S), key=lambda k: sum(LEN(E[i]) for i, _ in S if E[i]['c'] == k)); held = any(E[i]['lo'] or E[i].get('dk') for i, _ in S)
         fix = {k: (1e5 if n in pin else 60 if k in (0, len(P) - 1) else 1.5) for k, n in at.items()}; fix.update({k: 1e5 for k in held0})
         r1 = max(RR.R_MIN[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5); r2 = max(RR.R_CORNER[c], max(E[i]['w'] for i, _ in S) / 2 + 2.5)
-        LM = np.full(len(P), 1.6)                  # (how far the line may go: the sunken roads between their walls hardly, streets by a bridge a little)
+        LM = np.full(len(P), 14.)                  # (how far the line may go: the sunken roads between their walls hardly, streets by a bridge a little)
         for (i, _), a, b in zip(S, cut, cut[1:]):
-            if E[i]['lo'] and max(abs(v[1]) for v in E[i].get('yp') or [[0, -9]]) > 1.6: LM[a:b + 1] = .45
+            hy = max(abs(v[1]) for v in E[i].get('yp') or [[0, N[E[i]['a']].get('y') or 0], [0, N[E[i]['b']].get('y') or 0]])
+            if E[i]['lo'] and hy > 1.6: LM[a:b + 1] = np.minimum(LM[a:b + 1], .45)
+            elif E[i]['lo'] or E[i].get('dk'): LM[a:b + 1] = np.minimum(LM[a:b + 1], 8 if E[i]['lo'] and hy < .6 else 3 if E[i]['lo'] and 'link' in E[i]['type'] else 1.6)
         n_ = len(P) - 1; lp = id(S) in LOOP; fix = {k + n_ * j: v if v > 1e4 else 1.5 for k, v in fix.items() for j in range(3)} if lp else fix
-        r3 = max(RR.R_HAIR[c], max(E[i]['w'] for i, _ in S) / 2 + 1.2); X = P[:-1] * 3 + P[:1] if lp else P; lim = np.tile(LM, 3)[:3 * n_ + 1] if held and lp else LM if held else np.full(3 * n_ + 1 if lp else n_ + 1, 9.); best = None
+        hair = 1e9
+        if len(P) > 20 and not held and not lp:    # (a hairpin drawn with a pointed tip: the tip cut off, so that a round one can take its place)
+            q_ = np.asarray(P); d_ = np.diff(q_, axis=0); t_ = np.arctan2(d_[:-1, 0] * d_[1:, 1] - d_[:-1, 1] * d_[1:, 0], (d_[:-1] * d_[1:]).sum(1)); z_ = np.abs(np.convolve(t_, np.ones(13), 'same'))
+            i_ = int(z_.argmax()) + 1
+            if z_.max() > math.radians(130) and 8 < i_ < len(P) - 9:
+                need = 1.9 * max(RR.R_HAIR[c], max(E[i]['w'] for i, _ in S) / 2 + 1.2); m = next((m for m in range(5, min(i_, len(P) - i_ - 1, 24)) if dist(P[i_ - m], P[i_ + m]) > need), 0)
+                if m and not any(i_ - m <= k <= i_ + m for k in at):
+                    a, b, t = q_[i_ - m], q_[i_ + m], q_[i_]; o = (a + b) / 2; r_ = dist(a, b) / 2; u, v = (a - o) / r_, (t - o) - ((t - o) @ (a - o)) * (a - o) / r_ ** 2; l_ = math.hypot(*v)
+                    if l_ > 1: v = v / l_; hair = r_ / 1.13; TIPS.append((round(o[0]), round(o[1]), round(r_, 1))); P = P[:i_ - m] + [tuple(o + r_ * (u * math.cos(w) + v * math.sin(w))) for w in np.linspace(0, math.pi, 2 * m + 1)] + P[i_ + m + 1:]
+        r3 = max(RR.R_HAIR[c], max(E[i]['w'] for i, _ in S) / 2 + 1.2); r3 = min(r3, hair); X = P[:-1] * 3 + P[:1] if lp else P; lim = np.tile(LM, 3)[:3 * n_ + 1] if held and lp else LM if held else np.full(3 * n_ + 1 if lp else n_ + 1, 14.); best = None
         for sp in (True, False):                   # (points spread evenly, or left where they gather: the better of the two)
             Q, bad_ = smooth(X, fix, r1 * 1.1, r2 * 1.1, r3 * 1.1, lim, 3.5 if c == 'service' else 5, sp)
             if best is None or not bad_ or bad_[0] < best[1][0]: best = (Q, bad_)
@@ -238,8 +252,8 @@ def align(verbose=False):
             else: Q[k] = XY[n]
         for (i, f), a, b in zip(S, cut, cut[1:]): R = Q[a:b + 1]; E[i]['P'] = R if f else R[::-1]
     for i, e in enumerate(E):
-        if e['a'] == e['b'] or e.get('tunnel'): e['P'] = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]
-    if verbose: print('not reached', sorted(STIFF)[::-1][:30]); print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'side by side', len(OFF), 'forks', len(FORK), 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
+        if e['a'] == e['b'] and i not in seen or e.get('tunnel'): e['P'] = [XY[e['a']]] + list(e['P'][1:-1]) + [XY[e['b']]]
+    if verbose: print('not reached', sorted(STIFF)[::-1][:30]); print('tips', TIPS); print('strokes', len(ST), 'roundabouts', len({v for v in RING.values()}), sorted({(round(a), round(b), round(r, 1)) for a, b, r in RING.values()}), 'stray pieces put right', fixed, 'side by side', len(OFF), 'forks', len(FORK), 'moved over 2.5 m', len(far), sorted(far, reverse=True)[:14])
     for n, p in zip(N, XY): n['x'], n['z'] = p[0] * 10, p[1] * 10
     J['ring'] = RING; J['XY'] = XY; J['inc'] = inc; J['fork'] = FORK; J['off'] = OFF; J['apart'] = APART
     return J
