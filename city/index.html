@@ -1036,6 +1036,14 @@ const _relArr=function(){this.array=null;};
 // (and its normals in a byte each, not a float: a quarter less of the city's geometry)
 function packNormals(g){const N=g.attributes.normal;if(!N||N.isInterleavedBufferAttribute||!N.array||N.array instanceof Int8Array)return;const a=N.array,q=new Int8Array(a.length);
   for(let i=0;i<a.length;i++)q[i]=Math.round(Math.max(-1,Math.min(1,a[i]))*127);g.setAttribute('normal',new THREE.BufferAttribute(q,3,true));}
+// (the same corner of neighbouring triangles once, with an index: the roads' geometry on a phone. a hash over the attributes' bits, no strings)
+function weldGeo(g){if(!MOBILE||g.index)return;const K=Object.keys(g.attributes),n=g.attributes.position.count,B=K.map(k=>{const a=g.attributes[k],u=a.array;return {a,s:a.itemSize,u:u instanceof Float32Array?new Uint32Array(u.buffer,u.byteOffset,u.length):u};});
+  let cap=1024;while(cap<n*2)cap*=2;const H=new Int32Array(cap).fill(-1),at=new Uint32Array(n);let m=0;
+  for(let i=0;i<n;i++){let h=0;for(const b of B)for(let j=0;j<b.s;j++)h=Math.imul(h^b.u[i*b.s+j],0x5bd1e995),h^=h>>>15;
+    let p=h&(cap-1);for(;;){const q=H[p];if(q<0){for(const b of B)for(let j=0;j<b.s;j++)b.u[m*b.s+j]=b.u[i*b.s+j];H[p]=m;at[i]=m++;break;}
+      let same=true;for(const b of B){for(let j=0;j<b.s;j++)if(b.u[q*b.s+j]!==b.u[i*b.s+j]){same=false;break;}if(!same)break;}if(same){at[i]=q;break;}p=(p+1)&(cap-1);}}
+  for(const b of B)g.setAttribute(K[B.indexOf(b)],new THREE.BufferAttribute(b.a.array.slice(0,m*b.s),b.s,b.a.normalized));
+  g.setIndex(new THREE.BufferAttribute(m<65536?new Uint16Array(at):at,1));}
 function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes){const a=g.attributes[k];(a.isInterleavedBufferAttribute?a.data:a).onUpload(_relArr);}   // (the published page's models: interleaved)
   if(g.index)g.index.onUpload(_relArr);}
 let BITSG=null,CARSG=null,BEACHG=null,loadFailed=false;
@@ -3861,9 +3869,10 @@ function tlvRoadMeshes(grassM){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     if(k==='road'){const L=c.b.roadL;if(L.length!==n*5)console.warn('tlv lanes',L.length,n);const l4=new Float32Array(n*4),le=new Float32Array(n);
       for(let i=0;i<n;i++){for(let j=0;j<4;j++)l4[i*4+j]=L[i*5+j]||0;le[i]=L[i*5+4]||0;}g.setAttribute('lane',new THREE.BufferAttribute(l4,4));g.setAttribute('laneE',new THREE.BufferAttribute(le,1));}
-    g.computeVertexNormals();g.computeBoundingSphere();freeOnUpload(g);
+    g.computeVertexNormals();g.computeBoundingSphere();if(MOBILE){packNormals(g);weldGeo(g);}freeOnUpload(g);
     const m=new THREE.Mesh(g,mat);m.receiveShadow=true;m.castShadow=k==='curb'||k==='cbw'||k==='crw';m.userData.k=k;scene.add(m);c.m.push(m);c.b[k]=null;}
   for(const c of TLVR.cells.values())c.b.roadL=null;
+  if(MOBILE&&TRI.a.length>TRI.n*1.2)TRI.a=TRI.a.slice(0,TRI.n+6000);   // (the long array was doubled as it grew: the empty end goes)
 }
 // the streets' things, by each side's cross-section: lamps at the curb (their arm over the road), street trees,
 // bins, hydrants, benches on the wide sidewalks, shrubs in the front gardens, the medians' rows of trees (palms on
