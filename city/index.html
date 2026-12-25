@@ -7229,7 +7229,7 @@ function actStep(e,dt){
   return true;}
 // a blow at whoever he faces: the step in is made as long as it takes to reach
 function aimAct(e,n){const F=fst(e),A=doAct(e,n),r=eRig(e),c=r&&clipFor(r,ACT[n].c),T=F.tgt;if(!c||!T)return A;
-  A.D=(ACT[n].foot?0.2:0.13)+c.reach*r.leg/c.leg;return A;}
+  A.D=(n==='Kick'?0.31:ACT[n].foot?0.27:0.13)+c.reach*r.leg/c.leg;return A;}
 function bodyAt(r,e,i,o){const s=Math.sin(e.a),c=Math.cos(e.a),x=r.X[i*3],z=r.X[i*3+2];o.x=e.x+x*c+z*s;o.y=(e.y||0)+r.X[i*3+1];o.z=e.z-x*s+z*c;return o;}
 const _hp={x:0,y:0,z:0};
 function land(e,A,M){const F=fst(e),fx=Math.sin(e.a),fz=Math.cos(e.a),reach=(M.foot?1.15:0.98);let best=null,bd=9,n=0;
