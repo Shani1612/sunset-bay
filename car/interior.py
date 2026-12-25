@@ -155,19 +155,23 @@ def lining(c):
             y = .515; z = float(-1) if False else zc(x, y) - .002; p = np.array([(x - .095, k * y, z), (x - .080, k * (y - .012), z - .030), (x - .05, k * (y - .018), z - .040), (x + .05, k * (y - .018), z - .040), (x + .080, k * (y - .012), z - .030), (x + .095, k * y, z)]); A('trim/grab_handle_%s_%s' % (n, s), tube(smooth_path(p, 6), .0085, 12), 'headliner', 'trim/headliner', S_, (0, k * .06, .52))
     z = zc(.20, 0); A('trim/dome_lamp', ext(rrect(.13, .17, .025), .012, .004).at(.20, 0, z - .012), 'headliner', 'trim/headliner', S_, (0, 0, .48)); A('trim/dome_lamp', join([ext(rrect(.075, .060, .010), .003, .001).at(.21, y, z - .0145) for y in (-.038, .038)]), 'L_dome'); A('trim/dome_lamp', join([ext(rrect(.014, .022, .003), .004, .001).at(.155, y, z - .0145) for y in (-.045, 0, .045)]), 'plastic_sm')
     g = float(front([[0, 1.325]])[0][0]); A('trim/mirror_stem', tube([(g - .012, 0, 1.325), (g - .050, 0, 1.310), (g - .070, 0, 1.292)], .008, 12) + box(.020, .040, .055, .006, (g - .018, 0, 1.318)), 'plastic_sm', 'car', S_, (-.12, 0, .40)); mo = outline([(-.118, -.028, .02), (.118, -.028, .02), (.125, .010, .02), (.105, .034, .02), (-.105, .034, .02), (-.125, .010, .02)]); T_ = lambda q, b=0.: q._map([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]).rot('y', -6).rot('z', -13).at(g - .090 - b, .0, 1.285); A('trim/mirror', T_(ext(mo, .022, .008), -.022), 'plastic_sm', 'trim/mirror_stem', S_, (-.24, 0, .40)); A('trim/mirror', T_(ext(mo * .92, .0015, .0004), .0004), 'mirror')
-    # carpets and mats
-    fz = lambda x, y: CH.floor_z(x, y) + .016; A('trim/carpet_front', sheet(fz, -.27, .685, -.70, .70, .0145, t=.003, keep=.35), 'carpet', 'car', S_, (0, 0, .16)); rz = lambda x, y: CH.rear_z(x, y) + .014 + .02 * sstep(-.62, -.70, x); A('trim/carpet_rear', sheet(rz, -.74, -.262, -.66, .66, .0145, t=.003, keep=.35), 'carpet', 'car', S_, (-.05, 0, .16))
-    for s, k in (('L', 1), ('R', -1)):
-        q = outline([(.02, k * .20, .03), (.02, k * .58, .04), (.56, k * .58, .06), (.56, k * .22, .05)]); mz = lambda x, y: CH.floor_z(x, 0 * y + .45) + .026; A('trim/mat_' + s, sheet(mz, .0, .58, min(k * .18, k * .60), max(k * .18, k * .60), .012, [], lambda x, y, q=q: poly_sd(q, np.column_stack([x, y])), .004, .4), 'felt_mat', 'trim/carpet_front', S_, (0, k * .05, .24)); r = ring(q, 120, .004); A('trim/mat_' + s, tube(np.column_stack([r, mz(r[:, 0], r[:, 1]) + .001]), .0028, 6, True), 'thread')
-    # over the sills and at the foot of the firewall, where bare metal would show
-    c.both('trim/sill_cover_#', ext(outline([(.690, .215, .004), (.690, .325, .012), (.700, .346, .012), (.800, .346, .008), (.800, .340, .003), (.704, .339, .010), (.696, .320, .010), (.696, .215, .003)]), 1.53, .001)._map([[0, 0, 1], [1, 0, 0], [0, 1, 0]]).at(-.80, 0, 0), 'plastic', 'car', S_, (0, .16, .08))
-    A('trim/toe_carpet', sheet(lambda x, y: np.interp(x, [.60, .66, .700, .716], [.330, .420, .500, .640]), .60, .716, -.69, .69, .0145, [lambda x, y: np.abs(y) - .10 + 9 * (x > .70) * 0], t=.003, keep=.4), 'carpet', 'car', S_, (.05, 0, .20))
+    carpets(c)
     A('trim/boot_floor', sheet(lambda x, y: np.maximum(CH.rear_z(x, y) + .010, .450), -1.43, -1.12, -.462, .462, .0145, t=.003, keep=.4), 'carpet', 'car', S_, (-.35, 0, .20)); A('trim/boot_floor', ext(outline([(-1.40, .455, .03), (-1.40, -.455, .03), (-1.985, -.52, .05), (-1.985, .52, .05)]), .016, .004).at(0, 0, .434), 'carpet', 'car', S_, (-.35, 0, .20)); A('trim/boot_floor', box(.05, .10, .004, .001, (-1.93, 0, .4515)), 'plastic_sm')
     # the boot's sides: upright beside the floor, over the wheel houses and out to the shelf
     x_, z_ = np.linspace(0, 1, 28), np.r_[np.linspace(.400, .80, 12), np.linspace(.82, .965, 8)]; gx, gz = np.meshgrid(x_, z_, indexing='ij'); gx = -1.13 - gx * (.80 - .19 * sstep(.62, .965, gz)); e_ = np.interp(gx, [-1.93, -1.75, -1.40, -1.1], [.455, .56, .630, .640]); gy = np.minimum(np.interp(gx, [-1.93, -1.40], [.520, .462]) + (e_ - .47) * sstep(.74, .965, gz) + .012 * sstep(.05, .0, np.abs(gz - .60)), e_ + .03); m_ = len(z_); I, J = [q.ravel() for q in np.meshgrid(np.arange(27), np.arange(m_ - 1), indexing='ij')]; k_ = I * m_ + J; V_ = np.column_stack([gx.ravel(), gy.ravel(), gz.ravel()]); T_ = np.vstack([np.column_stack([k_, k_ + 1, k_ + m_ + 1]), np.column_stack([k_, k_ + m_ + 1, k_ + m_])]); g_ = Geo(V_, T_); c.both('trim/boot_side_#', g_ + Geo(V_, T_[:, ::-1]), 'felt_mat', 'car', S_, (-.30, .10, .22))
     A('trim/parcel_shelf', ext(outline([(-1.475, .625, .02), (-1.475, -.625, .02), (-1.690, -.565, .03), (-1.835, -.36, .05), (-1.850, 0, .05), (-1.835, .36, .05), (-1.690, .565, .03)]), .014, .005).at(0, 0, .985), 'felt_mat', 'car', S_, (-.20, 0, .45))
     def gt(P): x, y, z = P.T; D = -S.rears(P); return np.maximum(np.maximum(np.abs(D - .052) - .0032, S.gate(P) + .045), np.maximum(.665 - z, z - 1.012))
     A('trim/tailgate_card', solid(gt, (-2.03, -.70, .65), (-1.80, .70, 1.03), .0085, .3), 'dash_low', 'body/tailgate', S_, (-.42, 0, .30))
+
+
+def carpets(c):
+    A = c.add
+    fz = lambda x, y: CH.floor_z(x, y) + .016; A('trim/carpet_front', sheet(fz, -.27, .685, -.70, .70, .0145, t=.003, keep=.35), 'carpet', 'car', S_, (0, 0, .16)); rz = lambda x, y: CH.rear_z(x, y) + .014 + .02 * sstep(-.62, -.70, x); A('trim/carpet_rear', sheet(rz, -.74, -.262, -.66, .66, .0145, t=.003, keep=.35), 'carpet', 'car', S_, (-.05, 0, .16))
+    for s, k in (('L', 1), ('R', -1)):
+        q = outline([(.02, k * .20, .03), (.02, k * .58, .04), (.56, k * .58, .06), (.56, k * .22, .05)]); mz = lambda x, y: CH.floor_z(x, 0 * y + .45) + .026; A('trim/mat_' + s, sheet(mz, .0, .58, min(k * .18, k * .60), max(k * .18, k * .60), .012, [], lambda x, y, q=q: poly_sd(q, np.column_stack([x, y])), .004, .4), 'felt_mat', 'trim/carpet_front', S_, (0, k * .05, .24)); r = ring(q, 120, .004); A('trim/mat_' + s, tube(np.column_stack([r, mz(r[:, 0], r[:, 1]) + .001]), .0028, 6, True), 'thread')
+    # over the sills and at the foot of the firewall, where bare metal would show
+    c.both('trim/sill_cover_#', ext(outline([(.690, .215, .004), (.690, .325, .012), (.700, .346, .012), (.800, .346, .008), (.800, .340, .003), (.704, .339, .010), (.696, .320, .010), (.696, .215, .003)]), 1.53, .001)._map([[0, 0, 1], [1, 0, 0], [0, 1, 0]]).at(-.80, 0, 0), 'plastic', 'car', S_, (0, .16, .08))
+    A('trim/toe_carpet', sheet(lambda x, y: np.interp(x, [.60, .66, .700, .716], [.330, .420, .500, .640]), .60, .716, -.69, .69, .0145, [lambda x, y: np.abs(y) - .10 + 9 * (x > .70) * 0], t=.003, keep=.4), 'carpet', 'car', S_, (.05, 0, .20))
 
 
 def console(c):
@@ -233,3 +237,4 @@ def build(c, what='DSLC'):
     if 'S' in what: seat(c, 'seat_L', -.300, DY, .455, .262, .262, .620, 20); seat(c, 'seat_R', -.300, -DY, .455, .262, .262, .620, 20); bench(c)
     if 'L' in what: lining(c); belts(c)
     if 'C' in what: cards(c)
+    if 'F' in what: carpets(c)

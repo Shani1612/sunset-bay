@@ -48,7 +48,7 @@ def build(c):
         real = c.add
         class W:                                            # (the same calls, with the belt end moved and the parts of the bay left out)
             nodes = c.nodes
-            def __getattr__(s, k): return getattr(c, k)
+            def __getattr__(s, k, c0=c): return getattr(c0, k)
             def add(s, n, g, m, *a, **k):
                 b = n.split('/')[1]
                 if LONG and b in OWN: return

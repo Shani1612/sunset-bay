@@ -4,26 +4,29 @@
      rig.state.steer = .3; rig.state.travel = [FL, FR, RL, RR]; rig.state.spin = angle; rig.state.open.hood = 1; rig.update(); */
 (function (root) {
 'use strict';
-const L = 2.64, TRACK = 1.55, RATIO = 15.2;                    // wheelbase, track, steering ratio
+const HATCH = { L: 2.64, track: 1.55, ratio: 15.2, r: .316 };  // wheelbase, track, steering ratio, wheel; the other cars' own are in their files
 class CarRig {
   constructor(scene, THREE, opt) {
     this.T = THREE; this.opt = opt || {}; this.root = scene; this.nodes = {}; this.parts = []; this.aims = []; this.spins = []; this.hinges = [];
     this.state = { steer: 0, travel: [0, 0, 0, 0], spin: [0, 0, 0, 0], open: {}, speed: 0, rpm: 0, lamps: {}, brakePedal: 0, throttle: 0, gear: 0 };
     scene.traverse(o => { const n = o.userData.name || o.name; if (n && o.userData.sys !== undefined || n === 'car') { o.name = n; this.nodes[n] = o; } });
-    this.car = this.nodes.car || scene;
+    this.car = this.nodes.car || scene; this.meta = Object.assign({}, HATCH, this.car.userData.meta || {}); this.rides = []; this.trails = []; this.slides = [];
     const V = a => new THREE.Vector3().fromArray(a);
     for (const n in this.nodes) {
       const o = this.nodes[n], x = o.userData; if (n === 'car') { o.userData.P = new THREE.Vector3(); continue; }
       x.P = V(x.p); x.pos0 = o.position.clone(); x.q0 = o.quaternion.clone();
       if (x.a && x.b && !x.arm) this.aims.push({ o, a: V(x.a), b: V(x.b), ap: x.ap, bp: x.bp, len: V(x.a).distanceTo(V(x.b)), stretch: x.stretch, turn: x.turn });
       if (x.spin && x.axis) this.spins.push({ o, k: x.spin, axis: V(x.axis).normalize() });
+      if (x.ride !== undefined) this.rides.push({ o, i: x.ride, r: x.arm ? V(x.b).sub(x.P) : null });
+      if (x.trail) this.trails.push({ o, i: x.trail === 'RL' ? 2 : 3, l: x.lever || (this.car.userData.meta ? Math.abs(x.P.z + this.meta.L / 2) : .41) });
+      if (x.slide) this.slides.push({ o, v: V(x.slide), key: x.hinge });
       if (x.hinge && x.axis) this.hinges.push({ o, axis: V(x.axis).normalize(), max: x.open, key: x.hinge });
       if (x.out) this.parts.push(o);
     }
     this.mats = {}; this.root.traverse(o => { if (o.isMesh) { const m = this.material(o.material); o.material = m; o.castShadow = !m.transparent; o.receiveShadow = true; if (m.transparent) o.renderOrder = 2; } });
     // the kingpin: from the lower ball joint to the strut's top
-    this.king = {}; for (const s of ['FL', 'FR']) { const u = this.nodes['upright_' + s], arm = this.nodes['lower_arm_' + s], rod = this.nodes['strut_' + s + '/rod']; if (!u || !arm || !rod) continue;
-      const bj = V(arm.userData.b), top = V(rod.userData.a); this.king[s] = { u, arm, bj, axis: top.clone().sub(bj).normalize(), r: bj.clone().sub(arm.userData.P) }; }
+    this.king = {}; for (const s of ['FL', 'FR']) { const u = this.nodes['upright_' + s], arm = this.nodes['lower_arm_' + s], rod = this.nodes['strut_' + s + '/rod']; if (!u || !arm || !(rod || arm.userData.king)) continue;
+      const bj = V(arm.userData.b), top = V(arm.userData.king || rod.userData.a); this.king[s] = { u, arm, bj, axis: top.clone().sub(bj).normalize(), r: bj.clone().sub(arm.userData.P) }; }
     this._q = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._m = new THREE.Matrix4(); this._y = new THREE.Vector3(0, 1, 0); this.update();
   }
   /* ---- materials: the file's plain ones, given clear coat, textures, dust and dark corners */
@@ -83,18 +86,22 @@ class CarRig {
     while (o && o !== this.car) { out.applyQuaternion(this._q.copy(o.quaternion)).add(o.position); o = o.parent; } return out;
   }
   update() {
-    const T = this.T, S = this.state, N = this.nodes, st = S.steer, t = S.travel, w = ['FL', 'FR', 'RL', 'RR'];
+    const { L, track: TRACK, ratio: RATIO } = this.meta, T = this.T, S = this.state, N = this.nodes, st = S.steer, t = S.travel, w = ['FL', 'FR', 'RL', 'RR'];
     // Ackermann: both front wheels turn about one point on the rear axle's line
     const R = Math.abs(st) < 1e-4 ? 1e9 : L / Math.tan(st), dF = { FL: Math.atan(L / (R - TRACK / 2)), FR: Math.atan(L / (R + TRACK / 2)) }; this.ack = dF;
     ['FL', 'FR'].forEach((s, i) => { const k = this.king[s]; if (!k) return; const u = k.u; u.quaternion.setFromAxisAngle(k.axis, dF[s]); u.position.copy(u.userData.P).sub(k.bj).applyQuaternion(u.quaternion).add(k.bj); u.position.y += t[i];
       const r = Math.hypot(k.r.x, k.r.y), sg = Math.sign(k.r.x); const a1 = Math.asin(Math.max(-1, Math.min(1, (k.r.y + t[i]) / r))), a0 = Math.asin(k.r.y / r); k.arm.rotation.z = sg * (a1 - a0); u.position.x += sg * r * (Math.cos(a1) - Math.cos(a0)); });
     ['L', 'R'].forEach((s, i) => { const b = N['stabilizer_' + s]; if (b) b.rotation.x = -Math.asin(Math.max(-.6, Math.min(.6, t[i] / .207))); });
-    const th = [2, 3].map(i => Math.asin(Math.max(-.6, Math.min(.6, t[i] / .41)))); if (N.rear_arm_L) { N.rear_arm_L.rotation.x = th[0]; N.rear_arm_R.rotation.x = th[1]; N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
+    const th = [0, 0]; for (const a of this.trails) a.o.rotation.x = th[a.i - 2] = Math.asin(Math.max(-.6, Math.min(.6, t[a.i] / a.l)));
+    for (const a of this.rides) { if (!a.r) { a.o.position.y = a.o.userData.pos0.y + t[a.i]; continue; } const l = Math.hypot(a.r.x, a.r.y), c = v => Math.asin(Math.max(-1, Math.min(1, v / l))); a.o.rotation.z = Math.sign(a.r.x) * (c(a.r.y + t[a.i]) - c(a.r.y)); }
+    if (N.rear_axle && N.rear_axle.userData.solid) { const o = N.rear_axle; o.position.y = o.userData.pos0.y + (t[2] + t[3]) / 2; o.rotation.z = Math.atan2(t[2] - t[3], TRACK); }
+    if (N.rear_beam) { N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
     if (N['steering/rack'] && this.king.FL) { const p = this._v, q = N['steering/tie_rod_L'], a = this.aims.find(z => z.o === q); if (a) { this._at(a.b, 'upright_FL', p); const x1 = p.x - a.b.x; const b = this.aims.find(z => z.o === N['steering/tie_rod_R']); this._at(b.b, 'upright_FR', p); N['steering/rack'].position.x = N['steering/rack'].userData.pos0.x + (x1 + p.x - b.b.x) / 2; } }
     w.forEach((s, i) => { const o = N['wheel_' + s]; if (o) o.rotation.x = Array.isArray(S.spin) ? S.spin[i] : S.spin; });
-    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, shift: S.shift !== undefined ? S.shift : [0, -.10, .10, .2][0] + (S.gear < 0 ? .08 : S.gear > 0 ? -.08 : 0), handbrake: S.handbrake || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0, wiper_rear: S.wiperRear || 0 };
+    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, prop: S.prop !== undefined ? S.prop : (Array.isArray(S.spin) ? (S.spin[2] + S.spin[3]) / 2 : S.spin) * 3.6, shift: S.shift !== undefined ? S.shift : [0, -.10, .10, .2][0] + (S.gear < 0 ? .08 : S.gear > 0 ? -.08 : 0), handbrake: S.handbrake || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0, wiper_rear: S.wiperRear || 0 };
     for (const s of this.spins) { const x = s.o.userData; let v = val[s.k] || 0; if (x.map) { const m = x.map; v = m[2] + (m[3] - m[2]) * Math.max(0, Math.min(1, (v - m[0]) / (m[1] - m[0]))); } s.o.quaternion.setFromAxisAngle(s.axis, v * (x.ratio || 1)); }
     for (const h of this.hinges) h.o.quaternion.setFromAxisAngle(h.axis, (S.open[h.key] || 0) * h.max);
+    for (const h of this.slides) { const k = S.open[h.key] || 0, u = Math.min(1, k / .18), v = Math.max(0, (k - .12) / .88); h.o.position.copy(h.o.userData.pos0); h.o.position.x += h.v.x * u; h.o.position.z += h.v.z * v; }       // out first, then along the side
     const A = new T.Vector3(), B = new T.Vector3();
     for (const a of this.aims) { this._at(a.a, a.ap, A); this._at(a.b, a.bp, B); const d = B.sub(A), l = d.length(); d.multiplyScalar(1 / l); a.o.quaternion.setFromUnitVectors(this._y, d);
       if (a.turn) a.o.quaternion.multiply(this._q.setFromAxisAngle(this._y, (Array.isArray(S.spin) ? S.spin[w.indexOf(a.turn)] : S.spin) * (d.x > 0 ? 1 : -1))); a.o.position.copy(A); if (a.stretch) a.o.scale.y = l / a.len; }

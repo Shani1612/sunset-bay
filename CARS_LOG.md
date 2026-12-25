@@ -11,3 +11,23 @@ The hatchback (its own history: `CAR_LOG.md`) and eight more cars made the same 
   the car, propeller shaft, final drives, transfer case).
 - The shared systems are built once in the hatchback's own frame and `fit.py` sets them into each car: small parts and whole assemblies are moved, long ones stretched.
 - Checked: the hatchback's file is the same to the byte after the change (642 parts, 2,537,808 triangles, same md5), so its silhouette is the same too.
+
+## Order of work, as asked on the way
+- All nine cars are finished first; the light versions for the game (`car/lods.py`, begun) and the driving come after them.
+- In the game a computer shows the full realistic car near the player and light ones far away; a phone shows the light ones.
+
+## How a car's body is made
+- `car/sheet.py` reads the drawing (4 views, vector) into lines and closed cells; `car/<name>/lines.py` names the cells (door, window, lamp...); `blueprint_lines.json` holds the result.
+- `car/hull.py` makes one surface from the four outlines; `car/coach.py` cuts it into panels with gaps of 3.5 mm, hangs the doors, bonnet and back door, and adds lamps, glass and trim;
+  `car/cabin.py` the seats, dashboard and linings. The files are kept packed (Draco), about 10 MB each.
+- Checks, each with `CAR=<name>`: `tools/test/car_blueprint.py` (silhouette and windows), `car_dims.py` (sizes), `car_poke.py` (nothing inside comes out).
+- The drawings show 6-7 cm round the tyres; 2-4 cm was asked. The asked gap is built, and the ring round the tyre is left out of the silhouette count.
+- Photographs: Wikimedia Commons answers "too many requests" to this machine and Openverse is outside its network, so the cars so far are compared with the drawings only. To be done when a source opens.
+
+## 1. City car (five doors)
+- Drawing: dimensions.com, element/kia-picanto-ja-3rd-gen. Length 3.595, width 1.595, height 1.485, wheelbase 2.400, track about 1.39, tyre 195/45 R16.
+- Differs from the hatchback: three cylinders, smaller brakes, four bolts, twin beam with drums' place taken by small discs, no spare wheel, one short bench behind, aerial on the roof, number plate on the bumper line of the back door.
+- Silhouette: side 99.16%, front 99.06%, rear 99.01%, top 99.41%; worst point 18.4 mm. Windows and pillars: 98% within 6 mm. Sizes: 3.592 x 1.605 x 1.485, clearance 15 cm, tyre to arch 33 mm.
+- 605 parts, 2,490,010 triangles.
+- Put right after looking at the pictures: a red strip under the windscreen, a step at the bonnet's rear corner, ragged lower edge of the head lamps, saw-tooth edge of the open doors, hinges and struts showing through the skin.
+- Left: the drawn line of the back door's lower edge from behind and the bonnet's front edge are further than 3 cm from the cut (not windows or pillars).

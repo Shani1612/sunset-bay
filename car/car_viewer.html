@@ -27,6 +27,7 @@ label.c{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}lab
 <h2>מערכות</h2><div id="sys"></div></div><div id="name"></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
 <script src="car_rig.js"></script>
 <script>
 (function(){'use strict';
@@ -59,7 +60,7 @@ const V=window.VIEW={view,goal,cur,THREE,scene:sc,hide:[],get rig(){return rig;}
 // the drawing over the car, to scale; and the car as a black shape on white
 const bp=new THREE.Group();let bpd=null,bpk='',sil=false,flat='';sc.add(bp);bp.renderOrder=9;const black=new THREE.MeshBasicMaterial({color:0,side:THREE.DoubleSide}),bg0=sc.background,fog0=sc.fog;
 const FV={side:[-Math.PI/2,0],front:[0,0],rear:[Math.PI,0],top:[-Math.PI/2,Math.PI/2-.0001]};
-async function sheet(k){bp.clear();bpk=k||'';if(!k)return;bpd=bpd||await(await fetch('blueprint_lines.json')).json();const put={side:(u,v)=>[0,v,u],top:(u,v)=>[v,.7,u],front:(u,v)=>[u,v,0],rear:(u,v)=>[u,v,0]},lay=(g,l,f,m)=>{const q=[];for(let i=1;i<l.length;i++)q.push(...f(l[i-1]),...f(l[i]));g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(q,3)),m));};
+async function sheet(k){bp.clear();bpk=k||'';if(!k)return;bpd=bpd||await(await fetch((q.get('car')&&q.get('car')!=='hatch'?q.get('car')+'/':'')+'blueprint_lines.json')).json();const put={side:(u,v)=>[0,v,u],top:(u,v)=>[v,.7,u],front:(u,v)=>[u,v,0],rear:(u,v)=>[u,v,0]},lay=(g,l,f,m)=>{const q=[];for(let i=1;i<l.length;i++)q.push(...f(l[i-1]),...f(l[i]));g.add(new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute(q,3)),m));};
   const flatM=new THREE.LineBasicMaterial({color:'#0a3cff',depthTest:false,transparent:true,opacity:.75,fog:false,toneMapped:false}),outM=flatM.clone();outM.color.set('#ff0070');
   for(const v in put){const o=bpd.views[v],g=new THREE.Group(),f=p=>put[v](p[0],p[1]);g.name=v;bp.add(g);for(const n in o.lines)lay(g,o.lines[n],f,flatM);lay(g,[...o.outline,o.outline[0]],f,outM);}
   // from any other side: the same lines laid on the body's surface (blueprint_surface.json, from car/blueprint_lines.py --surface)
@@ -74,7 +75,8 @@ function step(dt){const k=dt?1-Math.exp(-dt*4.5):1;cur.ex+=(goal.ex-cur.ex)*k;cu
   if(drive&&dt){const s=rig.state;s.speed+=(16-s.speed)*Math.min(1,dt*.5);s.rpm=1500+s.speed*110;for(let i=0;i<4;i++)s.spin[i]+=s.speed*dt/.316;const t=performance.now()/1000;s.engine=(s.engine||0)+s.rpm/60*dt*2;s.steer=.28*Math.sin(t*.6);s.travel=[0,1,2,3].map(i=>.016*Math.sin(t*3.1+i*1.7)+.012*Math.sin(t*.6)*(i%2?-1:1));}
   rig.explode(cur.ex);hold.position.y=cur.lift*1.72+cur.ex*.42;und.forEach(l=>l.intensity=1.5*Math.max(cur.lift,cur.ex*.5));lift.visible=goal.lift>0||cur.lift>.01;lift.children.forEach(o=>{if(!o.userData.post)o.position.y=(o.geometry.type==='CylinderGeometry'?.118:.09)+cur.lift*1.72;});}
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!rig||q.has('shot'))return;step(dt);camera();draw();}
-new THREE.GLTFLoader().load(q.get('m')||'../city/assets/car/car_parts.glb',g=>{rig=new CarRig(g.scene,THREE);hold.add(g.scene);$('load').remove();let n=0;const cnt={};for(const k in rig.nodes){const o=rig.nodes[k];let has=false;o.traverse(z=>{if(z.isMesh&&nm(z)===k)has=true;});if(has&&k!=='car'){n++;cnt[o.userData.sys]=(cnt[o.userData.sys]||0)+1;}}
+const GL=new THREE.GLTFLoader();{const d=new THREE.DRACOLoader();d.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');GL.setDRACOLoader(d);}
+GL.load(q.get('m')||(q.get('car')&&q.get('car')!=='hatch'?`../city/assets/car/${q.get('car')}_parts.glb`:'../city/assets/car/car_parts.glb'),g=>{rig=new CarRig(g.scene,THREE);hold.add(g.scene);$('load').remove();let n=0;const cnt={};for(const k in rig.nodes){const o=rig.nodes[k];let has=false;o.traverse(z=>{if(z.isMesh&&nm(z)===k)has=true;});if(has&&k!=='car'){n++;cnt[o.userData.sys]=(cnt[o.userData.sys]||0)+1;}}
   $('count').textContent=n+' חלקים. לחיצה על חלק מראה את שמו.';for(const s in SYS)if(cnt[s]){const l=document.createElement('label');l.className='c';l.innerHTML='<input type="checkbox" checked>'+SYS[s]+'<span>'+cnt[s]+'</span>';l.firstChild.onchange=e=>{off[s]=!e.target.checked;mats();};$('sys').append(l);}
   const O={hood:'מכסה מנוע',FL:'דלת נהג',FR:'דלת נוסע',RL:'אחורית שמאל',RR:'אחורית ימין',tailgate:'תא מטען',fuel:'דלק'};for(const h in O)if(rig.hinges.some(z=>z.key===h)){const b=document.createElement('button');b.textContent=O[h];press(b,false);b.onclick=()=>{goal.open[h]=goal.open[h]?0:1;press(b,goal.open[h]);};$('opens').append(b);}
   const A={low:'אור נמוך',high:'אור גבוה',drl:'אור יום',tail:'אחוריים',brake:'בלם',indL:'איתות שמאל',indR:'איתות ימין',reverse:'רוורס',dome:'תאורת פנים'};for(const k in A)if(Object.values(rig.mats).some(m=>m.userData.lamp===k)){const b=document.createElement('button');b.textContent=A[k];press(b,false);b.onclick=()=>{rig.state.lamps[k]=rig.state.lamps[k]?0:1;press(b,rig.state.lamps[k]);};$('lamps').append(b);}
