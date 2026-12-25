@@ -27,7 +27,7 @@ PANELS = [
     ('spoiler', S.spoiler, lambda P, n: (P[:, 0] < -1.2) & (P[:, 2] > 1.15), .0012),
     ('gate', S.gate, lambda P, n: P[:, 0] < -1.2, G2),
     ('fbump', lambda P: np.maximum(_seam(S.FENDER, P[:, 2]) - P[:, 0], P[:, 2] - .85), lambda P, n: P[:, 0] > 1.25, .0014),
-    ('rbump', lambda P: np.maximum(P[:, 0] - _seam(S.QUARTER, P[:, 2]), P[:, 2] - .90), lambda P, n: P[:, 0] < -1.25, .0014),
+    ('rbump', lambda P: np.maximum.reduce([P[:, 0] - _seam(S.QUARTER, P[:, 2]), P[:, 2] - .90, -np.where(P[:, 2] > .76, poly_sd(S.TAIL, np.column_stack([P @ S.TU, P[:, 2]])), 9.)]), lambda P, n: P[:, 0] < -1.25, .0014),
     ('sill', lambda P: np.maximum(P[:, 2] - .257 + .0295 * P[:, 0], np.abs(P[:, 0]) - 1.2), lambda P, n: P[:, 2] < .33, .0010),
     ('fender', lambda P: _F(P[:, 2]) - P[:, 0], lambda P, n: P[:, 0] > .6, G2),
     ('roof', lambda P: np.maximum(ij(S.ROOF, 0, 1)(P), 1.20 - P[:, 2]), lambda P, n: (P[:, 2] > 1.20) & (n[:, 2] > .3), .0045)]

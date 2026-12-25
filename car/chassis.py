@@ -86,7 +86,7 @@ def build(c):
     sh1 = lambda x, y: .300 + .045 * TUN(y, .095, .05) + .0016 * np.sin(x * 170) * np.sin(y * 170)
     A('chassis/heat_shield_tunnel', sheet(sh1, -.30, .70, -.125, .125, .0105, [hole(x, y, .006) for x in (-.24, .2, .64) for y in (-.112, .112)], t=.0008, keep=.7), 'foil', 'car', S, dn(.42), dirt=.6)
     sh2 = lambda x, y: .335 + .035 * sstep(.20, .15, np.abs(y - .47)) + .0016 * np.sin(x * 170) * np.sin(y * 170)
-    A('chassis/heat_shield_rear', sheet(sh2, -2.0, -1.56, .25, .69, .0105, [hole(x, y, .006) for x in (-1.98, -1.58) for y in (.27, .67)], t=.0008, keep=.7), 'foil', 'car', S, dn(.42, .1), dirt=.6)
+    A('chassis/heat_shield_rear', sheet(sh2, -1.93, -1.56, .25, .67, .0105, [hole(x, y, .006) for x in (-1.91, -1.58) for y in (.27, .65)], t=.0008, keep=.7), 'foil', 'car', S, dn(.42, .1), dirt=.6)
     # plastic covers, with drain slots and fixings
     slots = [(lambda x, y, a=a, b=b: poly_sd(rrect(.055, .012, .0055) + [a, b], np.column_stack([x, y]))) for a in (1.12, 1.30, 1.55, 1.78) for b in (-.30, -.10, .10, .30)]
     ut = lambda x, y: .158 + .055 * sstep(1.70, 1.98, x) + .010 * rib(np.abs(y) - .2, .02) * seg(x, 1.05, 1.7) + .010 * rib(np.abs(y) - .40, .02) * seg(x, 1.05, 1.9) + .008 * rib(x - 1.42, .02) * seg(np.abs(y), -.2, .42)

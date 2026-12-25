@@ -14,6 +14,14 @@ def skin(q, rings=P.ROLL, off=0.): v, n, t = q; a, b, d = surf.rolled(v - n * of
 def back(q, d=.0016):
     """The panel's inner face, set in by d (a number or a function of the points)."""
     v, n, t = q; return Geo(v - n * np.reshape(d(v), (-1, 1)), t[:, ::-1]) if callable(d) else Geo(v - n * d, t[:, ::-1], -n)
+def tint(g, phi):
+    """In two: below the window line it is the car's colour, above it the lining's black."""
+    r = ([], [])
+    for v, t, n in g.p:
+        s = phi(v[t].mean(1)) < 0
+        for k, m in ((0, ~s), (1, s)): m.any() and r[k].append((v, t[m], n))
+    return tuple(Geo.of(q) for q in r)
+ABOVE = lambda v: .94 - v[:, 2]           # over the window line the inside of the shell is black: that is what one sees through the glass
 def whole(g): return join([g, g.flip()])
 def on(O, D, back=0., far=1.6, n=80, F=None):
     D = np.array(D, float); p, _ = surf.cast(F or (lambda q: S.body(q, False)), np.atleast_2d(np.asarray(O, float)), D, far, n); return p + D * back

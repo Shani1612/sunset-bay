@@ -12,3 +12,14 @@ def points(path):
             p = np.vstack(v) @ R.T + o; out[d['name']] = p[:, [2, 0, 1]]
         for c in d.get('children', []): go(c, R, o)
     go(0, np.eye(3), np.zeros(3)); return out
+
+
+def meshes(path):
+    """{node: its triangles (n, 3, 3)}, in the same axes."""
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = b[28 + n:]; P = points(path); out = {}
+    for d in J['nodes']:
+        if 'mesh' not in d: continue
+        t = []; k = 0
+        for p in J['meshes'][d['mesh']]['primitives']: a = J['accessors'][p['indices']]; i = np.frombuffer(B, np.uint32 if a['componentType'] == 5125 else np.uint16, a['count'], J['bufferViews'][a['bufferView']].get('byteOffset', 0)).astype(int); t.append(i.reshape(-1, 3) + k); k += J['accessors'][p['attributes']['POSITION']]['count']
+        out[d['name']] = P[d['name']][np.vstack(t)]
+    return out

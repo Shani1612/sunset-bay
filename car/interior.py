@@ -11,6 +11,15 @@ def parts(F, lo, hi, h, phi, keep=.35):
     v, t = surf.mesh(F, lo, hi, h, 3); ph = phi(v); ph = np.where(np.abs(ph) < 1e-6, 1e-6, ph); v, t, _, s = surf.split(v, t, np.zeros(len(t), int), ph); r = []
     for k in (s < 0, s > 0): a, b, _ = surf.compact(v, t[k]); r.append(thin(a, b, F, keep))
     return r
+def lining_(F, lo, hi, h, cuts, t=.003, keep=.35):
+    """A sheet of lining on the surface F = 0, kept where every one of cuts(v, n) is under 0 (cut clean), with a back t further out."""
+    v, f = surf.mesh(F, lo, hi, h, 3)
+    for k in range(len(cuts(v[:2], v[:2]))):
+        p = cuts(v, surf.normals(F, v))[k]; p = np.where(np.abs(p) < 1e-6, 1e-6, p); v, f, _, s = surf.split(v, f, np.zeros(len(f), int), p); v, f, _ = surf.compact(v, f[s < 0])
+    g = thin(v, f, F, keep); a, b, n = g.p[0]; n = surf.normals(F, a); return Geo(a, b[:, ::-1], -n) if False else sheet_two(a, b, n, t)
+def sheet_two(a, b, n, t):
+    """Seen from the cabin and from behind."""
+    e = np.cross(a[b[:, 1]] - a[b[:, 0]], a[b[:, 2]] - a[b[:, 0]]); out = np.einsum('ij,ij->i', e, n[b].sum(1)).sum() > 0; q = b if out else b[:, ::-1]; return Geo(a, q[:, ::-1], -n) + Geo(a + n * t, q, n)
 def rbox(P, c, half, r): q = np.abs(P - np.array(c)) - np.array(half) + r; return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
 def tilt(P, c, deg): return turn(P, 'y', deg, c)
 def stitch(p, n, step=.008, l=.0045, r=.00055):
@@ -130,12 +139,12 @@ def bench(c):
 def lining(c):
     A = c.add; Q1 = S.FD; import doors as DO; Q2 = DO.D_['R'][0]
     # pillars, sills and the boot's sides: a skin 91 mm in from the body's side, clear of the doors
-    def side_(P):
-        x, y, z = P.T; D = -S.sides(P); U = P[:, [0, 2]]; u = np.minimum(poly_sd(Q1, U), poly_sd(Q2, U)) + .058; f = np.abs(D - .0925) - .0032; f = np.maximum(f, -u); f = np.maximum(f, np.maximum(x - .80, -1.93 - x)); f = np.maximum(f, np.maximum(.262 - z, .034 + S.body(P, False))); r = np.hypot(x - XR, z - S.AZ); f = np.maximum(f, .392 - r)
-        return np.maximum(f, S.tail(z) + .115 - x)
-    a, b = parts(side_, (-1.95, .46, .25), (.82, .84, 1.42), .0088, lambda v: WL - v[:, 2], .30); c.both('trim/pillars_#', a, 'headliner', 'car', S_, (0, .22, .50)); c.both('trim/side_lower_#', b, 'dash_low', 'car', S_, (0, .24, .10))
-    def roof_(P): x, y, z = P.T; D = -S.body(P, False); return np.maximum(np.maximum(np.abs(D - .033) - .0030, 1.225 - z), np.maximum(np.maximum(x - .515 + .32 * y ** 2, -1.665 - x), np.abs(y) - .600))
-    A('trim/headliner', solid(roof_, (-1.68, -.62, 1.21), (.54, .62, 1.44), .0095, .30), 'headliner', 'car', S_, (0, 0, .62))
+    un = lambda P: np.minimum(poly_sd(Q1, P[:, [0, 2]]), poly_sd(Q2, P[:, [0, 2]])) + .058
+    side_ = lambda P: S.sides(P) + .0925
+    def cut_(up): return lambda v, n: [-un(v), np.maximum(v[:, 0] - .80, -1.93 - v[:, 0]), .262 - v[:, 2], .040 + S.body(v, False), .392 - np.hypot(v[:, 0] - XR, v[:, 2] - S.AZ), S.tail(v[:, 2]) + .115 - v[:, 0], up * (WL - v[:, 2])]
+    lo, hi = (-1.95, .40, .25), (.82, .84, 1.42); a, b = [lining_(side_, lo, hi, .0095, cut_(k)) for k in (1, -1)]; c.both('trim/pillars_#', a, 'headliner', 'car', S_, (0, .22, .50)); c.both('trim/side_lower_#', b, 'dash_low', 'car', S_, (0, .24, .10))
+    roof_ = lambda P: S.body(P, False) + .036
+    g = lining_(roof_, (-1.68, -.004, 1.16), (.60, .66, 1.44), .0095, lambda v, n: [-un(v), n[:, 0] - .30, -.40 - n[:, 0], .42 - n[:, 2], -1.62 - v[:, 0], .0905 + S.sides(v), -v[:, 1]]); A('trim/headliner', g + g.flip(), 'headliner', 'car', S_, (0, 0, .62))
     # visors, lamp, grab handles, mirror
     zc = lambda x, y: float(over([[x, y]])[0][2]) - .040
     for s, k in (('L', 1), ('R', -1)):
@@ -150,7 +159,7 @@ def lining(c):
     for s, k in (('L', 1), ('R', -1)):
         q = outline([(.02, k * .20, .03), (.02, k * .58, .04), (.56, k * .58, .06), (.56, k * .22, .05)]); mz = lambda x, y: CH.floor_z(x, 0 * y + .45) + .026; A('trim/mat_' + s, sheet(mz, .0, .58, min(k * .18, k * .60), max(k * .18, k * .60), .012, [], lambda x, y, q=q: poly_sd(q, np.column_stack([x, y])), .004, .4), 'felt_mat', 'trim/carpet_front', S_, (0, k * .05, .24)); r = ring(q, 120, .004); A('trim/mat_' + s, tube(np.column_stack([r, mz(r[:, 0], r[:, 1]) + .001]), .0028, 6, True), 'thread')
     A('trim/boot_floor', ext(outline([(-1.40, .455, .03), (-1.40, -.455, .03), (-1.985, -.52, .05), (-1.985, .52, .05)]), .016, .004).at(0, 0, .415), 'carpet', 'car', S_, (-.35, 0, .20)); A('trim/boot_floor', box(.05, .10, .004, .001, (-1.93, 0, .4325)), 'plastic_sm')
-    A('trim/parcel_shelf', ext(outline([(-1.475, .625, .02), (-1.475, -.625, .02), (-1.860, -.570, .05), (-1.860, .570, .05)]), .014, .005).at(0, 0, .985), 'felt_mat', 'car', S_, (-.20, 0, .45))
+    A('trim/parcel_shelf', ext(outline([(-1.475, .625, .02), (-1.475, -.625, .02), (-1.690, -.565, .03), (-1.835, -.36, .05), (-1.850, 0, .05), (-1.835, .36, .05), (-1.690, .565, .03)]), .014, .005).at(0, 0, .985), 'felt_mat', 'car', S_, (-.20, 0, .45))
     def gt(P): x, y, z = P.T; D = -S.rears(P); return np.maximum(np.maximum(np.abs(D - .052) - .0032, S.gate(P) + .045), np.maximum(.665 - z, z - 1.012))
     A('trim/tailgate_card', solid(gt, (-2.03, -.70, .65), (-1.80, .70, 1.03), .0085, .3), 'dash_low', 'body/tailgate', S_, (-.42, 0, .30))
 
@@ -202,7 +211,7 @@ def cards(c):
         lo = (Q[:, 0].min(), .40, .27); hi = (Q[:, 0].max(), .86, 1.40); a, b = parts(F, lo, hi, .0075, lambda v: v[:, 2] - .985, .28)            # (a: below the window)
         ins = lambda P, F=F: F(P); yy = lambda xz: onto(F, np.column_stack([np.atleast_2d(xz)[:, 0], 0 * np.atleast_2d(xz)[:, 0] + .30, np.atleast_2d(xz)[:, 1]]), (0, 1, 0), .6, 240)
         # the cloth panel above the arm rest
-        cl = outline([(xa - .02, za + .062, .02), (xb + .04, za + .062, .02), (xb + .02, .930, .04), (xa - .02, .935, .04)]); v, t, _ = ext(cl, .001, .0002).p[0]; r = ring(cl, 160, 0); gx, gz = np.meshgrid(np.linspace(cl[:, 0].min(), cl[:, 0].max(), 40), np.linspace(cl[:, 1].min(), cl[:, 1].max(), 16), indexing='ij'); q = np.column_stack([gx.ravel(), gz.ravel()]); I, J = [z.ravel() for z in np.meshgrid(np.arange(39), np.arange(15), indexing='ij')]; k_ = I * 16 + J; tr = np.vstack([np.column_stack([k_, k_ + 16, k_ + 17]), np.column_stack([k_, k_ + 17, k_ + 1])]); v2, tr, _, sd = surf.split(np.column_stack([q, 0 * q[:, 0]]), tr, np.zeros(len(tr), int), poly_sd(cl, q) + 1e-7); v2, tr, _ = surf.compact(v2, tr[sd < 0]); p, nn = yy(v2[:, :2]); e = (np.cross(p[tr[0, 1]] - p[tr[0, 0]], p[tr[0, 2]] - p[tr[0, 0]]) @ nn[tr[0, 0]]) > 0; cloth = Geo(p + nn * .0012, tr if e else tr[:, ::-1], nn); r1, rn = yy(ring(cl, 200, -.004)); st = stitch(np.vstack([r1, r1[:1]]), np.vstack([rn, rn[:1]]))
+        cl = outline([(xa - .02, za + .062, .02), (xb + .04, za + .062, .02), (xb + .02, .895 + .02 * (w == 'R'), .04), (xa - .02, .895 + .02 * (w == 'R'), .04)]); v, t, _ = ext(cl, .001, .0002).p[0]; r = ring(cl, 160, 0); gx, gz = np.meshgrid(np.linspace(cl[:, 0].min(), cl[:, 0].max(), 40), np.linspace(cl[:, 1].min(), cl[:, 1].max(), 16), indexing='ij'); q = np.column_stack([gx.ravel(), gz.ravel()]); I, J = [z.ravel() for z in np.meshgrid(np.arange(39), np.arange(15), indexing='ij')]; k_ = I * 16 + J; tr = np.vstack([np.column_stack([k_, k_ + 16, k_ + 17]), np.column_stack([k_, k_ + 17, k_ + 1])]); v2, tr, _, sd = surf.split(np.column_stack([q, 0 * q[:, 0]]), tr, np.zeros(len(tr), int), poly_sd(cl, q) + 1e-7); v2, tr, _ = surf.compact(v2, tr[sd < 0]); p, nn = yy(v2[:, :2]); e = (np.cross(p[tr[0, 1]] - p[tr[0, 0]], p[tr[0, 2]] - p[tr[0, 0]]) @ nn[tr[0, 0]]) > 0; cloth = Geo(p + nn * .0012, tr if e else tr[:, ::-1], nn); r1, rn = yy(ring(cl, 200, -.004)); st = stitch(np.vstack([r1, r1[:1]]), np.vstack([rn, rn[:1]]))
         P1 = lambda x, z, d=0.: yy([[x, z]])[0][0] - np.array([0, d, 0]); ya = P1(xm, za)[1]; top_ = onto(F, [[xb - .10, ya + .030, za + .10]], (0, 0, -1), .2, 80)[0][0]; lv = P1(xb + .035 if w == 'F' else xb + .03, .855); sp = P1(sw[0], sw[1]); sr = .078 if w == 'F' else .060
         ls = lathe([(0, .004), (sr * .3, .006), (sr * .7, .0045), (sr, .001), (sr + .006, .0015), (sr + .008, -.004)], 56, 'y')._map(np.diag([1, -1, 1])).at(sp[0], sp[1], sp[2]); an = np.concatenate([np.column_stack([rr * np.cos(np.arange(k0) * 2 * np.pi / k0), rr * np.sin(np.arange(k0) * 2 * np.pi / k0)]) for rr, k0 in zip(np.linspace(.008, sr - .008, 8), (6, 12, 18, 25, 31, 37, 44, 50))]); dots = join([cyl(.0021, .0006, .0001, 6, 'y').at(sp[0] + i, sp[1] - np.interp(np.hypot(i, j), [0, sr * .3, sr * .7, sr], [.0045, .0066, .0050, .0014]) - .0002, sp[2] + j) for i, j in an])
         cup = ext(rrect(.115, .050, .016), .004, .001, [rrect(.103, .038, .012)])._map([[1, 0, 0], [0, 0, 1], [0, 1, 0]]).at(lv[0], lv[1] - .003, lv[2]); lev = sweep(smooth_path(np.array([lv + (.040, -.006, 0), lv + (.01, -.017, 0), lv + (-.036, -.020, 0)]), 6), rrect(.022, .006, .002), up=(0, 1, 0)); dark = ext(rrect(.106, .042, .013), .001, .0002)._map([[1, 0, 0], [0, 0, 1], [0, 1, 0]]).at(lv[0], lv[1] - .001, lv[2])

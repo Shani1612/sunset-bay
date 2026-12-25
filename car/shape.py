@@ -131,6 +131,7 @@ th = np.radians(38); HU, HD = np.array([-np.sin(th), np.cos(th), 0]), np.array([
 def lamps():
     """The lamps' outlines (along HU or TU, z): the drawing's lines laid on the surface. The head lamp is drawn from the front; the tail lamp from behind, and its outer end from the side."""
     b = LN.L('front', 'bonnet'); b = b[(b[:, 0] > .315) & (b[:, 1] < .80)]; b = b[np.argsort(b[:, 0])]; g = LN.L('front', 'grille_and_lamps'); g = g[(g[:, 0] > .28) & (np.arange(len(g)) < 40)]; p = soft(np.vstack([b - [0, .004], g + [0, 0]]), .006); q = on_front(p); H = np.column_stack([q @ HU, q[:, 2]])
+    s = LN.L('side', 'head_lamp'); s = on_side(dense(s[np.argsort(s[:, 0])], .01)); s = s[np.argsort(s[:, 2])]; k = sstep(.60, .68, q[:, 1]) * sstep(.570, .640, q[:, 2]) * sstep(.800, .770, q[:, 2]); H[:, 0] += .5 * k * (np.interp(q[:, 2], s[:, 2], s @ HU) - H[:, 0])       # the outer end: the front view and the side view don't agree on it (4 cm), so half way between them
     r = _l[(_l[:, 0] > .30) & (_l[:, 0] < .60)]; r = r[r[:, 1] > .84]; t = r[(r[:, 1] > .90)]; t = t[np.argsort(-t[:, 0])]; u = r[(r[:, 1] <= .90) & (r[:, 1] > .846)]; u = u[np.argsort(u[:, 0])]; s = LN.L('side', 'tail_lamp'); i = np.argmin(np.hypot(*(s - (-1.738, .954)).T)); s = s[i:]; s = dense(s[s[:, 0] > -1.88], .006)
     a, b = on_rear(dense(np.vstack([t, u, [.590, .846], [.590, .800]]), .006)), on_side(s); w = np.vstack([a, b[::-1]]); return inset(H, .001), inset(np.column_stack([w @ TU, w[:, 2]]), .001)
 
