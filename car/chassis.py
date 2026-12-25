@@ -19,7 +19,7 @@ def floor_z(x, y):
 def rear_z(x, y):
     """The rear floor: the heel board, over the tank, the kick over the axle, the boot with the spare wheel's well."""
     z = .198 + .175 * sstep(-.27, -.37, x) + .075 * sstep(-.80, -1.02, x) - .055 * sstep(-1.38, -1.52, x) + .16 * TUN(y) * sstep(-.45, -.30, x)
-    r = np.hypot(x + 1.735, y + .12); z = z - .175 * sstep(.315, .285, r) + .02 * sstep(.09, .05, r) * 1.0 + .010 * rib(r - .20, .02) * (r < .29)
+    r = np.hypot(x + 1.735, y + .12); z = z - .006 * sstep(.345, .318, r)
     for yy in (.22, .34, .46): z = z + .009 * rib(np.abs(y + .02) - yy) * seg(x, -.78, -.42)
     for xx in (-1.12, -1.22, -1.32): z = z + .008 * rib(x - xx) * seg(np.abs(y), -.4, .42)
     for yy in (.33, .42): z = z + .008 * rib(y - yy) * seg(x, -2.0, -1.5)
@@ -34,7 +34,10 @@ def build(c):
     drains = [(.36, .45), (.36, -.45), (-.15, .45), (-.15, -.45), (.10, .61), (.10, -.61)]
     A('chassis/floor_pan', sheet(floor_z, -.30, .72, -.70, .70, .011, [hole(x, y, .014) for x, y in drains] + [hole(.12, 0, .055, .03)], keep=.42), 'steel_body', 'car', S, dn(.55), dirt=1)
     for i, (x, y) in enumerate(drains): A('chassis/drain_plug_%d' % (i + 1), lathe([(0, -.004), (.010, -.004), (.0125, -.002), (.0175, 0), (.0175, .0015), (0, .003)], 20).rot('x', 180).at(x, y, float(floor_z(np.array([x]), np.array([y]))[0]) - .001), 'rubber', 'chassis/floor_pan', S, dn(.68))
-    A('chassis/rear_floor', sheet(rear_z, -2.02, -.27, -.60, .60, .012, [hole(-1.735, -.12 + .15, .012), hole(-1.735, -.27, .012), hole(-.60, -.16, .07)], keep=.42), 'steel_body', 'car', S, dn(.55), dirt=1)
+    A('chassis/rear_floor', sheet(rear_z, -2.02, -.27, -.60, .60, .012, [hole(-1.735, -.12, .312), hole(-.60, -.16, .07)], keep=.42), 'steel_body', 'car', S, dn(.55), dirt=1)
+    zt = float(rear_z(np.array([-1.735]), np.array([.193]))[0]); w = [(.316, zt), (.306, zt - .004), (.300, zt - .014), (.292, .245), (.286, .226), (.272, .216), (.232, .214), (.222, .222), (.206, .224), (.196, .216), (.100, .214), (.090, .222), (.074, .236), (.0, .238)]
+    wl = lathe(w[::-1], 96) + lathe([(a, b - .0018) for a, b in w], 96); wl = wl + join([ext(rrect(.10, .018, .009), .0060, .0025).at(.155, 0, .2065).rot('z', k * 45) for k in range(8)])
+    A('chassis/spare_wheel_well', wl.at(-1.735, -.12, 0), 'steel_body', 'chassis/rear_floor', S, dn(.75), dirt=1)
     A('chassis/fuel_pump_cover', cyl(.082, .006, .002, 40).at(-.60, -.16, .374) + join([bolt(.005, .003, segs=6).at(-.60 + .074 * np.cos(a), -.16 + .074 * np.sin(a), .380) for a in np.arange(6) * np.pi / 3]), 'steel', 'chassis/rear_floor', S, (0, 0, .35))
     # the firewall: x as a height over (z, y)
     fw = lambda z, y: .028 * rib(np.hypot(z - .62, y) - .17, .03) * .5 + .012 * rib(np.abs(y) - .52) + .010 * rib(z - .78, .02) - .05 * sstep(.50, .36, z) * 0

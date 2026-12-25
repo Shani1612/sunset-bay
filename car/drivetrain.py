@@ -1,0 +1,29 @@
+"""The automatic gearbox bolted to the engine, and the two drive shafts with their joints and gaiters."""
+from kit import *
+GX, GZ = 1.500, .400; DX, DZ = 1.330, .335                    # input shaft; differential
+WI = np.array([1.325, .690, .316])                            # the outer joint, inside the hub
+
+
+def build(c):
+    A = c.add; S = 'drivetrain'; E = 'engine'
+    def bell(P): x, y, z = P.T; r = np.hypot(x - GX, z - GZ); return np.maximum(np.abs(y - .050) - .046, r - (.150 - .22 * np.maximum(y - .03, 0)))
+    def case(P):
+        x, y, z = P.T; d = bell(P); d = smin(d, smax(np.hypot(x - GX, z - GZ) - .108 + .10 * np.maximum(y - .20, 0), np.abs(y - .22) - .15, .02), .02)
+        d = smin(d, smax(np.hypot(x - DX, z - DZ) - .098, np.abs(y - .115) - .070, .02), .03); d = smin(d, dcyl(P, (DX, .16, DZ), (DX, .245, DZ), .046, .004), .015); d = smin(d, dbox(P, (GX - .055, .24, .50), (.075, .105, .06), .025), .03); d = smin(d, dbox(P, (GX - .03, .22, .292), (.105, .115, .022), .012), .02)
+        for yy in np.linspace(.12, .35, 7): d = smin(d, np.maximum(np.abs(y - yy) - .0028, np.maximum(np.hypot(x - GX, z - GZ) - .118 + .10 * np.maximum(y - .20, 0), -(z - .33))), .005)
+        for a in np.radians([20, 60, 100, 140, 200, 240, 300]): d = smin(d, dcyl(P, (GX + .145 * np.cos(a), .004, GZ + .145 * np.sin(a)), (GX + .145 * np.cos(a), .034, GZ + .145 * np.sin(a)), .013, .002), .006)
+        return d
+    A('drivetrain/gearbox', solid(case, (1.21, -.004, .23), (1.68, .39, .60), .0075, .30), 'alu_cast', E, S, (-.02, .42, 0), dirt=.45); A('drivetrain/gearbox', join([bolt(.010).rot('x', -90).at(GX + .145 * np.cos(a), .034, GZ + .145 * np.sin(a)) for a in np.radians([20, 60, 100, 140, 200, 240, 300])]) + join([bolt(.007).rot('x', -90).at(GX + .080 * np.cos(a), .371, GZ + .080 * np.sin(a)) for a in np.arange(8) * np.pi / 4]), 'bolt')
+    A('drivetrain/gearbox_pan', box(.215, .235, .012, .004, (GX - .03, .22, .266)) + join([bolt(.006).rot('x', 180).at(GX - .03 + sx * .097, .22 + y, .260) for sx in (1, -1) for y in (-.10, -.035, .035, .10)]), 'steel_black', E, S, (-.02, .42, -.28), dirt=.6)
+    A('drivetrain/torque_converter', lathe([(0, -.012), (.030, -.012), (.036, .0), (.110, .006), (.127, .020), (.130, .032), (.125, .055), (.090, .074), (.035, .080), (.026, .092), (0, .092)], 60, 'y').at(GX, .006, GZ), 'steel', E, S, (-.02, .20, .0)); A('drivetrain/flexplate', lathe([(.0, 0), (.138, 0), (.138, .003), (0, .003)], 60, 'y').at(GX, -.004, GZ) + join([box(.004, .010, .006, .0008, (.1405, .0015, 0)).rot('y', i * 4) for i in range(90)]).at(GX, 0, GZ), 'steel', E, S, (-.02, .12, .0))
+    A('drivetrain/oil_cooler', box(.075, .060, .045, .006, (GX - .06, .27, .585)) + cyl(.009, .03, .001, 14).at(GX - .085, .255, .605) + cyl(.009, .03, .001, 14).at(GX - .035, .255, .605), 'alu', E, S, (-.02, .42, .32)); A('drivetrain/selector_cable', hose([(1.39, .30, .565), (1.22, .20, .60), (1.00, .06, .56), (.84, .02, .47), (.70, .02, .36), (.45, .0, .335)], .0065, 10, 8), 'cable', 'car', S, (-.1, .1, .55)); A('drivetrain/speed_connector', box(.03, .028, .04, .005, (GX + .06, .315, .505)), 'cable', E, S, (.12, .42, .25))
+    A('drivetrain/starter_motor', cyl(.036, .13, .004, 32, 'y').at(1.655, -.115, .400) + cyl(.018, .11, .003, 22, 'y').at(1.655, -.100, .450) + cyl(.028, .035, .003, 28, 'y').at(1.655, .010, .400), 'steel_black', E, S, (.38, 0, -.20))
+    for s, k, y0 in (('L', 1, .262), ('R', -1, .080)):
+        I = np.array([DX, k * y0, DZ]) if s == 'L' else np.array([DX, -.300, DZ]); O = WI * [1, k, 1]; h = np.linalg.norm(O - I); w = dict(a=I, ap='car', b=O, bp='upright_F' + s, turn='F' + s); D = 'drivetrain/driveshaft_' + s; o = lambda q: (-.12, k * q, -.30); Z = lambda g: g.aim(I, O)
+        A(D + '/shaft', Z(cyl(.0125, h - .05, .002, 24).at(0, 0, .035) + (lathe([(.0125, h * .52), (.024, h * .52 + .004), (.024, h * .52 + .030), (.0125, h * .52 + .034)], 28))), 'steel_black', 'car', S, o(.55), stretch=1, **w)
+        def boot(z0, z1, r0, r1, n): z = np.linspace(z0, z1, 2 * n + 1); u = (z - z0) / (z1 - z0); return lathe([(r0 + .001, z0 - np.sign(z1 - z0) * .012)] + [(r0 + (r1 - r0) * a + (.0055 if i % 2 else -.0012), q) for i, (a, q) in enumerate(zip(u, z))] + [(r1, z1 + np.sign(z1 - z0) * .010)], 36)
+        fx = lambda g: Geo(g.p[0][0], g.p[0][1][:, ::-1])
+        A(D + '/inner_joint', Z(lathe([(0, -.048), (.020, -.048), (.022, -.030), (.040, -.022), (.0435, -.016), (.0435, .026), (.041, .030), (.030, .030)], 40)), 'steel', D + '/shaft', S, o(.40)); A(D + '/inner_boot', Z(boot(.032, .118, .038, .0165, 5)), 'rubber', D + '/shaft', S, o(.48)); A(D + '/inner_boot', Z(lathe([(.0415, .017), (.0455, .017), (.0455, .025), (.0415, .025)], 36) + lathe([(.0165, .119), (.0190, .119), (.0190, .126), (.0165, .126)], 28)), 'zinc')
+        A(D + '/outer_joint', Z(lathe([(.030, h - .040), (.041, h - .040), (.0445, h - .034), (.0445, h - .004), (.036, h + .012), (.026, h + .020), (.0255, h + .024), (0, h + .024)], 40)), 'steel', D + '/shaft', S, o(.70)); A(D + '/outer_boot', Z(fx(boot(h - .042, h - .118, .038, .0165, 5))), 'rubber', D + '/shaft', S, o(.62)); A(D + '/outer_boot', Z(lathe([(.0425, h - .035), (.0465, h - .035), (.0465, h - .027), (.0425, h - .027)], 36) + lathe([(.0165, h - .126), (.0190, h - .126), (.0190, h - .119), (.0165, h - .119)], 28)), 'zinc')
+        c.add('wheel_F%s/stub_axle' % s, cyl(.0125, .070, .002, 24, 'y').at(XF, .708, RW) if k > 0 else cyl(.0125, .070, .002, 24, 'y').at(XF, .708, RW).flip(), 'steel', 'wheel_F' + s, S, (0, k * .33, 0))
+    A('drivetrain/intermediate_shaft', cyl(.0135, .285, .002, 24, 'y').at(DX, -.262, DZ), 'steel', E, S, (-.12, -.18, -.30)); A('drivetrain/intermediate_bearing', cyl(.030, .022, .003, 32, 'y').at(DX, -.235, DZ) + sweep([(DX, -.224, DZ + .02), (DX + .09, -.224, DZ + .06)], rrect(.018, .014, .004), up=(0, 1, 0)), 'alu_cast', E, S, (-.12, -.10, -.36))

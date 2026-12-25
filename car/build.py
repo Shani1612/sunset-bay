@@ -56,7 +56,7 @@ def dust(v, n, m, seed=0):
     """How much road dust lies on a point: from below, low down, and in patches."""
     k = m.get('dirt', 0); x, y, z = v.T
     if not k: return np.zeros(len(v))
-    w = .5 + .25 * np.sin(x * 9.1 + 1.7 * np.sin(z * 5.3)) * np.sin(z * 7.7 + 1.3 * np.sin(x * 6.1)) + .15 * np.sin(x * 31 + z * 23) * np.sin(z * 29 - y * 17) + .10 * np.sin(x * 83 + y * 61) * np.sin(z * 71 + y * 47)
+    w = .5 + .22 * np.sin(x * 5.1 + 1.7 * np.sin(z * 3.3)) * np.sin(z * 3.7 + 1.3 * np.sin(x * 4.1)) + .06 * np.sin(x * 21 + z * 13) * np.sin(z * 19 - y * 17)
     return np.clip(k * (.30 + .75 * w) * (.55 + .45 * np.clip(-n[:, 1], 0, 1)) * np.clip(1.25 - y * 1.3, 0, 1), 0, 1)
 
 

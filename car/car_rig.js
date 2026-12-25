@@ -37,9 +37,9 @@ class CarRig {
       sh.vertexShader = 'attribute vec4 _ad;varying vec4 vAD;varying vec3 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAD=_ad;vCP=position;');
       sh.fragmentShader = 'varying vec4 vAD;varying vec3 vCP;float cH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat cN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(cH(i),cH(i+vec3(1,0,0)),f.x),mix(cH(i+vec3(0,1,0)),cH(i+vec3(1,1,0)),f.x),f.y),mix(mix(cH(i+vec3(0,0,1)),cH(i+vec3(1,0,1)),f.x),mix(cH(i+vec3(0,1,1)),cH(i+vec3(1,1,1)),f.x),f.y),f.z);}\n' +
         sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-  float cDu=vAD.g>.002?clamp(vAD.g*(.45+1.1*cN(vCP*90.)*cN(vCP*23.+4.)*2.),0.,1.):0.;
-  float cRu=vAD.b>.002?smoothstep(.62-.3*vAD.b,.95,cN(vCP*60.)*.6+cN(vCP*170.)*.4+.25*vAD.b):0.;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.052,.018),cRu*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.165,.135),cDu*.8);`)
+  float cDu=vAD.g>.002?clamp(vAD.g*(.62+.5*cN(vCP*vec3(14.,14.,5.))+.25*cN(vCP*140.)),0.,1.):0.;
+  float cRu=vAD.b>.002?smoothstep(.78-.3*vAD.b,1.05,cN(vCP*60.)*.6+cN(vCP*170.)*.4+.25*vAD.b):0.;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.085,.040,.020),cRu*.75);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.15,.125),cDu*.62);`)
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(cDu,cRu));')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(cDu,cRu)*.9;')
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat cAo=vAD.r;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.,.15);reflectedLight.directDiffuse*=mix(cAo,1.,.45);');
@@ -73,8 +73,8 @@ class CarRig {
     // Ackermann: both front wheels turn about one point on the rear axle's line
     const R = Math.abs(st) < 1e-4 ? 1e9 : L / Math.tan(st), dF = { FL: Math.atan(L / (R - TRACK / 2)), FR: Math.atan(L / (R + TRACK / 2)) }; this.ack = dF;
     ['FL', 'FR'].forEach((s, i) => { const k = this.king[s]; if (!k) return; const u = k.u; u.quaternion.setFromAxisAngle(k.axis, dF[s]); u.position.copy(u.userData.P).sub(k.bj).applyQuaternion(u.quaternion).add(k.bj); u.position.y += t[i];
-      const r = Math.hypot(k.r.x, k.r.y), sg = Math.sign(k.r.x); k.arm.rotation.z = sg * (Math.asin(Math.max(-1, Math.min(1, (k.r.y + t[i]) / r))) - Math.asin(k.r.y / r)); });
-    if (N.stabilizer) N.stabilizer.rotation.x = -(t[0] + t[1]) / 2 / .207;
+      const r = Math.hypot(k.r.x, k.r.y), sg = Math.sign(k.r.x); const a1 = Math.asin(Math.max(-1, Math.min(1, (k.r.y + t[i]) / r))), a0 = Math.asin(k.r.y / r); k.arm.rotation.z = sg * (a1 - a0); u.position.x += sg * r * (Math.cos(a1) - Math.cos(a0)); });
+    ['L', 'R'].forEach((s, i) => { const b = N['stabilizer_' + s]; if (b) b.rotation.x = -Math.asin(Math.max(-.6, Math.min(.6, t[i] / .207))); });
     const th = [2, 3].map(i => Math.asin(Math.max(-.6, Math.min(.6, t[i] / .41)))); if (N.rear_arm_L) { N.rear_arm_L.rotation.x = th[0]; N.rear_arm_R.rotation.x = th[1]; N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
     if (N['steering/rack'] && this.king.FL) { const p = this._v, q = N['steering/tie_rod_L'], a = this.aims.find(z => z.o === q); if (a) { this._at(a.b, 'upright_FL', p); const x1 = p.x - a.b.x; const b = this.aims.find(z => z.o === N['steering/tie_rod_R']); this._at(b.b, 'upright_FR', p); N['steering/rack'].position.x = N['steering/rack'].userData.pos0.x + (x1 + p.x - b.b.x) / 2; } }
     w.forEach((s, i) => { const o = N['wheel_' + s]; if (o) o.rotation.x = Array.isArray(S.spin) ? S.spin[i] : S.spin; });

@@ -12,7 +12,7 @@ def tyre():
     rib_ = .0011 * ((d > s[7] - .0118) & (d < s[7] - .0102)); nr = np.gradient(y, d); ny = -np.gradient(r, d); r = r + rib_ * nr; y = y + rib_ * ny
     r = np.r_[r[::-1], r[1:]]; y = np.r_[-y[::-1], y[1:]]; sd = np.r_[-d[::-1], d[1:]]; ay = np.abs(sd); N = 300; dep = np.zeros((N, len(sd)))
     for g, w in G: dep[:, np.abs(ay - g) < w * .9] = .0070
-    i = np.arange(N)[:, None]; sh = ((i % 5) < 1) & (ay > .058) & (ay < .092); ce = (((i + (sd[None] > 0) * 2) % 5) < 1) & (ay > .0215) & (ay < .0445); dep[sh] = .0060; dep[ce] = .0045
+    i = np.arange(N)[:, None]; sh = ((i % 5) < 1) & (ay > .062) & (ay < .088); ce = (((i + (sd[None] > 0) * 2) % 5) < 1) & (ay > .030) & (ay < .0445); dep[sh] = .0030; dep[ce] = .0016
     a = np.linspace(0, 2 * np.pi, N, endpoint=False)[:, None] + np.where(np.abs(sd) > .02, .0, 0)[None] + .16 * np.sign(sd)[None] * np.clip(ay - .02, 0, .072)[None] * 2.2
     rr = r[None] - dep; m = len(sd); V = np.stack([rr * np.cos(a), np.broadcast_to(y, rr.shape), rr * np.sin(a)], -1).reshape(-1, 3)
     I, J = [z.ravel() for z in np.meshgrid(np.arange(N), np.arange(m - 1), indexing='ij')]; K = (I + 1) % N; t = np.vstack([np.column_stack([I * m + J, I * m + J + 1, K * m + J + 1]), np.column_stack([I * m + J, K * m + J + 1, K * m + J])]); tr = (np.abs(sd[J]) < .094); tr = np.r_[tr, tr]
@@ -24,32 +24,34 @@ def tyre():
 
 def bent_text(s, size, r, up=1):
     """Raised letters round the sidewall, read from outside."""
-    g = text(s, size, .0009); v, t, _ = g.p[0]; a = np.pi / 2 - v[:, 0] / r * up; q = r + v[:, 1] * up
-    return Geo(np.column_stack([q * np.cos(a) * 1, T_HALF - .0045 + v[:, 2] - .10 * np.maximum(q - .262, 0), q * np.sin(a)]), t)
+    g = text(s, size, .0016); v, t, _ = g.p[0]; a = np.pi / 2 - v[:, 0] / r * up; q = r + v[:, 1] * up
+    from scipy.interpolate import PchipInterpolator as PI
+    y = PI([.2146, .2190, .2260, .2420, .2590, .2760, .2920, .3025], [.0865, .0890, .0945, .1005, T_HALF, .1000, .0950, .0890])(q)      # (the sidewall's own curve)
+    return Geo(np.column_stack([q * np.cos(a), y - .0004 + v[:, 2] * .7, q * np.sin(a)]), t)
 
 
 def rim():
     yf = fair([(0, .052), (.05, .050), (.10, .043), (.16, .050), (.19, .060), (.22, .064)], .010, .001)        # the face's dish
     def F(P):
         r = np.hypot(P[:, 0], P[:, 2]); a = np.arctan2(P[:, 2], P[:, 0]); y = P[:, 1]; k = 2 * np.pi / 5; a = np.abs((a + k / 2) % k - k / 2); s, q = r * np.sin(a), r * np.cos(a)
-        cen = .0095 + .115 * np.maximum(q - .055, 0) ** 1.12; w = .0100 + .007 * sstep(.12, .05, q) + .006 * sstep(.165, .20, q); top = yf(r) - .0015 * (np.abs(s - cen) / w) ** 2; th = .030 - .010 * sstep(.06, .18, r)
-        sp = smax(np.abs(s - cen) - w - .25 * np.maximum(top - y, 0), smax(y - top, top - th - y, .004), .005); sp = np.maximum(sp, r - .1985); hub = smax(r - .075, smax(y - yf(r) + .001, .006 - y, .004), .007); f = smin(sp, hub, .02)
+        cen = .0115 + .135 * np.maximum(q - .055, 0) ** 1.12; w = .0088 + .008 * sstep(.11, .05, q) + .004 * sstep(.17, .20, q); top = yf(r) - .0015 * (np.abs(s - cen) / w) ** 2; th = .030 - .010 * sstep(.06, .18, r)
+        sp = smax(np.abs(s - cen) - w - .25 * np.maximum(top - y, 0), smax(y - top, top - th - y, .004), .005); sp = np.maximum(sp, r - .1985); hub = smax(r - .075, smax(y - yf(r) + .001, .006 - y, .004), .007); f = smin(sp, hub, .012)
         b = (np.arctan2(P[:, 2], P[:, 0])) % k - k / 2; f = smax(f, -np.maximum(np.hypot(r * np.cos(b) - .056, r * np.sin(b)) - .0135, .026 - y), .003); f = smax(f, -(np.hypot(r * np.cos(b) - .056, r * np.sin(b)) - .0070), .001)
         return smax(f, -np.maximum(r - .0285, .040 - y), .002)
-    v, t = surf.mesh(F, (-.21, -.002, -.21), (.21, .072, .21), .0036, 3); g = thin(v, t, F, .28); v, t, n = g.p[0]; c = v[t].mean(1); fn = n[t].mean(1); r = np.hypot(c[:, 0], c[:, 2]); face = (fn[:, 1] > .72) & (c[:, 1] > yf(r) - .007)
+    v, t = surf.mesh(F, (-.21, -.002, -.21), (.21, .072, .21), .0024, 4); g = thin(v, t, F, .20); v, t, n = g.p[0]; c = v[t].mean(1); fn = n[t].mean(1); r = np.hypot(c[:, 0], c[:, 2]); face = (fn[:, 1] > .72) & (c[:, 1] > yf(r) - .007)
     cut = lambda m: Geo(*(lambda q: (q[0], q[1], n[q[2]]))(surf.compact(v, t[m])))
     bar = lathe([(.2030, -.0820), (.2145, -.0850), (.2170, -.0885), (.2160, -.0920), (.2125, -.0925), (.2060, -.0880), (.1985, -.0800), (.1955, -.060), (.1760, -.040), (.1740, .010), (.1800, .030), (.1935, .040), (.1965, .055), (.1985, .072), (.2060, .0865), (.2125, .0905), (.2158, .0905), (.2168, .0880), (.2145, .0850), (.2030, .0820), (.2020, .058), (.1990, .044), (.1850, .034), (.1795, .012), (.1810, -.036), (.2010, -.058), (.2030, -.0820)][::-1], 120, 'y')
     return cut(face), cut(~face), bar
 
 
 def build(c):
-    tr, sw = tyre(); word = bent_text('205/55 R16  91V', .0155, .262) + bent_text('TUBELESS   RADIAL', .0115, .262).rot('y', 180); fc, bk, bar = rim(); LY = .001
+    tr, sw = tyre(); word = bent_text('205/55 R16  91V', .0175, .268) + bent_text('TUBELESS   RADIAL', .0125, .268).rot('y', 180); fc, bk, bar = rim(); LY = .001
     for s, (x, y) in WHEELS.items():
         k = 1 if y > 0 else -1; W = 'wheel_' + s; c.group(W, 'upright_' + s, (x, y, RW), 'wheels', spin='wheel')
         def P(n, g, m, o):
             g = g if k > 0 else g.flip(); g = g if s[0] == 'F' or True else g; c.add(W + '/' + n, g.at(x, y, RW), m, W, 'wheels', (0, k * o, 0))
         P('tire', tr, 'tread', 1.05); P('tire', sw, 'rubber', 0); 
-        wt = word if k > 0 else word._map(np.diag([-1, 1, 1])); P('tire', wt, 'rubber', 0)
+        wt = word if k > 0 else word._map(np.diag([-1, 1, 1])); P('tire', wt, 'tire_mark', 0)
         P('rim', fc, 'alloy', .82); P('rim', bk + bar, 'alloy_dark' if False else 'alloy', 0)
         a = [2 * np.pi * (i + .5) / 5 for i in range(5)]
         for i, q in enumerate(a): P('bolt_%d' % (i + 1), (bolt(.0125, .013, False).at(0, 0, .0) + lathe([(.0075, -.030), (.0075, -.003), (.0118, .0), (.0118, .003), (.008, .004)], 16)).rot('x', -90).at(.056 * np.cos(q), .031, .056 * np.sin(q)), 'steel', 1.25)

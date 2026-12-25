@@ -7,6 +7,9 @@ def disc(r, w, vent, hat):
     y0 = -.030 if vent else -.026; h = w / 2; ri = r - (.056 if vent else .046); hh = w / 2 - .007; rr = np.linspace(ri, r - .002, 15)
     out = [(ri, y0 + h - .001)] + [(q, y0 + h + (.00025 if i % 2 else -.0001)) for i, q in enumerate(rr)] + [(r, y0 + h - .002)]
     face = lathe([(a, b) for a, b in out][::-1], 96, 'y') + lathe([(a, 2 * y0 - b) for a, b in out], 96, 'y')
+    if vent:                                                        # drilled in a spiral, with six shallow wiping slots
+        hs = [circle(.0032, 10) + (ri + .012 + .0165 * j) * np.array([np.cos(q), np.sin(q)]) for i in range(20) for j in range(3) for q in [2 * np.pi * (i + j / 3) / 20]]
+        ring = ext(circle(r - .001, 120), .0040, .0008, [circle(ri + .001, 90)] + hs, steps=1); face = ring.rot('x', -90).at(0, y0 + h - .0040, 0) + ring.rot('x', 90).at(0, y0 - h + .0040, 0)
     rim_ = [lathe([(r, y0 - h + .002), (r, y0 + h - .002)], 96, 'y')] if not vent else [lathe([(r, y0 + hh), (r, y0 + h - .002)], 96, 'y'), lathe([(r, y0 - h + .002), (r, y0 - hh)], 96, 'y'), lathe([(ri, y0 + hh), (r, y0 + hh)], 96, 'y'), lathe([(r, y0 - hh), (ri, y0 - hh)], 96, 'y')]
     if vent: rim_ += [ext(rrect(r - ri - .006, .0038, .0015, 2), 2 * hh, 0).rot('x', -90).at((r + ri) / 2, y0 - hh, 0).rot('y', i * 10) for i in range(36)]
     hub = lathe([(ri + .001, y0 - h + .001), (ri + .001, y0 + h - .001), (hat, y0 + h + .001), (hat - .002, .004), (hat - .006, .0055), (.0290, .0055), (.0290, -.001), (hat - .008, -.001), (hat - .008, y0 - h + .003)][::1], 72, 'y'); return face, join(rim_ + [hub])

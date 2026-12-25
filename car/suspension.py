@@ -56,12 +56,13 @@ def build(c):
     bothF('lower_arm_#/ball_joint', lathe([(0, -.020), (.016, -.020), (.021, -.015), (.021, .006), (.024, .008), (.024, .012), (.017, .013)], 28).at(*BJ), 'steel', P_, (0, .55, -.48)); bothF('lower_arm_#/ball_joint', lathe([(.017, .012), (.020, .018), (.018, .024), (.010, .030), (.0075, .030)], 24).at(*BJ), 'rubber'); bothF('lower_arm_#/ball_joint', cyl(.0072, .050, .001, 16).at(BJ[0], BJ[1], BJ[2] + .005) + join([bolt(.007).at(BJ[0] + a, BJ[1] - .030 + b, .232) for a, b in ((-.026, 0), (.0, -.016))]), 'bolt')
     # the stabilizer, its rubbers and links
     LB = np.array([1.225, .560, .285]); LT = np.array([1.262, .614, .520])
-    c.group('stabilizer', 'car', (1.018, 0, .287), S, bar=1)
-    pth = bend([LB, (1.12, .545, .285), (1.018, .46, .287), (1.018, -.46, .287), (1.12, -.545, .285), LB * [1, -1, 1]], .05, 8); A('stabilizer/bar', tube(pth, .0112, 14), 'steel_black', 'stabilizer', S, (-.20, 0, -.45), dirt=.7)
+    for s, k in (('L', 1), ('R', -1)):                       # two halves, each following its own wheel: the bar twists between them
+        c.group('stabilizer_' + s, 'car', (1.018, 0, .287), S, bar=1)
+        A('stabilizer/bar_' + s, tube(bend([(1.018, 0, .287), (1.018, k * .46, .287), (1.12, k * .545, .285), LB * [1, k, 1]], .05, 8), .0112, 14), 'steel_black', 'stabilizer_' + s, S, (-.20, 0, -.45), dirt=.7)
     B('stabilizer/bushing_#', box(.040, .034, .040, .010, (1.018, .30, .285)), 'rubber', 'car', S, (-.2, .05, -.32)); B('stabilizer/bushing_#', sweep(bend([(.985, .30, .256), (.996, .30, .256), (.996, .30, .309), (1.040, .30, .309), (1.040, .30, .256), (1.052, .30, .256)], .010, 5), rrect(.003, .026, .001, 2) if False else np.array([(-.0015, -.013), (.0015, -.013), (.0015, .013), (-.0015, .013)]), up=(0, 1, 0)), 'steel')
     for s, k in (('L', 1), ('R', -1)):
         a, b = LB * [1, k, 1], LT * [1, k, 1]; h = np.linalg.norm(b - a); g = (cyl(.005, h, .001, 12) + lathe([(0, -.013), (.011, -.012), (.014, 0), (.011, .012), (0, .013)], 18) + lathe([(0, -.013), (.011, -.012), (.014, 0), (.011, .012), (0, .013)], 18).at(0, 0, h)).aim(a, b)
-        A('stabilizer/link_' + s, g, 'steel_black', 'car', S, (-.1, k * .35, -.2), a=a, ap='stabilizer', b=b, bp='upright_F' + s, stretch=1); A('stabilizer/link_' + s, (bolt(.009).rot('x', 90 * k).at(0, k * .012, 0)).at(*a) + bolt(.009).rot('x', 90 * k).at(*b).at(0, -k * .012, 0), 'bolt')
+        A('stabilizer/link_' + s, g, 'steel_black', 'car', S, (-.1, k * .35, -.2), a=a, ap='stabilizer_' + s, b=b, bp='upright_F' + s, stretch=1); A('stabilizer/link_' + s, (bolt(.009).rot('x', 90 * k).at(0, k * .012, 0)).at(*a) + bolt(.009).rot('x', 90 * k).at(*b).at(0, -k * .012, 0), 'bolt')
     rear(c, S); steering(c)
 
 
@@ -121,12 +122,12 @@ def steering(c):
     A('steering/u_joint_upper', uj(UJ1, UJ2), 'steel', 'steering/intermediate', S, (.05, .16, .2)); A('steering/u_joint_lower', uj(UJ2, PIN), 'steel', 'steering/intermediate', S, (.05, .16, -.1))
     # the rack: a tube with the pinion's tower, gaiters and tie rods
     RX, RZ = RE[0], RE[2]
-    A('steering/rack_housing', cyl(.0225, .50, .003, 30, 'y').at(RX, -.25, RZ) + cyl(.029, .10, .004, 30, 'y').at(RX, .15, RZ) + lathe([(.0, -.062), (.021, -.060), (.024, -.052), (.024, .03), (.017, .046), (.0125, .052), (0, .052)], 28).aim((RX, .205, RZ), UJ2) + join([ext(outline([(-.045, -.016, .012), (.045, -.016, .012), (.045, .016, .012), (-.045, .016, .012)]), .034, .005, [circle(.007, 14) + [-.030, 0], circle(.007, 14) + [.030, 0]]).at(RX, y, RZ - .050) for y in (.10, -.205)]), 'alu_cast', 'car', S, (-.1, 0, -.34), dirt=.5)
+    A('steering/rack_housing', cyl(.0225, .50, .003, 30, 'y').at(RX, -.25, RZ) + cyl(.029, .10, .004, 30, 'y').at(RX, .15, RZ) + lathe([(.0, -.062), (.021, -.060), (.024, -.052), (.024, .03), (.017, .046), (.0125, .052), (.0125, .060), (.0085, .061), (.0085, .098), (0, .098)], 28).aim((RX, .205, RZ), UJ2) + join([ext(outline([(-.045, -.016, .012), (.045, -.016, .012), (.045, .016, .012), (-.045, .016, .012)]), .034, .005, [circle(.007, 14) + [-.030, 0], circle(.007, 14) + [.030, 0]]).at(RX, y, RZ - .050) for y in (.10, -.205)]), 'alu_cast', 'car', S, (-.1, 0, -.34), dirt=.5)
     A('steering/rack_motor', lathe([(0, 0), (.030, 0), (.036, .006), (.036, .085), (.030, .092), (0, .092)], 32, 'y').at(RX - .055, -.055, RZ + .030) + box(.05, .055, .05, .01, (RX - .028, .02, RZ + .015)), 'alu_cast', 'steering/rack_housing', S, (-.25, 0, -.28)); A('steering/rack_motor', box(.036, .045, .026, .004, (RX - .055, -.01, RZ + .075)), 'cable')
     c.group('steering/rack', 'car', (RX, 0, RZ), S, rack=1); A('steering/rack_bar', cyl(.0125, .60, .001, 20, 'y').at(RX, -.30, RZ), 'steel', 'steering/rack', S, (-.1, 0, -.50))
     n = 9; zz = np.linspace(0, .088, 2 * n + 1); g = [(.0245 - .010 * z / .088 + (.006 if i % 2 else -.001), z) for i, z in enumerate(zz)]
     B('steering/boot_#', lathe([(.0232, -.012), (.0245, -.010)] + g + [(.0095, .094), (.0085, .100), (.0065, .100)], 26, 'y').at(RX, .245, RZ), 'rubber', 'car', S, (-.1, .14, -.34))
     for s, k in (('L', 1), ('R', -1)):
         a, b = RE * [1, k, 1], TE * [1, k, 1]; h = np.linalg.norm(b - a); u = 'upright_F' + s
-        A('steering/tie_rod_' + s, (cyl(.0072, h - .055, .001, 14) + lathe([(0, -.016), (.012, -.011), (.0155, 0), (.011, .012), (.008, .018)], 20)).aim(a, b), 'steel', 'car', S, (-.05, k * .22, -.34), a=a, ap='steering/rack', b=b, bp=u)
+        A('steering/tie_rod_' + s, (cyl(.0072, h - .055, .001, 14) + lathe([(0, -.016), (.012, -.011), (.0155, 0), (.011, .012), (.008, .018)], 20)).aim(a, b), 'steel', 'car', S, (-.05, k * .22, -.34), a=a, ap='steering/rack', b=b, bp=u, stretch=1)
         A('steering/tie_rod_end_' + s, (cyl(.0115, .062, .002, 6).at(0, 0, h - .085) + lathe([(.0075, h - .098), (.0125, h - .098), (.0125, h - .089), (.0075, h - .089)], 6)).aim(a, b) + lathe([(0, .016), (.011, .016), (.0165, .010), (.0165, -.004), (.012, -.010)], 22).rot('x', 180).at(*b).at(0, 0, 0), 'steel', 'steering/tie_rod_' + s, S, (-.05, k * .34, -.34)); A('steering/tie_rod_end_' + s, bolt(.009).rot('x', 180).at(b[0], b[1] - k * .004, b[2] - .032) + cyl(.0055, .042, .001, 12).at(b[0], b[1] - k * .004, b[2] - .036), 'bolt'); A('steering/tie_rod_end_' + s, lathe([(.0155, -.004), (.017, -.010), (.013, -.018), (.0075, -.021)], 20).at(*b), 'rubber')

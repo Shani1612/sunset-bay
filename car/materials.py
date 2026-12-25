@@ -1,14 +1,15 @@
 """What the parts are made of. Each: colour (sRGB hex), metalness, roughness, and extras:
-cc clear coat, op opacity, em emissive colour, tex a tiling texture (car/textures.py), ts its size in metres,
+cc clear coat, op opacity, em emissive colour, tex a tiling texture (drawn in car_rig.js), ts its size in metres,
 dirt how much road dust settles on it (0..1, worked into the vertex colours), two both sides drawn."""
 M = {
     # outside
     'paint':       dict(c='#8f1d22', m=.55, r=.34, cc=1, flake=1),
     'paint_in':    dict(c='#7a191d', m=.35, r=.45, cc=.4),                       # the shell's inside faces
     'gloss_black': dict(c='#0b0b0d', m=.0, r=.12, cc=1),
-    'plastic':     dict(c='#1d1e20', m=0, r=.72, tex='grain', ts=.10),
+    'plastic':     dict(c='#1d1e20', m=0, r=.72, tex='grain', ts=.04),
     'plastic_sm':  dict(c='#17181a', m=0, r=.48),
     'rubber':      dict(c='#141414', m=0, r=.86, dirt=.25),
+    'tire_mark':   dict(c='#3a3a3a', m=0, r=.7),
     'tread':       dict(c='#1a1a1a', m=0, r=.93, dirt=.45),
     'seal':        dict(c='#0d0d0e', m=0, r=.8),
     'chrome':      dict(c='#d9dcdf', m=1, r=.07),
@@ -24,26 +25,26 @@ M = {
     'steel_black': dict(c='#1e1f21', m=.45, r=.5, dirt=.55),
     'steel':       dict(c='#8d9093', m=.9, r=.42, dirt=.3),
     'bolt':        dict(c='#a59c86', m=.95, r=.4),                              # yellow zinc
-    'cast_iron':   dict(c='#63605c', m=.8, r=.66, tex='cast', ts=.06, dirt=.35, rust=.5),
+    'cast_iron':   dict(c='#63605c', m=.8, r=.66, tex='cast', ts=.06, dirt=.35, rust=.35),
     'disc_face':   dict(c='#b4b2ae', m=1, r=.30, tex='brushed', ts=.05),
     'alu_cast':    dict(c='#a5a7a8', m=.85, r=.55, tex='cast', ts=.07, dirt=.2),
     'alu':         dict(c='#c3c6c8', m=1, r=.33, tex='brushed', ts=.06),
     'alloy':       dict(c='#9da1a6', m=.9, r=.27, cc=.6),
     'alloy_dark':  dict(c='#303236', m=.7, r=.35, cc=.5),
     'spring':      dict(c='#25282c', m=.3, r=.42, cc=.3, dirt=.3),
-    'stainless':   dict(c='#a39b8f', m=1, r=.36, dirt=.35, tex='brushed', ts=.09),
-    'cat_steel':   dict(c='#8a7a69', m=.95, r=.42, dirt=.3),
+    'stainless':   dict(c='#8f8c87', m=1, r=.36, dirt=.35, tex='brushed', ts=.09),
+    'cat_steel':   dict(c='#6f655b', m=.95, r=.42, dirt=.3),
     'foil':        dict(c='#c2c5c8', m=1, r=.38, dirt=.3, tex='foil', ts=.12),
     'copper':      dict(c='#b56a3a', m=1, r=.35),
     'tank':        dict(c='#19191b', m=0, r=.6, dirt=.55),
-    'undertray':   dict(c='#222325', m=0, r=.82, dirt=.6, tex='grain', ts=.12),
+    'undertray':   dict(c='#222325', m=0, r=.82, dirt=.6, tex='grain', ts=.04),
     'felt':        dict(c='#2a2b2d', m=0, r=1, tex='carpet', ts=.10, dirt=.35),
     'line':        dict(c='#3d5a44', m=.4, r=.45, dirt=.3),                       # coated brake and fuel pipe
     'zinc':        dict(c='#b9bcb8', m=.9, r=.45),
     'brass':       dict(c='#b08d45', m=1, r=.35),
     'grease':      dict(c='#3a2d1a', m=0, r=.3),
     # under the bonnet
-    'cover':       dict(c='#1a1b1d', m=0, r=.55, tex='grain', ts=.08),
+    'cover':       dict(c='#1a1b1d', m=0, r=.55, tex='grain', ts=.04),
     'nylon':       dict(c='#232426', m=0, r=.5, dirt=.15),
     'white_pl':    dict(c='#d9dad2', m=0, r=.45, op=.86),
     'red_pl':      dict(c='#a51c1c', m=0, r=.45),
@@ -54,8 +55,8 @@ M = {
     'cable':       dict(c='#111112', m=0, r=.6),
     'label':       dict(c='#e6e4dc', m=0, r=.55),
     # inside
-    'dash':        dict(c='#202124', m=0, r=.78, tex='grain', ts=.07),
-    'dash_low':    dict(c='#2c2d30', m=0, r=.8, tex='grain', ts=.07),
+    'dash':        dict(c='#202124', m=0, r=.78, tex='grain', ts=.04),
+    'dash_low':    dict(c='#2c2d30', m=0, r=.8, tex='grain', ts=.04),
     'fabric':      dict(c='#3a3c41', m=0, r=.95, tex='fabric', ts=.10),
     'fabric_acc':  dict(c='#54585f', m=0, r=.95, tex='fabric', ts=.06),
     'leather':     dict(c='#1f2022', m=0, r=.52, tex='leather', ts=.12),
