@@ -7171,7 +7171,8 @@ function fightPose(p,e,dt,o){
   const L=r.L,h=r.h;L.set(r.base.subarray(0,NB*4));_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);h[0]=_fpv.x;h[1]=_fpv.y;h[2]=_fpv.z;
   if(p.w&&near){const f=e===player?1:1-smoothS(MOBILE?6:11,MOBILE?9:16,e.dc||0);posture(r,L,h,((p.w.Idle||0)+(p.w.Walk||0))*f,r.T==='hero'?p.w.Idle||0:0);}
   if(busy)fightLayers(r,e,F,dt,o,L,h);
-  if(F&&!(F.doll&&!F.react)){const A=e.act&&ACT[e.act.n];plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(o.speed||0)<0.3&&(F.guard>0.4||!!A||!!F.react||!!e.push));}
+  if(F&&!(F.doll&&!F.react)){const A=e.act&&ACT[e.act.n],hurt=!e.kn&&(A?A.hurt&&!A.noLook&&e.act.n!=='Knock':!!F.react||clock-(F.hcT||-9)<0.9&&F.guard<0.5&&(o.speed||0)<0.3);
+    hurtFeet(r,e,F,dt,L,h,hurt);plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(hurt||(o.speed||0)<0.3)&&(F.guard>0.4||!!A||!!F.react||!!e.push||F.hw>0.02),hurt);}
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
@@ -7254,7 +7255,20 @@ function legTo(r,L,h,a,tx,ty,tz){const X=r.X,A=a*3,K=A+3,T=A+6;
   qCMul(L,(a+2)*4,r.W,(a+1)*4,foot,0);rigFK(r,L,h);}
 // in a fight a foot that is down stays where it is while the body goes over it; too far from under him, it takes a step.
 // F.ft: for each foot how far it is (world) from where the pose has it, whether it is down, and a step's own time
-function plantFeet(r,e,F,dt,L,h,on){
+// under a blow the legs are not the clip's (each of them, and its mirror image, stands otherwise, and the feet would jump from
+// one to the next): one stance, the foot that was in front stays in front, both soles flat; plantFeet makes the steps
+const _hf=new Float64Array(12);
+function hurtFeet(r,e,F,dt,L,h,on){
+  if(on&&!(F.hw>0)){rigFK(r,L,h);F.hm=r.X[13*3+2]-r.X[21*3+2]>=-0.03;}
+  F.hw=clamp((F.hw||0)+(on?dt*14:-dt*7),0,1);if(F.hw<=0)return;const w=smoothS(0,1,F.hw);
+  let c=clipFor(r,'RHead');if(!c)return;if(c.lead===undefined){clipAt(r,c,0,_LG,_hg);rigFK(r,_LG,_hg);c.lead=r.X[13*3+2]>=r.X[21*3+2];}
+  if(c.lead!==F.hm)c=clipFor(r,'RHead',true);clipAt(r,c,0,_LG,_hg);rigFK(r,_LG,_hg);const G=r.W.slice(),P=_hf;[12,20].forEach((b,k)=>{for(let i=0;i<3;i++)P[k*3+i]=r.X[b*3+i];});
+  rigFK(r,L,h);const X=r.X;[12,20].forEach((b,k)=>{for(let i=0;i<3;i++)P[6+k*3+i]=X[b*3+i]*(1-w)+P[k*3+i]*w;});
+  for(const b of [10,11,18,19])qMix(L,b*4,L,b*4,_LG,b*4,w);rigFK(r,L,h);
+  let low=-9;const l=r.leg*0.988;[10,18].forEach((a,k)=>{const q=6+k*3,dh=Math.hypot(P[q]-X[a*3],P[q+2]-X[a*3+2]);low=Math.max(low,X[a*3+1]-P[q+1]-Math.sqrt(Math.max(0.05,l*l-dh*dh)));});h[1]-=low>0?low:Math.max(low,-0.14)*0.7*w;rigFK(r,L,h);      // (and he does not sit: the straighter leg nearly straight)
+  [10,18].forEach((a,k)=>{const q=6+k*3;legTo(r,L,h,a,P[q],P[q+1],P[q+2]);const f=(a+2)*4;qCMul(_fq,8,r.W,(a+1)*4,G,f);qMix(L,f,L,f,_fq,8,w);qMix(L,f+4,L,f+4,_LG,f+4,w);rigFK(r,L,h);});
+}
+function plantFeet(r,e,F,dt,L,h,on,hurt){
   if(!on&&!F.ft)return;if(!F.ft)F.ft=[0,1].map(()=>({x:0,z:0,dn:false,s:1,lx:0,lz:0,ox:0,oz:0}));
   rigFK(r,L,h);const s=Math.sin(e.a),c=Math.cos(e.a),X=r.X,U=F.ft;let any=false,low=0;
   [13,21].forEach((b,k)=>{const f=U[k],x=e.x+X[b*3]*c+X[b*3+2]*s,z=e.z-X[b*3]*s+X[b*3+2]*c,dn=on&&X[b*3+1]-r.toe<0.055;
@@ -7262,12 +7276,12 @@ function plantFeet(r,e,F,dt,L,h,on){
     else if(!f.dn){f.dn=true;f.s=1;f.wx=x+f.x;f.wz=z+f.z;f.up=0;}
     else if(f.s<1){f.s=Math.min(1,f.s+dt/f.T);const w=1-smoothS(0,1,f.s);f.x=f.ox*w;f.z=f.oz*w;f.up=Math.sin(Math.PI*f.s)*f.hi;if(f.s>=1){f.wx=x;f.wz=z;f.up=0;}}
     else{f.x=f.wx-x;f.z=f.wz-z;const d=Math.hypot(f.x,f.z),o=U[1-k];if(d>1.2){f.x=f.z=0;f.wx=x;f.wz=z;}
-      else if(d>(o.s<1?0.26:0.11)){f.s=0;f.ox=f.x;f.oz=f.z;f.T=clamp(0.24-d*0.22,0.11,0.2);f.hi=Math.min(0.09,0.03+d*0.16);}}
+      else if(d>(o.s<1?(hurt?0.42:0.26):hurt?0.15:0.11)){f.s=0;f.ox=f.x;f.oz=f.z;f.T=hurt?clamp(0.15+d*0.18,0.16,0.24):clamp(0.24-d*0.22,0.11,0.2);f.hi=Math.min(0.09,(hurt?0.04:0.03)+d*0.16);}}
     if(Math.hypot(f.x,f.z)>0.004||f.up)any=true;});
   if(!any){if(!on)F.ft=null;return;}
   // (a leg too short for it: the hips come down)
   [10,18].forEach((a,k)=>{const f=U[k],A=a*3,T=A+6,tx=X[T]+f.x*c-f.z*s,tz=X[T+2]+f.x*s+f.z*c,dh=Math.hypot(tx-X[A],tz-X[A+2]),l=r.leg*0.995,v=X[A+1]-X[T+1]-(f.up||0);if(dh<l)low=Math.max(low,v-Math.sqrt(l*l-dh*dh));});
-  low=Math.min(low,0.1);r.lw=(r.lw||0)+clamp(low-(r.lw||0),-dt*0.7,dt*0.7);low=r.lw;
+  low=Math.min(low,0.1);r.lw=(r.lw||0)+clamp(low-(r.lw||0),-dt*0.7,dt*(hurt?2.2:0.7));low=r.lw;
   const T=[10,18].map((a,k)=>{const f=U[k],q=a*3+6;return [a,X[q]+f.x*c-f.z*s,X[q+1]+(f.up||0),X[q+2]+f.x*s+f.z*c];});h[1]-=low;rigFK(r,L,h);
   for(const [a,x,y,z] of T)legTo(r,L,h,a,x,y,z);
 }
