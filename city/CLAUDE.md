@@ -251,3 +251,14 @@ drawn, `AZN_<i>` a 300 m stretch drawn near by (a phone adds them only on arriva
 metres, `azIn`, `azTick`, `azTrains`, `azNight`, `azSolids`). The model goes to the front of `WARM`: without it the Ayalon's bed is a hole.
 `e.lo` marks a low road, `e.yp` a height profile, `e.yl` a slip road with a profile that is no tunnel. After a change run
 `tools/test/az_drive.js` in the page: a car down every lane and a person along every pavement.
+
+## Signals, lamp posts and the road's paint
+- `blender/make_signals.py` makes `city/assets/signals.glb`: the signals (a round post, or a fluted one with an arm over the lanes on a street of
+  two lanes and more), the heads for people on foot with their button, and the lamp posts. The lens names (`LensRed` and so on) are what the game lights.
+- The markings come from `roads_steps.py` (step `marks`) as `[kind, street, points]`; a kind's width, dash and gap are in `TLV_PAT`. Kind 5 is a bus
+  lane's single yellow line, 10 its double one. Of the arrows, `y` is a yellow one and `d` a diamond.
+- What is read from the aerial picture point by point is in `tools/tlv/paint/`: `hashalom.json` (rectangles, a painted nose, lines `instead` of some
+  of the survey's) and `islands.json`. No file there may go to `tools/tlv/survey/`, which needs an area.
+- The Ayalon's cars are counted apart from the streets' (`tlvTraffic`: `NM`, `RM`), to 650 m on a computer.
+- `tools/test/roads_all.sh LOGDIR` builds and checks the roads detached (about 25 minutes); `tools/test/azr_plot.py` draws a place with its faults in
+  red; `tools/test/pub.sh` builds the published page's folder.

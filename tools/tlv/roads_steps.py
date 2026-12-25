@@ -724,7 +724,7 @@ for n_, z in enumerate(ZQ):
         if G_[-1] - G_[0] < .04 and len(G_) == len(S): T_.append(G_[0]); hold(G_[0], ti); continue
         T = None; bst = None      # (of the lines it could have, the first with nothing in its way: no lane, no house, a taper on either side; or the one with the least)
         md_ = statistics.median(G_); en = [next(x for x in S_ if x is not None) for S_ in (S, S[::-1])]; hol = G_[len(G_) // 2] - sum(en) / 2      # (a round corner is cut to its chord, a bay is filled to its)
-        for T in [md_ + max(-2, min(1.8, G_[int((len(G_) - 1) * p_)] - md_)) for p_ in (((1, .8, .6, .4, .2, 0) if hol < -.12 and not ti else (.1, .3, 0) if hol > .12 else (.7, .5, .3, 0) if ti else (.5, .3, 0)) + (1, 0) if not (sm_ and ti) else (0, .4))]:
+        for T in [md_ + max(-2, min(1.8, G_[int((len(G_) - 1) * p_)] - md_)) for p_ in (((1, .8, .6, .4, .2, 0) if hol < -.12 and not ti else (.1, .3, 0) if hol > .12 else (.7, .5, .3, 0) if ti else (.5, .3, 0)) + (.7, .85, 1, 0) if not (sm_ and ti) else (0, .4))]:
             L_ = [f(a0, T), f(a1, T)]; cst = 0; cn_ = []
             for sd, a_ in ((0, a0), (1, a1)):      # (the taper: 3 m along the kerb for each metre, 1 at least)
                 for sl_, g_ in [(.6, g) for g in (.5, 1, 1.8, 2.6, 3.6, 5)] + [(1.05, g) for g in (.5, 1, 1.5, 2, 3, 4)]:
@@ -754,7 +754,7 @@ for n_, z in enumerate(ZQ):
     SQD.append(me)
     if n_ in BIK: BIK[n_] = [[(z[0] + u[0] * k + v[0] * t, z[1] + u[1] * k + v[1] * t) for k, t in ((b0, -ln / 2), (b0, ln / 2), (b1, ln / 2), (b1, -ln / 2))] for b0, b1 in BIK[n_]]; SQD += [Polygon(g) for g in BIK[n_]]
 if SQA or SQC:
-    KL = unary_union([lanes_(g) for _, _, g, _ in KZ]); KA = unary_union([g for _, g, _, _ in KZ]); kn = lambda t: unary_union([g for t_, _, g, _ in KZ if t_ == t] or [Polygon()]).difference(KA).difference(BL.buffer(.02)).difference(KL)
+    KL = unary_union([lanes_(g).buffer(-.3) for _, _, g, _ in KZ]); KA = unary_union([g for _, g, _, _ in KZ]); kn = lambda t: unary_union([g for t_, _, g, _ in KZ if t_ == t] or [Polygon()]).difference(KA).difference(BL.buffer(.02)).difference(KL)
     a_, c_ = unary_union([g for _, g in SQA] + [KA]), unary_union([g for _, g in SQC]); ci = unary_union([g for t, g in SQZ if t] + [kn(True)]).difference(KA); a_ = a_.difference(c_.difference(KA)).difference(kn(True)).difference(kn(False)); cw = unary_union([c_, kn(False)]).difference(KA).difference(ci); c_ = unary_union([cw, ci]); KP = STRtree([g for _, _, g, _ in KZ]); KS = STRtree([g for *_, g in KZ])
     R = unary_union([R, a_.buffer(.01)]).difference(c_); isl = unary_union([isl, ci.buffer(.01)]).difference(a_.buffer(.01)).difference(cw); W = unary_union([W, cw.buffer(.01)]).difference(a_.buffer(.01)).difference(ci)
     zn = unary_union([g for _, g in SQA + SQC]).buffer(3.2); zp = polys(zn); zt = STRtree(zp); RC2, IC2, WC2 = Cut(R, 60), Cut(isl, 60), Cut(W, 60); kp = STRtree(SQD); up = []; dn = []; di = []      # (no spikes, no slivers beside them; the corners a little round)
@@ -893,8 +893,8 @@ for c in RJ['signs']:
     ZSQ.append(q); ZS.append([round(v, 2) for p in P_ for v in p])
 say('stop lines', len(ZS), 'of', len(LQ))
 # ---- the markings: from each road's line and lanes. A street that runs on over several pieces of the map is one line, its dashes too
-# kinds: 0 lanes 801, 1 the same before a junction, 2 double solid 803, 3 warning 805, 4 solid, 5 a bus lane's yellow, 6 blocks 808
-PAT = {0: (1, 2), 1: (1, 1), 2: None, 3: (2, 1), 4: None, 5: (4.5, 1.5), 6: (1, 1)}
+# kinds: 0 lanes 801, 1 the same before a junction, 2 double solid 803, 3 warning 805, 4 solid, 5 a bus lane's yellow, 6 blocks 808, 10 a bus lane's yellow in two rows
+PAT = {0: (1, 2), 1: (1, 1), 2: None, 3: (2, 1), 4: None, 5: (4.5, 1.5), 6: (1, 1), 10: (1.3, .9)}
 def norms(P):
     o = []
     for i, p in enumerate(P):
@@ -1073,14 +1073,15 @@ def bits_(h, A): h = h.difference(A); return [q for q in getattr(h, 'geoms', [h]
 BK = []
 for s, (A_, r_, *_) in zip(survey.ALL, SVS):
     MK = [(kd, k, q) for kd, k, h in MK for q in ([h] if not h.intersects(A_) else [q for q in bits_(h, A_) if q.length >= RR.LINE_MIN])]; AR = [a for a in AR if not A_.contains(Point(a[:2]))]; ZS = [q for q in ZS if not A_.contains(Point((q[0] + q[4]) / 2, (q[1] + q[5]) / 2))]
-    for c in s['along']:
+    pt_ = json.load(open(D + '/paint/hashalom.json')) if s is survey.ALL[0] else {}
+    for c in [c for i, c in enumerate(s['along']) if i not in pt_.get('instead', [])]:      # (instead: those read again, point by point, in the paint file)
         l = LineString([p for i, p in enumerate([p for k in c['of'] for p in E[k]['P']]) if i == 0 or 1]); l = LineString([p for i, p in enumerate(l.coords) if i == 0 or math.dist(p, l.coords[i - 1]) > .02])
         for o in c['off']: v = 'x' if 'x' in c else 'z'; b_ = box(c['x'][0], -9e3, c['x'][1], 9e3) if v == 'x' else box(-9e3, c['z'][0], 9e3, c['z'][1]); MK += [(c['kind'], c['of'][0], q) for q in bits_(fair(l.offset_curve(o) if o else l).intersection(b_).intersection(r_.buffer(-.12)), Polygon())]
-    MK += [(c['kind'], -1, q) for c in s['line'] for q in bits_(fair(LineString(c['p'])).intersection(r_.buffer(-.12)), Polygon())]
+    MK += [(c['kind'], -1, q) for c in s['line'] + pt_.get('line', []) for q in bits_(fair(LineString(c['p'])).intersection(r_.buffer(-.12)), Polygon())]
     ra_ = R.intersection(A_).buffer(-.2)
     for (x0, y0), (x1, y1) in [(g.coords[0], g.coords[-1]) for q in s['stop'] for g in bits_(LineString(q).intersection(ra_), Polygon()) if g.length > 1.5]: l = math.dist((x0, y0), (x1, y1)); n_ = ((y0 - y1) / l * .15, (x1 - x0) / l * .15); ZS.append([round(v, 2) for v in (x0 - n_[0], y0 - n_[1], x1 - n_[0], y1 - n_[1], x1 + n_[0], y1 + n_[1], x0 + n_[0], y0 + n_[1])])
-    pt_ = json.load(open(D + '/paint/hashalom.json')) if s is survey.ALL[0] else {}
     for q in pt_.get('quads', []): ZS.append(q)
+    AR += pt_.get('mark', [])                      # (a bus lane's own: y yellow, d a diamond)
     for l in pt_.get('outline', []):               # (a painted island's outline keeps its corners: no curve through them)
         for a, b in zip(l, l[1:]):
             d_ = math.dist(a, b); t = ((b[0] - a[0]) / d_ * .075, (b[1] - a[1]) / d_ * .075)
@@ -1180,7 +1181,7 @@ for e in E.values():
     if not e['draw']: continue
     s0, s1 = (min(rn(e['a']), e['L'] / 2), e['L'] - min(rn(e['b']), e['L'] / 2)) if e['lo'] else (e['s0'], e['s1']); yp = e['src'].get('yp') or [[0, N[e['a']].get('y') or 0], [e['L'], N[e['b']].get('y') or 0]]
     ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], sv=1 if e['src'].get('sv1') else 0, type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp']))
-mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in MK] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
+mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in [(5 if m[0] == 10 else m[0], *m[1:]) for m in MK]] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)])] for a in AR]
 SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).difference(unary_union([rect(z[:2], z[2:4], (z[5] - z[4]) / 2 + 5, z[6] + 9) for z in ZQ if survey.inside(*z[:2])] + [Polygon(g).buffer(3) for g in s['bike']])).area, 1), sum(any(math.dist(z[:2], o_[:2]) < 3 and apart(z[:2], z[2:4], o_) < 1 for z in ZQ for o_ in [survey.crossing(c)]) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
 json.dump(dict(sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))

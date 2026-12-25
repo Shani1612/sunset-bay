@@ -4,7 +4,7 @@
   const E = R.edges.filter(e => e.draw && e.T), P = {}, seen = new Set(), mk = [];
   for (const l of R.rq.values()) for (const q of l) if (!seen.has(q)) { seen.add(q); if (q.k === 'j') (P[q.k] || (P[q.k] = [])).push((q.t === undefined ? q.p : [0, 2, 4].map(i => [TR.a[q.t + i], TR.a[q.t + i + 1]])).map(p => [r(p[0]), r(p[1])])); }
   const Z = D.azr;
-  for (const c of Z.mk) { const Q = []; let x = 0, z = 0; for (let i = 2; i < c.length; i += 2) { x += c[i]; z += c[i + 1]; Q.push([r(x / 100), r(z / 100)]); } mk.push([[0, 0, 0, 0, 0, 3, 8][c[0]], c[1], [.1, .1, .3, .15, .1, .15, .3][c[0]], Q]); }
+  for (const c of Z.mk) { const Q = []; let x = 0, z = 0; for (let i = 2; i < c.length; i += 2) { x += c[i]; z += c[i + 1]; Q.push([r(x / 100), r(z / 100)]); } mk.push([[0, 0, 0, 0, 0, 3, 8, 7, 7, 0, 3][c[0]], c[1], [.1, .1, .3, .15, .1, .15, .3, .4, 1, 0, .36][c[0]], Q]); }
   for (const q of Z.zs) mk.push([2, -1, .3, [[r((q[0] + q[6]) / 2), r((q[1] + q[7]) / 2)], [r((q[2] + q[4]) / 2), r((q[3] + q[5]) / 2)]]]);
   P.x = Z.zq.map(z => [[-1, z[4]], [1, z[4]], [1, z[5]], [-1, z[5]]].map(([s, o]) => [r(z[0] + z[2] * s * z[6] / 2 - z[3] * o), r(z[1] + z[3] * s * z[6] / 2 + z[2] * o)]));
   for (const z of Z.zq) { const c = (z[4] + z[5]) / 2, h = (z[5] - z[4]) / 2; mk.push([1, -1, z[6], [-h + .2, h - .2].map(o => [r(z[0] - z[3] * (c + o)), r(z[1] + z[2] * (c + o))])]); }

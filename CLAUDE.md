@@ -43,7 +43,7 @@ Every script takes the tools directory as its first argument (`D=tools/test`), a
 |---|---|
 | `python3 tools/test/syn.py city/index.html` | Syntax check; prints `0` when the script is OK |
 | `node tools/test/cg_quick.js $D` | Load the game and time a tick; expect `errors []` |
-| `node tools/test/cg_perf.js $D` | Draw calls and JS time for three views |
+| `node tools/test/cg_perf.js $D` | Draw calls and JS time in four places (about 3 minutes) |
 | `node tools/test/cg_view2.js $D OUTDIR 'name\|[x,y,z]\|[tx,ty,tz]\|fov' ...` | Screenshots at 768×432 (set `W` and `H` for bigger ones). Takes about 25 s a view. Output goes to `$D/OUTDIR`. |
 | `tools/test/q.sh 'return ...'` | Evaluate code in the running game, with `g` the game and `h=g.hw` |
 

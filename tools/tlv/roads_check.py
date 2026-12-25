@@ -363,6 +363,7 @@ for n, L in inc.items():
     f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
     for b2_, b, _, w, _ in RR.steps(g):
         if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True), predicate='intersects')) and (w > 3 or w < 1.5): continue      # (the straight piece of kerb a crossing comes to: rule 6)
+        if w < 1.6 and len(ZN_.query(Point(b).buffer(4), predicate='intersects')) > 1: continue      # (the round nose of a street's middle, between its two crossings)
         if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
         if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
 for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
