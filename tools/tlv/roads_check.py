@@ -2,14 +2,19 @@
 Run: tools/test/roads_check.sh, or: python tools/tlv/roads_check.py DUMP.json [-v] [-o faults.json]   (DUMP: tools/test/roads_dump.js's value)"""
 import collections, json, math, sys, time, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import road_rules as RR
+import road_rules as RR, survey
 import shapely
 from numpy import arange as np_
 from shapely import STRtree
 from shapely.geometry import box, LineString, Point, Polygon
 from shapely.ops import unary_union
 t0 = time.time(); J = json.load(open(sys.argv[1])); J = json.loads(J) if isinstance(J, str) else J; E = {e['k']: e for e in J['e']}; N = J['n']; F = collections.defaultdict(list)
-def bad(k, x, z, why=''): F[k].append((round(x, 1), round(z, 1), why))
+# (inside a surveyed crossing, ROADS_RULES.md 0a, the picture is the rule: its lanes, bends and lines are what is really there, and only what would be
+# wrong anywhere counts: a house or a lawn on the road, a height that jumps, a marking off the asphalt or over a crossing, a crossing joined to nothing)
+SEEN_ = {'off its OSM line', 'lanes not as in OSM', 'lanes change without a taper', 'width jumps', 'lane width', 'break in the line', 'radius too small', 'slanting crossing', 'marking not on its lane', 'marking across a junction', 'two crossings side by side', 'crossing that is not in the picture', 'step in the kerb', 'slit in an island', 'island not round', 'crossing on a crumb of an island', 'hook in a marking', 'lane crosses itself'}; SVN = collections.Counter()
+def bad(k, x, z, why=''):
+    if k in SEEN_ and survey.inside(x, z, 3): SVN[k] += 1; return
+    F[k].append((round(x, 1), round(z, 1), why))
 def norms(P):                                      # (as tlvNorms)
     o = []
     for i, p in enumerate(P):
@@ -318,6 +323,7 @@ for k, e in E.items():
     if k not in OW: ex_['no line of their own in the OSM data here'] += 1; continue
     w = OW[k]; q = LineString(e['P'])
     if w['keep']: ex_['Dizengoff Center'] += 1; continue
+    if e.get('sv') or k in survey.EDGES: ex_['surveyed'] += 1; continue
     if w['n'] and w['n'] != e['lf'] + e['lb'] and not (w['n'] == 1 and e['lf'] == e['lb'] == 1): m = q.interpolate(.5, normalized=True); bad('lanes not as in OSM', m.x, m.y, 'edge %d: %d, OSM %d' % (k, e['lf'] + e['lb'], w['n']))
     near = {j for n in (e['a'], e['b']) for i in AT_[n] for m in (E[i]['a'], E[i]['b']) for j in AT_[m] if j != k and j in OL}; worst = (0,); joined = 0
     for i in range(int(q.length / 1.5) + 1):
@@ -328,7 +334,9 @@ for k, e in E.items():
         if d > worst[0]: worst = (d, p)
     if joined: ex_['beside the road they join'] += 1
     if worst[0] > 1: bad('off its OSM line', worst[1].x, worst[1].y, 'edge %d %s %.1f m' % (k, e['name'] or e['type'], worst[0]))
-print('bends as sharp as OSM draws them, under the class radius:', len(SHARP)); print('OSM:', len(OW), 'roads on a line of their own;', dict(ex_))
+for n_, d_, c_, w_ in J.get('sv', []):
+    if d_ > 3 or c_ < w_: bad('not as surveyed', *Polygon(survey.ALL[n_]['area']).centroid.coords[0], '%.1f m2 of asphalt, %d of %d crossings' % (d_, c_, w_))
+print('surveyed crossings:', len(survey.ALL), dict(SVN)); print('bends as sharp as OSM draws them, under the class radius:', len(SHARP)); print('OSM:', len(OW), 'roads on a line of their own;', dict(ex_))
 LOT_ = unary_union([Polygon(a[0], a[1:]).buffer(0) for a in json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/az.json.txt')).get('lot2', [])])
 ENDS = STRtree([Point(N[n][:2]) for n, L in inc.items() if len(L) == 1])      # (where a road ends its asphalt just stops)
 # ---- a step in the kerb: out and back within 4.5 m, by a junction

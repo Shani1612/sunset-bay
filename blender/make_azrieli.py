@@ -443,6 +443,12 @@ for i, j, k in ((1175, 1860, .75), (1210, 1875, .6), (1280, 1850, .85), (1262, 1
 hedge_([PXG(*p) for p in ((1090, 1800), (1100, 1770), (1140, 1768))], .9, False); hedge_([PXG(*p) for p in ((1150, 1840), (1165, 1880), (1210, 1900), (1290, 1885))], .8, False)
 for i, j in ((548, 1770), (600, 1778), (650, 1786), (590, 1795), (712, 1822), (745, 1838), (822, 1845), (850, 1850), (880, 1856), (518, 870), (476, 960), (490, 942), (433, 1080), (428, 1112), (396, 1180), (385, 1210), (352, 1330), (349, 1355), (330, 1420), (1100, 1880), (1140, 1890), (1185, 1935)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 2, 0, .33])
 BIG = [[1868, 398, 0, -1.5, 2.1], [1872, 410, 0, -1.8, 2.5], [1866, 420, 0, -1.6, 2.2], [1870, 432, 0, -1.8, 2.5], [1865, 443, 0, -1.6, 2.1], [1869, 455, 0, -1.7, 2.3]]      # (the big trees on the Ayalon's east bank)
+# (the crossing by HaShalom as it was read from the aerial picture: tools/tlv/survey; its own trees, lamps, lights and poles)
+SVA = Polygon(json.load(open(ROOT + '/tools/tlv/survey/hashalom.json'))['area']); SVT = json.load(open(ROOT + '/tools/tlv/survey/things/hashalom.json')); SVB = SVA.buffer(12)
+GT = [t for t in GT if not (t[2] == 0 and any(math.dist(t[:2], u[:2]) < 5 for u in SVT['tree']))] + [[x, z, k, 0, s] for x, z, k, s in SVT['tree']]
+fc_ = {'z': (0., -1.), 'x': (.94, .34), '-x': (-.94, -.34), 'ne': (.6, -.8)}; A['sg'] = [[x, z, *fc_[k], 'x' if 'x' in k else 'z'] for x, z, k in SVT['signal']]; A['pm'] = SVT['palm']; A['sva'] = [[list(p) for p in SVA.exterior.coords[:-1]]]
+rd_ = Polygon(json.load(open(ROOT + '/tools/tlv/survey/hashalom.json'))['road']).exterior; A['lp'] = [[x, z, round(math.atan2((q := rd_.interpolate(rd_.project(Point(x, z)))).x - x, q.y - z), 2)] for x, z, _ in SVT['lamp']]
+A['trees'] = [t for t in A['trees'] if not SVB.contains(Point(t[:2]))]
 A['rt'] = RT + GT + BIG; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
 json.dump(A, open(ROOT + '/city/assets/tlv/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 def bench(x, z, an): bx('az_paint', x, z, 1.9, .5, .40, .47, an, (.36, .22, .12), True); ca, sa = math.cos(an), math.sin(an); bx('az_paint', x - sa * .27, z + ca * .27, 1.9, .06, .55, .9, an, (.36, .22, .12), True); [bx('az_paint', x + ca * u, z + sa * u, .07, .5, 0, .42, an, DARK) for u in (-.75, .75)]
@@ -456,7 +462,7 @@ def HSC(p):                                                        # (and at the
     for z in ZX_:
         if not (1700 < z[0] < 1760 and 485 < z[1] < 540): continue
         u = (p.x - z[0]) * z[2] + (p.y - z[1]) * z[3]; v = (p.x - z[0]) * -z[3] + (p.y - z[1]) * z[2]
-        if abs(v) < z[6] / 2 + 3 and (z[5] + .25 < u < z[5] + 1.6 or z[4] - 1.6 < u < z[4] - .25): return True
+        if abs(u) < z[6] / 2 + 3 and (z[5] + .1 < v < z[5] + 1.8 or z[4] - 1.8 < v < z[4] - .1): return True
     return False      # (steel bollards along the corner's kerb, 0.7 m in: 18.7.2023, 21.3.2025)
 for k_, *c in KB:
     P_ = [(c[0] / 100, c[1] / 100)]
@@ -690,8 +696,24 @@ for nme in ('station0', 'station1'):
     bx('az_paint', c.x, c.y - 4, 5, .3, 2.7, 3.9, 0, DARK, True); quadw('az_sign', (c.x + 2.4, c.y - 3.84), (c.x - 2.4, c.y - 3.84), 2.8, 3.8, 0, 1, .25, .5) if False else None
     for s_ in (z0, z1): quadw('az_sign', (c.x + 5, s_ + (1.75 if s_ == z1 else -1.75)), (c.x - 5, s_ + (1.75 if s_ == z1 else -1.75)), 4.7, 6.3, 0, 1, .25, .5) if s_ == z1 else quadw('az_sign', (c.x - 5, s_ - 1.75), (c.x + 5, s_ - 1.75), 4.7, 6.3, 0, 1, .25, .5)
     for z in np.arange(z0 + 4, z1 - 2, 12): bx('az_conc', c.x, z, 1, 1.6, YT, -1.45, 0, (.78, .77, .74)) if not rz.buffer(-1).contains(Point(c.x, z)) else None
-near(1775, 500); CP = rect(1775, 499.5, 24, 5.4, -.28); slab('az_panel', CP, 4.7, 5.15, W, True); lines and None      # (the white roof on round posts by the junction)
-for u_ in (-9.5, -3, 3.5, 10): x_, z_ = 1775 + u_ * math.cos(-.28), 499.5 + u_ * math.sin(-.28); wall('az_paint', circ(x_, z_, .22, 10), 0, 4.7, WHITE); lines.append(['post', round(x_, 1), round(z_, 1), .3])
+# ---- by the HaShalom crossing: the shelters, poles, the mast and the cameras, each where the aerial picture has its foot
+GRY_ = (.50, .52, .53); solid_ = lambda x, z, r=.3: lines.append(['post', round(x, 1), round(z, 1), r])
+for s_ in SVT['shelter']:                                            # (a flat white roof on round white columns, thin steel posts behind: the user's photograph 2)
+    a_, b_ = np.array(s_['a']), np.array(s_['b']); L = math.dist(a_, b_); d_ = (b_ - a_) / L; n_ = np.array((-d_[1], d_[0])); c_ = (a_ + b_) / 2; an = math.atan2(d_[1], d_[0]); near(*c_); h_ = s_['h']
+    slab('az_panel', rect(*c_, L, s_['w'], an), h_, h_ + .42, W, True); slab('az_paint', rect(*c_, L + .16, s_['w'] + .16, an), h_ + .3, h_ + .46, (.82, .83, .83), True); slab('az_lamp', rect(*c_, L - 3, .18, an), h_ - .03, h_, W, True)
+    for i in range(5):
+        p = a_ + d_ * (1.6 + (L - 3.2) * i / 4); q = p + n_ * s_['w'] * .22; wall('az_paint', circ(*q, .2, 14), 0, h_, WHITE); solid_(*q)
+        q = p - n_ * s_['w'] * .36; beam('az_paint', (q[0], 0, q[1]), (q[0], h_, q[1]), .09, STEEL); solid_(*q, .1)
+    for i in (1, 3): p = a_ + d_ * (1.6 + (L - 3.2) * (i + .5) / 4) - n_ * s_['w'] * .1; bx('az_paint', *p, 2.6, .42, .4, .47, an, (.72, .73, .73), True); [bx('az_paint', *(p + d_ * u), .08, .38, 0, .4, an, STEEL) for u in (-1, 1)]; solid_(*p, .5)
+for x, z, h_ in SVT['pole']: near(x, z); bx('az_paint', x, z, .2, .2, 0, h_, .3, GRY_, True); bx('az_paint', x + .2, z, .26, .24, 2.3, 2.95, .3, DARK, True); bx('az_paint', x, z, .3, .3, 0, .25, .3, DARK); solid_(x, z, .14)
+x, z = SVT['camera']; near(x, z); bx('az_paint', x, z, .24, .24, 0, 8.6, .3, GRY_, True); beam('az_paint', (x, 8.45, z), (x + 1.4, 8.45, z + .4), .09, GRY_); solid_(x, z, .16)      # (the tall one with the cameras)
+for u, v, y in ((1.4, .4, 8.1), (-.35, 0, 6.3), (.35, .1, 6.35), (-.3, .1, 3.9)): bx('az_paint', x + u, z + v, .3, .26, y, y + .22, .3, WHITE, True); wall('az_paint', circ(x + u, z + v, .11, 8), y - .14, y, DARK)
+for y, w_ in ((4.9, .32), (3.1, .4)): bx('az_paint', x - .26, z, .24, w_, y, y + .55, .3, (.78, .79, .78), True)
+x, z = SVT['mast']; near(x, z); wall('az_paint', circ(x, z, .2, 12), 0, 14, GRY_); solid_(x, z, .25)                      # (the lighting mast in the middle, a ring of floodlights)
+for i in range(8): a = math.pi * i / 4; q = (x + 1.15 * math.cos(a), z + 1.15 * math.sin(a)); beam('az_paint', (x, 13.7, z), (q[0], 13.9, q[1]), .06, GRY_); bx('az_paint', *q, .55, .3, 13.85, 14.0, a, GRY_, True); bx('az_lamp', *q, .46, .22, 13.82, 13.86, a, W, True)
+for x, z, u, v in SVT['noentry']:                                    # (no entry, on a post: a red disc with a white bar, on the side the wrong-way driver sees)
+    near(x, z); beam('az_paint', (x, 0, z), (x, 2.75, z), .06, STEEL); solid_(x, z, .08); s = (-v, u); C_ = lambda r, o, k: [(x - u * o + s[0] * r * math.cos(a), 2.45 + r * math.sin(a), z - v * o + s[1] * r * math.cos(a)) for a in [2 * math.pi * i / 20 for i in range(20)]][::k]
+    for k in (1, -1): poly('az_paint', C_(.31, .05, k), [(0, 0)] * 20, (.88, .88, .88)); poly('az_paint', C_(.29, .06, k), [(0, 0)] * 20, (.70, .04, .04)); poly('az_paint', [(x - u * .07 + s[0] * p, 2.45 + q, z - v * .07 + s[1] * p) for p, q in ((-.21, -.05), (.21, -.05), (.21, .05), (-.21, .05))][::k], [(0, 0)] * 4, (.9, .9, .9))
 def board(x, z, w, y0, y1, an=0.):                                   # (an advertising board on posts, a picture of its own on both faces)
     near(x, z); d = np.array((math.cos(an), math.sin(an))); p = np.array((x, z)); bx('az_paint', x, z, w + .6, .6, y0 - .3, y1 + .3, an, (.16, .16, .17), True)
     for sg in (1, -1): letters(p + d * w / 2 * sg, p - d * w / 2 * sg, y0, y1, 0, W, .36, 1, 'az_led')

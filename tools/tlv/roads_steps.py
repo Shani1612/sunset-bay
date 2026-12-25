@@ -8,7 +8,7 @@ from multiprocessing import Pool
 t0 = time.time()
 if '-t' in sys.argv: import faulthandler; faulthandler.dump_traceback_later(int(sys.argv[sys.argv.index('-t') + 1]), exit=True)
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import road_rules as RR, roads_align
+import road_rules as RR, roads_align, survey
 import shapely
 from shapely import wkb, STRtree, prepare
 from shapely.geometry import LineString, MultiPoint, Point, Polygon, box
@@ -49,7 +49,7 @@ class Cut:                                         # (a big shape in squares, to
     def area(s, h): return sum(s.p[i].intersection(h).area for i in s.t.query(h))
     def at(s, h): return unary_union([s.p[i] for i in s.t.query(h)])
 # @step junctions
-AZ = json.load(open(OUT + '/az.json.txt')); RJ = cached('align', ('roads_src.json.gz', 'osm_ref.py', 'osm_ref.json.gz', 'roads_align.py', 'road_rules.py'), lambda: roads_align.align('-v' in sys.argv)); N = RJ['nodes']; XY = RJ['XY']; say('lines')
+AZ = json.load(open(OUT + '/az.json.txt')); RJ = cached('align', ('roads_src.json.gz', 'osm_ref.py', 'osm_ref.json.gz', 'roads_align.py', 'road_rules.py', 'survey.py', 'survey/hashalom.json'), lambda: roads_align.align('-v' in sys.argv)); N = RJ['nodes']; XY = RJ['XY']; say('lines')
 # ---- the roads
 E = {}
 for k, e in enumerate(RJ['edges']):
@@ -299,6 +299,10 @@ for p_ in J3_.geometries:      # (a bump of kerb up to 8 m along the road and de
     for q in polys(l_.buffer(4).buffer(-4).difference(l_).intersection(d_)):
         if q.distance(d_.exterior) > 4.5 and .8 < q.area < 9 and not q.buffer(-.35).is_empty and f_.difference(q.buffer(.03)).intersection(q.buffer(.3)).area > .02: ad.append(q.buffer(.03).difference(unary_union([HOUSE[i].buffer(.6) for i in HOT.query(q.buffer(2))]))); nt_ += 1
 R = BU(unary_union([R] + ad), -.6, .6).simplify(.03)
+ad = []                                            # (what the rounding left or made again)
+for c_, x_, y_, w_, b_ in RR.steps(R):
+    if w_ > 1 and len(J3_.query(Point(x_).buffer(26), predicate='intersects')): l = math.dist(x_, y_); k = min(w_ * RR.PARK_TAPER, l * .9) / l; ad.append(Polygon([c_, x_, (x_[0] + (y_[0] - x_[0]) * k, x_[1] + (y_[1] - x_[1]) * k)]).buffer(.12, join_style=2).difference(unary_union([HOUSE[i].buffer(.6) for i in HOT.query(Point(x_).buffer(14))])))
+R = unary_union([R] + ad).simplify(.03)
 say('steps in the kerb drawn in', nst, 'teeth', nt_)
 OLD = Polygon(); dk = unary_union([Polygon(d) for d in AZ['deck']]); opened = unary_union([Polygon(c) for c in AZ['cut']] + [Polygon(AZ['trench'][0], AZ['trench'][1:])]).difference(unary_union([Polygon(d).buffer(.3) for d in AZ['deck']]))
 # @step islands
@@ -370,6 +374,19 @@ LAY = [(STRtree(q), q) for q in (SB, Cut(ALL, 200).p, polys(isl), polys(opened),
 with Pool(4) as p_: W = unary_union([q for o in p_.imap_unordered(pave, sorted(range(-7, 14), key=lambda i: abs(i - 3))) for q in o])
 W = unary_union([g for g in polys(W) if g.area > 12]); LAY = None
 say('the pavements done', len(polys(W)))
+# ---- a crossing read from the aerial picture (survey.py): its own kerbs and islands in place of those worked out
+SVS = [survey.shapes(s) for s in survey.ALL]
+for A_, r_, m_, f_, i_, g_ in SVS:
+    no_ = unary_union([r_, m_, opened]); w_ = A_.difference(unary_union([no_, g_, BL.intersection(A_.buffer(1))])).union(i_.difference(no_)); w_ = unary_union([q for q in polys(w_.buffer(-.05).buffer(.05)) if q.area > 2])
+    R = unary_union([R.difference(A_), r_]).buffer(.01).buffer(-.01); isl = unary_union([isl.difference(A_.buffer(.02)), m_]); W = unary_union([W.difference(unary_union([A_, r_.buffer(.01)])), w_])
+    for e in flat:                                 # (the roads inside it are drawn as one surface; those that come to it end at its edge)
+        t_ = e['q'].intersection(A_)
+        if t_.is_empty or t_.length < .5: continue
+        a_, b_ = A_.contains(Point(e['q'].coords[0])), A_.contains(Point(e['q'].coords[-1])); c_ = [e['q'].project(Point(p)) for h in getattr(e['q'].intersection(A_.exterior), 'geoms', [e['q'].intersection(A_.exterior)]) if not h.is_empty for p in h.coords]
+        if t_.length > e['L'] - 1.5 or not c_: e['inJ'] = 1; e['s0'], e['s1'] = e['L'] / 2 - .3, e['L'] / 2 + .3
+        elif a_: e['s0'] = max(c_)
+        elif b_: e['s1'] = min(c_)
+ALL = R; say('surveyed crossings', len(SVS))
 # @step cross
 from shapely.ops import nearest_points
 # (a crossing the picture shows painted in two halves, with a gap between them that is bare asphalt here: the gap is an island people wait on. It is laid
@@ -390,7 +407,7 @@ for i_, a_ in enumerate(SN_):
         lanes = unary_union([side(e['q'], 1, max(1, e['hr'] - .75)).union(side(e['q'], -1, max(1, e['hl'] - .75))) for e in (flat[i] for i in WYR.query(g.buffer(14)))])
         ends_ = [Point(q.x + n0 * o, q.y + n1 * o).buffer(.9) for e in (flat[i] for i in WYR.query(g.buffer(14))) for s0_, s1_ in ((0, min(.5, e['L'])), (e['L'], max(0, e['L'] - .5))) for q, r in [(e['q'].interpolate(s0_), e['q'].interpolate(s1_))] for h in [math.dist((q.x, q.y), (r.x, r.y)) or 1] for n0, n1 in [(-(r.y - q.y) / h, (r.x - q.x) / h)] for o in (-e['hl'] + .25, e['hl'] - .25, 0, e['hr'] - .25, -e['hr'] + .25)]      # (a road's end stays on asphalt)
         lanes = unary_union([lanes] + ends_)
-        g = [q for q in polys(BU(g.difference(unary_union([lanes, opened.buffer(.5), BL.buffer(1)])).intersection(ALL.buffer(.1)), -.55, .55)) if q.distance(c_) < 2.6 and q.area > 6]
+        g = [q for q in polys(BU(g.difference(unary_union([lanes, opened.buffer(.5), BL.buffer(1)])).intersection(ALL.buffer(.1)), -.55, .55)) if q.distance(c_) < 2.6 and 6 < q.area < 45 and not survey.inside(c_.x, c_.y, 5)]      # (more than that is no gap between two halves but a street's own middle)
         if g: isl = unary_union([isl, g[0]]); nref.append((round(c_.x), round(c_.y), round(g[0].area)))
 R = R.difference(isl) if nref else R; ALL = R; say('islands between a crossing\'s halves', len(nref), nref)
 # (each crossing of the map, on the new lines; and one across each mouth of a junction with lights that has none)
@@ -620,6 +637,10 @@ for _ in range(8):                                 # (nothing more is laid now: 
     kill = [n for n in range(len(ZQ)) if any(not mates(n, g) for g in en_[n]) or not ok_[n] and not any(ok_[m] for g in en_[n] for m in mates(n, g))]
     if not kill: break
     for n_ in sorted(kill, reverse=True): ZQ.pop(n_); q = LQ.pop(n_); ZX.remove(q[0]); nrm += 1
+for n_ in [n for n, z in enumerate(ZQ) if survey.inside(*z[:2]) or any(Polygon(s['clear']).contains(Point(z[:2])) for s in survey.ALL)][::-1]: ZQ.pop(n_); ZX.remove(LQ.pop(n_)[0])
+for s, (_, r_, *_) in zip(survey.ALL, SVS):
+    passg.append(Polygon(s['flush']))
+    for c in s['cross']: z = [round(v, 3) for v in survey.crossing(c)]; me = rect(z[:2], z[2:4], (z[5] - z[4]) / 2, z[6]); ZQ.append(z); ZX.append(me); LQ.append((me, c['sig']))
 for z in ZQ:                                       # (their kerbs dropped, or a way through the island)
     for sg, w, f in ends(z):
         md = Point(f(.9))
@@ -640,13 +661,13 @@ grass = []; dk1 = dk.buffer(1); PS16 = PS.buffer(1.6)
 for g in polys(I):
     if g.intersection(dk1).area > .15 * g.area or g.buffer(-1.05).is_empty: continue
     q = g.buffer(-.3).difference(PS16).buffer(-.5, join_style=1).buffer(.5, join_style=1); grass += [a for a in polys(q) if a.area > 5]
-BARE = Polygon([(1500, 470), (1768, 470), (1768, 514), (1500, 514)]); grass = [b for a in grass for b in polys(a.difference(BARE)) if b.area > 5]      # (Kaplan's islands by the Azrieli Center are paved, no grass and no palms: the municipality's picture of 2023, photographs of 2023 and 2025)
+BARE = Polygon([(1500, 470), (1768, 470), (1768, 514), (1500, 514)]).union(unary_union(survey.AREA)); grass = [b for a in grass for b in polys(a.difference(BARE)) if b.area > 5]      # (Kaplan's islands by the Azrieli Center are paved, no grass and no palms: the municipality's picture of 2023, photographs of 2023 and 2025)
 say('lawns'); GR = unary_union(grass); IP = I.difference(GR); GT = [Point(g['x'], g['z']).buffer(16) for g in json.load(open(OUT + '/dzout.json.txt')).get('gates', [])]
 GD = [side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + s_ + g_).difference(side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + s_ - .02)) for e in flat if not e['inJ'] for sg, s_, g_ in ((1, e['sr'], e['gr']), (-1, e['sl'], e['gl'])) if g_]
 CX = [Cut(g, 60) for g in (W, ALL, isl, opened, BL.buffer(.02))]; GO = []
 for g in GD:
     q = g.difference(unary_union([c.at(g) for c in CX] + GT)).buffer(-.35, join_style=1).buffer(.35, join_style=1); GO += [h for h in polys(q) if h.area > 3]
-GD = unary_union(GO); say('grass', len(grass), 'gardens', len(polys(GD)))
+GD = unary_union([g.difference(unary_union(survey.AREA)) for g in GO] + [g_.difference(BL) for *_, g_ in SVS]); say('grass', len(grass), 'gardens', len(polys(GD)))
 # ---- the kerbs, each a line with the pavement on its right: 'k' plain stone, 'rw' red-white
 import numpy as np
 def inside(g, M):
@@ -884,6 +905,18 @@ for e in MKE:
                 o = (e['LW'] / 2 - (k + .5) * e['lw']) * (1 if end else -1); c = side_pt(e['q'], s, o); a, b = side_pt(e['q'], s - .5, 0), side_pt(e['q'], s + .5, 0); u = (b[0] - a[0], b[1] - a[1]) if end else (a[0] - b[0], a[1] - b[1]); r = rect(c, u, .7, 3)
                 if mv[k] and not any(CLR[i].intersects(r) for i in CT.query(r)) and RI_.area(r) > .98 * r.area: AR.append([round(c[0], 2), round(c[1], 2), round(u[0], 3), round(u[1], 3), 1 if e['lw'] >= 3.2 else .75, mv[k]])
 say('arrows', len(AR))
+# ---- the surveyed crossings' own lines, stop lines and arrows
+def bits_(h, A): h = h.difference(A); return [q for q in getattr(h, 'geoms', [h]) if q.geom_type == 'LineString' and q.length > .3]
+BK = []
+for s, (A_, r_, *_) in zip(survey.ALL, SVS):
+    MK = [(kd, k, q) for kd, k, h in MK for q in ([h] if not h.intersects(A_) else bits_(h, A_))]; AR = [a for a in AR if not A_.contains(Point(a[:2]))]; ZS = [q for q in ZS if not A_.contains(Point((q[0] + q[4]) / 2, (q[1] + q[5]) / 2))]
+    for c in s['along']:
+        l = LineString([p for i, p in enumerate([p for k in c['of'] for p in E[k]['P']]) if i == 0 or 1]); l = LineString([p for i, p in enumerate(l.coords) if i == 0 or math.dist(p, l.coords[i - 1]) > .02])
+        for o in c['off']: v = 'x' if 'x' in c else 'z'; b_ = box(c['x'][0], -9e3, c['x'][1], 9e3) if v == 'x' else box(-9e3, c['z'][0], 9e3, c['z'][1]); MK += [(c['kind'], c['of'][0], q) for q in bits_((l.offset_curve(o) if o else l).intersection(b_).intersection(r_.buffer(-.12)), Polygon())]
+    MK += [(c['kind'], -1, q) for c in s['line'] for q in bits_(LineString(c['p']).intersection(r_.buffer(-.12)), Polygon())]
+    for (x0, y0), (x1, y1) in s['stop']: l = math.dist((x0, y0), (x1, y1)); n_ = ((y0 - y1) / l * .15, (x1 - x0) / l * .15); ZS.append([round(v, 2) for v in (x0 - n_[0], y0 - n_[1], x1 - n_[0], y1 - n_[1], x1 + n_[0], y1 + n_[1], x0 + n_[0], y0 + n_[1])])
+    for x, y, k, m in s['arrow']: q = E[k]['q']; t = q.project(Point(x, y)); a, b = q.interpolate(max(0, t - 1)), q.interpolate(min(q.length, t + 1)); l = a.distance(b); AR.append([x, y, round((b.x - a.x) / l, 3), round((b.y - a.y) / l, 3), 1, m])
+    for g in s['bike']: BK.append([v for p in g for v in p]); MK += [(7, -1, q) for p in ((g[0], g[1]), (g[3], g[2])) for q in bits_(LineString(p).intersection(r_.buffer(-.28)), Polygon())]
 # @step out
 prepare(GR); palm = []; PG_ = {}
 for e in flat:
@@ -906,7 +939,7 @@ def rings_(g, a=125):                              # (a shape in squares: [squar
         for q in polys(q.buffer(0)):
             if q.area > .05: cx, cz = i * a + 62, j * a + 62; o.setdefault((cx, cz), []).append([cm([(x - cx, y - cz) for x, y in list(r.coords)[:-1]]) for r in [q.exterior] + [h for h in q.interiors if Polygon(h).area > .01]])
     pk = lambda r: base64.b64encode(struct.pack('<%dh' % len(r), *r)).decode(); return [[*k, [[pk(r) for r in q] for q in v]] for k, v in o.items()]
-O = dict(attribution='© OpenStreetMap contributors (ODbL)', road=rings_(Jc), walk=rings_(W), isw=rings_(IP), grass=rings_(GR), gard=rings_(GD), flush=rings_(PS), palm=palm, zq=[z + [1 if q[1] else 0] for z, q in zip(ZQ, LQ)], zs=ZS, mk=[[kd, k] + cm(h.simplify(.01).coords) for kd, k, h in MK], ar=AR,
+O = dict(bk=BK, attribution='© OpenStreetMap contributors (ODbL)', road=rings_(Jc), walk=rings_(W), isw=rings_(IP), grass=rings_(GR), gard=rings_(GD), flush=rings_(PS), palm=palm, zq=[z + [1 if q[1] else 0] for z, q in zip(ZQ, LQ)], zs=ZS, mk=[[kd, k] + cm(h.simplify(.01).coords) for kd, k, h in MK], ar=AR,
          kerb=[[k] + cm(LineString(c).simplify(.012).coords) for k, c in kerb], ramp=[[round(v, 2) for p in q for v in p] for q in ramps])
 # (the parks' lawns, off the asphalt: a street through a park was under its grass)
 m10 = lambda r: [(x / 10, z / 10) for x, z in r]; d10 = lambda r: [[round(x * 10), round(z * 10)] for x, z in list(r.coords)[:-1]]; RC_ = Cut(R, 60); O['park'] = []; npk = 0
@@ -976,7 +1009,8 @@ rn = lambda n: 0 if len(nd_[n]) < 2 else (.6 if N[n].get('y') and all(e['lo'] an
 for e in E.values():
     if not e['draw']: continue
     s0, s1 = (min(rn(e['a']), e['L'] / 2), e['L'] - min(rn(e['b']), e['L'] / 2)) if e['lo'] else (e['s0'], e['s1']); yp = e['src'].get('yp') or [[0, N[e['a']].get('y') or 0], [e['L'], N[e['b']].get('y') or 0]]
-    ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp']))
-mk_ = [[(0, 0, 0, 0, 0, 3, 8)[kd], k, (.1, .1, .3, .15, .1, .15, .3)[kd], r3(h.coords)] for kd, k, h in MK] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
+    ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], sv=1 if e['src'].get('sv1') else 0, type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp']))
+mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in MK] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)])] for a in AR]
-json.dump(dict(pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))
+SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).area, 1), sum(any(z[:2] == [round(v, 3) for v in survey.crossing(c)[:2]] for z in ZQ) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
+json.dump(dict(sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))

@@ -10,7 +10,7 @@ from scipy.ndimage import maximum_filter1d
 from scipy.interpolate import CubicSpline
 from shapely.geometry import LineString, Point
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import road_rules as RR, osm_ref
+import road_rules as RR, osm_ref, survey
 D = os.path.dirname(os.path.abspath(__file__)); dist = math.dist
 RANK = dict(motorway=0, arterial=1, link=2, collector=3, local=4, service=5)
 TIPS = []; STIFF = []                                         # (bends that could not reach the least radius)
@@ -111,7 +111,7 @@ def rings(E):
 LIM = .9                                                     # (how far a road may go from OpenStreetMap's line, m; the rule is 1)
 def align(verbose=False):
     J = json.loads(gzip.open(D + '/roads_src.json.gz').read()); E, N = J['edges'], J['nodes']; XY = [(n['x'] / 10, n['z'] / 10) for n in N]
-    st_, note_ = osm_ref.apply(J); XY = [(n['x'] / 10, n['z'] / 10) for n in N]; XY0 = list(XY)      # (every road on OSM's own line, its lanes by OSM's tags)
+    st_, note_ = osm_ref.apply(J); survey.lines(J); XY = [(n['x'] / 10, n['z'] / 10) for n in N]; XY0 = list(XY)      # (every road on OSM's own line, its lanes by OSM's tags)
     if verbose: print('OSM', st_); print([x for x in note_ if x[1] != 'lanes' and x[1] != 'oneway'])
     # ---- a street down to an underpass is a street like any other as long as it is level: cut in two where it starts to go down (ROADS_RULES.md, 5a)
     for i in range(len(E)):
