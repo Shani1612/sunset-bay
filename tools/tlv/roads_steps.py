@@ -371,6 +371,28 @@ with Pool(4) as p_: W = unary_union([q for o in p_.imap_unordered(pave, sorted(r
 W = unary_union([g for g in polys(W) if g.area > 12]); LAY = None
 say('the pavements done', len(polys(W)))
 # @step cross
+from shapely.ops import nearest_points
+# (a crossing the picture shows painted in two halves, with a gap between them that is bare asphalt here: the gap is an island people wait on. It is laid
+# between the lanes, from a little beyond the crossing back to the island behind it, if one is near, as the street's middle goes on to its crossing)
+SN_ = [q for q in json.load(gzip.open(D + '/zebra_seen.json.gz'))['seen'] if q[4] >= 7 and q[5] >= .6]; nref = []; IP_ = polys(isl); IT_ = STRtree(IP_); ab_ = opened.buffer(4); prepare(ab_); prepare(ALL); WYR = STRtree([e['q'] for e in flat])
+for i_, a_ in enumerate(SN_):
+    for b_ in SN_[i_ + 1:]:
+        d_ = (b_[0] - a_[0], b_[1] - a_[1]); D_l = math.hypot(*d_)
+        if not 8 < D_l < 40 or abs(a_[2] * b_[2] + a_[3] * b_[3]) < .95 or abs(d_[0] * a_[2] + d_[1] * a_[3]) / D_l < .97: continue
+        gp = D_l - (a_[4] + b_[4]) / 2
+        if not 1 < gp < 9: continue
+        t_ = (a_[4] + gp) / 2 / D_l; c_ = Point(a_[0] + d_[0] * t_, a_[1] + d_[1] * t_); k_ = 1 if a_[2] * b_[2] + a_[3] * b_[3] > 0 else -1; u_ = (a_[3] + k_ * b_[3], -a_[2] - k_ * b_[2]); m_ = math.hypot(*u_); u_ = (u_[0] / m_, u_[1] / m_)      # (the street's way: square to the stripes)
+        if len(IT_.query(c_, predicate='dwithin', distance=1)) or not ALL.contains(c_) or ab_.contains(c_): continue
+        fan_ = [Polygon([(c_.x - u_[1] * .5, c_.y + u_[0] * .5), (c_.x + u_[1] * .5, c_.y - u_[0] * .5), (c_.x + (u_[0] * .97 * k + u_[1] * .24) * 46, c_.y + (u_[1] * .97 * k - u_[0] * .24) * 46), (c_.x + (u_[0] * .97 * k - u_[1] * .24) * 46, c_.y + (u_[1] * .97 * k + u_[0] * .24) * 46)]).convex_hull for k in (1, -1)]      # (what is ahead and behind along the street)
+        k_ = max(((IP_[i].area, LineString([c_, nearest_points(g, c_)[0]])) for f_ in fan_ for i in IT_.query(f_, predicate='intersects') for g in [IP_[i].intersection(f_)] if not g.is_empty), key=lambda t: t[0], default=(0, None))[1]      # (the biggest: the street's own middle, not a stone across the junction)
+        far_ = k_.coords[1] if k_ is not None else (c_.x - u_[0] * 4, c_.y - u_[1] * 4); sg_ = 1 if (far_[0] - c_.x) * u_[0] + (far_[1] - c_.y) * u_[1] < 0 else -1
+        g = LineString([(c_.x + u_[0] * 3.2 * sg_, c_.y + u_[1] * 3.2 * sg_), (c_.x, c_.y), far_]).buffer((min(4, max(2, gp)) + 4) / 2)
+        lanes = unary_union([side(e['q'], 1, max(1, e['hr'] - .75)).union(side(e['q'], -1, max(1, e['hl'] - .75))) for e in (flat[i] for i in WYR.query(g.buffer(14)))])
+        ends_ = [Point(q.x + n0 * o, q.y + n1 * o).buffer(.9) for e in (flat[i] for i in WYR.query(g.buffer(14))) for s0_, s1_ in ((0, min(.5, e['L'])), (e['L'], max(0, e['L'] - .5))) for q, r in [(e['q'].interpolate(s0_), e['q'].interpolate(s1_))] for h in [math.dist((q.x, q.y), (r.x, r.y)) or 1] for n0, n1 in [(-(r.y - q.y) / h, (r.x - q.x) / h)] for o in (-e['hl'] + .25, e['hl'] - .25, 0, e['hr'] - .25, -e['hr'] + .25)]      # (a road's end stays on asphalt)
+        lanes = unary_union([lanes] + ends_)
+        g = [q for q in polys(BU(g.difference(unary_union([lanes, opened.buffer(.5), BL.buffer(1)])).intersection(ALL.buffer(.1)), -.55, .55)) if q.distance(c_) < 2.6 and q.area > 6]
+        if g: isl = unary_union([isl, g[0]]); nref.append((round(c_.x), round(c_.y), round(g[0].area)))
+R = R.difference(isl) if nref else R; ALL = R; say('islands between a crossing\'s halves', len(nref), nref)
 # (each crossing of the map, on the new lines; and one across each mouth of a junction with lights that has none)
 NC = []; CR = collections.defaultdict(list); OLDE = RJ['edges']
 for c in RJ['crossings']:
@@ -556,7 +578,7 @@ def ends(z):
     c, u, w = z[:2], z[2:4], (-z[3], z[2])
     for sg in (1, -1):
         h = z[5] if sg > 0 else -z[4]; f = lambda o, k=0: (c[0] + w[0] * sg * (h + o) + u[0] * k, c[1] + w[1] * sg * (h + o) + u[1] * k); yield sg, (w[0] * sg, w[1] * sg), f
-IS = polys(BU(isl, -.35, .35)); IST = STRtree(IS); RCP = [Point(c[0], c[1]) for c in set(RJ['ring'].values())]; near_ = lambda g: [y for y in ZQ if g.distance(Point(y[:2])) < 24]; done = 0; bad = True; nadd = nrm = 0
+IS = polys(BU(isl, -.35, .35)); IST = STRtree(IS); RCP = [Point(c[0], c[1]) for c in set(RJ['ring'].values())]; near_ = lambda g: [y for y in ZQ if g.distance(Point(y[:2])) < 24]; done = 0; bad = True; nadd = nrm = nturn = 0; WP_ = polys(W)
 for rnd_ in range(6):
     kill = []
     for n_, z in enumerate(list(ZQ)):
@@ -569,8 +591,20 @@ for rnd_ in range(6):
             rg = any(g.distance(c_) < .1 for c_ in RCP)
             if not rg and ne > 1 and any(y is not z and Point(far_).distance(q[0]) < 7 and not q[0].intersects(LineString([f(-.5), f(.2)])) for y, q in zip(ZQ, LQ)): continue
             b = fit(far_, w, z[6], .8) if not rg and RB.contains(Point(far_)) and t < 26 and (ne < 2 or may(far_, 9)) and not LOTB.contains(Point(far_)) else None
+            if not b and not rg and ne < 2 and rnd_ < 3 and len(OSMC.query(g, predicate='dwithin', distance=14)):      # (not straight on, but round the corner: over to the nearest pavement, where the map has people cross)
+                for h_ in sorted((q for q in WP_ if q.distance(g) < 13), key=g.distance)[:3]:
+                    p0, p1 = nearest_points(g, h_); l_ = p0.distance(p1); m_ = ((p0.x + p1.x) / 2, (p0.y + p1.y) / 2)
+                    if l_ < 2.6 or not RB.contains(Point(m_)) or not may(m_, 9): continue
+                    b = fit(m_, ((p1.x - p0.x) / l_, (p1.y - p0.y) / l_), 3, .8)
+                    if b and not same(b[5], b[2]): nturn += 1; break
+                    b = None
             if b and not same(b[5], b[2]): lay(b, z[6], LQ[n_][1]); nadd += 1
-            elif rnd_ and (ne < 2 or rg or g.area < RR.ISLAND_CROSS): kill.append(n_)
+            elif rnd_ and (ne < 2 or rg or g.area < RR.ISLAND_CROSS):
+                if not rg and g.area < 40 and may(z[:2]):       # (a small island with no way on from it: the crossing moves along the street till it clears it, and goes over to the pavement)
+                    me_ = LQ[n_][0]; ZX.remove(me_); kb_ = KB; KB = kb_.difference(g.buffer(1)); prepare(KB); b = next((q for o_ in (0, 6, -6, 9, -9) if RB.contains(Point(z[0] + z[2] * o_, z[1] + z[3] * o_)) for q in [fit((z[0] + z[2] * o_, z[1] + z[3] * o_), (-z[3], z[2]), z[6])] if q), None); KB = kb_; ZX.append(me_)
+                    if b and not any(y is not z and (rect(y[:2], y[2:4], (y[5] - y[4]) / 2, y[6]).intersects(b[5]) or abs(b[2][0] * y[2] + b[2][1] * y[3]) > .8 and rect(y[:2], y[2:4], max(.5, (y[5] - y[4]) / 2 - .5), y[6] + 19).intersects(b[5])) for y in ZQ):
+                        ZX.remove(me_); ZX.append(b[5]); LQ[n_] = (b[5], LQ[n_][1]); z[:6] = [round(t, 3) for t in (*b[1], *b[2], -b[4], b[4])]; nturn += 1; break
+                kill.append(n_)
     if rnd_ in (1, 4):                             # (moved away from what the picture shows: only as the other half of one it does show)
         ok_ = [any(may((z[0] - z[3] * o, z[1] + z[2] * o), 12) for o in (z[4] / 2, 0, z[5] / 2)) for z in ZQ]; on_ = [{int(IST.nearest(Point(f(.9)))) for _, _, f in ends(z) if isl.contains(Point(f(.9)))} for z in ZQ]; good_ = {g for k, o in zip(ok_, on_) if k for g in o}
         kill += [n_ for n_ in range(len(ZQ)) if not ok_[n_] and not on_[n_] & good_]
@@ -597,7 +631,7 @@ for z in ZQ:                                       # (their kerbs dropped, or a 
             if None in T or max(T) > 5: continue
             q = lambda i, o: (lambda p: (p[0] + w[0] * (T[i] + o), p[1] + w[1] * (T[i] + o)))(f(-1, (-1, 1)[i] * (z[6] / 2 - .1)))
             ramps.append([q(0, 0), q(1, 0), q(1, 1.15), q(0, 1.15)]); rampcut.append(Polygon([q(0, -.4), q(1, -.4), q(1, 1.15), q(0, 1.15)]))
-say('crossings', len(ZQ), 'of', len(CAND), 'over an island', nadd, 'taken out', nrm, 'no room', len(out_n), out_n)
+say('crossings', len(ZQ), 'of', len(CAND), 'over an island', nadd, 'round its corner', nturn, 'taken out', nrm, 'no room', len(out_n), out_n)
 # @step kerbs
 PS = BU(unary_union(passg), .8, -.8).intersection(isl); I = BU(isl.difference(PS), -.25, .25); say('i1'); RC_ = STRtree(rampcut); W = unary_union([q for g in polys(W) for q in polys(g.difference(unary_union([rampcut[k] for k in RC_.query(g)])) if len(RC_.query(g)) else g)]); say('ramps cut')
 I = unary_union([g.buffer(.9).buffer(-.9) for g in polys(I) if g.area > 1.2]).intersection(isl.buffer(1)).difference(PS); isl = unary_union([isl, I]); PS = BU(unary_union([PS] + [g.buffer(.03) for g in polys(isl.difference(I).difference(PS)) if g.distance(PS) < .05 and g.area > .02]), .05, -.05).intersection(isl).difference(I); rest = isl.difference(I).difference(PS)      # (an island's crumbs by a way through: paved with it; others: asphalt)

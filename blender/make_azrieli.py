@@ -105,7 +105,7 @@ def tower(ring, H, seed, tall, one=False, pad=None):
         L_ = g.buffer(-5.6, join_style=2).exterior; k = round(L_.length / 2.7)
         for i in range(k): p = L_.interpolate(i / k, normalized=True); i % 8 < 6 and fan(p.x, p.y, H - D_, 2, 1.8, a0)
     if pad: cap('az_paint', circ(pad[0], pad[1], 3.6, 24), H - .47, True, (.86, .86, .85)); cap('az_paint', circ(pad[0], pad[1], 3.0, 24), H - .45, True, (.72, .72, .72)); [bx('az_paint', pad[0] + x, pad[1] + z, w, d, H - .45, H - .43, 0, (.86, .86, .85)) for x, z, w, d in ((-1, 0, .4, 2.8), (1, 0, .4, 2.8), (0, 0, 1.6, .4))]
-def letters(a, b, y0, y1, row, C=W, out=.35, rows=8, m='az_name'):   # (words on a wall that goes a to b in a ring's order; the row of the sheet of names)
+def letters(a, b, y0, y1, row, C=W, out=.35, rows=16, m='az_name'):   # (words on a wall that goes a to b in a ring's order; the row of the sheet of names)
     a, b = np.array(a, float), np.array(b, float); d = (b - a) / math.dist(a, b); n = np.array((d[1], -d[0])) * out; quadw(m, tuple(a + n), tuple(b + n), y0, y1, 1, 0, 1 - (row + 1) / rows, 1 - row / rows, C)
 F = {k: v[0] for k, v in A['feet'].items()}
 cx_, cz_, cr_ = MU['round']; TR = circ(cx_, cz_, cr_, 88); tower(TR, 187, .13, 3, True, (cx_, cz_))
@@ -125,10 +125,41 @@ At.o = 'AZF_round'
 KIND = ['az_glassB', 'az_band', 'az_glassD', 'az_band', 'az_glassB']
 def block(m, ring, y0, y1, seed, w=1.5):
     ring = list(Polygon(ring).buffer(0).simplify(.3).exterior.coords[:-1]); facade(m, ring, y0, y1, seed, 0, w); cap('az_roof', ring, y1 - .02); g = Polygon(ring); return g
+def face(r, *d):                                                   # (the side of an outline that looks most toward d)
+    r = pos(r); return max(zip(r, r[1:] + [r[0]]), key=lambda e: ((e[1][1] - e[0][1]) * d[0] - (e[1][0] - e[0][0]) * d[1]) / max(1, math.dist(*e)) * min(1, math.dist(*e) / 12))
+def sign(r, d, t0, t1, y0, y1, row, C=W, out=.4): a, b = map(np.array, face(r, *d)); letters(a + (b - a) * t0, a + (b - a) * t1, y0, y1, row, C, out)
+def blades(o, h, w=2.4, C=(.86, .85, .82)):                         # (white upright blades at the corners, standing a little over the roof)
+    r = pos(o)
+    for a, b in zip(r, r[1:] + [r[0]]):
+        l = math.dist(a, b)
+        if l < 7: continue
+        a, b = np.array(a), np.array(b); d = (b - a) / l; an = math.atan2(d[1], d[0]); n = np.array((d[1], -d[0]))
+        for u in (w / 2, l - w / 2): q = a + d * u + n * .25; bx('az_panel', *q, w, .9, 0, h + 4, an, C)
+def shown(i, t):                                                   # (the towers in the user's four photographs of December 2026: shapes, heights and fronts measured there)
+    o = pos(t['o']); g = Polygon(o); sd = (i * .137) % 1; hs = {9: 208, 7: 183, 8: 182, 5: 166, 6: 119, 35: 94}[i]; solids.append([[list(p) for p in o], hs, 0])
+    if i == 9:                                                     # two glass boxes, the upper one pushed out over a dark slit
+        block('az_glassD', o, 0, 131, sd); wall('az_paint', scale(o, -1.6), 131, 134, DARK); up = shapely.affinity.translate(g.buffer(.6, join_style=2), 2.4, .6); up = list(up.exterior.coords[:-1]); cap('az_paint', up, 134, False, DARK); block('az_blue', up, 134, hs, .31); wall('az_panel', scale(up, -1), hs - .1, hs + 1.6, (.3, .33, .36)); sign(up, (0, 1), .52, .90, 197.5, 204.5, 8, W); sign(up, (1, 0), .08, .62, 199, 204, 8, W); sign(up, (-1, 0), .3, .8, 198.5, 204.5, 8, W)
+    elif i in (7, 8): block('tw_balc', o, 0, hs, sd, 6.4); blades(o, hs); slab('az_panel', g.buffer(-3, join_style=2), hs, hs + 5, (.8, .79, .76), False)
+    elif i == 5:                                                   # dark glass; on its two eastern sides screens of close upright fins, in patches
+        block('az_glassD', o, 0, hs, sd); rr = __import__('random').Random(5)
+        for a, b in zip(o, o[1:] + [o[0]]):
+            a, b = np.array(a), np.array(b); l = math.dist(a, b); d = (b - a) / l; n = np.array((d[1], -d[0])); sc_ = 0 if n[0] < -.3 and n[1] > -.5 else 1; y = 6; m = 4
+            while y < hs - 8:
+                h = rr.choice((11.4, 15.2, 19)); h = min(h, hs - 3 - y)
+                for j in range(m):
+                    if rr.random() < (.86 if sc_ else .10): q0, q1 = a + d * (l * j / m) + n * (.35 + .25 * rr.random()), a + d * (l * (j + 1) / m - .3) + n * .5; v = rr.choice((.62, .78, .92, 1.0)); quadw('az_screen', tuple(q0), tuple(q1), y, y + h - .4, 0, l / m / 3.2, 0, 1, (v, v, v * 1.02))
+                y += h
+        sign(o, (-.4, 1), .06, .55, hs - 8, hs - 3, 9, W); sign(o, (1, .5), .5, .94, hs - 7, hs - 3, 9, W)
+    elif i == 6: block('tw_grey', o, 0, 84, sd, 2.2); up = list(shapely.affinity.translate(g.buffer(.3, join_style=2), 2.6, 1.4).exterior.coords[:-1]); cap('az_paint', up, 84.4, False, DARK); block('tw_grey', up, 84.4, hs, .4, 2.2); sign(up, (0, 1), .1, .6, hs - 7, hs - 3, 10, W)
+    else: block('tw_fin', o, 0, hs, sd, 2.4); sign(o, (-1, 1), .1, .7, hs - 8, hs - 4, 11, W)
 for i, t in enumerate(A['tw']):
+    if i in (9, 7, 8, 5, 6, 35): shown(i, t); continue
     o = t['o']; c = Polygon(o).centroid; big = Polygon(o).area; k = KIND[i % 5]
     if t['h'] > 250 or big > 1500: k = 'az_glassB' if i % 2 else 'az_glassD'
     if (t['h'] in (165, 153)): k = 'az_glassD'
+    if i == 34: k = 'az_blue'
+    if i in (36, 37): k = 'tw_balc'
+    if i in (34, 31, 32): wall('az_rim', scale(o, .25), t['h'] - 1.6, t['h'] + .5)          # (the lit edge of its roof)
     g = block(k, o, t['y'], t['h'], (i * .137) % 1, 1.5 if k != 'az_band' else 3.2); solids.append([[list(p) for p in o], t['h'], t['y']])
     inn = g.buffer(-3, join_style=2)
     if inn.area > 40 and t['y'] < 100: slab('az_panel', max(inn.geoms, key=lambda q: q.area) if inn.geom_type[0] == 'M' else inn, t['h'], t['h'] + 4.5, (.5, .51, .53), False)
@@ -178,7 +209,12 @@ for i in range(SK0, SKT):
                 poly('az_concRaw', [f(r0, k, y1), f(r0, k + 1, y1), f(r1, k + 1, y1), f(r1, k, y1)], [(0, 0), (2, 0), (2, 3), (0, 3)], (.72, .70, .66)); poly('az_concRaw', [f(r0, k, y0), f(r0, k + 1, y0), f(r1, k + 1, y0), f(r1, k, y0)][::-1], [(0, 0), (2, 0), (2, 3), (0, 3)], (.45, .44, .42))
                 poly('az_concRaw', [f(r1, k + 1, y0), f(r1, k, y0), f(r1, k, y1), f(r1, k + 1, y1)], [(2, 0), (0, 0), (0, .4), (2, .4)], (.9, .87, .82))
             beam('az_paint', f(29.3, k, y + 1.05), f(29.3, k + 1, y + 1.05), .07, YEL)
+for k in range(NA): wall('az_rim', [ring(SKT - 1, .55)[k], ring(SKT - 1, .55)[(k + 1) % NA]][::-1], SKT * FL - 3.2, SKT * FL - .3, closed=False) if 6 < k < 34 or k > 40 else None      # (a white band round the skin's top, lit)
+for k in range(14):                                                # (its name, thrown on the fins by night: a word round the south side)
+    f = lambda e: (X + 28.6 * math.cos(e), Z + 28.6 * math.sin(e)); a0, a1 = [math.pi / 2 - .15 - .62 + 1.24 * j / 14 for j in (k, k + 1)]; a, b = f(a0), f(a1); (a, b) = (a, b) if (b[1] - a[1]) * math.cos(a0) - (b[0] - a[0]) * math.sin(a0) > 0 else (b, a); fl_ = a == f(a0); u0, u1 = 1 - k / 14, 1 - (k + 1) / 14
+    quadw('az_name', a, b, 75, 91, u0 if fl_ else u1, u1 if fl_ else u0, 0, 1 / 16, W)
 core = rect(X, Z, 27, 24, .25)
+for x_, z_ in rect(X, Z, 27.6, 24.6, .25): beam('az_rim', (x_, NC * FL - 34, z_), (x_, NC * FL - 9, z_), .7)      # (the work lights up the core's corners)
 wall('az_core', core, SKT * FL - 30, NC * FL, (1, .99, .96)); wall('az_core', core, 0, SK0 * FL + 4, (1, .99, .96)); solids.append([[list(p) for p in core], 308, 0]); cap('az_concRaw', core, NC * FL)
 wall('az_net', scale(core, 2.2), NC * FL - 7, NC * FL + 5); wall('az_net', scale(core, 1.9), NC * FL - 7, NC * FL + 5, inside=True); slab('az_paint', Polygon(scale(core, 2.4)).difference(Polygon(core)), NC * FL - 7.3, NC * FL - 6.9, DARK)
 for y in (0, 3): slab('az_paint', Polygon(scale(core, 2.1)).difference(Polygon(scale(core, .2))), NC * FL + y, NC * FL + y + .2, STEEL)
@@ -288,10 +324,14 @@ for i, (a, b) in enumerate(zip(pp, pp[1:])):
     for y, up in ((18.9, 1), (4.6, 0)): P = [(f(b, i + 1, .7)[0], y, f(b, i + 1, .7)[1]), (f(a, i, .7)[0], y, f(a, i, .7)[1]), (f(a, i, -1)[0], y, f(a, i, -1)[1]), (f(b, i + 1, -1)[0], y, f(b, i + 1, -1)[1])]; poly('az_paint', P if up else P[::-1], [(0, 0)] * 4, (.75, .74, .72))
     quadw('az_panel', a, b, 18.9, TOP, 0, l, 0, 1.3, (.8, .79, .76))
 # (words on the walls: made-up names; the mall's own name and the station's are real place names)
-def onwall(z, t0, t1, y0, y1, row, C=W, m='az_name', pick=None, rows=8):
+def onwall(z, t0, t1, y0, y1, row, C=W, m='az_name', pick=None, rows=16):
     E = [(a, b) for a, b, k in EDGE if k == z and math.dist(a, b) > 4]; E = [e for e in E if not pick or pick(e)]; a, b = max(E, key=lambda e: math.dist(*e)); a, b = np.array(a), np.array(b); letters(a + (b - a) * t0, a + (b - a) * t1, y0, y1, row, C, .3, rows, m)
 onwall('begin', .30, .50, 14.6, 17.6, 3, (.17, .18, .19)); onwall('begin', .54, .70, 11.0, 13.4, 4, (.62, .10, .06)); onwall('begin', .30, .42, 8.2, 10.2, 5, (.10, .25, .45)); onwall('begin', .73, .90, 8.4, 10.6, 6, (.10, .10, .11))
-onwall('gate', .08, .46, 12.4, 15.8, 2, W); 
+onwall('gate', .06, .40, 12.4, 15.8, 2, W); onwall('gate', .50, .80, 15.2, 18.4, 12, (.10, .22, .95)); onwall('gate', .56, .80, 10.6, 14.0, 13, W); onwall('gate', .83, .99, 10.8, 13.6, 14, (.95, .07, .05))
+for z_ in ('gate', 'begin'):                                       # (the user's photographs: a row of globe lamps along the roof's edge)
+    a, b = max([(a, b) for a, b, k in EDGE if k == z_], key=lambda e: math.dist(*e)); a, b = np.array(a), np.array(b); n_ = int(math.dist(a, b) / 6); w_ = (b - a) / math.dist(a, b); w_ = np.array((-w_[1], w_[0]))
+    c_ = a + (b - a) * .5; w_ = w_ if M_.contains(Point(*(c_ + w_))) else -w_
+    for i in range(n_): q = a + (b - a) * (i + .5) / n_ + w_ * .8; beam('az_paint', (q[0], HM, q[1]), (q[0], HM + 2.6, q[1]), .08, STEEL); wall('az_lamp', circ(q[0], q[1], .30, 8), HM + 2.6, HM + 3.1, W); cap('az_lamp', circ(q[0], q[1], .30, 8), HM + 3.1, True, W)
 onwall('bowl', .1, .9, 6.6, 9.4, 2, (.95, .95, .94), pick=lambda e: e[0][0] > 1724 and min(e[0][1], e[1][1]) < 392.9)
 def screen(a, b, y0, y1): letters(a, b, y0, y1, 0, W, .55, 1, 'az_led'); a, b = np.array(a, float), np.array(b, float); d = (b - a) / math.dist(a, b); n = np.array((d[1], -d[0])); an = math.atan2(d[1], d[0]); bx('az_paint', *((a + b) / 2 + n * .3), math.dist(a, b) + .5, .44, y0 - .25, y1 + .25, an, (.12, .12, .13), True)
 e_ = [(a, b) for a, b, k in EDGE if k == 'east' and max(a[1], b[1]) < 296 and math.dist(a, b) > 20][0]; a, b = np.array(e_[0]), np.array(e_[1]); screen(a + (b - a) * .30, a + (b - a) * .80, 7.0, 18.6)
@@ -402,7 +442,8 @@ x, z = PXG(1190, 1788); pv = shapely.affinity.scale(Point(x, z).buffer(1, 20), 7
 for i, j, k in ((1175, 1860, .75), (1210, 1875, .6), (1280, 1850, .85), (1262, 1872, .7), (1245, 1770, .75), (1110, 1795, .5), (1122, 1822, .5)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 0, 0, k])
 hedge_([PXG(*p) for p in ((1090, 1800), (1100, 1770), (1140, 1768))], .9, False); hedge_([PXG(*p) for p in ((1150, 1840), (1165, 1880), (1210, 1900), (1290, 1885))], .8, False)
 for i, j in ((548, 1770), (600, 1778), (650, 1786), (590, 1795), (712, 1822), (745, 1838), (822, 1845), (850, 1850), (880, 1856), (518, 870), (476, 960), (490, 942), (433, 1080), (428, 1112), (396, 1180), (385, 1210), (352, 1330), (349, 1355), (330, 1420), (1100, 1880), (1140, 1890), (1185, 1935)): x, z = PXG(i, j); GT.append([round(x, 1), round(z, 1), 2, 0, .33])
-A['rt'] = RT + GT; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
+BIG = [[1868, 398, 0, -1.5, 2.1], [1872, 410, 0, -1.8, 2.5], [1866, 420, 0, -1.6, 2.2], [1870, 432, 0, -1.8, 2.5], [1865, 443, 0, -1.6, 2.1], [1869, 455, 0, -1.7, 2.3]]      # (the big trees on the Ayalon's east bank)
+A['rt'] = RT + GT + BIG; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
 json.dump(A, open(ROOT + '/city/assets/tlv/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 def bench(x, z, an): bx('az_paint', x, z, 1.9, .5, .40, .47, an, (.36, .22, .12), True); ca, sa = math.cos(an), math.sin(an); bx('az_paint', x - sa * .27, z + ca * .27, 1.9, .06, .55, .9, an, (.36, .22, .12), True); [bx('az_paint', x + ca * u, z + sa * u, .07, .5, 0, .42, an, DARK) for u in (-.75, .75)]
 def bin_(x, z): bx('az_paint', x, z, .55, .45, 0, 1.05, .3, (.33, .20, .12)); bx('az_paint', x, z, .6, .5, 1.05, 1.12, .3, DARK, True)
@@ -410,18 +451,24 @@ for x, z, an in ((1597, 449, 2.3), (1601, 455.5, 2.4), (1592, 412, 1.9), (1595, 
 for x, z in ((1594, 446), (1593.5, 408), (1614, 464.5), (1699, 457), (1716, 330)): bin_(x, z)
 x, z = 1598.5, 446.5; [beam('az_paint', (x + u, 0, z + v), (x + u, 2.4, z + v), .09, WHITE) for u in (-1.6, 1.6) for v in (-1.6, 1.6)]; [poly('az_paint', [(x + a[0] * 1.8, 2.4, z + a[1] * 1.8), (x + b[0] * 1.8, 2.4, z + b[1] * 1.8), (x, 3.3, z)][::k], [(0, 0)] * 3, (.88, .88, .87)) for k in (1, -1) for a, b in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ((1, -1), (1, 1), (-1, 1), (-1, -1)))]       # (the white kiosk at the main doors)
 for i in range(9): x, z = 1609.5 + .3 * i, 451 + i * .75; beam('az_paint', (x - .4, 0, z), (x - .4, .8, z), .05, STEEL); beam('az_paint', (x + .4, 0, z), (x + .4, .8, z), .05, STEEL); beam('az_paint', (x - .4, .8, z), (x + .4, .8, z), .05, STEEL)          # (stands for bicycles under the screen)
-KB = json.load(open(ROOT + '/city/assets/tlv/azr.json.txt'))['kerb']; nb = 0      # (steel bollards along the corner's kerb, 0.7 m in: 18.7.2023, 21.3.2025)
+KB = json.load(open(ROOT + '/city/assets/tlv/azr.json.txt')); ZX_ = KB['zq']; KB = KB['kerb']; nb = 0
+def HSC(p):                                                        # (and at the two ends of the crossings by the HaShalom junction, on the pavement's side of the kerb: the user's photographs)
+    for z in ZX_:
+        if not (1700 < z[0] < 1760 and 485 < z[1] < 540): continue
+        u = (p.x - z[0]) * z[2] + (p.y - z[1]) * z[3]; v = (p.x - z[0]) * -z[3] + (p.y - z[1]) * z[2]
+        if abs(v) < z[6] / 2 + 3 and (z[5] + .25 < u < z[5] + 1.6 or z[4] - 1.6 < u < z[4] - .25): return True
+    return False      # (steel bollards along the corner's kerb, 0.7 m in: 18.7.2023, 21.3.2025)
 for k_, *c in KB:
     P_ = [(c[0] / 100, c[1] / 100)]
     for i in range(2, len(c) - 1, 2): P_.append((P_[-1][0] + c[i] / 100, P_[-1][1] + c[i + 1] / 100))
-    if not any(1575 < x < 1650 and 415 < z < 480 for x, z in P_): continue
+    if not any(1575 < x < 1650 and 415 < z < 480 or 1700 < x < 1790 and 485 < z < 560 for x, z in P_): continue
     l_ = LineString(P_)
     for sg in (1, -1):
         o_ = l_.offset_curve(.7 * sg)
         for g in getattr(o_, 'geoms', [o_]):
             for t in np.arange(.8, g.length - .8, 1.9):
                 p = g.interpolate(t)
-                if 1578 < p.x < 1645 and 418 < p.y < 478 and M_.distance(p) < l_.interpolate(l_.project(p)).distance(M_) and M_.distance(p) < 22: wall('az_paint', circ(p.x, p.y, .08, 8), 0, .82, (.62, .63, .64)); cap('az_paint', circ(p.x, p.y, .08, 8), .82, True, (.7, .7, .7)); lines.append(['post', p.x, p.y, .1]); nb += 1
+                if 1578 < p.x < 1645 and 418 < p.y < 478 and M_.distance(p) < l_.interpolate(l_.project(p)).distance(M_) and M_.distance(p) < 22 or HSC(p): wall('az_paint', circ(p.x, p.y, .08, 8), 0, .82, (.62, .63, .64)); wall('az_paint', circ(p.x, p.y, .085, 8), .62, .72, (.95, .74, .06)); cap('az_paint', circ(p.x, p.y, .08, 8), .82, True, (.7, .7, .7)); lines.append(['post', p.x, p.y, .1]); nb += 1
 print('bollards', nb); drv = Polygon([PXG(*p) for p in ((1162, 350), (1222, 362), (1256, 640), (1330, 700), (1440, 655), (1520, 600), (1558, 565), (1588, 600), (1520, 740), (1480, 800), (1440, 828), (1395, 760), (1250, 748), (1168, 706))]).buffer(1).difference(M_.buffer(.4)).difference(Point(PXG(1497, 668)).buffer(1.4)); cap('az_asph', drv, .034)
 isl_ = Polygon([PXG(*p) for p in ((1262, 715), (1300, 722), (1380, 750), (1330, 775), (1270, 760))]); slab('az_conc', isl_, 0, .16, (.8, .79, .76), False, mt='az_dirt')
 # (the east side: the drop-off under a white disc hung on a mast, the car park's mouth)
@@ -618,20 +665,38 @@ for nme in ('station0', 'station1'):
         for i in range(n_ + 1): p = np.array(a) + d * l * i / n_; bx('az_paint', *p, .22, .22, 0, 4.6, 0, WHITE) if side or i in (0, n_) else None
         if side: quadw('az_glass', a, b, .3, 3.6, s, s + l, .3, 3.6); quadw('az_glass', b, a, .3, 3.6, s, s + l, .3, 3.6); quadw('az_paint', a, b, 0, .3, 0, 1, 0, 1, STEEL); lines.append(['wall', *a, *b, -1.4, 5])
         s += l
-    N_ = 14                                                          # (the roof: an arch across, green glass between white ribs)
-    lo = g.buffer(1.6, join_style=2); zs = np.linspace(z0 - 1.4, z1 + 1.4, 1 + round((z1 - z0) / 4)); row = []
+    lo = g.buffer(1.8, join_style=2); zs = np.linspace(z0 - 5, z1 + 5, 27); row = []
     for z in zs:
-        zc = min(max(z, z0 + 2.5), z1 - 2.5); t = lo.intersection(LineString([(1700, zc), (1900, zc)]))      # (at the ends the width a little way in, so the roof ends straight)
-        if t.is_empty: t = lo.intersection(LineString([(1700, z + (1 if z < c.y else -1) * 1.5), (1900, z + (1 if z < c.y else -1) * 1.5)]))
-        x0, x1 = t.bounds[0], t.bounds[2]; row.append([(x0 + (x1 - x0) * i / N_, 4.5 + 2.6 * math.sin(math.pi * i / N_), z) for i in range(N_ + 1)])
-    for i in range(len(row) - 1):
-        for j in range(N_):
-            P = [row[i][j], row[i + 1][j], row[i + 1][j + 1], row[i][j + 1]]; poly('az_canopy', P, [(j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i)], W); poly('az_paint', [(x, y - .12, z) for x, y, z in P][::-1], [(0, 0)] * 4, (.62, .65, .63))
-        for j in range(N_): beam('az_paint', row[i][j], row[i][j + 1], .16, (.36, .43, .40))      # (ribbed green-grey metal, photographs of 5.10.2024 and 27.7.2026)
+        zc = min(max(z, z0 + 2.5), z1 - 2.5); t = lo.intersection(LineString([(1700, zc), (1900, zc)])); row.append((t.bounds[0], t.bounds[2], z))
+    if nme == 'station0':                                            # (the user's photographs: one arch along the tracks, 20 m up in its middle; ribbed grey metal over a deck of open steel, lit violet by night)
+        yo = lambda i: 4.8 + 13.8 * max(0, math.sin(math.pi * i / (len(row) - 1))) ** .9; TH = 1.5; M_ = 6
+        for i in range(len(row) - 1):
+            (a0, a1, za), (b0, b1, zb) = row[i], row[i + 1]; ya, yb = yo(i), yo(i + 1)
+            for k in range(3):
+                e, f = k / 3, (k + 1) / 3; L_ = lambda p, q, t: p + (q - p) * t; za_, zb_, y_, w_ = L_(za, zb, e), L_(za, zb, f), L_(ya, yb, e), L_(ya, yb, f); v = .9 if k % 2 else .8
+                poly('az_canopy', [(L_(a0, b0, e), y_, za_), (L_(a0, b0, f), w_, zb_), (L_(a1, b1, f), w_, zb_), (L_(a1, b1, e), y_, za_)], [(0, 0), (0, 1), (1, 1), (1, 0)], (v, v, v))
+                for x0_, x1_, sg in ((L_(a0, b0, e), L_(a0, b0, f), -1), (L_(a1, b1, e), L_(a1, b1, f), 1)): P = [(x0_, y_ - TH, za_), (x1_, w_ - TH, zb_), (x1_, w_ + .15, zb_), (x0_, y_ + .15, za_)]; poly('az_paint', P if sg < 0 else P[::-1], [(0, 0)] * 4, (.40 * v, .41 * v, .40 * v))
+            poly('az_vio', [(a0, ya - .15, za), (b0, yb - .15, zb), (b1, yb - .15, zb), (a1, ya - .15, za)][::-1], [(0, 0)] * 4, (.30, .29, .27))
+            for j in range(M_ + 1): xa, xb = a0 + (a1 - a0) * j / M_, b0 + (b1 - b0) * j / M_; beam('az_vio', (xa, ya - TH, za), (xb, yb - TH, zb), .16, (.52, .50, .46)); beam('az_vio', (xa, ya - TH, za), (xb, yb - .2, zb), .1, (.52, .50, .46))
+            beam('az_vio', (a0, ya - TH, za), (a1, ya - TH, za), .2, (.52, .50, .46))
+            for j in range(M_): beam('az_vio', (a0 + (a1 - a0) * j / M_, ya - TH, za), (b0 + (b1 - b0) * (j + 1) / M_, yb - TH, zb), .09, (.5, .48, .44))
+            if i in (3, 8, 13, 18, 23): [beam('az_vio', (x_, 0, za), (x_ + d_, ya - TH, za + e_), .4, (.6, .6, .58)) for x_ in (a0 + 1.4, a1 - 1.4) for d_, e_ in ((0, -2.4), (0, 2.4))]
+        for x_ in (row[5][0] - 1.2, row[5][1] + 1.2):                # (the two white masts, 31 m, their stays)
+            lattice('az_vio', (x_, 0, z0 + 9), (x_, 28, z0 + 9), 1.9, .2, (.88, .88, .87), 2.4); beam('az_vio', (x_, 28, z0 + 9), (x_, 31.5, z0 + 9), .12, WHITE)
+            for i in (9, 13, 17): beam('az_paint', (x_, 27.5, z0 + 9), (x_, yo(i), row[i][2]), .06, (.7, .7, .7))
+    else:                                                            # (the southern hall: a flat cream roof over a strip of windows, 6.10.2025)
+        g_ = g.buffer(1.8, join_style=2); slab('az_panel', g_, 5.6, 6.7, (.88, .84, .74)); slab('az_paint', g.buffer(-1.0, join_style=2), 4.6, 5.6, (.75, .72, .64), False, False)
     for i, x in enumerate((-4, 4)): bx('az_paint', c.x + x, c.y, 2.6, 1.1, 0, 1.25, 1.57, (.30, .33, .36))       # (the ticket gates' block, a board)
     bx('az_paint', c.x, c.y - 4, 5, .3, 2.7, 3.9, 0, DARK, True); quadw('az_sign', (c.x + 2.4, c.y - 3.84), (c.x - 2.4, c.y - 3.84), 2.8, 3.8, 0, 1, .25, .5) if False else None
     for s_ in (z0, z1): quadw('az_sign', (c.x + 5, s_ + (1.75 if s_ == z1 else -1.75)), (c.x - 5, s_ + (1.75 if s_ == z1 else -1.75)), 4.7, 6.3, 0, 1, .25, .5) if s_ == z1 else quadw('az_sign', (c.x - 5, s_ - 1.75), (c.x + 5, s_ - 1.75), 4.7, 6.3, 0, 1, .25, .5)
     for z in np.arange(z0 + 4, z1 - 2, 12): bx('az_conc', c.x, z, 1, 1.6, YT, -1.45, 0, (.78, .77, .74)) if not rz.buffer(-1).contains(Point(c.x, z)) else None
+near(1775, 500); CP = rect(1775, 499.5, 24, 5.4, -.28); slab('az_panel', CP, 4.7, 5.15, W, True); lines and None      # (the white roof on round posts by the junction)
+for u_ in (-9.5, -3, 3.5, 10): x_, z_ = 1775 + u_ * math.cos(-.28), 499.5 + u_ * math.sin(-.28); wall('az_paint', circ(x_, z_, .22, 10), 0, 4.7, WHITE); lines.append(['post', round(x_, 1), round(z_, 1), .3])
+def board(x, z, w, y0, y1, an=0.):                                   # (an advertising board on posts, a picture of its own on both faces)
+    near(x, z); d = np.array((math.cos(an), math.sin(an))); p = np.array((x, z)); bx('az_paint', x, z, w + .6, .6, y0 - .3, y1 + .3, an, (.16, .16, .17), True)
+    for sg in (1, -1): letters(p + d * w / 2 * sg, p - d * w / 2 * sg, y0, y1, 0, W, .36, 1, 'az_led')
+    for u_ in (-w * .3, w * .3): beam('az_paint', (x + d[0] * u_, 0, z + d[1] * u_), (x + d[0] * u_, y0, z + d[1] * u_), .6, STEEL)
+board(1883, 400, 9.4, 9, 21, .2); board(1806, 178, 28, 13, 25.5, .1)
 for p in A['plat']:                                                  # (the platforms' own roofs)
     g = Polygon(p); near(0, g.centroid.y); m = LineString([((min(q[0] for q in p if abs(q[1] - z) < 60) + max(q[0] for q in p if abs(q[1] - z) < 60)) / 2, z) for z in (g.bounds[1] + 6, g.bounds[3] - 6)]); n = int(m.length / 9)
     for i in range(n + 1):
@@ -639,12 +704,28 @@ for p in A['plat']:                                                  # (the plat
         if c.is_empty or c.length < 2.4: continue
         x, z, w = c.centroid.x, c.centroid.y, min(5, c.length); bx('az_paint', x, z, .3, .3, YT + 1, YT + 4.6, 0, STEEL); bx('az_paint', x, z, w, 9.05, YT + 4.6, YT + 4.75, 0, WHITE, True); bx('az_lamp', x, z, .2, 5, YT + 4.5, YT + 4.6, 0, W, True)
         if i % 3 == 1: bx('az_paint', x, z + 3, .5, 2.2, YT + 1, YT + 1.5, 0, (.16, .3, .38))
+# (the works in the stream's channel north of HaShalom, December 2026: a floor of boards and steel over it, a wall of rusty bars waiting for concrete, white sacks, planks)
+wk = __import__('random').Random(12); RUST = (.40, .20, .11); wz = lambda z: (lambda c: (c.bounds[0], c.bounds[2]) if not c.is_empty else None)(rv.intersection(LineString([(1780, z), (1900, z)])))
+for z in np.arange(345, 519, 3.):
+    a, b = wz(z), wz(z + 3)
+    if not a or not b: continue
+    near(0, z); y = YT - 1.9; v = wk.choice((.36, .42, .5)); poly('az_dirt', [(a[0], y, z), (b[0], y, z + 3), (b[1], y, z + 3), (a[1], y, z)], [(a[0], z), (b[0], z + 3), (b[1], z + 3), (a[1], z)], (v * .85, v * .72, v * .60))
+    for k in range(4): u = wk.uniform(a[0] + 1, a[1] - 3); w = wk.uniform(2, 5); an = wk.choice((0, 0, 1.57, .2)); bx('az_paint', u + 1, z + wk.uniform(0, 3), w, wk.uniform(.15, .4), y, y + wk.uniform(.12, .4), an, wk.choice(((.46, .34, .20), (.52, .40, .25), RUST, (.30, .30, .31))))
+    if wk.random() < .5:
+        u = wk.uniform(a[0] + 1.5, a[1] - 3)
+        for k in range(wk.randint(2, 5)): bx('az_paint', u + (k % 3) * 1.15, z + 1 + (k // 3) * 1.15, 1, 1, y, y + .9, wk.uniform(-.1, .1), (.82, .82, .79))
+    p0, p1 = (a[1] - 1.1, z), (b[1] - 1.1, z + 3)
+    for k in range(10): f = k / 10; x_, z_ = p0[0] + (p1[0] - p0[0]) * f, z + 3 * f; beam('az_paint', (x_, y, z_), (x_, YT + 1.7 + .25 * wk.random(), z_), .05, RUST)
+    for h_ in np.arange(.3, 3.6, .55): beam('az_paint', (p0[0], y + h_, z), (p1[0], y + h_, z + 3), .05, RUST)
+    quadw('az_paint', (p1[0] - .25, z + 3), (p0[0] - .25, z), y, YT + 1.2, 0, 1, 0, 1, (.22, .11, .06)); quadw('az_paint', (p0[0] - .2, z), (p1[0] - .2, z + 3), y, YT + 1.2, 0, 1, 0, 1, (.24, .12, .07))
+near(1838, 512)                                                    # (the ways out by their numbers, on a post by the lanes)
+beam('az_paint', (1833.3, YT, 500), (1833.3, YT + 4.4, 500), .14, STEEL); bx('az_paint', 1833.3, 500, 1.3, .1, YT + 2.4, YT + 4.4, 0, WHITE, True); letters((1833.9, 500), (1832.7, 500), YT + 2.45, YT + 4.35, 0, W, .07, 1, 'az_exit')
 # (blue road signs on frames over the lanes, before the bridges)
-for x0, x1, z, v in ((1757, 1790, 690, 0), (1828, 1860, 330, 1), (1800, 1836, 268, 0), (1812, 1846, 760, 1)):
+for x0, x1, z, v in ((1757, 1790, 690, 0), (1840, 1872, 330, 1), (1800, 1836, 268, 0), (1812, 1846, 760, 1)):
     near(0, z)
     for x in (x0, x1): beam('az_paint', (x, YT, z), (x, YT + 7.6, z), .4, STEEL)
     beam('az_paint', (x0, YT + 7.4, z), (x1, YT + 7.4, z), .45, STEEL); beam('az_paint', (x0, YT + 6.4, z), (x1, YT + 6.4, z), .3, STEEL)
-    for i in (.32, .68): x = x0 + (x1 - x0) * i; f = 1 if v == 0 else -1; bx('az_paint', x, z, 7.4, .18, YT + 5.6, YT + 8.7, 0, (.5, .5, .5), True); quadw('az_road', (x + 3.6 * -f, z - .11 * f), (x + 3.6 * f, z - .11 * f), YT + 5.7, YT + 8.6, 0 if i < .5 else .5, .5 if i < .5 else 1, 0, 1)
+    for i in (.32, .68): x = x0 + (x1 - x0) * i; f = 1 if v == 0 else -1; bx('az_paint', x, z, 7.4, .18, YT + 5.6, YT + 8.7, 0, (.5, .5, .5), True); quadw('az_green_sign' if z == 330 else 'az_road', (x + 3.6 * -f, z - .11 * f), (x + 3.6 * f, z - .11 * f), YT + 5.7, YT + 8.6, 0 if i < .5 else .5, .5 if i < .5 else 1, 0, 1)
 # ======== out
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True); objs = {}
