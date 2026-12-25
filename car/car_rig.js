@@ -78,7 +78,7 @@ class CarRig {
     const th = [2, 3].map(i => Math.asin(Math.max(-.6, Math.min(.6, t[i] / .41)))); if (N.rear_arm_L) { N.rear_arm_L.rotation.x = th[0]; N.rear_arm_R.rotation.x = th[1]; N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
     if (N['steering/rack'] && this.king.FL) { const p = this._v, q = N['steering/tie_rod_L'], a = this.aims.find(z => z.o === q); if (a) { this._at(a.b, 'upright_FL', p); const x1 = p.x - a.b.x; const b = this.aims.find(z => z.o === N['steering/tie_rod_R']); this._at(b.b, 'upright_FR', p); N['steering/rack'].position.x = N['steering/rack'].userData.pos0.x + (x1 + p.x - b.b.x) / 2; } }
     w.forEach((s, i) => { const o = N['wheel_' + s]; if (o) o.rotation.x = Array.isArray(S.spin) ? S.spin[i] : S.spin; });
-    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0 };
+    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0, wiper_rear: S.wiperRear || 0 };
     for (const s of this.spins) { const x = s.o.userData; let v = val[s.k] || 0; if (x.map) { const m = x.map; v = m[2] + (m[3] - m[2]) * Math.max(0, Math.min(1, (v - m[0]) / (m[1] - m[0]))); } s.o.quaternion.setFromAxisAngle(s.axis, v * (x.ratio || 1)); }
     for (const h of this.hinges) h.o.quaternion.setFromAxisAngle(h.axis, (S.open[h.key] || 0) * h.max);
     const A = new T.Vector3(), B = new T.Vector3();

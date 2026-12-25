@@ -1,21 +1,25 @@
-"""Builds the car.   python car/build.py [system ...]     (no names: all)
+"""Builds the car.   python car/build.py [system ...]     (what changed since last time, and the systems named; 'all': everything)
 Each system (car/<system>.py) is built on its own, several at a time, and kept in car/.cache; then all of them are
 written to city/assets/car/car_parts.glb, one node a part, with its parent, pivot and motion in the node's extras."""
 import sys, os, json, struct, pickle, time, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
-SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'glass', 'interior', 'lights']
+SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'doors.F', 'doors.R', 'doors.S', 'glass', 'interior', 'lights']
 CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
+
+
+def key(s):
+    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['skin', 'shape', 'panels'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
 
 def one(name):
     import importlib, kit
-    t = time.time(); c = kit.Car(); importlib.import_module(name).build(c); D = []
+    t = time.time(); c = kit.Car(); m, _, a = name.partition('.'); importlib.import_module(m).build(*([c, a] if a else [c])); D = []
     for n in c.order:
         d = c.nodes[n]; by = {}
         for m, g in d['geo']: by.setdefault(m, []).append(g)
         D.append(dict(d, geo=[(m, kit.corners(kit.join(g))) for m, g in by.items()]))
-    pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
+    pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); open(os.path.join(CACHE, name + '.key'), 'w').write(key(name)); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
 
 
 def load():
@@ -120,7 +124,7 @@ def quat_mul(a, b):
 if __name__ == '__main__':
     os.makedirs(CACHE, exist_ok=True); a = sys.argv[1:]
     if a and a[0] == '--one': one(a[1]); sys.exit()
-    todo = [s for s in (a or SYSTEMS) if os.path.exists(os.path.join(HERE, s + '.py'))]; env = dict(os.environ, OMP_NUM_THREADS='1'); run = []; bad = 0
+    import panels; panels.get(); old = lambda s: not os.path.exists(os.path.join(CACHE, s + '.key')) or open(os.path.join(CACHE, s + '.key')).read() != key(s); todo = [s for s in SYSTEMS if os.path.exists(os.path.join(HERE, s.split('.')[0] + '.py')) and (old(s) or s in a or 'all' in a)]; env = dict(os.environ, OMP_NUM_THREADS='1'); run = []; bad = 0
     while todo or run:
         while todo and len(run) < 4: run.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), '--one', todo.pop(0)], env=env))
         for p in run[:]:

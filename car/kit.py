@@ -248,7 +248,7 @@ class Car:
     def both(s, name, geo, mat, parent='car', sys=None, out=None, pivot=None, **x):
         """The left part and its mirror image; '#' in the names becomes L or R."""
         m = lambda q: None if q is None else (q[0], -q[1], q[2])
-        for c, g, f in (('L', geo, lambda q: q), ('R', geo.flip(), m)): s.add(name.replace('#', c), g, mat, parent.replace('#', c), sys, f(out), f(pivot), **{k: (v.replace('#', c) if isinstance(v, str) else f(v) if k in ('a', 'b') else v) for k, v in x.items()})
+        for c, g, f in (('L', geo, lambda q: q), ('R', geo.flip(), m)): s.add(name.replace('#', c), g, mat.replace('#', c), parent.replace('#', c), sys, f(out), f(pivot), **{k: (v.replace('#', c) if isinstance(v, str) else f(v) if k in ('a', 'b') else v) for k, v in x.items()})
 
 
 def crease_normals(v, t, deg=34):
