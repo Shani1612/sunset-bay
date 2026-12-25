@@ -27,8 +27,8 @@ def build(c, what='FRS'):
     # mirrors
     C = np.array([.700, .972, 1.045]); E = np.array([.074, .112, .070])
     def mir(P): X, Y, Z = ((P - C) / E).T; e = (np.abs(X + .10 * Y) ** 2.3 + np.abs(Y) ** 2.9 + np.abs(Z - .12 * X + .06 * Y) ** 2.7 + 1e-9) ** (1 / 2.55) - 1; return smax(e * .066, C[0] - .040 + .16 * (P[:, 1] - C[1]) - P[:, 0], .008)
-    F = lambda P: smax(mir(P), -np.maximum(mir(P) + .006, P[:, 0] - (C[0] - .020 + .16 * (P[:, 1] - C[1]))), .002); v, t = surf.mesh(F, C - E * 1.25, C + E * 1.25, .0038, 3); cm = v[t].mean(1); m = (cm[:, 2] > C[2] - .020 + .25 * (cm[:, 0] - C[0])) & (cm[:, 0] > C[0] - .034 + .16 * (cm[:, 1] - C[1]))
-    def cutm(k_): a, b, _ = surf.compact(v, t[k_]); return thin(a, b, F, .3)
+    F = lambda P: smax(mir(P), -np.maximum(mir(P) + .006, P[:, 0] - (C[0] - .020 + .16 * (P[:, 1] - C[1]))), .002); v, t = surf.mesh(F, C - E * 1.25, C + E * 1.25, .0038, 3); v, t, _, m = surf.split(v, t, np.zeros(len(t), int), np.maximum(C[2] - .020 + .25 * (v[:, 0] - C[0]) - v[:, 2], C[0] - .034 + .16 * (v[:, 1] - C[1]) - v[:, 0])); m = m < 0
+    def cutm(k_): a, b, _ = surf.compact(v, t[k_]); return thin(a, b, F, .4)
     a = np.linspace(0, 2 * np.pi, 64, endpoint=False); g = np.column_stack([.094 * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72, .054 * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .75]); gl = ext(g, .003, .0008)._map([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]).rot('z', 9).at(C[0] - .030, C[1], C[2])
     arm = solid(lambda P: smin(dbox(turn(P, 'x', 10, (.695, .890, .990)), (.692, .885, .987), (.030, .050, .010), .008), smin(dbox(P, (.715, .836, .984), (.052, .024, .018), .010), dcap(P, (.70, .934, 1.000), (.70, .954, 1.017), .018), .015), .015), (.62, .79, .93), (.80, .985, 1.055), .0048, .4)
     ys = np.linspace(C[1] - .045, C[1] + .092, 24); st, _ = surf.cast(mir, np.column_stack([np.full(24, 1.0), ys, np.full(24, C[2] - .012)]), np.array([-1., 0, 0]), .5, 200)

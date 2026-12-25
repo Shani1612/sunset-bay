@@ -43,7 +43,7 @@ class CarRig {
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(cDu,cRu));')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(cDu,cRu)*.9;')
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat cAo=vAD.r;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.,.15);reflectedLight.directDiffuse*=mix(cAo,1.,.45);');
-      if (x.flake) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat cFd=length(vViewPosition);if(cFd<7.){vec3 fl=vec3(cH(floor(vCP*1400.)),cH(floor(vCP*1400.)+7.),cH(floor(vCP*1400.)+13.))-.5;normal=normalize(normal+fl*.16*(1.-cFd/7.));}');
+      if (x.flake) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat cFd=length(vViewPosition);if(cFd<4.){vec3 fl=vec3(cH(floor(vCP*1400.)),cH(floor(vCP*1400.)+7.),cH(floor(vCP*1400.)+13.))-.5;normal=normalize(normal+fl*.07*(1.-cFd/4.));}');
     };
     m.customProgramCacheKey = () => 'car' + (x.flake ? 'F' : '') + (phys ? 'P' : 'S'); return this.mats[name] = m;
   }

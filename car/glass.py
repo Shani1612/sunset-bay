@@ -7,8 +7,8 @@ def pane(q, off=.0012, t=T):
     v, n, f = q; a = v - n * off; b = a - n * t; e = surf.boundary(f); e = e[~mid(v[e].mean(1))]; k = len(v); return Geo(a, f, n) + Geo(b, f[:, ::-1], -n) + Geo(np.vstack([a, b]), np.vstack([np.column_stack([e[:, 1], e[:, 0], e[:, 0] + k]), np.column_stack([e[:, 1], e[:, 0] + k, e[:, 1] + k])]))
 
 
-def split_(q, Q):
-    v, n, t = q; ph = poly_sd(Q, v[:, 1:]) + P.FRIT; ph[np.abs(ph) < 1e-5] = 1e-5; v, t, _, s = surf.split(v, t, np.zeros(len(t), int), ph); n = P.nm(S.body, v); n[np.abs(v[:, 1]) < 1e-5, 1] = 0; r = []
+def split_(q, phi):
+    v, n, t = q; ph = phi(v) + P.FRIT; ph[np.abs(ph) < 1e-5] = 1e-5; v, t, _, s = surf.split(v, t, np.zeros(len(t), int), ph); n = P.nm(S.body, v); n[np.abs(v[:, 1]) < 1e-5, 1] = 0; r = []
     for k in (s < 0, s > 0): a, b, u = surf.compact(v, t[k]); r.append((a, n[u], b))
     return r
 
@@ -24,7 +24,7 @@ def dots(Q, cast_, ax):
 def build(c):
     A = c.add; S_ = 'glass'; D = lambda n: 'door_%s_hinge' % n
     for f, n, Q, ca, pr, o in (('wglass', 'windshield', S.WIND, front, 'car', (.55, 0, .75)), ('rglass', 'rear_window', S.REARW, rear, 'body/tailgate', (-1.0, 0, .55))):
-        a, b = split_(piece('' if f == 'wglass' else 'gate', f), Q); A('glass/' + n, whole(pane(a)), 'glass', pr, S_, o); A('glass/%s_frit' % n, whole(pane(b)) + dots(Q, ca, 0), 'gloss_black', 'glass/' + n, S_, o)
+        a, b = split_(piece('' if f == 'wglass' else 'gate', f), S.rear_glass if f == 'rglass' else lambda v: poly_sd(S.WIND, v[:, 1:])); A('glass/' + n, whole(pane(a)), 'glass', pr, S_, o); A('glass/%s_frit' % n, whole(pane(b)) + dots(Q, ca, 0), 'gloss_black', 'glass/' + n, S_, o)
         k = ca(ring(Q, 200, .010), .010); A('glass/%s_bond' % n, sweep(k, rrect(.010, .008, .002, 2), True), 'rubber', 'glass/' + n, S_, tuple(np.array(o) * .85))
     for y in np.linspace(1.095, 1.222, 7): yy = np.linspace(-.52, .52, 40) * np.interp(y, [1.05, 1.27], [1.03, .92]); p = rear(np.column_stack([yy, y + 0 * yy]), .0070); A('glass/rear_heater', tube(p, .0007, 4), 'copper', 'glass/rear_window', S_, (-.95, 0, .52))
     for w in 'FR':
