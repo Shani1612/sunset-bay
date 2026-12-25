@@ -13,6 +13,8 @@ CLIPS=[
  (('Cover','r','ual1','Cover'),dict(face='as',loop=1)),
  (('RHead','r','ual1','RHead'),dict(face='as')),
  (('RSide','r','ual1','RSide'),dict(face='as')),
+ (('RHead2','r','ual1','RHead2'),dict(face='as')),
+ (('RSide2','r','ual1','RSide2'),dict(face='as')),
  (('RGut','r','ual1','RGut'),dict(face='as')),
  (('RLeg','r','ual1','RLeg'),dict(face='as')),
  (('RPush','r','ual1','RPush'),dict(face='as')),

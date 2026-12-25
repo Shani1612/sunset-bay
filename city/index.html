@@ -6049,7 +6049,7 @@ function placePed(q,dt){
 // on the GPU from its bones baked for every frame of its animations into a float texture (a row a frame, 4 texels a
 // bone); each person their frame and their clothes' colours
 const CROWD={};let CROWD_OK=null;
-const CROWD_AS={Upper:'Cross',HitSide:'HitHead',HitLeg:'HitBody',Hook:'Cross',Heavy:'Cross',Body:'Cross',Kick:'Cross',KickLow:'Jab',Round:'Cross',Back:'HitBody',Knock:'HitBody',Duck:'Guard',Shove:'Jab',UpBack:'GetUp',UpFront:'GetUp'};
+const CROWD_AS={HitHead2:'HitHead',HitSide2:'HitHead',Upper:'Cross',HitSide:'HitHead',HitLeg:'HitBody',Hook:'Cross',Heavy:'Cross',Body:'Cross',Kick:'Cross',KickLow:'Jab',Round:'Cross',Back:'HitBody',Knock:'HitBody',Duck:'Guard',Shove:'Jab',UpBack:'GetUp',UpFront:'GetUp'};
 const CROWD_CLIPS={Idle:15,Walk:30,Run:30,Sit:10,SitPhone:10,Phone:10,Talk:15,Look:10,Lie:1,Guard:1,Jab:30,Cross:30,HitHead:30,HitBody:30,
   FallBack:30,GetUp:30,Lounge:6,Tread:20};
 function crowdSupported(){
@@ -7076,7 +7076,7 @@ class Doll{
     this.J.forEach((j,i)=>{const {c}=j;let q;
       if(c===1||c===2)q=ax(1,(R()-0.5)*0.5,(R()-0.5)*0.5,lie?R()*0.12:hd?-0.1-R()*0.14:0.2+R()*0.2);else if(c===3)q=lie?ax(0.2,R()-0.5>0?1:-1,0.1,R()*0.7):ax(1,0,0,hd?-0.4:0.35);
       else if(c===4||c===6){const s=c===4?1:-1;q=aim(j,lie?[s*(0.35+R()*0.8),-0.8+R()*0.5,0.15+R()*0.2]:[s*(0.45+R()*0.5),-0.75+R()*0.45,-0.35+R()*0.8]);}
-      else if(c===5||c===7)q=ax(...j.ax,lie?0.25+R()*1.1:0.5+R()*0.7);
+      else if(c===5||c===7)q=ax(...j.ax,lie?0.15+R()*0.6:0.5+R()*0.7);
       else if(c===8||c===10){const k=(c===8)===!!side;q=ax(-1,0,(c===8?1:-1)*(0.1+R()*0.25),(k?0.75:0.45)*(lie?0.15+R()*0.6:1)+R()*0.1);}
       else if(c===9||c===11){const k=(c===9)===!!side;q=ax(1,0,0,(k?1.25:0.8)*(lie?0.1+R()*0.75:1)+R()*0.15);}
       else q=ax(1,0,0,lie?0.3:0);
@@ -7117,8 +7117,10 @@ class Doll{
       for(let b=0;b<ND;b++){const k=b*3;v[k+1]-=9.81*h*(1-this.pin)*(this.soft?0.42+0.58*smoothS(0,this.soft,this.t):1);for(let c=0;c<3;c++){v[k+c]*=dl;w[k+c]*=da;x[k+c]+=v[k+c]*h;}
         const i=b*4,a=w[k]*h,c=w[k+1]*h,d=w[k+2]*h,qx=q[i],qy=q[i+1],qz=q[i+2],qw=q[i+3];q[i]+=0.5*(a*qw+c*qz-d*qy);q[i+1]+=0.5*(c*qw+d*qx-a*qz);q[i+2]+=0.5*(d*qw+a*qy-c*qx);q[i+3]+=0.5*(-a*qx-c*qy-d*qz);qNorm(q,i);}
       // the muscles: each joint a little toward the pose wanted
-      if(this.k>0)for(let i=0;i<13;i++){const j=this.J[i],c=j.c*4,p=j.p*4,f=j.o.hinge==='e'||j.o.arm?0.7:1;if(this.rel){const g=this.rel[i];_t4[0]=g[0];_t4[1]=g[1];_t4[2]=g[2];_t4[3]=g[3];}else qCMul(_t4,0,this.tq,p,this.tq,c);qMul(_t4,4,q,p,_t4,0);_t4[8]=-q[c];_t4[9]=-q[c+1];_t4[10]=-q[c+2];_t4[11]=q[c+3];qMul(_t4,12,_t4,4,_t4,8);
+      if(this.k>0)for(let i=0;i<13;i++){const j=this.J[i],c=j.c*4,p=j.p*4,f=j.o.hinge==='e'||j.o.arm?(this.pin?this.ak||0.7:0.7):1;if(this.rel){const g=this.rel[i];_t4[0]=g[0];_t4[1]=g[1];_t4[2]=g[2];_t4[3]=g[3];}else qCMul(_t4,0,this.tq,p,this.tq,c);qMul(_t4,4,q,p,_t4,0);_t4[8]=-q[c];_t4[9]=-q[c+1];_t4[10]=-q[c+2];_t4[11]=q[c+3];qMul(_t4,12,_t4,4,_t4,8);
         const s=_t4[15]<0?-2:2;this.bend(j.c,j.p,_t4[12]*s,_t4[13]*s,_t4[14]*s,Math.min(1,this.k*f));}
+      // (lying, a forearm never stays propped in the air: it is brought down)
+      if(this.lay>0&&!this.pin)for(const b of [5,7]){const k=b*3;qRot(t,0,q,b*4,...this.a0[b][0]);if(t[1]>0.09)this.shove(b,t[0],t[1],t[2],0,-h*1.6*smoothS(0.09,0.15,t[1]),0,1);}
       // held up: the hips and the feet stay by the animation
       if(this.pin>0)for(const b of [0,12,13]){const k=b*3,f=this.pin*(b?0.5:0.16);for(let c=0;c<3;c++)x[k+c]+=(this.tx[k+c]-x[k+c])*f;_t4[8]=-q[b*4];_t4[9]=-q[b*4+1];_t4[10]=-q[b*4+2];_t4[11]=q[b*4+3];qMul(_t4,12,this.tq,b*4,_t4,8);const s=(_t4[15]<0?-2:2)*f*0.8,m=this.inv(b,0,1,0);this.bend(b,-1,_t4[12]*s,_t4[13]*s,_t4[14]*s,1);}
       this.joints();
@@ -7290,7 +7292,7 @@ const ACT={
   Kick:{c:'Kick',rate:1.15,cut:0.36,part:'belly',dmg:16,st:16,J:62,stag:0.9,kd:0.3,foot:1,blow:1,fin:0.12,arms:0.6},
   KickLow:{c:'KickLow',rate:1.1,cut:0.26,part:'leg',dmg:9,st:10,J:26,x:0.6,stag:0.1,foot:1,blow:1,fin:0.08},
   Round:{c:'Round',rate:1.15,cut:0.4,part:'head',dmg:24,st:20,J:62,x:0.85,y:0.1,stag:0.6,kd:0.7,foot:1,blow:1,arms:0.5},
-  HitHead:{c:'RHead',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitSide:{c:'RSide',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitBody:{c:'RGut',rate:1.05,fin:0.05,fout:0.3,hurt:1},HitLeg:{c:'RLeg',rate:1.05,fin:0.05,fout:0.3,hurt:1},
+  HitHead:{c:'RHead',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitSide:{c:'RSide',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitHead2:{c:'RHead2',rate:1.05,fin:0.06,fout:0.45,hurt:1},HitSide2:{c:'RSide2',rate:1.05,fin:0.06,fout:0.45,hurt:1},HitBody:{c:'RGut',rate:1.05,fin:0.05,fout:0.3,hurt:1},HitLeg:{c:'RLeg',rate:1.05,fin:0.05,fout:0.3,hurt:1},
   Back:{c:'RPush',rate:1,fin:0.06,fout:0.3,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
   Duck:{c:'Duck',rate:1.15,fin:0.06,fout:0.2,inv:0.42},Shove:{c:'Cross',rate:0.75,len:0.42,up:1,fin:0.1,fout:0.28,wt:0.8,part:'belly',aim:1},
   UpBack:{c:'UpBack',rate:0.95,fin:0.02,fout:0.3,noLook:1,hurt:1},UpFront:{c:'UpFront',rate:1.6,fin:0.02,fout:0.3,noLook:1,hurt:1}};
@@ -7332,7 +7334,7 @@ function strike(e,by,n,M){
   const face=Math.abs(wrapA(Math.atan2(-dx,-dz)-e.a)),weak=0.65+0.35*Math.min(1,(B.st+M.st)/40);let dmg=M.dmg*weak*rand(0.85,1.15),J=M.J*weak*rand(0.85,1.2);
   // the way it pushes: his front, and to the side the arm or leg comes from
   const wx=M.x||0;let jx=sx+sz*wx,jz=sz-sx*wx,jy=(M.y||0.05);const jl=Math.hypot(jx,jz,jy);jx/=jl;jz/=jl;jy/=jl;
-  if(F.block&&face<1.25&&M.part!=='leg'){F.st-=M.dmg*1.5;F.stT=clock;dmg*=0.15;J*=0.45;hitSound(0.6,M,1);if(F.st<=0){F.st=0;F.block=false;F.poise+=60;}else{hurt(e,by,dmg);react(e,by,M,'arms',J,jx,jy,jz,dx/d,dz/d);stopHit(e,by,0.035,M);return;}}
+  if(F.block&&face<1.25&&M.part!=='leg'){F.st-=M.dmg*1.5;F.stT=clock;{const cw=F.block==='cower';dmg*=cw?0.55:0.15;if(cw)F.st=Math.max(F.st,5);}J*=0.45;hitSound(0.6,M,1);if(e!==player&&e.hp-dmg<=0){hurt(e,by,dmg);fell(e,by,M,J*2,jx,jy,jz);if(by===player)angered(e);return;}if(F.st<=0){F.st=0;F.block=false;F.poise+=60;}else{hurt(e,by,dmg);react(e,by,M,'arms',J,jx,jy,jz,dx/d,dz/d);stopHit(e,by,0.035,M);return;}}
   hurt(e,by,dmg);F.poise+=dmg*(e===player?1.6:2.1);const low=F.st<20?1.4:1;
   const fall=e.hp<=0||F.poise*low>72||M.kd&&Math.random()<M.kd*(F.poise>22?1:0.45)*weak*(e===player?0.6:1);
   hitSound(M.dmg>18?1.35:1,M);stopHit(e,by,M.dmg>18||fall?0.085:0.05,M);dustAt(by,M);
@@ -7345,9 +7347,11 @@ const PART={head:3,belly:1,arms:2};
 function react(e,by,M,part,J,jx,jy,jz,nx,nz){const F=fst(e),r=eRig(e);
   standUpF(e);
   const fr=Math.abs(wrapA(Math.atan2(-nx,-nz)-e.a))<1.7,side=Math.abs(M.x||0)>=0.3;
-  if(part!=='arms'){doAct(e,part==='leg'?'HitLeg':part==='belly'||!fr?'HitBody':side?'HitSide':'HitHead',{mir:part==='leg'?Math.random()<0.5:side?M.x>0:Math.random()<0.5});if(fr&&e!==player)e.turnA=Math.atan2(-nx,-nz);}
-  {const S=(M.stag||0)*rand(0.85,1.2);e.push={x:nx*S*5,z:nz*S*5};}
-  if(r&&r.held!==undefined&&part!=='leg'&&dollOk(e)&&near30(e)){if(!F.doll){F.doll=new Doll(r);DOLLS++;}const D=F.doll;fkNow(r,e);D.from(e,0,0);D.rel=null;F.react={t:0,T:0.42+J*0.006,k0:part==='arms'?0.05:0.02};D.pin=1;
+  // (one blow after another: he closes up, gives ground, and now and then a knee goes)
+  F.hc=clock-(F.hcT||-9)<1.3?(F.hc||0)+1:1;F.hcT=clock;const more=F.hc>1&&fr;if(F.hc>2&&F.hc%3===0){F.kneeV=(F.kneeV||0)+5;F.kneeS=Math.random()<0.5?1:-1;}
+  if(part!=='arms'){doAct(e,part==='leg'?'HitLeg':part==='belly'||!fr?'HitBody':side?(more?'HitSide2':'HitSide'):more?'HitHead2':'HitHead',{mir:part==='leg'?Math.random()<0.5:side?M.x>0:Math.random()<0.5});if(fr&&e!==player)e.turnA=Math.atan2(-nx,-nz);}
+  {const S=(M.stag||0)*rand(0.85,1.2)+0.05*Math.min(4,F.hc-1);e.push={x:nx*S*5,z:nz*S*5};}
+  if(r&&r.held!==undefined&&part!=='leg'&&dollOk(e)&&near30(e)){if(!F.doll){F.doll=new Doll(r);DOLLS++;}const D=F.doll;fkNow(r,e);D.from(e,0,0);D.rel=null;D.ak=more?10:6;F.react={t:0,T:0.42+J*0.006,k0:part==='arms'?0.05:0.02};D.pin=1;
     const b=PART[part]===undefined?2:PART[part],k=b*3,s=part==='head'?1.05:0.9;D.push(b,jx*J*s,jy*J*s,jz*J*s,D.x[k]-jx*0.05+rand(-0.04,0.04),D.x[k+1]+(b===3?0.05:0.02)+rand(-0.03,0.03),D.x[k+2]-jz*0.05+rand(-0.04,0.04));if(b!==2)D.push(2,jx*J*0.3,0,jz*J*0.3);}
   else if(part==='head'){F.leanV=[(F.leanV||[0,0])[0]+0,(F.leanV||[0,0])[1]-J*0.05];}}
 function near30(e){return e===player||(e.dc===undefined?99:e.dc)<DOLL_R;}

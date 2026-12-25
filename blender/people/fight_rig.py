@@ -121,8 +121,8 @@ MOVES={
  # --- blows taken, by somebody who stood with his arms down (the feet step by themselves in the game)
  'RHead':(1.0,None,None,{
   .06:dict(hpit=-26,hyaw=6,cpit=-7,pz=-.03),
-  .15:dict(hpit=-20,hyaw=10,cpit=-19,cyaw=-14,ppit=-5,pz=-.09,py=-.03,Lw=.6,Rw=.6,**L(.40,1.12,.26,1,-.5,-.3,0),**R(-.42,1.06,.20,-1,-.5,-.3,0)),
-  .32:dict(hpit=6,hyaw=4,cpit=4,cyaw=-8,pz=-.05,py=-.08,Lw=.5,Rw=.9,**L(.36,1.10,.26,1,-.5,-.3,0),**R(-.09,1.42,.17,-1,-.7,.2,-40)),
+  .15:dict(hpit=-18,hyaw=10,cpit=-11,cyaw=-14,ppit=-3,pz=-.07,py=-.03,Lw=.45,Rw=.5,**L(.42,1.04,.08,1,-.4,-.5,0),**R(-.42,1.04,.10,-1,-.4,-.5,0)),
+  .32:dict(hpit=6,hyaw=4,cpit=6,cyaw=-8,pz=-.05,py=-.06,Lw=.35,Rw=.9,**L(.36,1.04,.12,1,-.5,-.5,0),**R(-.09,1.42,.17,-1,-.7,.2,-40)),
   .55:dict(hpit=12,cpit=12,cyaw=-4,py=-.05,Lw=.2,Rw=.95,**R(-.07,1.42,.16,-1,-.8,.2,-40)),
   .80:dict(hpit=4,cpit=4,py=-.01,Lw=0,Rw=.35)}),
  'RSide':(1.05,None,None,{
@@ -131,6 +131,18 @@ MOVES={
   .36:dict(hyaw=10,hpit=16,cyaw=26,crol=-5,cpit=18,pyaw=10,px=.05,py=-.10,Lw=.35,Rw=.95,**L(.44,1.06,.10,1,-.4,-.6,0),**R(-.05,1.33,.24,-1,-.6,.1,-40)),
   .62:dict(hyaw=-4,hpit=10,cyaw=10,cpit=10,pyaw=4,py=-.05,Lw=.1,Rw=.85,**R(-.08,1.38,.19,-1,-.7,.2,-40)),
   .86:dict(cyaw=2,cpit=3,py=-.01,Lw=0,Rw=.2)}),
+ # one more, and another, before he is himself again: the hands are already at his face, the chin down; the head snaps, the
+ # shoulders go round with it, and he closes up again (he starts and ends closed up)
+ 'RHead2':(.72,None,None,{0:dict(cpit=11,hpit=9,py=-.045,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50)),
+  .05:dict(cpit=4,hpit=-12,hyaw=8,pz=-.02),
+  .14:dict(cpit=-3,hpit=-9,hyaw=14,cyaw=-17,pyaw=-6,crol=4,pz=-.05,py=-.04,Lw=1,Rw=1,**L(.17,1.31,.27,.8,-1,.1,-50),**R(-.20,1.27,.22,-.8,-1,.1,-50)),
+  .34:dict(cpit=13,hpit=11,hyaw=2,cyaw=-9,pyaw=-3,crol=2,pz=-.03,py=-.075,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50)),
+  .72:dict(cpit=11,hpit=9,hyaw=0,py=-.045,cyaw=0,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50))}),
+ 'RSide2':(.8,None,None,{0:dict(cpit=11,hpit=9,py=-.045,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50)),
+  .05:dict(hyaw=24,hrol=8,cyaw=8,hpit=4),
+  .15:dict(hyaw=27,hrol=6,hpit=8,cyaw=27,crol=-8,pyaw=10,px=.06,py=-.06,cpit=10,Lw=1,Rw=1,**L(.24,1.24,.20,.9,-1,-.1,-50),**R(-.10,1.30,.27,-.8,-1,.1,-50)),
+  .40:dict(hyaw=6,hrol=0,hpit=13,cyaw=14,crol=-3,cpit=16,pyaw=5,px=.03,py=-.09,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50)),
+  .80:dict(hyaw=0,hpit=9,cyaw=0,crol=0,cpit=11,pyaw=0,px=0,py=-.045,Lw=1,Rw=1,**L(.10,1.36,.27,.8,-1,.1,-50),**R(-.12,1.34,.26,-.8,-1,.1,-50))}),
  'RGut':(1.25,None,None,{
   .07:dict(cpit=16,ppit=-4,pz=-.08,hpit=-6),
   .18:dict(cpit=40,ppit=8,pz=-.15,py=-.08,hpit=6,cyaw=6,Lw=.95,Rw=.95,**L(-.02,.98,.20,1,-.35,-.1,0),**R(.03,1.04,.21,-1,-.35,-.1,0)),
