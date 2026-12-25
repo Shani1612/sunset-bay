@@ -284,7 +284,7 @@ const LAMPF={N:256,S:320,k:{value:0},o:{value:new THREE.Vector4(0,0,1/320,0)},t:
   const C=THREE.ShaderChunk;C.lights_pars_begin='uniform sampler2D lampT;uniform vec4 lampO;uniform float lampK;\n'+C.lights_pars_begin;
   const a='vec3 irradiance = getAmbientLightIrradiance( ambientLightColor );';if(C.lights_fragment_begin.split(a).length!==2)throw new Error('lamp light: three.js chunks changed');
   C.lights_fragment_begin=C.lights_fragment_begin.replace(a,a+`
-	if(lampK>0.001){vec3 lw=cameraPosition-vViewPosition*mat3(viewMatrix),ln=geometry.normal*mat3(viewMatrix);irradiance+=vec3(0.42,0.32,0.23)*lampK*(.7+.3*ln.y)*exp(-max(lw.y,0.)*.075);      // (the light all the lamps throw about, everywhere down in the streets)
+	if(lampK>0.001){vec3 lw=cameraPosition-vViewPosition*mat3(viewMatrix),ln=geometry.normal*mat3(viewMatrix);irradiance+=vec3(0.38,0.32,0.255)*lampK*(.7+.3*ln.y)*exp(-max(lw.y,0.)*.075);      // (the light all the lamps throw about, everywhere down in the streets)
 		vec2 lq=(lw.xz+ln.xz*2.2-lampO.xy)*lampO.z+.5;
 		if(lq.x>0.&&lq.y>0.&&lq.x<1.&&lq.y<1.){vec3 lt=texture2D(lampT,lq).rgb;lt*=lt*10.5;{float m=max(lt.r,max(lt.g,lt.b))/2.3;lt/=sqrt(1.+m*m);}      // (right under a lamp or between a few: softened, or what is pale burns out white)
 			irradiance+=lt*lampK*(.62+.38*ln.y)*mix(1.,.03,smoothstep(2.5,8.5,lw.y-lampO.w));}}`);
@@ -292,7 +292,8 @@ const LAMPF={N:256,S:320,k:{value:0},o:{value:new THREE.Vector4(0,0,1/320,0)},t:
   Object.defineProperty(THREE.Material.prototype,'onBeforeCompile',{configurable:true,get(){let w=this._obW;if(!w){const M=this,ob=this._ob;w=this._obW=function(sh,r){sh.uniforms.lampT=LAMPF.t;sh.uniforms.lampO=LAMPF.o;sh.uniforms.lampK=LAMPF.k;if(ob)ob.call(M,sh,r);};w.toString=()=>ob?ob.toString():'';}return w;},
     set(f){this._ob=f;this._obW=null;}});})();
 // fills the picture round (x,z): each lamp a round pool, each open shop a sheet of light before its glass (and its room)
-function tlvLampField(force){const F=LAMPF,n=NIGHT.n*(BM.on?1+0.9*smoothS(500,2400,BM.d):1);F.k.value=n>0.02?n:0;if(n<=0.02)return;const px=BM.on?BM.x:player.x,pz=BM.on?BM.z:player.z;
+function tlvLampField(force){const F=LAMPF,n=NIGHT.n*(BM.on?1+0.9*smoothS(500,2400,BM.d):1);F.k.value=n>0.02?n*(1+0.9*WX.wet):0;if(n<=0.02)return;      // (a wet street throws the lamps' light about: without it the darker wet asphalt was black)
+  const px=BM.on?BM.x:player.x,pz=BM.on?BM.z:player.z;
   const key=TLVST.shops.map(S=>S.dark?1:0).join('');if(!force&&key===F.key&&Math.hypot(px-F.x,pz-F.z)<45)return;F.key=key;F.x=Math.round(px);F.z=Math.round(pz);
   const N=F.N,m=F.S/N,D=F.T.image.data,A=F.A||(F.A=new Float32Array(N*N*3));A.fill(0);const x0=F.x-F.S/2,z0=F.z-F.S/2;
   const add=(x,z,R,fn)=>{const i0=Math.max(0,Math.floor((x-R-x0)/m)),i1=Math.min(N-1,Math.ceil((x+R-x0)/m)),j0=Math.max(0,Math.floor((z-R-z0)/m)),j1=Math.min(N-1,Math.ceil((z+R-z0)/m));
@@ -503,7 +504,8 @@ function applySky(n){
   scene.fog.near=D.fn+(Math.max(25,D.fn*0.15)-D.fn)*Math.max(W.rain*0.8,stm);scene.fog.far=D.ff+((stm>0.01?420:680)-D.ff)*Math.max(W.rain,stm*0.9)*0.92;
   renderer.toneMappingExposure=(D.exp*(1+0.08*gold+0.04*cov))*(1-n)+T.exp*n;
   SKYU.fogK.value=Math.min(1,Math.max(W.rain*0.85,cov*0.35+stm*0.6));
-  if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);WATER.color.setRGB(1-0.5*k,1-0.45*k,1-0.4*k);WATER.roughness=0.06+0.16*stm;WATER.normalScale.set(0.35+0.5*stm,0.35+0.5*stm);}
+  if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);const q=1-n;WATER.color.setRGB((1-0.5*k)*(0.10+0.90*q),(1-0.45*k)*(0.13+0.87*q),(1-0.4*k)*(0.20+0.80*q));if(NIGHT.sand)NIGHT.sand.color.setRGB(0.8-0.36*n,0.72-0.24*n,0.58+0.02*n);      // (by night no turquoise, and the sand grey-beige: the eye loses the colours in the dark)
+   WATER.roughness=0.06+0.16*stm;WATER.normalScale.set(0.35+0.5*stm,0.35+0.5*stm);}
   scene.environment=n>0.5?ENV_NIGHT:(ENVS.ok?ENVS.rt.texture:ENV_DAY);
   const gl=(sun.intensity*Math.max(0,SUN.y)+hemi.intensity*0.7)/(D.sun*0.77+D.hemi*0.7);
   ENVS.gk.value.setRGB(1,1,1).lerp(sun.color,0.35*(1-cov)).multiplyScalar(Math.min(1.1,gl));
@@ -3904,7 +3906,7 @@ function tlvGround(){
   const groundM=streetAOMat(texMat('pavers',0.86),false);      // (one paving from the curb to the walls: blender/make_tlvground_tex.py)
   groundM.polygonOffset=true;groundM.polygonOffsetFactor=2;groundM.polygonOffsetUnits=60;      // (its triangles are kilometres long: without a push back it showed over the roads in places)
   mesh(land,groundM,6);TLVR.groundM=groundM;
-  const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);mesh(sand,sandM,6);
+  const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);NIGHT.sand=sandM;SKY.dirty=true;mesh(sand,sandM,6);
   const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(Cl,3));
   sg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));sg.setIndex(Ix);sg.computeVertexNormals();
   {const nn=sg.attributes.normal;let up=0;for(let i=0;i<nn.count;i++)up+=nn.getY(i);if(up<0){for(let i=0;i<Ix.length;i+=3){const t=Ix[i+1];Ix[i+1]=Ix[i+2];Ix[i+2]=t;}sg.setIndex(Ix);sg.computeVertexNormals();}}
