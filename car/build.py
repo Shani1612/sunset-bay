@@ -9,7 +9,7 @@ CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'as
 
 
 def key(s):
-    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['skin', 'shape', 'panels'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
+    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
 
 def one(name):
@@ -99,7 +99,7 @@ def write(path, N, ao=None):
                 V = v @ AX.T; NN = nn @ AX.T; q_ = M[m]; md = dict(q_)
                 if 'dirt' in d['x'] : md['dirt'] = d['x']['dirt']
                 at = {}; L = ((V - o) @ R).astype(np.float32); LN = NN @ R; at['POSITION'] = put(L, 34962, 5126, 'VEC3', mm=True)
-                n8 = np.zeros((len(L), 4), np.int8); n8[:, :3] = np.round(LN / np.maximum(np.linalg.norm(LN, axis=1, keepdims=True), 1e-9) * 127); w = put(n8, 34962, 5120, 'VEC3', True); views[acc[w]['bufferView']]['byteStride'] = 4; at['NORMAL'] = w
+                fine = 'cc' in q_ or 'glass' in q_; n8 = np.zeros((len(L), 4), np.int16 if fine else np.int8); n8[:, :3] = np.round(LN / np.maximum(np.linalg.norm(LN, axis=1, keepdims=True), 1e-9) * (32767 if fine else 127)); w = put(n8, 34962, 5122 if fine else 5120, 'VEC3', True); views[acc[w]['bufferView']]['byteStride'] = 8 if fine else 4; at['NORMAL'] = w
                 ad = np.full((len(L), 4), 255, np.uint8); ad[:, 1] = np.round(dust(V, NN, md) * 255); ad[:, 2] = np.round(255 * q_.get('rust', 0)); 
                 if ao is not None and (n, m) in ao: ad[:, 0] = ao[(n, m)]
                 at['_AD'] = put(ad, 34962, 5121, 'VEC4', True)

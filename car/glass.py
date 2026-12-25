@@ -8,8 +8,8 @@ def pane(q, off=.0012, t=T):
 
 
 def split_(q, Q):
-    v, n, t = q; m = poly_sd(Q, v[t].mean(1)[:, 1:]) < -P.FRIT; r = []
-    for k in (m, ~m): a, b, u = surf.compact(v, t[k]); r.append((a, n[u], b))
+    v, n, t = q; ph = poly_sd(Q, v[:, 1:]) + P.FRIT; ph[np.abs(ph) < 1e-5] = 1e-5; v, t, _, s = surf.split(v, t, np.zeros(len(t), int), ph); n = P.nm(S.body, v); n[np.abs(v[:, 1]) < 1e-5, 1] = 0; r = []
+    for k in (s < 0, s > 0): a, b, u = surf.compact(v, t[k]); r.append((a, n[u], b))
     return r
 
 
@@ -26,8 +26,7 @@ def build(c):
     for f, n, Q, ca, pr, o in (('wglass', 'windshield', S.WIND, front, 'car', (.55, 0, .75)), ('rglass', 'rear_window', S.REARW, rear, 'body/tailgate', (-1.0, 0, .55))):
         a, b = split_(piece('' if f == 'wglass' else 'gate', f), Q); A('glass/' + n, whole(pane(a)), 'glass', pr, S_, o); A('glass/%s_frit' % n, whole(pane(b)) + dots(Q, ca, 0), 'gloss_black', 'glass/' + n, S_, o)
         k = ca(ring(Q, 200, .010), .010); A('glass/%s_bond' % n, sweep(k, rrect(.010, .008, .002, 2), True), 'rubber', 'glass/' + n, S_, tuple(np.array(o) * .85))
-    for y in np.linspace(1.10, 1.225, 6): yy = np.linspace(-.52, .52, 40) * np.interp(y, [1.05, 1.27], [1, .84]); p = rear(np.column_stack([yy, y + 0 * yy]), .0070); A('glass/rear_heater', tube(p, .0007, 4), 'copper', 'glass/rear_window', S_, (-.95, 0, .52))
+    for y in np.linspace(1.095, 1.222, 7): yy = np.linspace(-.52, .52, 40) * np.interp(y, [1.05, 1.27], [1.03, .92]); p = rear(np.column_stack([yy, y + 0 * yy]), .0070); A('glass/rear_heater', tube(p, .0007, 4), 'copper', 'glass/rear_window', S_, (-.95, 0, .52))
     for w in 'FR':
         g = pane(piece(w + 'D', 'G' + w), .0022, .0036); Q = S.GF if w == 'F' else S.GR; q = ring(Q, 160, -.002); run = tube(side(q, .004), .0040, 8, True)
         for s, k in (('L', 1), ('R', -1)): f = (lambda z: z) if s == 'L' else (lambda z: z.flip()); n = w + s; A('glass/door_' + n, f(g), 'glass', D(n), S_, (0, k * 1.25, .1)); A('glass/run_channel_' + n, f(run), 'seal', D(n), S_, (0, k * 1.16, .1))
-    c.both('glass/quarter_#', pane(piece('shell', 'GQ'), .0012, .0036), 'glass', 'body/side_#', S_, (0, .85, .36))

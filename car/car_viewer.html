@@ -47,7 +47,7 @@ const lift=new THREE.Group(),pst=new THREE.MeshStandardMaterial({color:'#27435c'
 lift.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});lift.visible=false;sc.add(lift);
 const view={yaw:.75,pitch:.2,dist:7.2,t:new THREE.Vector3(0,.62,0)},goal={ex:0,lift:0,open:{}},cur={ex:0,lift:0,open:{}};let rig=null,hold=new THREE.Group(),drive=false,xray=false,off={},sel=null,dirty=2;sc.add(hold);
 const press=(b,v)=>b.setAttribute('aria-pressed',v?'true':'false');
-function camera(){const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*R.getPixelRatio())||cv.height!==Math.round(h*R.getPixelRatio())){R.setSize(w,h,false);cam.aspect=w/h;}
+function camera(){const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*R.getPixelRatio())||cv.height!==Math.round(h*R.getPixelRatio())){R.setSize(w,h,false);cam.aspect=w/h;}if(flat)cam.fov=Math.max(1.35,2*Math.atan(2.4/cam.aspect/80)*57.3)*view.dist/80;cam.near=flat?view.dist-6:.05;
   const c=Math.cos(view.pitch);cam.position.set(view.t.x+Math.sin(view.yaw)*c*view.dist,view.t.y+Math.sin(view.pitch)*view.dist,view.t.z+Math.cos(view.yaw)*c*view.dist);cam.lookAt(view.t);
   if(!q.has('shot')&&innerWidth>720)cam.setViewOffset(w,h,134,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();}
 function sysOf(o){while(o&&!(o.userData&&o.userData.sys))o=o.parent;return o?o.userData.sys:null;}
@@ -65,7 +65,7 @@ async function sheet(k,line){bp.clear();bpk=k||'';if(!k)return;bpd=bpd||await(aw
   bp.traverse(o=>{o.renderOrder=9;});}
 function mode(){bp.children.forEach(g=>g.visible=g.name===flat);sc.background=sil||flat?new THREE.Color('#ffffff'):bg0;sc.fog=flat||sil?null:fog0;fl.visible=!sil&&!flat;}
 function draw(){mode();if(!sil){R.render(sc,cam);return;}const b=bp.visible;bp.visible=false;sc.overrideMaterial=black;R.render(sc,cam);sc.overrideMaterial=null;if(bpk&&b){bp.visible=true;hold.visible=false;R.autoClear=false;const g=sc.background;sc.background=null;R.render(sc,cam);sc.background=g;R.autoClear=true;hold.visible=true;}bp.visible=b;}
-function face(v){flat=v||'';if(v){[view.yaw,view.pitch]=FV[v];view.t.set(0,.72,0);view.dist=80;cam.fov=3.4;}else{view.dist=7.2;cam.fov=32;view.pitch=.2;view.yaw=.75;view.t.set(0,.62,0);}}
+function face(v){flat=v||'';if(v){[view.yaw,view.pitch]=FV[v];view.t.set(0,.72,0);view.dist=80;}else{view.dist=7.2;cam.fov=32;view.pitch=.2;view.yaw=.75;view.t.set(0,.62,0);}}
 function step(dt){const k=dt?1-Math.exp(-dt*4.5):1;cur.ex+=(goal.ex-cur.ex)*k;cur.lift+=(goal.lift-cur.lift)*k;for(const n in goal.open)cur.open[n]=(cur.open[n]||0)+(goal.open[n]-(cur.open[n]||0))*k;rig.state.open=cur.open;
   if(drive&&dt){const s=rig.state;s.speed+=(16-s.speed)*Math.min(1,dt*.5);s.rpm=1500+s.speed*110;for(let i=0;i<4;i++)s.spin[i]+=s.speed*dt/.316;const t=performance.now()/1000;s.engine=(s.engine||0)+s.rpm/60*dt*2;s.steer=.28*Math.sin(t*.6);s.travel=[0,1,2,3].map(i=>.016*Math.sin(t*3.1+i*1.7)+.012*Math.sin(t*.6)*(i%2?-1:1));}
   rig.explode(cur.ex);hold.position.y=cur.lift*1.72+cur.ex*.42;und.forEach(l=>l.intensity=1.5*Math.max(cur.lift,cur.ex*.5));lift.visible=goal.lift>0||cur.lift>.01;lift.children.forEach(o=>{if(!o.userData.post)o.position.y=(o.geometry.type==='CylinderGeometry'?.118:.09)+cur.lift*1.72;});}

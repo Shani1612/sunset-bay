@@ -9,13 +9,15 @@ import surf
 from surf import fair, smax, smin, sstep, outline, poly_sd
 
 # ---------------------------------------------------------------- the car's main points
-XF, XR, RW, YW = 1.325, -1.325, .316, .770          # axles, tyre radius, wheel plane
+XF, XR, RW, YW = 1.325, -1.325, .316, .775          # axles, tyre radius, wheel plane
 WHEELS = {'FL': (XF, YW), 'FR': (XF, -YW), 'RL': (XR, YW), 'RR': (XR, -YW)}
 
 
 class Geo:
     """Triangles; n is None where the normals are to be worked out from the faces."""
     def __init__(s, v, t, n=None): s.p = [(np.asarray(v, float), np.asarray(t, int).reshape(-1, 3), n)]
+    @staticmethod
+    def of(p): r = Geo.__new__(Geo); r.p = p; return r
     def __add__(s, o): r = Geo.__new__(Geo); r.p = s.p + o.p; return r
     def _map(s, M, d=(0, 0, 0)):
         M = np.asarray(M, float); f = np.linalg.det(M) < 0; I = np.linalg.inv(M).T; r = Geo.__new__(Geo); r.p = []

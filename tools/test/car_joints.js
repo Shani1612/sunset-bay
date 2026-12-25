@@ -6,5 +6,5 @@ const {chromium}=require('playwright'),D=__dirname;(async()=>{const b=await chro
       for(const s of ['FL','FR']){const k=g.king[s],a=V(),c=V();g._at(k.bj,'upright_'+s,a);g._at(k.bj,'lower_arm_'+s,c);put('ball_joint_mm',mm(a.distanceTo(c)));}
       for(const q of g.aims){const a=V(),c=V();g._at(q.a,q.ap,a);g._at(q.b,q.bp,c);const l=a.distanceTo(c);if(/tie_rod|link/.test(q.o.name))put(q.o.name+'_length_change_mm',mm(Math.abs(l-q.len)));if(/spring|damper|strut/.test(q.o.name)&&/L/.test(q.o.name)){const K=q.o.name+' length mm';max[K]=max[K]||[1e9,0];max[K][0]=Math.min(max[K][0],mm(l));max[K][1]=Math.max(max[K][1],mm(l));}}
       if(st===.6&&tr===0)ack=[g.ack.FL,g.ack.FR].map(v=>+(v*57.2958).toFixed(2));}
-    const d=ack.map(v=>1/Math.tan(v/57.2958));return {max,ack,'cot difference x wheelbase (= track 1.54)':+(2.65*Math.abs(d[0]-d[1])).toFixed(3)};});
+    const d=ack.map(v=>1/Math.tan(v/57.2958));return {max,ack,'cot difference x wheelbase (= track 1.55)':+(2.65*Math.abs(d[0]-d[1])).toFixed(3)};});
   console.log(JSON.stringify(r,null,1),err);await b.close();})();

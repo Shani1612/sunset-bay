@@ -51,7 +51,7 @@ def build(c):
     # sills' inner boxes with the jacking seam
     c.both('chassis/sill_inner_#', sweep([(.78, .745, .245), (-.86, .745, .245)], np.array([(-.045, -.055), (.030, -.055), (.045, -.035), (.045, .055), (.02, .075), (-.045, .075)]), up=(0, 0, 1)) + ext(np.array([(.74, .148), (-.82, .148), (-.82, .195), (.74, .195)]), .004, .0008, axis='y').at(0, .752, 0), 'steel_body', 'car', S, (0, .30, -.25), dirt=.8)
     for x, n in ((.62, 'front'), (-.70, 'rear')):
-        c.both('chassis/jack_point_%s_#' % n, box(.13, .034, .020, .006, (x, .752, .150)) + box(.05, .05, .012, .004, (x, .752, .138)), 'rubber', 'chassis/sill_inner_#', S, (0, .34, -.45))
+        c.both('chassis/jack_point_%s_#' % n, box(.13, .034, .020, .006, (x, .752, .155)) + box(.05, .05, .012, .004, (x, .752, .147)), 'rubber', 'chassis/sill_inner_#', S, (0, .34, -.45))
     # cross members: a hat section, pressed with holes
     hat = np.array([(-.075, 0), (-.045, 0), (-.034, .040), (.034, .040), (.045, 0), (.075, 0), (.075, -.0025), (.043, -.0025), (.032, .037), (-.032, .037), (-.043, -.0025), (-.075, -.0025)])
     for i, x in enumerate((.30, -.12)):
