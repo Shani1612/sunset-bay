@@ -9,6 +9,7 @@ import bpy, json, math, os, subprocess, sys, random
 import numpy as np
 from shapely.geometry import Polygon, LineString, Point, box as sbox
 from shapely.ops import unary_union
+from shapely.strtree import STRtree
 import shapely, shapely.affinity
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); A = json.load(open(ROOT + '/city/assets/tlv/az.json.txt'))
 YT = A['yt']; YU = A['yu']; W = (1, 1, 1); R = random.Random(7)
@@ -448,6 +449,7 @@ SVA = Polygon(json.load(open(ROOT + '/tools/tlv/survey/hashalom.json'))['area'])
 GT = [t for t in GT if not (t[2] == 0 and any(math.dist(t[:2], u[:2]) < 5 for u in SVT['tree']))] + [[x, z, k, 0, s] for x, z, k, s in SVT['tree']]
 fc_ = {'z': (0., -1.), 'x': (.94, .34), '-x': (-.94, -.34), 'ne': (.6, -.8)}; A['sg'] = [[x, z, *fc_[k], 'x' if 'x' in k else 'z'] for x, z, k in SVT['signal']]; A['pm'] = SVT['palm']; A['sva'] = [[list(p) for p in SVA.exterior.coords[:-1]]]
 rd_ = Polygon(json.load(open(ROOT + '/tools/tlv/survey/hashalom.json'))['road']).exterior; A['lp'] = [[x, z, round(math.atan2((q := rd_.interpolate(rd_.project(Point(x, z)))).x - x, q.y - z), 2)] for x, z, _ in SVT['lamp']]
+A['ay'] = [[2598, 180, 640], [2804, -100, 240], [2890, -490, -90], [2902, -575, -140]]                        # (the northbound carriageway's left lane is the buses', between these z: the user's day photograph from the HaShalom bridge; the others: the municipality's aerial of 2026)
 A['trees'] = [t for t in A['trees'] if not SVB.contains(Point(t[:2]))]
 A['rt'] = RT + GT + BIG; A['trees'] = [t for t in A['trees'] if not (1555 < t[0] < 1775 and 205 < t[1] < 478)]       # (the trees of the roof and round the Center, each in its own place; none strewn there)
 json.dump(A, open(ROOT + '/city/assets/tlv/az.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
@@ -457,8 +459,11 @@ for x, z, an in ((1597, 449, 2.3), (1601, 455.5, 2.4), (1592, 412, 1.9), (1595, 
 for x, z in ((1594, 446), (1593.5, 408), (1614, 464.5), (1699, 457), (1716, 330)): bin_(x, z)
 x, z = 1598.5, 446.5; [beam('az_paint', (x + u, 0, z + v), (x + u, 2.4, z + v), .09, WHITE) for u in (-1.6, 1.6) for v in (-1.6, 1.6)]; [poly('az_paint', [(x + a[0] * 1.8, 2.4, z + a[1] * 1.8), (x + b[0] * 1.8, 2.4, z + b[1] * 1.8), (x, 3.3, z)][::k], [(0, 0)] * 3, (.88, .88, .87)) for k in (1, -1) for a, b in zip(((-1, -1), (1, -1), (1, 1), (-1, 1)), ((1, -1), (1, 1), (-1, 1), (-1, -1)))]       # (the white kiosk at the main doors)
 for i in range(9): x, z = 1609.5 + .3 * i, 451 + i * .75; beam('az_paint', (x - .4, 0, z), (x - .4, .8, z), .05, STEEL); beam('az_paint', (x + .4, 0, z), (x + .4, .8, z), .05, STEEL); beam('az_paint', (x - .4, .8, z), (x + .4, .8, z), .05, STEEL)          # (stands for bicycles under the screen)
-KB = json.load(open(ROOT + '/city/assets/tlv/azr.json.txt')); ZX_ = KB['zq']; KB = KB['kerb']; nb = 0
+def ring_(cx, cz, s): b = __import__('base64').b64decode(s); v = np.frombuffer(b, '<i2').astype(int).reshape(-1, 2).cumsum(0); return [(cx + x / 100, cz + z / 100) for x, z in v]
+KB = KB0 = json.load(open(ROOT + '/city/assets/tlv/azr.json.txt')); ZX_ = KB['zq']; KB = KB['kerb']; nb = 0
+PV_ = STRtree(PVL := [g.buffer(-.12) for k in ('walk', 'isw', 'flush') for cx, cz, Q in KB0[k] for q in Q for g in [Polygon(ring_(cx, cz, q[0]), [ring_(cx, cz, h) for h in q[1:]]).buffer(0)] if 1640 < cx < 1860 and 420 < cz < 640])      # (what is paved there: nothing stands on the asphalt)
 def HSC(p):                                                        # (and at the two ends of the crossings by the HaShalom junction, on the pavement's side of the kerb: the user's photographs)
+    if not any(PVL[i].contains(p) for i in PV_.query(p)): return False
     for z in ZX_:
         if not (1700 < z[0] < 1760 and 485 < z[1] < 540): continue
         u = (p.x - z[0]) * z[2] + (p.y - z[1]) * z[3]; v = (p.x - z[0]) * -z[3] + (p.y - z[1]) * z[2]
@@ -705,8 +710,14 @@ for s_ in SVT['shelter']:                                            # (a flat w
         p = a_ + d_ * (1.6 + (L - 3.2) * i / 4); q = p + n_ * s_['w'] * .22; wall('az_paint', circ(*q, .2, 14), 0, h_, WHITE); solid_(*q)
         q = p - n_ * s_['w'] * .36; beam('az_paint', (q[0], 0, q[1]), (q[0], h_, q[1]), .09, STEEL); solid_(*q, .1)
     for i in (1, 3): p = a_ + d_ * (1.6 + (L - 3.2) * (i + .5) / 4) - n_ * s_['w'] * .1; bx('az_paint', *p, 2.6, .42, .4, .47, an, (.72, .73, .73), True); [bx('az_paint', *(p + d_ * u), .08, .38, 0, .4, an, STEEL) for u in (-1, 1)]; solid_(*p, .5)
-for x, z, h_ in SVT['pole']: near(x, z); bx('az_paint', x, z, .2, .2, 0, h_, .3, GRY_, True); bx('az_paint', x + .2, z, .26, .24, 2.3, 2.95, .3, DARK, True); bx('az_paint', x, z, .3, .3, 0, .25, .3, DARK); solid_(x, z, .14)
-x, z = SVT['camera']; near(x, z); bx('az_paint', x, z, .24, .24, 0, 8.6, .3, GRY_, True); beam('az_paint', (x, 8.45, z), (x + 1.4, 8.45, z + .4), .09, GRY_); solid_(x, z, .16)      # (the tall one with the cameras)
+def gpole(x, z, w, h, an=.3):                                        # (a square aluminium pole with two grooves up each face, a cap, a foot plate with its bolts: the user's photograph 2)
+    c, s = math.cos(an), math.sin(an); bx('az_paint', x, z, w, w, 0, h, an, GRY_); bx('az_paint', x, z, w + .012, w + .012, h, h + .014, an, DARK, True); bx('az_paint', x, z, w + .16, w + .16, 0, .025, an, STEEL)
+    for u, v in ((1, 1), (1, -1), (-1, 1), (-1, -1)): p_, q_ = u * (w / 2 + .045), v * (w / 2 + .045); bx('az_paint', x + p_ * c - q_ * s, z + p_ * s + q_ * c, .032, .032, .025, .065, an, DARK)
+    for k in range(4):
+        a = an + k * math.pi / 2; n_, t_ = (math.cos(a), math.sin(a)), (-math.sin(a), math.cos(a))
+        for o in (-.19, .19): bx('az_paint', x + n_[0] * w / 2 + t_[0] * o * w, z + n_[1] * w / 2 + t_[1] * o * w, .006, w * .085, .03, h - .01, a, (.10, .10, .105))
+for x, z, h_ in SVT['pole']: near(x, z); gpole(x, z, .2, h_); bx('az_paint', x + .2, z, .26, .24, 2.3, 2.95, .3, DARK, True); bx('az_paint', x, z, .3, .3, 0, .25, .3, DARK); solid_(x, z, .14)
+x, z = SVT['camera']; near(x, z); gpole(x, z, .24, 8.6); beam('az_paint', (x, 8.45, z), (x + 1.4, 8.45, z + .4), .09, GRY_); solid_(x, z, .16)      # (the tall one with the cameras)
 for u, v, y in ((1.4, .4, 8.1), (-.35, 0, 6.3), (.35, .1, 6.35), (-.3, .1, 3.9)): bx('az_paint', x + u, z + v, .3, .26, y, y + .22, .3, WHITE, True); wall('az_paint', circ(x + u, z + v, .11, 8), y - .14, y, DARK)
 for y, w_ in ((4.9, .32), (3.1, .4)): bx('az_paint', x - .26, z, .24, w_, y, y + .55, .3, (.78, .79, .78), True)
 x, z = SVT['mast']; near(x, z); wall('az_paint', circ(x, z, .2, 12), 0, 14, GRY_); solid_(x, z, .25)                      # (the lighting mast in the middle, a ring of floodlights)

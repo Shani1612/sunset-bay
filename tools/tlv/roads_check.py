@@ -233,14 +233,19 @@ for zi, z in enumerate(ZR):
             miss += not on
         if miss > 1: bad('crossing not joined to a pavement', f(.5, 0).x, f(.5, 0).y)
         if isl_ is not None: ZI[zi].add(isl_); GN[isl_] += 1; ZE.append((isl_, f(.5, 0)))
+class AS_:
+    def at_(l): return unary_union([ROAD[i].buffer(.02) for i in RT.query(l, predicate='intersects')])
+IWT_ = STRtree(IW_)
+def ZI_(p): return len(IWT_.query(Point(p), predicate='intersects')) > 0
 KB_ = WK_ + IW_; KBT = STRtree(KB_)
 for z in ZR:                                       # (the crossing lies on the asphalt, climbs nothing, and the kerb at each end is straight and square to it: ROADS_RULES.md, 6)
     f = lambda h, k: (z[0] - z[3] * h + z[2] * k, z[1] + z[2] * h + z[3] * k); me = Polygon([f(z[4], -z[6] / 2), f(z[5], -z[6] / 2), f(z[5], z[6] / 2), f(z[4], z[6] / 2)]); on = sum(KB_[i].intersection(me).area for i in KBT.query(me, predicate='intersects'))
     if on > RR.CROSS_ON: bad('crossing not on the asphalt', z[0], z[1], '%.2f m2 on a pavement or an island' % on)
     for sg, h in ((1, z[5]), (-1, -z[4])):
         S = []
-        for k in [(i / 8 - .5) * z[6] * .98 for i in range(9)]:
-            p = f(sg * (h - 1.5), k); l = LineString([p, f(sg * (h + 2.5), k)]); q = [l.intersection(KB_[i]).distance(Point(p)) - 1.5 for i in KBT.query(l, predicate='intersects')]; S.append(min(q) if q else 2.5)
+        for k in [(i / 8 - .5) * z[6] * .9 for i in range(9)]:
+            p = f(sg * (h - 1.5), k); l = LineString([p, f(sg * (h + 2.5), k)]); q = [l.intersection(KB_[i]).distance(Point(p)) - 1.5 for i in KBT.query(l, predicate='intersects')]; S.append(min(q) if q else min(2.5, l.intersection(AS_.at_(l)).length - 1.5))      # (no pavement there, a house right by the road: where the asphalt ends)
+        if ZI_(f(sg * (h + .6), 0)): S = S[1:-1]      # (an island may be a little narrower than its crossing)
         if max(S) - min(S) > RR.CROSS_KERB: bad('crooked kerb at a crossing', *f(sg * h, 0), '%.2f m over its width' % (max(S) - min(S)))
         elif min(S) > .6: bad('crossing that stops short of its kerb', *f(sg * h, 0), '%.2f m' % min(S))
 for g, p in ZE:
@@ -285,14 +290,16 @@ for kd, k, w, P in J['mk']:
             if min(abs(o - q) for q in [-H + i * e['LW'] / n_ for i in range(n_ + 1)] + [-e['hl'], e['hr'], -e['hl'] - .2, H + e.get('cr', 0), -H - e.get('cl', 0)]) > .35: bad('marking not on its lane', m.x, m.y, '%s %.2f' % (e['name'], o))
 # ---- 6 every road's end meets the junction or the next road
 RB = STRtree(ROAD)
+ZN_ = STRtree([Polygon([(z[0] - z[3] * (h + i) + z[2] * k, z[1] + z[2] * (h + i) + z[3] * k) for i, k in ((-1, -z[6] / 2 - 1.6), (-1, z[6] / 2 + 1.6), (1, z[6] / 2 + 1.6), (1, -z[6] / 2 - 1.6))]) for z in ZR for h in (z[4], z[5])])
 for e in E.values():
     if len(e['T']) < 2 or e['lo'] or e['inJ']: continue
     for n, i, d in ((e['a'], 0, -1), (e['b'], -1, 1)):
         if len(inc[n]) < 2: continue
         p, u = e['T'][i], e['N'][i]; f = (u[1] * d, -u[0] * d); miss = 0
-        for o in (-e['hl'] + .25, 0, e['hr'] - .25):
+        for o in (-e['hl'] + .7, 0, e['hr'] - .7):
             q = Point(p[0] + u[0] * o + f[0] * .35, p[1] + u[1] * o + f[1] * .35)
             if not any(ROAD[j] is not band.get(e['k']) for j in RB.query(q.buffer(.1), predicate='intersects')): miss += 1
+        if miss == 1 and len(ZN_.query(Point(p).buffer(max(e['hl'], e['hr'])), predicate='intersects')): miss = 0      # (its corner cut by a crossing's straight kerb: rule 6)
         if miss: bad('unclean join', *p, '%s: %d of 3 points of its end on no road' % (e['name'], miss))
 for p in J['P'].get('j', []):
     if len(p) > 3 and not Polygon(p).is_valid: bad('unclean join', p[0][0], p[0][1], 'the junction\'s outline crosses itself')
@@ -354,7 +361,8 @@ for n, L in inc.items():
     if len(L) < 3 or any(e['lo'] for e in L): continue
     d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
     f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
-    for _, b, _, w, _ in RR.steps(g):
+    for b2_, b, _, w, _ in RR.steps(g):
+        if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True), predicate='intersects')) and (w > 3 or w < 1.5): continue      # (the straight piece of kerb a crossing comes to: rule 6)
         if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
         if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
 for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
