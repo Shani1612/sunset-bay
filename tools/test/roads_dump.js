@@ -1,8 +1,8 @@
 // Every road of the running game as it is drawn, for tools/tlv/roads_check.py: lines, cross-sections, junctions, crossings, markings, heights.
 // An expression: its value is a JSON string.  Use: tools/test/roads_check.sh
-(() => { const R = g.dev('TLVR'), r = v => Math.round(v * 1000) / 1000, cut = g.dev('tlvCut'), nor = g.dev('tlvNorms'), gy = g.dev('tlvGroundY'), D = g.dev('TLVD');
+(() => { const R = g.dev('TLVR'), TR = g.dev('TRI'), r = v => Math.round(v * 1000) / 1000, cut = g.dev('tlvCut'), nor = g.dev('tlvNorms'), gy = g.dev('tlvGroundY'), D = g.dev('TLVD');
   const E = R.edges.filter(e => e.draw && e.T), P = {}, seen = new Set(), mk = [];
-  for (const l of R.rq.values()) for (const q of l) if (!seen.has(q)) { seen.add(q); if (q.k === 'j') (P[q.k] || (P[q.k] = [])).push(q.p.map(p => [r(p[0]), r(p[1])])); }
+  for (const l of R.rq.values()) for (const q of l) if (!seen.has(q)) { seen.add(q); if (q.k === 'j') (P[q.k] || (P[q.k] = [])).push((q.t === undefined ? q.p : [0, 2, 4].map(i => [TR.a[q.t + i], TR.a[q.t + i + 1]])).map(p => [r(p[0]), r(p[1])])); }
   const Z = D.azr;
   for (const c of Z.mk) { const Q = []; let x = 0, z = 0; for (let i = 2; i < c.length; i += 2) { x += c[i]; z += c[i + 1]; Q.push([r(x / 100), r(z / 100)]); } mk.push([[0, 0, 0, 0, 0, 3, 8][c[0]], c[1], [.1, .1, .3, .15, .1, .15, .3][c[0]], Q]); }
   for (const q of Z.zs) mk.push([2, -1, .3, [[r((q[0] + q[6]) / 2), r((q[1] + q[7]) / 2)], [r((q[2] + q[4]) / 2), r((q[3] + q[5]) / 2)]]]);
