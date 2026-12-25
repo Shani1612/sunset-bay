@@ -1,0 +1,14 @@
+"""points(path) -> {node: its points in the car's own axes (x forward, y left, z up)}, at rest."""
+import json, struct, numpy as np
+
+
+def points(path):
+    b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = b[28 + n:]; out = {}
+    def quat(q): x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+    def go(i, R, o):
+        d = J['nodes'][i]; o = o + R @ np.array(d.get('translation', (0, 0, 0)), float); R = R @ quat(d.get('rotation', (0, 0, 0, 1)))
+        if 'mesh' in d:
+            v = [np.frombuffer(B, np.float32, a['count'] * 3, J['bufferViews'][a['bufferView']].get('byteOffset', 0)).reshape(-1, 3) for a in (J['accessors'][p['attributes']['POSITION']] for p in J['meshes'][d['mesh']]['primitives'])]
+            p = np.vstack(v) @ R.T + o; out[d['name']] = p[:, [2, 0, 1]]
+        for c in d.get('children', []): go(c, R, o)
+    go(0, np.eye(3), np.zeros(3)); return out
