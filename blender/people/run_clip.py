@@ -114,4 +114,4 @@ def main():
         js=json.dumps(J,separators=(',',':')).encode();js+=b' '*(-len(js)%4)
         open(path,'wb').write(struct.pack('<III',0x46546C67,2,28+len(js)+len(BIN))+struct.pack('<II',len(js),0x4E4F534A)+js+struct.pack('<II',len(BIN),0x4E4942)+bytes(BIN))
         print(path,'stride',round(v,3),'m in',round(T,3),'s =',round(v/T,2),'m/s; hips move',np.ptp(hip,0).round(3),'chin',round(pit,1),'low',low.min(1).round(3))
-main()
+if __name__=='__main__':main()

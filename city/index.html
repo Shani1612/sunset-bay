@@ -25,7 +25,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #ind i{font-style:normal;opacity:0.12}#ind i.on{opacity:1}
 #hp{position:absolute;left:20px;bottom:22px;width:230px;height:14px;border-radius:7px;background:#0007;border:2px solid #fffc;overflow:hidden;box-shadow:0 2px 6px #0006}
 #hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#d8322b,#ff8155);transition:width .15s}
-#hp[hidden],#fps[hidden]{display:none}
+#hp[hidden],#fps[hidden],#stm[hidden]{display:none}
+#stm{position:absolute;left:20px;bottom:42px;width:170px;height:7px;border-radius:4px;background:#0007;border:1px solid #fff9;overflow:hidden}
+#stm i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#e0a52a,#ffe07a)}
 #fps{position:absolute;top:8px;left:50%;transform:translateX(-50%);direction:ltr;font:700 13px/1 ui-monospace,Menlo,Consolas,monospace;padding:4px 8px;border-radius:6px;background:#0006;color:#e8f2ff;white-space:nowrap}
 #speed .n{font:900 22px/1 var(--font)}
 #speed .v{direction:ltr;font:900 56px/1 var(--font)}
@@ -98,6 +100,7 @@ body.touch #speed .v{font-size:40px}
 body.touch #speed .bar{width:130px}
 body.touch #ind{left:170px;bottom:186px;font-size:24px;letter-spacing:10px}
 body.touch #hp{left:50%;transform:translateX(-50%);bottom:auto;top:34px;width:170px}
+body.touch #stm{left:50%;transform:translateX(-50%);bottom:auto;top:54px;width:130px}
 body.touch #fps{left:12px;transform:none;top:74px;font-size:10px;padding:3px 6px}
 /* (v59) multiplayer: the room's line, who is here, the chat */
 #mpBar{position:absolute;top:8px;right:12px;display:flex;align-items:center;gap:8px;pointer-events:auto;--claude-height:30px}
@@ -129,6 +132,7 @@ body.touch #mpLog{bottom:300px}
   <div id="msg" class="out"></div>
   <div id="hint" class="panel"></div>
   <div id="hp" hidden><i></i></div>
+  <div id="stm" hidden><i></i></div>
   <div id="fps"></div>
   <div id="mpBar"><div id="mpStat" hidden></div><claude-people></claude-people><button id="mpTalk" class="tb" hidden title="צ׳אט (Enter)">💬</button></div>
   <div id="mpLog" hidden></div>
@@ -139,7 +143,8 @@ body.touch #mpLog{bottom:300px}
   <div id="help" class="panel">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> הליכה ונהיגה · <kbd>Shift</kbd> ריצה<br>
     <kbd>M</kbd> מפה · <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב<br>
-    <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב: אגרוף ביד השנייה)<br>
+    <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב ושוב: רצף של שלוש, החזקה: אגרוף חזק) · <kbd>R</kbd> בעיטה<br>
+    <kbd>V</kbd> או לחצן ימני: חסימה · <kbd>Space</kbd> בזמן קרב: התחמקות<br>
     <kbd>H</kbd> צופר · <kbd>Z</kbd> <kbd>X</kbd> איתות שמאלה וימינה · <kbd>B</kbd> מהבהבים · <kbd>L</kbd> הבהוב אורות · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
     <div class="tlvAttr" hidden>מפה: © OpenStreetMap contributors (ODbL) · גובה בניינים: עיריית תל אביב-יפו</div>
@@ -152,6 +157,8 @@ body.touch #mpLog{bottom:300px}
   <div class="tb" id="tH" style="right:100px;bottom:150px" hidden>📢</div>
   <div class="tb" id="tJ" style="right:20px;bottom:232px">⤒</div>
   <div class="tb" id="tP" style="right:100px;bottom:232px">👊</div>
+  <div class="tb" id="tK" style="right:180px;bottom:190px">🦵</div>
+  <div class="tb" id="tB" style="right:180px;bottom:272px">🛡</div>
   <div class="tb row" id="tIL" style="right:320px;bottom:14px" hidden>◀</div>
   <div class="tb row" id="tHz" style="right:252px;bottom:14px" hidden>⚠</div>
   <div class="tb row" id="tIR" style="right:184px;bottom:14px" hidden>▶</div>
@@ -5605,11 +5612,11 @@ function animHero(h,dt,o){
   const k=Math.min(1,dt*(o.seated?20:o.act?16:o.base?10:9));
   for(const n in h.A){h.w[n]+=((tgt[n]||0)-h.w[n])*k;h.A[n].setEffectiveWeight(h.w[n]);}
   const W=h.A.Walk,R=h.A.Run;
-  W.timeScale=Math.min(1.6,Math.max(0.55,o.speed/HERO_V.Walk));
+  W.timeScale=Math.min(1.6,Math.max(0.55,o.speed/HERO_V.Walk))*(o.back?-1:1);
   if(R)R.timeScale=Math.min(1.5,Math.max(0.7,o.speed/HERO_V.Run));
   if(R&&h.w.Walk>0.01&&h.w.Run>0.01){              // keep both cycles in step (same foot forward)
     const [a,b]=h.w.Run>h.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
-  h.mixer.update(dt);
+  fightRestore(h);h.mixer.update(dt);
   // (Drive and Jump hold the arms away from the body)
   for(const [m,i,a] of h.press){let v=0;for(const n of a)v+=h.w[n]||0;m.morphTargetInfluences[i]=Math.min(1,v);}
   setFlex(h.flex);
@@ -5891,7 +5898,7 @@ function setPress(p){for(const [m,i,a] of p.press){let v=0;for(const n of a)v+=p
 // blended by speed, the cycles in step and timed to it)
 function animNPC(p,dt,o){
   p.acc+=dt;
-  if(o.far&&p.acc<1/12&&!p.fresh)return false;       // (far away: about 12 updates a second)
+  if(o.far&&!o.busy&&p.acc<1/12&&!p.fresh)return false;       // (far away: about 12 updates a second)
   dt=p.acc;p.acc=0;
   const tgt={};
   if(o.act&&p.A[o.act.n]){tgt[o.act.n]=1;const a=p.A[o.act.n];a.time=Math.min(o.act.t,a.getClip().duration-1e-3);}
@@ -5902,7 +5909,7 @@ function animNPC(p,dt,o){
   const W=p.A.Walk,R=p.A.Run;
   W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
-  p.mixer.update(dt);
+  if(o.back)W.timeScale*=-1;fightRestore(p);p.mixer.update(dt);
   setPress(p);setFlex(p.flex);return true;
 }
 // ---- the hips' flex shapes on the shirt (export_player.py: HipFlex_L/R, weighted by each thigh's flexion from the
@@ -5926,12 +5933,12 @@ function setFlex(F){
 // ---- what a person is doing, for their animation (a model's mixer, or the crowd's baked frames): a move or a hit
 // playing (act), else a held activity (base: Sit, Phone, Talk, Look, Lounge, Tread, Guard, Lie), else walking
 function pedState(q){
-  if(q.mode==='knocked'){const K=q.kn||{};
+  if(q.mode==='knocked'){const K=q.kn||{};if(K.ph==='up'&&q.act&&ACT[q.act.n])return {act:q.act,base:'loco',speed:0};
     if(K.ph==='fall')return {act:{n:'FallBack',t:K.t},base:'Lie',speed:0};
     if(K.ph==='up')return {act:{n:'GetUp',t:K.t},base:'loco',speed:0};
     return {act:null,base:'Lie',speed:0};}
   if(q.act)return {act:q.act,base:'loco',speed:0};
-  if(q.mode==='fight'&&(q.speed||0)<0.3)return {act:null,base:'Guard',speed:0};
+  if(q.mode==='fight')return {act:null,base:(q.speed||0)<0.3?'Guard':'loco',speed:q.speed||0};
   if(q.base)return {act:null,base:q.base,speed:0};
   return {act:null,base:'loco',speed:q.speed||0};
 }
@@ -5989,10 +5996,11 @@ function placePed(q,dt){
   const e=q.pm;if(!e){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
   q.dF=p.g.visible?UMB.f:-1;npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
-  const st=pedState(q);st.far=q.dc>40;
+  const st=pedState(q),F=q.F||(q.puppet&&q.base==='Guard'?fst(q):null);if(q.puppet&&q.base==='Guard'&&q.speed>0.3){st.base='loco';st.speed=q.speed;}st.far=q.dc>40;st.busy=!!(F&&(F.lay.length||F.guard||F.doll||F.snap||F.look));st.back=F&&F.back;if(st.act&&ACT[st.act.n]&&!q.kn){st.act=null;if(q.mode!=='fight')st.speed=0;}
   if(q.stRole==='seller'&&q.dc>26&&!p.fresh&&!p.tsv)return;      // (a seller far off stands still)
   if(p.tsv)tillUnpose(p);
   if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
+  if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
@@ -6000,6 +6008,7 @@ function placePed(q,dt){
 // on the GPU from its bones baked for every frame of its animations into a float texture (a row a frame, 4 texels a
 // bone); each person their frame and their clothes' colours
 const CROWD={};let CROWD_OK=null;
+const CROWD_AS={Hook:'Cross',Heavy:'Cross',Body:'Cross',Kick:'Cross',KickLow:'Jab',Round:'Cross',Back:'HitBody',Knock:'HitBody',Duck:'Guard',Shove:'Jab',UpBack:'GetUp',UpFront:'GetUp'};
 const CROWD_CLIPS={Idle:15,Walk:30,Run:30,Sit:10,SitPhone:10,Phone:10,Talk:15,Look:10,Lie:1,Guard:1,Jab:30,Cross:30,HitHead:30,HitBody:30,
   FallBack:30,GetUp:30,Lounge:6,Tread:20};
 function crowdSupported(){
@@ -6082,7 +6091,7 @@ function drawCrowd(){
     if(!seen(q.x,y+0.9,q.z,1.1,q.dc<70))continue;
     const S=C.sets[q.dc<70?0:1],i=S.n++;if(i>=C.cap){S.n--;continue;}q.dF=UMB.f;
     _q.setFromAxisAngle(_up,q.a);_m4.compose(_v3.set(q.x,y,q.z),_q,PQ?_ps.setScalar(PQ.h):_one);S.mesh.setMatrixAt(i,_m4);
-    const st=pedState(q);let n=st.act?st.act.n:st.base!=='loco'?st.base:(st.speed>3.1?'Run':st.speed>0.3?'Walk':'Idle'),r=C.rows[n];
+    const st=pedState(q);if(st.act&&CROWD_AS[st.act.n]){const M=ACT[st.act.n];st.act={n:CROWD_AS[st.act.n],t:Math.max(0,st.act.t-(st.act.t0||0))/(M.rate||1)};}let n=st.act?st.act.n:st.base!=='loco'?st.base:(st.speed>3.1?'Run':st.speed>0.3?'Walk':'Idle'),r=C.rows[n];
     if(!r){n='Idle';r=C.rows.Idle;}
     let t;
     if(st.act)t=st.act.t/r.dur;else if(n==='Walk'||n==='Run')t=q.ph||0;else t=((clock+(q.off||0)*7)/r.dur)%1;
@@ -6713,17 +6722,10 @@ function turnTo(a,b,k){return a+wrapA(b-a)*Math.min(1,k);}
 function updatePed(q,dt){
   if(q.puppet)return;
   let speed=0;
-  if(q.act)pedAct(q,dt);
+  if(q.act&&q.mode!=='knocked')pedAct(q,dt);
   if(q.act&&q.mode!=='fight'&&q.mode!=='knocked'){q.speed=0;return;}       // (a hit: they stop)
-  if(q.mode==='knocked'){
-    const K=q.kn;K.t+=dt;q.x+=q.kx*dt;q.z+=q.kz*dt;q.kx*=Math.exp(-3*dt);q.kz*=Math.exp(-3*dt);collideCircle(q,0.3);
-    if(K.ph==='fall'&&K.t>=clipDur(null,'FallBack')){K.ph='lie';K.t=0;}
-    else if(K.ph==='lie'&&K.t>=q.timer){K.ph='up';K.t=0;}
-    else if(K.ph==='up'&&K.t>=clipDur(null,'GetUp')){q.kn=null;q.hp=PED_HP;
-      if(q.angry&&!player.car&&player.down<=0&&Math.hypot(player.x-q.x,player.z-q.z)<25){q.angry=false;startFight(q);}
-      else{q.mode=q.prevMode||'loop';if(q.mode==='loop'||q.mode==='path')joinNearestLoop(q);
-        if(q.byPlayer)flee(q,player.x,player.z,6);else flee(q,q.x-q.kx,q.z-q.kz,4);}
-      q.angry=false;q.byPlayer=false;}
+  if(q.coverT>0&&q.mode!=='knocked'&&q.mode!=='fight'){pedCover(q,dt);return;}
+  if(q.mode==='knocked'){downStep(q,dt);
   }else if(q.mode==='fight'){speed=updateFight(q,dt);
   }else if(q.mode==='wait'){
   }else if(q.mode==='still'){const T=q.task;if(q.mv)speed=sellStep(q,dt);T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0){if(T.done){q.task=null;q.base=null;T.done();}else standUp(q);}
@@ -6744,10 +6746,8 @@ function updatePed(q,dt){
 function knock(q,c,lie){
   if(q.puppet){mpKnock(q,c);return;}
   if(q.mode==='knocked')return;
-  standUp(q);q.act=null;q.push=null;
-  q.prevMode=q.mode==='line'?q.mode:'loop';q.mode='knocked';q.timer=lie||rand(1.6,2.6);q.kn={ph:'fall',t:0};q.path=[];q.after=null;
-  const s=Math.hypot(c.vx||0,c.vz||0)||c.v;q.kx=(c.vx||Math.sin(c.a)*c.v)*0.6;q.kz=(c.vz||Math.cos(c.a)*c.v)*0.6;
-  q.a=Math.atan2(-q.kx,-q.kz);thud();
+  const s=Math.hypot(c.vx||0,c.vz||0)||c.v,vx=c.vx||Math.sin(c.a)*c.v,vz=c.vz||Math.cos(c.a)*c.v;standUp(q);
+  const ok=letGo(q);if(ok)carHit(q.F.doll,vx,vz);q.hp-=Math.min(80,s*6);goDown(q,null,lie||rand(1.6,2.6),{x:vx,z:vz});if(!ok)thud();if(c===player.car)scare(q.x,q.z,q);
   if(c===player.car){addMoney(-50);flash('פגעת בהולך רגל: קנס ₪50','#ff6b5e');}
 }
 // =====================================================================================================
@@ -6843,26 +6843,23 @@ function updatePlayer(dt){
   }
   engine(0,false,0);
   updateHealth(dt);
-  // a move playing (its blow lands partway), a hit taken (a step back), or down on the ground
-  const A=player.act;
-  if(A){A.t+=dt;if(MOVES[A.n]&&!A.done&&A.t>=MOVES[A.n].hit){A.done=true;playerStrike(A.n);}
-    if(MOVES[A.n]&&A.next&&A.t>=A.dur*0.72){player.lastN=A.n;player.lastT=clock;const n=A.next;player.act={n,t:0,dur:clipDur(m,n),done:false};}
-    else if(A.t>=A.dur){if(MOVES[A.n]){player.lastN=A.n;player.lastT=clock;}player.act=null;}}
+  const fight=player.down>0?false:playerFight(dt);
   if(player.push){const k=Math.min(1,dt*6);player.x+=player.push.x*dt;player.z+=player.push.z*dt;player.push.x*=1-k;player.push.z*=1-k;
     if(Math.abs(player.push.x)+Math.abs(player.push.z)<0.05)player.push=null;}
-  if(player.down>0){player.spd=0;collideCircle(player,0.32);player.y=groundY(player.x,player.z,player.y);
+  if(player.down>0){player.spd=0;downStep(player,dt);if(!(player.kn&&player.kn.doll&&player.kn.ph!=='up')){collideCircle(player,0.32);player.y=groundY(player.x,player.z,player.y);}
     m.g.position.set(player.x,player.y,player.z);m.g.rotation.set(0,player.a,0);
-    if(m.hero)animHero(m,dt,Object.assign({speed:0,ground:true},downState()));return;}
+    if(m.hero){animHero(m,dt,Object.assign({speed:0,ground:true},downState()));fightPose(m,player,dt,{speed:0});}return;}
   // on foot: move relative to the camera
   const fw=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-touch.y,
         st=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+touch.x;
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
   let mx=lx*fw+rx*st,mz=lz*fw+rz*st;const ml=Math.hypot(mx,mz);
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.run;
-  const want=(ml>0.15?(run?4.17:1.4):0)*(player.act?0.25:1);   // real speeds: a walk at 5 km/h, a run at 15 km/h
+  const lock=fight&&!run&&player.onGround,want=(ml>0.15?(run?4.17:1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:1);   // real speeds: a walk at 5 km/h, a run at 15 km/h
   player.spd+=(want-player.spd)*Math.min(1,dt*8);
-  if(ml>0.15){mx/=ml;mz/=ml;player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);}
-  player.x+=Math.sin(player.a)*player.spd*dt;player.z+=Math.cos(player.a)*player.spd*dt;
+  if(ml>0.15){mx/=ml;mz/=ml;if(!lock&&!(player.act&&ACT[player.act.n]))player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);player.wa=Math.atan2(mx,mz);}
+  if(lock){if(!player.act)player.a=turnTo(player.a,Math.atan2(player.F.tgt.x-player.x,player.F.tgt.z-player.z),dt*9);}else if(!player.act)player.wa=player.a;      // (facing whom he fights, he steps any way)
+  const wa=player.wa===undefined?player.a:player.wa;player.mvx=Math.sin(wa)*player.spd;player.mvz=Math.cos(wa)*player.spd;player.x+=player.mvx*dt;player.z+=player.mvz*dt;
   collideCircle(player,0.32);
   for(const c of ALLCARS){if(c.hidden||Math.abs(c.x-player.x)>6||Math.abs(c.z-player.z)>6)continue;
     for(const o of carCircles(c)){const dx=player.x-o.x,dz=player.z-o.z,d=Math.hypot(dx,dz),mm=c.hw+0.32;
@@ -6872,104 +6869,610 @@ function updatePlayer(dt){
           flash(player.hp<=0?'נפלת!':'אאוץ׳!','#ff6b5e');}}}}
   // jumping
   const gy=groundY(player.x,player.z,player.y);
-  if(player.onGround&&keys.has('Space')&&!player.act){player.vy=4.4;player.onGround=false;}
+  if(!keys.has('Space'))player.spHeld=false;else if(lock){if(!player.spHeld){player.spHeld=true;dodge();}}else if(player.onGround&&!player.act&&!player.spHeld){player.vy=4.4;player.onGround=false;}
   player.vy-=14*dt;player.y+=player.vy*dt;
   if(player.y<=gy){player.y=lerp(player.y,gy,0.5);if(player.vy<0){player.vy=0;player.onGround=true;}}
   if(player.y<gy)player.y=gy;
   m.g.position.set(player.x,player.y,player.z);m.g.rotation.set(0,player.a,0);
-  const guard=!player.act&&player.spd<0.3&&clock<player.guardT;
-  if(m.hero){animHero(m,dt,{speed:player.spd,ground:player.onGround,act:player.act,base:guard?'Guard':null});doorHands(player,m,dt,player.onGround&&!player.act?null:DBUSY);}else animPerson(m,player.onGround?player.spd:0,dt);
+  if(m.hero){animHero(m,dt,{speed:player.spd,ground:player.onGround,back:player.F&&player.F.back});doorHands(player,m,dt,player.onGround&&!player.act&&!lock?null:DBUSY);fightPose(m,player,dt,{speed:player.spd,ground:player.onGround});}else animPerson(m,player.onGround?player.spd:0,dt);
 }
 
 // =====================================================================================================
-// fighting: the player's punches (Q or the left button: a jab, and pressed again a cross from the other hand),
-// people taking them (a blow to the head or the body, and down after a few: falling back, lying a while, getting up
-// and away), some of them fighting back from their guard; the player's health
+// Combat: solid people, one animation layer for the player and everybody, blows, and falls with physics.
+// How it is built: COMBAT_LOG.md.
+//   1 clips and rigs   the recordings (assets/people/fight.json.txt) brought to each body
+//   2 the doll         14 bodies on joints with limits: muscles hold a pose, or let go
+//   3 the pose         base animation, stance, moves, doll, eyes, feet: in that order, on the bones
+//   4 the fights       moves, hits, falls, stamina, the player's input
+//   5 the people       shoulders, stepping aside, who runs and who fights back
 // =====================================================================================================
-// each move: when in its animation the blow lands (s), its reach (m), its push on things (N s), what it takes from
-// a person (of their 4) and from the player (of 100), how hard it pushes the one it hits back (m/s)
-const MOVES={Jab:{hit:0.12,reach:1.05,J:100,vmax:4.2,dmg:1,hurt:8,push:0.7},Cross:{hit:0.15,reach:1.15,J:150,vmax:5.5,dmg:2,hurt:13,push:1.3}};
-const PED_HP=4;
-function inFront(ox,oz,a,x,z,reach,cos){const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz);if(d>reach)return false;return d<0.25||(dx*Math.sin(a)+dz*Math.cos(a))/d>cos;}
-function startMove(){
-  if(state!=='play'||paused||player.car||player.down>0||!player.onGround)return;
-  const A=player.act;
-  if(A){if(MOVES[A.n]&&A.t>0.08)A.next=A.n==='Jab'?'Cross':'Jab';return;}   // (the other hand next, as this one comes back)
-  const n=clock-player.lastT<0.4&&player.lastN==='Jab'?'Cross':'Jab';
-  player.act={n,t:0,dur:clipDur(player.model,n),done:false};player.guardT=clock+4;
+const FBN=['pelvis','spine01','spine02','spine03','neck','head','clavicle_L','upperarm_L','lowerarm_L','hand_L','thigh_L','calf_L','foot_L','toes_L','clavicle_R','upperarm_R','lowerarm_R','hand_R','thigh_R','calf_R','foot_R','toes_R'],
+  FPA=[-1,0,1,2,3,4,3,6,7,8,0,10,11,12,3,14,15,16,0,18,19,20],NB=22,B_={};FBN.forEach((n,i)=>B_[n]=i);
+const FMIR=FBN.map(n=>B_[n.endsWith('_L')?n.slice(0,-1)+'R':n.endsWith('_R')?n.slice(0,-1)+'L':n]);
+const UPPER=new Float32Array(NB);for(const i of [2,3,4,5,6,7,8,9,14,15,16,17])UPPER[i]=1;UPPER[1]=0.6;
+const FD={data:null,q:{},p:{},cache:new Map(),rigs:new Map()};
+fetch('assets/people/fight.json.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(d=>{
+  const dec=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Int16Array(u.buffer);};
+  d.map=d.bones.map(n=>B_[n]);for(const n in d.clips){const c=d.clips[n];c.Q=dec(c.q);c.P=dec(c.p);c.q=c.p=null;c.dur=(c.n-1)/d.fps;}FD.data=d;
+}).catch(e=>console.warn('fight clips',e));
+// ---- quaternions in flat arrays
+function qMul(o,k,a,i,b,j){const ax=a[i],ay=a[i+1],az=a[i+2],aw=a[i+3],bx=b[j],by=b[j+1],bz=b[j+2],bw=b[j+3];
+  o[k]=ax*bw+aw*bx+ay*bz-az*by;o[k+1]=ay*bw+aw*by+az*bx-ax*bz;o[k+2]=az*bw+aw*bz+ax*by-ay*bx;o[k+3]=aw*bw-ax*bx-ay*by-az*bz;}
+function qCMul(o,k,a,i,b,j){const ax=-a[i],ay=-a[i+1],az=-a[i+2],aw=a[i+3],bx=b[j],by=b[j+1],bz=b[j+2],bw=b[j+3];   // conj(a)*b
+  o[k]=ax*bw+aw*bx+ay*bz-az*by;o[k+1]=ay*bw+aw*by+az*bx-ax*bz;o[k+2]=az*bw+aw*bz+ax*by-ay*bx;o[k+3]=aw*bw-ax*bx-ay*by-az*bz;}
+function qRot(o,k,q,i,x,y,z){const a=q[i],b=q[i+1],c=q[i+2],w=q[i+3],tx=2*(b*z-c*y),ty=2*(c*x-a*z),tz=2*(a*y-b*x);
+  o[k]=x+w*tx+b*tz-c*ty;o[k+1]=y+w*ty+c*tx-a*tz;o[k+2]=z+w*tz+a*ty-b*tx;}
+function qNorm(o,k){const l=1/(Math.hypot(o[k],o[k+1],o[k+2],o[k+3])||1);o[k]*=l;o[k+1]*=l;o[k+2]*=l;o[k+3]*=l;}
+function qMix(o,k,a,i,b,j,w){const s=a[i]*b[j]+a[i+1]*b[j+1]+a[i+2]*b[j+2]+a[i+3]*b[j+3]<0?-w:w,v=1-w;
+  o[k]=a[i]*v+b[j]*s;o[k+1]=a[i+1]*v+b[j+1]*s;o[k+2]=a[i+2]*v+b[j+2]*s;o[k+3]=a[i+3]*v+b[j+3]*s;qNorm(o,k);}
+function qAim(o,k,ax,ay,az,bx,by,bz){const c=ax*bx+ay*by+az*bz;if(c<-0.9999){o[k]=0;o[k+1]=1;o[k+2]=0;o[k+3]=0;return;}      // (unit vectors)
+  o[k]=ay*bz-az*by;o[k+1]=az*bx-ax*bz;o[k+2]=ax*by-ay*bx;o[k+3]=1+c;qNorm(o,k);}
+const _t4=new Float64Array(16),_t3=new Float64Array(12);
+// ---- 1. a body's rig: its bones, their rest turns and places before the model's own yaw (up y, ahead +z)
+function rigOf(p){
+  const key=p.root.scale.x+'|'+p.root.position.y;if(p.rig&&p.rig.key===key)return p.rig;
+  let sk=null;p.root.traverse(m=>{if(!sk&&m.isSkinnedMesh)sk=m.skeleton;});if(!sk)return null;
+  const B=FBN.map(n=>p.root.getObjectByName(n));if(B.includes(undefined))return null;
+  p.g.updateMatrixWorld(true);const Gi=new THREE.Matrix4().copy(p.g.matrixWorld).invert(),rb=p.root.getObjectByName('root'),ri=sk.bones.indexOf(rb);
+  const X=new THREE.Matrix4().multiplyMatrices(Gi,rb.matrixWorld);const Rm=X.clone();X.multiply(sk.boneInverses[ri]);
+  const r={key,B,R:new Float64Array(NB*4),P:new Float64Array(NB*3),off:new Float64Array(NB*3),saved:null,L:new Float64Array(NB*4),W:new Float64Array(NB*4),X:new Float64Array(NB*3),h:new Float64Array(3),T:p.T||'hero'};
+  const M=new THREE.Matrix4(),q=new THREE.Quaternion(),v=new THREE.Vector3(),s=new THREE.Vector3();
+  FBN.forEach((n,i)=>{M.multiplyMatrices(X,M.copy(sk.boneInverses[sk.bones.indexOf(B[i])]).invert());M.decompose(v,q,s);q.normalize();q.toArray(r.R,i*4);v.toArray(r.P,i*3);if(i)B[i].position.toArray(r.off,i*3);});
+  Rm.decompose(v,q,s);r.Q0=new Float64Array(q.toArray());r.s=s.x;r.Rm=Rm;r.Ri=Rm.clone().invert();
+  const d=(a,b)=>Math.hypot(r.P[a*3]-r.P[b*3],r.P[a*3+1]-r.P[b*3+1],r.P[a*3+2]-r.P[b*3+2]);
+  r.fin=[];for(const sd of ['L','R'])for(const [n,A] of [['index',[1.25,1.55,0.9]],['middle',[1.3,1.55,0.9]],['ring',[1.35,1.5,0.9]],['pinky',[1.4,1.45,0.9]],['thumb',[0.35,0.75,0.75]]])A.forEach((a,k)=>{const b=p.root.getObjectByName(n+'0'+(k+1)+'_'+sd);
+    if(b)r.fin.push({b,q:new THREE.Quaternion().setFromEuler(new THREE.Euler(a,0,n==='thumb'&&k===0?(sd==='L'?-0.35:0.35):0)),o:new THREE.Quaternion(),t:n==='thumb'});});
+  r.leg=d(10,11)+d(11,12);r.toe=Math.min(r.P[13*3+1],r.P[21*3+1]);r.foot=Math.min(r.P[12*3+1],r.P[20*3+1]);r.arm=d(7,8)+d(8,9);r.hip=r.P[1];
+  return p.rig=r;
 }
-function playerStrike(n){
-  const M=MOVES[n],fx=Math.sin(player.a),fz=Math.cos(player.a);
-  let best=null,bd=9;                                    // the nearest person in reach, in front
-  for(const q of walkersNear(player.x,player.z,M.reach+0.4)){if(!q.ped||q.mode==='knocked')continue;const d=Math.hypot(q.x-player.x,q.z-player.z);
-    if(d<bd&&inFront(player.x,player.z,player.a,q.x,q.z,M.reach+0.25,0.64)){bd=d;best=q;}}
-  let hit=0;if(best){hitPed(best,n,fx,fz);hit++;}else if(MP.on)hit+=mpStrike(n,fx,fz,M.reach+0.25);
-  hit+=hitThings(player.x+fx*0.35,player.z+fz*0.35,fx,fz,M.reach-0.25,M.J,M.vmax);
-  if(hit)smack(n==='Cross'?1.2:1);
-}
-function hitPed(q,n,fx,fz){
-  if(q.puppet){mpHit(2,q.nid,fx,fz,n==='Cross'?2:1);q.act={n:n==='Cross'||Math.random()<0.55?'HitHead':'HitBody',t:0};q.mpHold=clock+0.5;return;}
-  const M=MOVES[n];q.hp=(q.hp===undefined?PED_HP:q.hp)-M.dmg;standUp(q);
-  for(const o of walkersNear(q.x,q.z,15))if(o.ped&&o!==q&&o.mode!=='fight'&&o.mode!=='knocked')flee(o,player.x,player.z,6);
-  
-  if(q.hp<=0){q.act=null;q.angry=q.tough&&true;q.byPlayer=true;knock(q,{vx:fx*2.6,vz:fz*2.6,v:2.6,a:0},rand(2.5,4));return;}
-  const r=n==='Cross'||Math.random()<0.55?'HitHead':'HitBody';
-  q.act={n:r,t:0,dur:clipDur(q.pm&&q.pm.p,r)};q.push={x:fx*M.push,z:fz*M.push};q.a=Math.atan2(-fx,-fz);   // (turned to the blow)
-                                     // (an officer: keeps after the player)
-  if(q.tough)startFight(q);else q.fleeAfter=true;
-}
-function startFight(q){if(q.mode==='knocked')return;standUp(q);q.mode='fight';q.fightT=25;q.atkT=rand(0.35,0.8);q.path=[];q.after=null;q.fleeT=0;q.combo=false;}
-function endFight(q){if(q.mode!=='fight')return;q.fightT=0;joinNearestLoop(q);}
-// a person's move or a blow they took, as it plays (their punch lands on the player if he is still in reach and in front)
-function pedAct(q,dt){
-  const A=q.act;A.t+=dt;
-  if(q.push){const k=Math.min(1,dt*5);q.x+=q.push.x*dt;q.z+=q.push.z*dt;q.push.x*=1-k;q.push.z*=1-k;collideCircle(q,0.3);}
-  if(MOVES[A.n]&&!A.done&&A.t>=MOVES[A.n].hit){A.done=true;
-    if(player.down<=0&&!player.car&&inFront(q.x,q.z,q.a,player.x,player.z,MOVES[A.n].reach+0.15,0.7))hurtPlayer(MOVES[A.n].hurt,q.x,q.z,A.n);}
-  if(A.t>=A.dur){q.act=null;q.push=null;
-    if(q.fleeAfter){q.fleeAfter=false;if(q.mode!=='fight'){joinNearestLoop(q);flee(q,player.x,player.z,6);}}}
-}
-// fighting the player: up to him, in the guard, a jab now and then and sometimes the cross after it
-function updateFight(q,dt){
-  q.fightT-=dt;const dx=player.x-q.x,dz=player.z-q.z,d=Math.hypot(dx,dz);
-  if(player.car||player.down>0||q.fightT<=0||d>30){endFight(q);return 0;}
-  q.a=turnTo(q.a,Math.atan2(dx,dz),dt*8);
-  let speed=0;
-  if(!q.act){
-    if(d>1.0){speed=d>3?3.6:1.4;const s=Math.min(d-0.95,speed*dt);q.x+=dx/d*s;q.z+=dz/d*s;}
-    q.atkT-=dt;
-    if(q.atkT<=0&&d<1.3){const n=q.combo?'Cross':'Jab';q.act={n,t:0,dur:clipDur(q.pm&&q.pm.p,n),done:false};
-      q.combo=n==='Jab'&&Math.random()<0.5;q.atkT=q.combo?0:rand(0.9,1.7);}
+// the bones' world turns and places (in the model's own space) from their local turns
+function rigFK(r,L,h){const W=r.W,X=r.X,s=r.s;
+  for(let i=0;i<NB;i++){const p=FPA[i];
+    if(p<0){qMul(W,0,r.Q0,0,L,0);X[0]=h[0];X[1]=h[1];X[2]=h[2];}
+    else{qMul(W,i*4,W,p*4,L,i*4);const o=i*3;qRot(X,o,W,p*4,r.off[o]*s,r.off[o+1]*s,r.off[o+2]*s);X[o]+=X[p*3];X[o+1]+=X[p*3+1];X[o+2]+=X[p*3+2];}}}
+const BRAD=[0.11,0.1,0.11,0.12,0.06,0.1,0.07,0.05,0.045,0.035,0.08,0.055,0.05,0.025,0.07,0.05,0.045,0.035,0.08,0.055,0.05,0.025];
+// a clip for a body: every frame's local turns, the hips' height, and the way the body goes (from its hips' path)
+function clipFor(r,name,mir){
+  const D=FD.data,c=D&&D.clips[name];if(!c)return null;let m=FD.cache.get(r.T);if(!m)FD.cache.set(r.T,m={});const key=name+(mir?'~':'');if(m[key])return m[key];
+  const n=c.n,L=new Float32Array(n*NB*4),H=new Float32Array(n*3),G=new Float32Array(n*2),src=D.src[c.s],A=new Float64Array(NB*4),W=new Float64Array(NB*4),RA=new Float64Array(NB*4);
+  for(let i=0;i<NB;i++){A[i*4+3]=1;}
+  D.limb.forEach((nm,k)=>{const i=B_[nm],ch=i+1,ii=mir?FMIR[i]:i,cc=mir?FMIR[ch]:ch,d=src[k],x=r.P[cc*3]-r.P[ii*3],y=r.P[cc*3+1]-r.P[ii*3+1],z=r.P[cc*3+2]-r.P[ii*3+2],l=Math.hypot(x,y,z);
+    if(/toes|foot/.test(nm))return;          // (feet: flat in both rests)
+    qAim(A,ii*4,x/l,y/l,z/l,(mir?-1:1)*d[0],d[1],d[2]);});
+  for(const [a,b] of [[8,9],[16,17]])for(let k=0;k<4;k++)A[b*4+k]=A[a*4+k];     // (a hand with its forearm)
+  for(let i=0;i<NB;i++)qMul(RA,i*4,A,i*4,r.R,i*4);
+  const Q=c.Q,q=_t4;let low=9;
+  for(let f=0;f<n;f++){
+    for(let k=0;k<NB;k++){let i=D.map[k];const o=(f*NB+k)*4;q[0]=Q[o];q[1]=Q[o+1];q[2]=Q[o+2];q[3]=Q[o+3];if(mir){i=FMIR[i];q[1]*=-1;q[2]*=-1;}qNorm(q,0);qMul(W,i*4,q,0,RA,i*4);}
+    for(let i=0;i<NB;i++){const p=FPA[i];if(p<0)qCMul(L,f*NB*4,r.Q0,0,W,0);else qCMul(L,(f*NB+i)*4,W,p*4,W,i*4);}
+    H[f*3+1]=c.P[f*3+1]/8000*r.leg;G[f*2]=(mir?-1:1)*c.P[f*3]/8000*r.leg;G[f*2+1]=c.P[f*3+2]/8000*r.leg;
   }
-  collideCircle(q,0.3);
-  return speed;
+  // the feet on the ground (the clip's lowest step), and no part of the body under it
+  const l=new Float64Array(NB*4),h=[0,0,0],need=new Float32Array(n);
+  for(let f=0;f<n;f++){for(let i=0;i<NB*4;i++)l[i]=L[f*NB*4+i];h[1]=H[f*3+1];rigFK(r,l,h);need[f]=Math.min(r.X[13*3+1]-r.toe,r.X[21*3+1]-r.toe,r.X[12*3+1]-r.foot,r.X[20*3+1]-r.foot);if(!/^Up/.test(name)||f>n-8)low=Math.min(low,need[f]);const ft=need[f];
+    let b=9;for(let i=0;i<NB;i++)if(!(i>=10&&i<=13||i>=18))b=Math.min(b,r.X[i*3+1]-BRAD[i]*r.leg/0.9);need[f]=/^Up/.test(name)?Math.min(b,ft):b;}
+  const up=Math.max(...H.filter((_,i)=>i%3===1))<0.001?0:-low;
+  let lift=new Float32Array(n);for(let f=0;f<n;f++){H[f*3+1]+=up;lift[f]=Math.max(/^Up/.test(name)?-0.3:0,-(need[f]+up));}
+  for(let f=0;f<n;f++){let a=0;if(/^Up/.test(name)){for(let k=-3;k<=3;k++)a+=lift[clamp(f+k,0,n-1)]/7;H[f*3+1]+=a;continue;}for(let k=-4;k<=4;k++)a=Math.max(a,(lift[clamp(f+k,0,n-1)])*(1-Math.abs(k)*0.12));H[f*3+1]+=a;}
+  if(c.loop){let mx=0,mz=0;for(let f=0;f<n;f++){const w=f/(n-1);G[f*2]-=G[(n-1)*2]*w;G[f*2+1]-=G[(n-1)*2+1]*w;}for(let f=0;f<n;f++){mx+=G[f*2]/n;mz+=G[f*2+1]/n;}for(let f=0;f<n;f++){H[f*3]=G[f*2]-mx;H[f*3+2]=G[f*2+1]-mz;G[f*2]=G[f*2+1]=0;}}
+  const R={n,L,H,G,dur:c.dur,hit:c.hit,loop:!!c.loop,leg:r.leg};
+  if(c.hit!==undefined){const f=Math.round(c.hit*D.fps),e=f*NB*4;for(let i=0;i<NB*4;i++)l[i]=L[e+i];h[1]=H[f*3+1];rigFK(r,l,h);let b=9,bz=0;for(const i of [9,17,13,21,12,20])if(r.X[i*3+2]>bz){bz=r.X[i*3+2];b=i;}R.by=b;R.reach=bz;R.hy=r.X[b*3+1];R.hx=r.X[b*3];R.go=G[f*2+1];}
+  return m[key]=R;
 }
-// the player's health: a blow, a thing flying into him, a car; knocked down (at nothing, or by a car) he falls back,
-// lies a while and gets up (at nothing: the hospital's bill)
-function hurtPlayer(dmg,fx,fz,n){
-  if(player.car||JSR||player.down>0)return;
-  player.hp-=dmg;player.hitT=clock;player.guardT=clock+4;
-  const dx=player.x-fx,dz=player.z-fz,d=Math.hypot(dx,dz)||1;player.push={x:dx/d*(n==='Cross'?1.3:0.9),z:dz/d*(n==='Cross'?1.3:0.9)};
-  if(player.hp<=0){player.hp=0;knockPlayer(dx/d,dz/d,1.5,3);flash('נפלת!','#ff6b5e');for(const q of peds)endFight(q);return;}
-  const r=n==='Cross'||Math.random()<0.55?'HitHead':'HitBody';
-  player.act={n:r,t:0,dur:clipDur(player.model,r),done:true};smack(0.8);
+function clipAt(r,c,t,L,h){let f=c.loop?(t%c.dur)/c.dur*(c.n-1):clamp(t/c.dur,0,1)*(c.n-1);const a=Math.min(c.n-2,Math.floor(f)),w=f-a,k=r.leg/c.leg,o=a*NB*4,e=o+NB*4;
+  for(let i=0;i<NB*4;i+=4)qMix(L,i,c.L,o+i,c.L,e+i,w);for(let i=0;i<3;i++)h[i]=(c.H[a*3+i]*(1-w)+c.H[a*3+3+i]*w)*k;}
+function clipGo(r,c,t0,t1){const g=t=>{const f=clamp(t/c.dur,0,1)*(c.n-1),a=Math.min(c.n-2,Math.floor(f)),w=f-a;return [c.G[a*2]*(1-w)+c.G[a*2+2]*w,c.G[a*2+1]*(1-w)+c.G[a*2+3]*w];},a=g(t0),b=g(t1),k=r.leg/c.leg;return [(b[0]-a[0])*k,(b[1]-a[1])*k];}
+
+// =====================================================================================================
+// 2. the doll: 14 bodies. A body's turn is its turn from the rest pose, so the joints' limits are written once for
+// every skeleton. Position based: the joints hold exactly, the muscles are soft turns toward a wanted pose.
+// =====================================================================================================
+// bone it starts at, bone it ends at, radius, mass (kg)
+const DB=[['pelvis','spine01',0.125,11],['spine01','spine03',0.115,10],['spine03','neck',0.135,17],['neck','head',0.095,5.5],
+  ['upperarm_L','lowerarm_L',0.05,2.2],['lowerarm_L','hand_L',0.042,1.9],['upperarm_R','lowerarm_R',0.05,2.2],['lowerarm_R','hand_R',0.042,1.9],
+  ['thigh_L','calf_L',0.078,8.5],['calf_L','foot_L',0.055,3.6],['thigh_R','calf_R',0.078,8.5],['calf_R','foot_R',0.055,3.6],['foot_L','toes_L',0.04,1.1],['foot_R','toes_R',0.04,1.1]],ND=14;
+const DBI=DB.map(b=>[B_[b[0]],B_[b[1]]]),DMASS=DB.reduce((s,b)=>s+b[3],0);
+// child, parent, at bone; the cone: its middle turned forward (rad about x), how far from it, the twist either way
+const DJ=[[1,0,'spine01',{cone:0.42,tw:0.35,fw:0.15}],[2,1,'spine03',{cone:0.38,tw:0.35,fw:0.12}],[3,2,'neck',{cone:0.62,tw:0.75,fw:0.1}],
+  [4,2,'upperarm_L',{arm:1,cone:1.5,tw:0.9}],[5,4,'lowerarm_L',{hinge:'e',lo:0.03,hi:2.35}],[6,2,'upperarm_R',{arm:-1,cone:1.5,tw:0.9}],[7,6,'lowerarm_R',{hinge:'e',lo:0.03,hi:2.35}],
+  [8,0,'thigh_L',{cone:1.05,tw:0.45,fw:0.72,side:0.12}],[9,8,'calf_L',{hinge:'k',lo:0.02,hi:2.3}],[10,0,'thigh_R',{cone:1.05,tw:0.45,fw:0.72,side:-0.12}],[11,10,'calf_R',{hinge:'k',lo:0.02,hi:2.3}],
+  [12,9,'foot_L',{cone:0.5,tw:0.2,fw:0}],[13,11,'foot_R',{cone:0.5,tw:0.2,fw:0}]];
+// which body turns each bone (the hands, toes and collar bones go with their neighbours)
+const DBONE=[0,1,1,2,-1,3,-2,4,5,-2,8,9,12,-2,-2,6,7,-2,10,11,13,-2];
+class Doll{
+  constructor(r){
+    this.r=r;this.x=new Float64Array(ND*3);this.q=new Float64Array(ND*4);this.v=new Float64Array(ND*3);this.w=new Float64Array(ND*3);this.px=new Float64Array(ND*3);this.pq=new Float64Array(ND*4);
+    this.im=new Float64Array(ND);this.ii=new Float64Array(ND*3);this.c0=new Float64Array(ND*3);this.a0=[];this.t=0;this.still=0;this.k=0;this.damp=0.4;this.tq=new Float64Array(ND*4);this.tx=new Float64Array(ND*3);this.pin=0;this.planes=[];this.rad=[];
+    const P=r.P,V=i=>[P[i*3],P[i*3+1],P[i*3+2]],k=r.leg/0.9;
+    for(let b=0;b<ND;b++){const [i,j]=DBI[b],a=V(i),e=V(j),rad=DB[b][2]*k;if(b===3){e[1]=a[1]+0.2*k;e[2]=a[2]+0.02;}if(b===5||b===7){for(let c=0;c<3;c++)e[c]+=(e[c]-a[c])*0.42;}if(b===12||b===13){for(let c=0;c<3;c++)e[c]+=(e[c]-a[c])*0.35;}
+      const m=DB[b][3],l=Math.hypot(e[0]-a[0],e[1]-a[1],e[2]-a[2]);for(let c=0;c<3;c++)this.c0[b*3+c]=(a[c]+e[c])/2;this.rad[b]=rad;
+      const u=[(e[0]-a[0])/l,(e[1]-a[1])/l,(e[2]-a[2])/l],lat=m*(l*l/12+rad*rad/3+0.004),lon=m*rad*rad*0.9+0.003;this.im[b]=1/m;
+      // (the thin way round is given enough to stay calm)
+      for(let c=0;c<3;c++)this.ii[b*3+c]=1/(lat*(1-u[c]*u[c])+Math.max(lon,lat*0.28)*u[c]*u[c]);
+      // the points that touch things, from its middle
+      const h=[(e[0]-a[0])/2,(e[1]-a[1])/2,(e[2]-a[2])/2],z=[[...h],[-h[0],-h[1],-h[2]]];
+      if(b===0){z.length=0;for(const s of [-1,1])z.push([s*0.085*k,-0.02,0]);}if(b===2){z.length=0;for(const s of [-1,1])z.push([s*0.1*k,0.06,0],[s*0.055*k,-0.08,0.01]);}
+      if(b===3)z.splice(0,2,[0,0.05*k,0.03*k]);
+      this.a0[b]=z;}
+    this.J=DJ.map(([c,p,at,o])=>{const i=B_[at],a=V(i),rc=[a[0]-this.c0[c*3],a[1]-this.c0[c*3+1],a[2]-this.c0[c*3+2]],rp=[a[0]-this.c0[p*3],a[1]-this.c0[p*3+1],a[2]-this.c0[p*3+2]],j={c,p,rc,rp,o};
+      const e=V(DBI[c][1]),l=Math.hypot(e[0]-a[0],e[1]-a[1],e[2]-a[2]),u=c===3?[0,1,0]:c===1||c===2?[0,1,0]:[(e[0]-a[0])/l,(e[1]-a[1])/l,(e[2]-a[2])/l];j.u=u;
+      if(o.hinge==='k')j.ax=[1,0,0];else if(o.hinge==='e'){const x=u[1]*1-0,y=0-u[0]*1,L=Math.hypot(x,y);j.ax=[x/L,y/L,0];}      // (u x z: the forearm comes forward)
+      else{let m;if(o.arm){m=[o.arm*0.55,-0.72,0.42];}else{const f=o.fw||0,s=(u[1]>0?1:-1);m=[(o.side||0),u[1]*Math.cos(f)-u[2]*Math.sin(f)*-1,0];m=c>=12?[...u]:[(o.side||0),s*Math.cos(f),Math.sin(f)];}
+        const L=Math.hypot(...m);j.m=m.map(v=>v/L);const q=new Float64Array(4);qAim(q,0,...u,...j.m);j.mq=q;}
+      return j;});
+  }
+  // the bodies where the bones are now (world), moving as told
+  from(o,vx,vz){const r=this.r,s=Math.sin(o.a/2),c=Math.cos(o.a/2),Y=[0,s,0,c],D=_t4,c0=this.c0;
+    for(let b=0;b<ND;b++){const i=DBI[b][0];D[4]=-r.R[i*4];D[5]=-r.R[i*4+1];D[6]=-r.R[i*4+2];D[7]=r.R[i*4+3];qMul(D,0,r.W,i*4,D,4);
+      qMul(this.q,b*4,Y,0,D,0);qNorm(this.q,b*4);const v=_t3;qRot(v,0,D,0,c0[b*3]-r.P[i*3],c0[b*3+1]-r.P[i*3+1],c0[b*3+2]-r.P[i*3+2]);v[0]+=r.X[i*3];v[1]+=r.X[i*3+1];v[2]+=r.X[i*3+2];
+      qRot(v,3,Y,0,v[0],v[1],v[2]);this.x[b*3]=v[3]+o.x;this.x[b*3+1]=v[4]+(o.y||0);this.x[b*3+2]=v[5]+o.z;this.v[b*3]=vx||0;this.v[b*3+1]=0;this.v[b*3+2]=vz||0;this.w[b*3]=this.w[b*3+1]=this.w[b*3+2]=0;}
+    this.tq.set(this.q);this.tx.set(this.x);}
+  // where the pose wants them (the same sum, into the targets)
+  aim(o){const q=this.q,x=this.x,v=this.v.slice(),w=this.w.slice();this.q=this.tq;this.x=this.tx;const kq=q,kx=x;const tq=this.tq,tx=this.tx;const a=this.tq2||(this.tq2=new Float64Array(ND*4)),b=this.tx2||(this.tx2=new Float64Array(ND*3));
+    this.q=a;this.x=b;this.from(o,0,0);this.tq=a;this.tx=b;this.tq2=tq;this.tx2=tx;this.q=kq;this.x=kx;this.v.set(v);this.w.set(w);}
+  push(b,ix,iy,iz,px,py,pz){const m=this.im[b],k=b*3;this.v[k]+=ix*m;this.v[k+1]+=iy*m;this.v[k+2]+=iz*m;if(px===undefined)return;
+    const rx=px-this.x[k],ry=py-this.x[k+1],rz=pz-this.x[k+2];this.turn(this.w,k,b,ry*iz-rz*iy,rz*ix-rx*iz,rx*iy-ry*ix,1);}
+  // a turn (world) through the body's inertia, added to w or, for a position, to its quaternion
+  turn(w,k,b,x,y,z,s){const q=this.q,i=b*4,t=_t3;q[i]*=-1;q[i+1]*=-1;q[i+2]*=-1;qRot(t,6,q,i,x,y,z);q[i]*=-1;q[i+1]*=-1;q[i+2]*=-1;
+    qRot(t,6,q,i,t[6]*this.ii[b*3],t[7]*this.ii[b*3+1],t[8]*this.ii[b*3+2]);if(w){w[k]+=t[6]*s;w[k+1]+=t[7]*s;w[k+2]+=t[8]*s;return;}
+    let a=t[6]*s,c=t[7]*s,d=t[8]*s;const l=Math.hypot(a,c,d);if(l>0.4){const f=0.4/l;a*=f;c*=f;d*=f;}
+    const qx=q[i],qy=q[i+1],qz=q[i+2],qw=q[i+3];q[i]+=0.5*(a*qw+c*qz-d*qy);q[i+1]+=0.5*(c*qw+d*qx-a*qz);q[i+2]+=0.5*(d*qw+a*qy-c*qx);q[i+3]+=0.5*(-a*qx-c*qy-d*qz);qNorm(q,i);}
+  // what the muscles want while he falls: folding up, a knee or both giving way, the arms out to catch himself; and lying: loose
+  goal(lie){const R=()=>Math.random(),o=this.rel=[],ax=(x,y,z,a)=>axisQ(new Float64Array(4),x,y,z,a),aim=(j,m)=>{const q=new Float64Array(4),l=Math.hypot(...m);qAim(q,0,...j.u,m[0]/l,m[1]/l,m[2]/l);return q;},
+      side=R()<0.5?1:0,f=lie?0.35:1;
+    this.J.forEach((j,i)=>{const {c}=j;let q;
+      if(c===1||c===2)q=ax(1,(R()-0.5)*0.5,(R()-0.5)*0.5,lie?R()*0.12:0.2+R()*0.2);else if(c===3)q=lie?ax(0.2,R()-0.5>0?1:-1,0.1,R()*0.7):ax(1,0,0,0.35);
+      else if(c===4||c===6){const s=c===4?1:-1;q=aim(j,lie?[s*(0.35+R()*0.8),-0.8+R()*0.5,0.15+R()*0.2]:[s*(0.45+R()*0.5),-0.75+R()*0.45,-0.35+R()*0.8]);}
+      else if(c===5||c===7)q=ax(...j.ax,lie?0.25+R()*1.1:0.5+R()*0.7);
+      else if(c===8||c===10){const k=(c===8)===!!side;q=ax(-1,0,(c===8?1:-1)*(0.1+R()*0.25),(k?0.75:0.45)*(lie?0.15+R()*0.6:1)+R()*0.1);}
+      else if(c===9||c===11){const k=(c===9)===!!side;q=ax(1,0,0,(k?1.25:0.8)*(lie?0.1+R()*0.75:1)+R()*0.15);}
+      else q=ax(1,0,0,lie?0.3:0);
+      const l=Math.hypot(q[0],q[1],q[2]),w=Math.hypot(...q);if(w)for(let n=0;n<4;n++)q[n]/=w;o[i]=q;});}
+  inv(b,x,y,z){const q=this.q,i=b*4,t=_t3;q[i]*=-1;q[i+1]*=-1;q[i+2]*=-1;qRot(t,9,q,i,x,y,z);q[i]*=-1;q[i+1]*=-1;q[i+2]*=-1;return t[9]*t[9]*this.ii[b*3]+t[10]*t[10]*this.ii[b*3+1]+t[11]*t[11]*this.ii[b*3+2];}
+  // turn child against parent by a (world, rad): shared by their inertias
+  bend(c,p,x,y,z,k){const l=Math.hypot(x,y,z);if(l<1e-6)return;const nx=x/l,ny=y/l,nz=z/l,a=this.inv(c,nx,ny,nz),b=p<0?0:this.inv(p,nx,ny,nz),s=l*k/(a+b);this.turn(null,0,c,nx*s,ny*s,nz*s,1);if(p>=0)this.turn(null,0,p,nx*s,ny*s,nz*s,-1);}
+  // move body b's point r (world, from its middle) by d
+  shove(b,rx,ry,rz,dx,dy,dz,k,im2){const l=Math.hypot(dx,dy,dz);if(l<1e-7)return;const nx=dx/l,ny=dy/l,nz=dz/l,m=this.im[b]+this.inv(b,ry*nz-rz*ny,rz*nx-rx*nz,rx*ny-ry*nx),s=l*k/(m+(im2||0)),i=b*3;
+    this.x[i]+=nx*s*this.im[b];this.x[i+1]+=ny*s*this.im[b];this.x[i+2]+=nz*s*this.im[b];this.turn(null,0,b,ry*nz*s-rz*ny*s,rz*nx*s-rx*nz*s,rx*ny*s-ry*nx*s,1);return s;}
+  joints(){const x=this.x,q=this.q,t=_t3;
+    for(const j of this.J){const {c,p,o}=j,ci=c*4,pi=p*4;
+      // the limits
+      if(o.hinge){qRot(t,0,q,pi,...j.ax);qRot(t,3,q,ci,...j.ax);this.bend(c,p,t[4]*t[2]-t[5]*t[1],t[5]*t[0]-t[3]*t[2],t[3]*t[1]-t[4]*t[0],1);
+        qRot(t,0,q,pi,...j.ax);qCMul(_t4,0,q,pi,q,ci);let a=2*Math.atan2(_t4[0]*j.ax[0]+_t4[1]*j.ax[1]+_t4[2]*j.ax[2],_t4[3]);if(a>Math.PI)a-=2*Math.PI;if(a<-Math.PI)a+=2*Math.PI;
+        const e=a<o.lo?o.lo-a:a>o.hi?o.hi-a:0;if(e)this.bend(c,p,t[0]*e,t[1]*e,t[2]*e,0.8);}
+      else{qRot(t,0,q,pi,...j.m);qRot(t,3,q,ci,...j.u);let nx=t[4]*t[2]-t[5]*t[1],ny=t[5]*t[0]-t[3]*t[2],nz=t[3]*t[1]-t[4]*t[0];const sl=Math.hypot(nx,ny,nz),cs=t[0]*t[3]+t[1]*t[4]+t[2]*t[5],an=Math.atan2(sl,cs);
+        if(an>o.cone&&sl>1e-5){const e=(an-o.cone)/sl;this.bend(c,p,nx*e,ny*e,nz*e,0.7);}
+        // (the twist left once the swing is taken out)
+        qMul(_t4,4,q,pi,j.mq,0);qCMul(_t4,0,_t4,4,q,ci);let tw=2*Math.atan2(_t4[0]*j.u[0]+_t4[1]*j.u[1]+_t4[2]*j.u[2],_t4[3]);if(tw>Math.PI)tw-=2*Math.PI;if(tw<-Math.PI)tw+=2*Math.PI;
+        const e=tw>o.tw?o.tw-tw:tw<-o.tw?-o.tw-tw:0;if(e&&an<2.6){qRot(t,3,q,ci,...j.u);this.bend(c,p,t[3]*e,t[4]*e,t[5]*e,0.5);}}
+      // the joint itself
+      qRot(t,0,q,ci,...j.rc);qRot(t,3,q,pi,...j.rp);const dx=x[p*3]+t[3]-x[c*3]-t[0],dy=x[p*3+1]+t[4]-x[c*3+1]-t[1],dz=x[p*3+2]+t[5]-x[c*3+2]-t[2],l=Math.hypot(dx,dy,dz);if(l<1e-7)continue;
+      const a0=t[0],a1=t[1],a2=t[2],b0=t[3],b1=t[4],b2=t[5],n0=dx/l,n1=dy/l,n2=dz/l,mc=this.im[c]+this.inv(c,a1*n2-a2*n1,a2*n0-a0*n2,a0*n1-a1*n0),mp=this.im[p]+this.inv(p,b1*n2-b2*n1,b2*n0-b0*n2,b0*n1-b1*n0),s=l/(mc+mp);
+      for(const [b,sg,r0,r1,r2] of [[c,1,a0,a1,a2],[p,-1,b0,b1,b2]]){const k=b*3,f=s*sg*this.im[b];x[k]+=n0*f;x[k+1]+=n1*f;x[k+2]+=n2*f;this.turn(null,0,b,(r1*n2-r2*n1)*s,(r2*n0-r0*n2)*s,(r0*n1-r1*n0)*s,sg);}}}
+  // what is near: the ground under each point, walls and posts, cars (once a frame)
+  world(){const P=this.planes;P.length=0;const cars=[];nearCars(this.x[0],this.x[2],c=>{if(!c.hidden&&Math.hypot(c.x-this.x[0],c.z-this.x[2])<c.len/2+2.2)cars.push(c);});
+    for(let b=0;b<ND;b++){const k=b*3,x=this.x[k],y=this.x[k+1],z=this.x[k+2],R=this.rad[b];
+      const gy=groundY(x,z,y);this.a0[b].forEach((a,i)=>{const t=_t3;qRot(t,0,this.q,b*4,...a);P.push([b,a,0,1,0,groundY(x+t[0],z+t[2],y+0.25),R,1]);});
+      const o={x,z,y:Math.max(gy+0.02,y-0.1)};collideCircle(o,R+0.02);const dx=o.x-x,dz=o.z-z,d=Math.hypot(dx,dz);if(d>1e-4&&d<0.9){const nx=dx/d,nz=dz/d;for(const a of this.a0[b])P.push([b,a,nx,0,nz,nx*(o.x)+nz*(o.z)-R-0.02,R,0]);}
+      for(const c of cars){const fx=Math.sin(c.a),fz=Math.cos(c.a);for(const a of this.a0[b]){const t=_t3;qRot(t,0,this.q,b*4,...a);const px=x+t[0]-c.x,py=y+t[1]-(c.y||0),pz=z+t[2]-c.z,l=px*fx+pz*fz,s=px*fz-pz*fx,cab=Math.abs(l+c.len*0.05)<c.len*0.27,H=c.kind==='bus'?3:cab?1.42:0.92,hl=c.len/2;
+        const ex=hl+R-Math.abs(l),es=c.hw+R-Math.abs(s),ey=H+R-py;if(ex<=0||es<=0||ey<=0)continue;
+        if(ey<ex&&ey<es)P.push([b,a,0,1,0,(c.y||0)+H,R,1]);else if(es<ex){const g=Math.sign(s)||1,nx=fz*g,nz=-fx*g;P.push([b,a,nx,0,nz,nx*c.x+nz*c.z+c.hw,R,0]);}else{const g=Math.sign(l)||1,nx=fx*g,nz=fz*g;P.push([b,a,nx,0,nz,nx*c.x+nz*c.z+hl,R,0]);}}}}}
+  step(dt){
+    this.t+=dt;this.world();const N=6,h=dt/N,x=this.x,q=this.q,v=this.v,w=this.w,px=this.px,pq=this.pq,t=_t3;let big=0;
+    for(let n=0;n<N;n++){
+      px.set(x);pq.set(q);const dl=Math.exp(-this.damp*0.35*h),da=Math.exp(-(1.2+this.damp*4)*h);
+      for(let b=0;b<ND;b++){const k=b*3;v[k+1]-=9.81*h*(1-this.pin);for(let c=0;c<3;c++){v[k+c]*=dl;w[k+c]*=da;x[k+c]+=v[k+c]*h;}
+        const i=b*4,a=w[k]*h,c=w[k+1]*h,d=w[k+2]*h,qx=q[i],qy=q[i+1],qz=q[i+2],qw=q[i+3];q[i]+=0.5*(a*qw+c*qz-d*qy);q[i+1]+=0.5*(c*qw+d*qx-a*qz);q[i+2]+=0.5*(d*qw+a*qy-c*qx);q[i+3]+=0.5*(-a*qx-c*qy-d*qz);qNorm(q,i);}
+      // the muscles: each joint a little toward the pose wanted
+      if(this.k>0)for(let i=0;i<13;i++){const j=this.J[i],c=j.c*4,p=j.p*4,f=j.o.hinge==='e'||j.o.arm?0.7:1;if(this.rel){const g=this.rel[i];_t4[0]=g[0];_t4[1]=g[1];_t4[2]=g[2];_t4[3]=g[3];}else qCMul(_t4,0,this.tq,p,this.tq,c);qMul(_t4,4,q,p,_t4,0);_t4[8]=-q[c];_t4[9]=-q[c+1];_t4[10]=-q[c+2];_t4[11]=q[c+3];qMul(_t4,12,_t4,4,_t4,8);
+        const s=_t4[15]<0?-2:2;this.bend(j.c,j.p,_t4[12]*s,_t4[13]*s,_t4[14]*s,Math.min(1,this.k*f));}
+      // held up: the hips and the feet stay by the animation
+      if(this.pin>0)for(const b of [0,12,13]){const k=b*3,f=this.pin*(b?0.5:0.16);for(let c=0;c<3;c++)x[k+c]+=(this.tx[k+c]-x[k+c])*f;_t4[8]=-q[b*4];_t4[9]=-q[b*4+1];_t4[10]=-q[b*4+2];_t4[11]=q[b*4+3];qMul(_t4,12,this.tq,b*4,_t4,8);const s=(_t4[15]<0?-2:2)*f*0.8,m=this.inv(b,0,1,0);this.bend(b,-1,_t4[12]*s,_t4[13]*s,_t4[14]*s,1);}
+      this.joints();
+      // touching: out of it, and the ground holds what lies on it
+      for(const c of this.planes){const b=c[0],k=b*3;if(this.pin>0.5&&c[7]&&(b>=8))continue;qRot(t,0,q,b*4,...c[1]);const rx=t[0]-c[2]*c[6],ry=t[1]-c[3]*c[6],rz=t[2]-c[4]*c[6],e=c[5]-((x[k]+rx)*c[2]+(x[k+1]+ry)*c[3]+(x[k+2]+rz)*c[4]);
+        if(e<=0||e>0.7)continue;
+        // (what was already inside comes out without being thrown)
+        const ap=(px[k]-x[k])*c[2]+(px[k+1]-x[k+1])*c[3]+(px[k+2]-x[k+2])*c[4],xs=e-Math.max(0,ap)-0.002;if(xs>0){px[k]+=c[2]*xs;px[k+1]+=c[3]*xs;px[k+2]+=c[4]*xs;}
+        this.shove(b,rx,ry,rz,c[2]*e,c[3]*e,c[4]*e,1);
+        // friction: against how that point went in this step
+        qRot(t,0,pq,b*4,...c[1]);const ox=px[k]+t[0]-c[2]*c[6],oy=px[k+1]+t[1]-c[3]*c[6],oz=px[k+2]+t[2]-c[4]*c[6];qRot(t,0,q,b*4,...c[1]);const mx=ox-(x[k]+t[0]-c[2]*c[6]),my=oy-(x[k+1]+t[1]-c[3]*c[6]),mz=oz-(x[k+2]+t[2]-c[4]*c[6]),d=mx*c[2]+my*c[3]+mz*c[4],fx=mx-c[2]*d,fy=my-c[3]*d,fz=mz-c[4]*d,l=Math.hypot(fx,fy,fz);
+        if(l>1e-7)this.shove(b,rx,ry,rz,fx,fy,fz,Math.min(1,0.65*(e+0.0006)/l));}
+      for(let b=0;b<ND;b++){const k=b*3,i=b*4;for(let c=0;c<3;c++)v[k+c]=(x[k+c]-px[k+c])/h;_t4[0]=-pq[i];_t4[1]=-pq[i+1];_t4[2]=-pq[i+2];_t4[3]=pq[i+3];qMul(_t4,4,q,i,_t4,0);const s=(_t4[7]<0?-2:2)/h;for(let c=0;c<3;c++)w[k+c]=_t4[4+c]*s;
+        const l=Math.hypot(v[k],v[k+1],v[k+2]);if(l>14){const f=14/l;v[k]*=f;v[k+1]*=f;v[k+2]*=f;}const u=Math.hypot(w[k],w[k+1],w[k+2]);if(u>22){const f=22/u;w[k]*=f;w[k+1]*=f;w[k+2]*=f;}if(n===N-1)big=Math.max(big,l+(b>=12?0:u*0.06));}}
+    this.fast=big;this.still=big<0.42?this.still+dt:Math.max(0,this.still-dt*2);
+  }
+  // the bones from the bodies, in the space of a model that stands at o
+  pose(o,L,h,L0){const r=this.r,s=Math.sin(-o.a/2),c=Math.cos(o.a/2),Y=[0,s,0,c],W=r.W2||(r.W2=new Float64Array(NB*4));
+    for(let i=0;i<NB;i++){const b=DBONE[i],k=i*4;
+      if(b>=0){qMul(_t4,0,Y,0,this.q,b*4);qMul(W,k,_t4,0,r.R,k);}
+      else if(b===-1){qMix(_t4,4,this.q,8,this.q,12,0.45);qMul(_t4,0,Y,0,_t4,4);qMul(W,k,_t4,0,r.R,k);}
+      else qMul(W,k,W,FPA[i]*4,L0,k);
+      if(i===1){qMix(_t4,4,this.q,0,this.q,4,0.55);qMul(_t4,0,Y,0,_t4,4);qMul(W,k,_t4,0,r.R,k);}
+      if(i)qCMul(L,k,W,FPA[i]*4,W,k);else qCMul(L,0,r.Q0,0,W,0);}
+    const t=_t3;qRot(t,0,this.q,0,r.P[0]-this.c0[0],r.P[1]-this.c0[1],r.P[2]-this.c0[2]);qRot(h,0,Y,0,this.x[0]+t[0]-o.x,this.x[1]+t[1]-(o.y||0),this.x[2]+t[2]-o.z);}
 }
-function knockPlayer(fx,fz,v,lie){
-  player.act=null;player.spd=0;player.vy=0;player.downLie=lie;
-  player.downTot=player.down=clipDur(player.model,'FallBack')+lie+clipDur(player.model,'GetUp');
-  player.a=Math.atan2(-fx,-fz);player.push={x:fx*v,z:fz*v};thud();
+
+// =====================================================================================================
+// 3. the pose
+// =====================================================================================================
+const DOLL_MAX=MOBILE?3:6,DOLL_R=30;let DOLLS=0;
+function fst(e){return e.F||(e.F={lay:[],cur:null,guard:0,gw:0,st:100,stT:-9,poise:0,doll:null,dw:0,react:null,snap:null,look:null,lw:0,lq:new Float64Array([0,0,0,1]),fold:0,knee:0,kneeS:0,leanX:0,leanZ:0,stop:0,block:false,bw:0,yaw:0,ik:0,fh:[0,0],inv:0});}
+const eRig=e=>e===player?player.model&&rigOf(player.model):e.pm?rigOf(e.pm.p):e.rigP?rigOf(e.rigP):null;
+function dollOff(e){if(e.F&&e.F.doll){e.F.doll=null;DOLLS--;}}
+function dollOk(e){return e===player||DOLLS<DOLL_MAX;}
+function fightRestore(p){const r=p.rig;if(!r||!r.held)return;r.held=false;for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(r.base,i*4);r.B[0].position.fromArray(r.base,NB*4);if(r.fist)for(const f of r.fin)f.b.quaternion.copy(f.o);r.fist=0;}
+const _fpv=new THREE.Vector3(),_LA=new Float64Array(NB*4),_LB=new Float64Array(NB*4),_h=new Float64Array(3),_hb=new Float64Array(3),_fq=new Float64Array(16);
+// a turn (in the model's space) given to bone i and all that hangs on it
+function worldTurn(r,L,i,q){const p=FPA[i],pw=p<0?r.Q0:r.W,pi=p<0?0:p*4;qMul(_fq,0,q,0,r.W,i*4);qCMul(L,i*4,pw,pi,_fq,0);}
+function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=Math.cos(a/2);return o;}
+const _aq=new Float64Array(4);
+function fightPose(p,e,dt,o){
+  if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee);
+  if(!busy&&!(near&&!o.base))return;
+  if(!r.base)r.base=new Float64Array(NB*4+3);
+  for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
+  const L=r.L,h=r.h;L.set(r.base.subarray(0,NB*4));_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);h[0]=_fpv.x;h[1]=_fpv.y;h[2]=_fpv.z;
+  if(busy)fightLayers(r,e,F,dt,o,L,h);
+  if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
+  if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
+  for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
+  {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}}
+  if(busy){setFlex(p.flex);      // (the shirt's shape for hanging arms goes as the arms come up)
+    rigFK(r,L,h);let d=0;for(const [a,b] of [[7,8],[15,16]]){const y=(r.X[a*3+1]-r.X[b*3+1])/Math.max(0.05,Math.hypot(r.X[a*3]-r.X[b*3],r.X[a*3+1]-r.X[b*3+1],r.X[a*3+2]-r.X[b*3+2]));d+=smoothS(0.75,0.97,y)/2;}
+    if(d<0.98)for(const [m,i] of p.press)m.morphTargetInfluences[i]*=d;}
 }
-function downState(){   // (the player's fall, lying and getting up, by the time since he went down)
-  const F=clipDur(player.model,'FallBack'),U=clipDur(player.model,'GetUp'),el=player.downTot-player.down;
-  if(el<F)return {act:{n:'FallBack',t:el},base:'Lie'};
-  if(player.down>U)return {act:null,base:'Lie'};
-  return {act:{n:'GetUp',t:U-player.down},base:null};
+function layMix(L,h,A,ha,w,up){if(w<=0)return;for(let i=0;i<NB;i++){const k=up?w*(UPPER[i]+(1-UPPER[i])*(1-up)):w;if(k>0)qMix(L,i*4,L,i*4,A,i*4,Math.min(1,k));}const k=up?w*(1-up):w;for(let c=0;c<3;c++)h[c]+=(ha[c]-h[c])*k;}
+function fightLayers(r,e,F,dt,o,L,h){
+  const sd=F.stop>0?0:dt;
+  // the hips turned the way he steps, the chest kept on the other one
+  if(F.yaw){rigFK(r,L,h);const y=axisQ(_aq,0,1,0,F.yaw);qMul(_fq,8,y,0,r.W,0);const W1=r.W.slice(4,8);qMul(_fq,0,y,0,r.W,0);qCMul(L,0,r.Q0,0,_fq,0);const half=axisQ(new Float64Array(4),0,1,0,F.yaw*0.25);qMul(_fq,4,half,0,W1,0);const pw=new Float64Array(4);qMul(pw,0,y,0,r.W,0);qCMul(L,4,pw,0,_fq,4);
+    const W2=r.W.slice(8,12);qCMul(L,8,_fq,4,W2,0);}
+  // the stance: arms up, and on the spot the legs too
+  if(F.guard>0.005){const c=clipFor(r,'Guard');if(c){F.gt=(F.gt||Math.random()*2)+sd*(0.8+0.2*F.st/100);clipAt(r,c,F.gt,_LA,_h);layMix(L,h,_LA,_h,F.guard,F.gw);}}
+  if(F.bw>0.01){const c=clipFor(r,'Cower');if(c){clipAt(r,c,F.block==='cower'?1.6+0.1*Math.sin(clock*7):0.62,_LA,_h);layMix(L,h,_LA,_h,F.bw,F.block==='cower'?0:1);}}
+  // the moves: each fades in over the one before it
+  const A=e.act&&ACT[e.act.n]?e.act:null;
+  if(A&&(!F.cur||F.cur.act!==A)){F.cur={act:A,w:0,t:A.t};F.lay.push(F.cur);if(F.lay.length>4)F.lay.shift();}
+  if(!A)F.cur=null;
+  for(let i=0;i<F.lay.length;i++){const l=F.lay[i],M=ACT[l.act.n],c=clipFor(r,M.c,l.act.mir);if(!c)continue;const on=l===F.cur;
+    if(on)l.t=l.act.t;else l.t+=sd*(M.rate||1)*0.6;
+    const later=F.lay.slice(i+1).some(q=>q.w>0.97);
+    l.w=on?Math.min(1,l.w+sd/(M.fin||0.09)):F.cur?l.w:l.w-sd/(M.fout||0.24);if(!on&&(l.w<=0||later)){F.lay.splice(i--,1);continue;}
+    clipAt(r,c,l.t,_LA,_h);const w=smoothS(0,1,l.w);layMix(L,h,_LA,_h,w*(M.wt||1),M.up||0);}
+  if(A&&(ACT[A.n].blow||ACT[A.n].aim))blowAim(r,e,F,A,L,h);
+  // folded over, a knee giving way, leaning
+  if(F.fold||F.knee||F.leanX||F.leanZ){rigFK(r,L,h);
+    if(F.fold){for(const [i,k] of [[1,0.3],[2,0.35],[3,0.3],[4,-0.25]]){worldTurn(r,L,i,axisQ(_aq,1,0,0,F.fold*k));rigFK(r,L,h);}h[1]-=Math.abs(F.fold)*0.07;h[2]-=F.fold*0.06;}
+    if(F.knee){const s=F.kneeS>0?10:18;worldTurn(r,L,s,axisQ(_aq,1,0,0,-F.knee*0.55));rigFK(r,L,h);worldTurn(r,L,s+1,axisQ(_aq,1,0,0,F.knee*1.0));h[1]-=F.knee*0.10;rigFK(r,L,h);worldTurn(r,L,1,axisQ(_aq,0,0,1,(F.kneeS>0?-1:1)*F.knee*0.22));}
+    if(F.leanX||F.leanZ){rigFK(r,L,h);qMul(_fq,4,axisQ(_aq,1,0,0,F.leanZ),0,axisQ(new Float64Array(4),0,0,1,-F.leanX),0);const q=_fq.slice(4,8);worldTurn(r,L,1,q);}}
+  // the eyes and the head on whom they look at
+  headLook(r,e,F,dt,L,h);
+  // physics: over a blow the muscles hold the pose loosely; down, they let go
+  const D=F.doll;if(D){D.r=r;const X=F.react;
+    if(X){rigFK(r,L,h);D.aim(e);X.t+=sd;const k=clamp(X.t/X.T,0,1);D.k=X.k0+(0.16-X.k0)*k*k;D.pin=1;if(sd>0)D.step(Math.min(sd,1/30));D.pose(e,_LB,_hb,L);const w=1-smoothS(0.5,1,k);for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,_LB,i,w);for(let c=0;c<3;c++)h[c]+=(_hb[c]-h[c])*w;if(k>=1){F.react=null;dollOff(e);}}
+    else{D.k=D.limp?0.003:D.lay?Math.max(0.004,0.02*(1-D.lay/0.9)):0.03;if(D.lay){D.lay+=sd;D.damp=0.4+9*smoothS(0.35,1.5,D.lay);}if(!D.asleep&&sd>0){const n=sd>0.022?2:1;for(let i=0;i<n;i++)D.step(sd/n);}D.pose(e,_LB,_hb,L);L.set(_LB);h.set(_hb);}}
 }
-function updateHealth(dt){
-  if(player.down>0){player.down-=dt;
-    if(player.down<=0){player.down=0;player.act=null;if(player.hp<=0){player.hp=100;addMoney(-100);flash('קמת על הרגליים · בית החולים: ₪100','#ff6b5e');}}}
-  else if(player.hp<100&&clock-player.hitT>5)player.hp=Math.min(100,player.hp+5*dt);
+const _bt={x:0,y:0,z:0};
+function blowAim(r,e,F,A,L,h){const M=ACT[A.n],T=A.tg||F.tgt,c=clipFor(r,M.c,A.mir);if(!T||!c||c.by===undefined)return;const w=smoothS(A.hit-0.16,A.hit-0.02,A.t)*(1-smoothS(A.hit+0.05,A.hit+0.26,A.t));if(w<=0)return;
+  const q=eRig(T);if(!A.at){if(q&&q.held!==undefined){fkNow(q,T);bodyAt(q,T,M.part==='head'?5:M.part==='leg'?11:2,_bt);if(M.part==='head')_bt.y+=0.05;if(M.part==='leg')_bt.y+=0.12;}else{_bt.x=T.x;_bt.z=T.z;_bt.y=(T.y||0)+(M.part==='head'?1.6:M.part==='leg'?0.6:1.12);}if(A.t>=A.hit-0.03)A.at={..._bt};}
+  const P=A.at||_bt,s=Math.sin(e.a),k=Math.cos(e.a),dx=P.x-e.x,dz=P.z-e.z,tx=dx*k-dz*s,ty=P.y-(e.y||0),tz=dx*s+dz*k;
+  const leg=c.by>=10&&c.by<=13||c.by>=18,root=leg?(c.by>=18?18:10):(c.by>=14?15:7),tip=leg?root+2:root+2;
+  // (the trunk a little up or down with it, the limb the rest)
+  for(const [i,f,lim] of [[2,leg?0:0.35,0.22],[root,1,0.75]]){if(!f)continue;rigFK(r,L,h);const X=r.X,o=root*3,p=tip*3;let ax=X[p]-X[o],ay=X[p+1]-X[o+1],az=X[p+2]-X[o+2],bx=tx-X[o],by=ty-X[o+1],bz=tz-X[o+2];const la=Math.hypot(ax,ay,az),lb=Math.hypot(bx,by,bz);if(la<0.05||lb<0.05)return;
+    ax/=la;ay/=la;az/=la;bx/=lb;by/=lb;bz/=lb;let vx=ay*bz-az*by,vy=az*bx-ax*bz,vz=ax*by-ay*bx;const sl=Math.hypot(vx,vy,vz),an=Math.min(lim,Math.atan2(sl,ax*bx+ay*by+az*bz)*f)*w;if(sl<1e-4)continue;worldTurn(r,L,i,axisQ(_aq,vx/sl,vy/sl,vz/sl,an));}}
+function headLook(r,e,F,dt,L,h){let T=F.look,want=0,yaw=0,pit=0;
+  if(T&&!F.doll&&!(e.act&&ACT[e.act.n]&&ACT[e.act.n].noLook)){rigFK(r,L,h);const tx=T.x-e.x,tz=T.z-e.z,s=Math.sin(e.a),c=Math.cos(e.a),lx=tx*c-tz*s,lz=tx*s+tz*c,ty=(T.y||0)+(T.eye||1.62)-(e.y||0)-r.X[16];
+    // the chest's own way
+    const t=_t3;_fq[0]=-r.R[12];_fq[1]=-r.R[13];_fq[2]=-r.R[14];_fq[3]=r.R[15];qMul(_fq,4,r.W,12,_fq,0);qRot(t,0,_fq,4,0,0,1);const cy=Math.atan2(t[0],t[2]);
+    yaw=wrapA(Math.atan2(lx,lz)-cy);pit=clamp(Math.atan2(ty,Math.hypot(lx,lz)),-0.5,0.45);want=Math.abs(yaw)<1.9?1:0;yaw=clamp(yaw,-1.2,1.2);}
+  F.lw+=(want-F.lw)*Math.min(1,dt*6);F.ly=(F.ly||0)+(yaw-(F.ly||0))*Math.min(1,dt*7);F.lp=(F.lp||0)+(pit-(F.lp||0))*Math.min(1,dt*7);
+  if(F.lw<0.01){if(!T)F.lw=0;return;}
+  for(const [i,k] of [[3,0.12],[4,0.34],[5,0.5]]){rigFK(r,L,h);qMul(_fq,8,axisQ(_aq,0,1,0,F.ly*k*F.lw),0,axisQ(new Float64Array(4),Math.cos(F.ly*k),0,-Math.sin(F.ly*k),-F.lp*k*F.lw),0);const q=_fq.slice(8,12);worldTurn(r,L,i,q);}
 }
+// the feet on what is under them: kerbs, steps, ramps
+function footIK(r,e,F,dt,L,h,near,o){if(!near||o.ground===false||(o.speed||0)>5)return;const s=Math.sin(e.a),c=Math.cos(e.a),y0=e.y||0;rigFK(r,L,h);
+  const fh=r.fh||(r.fh=[0,0]);let ch=false;
+  [12,20].forEach((f,k)=>{const x=r.X[f*3],z=r.X[f*3+2],g=clamp(groundY(e.x+x*c+z*s,e.z-x*s+z*c,y0+0.3)-y0,-0.32,0.32);fh[k]+=(g-fh[k])*Math.min(1,dt*14);if(Math.abs(fh[k])<0.004)fh[k]=0;else ch=true;});
+  if(!ch){r.drop=0;return;}
+  const dn=Math.min(fh[0],fh[1],0);h[1]+=dn;
+  [[10,0],[18,1]].forEach(([a,k])=>{const up=fh[k];if(Math.abs(up-dn)<0.003)return;rigFK(r,L,h);const X=r.X,A=a*3,K=A+3,T=A+6,tx=X[T],ty=X[T+1]-dn+up,tz=X[T+2];
+    // two bones to a point: the knee's angle, then the whole leg's way
+    const l1=Math.hypot(X[K]-X[A],X[K+1]-X[A+1],X[K+2]-X[A+2]),l2=Math.hypot(X[T]-X[K],X[T+1]-X[K+1],X[T+2]-X[K+2]),d=clamp(Math.hypot(tx-X[A],ty-X[A+1],tz-X[A+2]),0.2,(l1+l2)*0.999),d0=Math.hypot(X[T]-X[A],X[T+1]-X[A+1],X[T+2]-X[A+2]);
+    const an=v=>Math.acos(clamp((l1*l1+l2*l2-v*v)/(2*l1*l2),-1,1)),bend=an(d0)-an(d);const foot=r.W.slice((a+2)*4,(a+2)*4+4);
+    const t=_t3;_fq[0]=-r.R[a*4];_fq[1]=-r.R[a*4+1];_fq[2]=-r.R[a*4+2];_fq[3]=r.R[a*4+3];qMul(_fq,4,r.W,a*4,_fq,0);qRot(t,0,_fq,4,1,0,0);
+    worldTurn(r,L,a+1,axisQ(_aq,t[0],t[1],t[2],bend));rigFK(r,L,h);
+    const ux=X[T]-X[A],uy=X[T+1]-X[A+1],uz=X[T+2]-X[A+2],ul=Math.hypot(ux,uy,uz),vx=tx-X[A],vy=ty-X[A+1],vz=tz-X[A+2],vl=Math.hypot(vx,vy,vz);const q=new Float64Array(4);qAim(q,0,ux/ul,uy/ul,uz/ul,vx/vl,vy/vl,vz/vl);worldTurn(r,L,a,q);rigFK(r,L,h);
+    qCMul(L,(a+2)*4,r.W,(a+1)*4,foot,0);});
+}
+
+// =====================================================================================================
+// 4. the fights
+// =====================================================================================================
+// each move: its clip and speed; fin, fout: how fast it fades in and out (s); cut: when the next blow may take over
+// (part of it after the hit, s); part: where it lands; dmg of 100; st: stamina; J: the push (N s), up and to his left
+// (x) with it; stag: how far it sends one back (m); kd: may fell by itself
+// (things pushed by a blow or a jet of water: how far it reaches, m; the push, N s; the fastest they fly, m/s)
+const MOVES={Jab:{hit:0.12,reach:1.05,J:100,vmax:4.2,dmg:1,hurt:8,push:0.7},Cross:{hit:0.15,reach:1.15,J:150,vmax:5.5,dmg:2,hurt:13,push:1.3}};
+const PED_HP=100;
+function inFront(ox,oz,a,x,z,reach,cos){const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz);if(d>reach)return false;return d<0.25||(dx*Math.sin(a)+dz*Math.cos(a))/d>cos;}
+const ACT={
+  Jab:{c:'Jab',rate:1.15,cut:0.13,part:'head',dmg:6,st:7,J:15,up:0,stag:0.12,blow:1},
+  Cross:{c:'Cross',rate:1.15,cut:0.2,part:'head',dmg:10,st:10,J:26,x:0.15,stag:0.3,blow:1},
+  Hook:{c:'Hook',rate:1.05,cut:0.3,part:'head',dmg:14,st:12,J:34,x:-0.9,stag:0.35,kd:0.25,blow:1},
+  Heavy:{c:'Heavy',rate:0.95,cut:0.42,part:'head',dmg:26,st:24,J:58,x:0.2,y:0.18,stag:0.6,kd:0.6,blow:1,fin:0.14},
+  Body:{c:'Cross',rate:1.1,cut:0.2,part:'belly',dmg:11,st:10,J:34,stag:0.2,low:1,blow:1},
+  Kick:{c:'Kick',rate:1.25,cut:0.36,part:'belly',dmg:16,st:16,J:62,stag:0.9,kd:0.3,foot:1,blow:1,fin:0.12},
+  KickLow:{c:'KickLow',rate:1.5,cut:0.3,part:'leg',dmg:9,st:10,J:26,x:0.6,stag:0.1,foot:1,blow:1},
+  Round:{c:'Round',rate:1.25,cut:0.4,part:'head',dmg:24,st:20,J:62,x:0.85,y:0.1,stag:0.6,kd:0.7,foot:1,blow:1},
+  HitHead:{c:'HitHead',rate:0.9,fin:0.05,fout:0.3,hurt:1},HitBody:{c:'HitChest',rate:0.62,fin:0.05,fout:0.3,hurt:1},
+  Back:{c:'Back',rate:1.25,from:0.42,len:0.62,fin:0.1,fout:0.25,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
+  Duck:{c:'Duck',rate:1.5,from:0.1,len:0.75,fin:0.08,fout:0.2,inv:0.42},Shove:{c:'Cross',rate:0.75,len:0.42,up:1,fin:0.1,fout:0.28,wt:0.8,part:'belly',aim:1},
+  UpBack:{c:'UpBack',rate:1.45,fin:0.02,fout:0.3,noLook:1,hurt:1},UpFront:{c:'UpFront',rate:1.6,fin:0.02,fout:0.3,noLook:1,hurt:1}};
+for(const n in ACT)MOVES[n]=MOVES[n]||(ACT[n].blow?{hit:0.2,reach:1.1,J:ACT[n].J*3,vmax:4.5,dmg:1,hurt:8,push:0.7}:undefined);for(const n in MOVES)if(!MOVES[n])delete MOVES[n];
+function actLen(n){const M=ACT[n],c=FD.data&&FD.data.clips[M.c];return M.len?M.len:c?c.dur-(M.from||0):0.6;}      // (in the clip's own seconds)
+function doAct(e,n,o){const M=ACT[n],F=fst(e),T=eRig(e)&&clipFor(eRig(e),M.c),mir=!!(o&&o.mir);
+  e.act=Object.assign({n,t:M.from||0,t0:M.from||0,dur:(M.from||0)+actLen(n),hit:T&&T.hit!==undefined?T.hit:FD.data&&FD.data.clips[M.c].hit||0.2,done:false,k:1,mir},o||{});
+  if(M.blow){F.stT=clock;F.st=Math.max(0,F.st-M.st);}if(M.inv)F.inv=M.inv;return e.act;}
+// a move a step on: its own way over the ground, its blow, and the next one it runs into
+function actStep(e,dt){
+  const A=e.act,M=ACT[A&&A.n],F=fst(e);if(!M)return false;if(F.stop>0)return true;
+  const tired=M.blow?0.72+0.28*Math.min(1,(F.st+25)/60):1,d=dt*(M.rate||1)*tired,t0=A.t;A.t=Math.min(A.dur,A.t+d);
+  const r=eRig(e),c=r&&clipFor(r,M.c,A.mir);if(c){const g=clipGo(r,c,t0,A.t),s=Math.sin(e.a),k=Math.cos(e.a),gz=g[1]*A.k;e.x+=g[0]*k+gz*s;e.z+=-g[0]*s+gz*k;}
+  if(A.D&&c&&!A.done){const T=F.tgt;if(T&&T.mode!=='knocked'){const rem=clipGo(r,c,A.t,Math.max(A.t,A.hit))[1],go=clamp((Math.hypot(T.x-e.x,T.z-e.z)-A.D-rem)/Math.max(0.05,A.hit-A.t),-1.6,3.2)*d;e.x+=Math.sin(e.a)*go;e.z+=Math.cos(e.a)*go;}}      // (the step in: as long as it takes to reach)
+  if(M.blow){const T=F.tgt;if(T&&A.t<A.hit&&!A.free)e.a=turnTo(e.a,Math.atan2(T.x-e.x,T.z-e.z),dt*14);
+    if(!A.wh&&A.t>A.hit-0.13){A.wh=1;swish(e,M);}
+    if(!A.done&&A.t>=A.hit){A.done=true;land(e,A,M);}
+    if(A.next&&A.t>=A.hit+M.cut){const n=A.next;aimAct(e,n);return true;}}
+  if(A.t>=A.dur-1e-4){e.act=null;if(A.then)A.then();}
+  return true;}
+// a blow at whoever he faces: the step in is made as long as it takes to reach
+function aimAct(e,n){const F=fst(e),A=doAct(e,n),r=eRig(e),c=r&&clipFor(r,ACT[n].c),T=F.tgt;if(!c||!T)return A;
+  A.D=(ACT[n].foot?0.2:0.13)+c.reach*r.leg/c.leg;return A;}
+function bodyAt(r,e,i,o){const s=Math.sin(e.a),c=Math.cos(e.a),x=r.X[i*3],z=r.X[i*3+2];o.x=e.x+x*c+z*s;o.y=(e.y||0)+r.X[i*3+1];o.z=e.z-x*s+z*c;return o;}
+const _hp={x:0,y:0,z:0};
+function land(e,A,M){const F=fst(e),fx=Math.sin(e.a),fz=Math.cos(e.a),reach=(M.foot?1.15:0.98);let best=null,bd=9,n=0;
+  const L=e===player?walkersNear(e.x,e.z,2.2).filter(q=>q.ped):[player,...walkersNear(e.x,e.z,2).filter(q=>q.ped&&q!==e&&F.tgt===q)];
+  for(const q of L){if(q===player&&(player.car||JSR||player.down>0))continue;if(q!==player&&(q.mode==='knocked'||q.mode==='ride'))continue;if(Math.abs((q.y||0)-(e.y||0))>0.9)continue;
+    const d=Math.hypot(q.x-e.x,q.z-e.z),w=d-(q===F.tgt?0.35:0);if(w<bd&&inFront(e.x,e.z,e.a,q.x,q.z,reach+0.1,q===F.tgt?0.55:0.72)){bd=w;best=q;}}
+  if(best){strike(best,e,A.n,M);n=1;}
+  else if(e===player&&MP.on)n=mpStrike(A.n,fx,fz,1.35);
+  if(e===player&&!best)n+=hitThings(e.x+fx*0.35,e.z+fz*0.35,fx,fz,0.85,M.J*4,4.5);
+  if(n&&!best)hitSound(0.8,M);}
+// ---- a blow taken. e: whoever is hit, by: who did it
+function strike(e,by,n,M){
+  const F=fst(e),B=fst(by),dx=e.x-by.x,dz=e.z-by.z,d=Math.hypot(dx,dz)||1,sx=Math.sin(by.a),sz=Math.cos(by.a);
+  if(e.puppet){mpHit(2,e.nid,sx,sz,MP_NAMES.indexOf(n));e.act={n:M.part==='belly'?'HitBody':'HitHead',t:0};e.mpHold=clock+0.5;hitSound(1,M);return;}
+  if(F.inv>0){return;}
+  const face=Math.abs(wrapA(Math.atan2(-dx,-dz)-e.a)),weak=0.65+0.35*Math.min(1,(B.st+M.st)/40);let dmg=M.dmg*weak*rand(0.85,1.15),J=M.J*weak*rand(0.85,1.2);
+  // the way it pushes: his front, and to the side the arm or leg comes from
+  const wx=M.x||0;let jx=sx+sz*wx,jz=sz-sx*wx,jy=(M.y||0.05);const jl=Math.hypot(jx,jz,jy);jx/=jl;jz/=jl;jy/=jl;
+  if(F.block&&face<1.25&&M.part!=='leg'){F.st-=M.dmg*1.5;F.stT=clock;dmg*=0.15;J*=0.45;hitSound(0.6,M,1);if(F.st<=0){F.st=0;F.block=false;F.poise+=60;}else{hurt(e,by,dmg);react(e,by,M,'arms',J,jx,jy,jz,dx/d,dz/d);stopHit(e,by,0.035,M);return;}}
+  hurt(e,by,dmg);F.poise+=dmg*(e===player?1.6:2.1);const low=F.st<20?1.4:1;
+  const fall=e.hp<=0||F.poise*low>72||M.kd&&Math.random()<M.kd*(F.poise>22?1:0.45)*weak*(e===player?0.6:1);
+  hitSound(M.dmg>18?1.35:1,M);stopHit(e,by,M.dmg>18||fall?0.085:0.05,M);dustAt(by,M);
+  if(fall)fell(e,by,M,J,jx,jy,jz);else react(e,by,M,M.part,J,jx,jy,jz,dx/d,dz/d);
+  if(e!==player&&by===player){angered(e);scare(e.x,e.z,e);}}
+function hurt(e,by,dmg){e.hp-=dmg;if(e===player){player.hitT=clock;player.guardT=clock+5;if(by&&by!==player&&!F_ok(by))return;}else{fst(e).hitBy=by;fst(e).hitT=clock;}}
+const F_ok=q=>q&&q.mode!=='knocked';
+const PART={head:3,belly:1,arms:2};
+// standing: the clip's flinch, the body's own weight over it, and a step back when it was hard
+function react(e,by,M,part,J,jx,jy,jz,nx,nz){const F=fst(e),r=eRig(e);
+  standUpF(e);
+  if(e!==player||Math.random()<0.75||M.dmg>9){const big=(M.stag||0)>0.5&&part!=='arms';if(part!=='arms'){doAct(e,big?'Back':part==='belly'?'HitBody':'HitHead',{mir:M.x<0,k:big?rand(0.6,1.05):1});if(big){e.a=Math.atan2(-nx,-nz);}}}
+  if(part==='belly')F.foldV=(F.foldV||0)+J*0.16;if(part==='leg'){F.kneeS=Math.random()<0.5?1:-1;F.kneeV=(F.kneeV||0)+8.5;}
+  if((M.stag||0)<=0.5)e.push={x:nx*M.stag*4.5,z:nz*M.stag*4.5};
+  if(r&&r.held!==undefined&&part!=='leg'&&dollOk(e)&&near30(e)){if(!F.doll){F.doll=new Doll(r);DOLLS++;}const D=F.doll;fkNow(r,e);D.from(e,0,0);D.rel=null;F.react={t:0,T:0.42+J*0.006,k0:part==='arms'?0.05:0.02};D.pin=1;
+    const b=PART[part]===undefined?2:PART[part],k=b*3,s=part==='head'?0.62:0.9;D.push(b,jx*J*s,jy*J*s,jz*J*s,D.x[k]-jx*0.05+rand(-0.04,0.04),D.x[k+1]+(b===3?0.05:0.02)+rand(-0.03,0.03),D.x[k+2]-jz*0.05+rand(-0.04,0.04));if(b!==2)D.push(2,jx*J*0.3,0,jz*J*0.3);}
+  else if(part==='head'){F.leanV=[(F.leanV||[0,0])[0]+0,(F.leanV||[0,0])[1]-J*0.05];}}
+function near30(e){return e===player||(e.dc===undefined?99:e.dc)<DOLL_R;}
+// the bones' places as they are now drawn
+function fkNow(r,e){for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.L,i*4);_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);r.h[0]=_fpv.x;r.h[1]=_fpv.y;r.h[2]=_fpv.z;rigFK(r,r.L,r.h);}
+// ---- off his feet: the doll let go, with the blow in it
+function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.doll,b=PART[M.part]===undefined?2:PART[M.part],v=clamp(J*0.042,1.3,2.7),k=b*3;
+    // (he goes over his own feet: the higher, the faster; the knees give, the arms fly out)
+    const g0=groundY(e.x,e.z,e.y),sl=Math.random()<0.5?1:-1;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-g0)/1.35,0,1.15);D.v[i*3]=D.v[i*3]*0.5+jx*v*f;D.v[i*3+2]=D.v[i*3+2]*0.5+jz*v*f;D.v[i*3+1]-=i<4?0.35:0;}
+    const rx=jz,rz=-jx;for(const [b,s] of [[4,1],[5,1.6],[6,-1],[7,-1.6]]){const o=(b<6?1:-1)*rand(0.5,1.7);D.v[b*3]+=Math.cos(e.a)*o;D.v[b*3+2]-=Math.sin(e.a)*o;D.v[b*3+1]+=rand(0,1.6);}
+    for(const b of [2,0]){D.w[b*3+1]+=sl*rand(0.3,1.8);}
+    const kn=Math.random()<0.5?8:10;for(const b of [kn,kn+1]){D.v[b*3]+=Math.sin(e.a)*rand(0.5,1.6);D.v[b*3+2]+=Math.cos(e.a)*rand(0.5,1.6);D.v[b*3+1]+=rand(0.1,0.7);}
+    if(M.part==='leg')for(const i of [9,11,12,13]){D.v[i*3]+=jx*4.5;D.v[i*3+2]+=jz*4.5;}
+    D.push(b,jx*J*0.35,jy*J*0.35,jz*J*0.35,D.x[k]-jx*0.06,D.x[k+1]+0.07,D.x[k+2]-jz*0.06+rand(-0.03,0.03));}
+  goDown(e,by,e.hp<=0?rand(3,5.5):rand(0.7,1.8),{x:jx*2.4,z:jz*2.4});}
+function letGo(e){const r=eRig(e),F=fst(e);if(!r||!FD.data||!near30(e)||!dollOk(e)&&!F.doll)return false;if(!F.doll){F.doll=new Doll(r);DOLLS++;}F.react=null;const D=F.doll;D.pin=0;D.goal(false);D.lay=0;D.limp=false;D.t=0;D.still=0;D.asleep=false;D.damp=0.4;fkNow(r,e);D.r=r;D.from(e,(e.vx||0),(e.vz||0));F.fold=F.knee=F.foldV=F.kneeV=0;return true;}
+function goDown(e,by,lie,v){const F=fst(e);F.poise=0;F.block=false;F.lay.length=0;F.cur=null;e.act=null;e.push=null;F.guard=0;
+  e.kn={ph:'fall',t:0,lie,by,doll:!!F.doll};
+  if(e===player){player.down=1;player.spd=0;player.vy=0;player.a=F.doll?player.a:Math.atan2(-v.x,-v.z);if(!F.doll)player.push={x:v.x*0.6,z:v.z*0.6};}
+  else{standUp(e);e.prevMode='loop';e.mode='knocked';e.path=[];e.after=null;e.kx=v.x*0.6;e.kz=v.z*0.6;if(!F.doll)e.a=Math.atan2(-v.x,-v.z);}
+  e.fell=clock;}
+function standUpF(e){if(e!==player)standUp(e);}
+// down: falling, lying, and up the way that fits how he lies
+function downStep(e,dt){const F=fst(e),K=e.kn,D=F.doll;if(F.stop>0)return;K.t+=dt;
+  if(K.doll&&!D&&K.ph!=='up'){K.doll=false;if(K.ph==='fall')K.ph='lie';}
+  if(K.doll){if(K.ph!=='up'){e.x=D.x[0];e.z=D.x[2];const g=groundY(e.x,e.z,D.x[1]);if(e===player||e.y!==undefined)e.y=g;if(!K.th&&D.x[7]-g<0.42){K.th=1;D.goal(true);D.lay=0.01;bodyFall(e,D);}}
+    if(K.ph==='fall'&&(D.still>0.3||D.lay>1.3&&D.fast<1.6||K.t>4.5)){K.ph='lie';K.t=0;D.limp=true;}
+    else if(K.ph==='lie'){if(D.still>0.5||D.lay>2.4&&D.fast<0.8)D.asleep=true;if(K.t>=K.lie)rise(e);}
+    else if(K.ph==='up'&&!e.act)risen(e);
+    if(K.ph==='up'&&e.act){actStep(e,dt);collideCircle(e,0.3);if(!e.act)risen(e);}
+    return;}
+  if(e!==player){e.x+=e.kx*dt;e.z+=e.kz*dt;e.kx*=Math.exp(-3*dt);e.kz*=Math.exp(-3*dt);}collideCircle(e,0.3);
+  if(K.ph==='fall'&&K.t>=clipDur(null,'FallBack')){K.ph='lie';K.t=0;thud();}
+  else if(K.ph==='lie'&&K.t>=K.lie){K.ph='up';K.t=0;}
+  else if(K.ph==='up'&&K.t>=clipDur(null,'GetUp'))risen(e);}
+function rise(e){const F=fst(e),D=F.doll,r=eRig(e),K=e.kn;K.ph='up';K.t=0;if(!r){dollOff(e);K.doll=false;return;}
+  const t=_t3;qRot(t,0,D.q,8,0,0,1);const back=t[1]>0,n=back?'UpBack':'UpFront',c=clipFor(r,ACT[n].c),L=_LA,h=_h;clipAt(r,c,0,L,h);rigFK(r,L,h);
+  const ux=r.X[15]-r.X[0],uz=r.X[17]-r.X[2],dx=D.x[9]-D.x[0],dz=D.x[11]-D.x[2];
+  e.a=wrapA(Math.atan2(dx,dz)-Math.atan2(ux,uz));const S={L:new Float64Array(NB*4),h:new Float64Array(3),t:0,T:0.75};for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(S.L,i*4);D.pose(e,S.L,S.h,S.L);
+  F.snap=S;dollOff(e);F.lay.length=0;F.cur=null;doAct(e,n);F.cur={act:e.act,w:1,t:0};F.lay.push(F.cur);}
+function risen(e){e.kn=null;e.act=null;const F=fst(e);F.poise=0;dollOff(e);
+  if(e===player){player.down=0;player.guardT=clock+3;if(player.hp<=0){player.hp=100;addMoney(-100);flash('קמת על הרגליים · בית החולים: ₪100','#ff6b5e');}return;}
+  pedRisen(e);}
+// ---- the feel of it: the picture held a moment, a small shake, dust, sounds
+const SHK={a:0,t:0,dx:0,dy:0};
+function stopHit(e,by,s,M){fst(e).stop=s;fst(by).stop=s;if(e===player||by===player)SHK.a=Math.min(0.09,SHK.a+(M.dmg>18?0.055:0.026)*(e===player?1.4:1));}
+const DST={n:36,i:0,a:[]};
+function dustAt(by,M){const r=eRig(by),c=r&&clipFor(r,ACT.Jab.c)?r:null;if(!c)return;const k=clipFor(r,M.c),i=k&&k.by!==undefined?k.by:9;bodyAt(r,by,i,_hp);dust(_hp.x,_hp.y,_hp.z,M.dmg>18?7:4,0.5);}
+function dust(x,y,z,n,v){if(!DST.p){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(DST.n*3).fill(-9999),3).setUsage(THREE.DynamicDrawUsage));g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(DST.n*4),4).setUsage(THREE.DynamicDrawUsage));
+    const cv=document.createElement('canvas');cv.width=cv.height=32;const q=cv.getContext('2d'),G=q.createRadialGradient(16,16,0,16,16,16);G.addColorStop(0,'rgba(255,255,255,.6)');G.addColorStop(1,'rgba(255,255,255,0)');q.fillStyle=G;q.fillRect(0,0,32,32);
+    DST.p=new THREE.Points(g,new THREE.PointsMaterial({size:0.22,map:new THREE.CanvasTexture(cv),vertexColors:true,transparent:true,depthWrite:false}));DST.p.frustumCulled=false;scene.add(DST.p);for(let i=0;i<DST.n;i++)DST.a.push({t:0});}
+  for(let i=0;i<n;i++){const o=DST.a[DST.i=(DST.i+1)%DST.n];o.t=o.T=rand(0.35,0.75);o.x=x+rand(-0.05,0.05);o.y=y+rand(-0.05,0.05);o.z=z+rand(-0.05,0.05);o.vx=rand(-1,1)*v;o.vy=rand(0,0.6)*v;o.vz=rand(-1,1)*v;}}
+function dustStep(dt){if(!DST.p||!DST.p.visible&&!DST.a.some(o=>o.t>0))return;const P=DST.p.geometry.attributes.position,C=DST.p.geometry.attributes.color,l=0.62*(1-0.75*Math.max(0,NIGHT.n));let on=false;
+  DST.a.forEach((o,i)=>{if(o.t<=0){P.setXYZ(i,0,-9999,0);return;}on=true;o.t-=dt;const d=Math.exp(-3*dt);o.vx*=d;o.vy*=d;o.vz*=d;o.x+=o.vx*dt;o.y+=o.vy*dt;o.z+=o.vz*dt;P.setXYZ(i,o.x,o.y,o.z);C.setXYZW(i,l,l*0.94,l*0.84,0.55*Math.max(0,o.t/o.T));});P.needsUpdate=C.needsUpdate=true;DST.p.visible=on;}
+function noiseHit(f,q,v,T,type,at){if(!AC||!NOISE.smack)return;const t=AC.currentTime+(at||0),n=AC.createBufferSource();n.buffer=NOISE.smack;n.loop=true;const b=AC.createBiquadFilter();b.type=type||'bandpass';b.frequency.value=f;b.Q.value=q;const g=AC.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.linearRampToValueAtTime(v,t+0.006);g.gain.exponentialRampToValueAtTime(0.0004,t+T);n.connect(b);b.connect(g);g.connect(AC.destination);n.start(t);n.stop(t+T+0.02);}
+function lowHit(f,v,T){if(!AC)return;const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(f*0.45,t+T);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.0004,t+T);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+T+0.02);}
+function hitSound(v,M,soft){const b=M&&M.part==='belly',f=rand(0.88,1.14);if(!soft)noiseHit((b?700:1500)*f,0.8,0.20*v,0.07);noiseHit((soft?420:b?320:480)*f,0.7,0.3*v,0.11,'lowpass');lowHit((b?88:115)*f,0.2*v,0.13);}
+function swish(e,M){const d=Math.hypot(e.x-camera.position.x,e.z-camera.position.z);if(d>16)return;noiseHit(M.foot?520:820,1.6,(M.foot?0.05:0.035)*(1-d/16),0.16);}
+function bodyFall(e,D){const d=Math.hypot(e.x-camera.position.x,e.z-camera.position.z);if(d<30){const v=1-d/32;lowHit(72,0.28*v,0.2);noiseHit(260,0.7,0.26*v,0.16,'lowpass');noiseHit(900,0.6,0.05*v,0.22,'bandpass',0.05);}dust(D.x[6],D.x[7]-0.1,D.x[8],8,0.9);if(e===player)SHK.a=0.07;}
+// ---- the player's hand on it
+const LOCK_R=3.4,CMD={block:false,heavyT:0};
+function lockOn(){const F=fst(player),fw=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-touch.y,st=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+touch.x,on=Math.hypot(fw,st)>0.3;
+  const lx=Math.sin(camYaw),lz=Math.cos(camYaw),wx=on?lx*fw-lz*st:Math.sin(player.a),wz=on?lz*fw+lx*st:Math.cos(player.a),wl=Math.hypot(wx,wz)||1;let best=null,bs=9;
+  for(const q of walkersNear(player.x,player.z,LOCK_R)){if(!q.ped&&!q.remote||q.kn||q.mode==='ride'||q.mode==='knocked'||Math.abs((q.y||0)-player.y)>1.2)continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01,c=(dx*wx+dz*wz)/d/wl;
+    const s=d-c*1.3-(q===F.tgt?0.6:0)-(q.mode==='fight'?0.7:0);if(c<-0.35&&d>1.3&&q.mode!=='fight')continue;if(s<bs){bs=s;best=q;}}
+  return F.tgt=best;}
+const CHAIN={Jab:'Cross',Cross:'Hook',KickLow:'Kick',Kick:'Round',Hook:'Kick'};
+function startMove(kind){
+  if(state!=='play'||paused||player.car||JSR||player.down>0||!player.onGround||!FD.data)return;kind=kind||'punch';const F=fst(player),A=player.act,M=A&&ACT[A.n];
+  if(F.st<5)return;F.block=false;const first={punch:'Jab',heavy:'Heavy',kick:'KickLow'}[kind];
+  if(A&&M&&M.blow){if(A.t<A.hit*0.5&&kind!=='heavy')return;      // the next of the chain, kept till this one has landed
+    const c=CHAIN[A.n];A.next=kind==='heavy'?'Heavy':kind==='kick'?(A.n==='KickLow'?'Kick':A.n==='Kick'||A.n==='Hook'?'Round':'KickLow'):(c&&!ACT[c].foot?c:'Jab');lockOn();return;}
+  if(A&&M&&(M.hurt&&A.t-A.t0<0.16))return;
+  lockOn();const L=clock-player.lastT<0.45&&CHAIN[player.lastN],n=kind==='punch'&&L&&!ACT[L].foot?L:kind==='kick'&&player.lastN==='KickLow'&&clock-player.lastT<0.45?'Kick':first;
+  player.spd*=0.4;aimAct(player,n);player.guardT=clock+4;}
+function setBlock(on){CMD.block=on;}
+// (held: the strong one)
+function punchDown(){if(CMD.down)return;CMD.down=clock||0.001;CMD.big=false;}
+function punchUp(){if(CMD.down&&!CMD.big)startMove();CMD.down=0;}
+function dodge(){const F=fst(player);if(player.act&&ACT[player.act.n]&&(ACT[player.act.n].hurt||player.act.t<player.act.hit))return false;if(F.st<12)return false;F.st-=12;F.stT=clock;
+  const fw=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-touch.y,st=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+touch.x,lx=Math.sin(camYaw),lz=Math.cos(camYaw);let x=lx*fw-lz*st,z=lz*fw+lx*st;const l=Math.hypot(x,z);
+  if(l<0.2){x=-Math.sin(player.a);z=-Math.cos(player.a);}else{x/=l;z/=l;}player.push={x:x*5.2,z:z*5.2};doAct(player,'Duck',{mir:Math.random()<0.5});noiseHit(420,0.8,0.05,0.2);return true;}
+const inFight=()=>{const F=player.F;return !!(F&&F.tgt&&clock<player.guardT&&F.tgt.mode!=='knocked'&&Math.hypot(F.tgt.x-player.x,F.tgt.z-player.z)<6);};
+// (from updatePlayer: before he walks) how fast he may go, and where he faces
+function playerFight(dt){const F=fst(player),A=player.act;if(CMD.down&&!CMD.big&&clock-CMD.down>0.24){CMD.big=true;startMove('heavy');}
+  if(A&&ACT[A.n]){actStep(player,dt);if(player.act!==A&&ACT[A.n].blow){player.lastN=A.n;player.lastT=clock;player.guardT=clock+4;}}
+  else if(A)player.act=null;
+  const fight=inFight();if(!fight&&F.tgt&&!player.act)F.tgt=null;if(fight&&F.tgt.mode==='fight')player.guardT=Math.max(player.guardT,clock+1.5);
+  F.block=CMD.block&&!player.act&&player.onGround&&F.st>0&&!player.car;if(F.block){player.guardT=clock+2;if(!F.tgt)lockOn();}
+  return fight;}
+
+// =====================================================================================================
+// 5. the people
+// =====================================================================================================
+// how somebody takes trouble: 'fight' back, 'cover' up and back off, or 'run'
+function mind(q){return q.mind||(q.mind=q.tough?'fight':Math.random()<0.3?'cover':'run');}
+function pedRisen(q){const by=q.fellBy;q.hp=Math.max(q.hp,34);const F=fst(q);F.st=Math.max(F.st,35);q.kn=null;q.mode='loop';
+  const near=!player.car&&player.down<=0&&Math.hypot(player.x-q.x,player.z-q.z)<20,m=mind(q);
+  if((q.angry||m==='fight')&&near&&q.byPlayer&&(q.falls||0)<3&&Math.random()<0.75){q.angry=false;startFight(q);}
+  else{q.mode='path';q.path=[];joinNearestLoop(q);if(q.byPlayer)flee(q,player.x,player.z,9);else flee(q,q.x-q.kx,q.z-q.kz,3);}
+  q.angry=false;q.byPlayer=false;}
+function startFight(q){if(q.mode==='knocked')return;standUp(q);const F=fst(q);if(q.hold)shopperDrop(q);q.mode='fight';q.fightT=30;q.atkT=rand(0.25,0.8);q.path=[];q.after=null;q.fleeT=0;q.combo=0;q.side=Math.random()<0.5?1:-1;q.sideT=rand(1,3);F.tgt=player;F.look=player;}
+function endFight(q,run){if(q.mode!=='fight')return;q.fightT=0;const F=fst(q);F.tgt=null;F.block=false;q.mode='path';q.path=[];joinNearestLoop(q);if(run)flee(q,player.x,player.z,8);}
+// what a blow does to somebody's mind (they may still be reeling from it)
+function angered(q){const m=mind(q),F=fst(q);if(q.mode==='knocked'){q.byPlayer=true;q.falls=(q.falls||0)+1;q.angry=m==='fight';return;}q.byPlayer=true;
+  if(q.mode==='fight')return;if(m==='fight')startFight(q);else if(m==='cover'){q.coverT=rand(1.4,3);standUp(q);}else q.fleeAfter=true;}
+function pedCover(q,dt){const F=fst(q),dx=player.x-q.x,dz=player.z-q.z,d=Math.hypot(dx,dz)||1;q.coverT-=dt;F.block='cower';F.look=player;q.a=turnTo(q.a,Math.atan2(dx,dz),dt*5);
+  if(d<2.2){q.x-=dx/d*0.8*dt;q.z-=dz/d*0.8*dt;q.speed=0.8;F.back=true;collideCircle(q,0.3);}else q.speed=0;
+  if(q.coverT<=0){F.block=false;F.back=false;F.look=null;q.mode='path';q.path=[];joinNearestLoop(q);flee(q,player.x,player.z,8);}}
+function scare(x,z,not){for(const o of walkersNear(x,z,16)){if(!o.ped||o===not||o.puppet||o.mode==='fight'||o.mode==='knocked'||o.coverT>0||o.till||o.stRole==='seller')continue;const d=Math.hypot(o.x-x,o.z-z);
+    // near: they run; further off some stop and look, then go the other way
+    if(d<7||Math.random()<0.45){if(!(o.fleeT>0))o.scareT=rand(0.1,0.7);flee(o,x,z,rand(5,9));if(o.mode==='path'&&o.path.length)awayFrom(o,x,z);}else if(!o.gawk){o.gawk=rand(2,5);fst(o).look=player;}}}
+function awayFrom(o,x,z){const T=o.tw,w=o.path[0];if(!T||!w||w.wait)return;const dx=w.x-o.x,dz=w.z-o.z;if(dx*(o.x-x)+dz*(o.z-z)<0&&tlvPedRun&&T.e&&o.tw){const S=T.e.T?nearS(T.e,o):null;if(S!==null)tlvPedRun(o,T.e,T.sg,-T.dir,S,[]);}}
+function nearS(e,o){let b=null,bd=1e9;for(const p of e.T){const d=(p[0]-o.x)**2+(p[1]-o.z)**2;if(d<bd){bd=d;b=p[2];}}return b===null?null:clamp(b,e.s0+2,e.s1-2);}
+// their own move, as it plays (updatePed): a blow of theirs, a flinch, a step
+function pedAct(q,dt){const A=q.act;if(ACT[A.n]){if(q.puppet)return;actStep(q,dt);}
+  else{A.t+=dt;if(A.t>=(A.dur||0.6))q.act=null;}
+  if(!q.act&&q.fleeAfter){q.fleeAfter=false;if(q.mode!=='fight'&&q.mode!=='knocked'){q.mode='path';q.path=[];joinNearestLoop(q);flee(q,player.x,player.z,8);}}
+  collideCircle(q,0.3);}
+let ATK=0;       // (how many are at the player now: the others wait their turn round him)
+function updateFight(q,dt){const F=fst(q),dx=player.x-q.x,dz=player.z-q.z,d=Math.hypot(dx,dz)||0.01;q.fightT-=dt;
+  if(player.car||JSR||q.fightT<=0||d>26){endFight(q);return 0;}if(player.down>0){F.block=false;q.a=turnTo(q.a,Math.atan2(dx,dz),dt*4);q.gloat=(q.gloat||0)+dt;if(q.gloat>2.5){q.gloat=0;endFight(q);}return 0;}q.gloat=0;
+  if(q.hp<22&&!q.brave){if(Math.random()<0.5)q.brave=1;else{endFight(q,1);return 0;}}
+  q.a=turnTo(q.a,Math.atan2(dx,dz),dt*7);if(q.act)return 0;
+  q.sideT-=dt;if(q.sideT<=0){q.side=Math.random()<0.5?1:-1;q.sideT=rand(1.2,3.5);}
+  const mine=q.atkOn||ATK<2,tired=F.st<18,A=player.act,hot=A&&ACT[A.n]&&ACT[A.n].blow&&!A.done&&d<1.6;
+  // a blow coming: arms up, or a step away
+  if(hot&&!q.seen){q.seen=1;const p=Math.random();if(p<0.34)q.blockT=rand(0.45,0.95);else if(p<0.44&&F.st>25){F.st-=10;doAct(q,'Duck',{mir:q.side>0});q.push={x:-dx/d*3.2,z:-dz/d*3.2};return 0;}}if(!hot)q.seen=0;
+  q.blockT=(q.blockT||0)-dt;F.block=q.blockT>0;
+  const want=F.block?d:mine&&!tired?0.98:tired?2.6:2.2;let vx=0,vz=0,sp=0;const gap=d-want;
+  if(Math.abs(gap)>0.12){sp=gap>2.2?3.7:gap>0?1.45:-1.05;vx=dx/d*sp;vz=dz/d*sp;}
+  if(d<3.4&&!F.block){vx+=-dz/d*q.side*(mine?0.22:0.55);vz+=dx/d*q.side*(mine?0.22:0.55);}
+  q.x+=vx*dt;q.z+=vz*dt;F.mvx=vx;F.mvz=vz;q.atkT-=dt*(0.6+0.4*F.st/100);
+  if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':Math.random()<0.5?'Hook':'KickLow';else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}
+    aimAct(q,n);q.combo=n==='Jab'&&Math.random()<0.6?2:q.combo===2&&Math.random()<0.4?1:0;q.atkT=q.combo?0:rand(0.8,1.9);if(!q.combo)q.atkOn=0;}
+  collideCircle(q,0.3);return Math.hypot(vx,vz);}
+// ---- shoulders: nobody walks through anybody
+const R_P=0.27;
+function solidPed(q){return q.mode!=='ride'&&!(q.kn&&q.kn.ph!=='up')&&!q.car;}
+function bump(q,dx,dz,v){if(q.puppet||q.act||clock-(q.bumpT||-9)<1.1)return;q.bumpT=clock;const F=fst(q),run=v>2.9,s=Math.sin(player.a),c=Math.cos(player.a);
+  if(!player.act&&!run)doAct(player,'Shove',{tg:q,mir:-dx*c+dz*s>0});else if(run){player.spd*=0.45;fst(player).leanV=[0,-1.2];}
+  noiseHit(300,0.7,run?0.2:0.09,0.12,'lowpass');if(run)lowHit(90,0.14,0.12);
+  if(run&&Math.random()<0.5){const M={part:'arms',dmg:4};q.byPlayer=true;q.angry=false;q.hp-=6;fell(q,player,M,40,s*0.96,0.05,c*0.96);SHK.a=0.05;scare(q.x,q.z,q);if(mind(q)==='fight'&&Math.random()<0.6)q.angry=true;return;}
+  standUp(q);const back=run?1:0.62;q.turnA=Math.atan2(player.x-q.x,player.z-q.z);doAct(q,'Back',{k:back,dur:0.42+(run?0.62:0.4),mir:Math.random()<0.5});q.lookT=rand(1.4,2.6);F.look=player;
+  if(dollOk(q)&&near30(q)){const r=eRig(q);if(r){if(!F.doll){F.doll=new Doll(r);DOLLS++;}fkNow(r,q);F.doll.from(q,0,0);F.doll.pin=1;F.doll.rel=null;F.react={t:0,T:0.5,k0:0.03};const J=run?30:16,l=Math.hypot(dx,dz)||1;F.doll.push(2,dx/l*J,0,dz/l*J,F.doll.x[6]-dx/l*0.1+(Math.random()-0.5)*0.24,F.doll.x[7]+0.12,F.doll.x[8]-dz/l*0.1);}}
+  if(mind(q)==='fight'){q.pushed=(q.pushed||0)+1;if(q.pushed>2||run&&Math.random()<0.35){q.pushed=0;setTimeout(()=>{if(peds.includes(q)&&q.mode!=='knocked')startFight(q);},900);}}}
+function solidStep(dt){
+  const foot=!player.car&&!JSR&&!(player.down>0),px=player.x,pz=player.z,py=player.y||0;
+  if(foot)for(const q of walkersNear(px,pz,1.2)){if(!q.ped||q===player||!solidPed(q)||Math.abs((q.y===undefined?py:q.y)-py)>1.1)continue;
+    const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base),dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001,m=sit?0.42:R_P*2;if(d>=m)continue;const e=m-d,nx=dx/d,nz=dz/d,into=Math.sin(player.a)*nx+Math.cos(player.a)*nz,v=player.spd*into;
+    const k=sit||q.puppet||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.5;player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);if(k){q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.28);}
+    if(v>0.75&&!sit&&q.mode!=='fight'&&!player.act)bump(q,nx,nz,v);else if(into>0.4&&!player.act)player.spd=Math.min(player.spd,1.1);}
+  // each other, and stepping aside before it comes to that
+  const cx=camera.position.x,cz=camera.position.z,far=MOBILE?26:45,vpx=foot?Math.sin(player.a)*player.spd:0,vpz=foot?Math.cos(player.a)*player.spd:0;
+  for(const q of peds){if(Math.abs(q.x-cx)>far||Math.abs(q.z-cz)>far||q.puppet||!solidPed(q)||q.sit||q.till||q.stRole||q.want||q.spot)continue;const walk=q.mode==='path'&&(q.speed||0)>0.3&&!q.act,F=q.F;
+    let ax=0;const hx=Math.sin(q.a),hz=Math.cos(q.a),sp=q.speed||0;
+    nearWalkers(q.x,q.z,o=>{if(o===q||o.mode==='ride'||o.kn&&o.kn.ph!=='up'&&!walk)return;const dx=o.x-q.x,dz=o.z-q.z,d2=dx*dx+dz*dz;if(d2>16||Math.abs((o.y||0)-(q.y||0))>1)return;const d=Math.sqrt(d2)||0.001;
+      if(d<R_P*2&&o!==player&&!(o.kn)){const e=(R_P*2-d)*0.5,still=o.sit||o.till||o.stRole;q.x-=dx/d*e*(still?2:1);q.z-=dz/d*e*(still?2:1);}
+      if(!walk)return;const ah=dx*hx+dz*hz;if(ah<0.1)return;const ovx=o===player?vpx:Math.sin(o.a)*(o.speed||0),ovz=o===player?vpz:Math.cos(o.a)*(o.speed||0),rx=hx*sp-ovx,rz=hz*sp-ovz,rr=rx*rx+rz*rz;if(rr<0.05)return;
+      const t=clamp((dx*rx+dz*rz)/rr,0,2.4),mx=dx-rx*t,mz=dz-rz*t,md=Math.hypot(mx,mz),need=o===player?0.85:0.68;if(t<=0||t>=2.4||md>=need)return;
+      const side=mx*hz-mz*hx,sgn=Math.abs(side)<0.06?-1:-Math.sign(side);ax+=sgn*(need-md)/need*(1.15-t/2.4)*(o===player?2.1:1.5);
+      if(o===player&&d<3.2){const f=fst(q);if(!f.look){f.look=player;q.lookT=0.9;}}});
+    q.latv=(q.latv||0)+(clamp(ax,-1.3,1.3)-(q.latv||0))*Math.min(1,dt*5);if(Math.abs(q.latv)>0.02){q.x+=hz*q.latv*dt;q.z-=hx*q.latv*dt;if(((UPD_FRAME+(q.nid||0))&3)===0)collideCircle(q,0.28);if(walk)q.a+=clamp(q.latv*0.5,-0.5,0.5)*dt*2;}}
+}
+// ---- once a frame, after everyone has moved (index.html's update)
+function fightTick(dt){
+  if(!FD.data)return;ATK=0;const P=player.F||fst(player);
+  solidStep(dt);
+  const each=e=>{const F=e.F;if(!F)return;F.stop=Math.max(0,F.stop-dt);F.inv=Math.max(0,F.inv-dt);
+    if(clock-F.stT>0.8)F.st=Math.min(100,F.st+dt*(F.block?6:17));F.poise=Math.max(0,F.poise-dt*11);
+    // (springs: folding over a blow to the belly, a knee, leaning)
+    if(F.fold||F.foldV){F.foldV=(F.foldV||0)+(-90*F.fold-11*(F.foldV||0))*dt;F.fold=clamp(F.fold+F.foldV*dt,-0.2,1);if(Math.abs(F.fold)+Math.abs(F.foldV)<0.02)F.fold=F.foldV=0;}
+    if(F.knee||F.kneeV){F.kneeV=(F.kneeV||0)+(-70*F.knee-10*(F.kneeV||0))*dt;F.knee=clamp(F.knee+F.kneeV*dt,0,1);if(F.knee+Math.abs(F.kneeV)<0.02)F.knee=F.kneeV=0;}
+    if(F.leanV){F.leanV[0]+=(-80*F.leanX-10*F.leanV[0])*dt;F.leanV[1]+=(-80*F.leanZ-10*F.leanV[1])*dt;F.leanX+=F.leanV[0]*dt;F.leanZ+=F.leanV[1]*dt;if(Math.abs(F.leanX)+Math.abs(F.leanZ)+Math.abs(F.leanV[0])+Math.abs(F.leanV[1])<0.01){F.leanV=null;F.leanX=F.leanZ=0;}}
+    // the stance: up for a fight, its legs only when standing
+    const on=e===player?clock<player.guardT&&!player.car&&player.onGround&&!(player.down>0)&&player.spd<2.6&&(inFight()||player.act||clock<player.guardT-2):e.remote?e.grd&&!e.kn&&e.speed<2.6:e.mode==='fight'||e.puppet&&e.base==='Guard',sp=e===player?player.spd:e.speed||0;
+    F.guard+=((on?1:0)-F.guard)*Math.min(1,dt*(on?9:4));if(F.guard<0.005)F.guard=0;F.gw+=((sp>0.25?1:0)-F.gw)*Math.min(1,dt*8);
+    {const A=e.act&&ACT[e.act.n],f=F.doll&&!F.react||A&&A.aim?0:A&&A.blow?1:F.guard>0.3?0.92:F.block&&F.block!=='cower'?1:0;F.fist=(F.fist||0)+(f-(F.fist||0))*Math.min(1,dt*(f?14:5));}
+    let y=0,bk=false;const mx=e===player?player.mvx||0:F.mvx||0,mz=e===player?player.mvz||0:F.mvz||0,free=e===player?player.wa!==undefined&&(on||F.block):e.mode==='fight';
+    if(free&&!e.act&&Math.hypot(mx,mz)>0.3){y=wrapA(Math.atan2(mx,mz)-e.a);if(Math.abs(y)>1.75){y=wrapA(y+Math.PI);bk=true;}y=clamp(y,-1.25,1.25);}F.back=bk;F.yaw+=(y-F.yaw)*Math.min(1,dt*10);if(Math.abs(F.yaw)<0.01)F.yaw=0;if(e!==player&&e.mode==='fight')F.mvx=F.mvz=0;
+    const b=F.block?1:0;F.bw+=(b-F.bw)*Math.min(1,dt*(b?16:9));};
+  if(MP.on)for(const [,A] of MP.av)if(A.walker&&A.walker.F)each(A.walker);
+  each(player);P.look=inFight()?P.tgt:null;
+  for(const q of peds){const F=q.F;if(!F)continue;each(q);if(q.mode==='fight'&&(q.atkOn||q.act&&ACT[q.act.n]&&ACT[q.act.n].blow))ATK++;
+    if(q.puppet)continue;if(q.push&&!q.act){const k=Math.min(1,dt*5);q.x+=q.push.x*dt;q.z+=q.push.z*dt;q.push.x*=1-k;q.push.z*=1-k;if(Math.abs(q.push.x)+Math.abs(q.push.z)<0.05)q.push=null;}
+    else if(q.push&&F.stop<=0){const k=Math.min(1,dt*6);q.x+=q.push.x*dt;q.z+=q.push.z*dt;q.push.x*=1-k;q.push.z*=1-k;collideCircle(q,0.3);if(Math.abs(q.push.x)+Math.abs(q.push.z)<0.05)q.push=null;}
+    if(q.turnA!==undefined){q.a=turnTo(q.a,q.turnA,dt*9);if(!q.act)q.turnA=undefined;}
+    if(q.lookT>0){q.lookT-=dt;if(q.lookT<=0&&q.mode!=='fight')F.look=null;}if(q.gawk>0){q.gawk-=dt;if(q.gawk<=0)F.look=null;}if(q.mode!=='fight'&&!(q.lookT>0)&&!(q.gawk>0)&&F.look&&!(q.coverT>0))F.look=null;
+    if(F.doll&&!q.pm){dollOff(q);F.react=null;}}
+  SHK.a=Math.max(0,SHK.a-dt*0.32);dustStep(dt);stBar();}
+function fightCam(){if(SHK.a<=0.002)return;SHK.t+=1;const a=SHK.a;camera.position.x+=Math.sin(SHK.t*2.1)*a*0.5;camera.position.y+=Math.sin(SHK.t*2.9+1)*a*0.45;camera.rotation.z+=Math.sin(SHK.t*1.7)*a*0.12;}
+function stBar(){const el=$('stm');if(!el)return;const F=player.F,h=!F||player.car||F.st>99&&clock>player.guardT;if(el.hidden!==h)el.hidden=h;if(!h)el.firstElementChild.style.width=F.st.toFixed(0)+'%';}
+
+// ---- hurt by something that is no person here: a thing flying into him, another player's fist; and a car
+function hurtPlayer(dmg,fx,fz,n){if(player.car||JSR||player.down>0)return;const M=ACT[n]&&ACT[n].blow?ACT[n]:{part:'belly',dmg,J:20+dmg*1.4,stag:0.3,kd:dmg>25?0.5:0};
+  strike(player,{x:fx,z:fz,y:player.y,a:Math.atan2(player.x-fx,player.z-fz)},n,M);}
+function knockPlayer(fx,fz,v,lie){if(player.down>0)return;const ok=letGo(player);if(ok)carHit(player.F.doll,fx*v*1.7,fz*v*1.7);goDown(player,null,lie,{x:fx*v,z:fz*v});if(!ok)thud();SHK.a=0.09;}
+// run over: the legs taken first, up on the hood and off it
+function carHit(D,vx,vz){const v=Math.hypot(vx,vz);for(let b=0;b<ND;b++){const f=b>=8?1.05:b===0?0.9:b<=3?0.55:0.5;D.v[b*3]+=vx*f;D.v[b*3+2]+=vz*f;D.v[b*3+1]+=Math.min(3.2,v*(b>=8?0.34:0.2));}}
+// ---- people and players whose moves come over the net: the same poses here, and a doll of their own for a fall
+function farAct(e,s,dt){const o=e.act;if(!s.act){e.act=null;return;}if(o&&o.n===s.act&&s.at>=(o.at||0)-0.02){o.t+=dt*(ACT[s.act]&&ACT[s.act].rate||1);if(Math.abs(o.t-s.at)>0.35)o.t=s.at;o.at=s.at;}else{e.act={n:s.act,t:s.at,t0:ACT[s.act]&&ACT[s.act].from||0,at:s.at,mir:s.mir};fst(e);}}
+function farDown(e,s,ph,dt){const F=fst(e);if(!e.kn||e.kn.ph!==ph){const old=e.kn;e.kn={ph,t:s.kt||0,doll:!!(old&&old.doll)};e.act=null;
+    if(ph==='fall'){if(letGo(e)){const D=F.doll,v=2;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-(e.y||0))/1.35,0,1.15);D.v[i*3]-=Math.sin(e.a)*v*f;D.v[i*3+2]-=Math.cos(e.a)*v*f;}e.kn.doll=true;F.lay.length=0;F.cur=null;}}
+    else if(F.doll&&ph==='lie')F.doll.limp=true;}else e.kn.t+=dt;
+  if(ph==='up'){const r=eRig(e);if(F.doll&&!F.react&&r){const S={L:new Float64Array(NB*4),h:new Float64Array(3),t:0,T:0.75};for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(S.L,i*4);F.doll.pose(e,S.L,S.h,S.L);F.snap=S;dollOff(e);}farAct(e,s,dt);}
+  else if(e.kn.doll&&F.doll){const D=F.doll;if(!D.lay&&D.x[7]-(e.y||0)<0.42){D.goal(true);D.lay=0.01;bodyFall(e,D);}if(D.lay>2.4&&D.fast<0.8)D.asleep=true;}}
+function downState(){const K=player.kn||{ph:'lie',t:0};      // (for the others in the room, and without a doll)
+  if(K.ph==='fall')return {act:{n:'FallBack',t:Math.min(K.t,4)},base:'Lie'};if(K.ph==='up')return {act:player.act||{n:'GetUp',t:K.t},base:null};return {act:null,base:'Lie'};}
+function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>5)player.hp=Math.min(100,player.hp+5*dt);}
 // =====================================================================================================
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
@@ -7463,7 +7966,7 @@ function mapGoal(m,W,H,S,ang){const G=BM.goal;if(!G)return;const dx=G.x-player.x
 // indicators (in a row at the bottom, below the player); flying the throttle. The big one says what it does now
 function touchButtons(){
   const car=!!player.car&&true,foot=!player.car&&!JSR&&true,set=(id,on)=>{const b=$(id);if(b.hidden===on)b.hidden=!on;};
-  set('tJ',foot);set('tR',foot);set('tP',foot);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);
+  set('tJ',foot);set('tR',foot);set('tP',foot);set('tK',foot);set('tB',foot);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);
   let l='F';if(JSR||player.car)l='צא';else if(jsNear())l='אופנוע';else if(nearestCar())l='רכב';
   const f=$('tF');if(f.textContent!==l){f.textContent=l;f.classList.toggle('dim',l==='F');}
 }
@@ -7519,7 +8022,9 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyH'&&player.car){hornT=0;horn(player.car);for(const q of peds)if(Math.hypot(q.x-player.x,q.z-player.z)<12)flee(q,player.x,player.z,3);}
   if(e.code==='KeyC')camFar=!camFar;
   
-  if(e.code==='KeyQ')startMove();
+  if(e.code==='KeyQ')punchDown();
+  if(e.code==='KeyR'&&!player.car)startMove('kick');
+  if(e.code==='KeyV'&&!player.car)setBlock(true);
   
   if(e.code==='KeyG')$('fps').hidden=!$('fps').hidden;
   if(e.code==='Enter'){e.preventDefault();mpChatOpen();return;}
@@ -7536,11 +8041,12 @@ function look(dx,dy){camYaw-=dx*0.0032;camPitch=clamp(camPitch+dy*0.0025,-0.3,1.
 // allows), a click that doesn't drag punches
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 canvas.addEventListener('mousedown',e=>{if(state!=='play')return;
+  if(e.button===2){if(!player.car)setBlock(true);return;}if(e.button===1){e.preventDefault();startMove('kick');return;}
   if(e.button!==0)return;
-  if(document.pointerLockElement===canvas){startMove();return;}
+  if(document.pointerLockElement===canvas){punchDown();return;}
   drag=true;lx=downX=e.clientX;ly=downY=e.clientY;downT=performance.now();
   if(!MOBILE&&canvas.requestPointerLock){try{const r=canvas.requestPointerLock();if(r&&r.catch)r.catch(()=>{});}catch(e){}}});
-addEventListener('mouseup',e=>{if(drag&&e.button===0&&state==='play'&&document.pointerLockElement!==canvas&&
+addEventListener('mouseup',e=>{if(e.button===2)setBlock(false);if(e.button===0&&document.pointerLockElement===canvas)punchUp();if(drag&&e.button===0&&state==='play'&&document.pointerLockElement!==canvas&&
   Math.hypot(e.clientX-downX,e.clientY-downY)<5&&performance.now()-downT<300&&downT>0)startMove();drag=false;});
 addEventListener('mousemove',e=>{if(state!=='play')return;if(document.pointerLockElement===canvas)look(e.movementX,e.movementY);else if(drag){look(e.clientX-lx,e.clientY-ly);lx=e.clientX;ly=e.clientY;}});
 canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
@@ -7548,7 +8054,7 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
 (function(){
   const joy=$('joy'),knob=$('knob');let jid=null,jx=0,jy=0,lid=null,tlx=0,tly=0;
   joy.addEventListener('touchstart',e=>{const t=e.changedTouches[0];jid=t.identifier;const r=joy.getBoundingClientRect();jx=r.left+r.width/2;jy=r.top+r.height/2;e.preventDefault();},{passive:false});
-  const resetTouch=()=>{jid=null;lid=null;touch.x=touch.y=0;touch.run=false;knob.style.transform='';const rb=$('tR');if(rb)rb.classList.remove('on');for(const id of ['tJ','tF','tH','tIL','tIR','tHz','tP','tTu','tTd','tRob']){const b=$(id);if(b)b.classList.remove('on');}};
+  const resetTouch=()=>{jid=null;lid=null;touch.x=touch.y=0;touch.run=false;knob.style.transform='';const rb=$('tR');if(rb)rb.classList.remove('on');for(const id of ['tJ','tF','tH','tIL','tIR','tHz','tP','tK','tB','tTu','tTd','tRob']){const b=$(id);if(b)b.classList.remove('on');}CMD.down=0;setBlock(false);keys.delete('Space');};
   addEventListener('touchmove',e=>{for(const t of e.changedTouches){
     if(t.identifier===jid){let dx=(t.clientX-jx)/55,dy=(t.clientY-jy)/55;const L=Math.hypot(dx,dy);if(L>1){dx/=L;dy/=L;}touch.x=dx;touch.y=dy;knob.style.transform='translate('+dx*40+'px,'+dy*40+'px)';}
     else if(t.identifier===lid){look((t.clientX-tlx)*1.4,(t.clientY-tly)*1.4);tlx=t.clientX;tly=t.clientY;}}},{passive:true});
@@ -7562,7 +8068,7 @@ canvas.addEventListener('wheel',e=>{camFar=e.deltaY>0;},{passive:true});
   btn('tR',()=>{touch.run=!touch.run;$('tR').classList.toggle('on',touch.run);});
   btn('tH',()=>{if(player.car){hornT=0;horn(player.car);}});
   btn('tIL',()=>{if(player.car)indicate(1);});btn('tIR',()=>{if(player.car)indicate(-1);});btn('tHz',()=>{if(player.car)hazards();});
-  btn('tP',()=>startMove());
+  btn('tP',punchDown,punchUp);btn('tK',()=>startMove('kick'));btn('tB',()=>setBlock(true),()=>setBlock(false));
 })();
 
 // =====================================================================================================
@@ -7805,10 +8311,11 @@ const MP_DELAY=0.2,MP_PDELAY=0.3,MP_MAXB64=3300;
 const MP_KINDS=['hatch','sedan','suv','police','bus'];
 const MP_RACKC=[['#1b1c1f','#2a2c30','#d8d8d4','#3b3f45'],['#c0392b','#1f6fb2','#2e2e2e','#e2c21c','#2a8a4a'],['#f2efe6','#3fb3c9','#f08a24','#e8d44d','#e5e1d6']];
 const MP_RIMC=[null,'#141518','#3c3f44','#d9d9d6','#7a5a2e'];
-const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));
+const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));for(const n in ACT)if(!MP_NAMES.includes(n))MP_NAMES.push(n);
 const MP_KN=['','fall','lie','up'];
+const mpActN=a=>a?Math.max(0,MP_NAMES.indexOf(a.n))|(a.mir?128:0):0,mpBlow=i=>{const n=MP_NAMES[i&127];return ACT[n]&&ACT[n].blow?n:'Jab';};
 const MP_COLS=['#ff5e5e','#4fb3ff','#5ee07a','#ffc94f','#c77dff','#ff8a3d','#3de0d0','#ff6fb5','#b6e34f','#9aa7ff','#ffffff','#e0a96d'];
-const MP_PROTO=2;
+const MP_PROTO=3;
 let CAR_NID=0,PED_NID=0;
 const mpHash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)&0xffff||1;};
 // Wall-clock time is shared across devices. performance.now() starts at a
@@ -7877,20 +8384,20 @@ function mpPedWrite(W,q){W.u16(q.nid);const L=q.look||{};W.u8(Math.max(0,NPC_IDS
   if((NPC_INFO[L.tid]||{}).mod){const s=(ppLook(L,NPC_INFO[L.tid].mod),L.seed);W.u8(s&255);W.u8(s>>8&255);W.u8(s>>16&255);}
   else for(const [A,h] of [[TOPS,L.shirt],[PANTS,L.pants],[SHOES,L.shoes]]){const i=A.indexOf(h);W.u8(i<0?255:i);}
   W.i24(q.x*100);W.i24(q.z*100);W.i16(q.y!==undefined?q.y*50:-32768);W.u8(((q.a%(2*Math.PI))+2*Math.PI)%(2*Math.PI)/(2*Math.PI)*255);
-  const st=pedState(q);W.u8(Math.max(0,MP_NAMES.indexOf(st.base||'')));W.u8(st.act?Math.max(0,MP_NAMES.indexOf(st.act.n)):0);W.u8(st.act?st.act.t*50:0);
+  const st=pedState(q);W.u8(Math.max(0,MP_NAMES.indexOf(q.mode==='fight'?'Guard':st.base||'')));W.u8(mpActN(st.act));W.u8(st.act?st.act.t*50:0);
   W.u8((st.speed||q.speed||0)*40);const K=q.mode==='knocked'&&q.kn;W.u8(K?Math.max(0,MP_KN.indexOf(K.ph)):0);W.u8(K?K.t*25:0);}
 function mpPedRead(R){const id=R.u16(),ti=R.u8(),s=R.u8(),p=R.u8(),h=R.u8(),x=R.i24()/100,z=R.i24()/100,yy=R.i16(),a=R.u8()/255*2*Math.PI,
   b=R.u8(),an=R.u8(),at=R.u8()/50,sp=R.u8()/40,k=R.u8(),kt=R.u8()/25;
   return {id,seed:s|p<<8|h<<16,tid:NPC_IDS[ti]||NPC_IDS[0]||null,shirt:TOPS[s]||'#777777',pants:PANTS[p]||'#444444',shoes:SHOES[h]||'#333333',x,z,y:yy===-32768?undefined:yy/50,a,
-    base:MP_NAMES[b]||'',act:MP_NAMES[an]||'',at,v:sp,kn:MP_KN[k]||'',kt};}
+    base:MP_NAMES[b]||'',act:MP_NAMES[an&127]||'',mir:an>127,at,v:sp,kn:MP_KN[k]||'',kt};}
 function mpPedMake(d){const q={pm:null,x:d.x,z:d.z,a:d.a,mode:'puppet',path:[],spd:1.3,off:Math.random()*1.4-0.7,dir:1,t:0,block:null,timer:0,ped:true,puppet:true,
     hp:PED_HP,tough:false,act:null,ph:Math.random(),dc:999,lat:0,idleT:1e9,task:null,base:null,speed:0,smp:[],
     look:{tid:d.tid,seed:d.seed,female:!!(d.tid&&d.tid[0]==='f'),shirt:d.shirt,pants:d.pants,shoes:d.shoes}};
   peds.push(q);WALKERS.push(q);return q;}
 function mpPedPlace(q,t,dt){if(q.hold>clock)return;if(!mpAt(q.smp,t,_mpo))return;const s=_mpo.src;
   q.x=_mpo.x;q.z=_mpo.z;q.y=s.y;q.a=_mpo.a;
-  if(s.kn){q.mode='knocked';if(!q.kn||q.kn.ph!==s.kn)q.kn={ph:s.kn,t:s.kt};else q.kn.t+=dt;q.act=null;q.base=null;q.speed=0;return;}
-  q.mode='puppet';q.kn=null;q.act=s.act?{n:s.act,t:(q.act&&q.act.n===s.act?q.act.t+dt:s.at)}:null;q.base=s.base&&s.base!=='loco'?s.base:null;
+  if(s.kn){q.mode='knocked';q.base=null;q.speed=0;farDown(q,s,s.kn,dt);return;}
+  q.mode='puppet';q.kn=null;if(q.F&&q.F.doll&&!q.F.react)dollOff(q);farAct(q,s,dt);q.base=s.base&&s.base!=='loco'?s.base:null;
   q.speed=s.v;if(q.speed>0.1&&!q.pm)q.ph=(q.ph+dt*q.speed/(q.speed>3.1?2.34:1.36))%1;}
 
 // ---- the transport: the artifact's room, or the tests' stand-in
@@ -8012,7 +8519,7 @@ function mpPlayerWrite(){const W=mpW(160);W.u8(MP_PROTO);
   W.f32(px);W.f32(py);W.f32(pz);W.f32(pa);
   W.f32(player.car?player.car.v:JSR?Math.hypot(JSR.vx,JSR.vz):player.spd||0);
   const ds=player.down>0?downState():{};const act=player.act||ds.act;W.u8((player.onGround?1:0)|(player.down>0?4:0)|(clock<player.guardT&&!player.car?8:0));
-  W.u8(act?Math.max(0,MP_NAMES.indexOf(act.n)):0);W.u8(act?clamp(act.t*50,0,255):0);W.u8(ds.base?Math.max(0,MP_NAMES.indexOf(ds.base)):0);
+  W.u8(mpActN(act));W.u8(act?clamp(act.t*50,0,255):0);W.u8(ds.base?Math.max(0,MP_NAMES.indexOf(ds.base)):0);
   W.u8(clamp(player.hp,0,255));W.u8(0);
   if(mode===1){const c=player.car;W.u8(c.puppet&&c.hn?0:1);W.u16(c.puppet&&c.hn?c.hn:c.nid);mpDesc(W,c);W.i8(clamp(c.steer/0.58,-1,1)*100);W.u8(mpCarFlags(c));W.u8(MP.epochOf||0);}
   else if(mode===3){W.u8(JSK.indexOf(JSR));W.f32(JSR.pitch||0);W.f32(JSR.roll||0);}
@@ -8020,7 +8527,7 @@ function mpPlayerWrite(){const W=mpW(160);W.u8(MP_PROTO);
 function mpReadPlayer(A,s,now){if(typeof s!=='string'||s.length>400)return;const R=mpR(s);if(!R||R.u8()!==MP_PROTO)return;
   const mode=R.u8(),t=R.f64(),x=R.f32(),y=R.f32(),z=R.f32(),a=R.f32(),v=R.f32(),fl=R.u8(),an=R.u8(),at=R.u8()/50,bs=R.u8(),hp=R.u8(),st=R.u8();
   if(!R.ok||Math.abs(x)>60000||Math.abs(z)>60000||Math.abs(y)>5000)return;
-  const S={x,y,z,a,v,mode,fl,act:MP_NAMES[an]||'',at,base:MP_NAMES[bs]||'',hp,stars:st};
+  const S={x,y,z,a,v,mode,fl,act:MP_NAMES[an&127]||'',mir:an>127,at,base:MP_NAMES[bs]||'',hp,stars:st};
   if(mode===1){S.src=R.u8();S.cid=R.u16();S.d=mpDescRead(R);S.steer=R.i8()/100;S.cf=R.u8();S.ep=R.u8();}
   else if(mode===2){S.pitch=R.f32();S.roll=R.f32();S.gear=R.u8()/255;S.thr=R.u8()/255;}
   else if(mode===3){S.js=R.u8();S.pitch=R.f32();S.roll=R.f32();}
@@ -8048,14 +8555,12 @@ function mpReadHits(A,s){if(typeof s!=='string'||!s||s.length>400)return;const R
 function mpApplyHit(A,kind,tg,a,b,mv){MP.stats.applied++;
   if(kind===4||kind===5){if(tg!==MP.meH)return;
     if(kind===4&&player.car){const c=player.car;c.vx=(c.vx||Math.sin(c.a)*c.v)+a;c.vz=(c.vz||Math.cos(c.a)*c.v)+b;c.v=c.vx*Math.sin(c.a)+c.vz*Math.cos(c.a);crash(Math.min(9,2+Math.hypot(a,b)));}
-    if(((kind===5&&!player.car)&&!JSR)&&Math.hypot(player.x-a,player.z-b)<3){const M=MOVES[mv===2?'Cross':'Jab']||MOVES.Jab;hurtPlayer(M.hurt,a,b,mv===2?'Cross':'Jab');}
+    if(((kind===5&&!player.car)&&!JSR)&&Math.hypot(player.x-a,player.z-b)<3){const n=mpBlow(mv);hurtPlayer(ACT[n].dmg,a,b,n);}
     return;}
   if(MP.guest||!MP.isHost)return;                     // (the city's things: the host's to change)
   if(kind===1||kind===2){const q=MP.pedById&&MP.pedById.get(tg);if(!q||q.puppet)return;
     if(kind===1){if(q.mode!=='knocked'){const v=Math.hypot(a,b);knock(q,{vx:a,vz:b,v,a:0});q.byPlayer=false;}}
-    else{const M=MOVES[mv===2?'Cross':'Jab']||MOVES.Jab;q.hp=(q.hp===undefined?PED_HP:q.hp)-M.dmg;standUp(q);const f=Math.hypot(a,b)||1,fx=a/f,fz=b/f;
-      if(q.hp<=0){q.act=null;knock(q,{vx:fx*2.6,vz:fz*2.6,v:2.6,a:0},rand(2.5,4));}
-      else{const r=mv===2||Math.random()<0.55?'HitHead':'HitBody';q.act={n:r,t:0,dur:clipDur(q.pm&&q.pm.p,r)};q.push={x:fx*M.push,z:fz*M.push};q.a=Math.atan2(-fx,-fz);q.fleeAfter=true;}}
+    else if(q.mode!=='knocked'){const n=mpBlow(mv),f=Math.hypot(a,b)||1;strike(q,{x:q.x-a/f,z:q.z-b/f,a:Math.atan2(a,b)},n,ACT[n]);if(q.mode==='knocked')q.angry=false;else q.fleeAfter=true;}
     return;}
   if(kind===3){const c=MP.carById&&MP.carById.get(tg);if(!c||c===player.car||c.mode==='remote')return;
     if(c.mode==='ai'){if(Math.hypot(a,b)<2.5){c.bump=1.6;}else{freeCar(c,Math.sin(c.a)*c.v+a,Math.cos(c.a)*c.v+b);c.haz=true;c.hazT=40;}}
@@ -8125,7 +8630,7 @@ function mpReadWorld(s,now){if(s.length>MP_MAXB64+200)return;const R=mpR(s);if(!
   const np=R.u16();for(let i=0;i<np&&R.ok;i++){const d=mpPedRead(R);if(!R.ok)break;
     let q=MP.peds.get(d.id);if(q&&q.look.tid!==d.tid){removePed(q);MP.peds.delete(d.id);q=null;}
     if(!q){q=mpPedMake(d);q.nid=d.id;MP.peds.set(d.id,q);}
-    q.seenT=now;mpSample(q,t,{x:d.x,z:d.z,y:d.y,a:d.a,v:d.v,base:d.base,act:d.act,at:d.at,kn:d.kn,kt:d.kt});}
+    q.seenT=now;mpSample(q,t,{x:d.x,z:d.z,y:d.y,a:d.a,v:d.v,base:d.base,act:d.act,mir:d.mir,at:d.at,kn:d.kn,kt:d.kt});}
 }
 // a new host (another epoch): its ids are not the last one's; my puppets go, the car I drive becomes my own
 function mpEpoch(ep){MP.epoch=ep;MP.epochOf=(MP.epochOf||0)+1&255;
@@ -8229,7 +8734,9 @@ function mpAvatars(dt,now){
       if(A.js){A.js.st='park';A.js.mpBy=null;A.js=null;}
       m.g.visible=mode===0||mode===4;
       if(mode===0||mode===4){m.g.position.set(_mps.x,_mps.y,_mps.z);m.g.rotation.set(0,_mps.a,0);
-        animHero(m,dt,{speed:Math.abs(_mps.v),ground:!!(s.fl&1),act:s.act?{n:s.act,t:s.at}:null,base:s.base||(s.fl&8?'Guard':null)});}}
+        const W=A.walker;W.x=_mps.x;W.z=_mps.z;W.y=_mps.y;W.a=_mps.a;W.rigP=m;W.dc=Math.hypot(W.x-camera.position.x,W.z-camera.position.z);W.grd=!!(s.fl&8);W.speed=Math.abs(_mps.v);
+        if(s.fl&4){const ph=s.act==='FallBack'?'fall':s.act?'up':'lie';farDown(W,s,ph,dt);}else{W.kn=null;if(W.F&&W.F.doll&&!W.F.react)dollOff(W);farAct(W,s,dt);}
+        const own=s.act&&!ACT[s.act]&&!(W.F&&W.F.doll);animHero(m,dt,{speed:W.speed,ground:!!(s.fl&1),act:own?{n:s.act,t:s.at}:null,base:s.base||null});fightPose(m,W,dt,{speed:W.speed,ground:!!(s.fl&1)});}}
     // (on foot: one of the walkers the cars stop for)
     const W=A.walker;W.x=_mps.x;W.z=_mps.z;W.y=_mps.y;W.a=_mps.a;const inW=WALKERS.includes(W);
     if(mode===0&&!inW)WALKERS.push(W);else if(mode!==0&&inW)WALKERS.splice(WALKERS.indexOf(W),1);
@@ -8294,7 +8801,7 @@ function mpKnock(q,c){if(q.mpHold>clock||q.mode==='knocked')return;q.mpHold=cloc
   const vx=c.vx||Math.sin(c.a||0)*(c.v||0),vz=c.vz||Math.cos(c.a||0)*(c.v||0);mpHit(1,q.nid,vx,vz);
   if(c===player.car){thud();addMoney(-50);flash('פגעת בהולך רגל: קנס ₪50','#ff6b5e');}}
 function mpStrike(n,fx,fz,reach){for(const [,A] of MP.av){const S=A.cur;if(!S||S.mode!==0||!A.walker)continue;const W=A.walker;
-    if(inFront(player.x,player.z,player.a,W.x,W.z,reach,0.64)&&Math.abs((W.y||0)-(player.y||0))<1){mpHit(5,A.h,player.x,player.z,n==='Cross'?2:1);return 1;}}return 0;}
+    if(inFront(player.x,player.z,player.a,W.x,W.z,reach,0.64)&&Math.abs((W.y||0)-(player.y||0))<1){mpHit(5,A.h,player.x,player.z,MP_NAMES.indexOf(n));return 1;}}return 0;}
 function mpHostsSky(){flash('השעה ומזג האוויר נקבעים אצל המארח/ת: '+mpName(MP.av.get(MP.host)),'#9fe3ff');}
 function mpChatOpen(){const f=$('mpChat');if(!f)return;if(!MP.on){flash('אין עוד שחקנים בחדר','#9fe3ff');return;}
   f.hidden=false;f.value='';keys.clear();f.focus();$('mpLog').hidden=false;}
@@ -8328,6 +8835,7 @@ function update(dt){
   for(let i=peds.length-1;i>=0;i--){const q=peds[i];let qd=dt;
     if((q.x-_cx)*(q.x-_cx)+(q.z-_cz)*(q.z-_cz)>62500){q.dtAcc=(q.dtAcc||0)+dt;if((i&3)!==_fr)continue;qd=q.dtAcc;}
     q.dtAcc=0;updatePed(q,qd);}
+  fightTick(dt);if(!player.car&&!JSR&&player.model)player.model.g.position.set(player.x,player.y,player.z);
   updateBodies(dt);updateGeysers(dt);
   // traffic that still hits someone (pushed cars, ghosting through a jam)
   for(const c of ALLCARS){if(c===player.car||c.hidden||c.puppet&&!c.drv||Math.abs(c.v)<3&&Math.hypot(c.vx||0,c.vz||0)<3)continue;
@@ -8335,7 +8843,7 @@ function update(dt){
     _hitCar=c;nearWalkers(c.x,c.z,_hitWalker);}
   _hitCar=null;
   
-  updateCamera(dt);
+  updateCamera(dt);fightCam();
   drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();}
   placeCars(dt);animDrivers(dt);
   assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);
@@ -8389,7 +8897,7 @@ $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
 // for automated checks
 window.__city={stLock,hw:{WX,SHORE,JSK,jsNear,enterJetSki,leaveJetSki,canLeaveJetSki,get JSR(){return JSR;},keys,MOB_STATS},warm:()=>WARM.q.length+CUBES.length+(DZ3G?0:1),TILLS,tillServe,tillIdle,tillFrame,player,stDbg:()=>TLVST.shops.concat(TLVST.mall||[]).filter(S=>S.pp&&S.pp.length).map(S=>({n:S.o.n,pp:S.pp.map(q=>[q.stRole,q.mode,q.base,+q.x.toFixed(1),+q.z.toFixed(1),q.carry?q.carry.userData.kind:0])})),get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{tlvGroundY,cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},get money(){return money;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,groundY,get skid(){return SKID;},setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
-    FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());drawFrame();},setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,PMODELS,CROWD,standUp,knockPlayer,pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},PSH,peopleShadowPass,shadowFocus,UMB,CARS,enterCar,exitCar,hitPed,get money(){return money;},shopST,shopAt,studio(on){
+    FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());drawFrame();},setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,PMODELS,CROWD,standUp,knockPlayer,pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},PSH,peopleShadowPass,shadowFocus,UMB,CARS,enterCar,exitCar,strike,ACT,fst,fell,get money(){return money;},shopST,shopAt,studio(on){
     if(on&&!STUDIO){STUDIO={bg:scene.background,env:scene.environment,fog:scene.fog,hemi:hemi.intensity,si:sun.intensity,sc:sun.color.clone(),sun:SUN.clone()};
       // (only the player drawn and casting shadows: layer 5 for him, the camera, the sun and its shadow)
       if(player.model&&player.model.g)player.model.g.traverse(o=>o.layers.enable(5));
