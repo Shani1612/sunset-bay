@@ -6126,7 +6126,7 @@ function updateUmbrellas(){
     for(let i=0;i<UMB.cap;i++)UMB.mesh.setColorAt(i,_cc.set(UMB.cols[i%UMB.cols.length]).convertSRGBToLinear());scene.add(UMB.mesh);}
   let n=0;
   if(on)for(const q of peds){
-    if(q.dc===undefined||q.dc>120||q.mode==='knocked'||q.mode==='fight'||q.mode==='lounge')continue;
+    if(q.dc===undefined||q.dc>120||q.mode==='knocked'||q.mode==='fight'||q.mode==='lounge'||q.coverT>0||q.fleeT>0)continue;
     if(q.umb===undefined)q.umb=Math.random()<0.6?1+Math.floor(Math.random()*UMB.cols.length):0;
     if(!q.umb||q.dF!==UMB.f||q.act||q.sit||q.seat||q.task&&q.task.L)continue;     // (only over someone drawn this frame)
     if(n>=UMB.cap)break;
@@ -6723,7 +6723,7 @@ function updatePed(q,dt){
   if(q.puppet)return;
   let speed=0;
   if(q.act&&q.mode!=='knocked')pedAct(q,dt);
-  if(q.act&&q.mode!=='fight'&&q.mode!=='knocked'){q.speed=0;return;}       // (a hit: they stop)
+  if(q.act&&q.mode!=='fight'&&q.mode!=='knocked'){q.speed=0;if(q.coverT>0&&q.act.t>0.22)fst(q).block='cower';return;}       // (a hit: they stop, and the arms come up for the next)
   if(q.coverT>0&&q.mode!=='knocked'&&q.mode!=='fight'){pedCover(q,dt);return;}
   if(q.mode==='knocked'){downStep(q,dt);
   }else if(q.mode==='fight'){speed=updateFight(q,dt);
@@ -7254,7 +7254,7 @@ function strike(e,by,n,M){
   hitSound(M.dmg>18?1.35:1,M);stopHit(e,by,M.dmg>18||fall?0.085:0.05,M);dustAt(by,M);
   if(fall)fell(e,by,M,J,jx,jy,jz);else react(e,by,M,M.part,J,jx,jy,jz,dx/d,dz/d);
   if(e!==player&&by===player){angered(e);scare(e.x,e.z,e);}}
-function hurt(e,by,dmg){e.hp-=dmg;if(e===player){player.hitT=clock;player.guardT=clock+5;if(by&&by!==player&&!F_ok(by))return;}else{fst(e).hitBy=by;fst(e).hitT=clock;}}
+function hurt(e,by,dmg){e.hp-=dmg;if(e===player){player.hp=Math.max(0,player.hp);player.hitT=clock;player.guardT=clock+5;if(by&&by!==player&&!F_ok(by))return;}else{fst(e).hitBy=by;fst(e).hitT=clock;}}
 const F_ok=q=>q&&q.mode!=='knocked';
 const PART={head:3,belly:1,arms:2};
 // standing: the clip's flinch, the body's own weight over it, and a step back when it was hard
@@ -7264,7 +7264,7 @@ function react(e,by,M,part,J,jx,jy,jz,nx,nz){const F=fst(e),r=eRig(e);
   if(part==='belly')F.foldV=(F.foldV||0)+J*0.16;if(part==='leg'){F.kneeS=Math.random()<0.5?1:-1;F.kneeV=(F.kneeV||0)+8.5;}
   if((M.stag||0)<=0.5)e.push={x:nx*M.stag*4.5,z:nz*M.stag*4.5};
   if(r&&r.held!==undefined&&part!=='leg'&&dollOk(e)&&near30(e)){if(!F.doll){F.doll=new Doll(r);DOLLS++;}const D=F.doll;fkNow(r,e);D.from(e,0,0);D.rel=null;F.react={t:0,T:0.42+J*0.006,k0:part==='arms'?0.05:0.02};D.pin=1;
-    const b=PART[part]===undefined?2:PART[part],k=b*3,s=part==='head'?0.62:0.9;D.push(b,jx*J*s,jy*J*s,jz*J*s,D.x[k]-jx*0.05+rand(-0.04,0.04),D.x[k+1]+(b===3?0.05:0.02)+rand(-0.03,0.03),D.x[k+2]-jz*0.05+rand(-0.04,0.04));if(b!==2)D.push(2,jx*J*0.3,0,jz*J*0.3);}
+    const b=PART[part]===undefined?2:PART[part],k=b*3,s=part==='head'?1.05:0.9;D.push(b,jx*J*s,jy*J*s,jz*J*s,D.x[k]-jx*0.05+rand(-0.04,0.04),D.x[k+1]+(b===3?0.05:0.02)+rand(-0.03,0.03),D.x[k+2]-jz*0.05+rand(-0.04,0.04));if(b!==2)D.push(2,jx*J*0.3,0,jz*J*0.3);}
   else if(part==='head'){F.leanV=[(F.leanV||[0,0])[0]+0,(F.leanV||[0,0])[1]-J*0.05];}}
 function near30(e){return e===player||(e.dc===undefined?99:e.dc)<DOLL_R;}
 // the bones' places as they are now drawn
