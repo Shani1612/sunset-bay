@@ -1,0 +1,130 @@
+"""Builds the car.   python car/build.py [system ...]     (no names: all)
+Each system (car/<system>.py) is built on its own, several at a time, and kept in car/.cache; then all of them are
+written to city/assets/car/car_parts.glb, one node a part, with its parent, pivot and motion in the node's extras."""
+import sys, os, json, struct, pickle, time, subprocess
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import numpy as np
+SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'glass', 'interior', 'lights']
+CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
+
+
+def one(name):
+    import importlib, kit
+    t = time.time(); c = kit.Car(); importlib.import_module(name).build(c); D = []
+    for n in c.order:
+        d = c.nodes[n]; by = {}
+        for m, g in d['geo']: by.setdefault(m, []).append(g)
+        D.append(dict(d, geo=[(m, kit.corners(kit.join(g))) for m, g in by.items()]))
+    pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
+
+
+def load():
+    N = {}
+    for s in SYSTEMS:
+        p = os.path.join(CACHE, s + '.pkl')
+        if os.path.exists(p):
+            for d in pickle.load(open(p, 'rb')): N[d['name']] = d
+    return N
+
+
+def quat_y(d):
+    """The shortest turn that takes +y to the unit vector d (as three.js's setFromUnitVectors)."""
+    r = 1 + d[1]
+    q = np.array([0, 0, 1, 0.]) if r < 1e-9 else np.array([d[2], 0, -d[0], r]); return q / np.linalg.norm(q)
+
+
+def qmat(q):
+    x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
+
+
+def frames(N):
+    """Every node's place in the car at rest, in the file's axes: (origin, turn)."""
+    from kit import AX
+    F = {'car': (np.zeros(3), np.array([0, 0, 0, 1.]))}
+    def f(n):
+        if n in F: return F[n]
+        d = N[n]; po, pq = f(d['parent']); x = d['x']
+        if 'a' in x and 'b' in x and 'arm' not in x:
+            a, b = AX @ np.array(x['a'], float), AX @ np.array(x['b'], float); F[n] = (a, quat_y((b - a) / np.linalg.norm(b - a)))
+        else: F[n] = (po if d['pivot'] is None else AX @ d['pivot'], pq if d['pivot'] is None else np.array([0, 0, 0, 1.]))
+        return F[n]
+    for n in N: f(n)
+    return F
+
+
+def dust(v, n, m, seed=0):
+    """How much road dust lies on a point: from below, low down, and in patches."""
+    k = m.get('dirt', 0); x, y, z = v.T
+    if not k: return np.zeros(len(v))
+    w = .5 + .25 * np.sin(x * 9.1 + 1.7 * np.sin(z * 5.3)) * np.sin(z * 7.7 + 1.3 * np.sin(x * 6.1)) + .15 * np.sin(x * 31 + z * 23) * np.sin(z * 29 - y * 17) + .10 * np.sin(x * 83 + y * 61) * np.sin(z * 71 + y * 47)
+    return np.clip(k * (.30 + .75 * w) * (.55 + .45 * np.clip(-n[:, 1], 0, 1)) * np.clip(1.25 - y * 1.3, 0, 1), 0, 1)
+
+
+def write(path, N, ao=None):
+    from kit import AX, G
+    from materials import M
+    F = frames(N); names = list(N); idx = {n: i + 1 for i, n in enumerate(names)}; mats = []; mi = {}; buf = bytearray(); seen = {}; views, acc, meshes, nodes = [], [], [], [dict(name='car', children=[])]
+    def put(a, target, ct, ty, norm=False, mm=False):
+        key = (a.tobytes(), ct, ty)
+        if key in seen: return seen[key]                       # (the four wheels share theirs)
+        while len(buf) % 4: buf.append(0)
+        b = a.tobytes(); st = a.shape[1] * a.itemsize if a.ndim > 1 else 0; v = dict(buffer=0, byteOffset=len(buf), byteLength=len(b), target=target); buf.extend(b); views.append(v); q = dict(bufferView=len(views) - 1, componentType=ct, count=len(a), type=ty)
+        if norm: q['normalized'] = True
+        if mm: q['min'] = [float(z) for z in a.min(0)]; q['max'] = [float(z) for z in a.max(0)]
+        acc.append(q); seen[key] = len(acc) - 1; return seen[key]
+    def srgb(h): c = np.array([int(h[i:i + 2], 16) / 255 for i in (1, 3, 5)]); return [round(float(q), 4) for q in np.where(c <= .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)]
+    tot = 0
+    for n in names:
+        d = N[n]; o, q = F[n]; po, pq = F[d['parent']]; R = qmat(q); PR = qmat(pq); nd = dict(name=n); lp = PR.T @ (o - po); lq = quat_mul(conj(pq), q)
+        if np.abs(lp).max() > 1e-7: nd['translation'] = [round(float(z), 6) for z in lp]
+        if abs(lq[3]) < 1 - 1e-9: nd['rotation'] = [round(float(z), 7) for z in lq]
+        x = {}
+        for k, v in d['x'].items():
+            if k == 'dirt': continue
+            x[k] = G(v) if k in ('a', 'b', 'axis') and not isinstance(v, str) else v
+        x['sys'] = d['sys']; x['p'] = [round(float(z), 5) for z in o]
+        if d.get('out') is not None: x['out'] = G(d['out'])
+        nd['extras'] = x
+        if d['geo']:
+            pr = []
+            for m, (v, nn, t) in d['geo']:
+                if m not in mi:
+                    q_ = M[m]; mi[m] = len(mats); mt = dict(name=m, pbrMetallicRoughness=dict(baseColorFactor=srgb(q_['c']) + [q_.get('op', 1)], metallicFactor=q_['m'], roughnessFactor=q_['r']), extras={k: z for k, z in q_.items() if k not in 'cmr'})
+                    if 'op' in q_: mt['alphaMode'] = 'BLEND'
+                    mats.append(mt)
+                V = v @ AX.T; NN = nn @ AX.T; q_ = M[m]; md = dict(q_)
+                if 'dirt' in d['x'] : md['dirt'] = d['x']['dirt']
+                at = {}; L = ((V - o) @ R).astype(np.float32); LN = NN @ R; at['POSITION'] = put(L, 34962, 5126, 'VEC3', mm=True)
+                n8 = np.zeros((len(L), 4), np.int8); n8[:, :3] = np.round(LN / np.maximum(np.linalg.norm(LN, axis=1, keepdims=True), 1e-9) * 127); w = put(n8, 34962, 5120, 'VEC3', True); views[acc[w]['bufferView']]['byteStride'] = 4; at['NORMAL'] = w
+                ad = np.full((len(L), 4), 255, np.uint8); ad[:, 1] = np.round(dust(V, NN, md) * 255); ad[:, 2] = np.round(255 * q_.get('rust', 0)); 
+                if ao is not None and (n, m) in ao: ad[:, 0] = ao[(n, m)]
+                at['_AD'] = put(ad, 34962, 5121, 'VEC4', True)
+                if 'tex' in q_:                                      # box mapping, in metres over the texture's size
+                    w = np.argmax(np.abs(LN), 1); uv = np.where((w == 0)[:, None], L[:, [2, 1]], np.where((w == 1)[:, None], L[:, [0, 2]], L[:, [0, 1]])) / q_['ts']; at['TEXCOORD_0'] = put(uv.astype(np.float32), 34962, 5126, 'VEC2')
+                big = len(L) > 65535; pr.append(dict(attributes=at, indices=put(t.ravel().astype(np.uint32 if big else np.uint16), 34963, 5125 if big else 5123, 'SCALAR'), material=mi[m])); tot += len(t)
+            nd['mesh'] = len(meshes); meshes.append(dict(primitives=pr))
+        nodes.append(nd)
+    for n in names: p = N[n]['parent']; nodes[0 if p == 'car' else idx[p]].setdefault('children', []).append(idx[n])
+    while len(buf) % 4: buf.append(0)
+    J = dict(asset=dict(version='2.0'), extensionsUsed=['KHR_mesh_quantization'], extensionsRequired=['KHR_mesh_quantization'], scene=0, scenes=[dict(nodes=[0])], nodes=nodes, meshes=meshes, materials=mats, accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))])
+    j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4); os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, 'wb') as f: f.write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf)
+    print('%s: %d parts, %d triangles, %.1f MB' % (os.path.relpath(path), sum(1 for d in N.values() if d['geo']), tot, os.path.getsize(path) / 1e6))
+
+
+def conj(q): return np.array([-q[0], -q[1], -q[2], q[3]])
+def quat_mul(a, b):
+    ax, ay, az, aw = a; bx, by, bz, bw = b; return np.array([ax * bw + aw * bx + ay * bz - az * by, ay * bw + aw * by + az * bx - ax * bz, az * bw + aw * bz + ax * by - ay * bx, aw * bw - ax * bx - ay * by - az * bz])
+
+
+if __name__ == '__main__':
+    os.makedirs(CACHE, exist_ok=True); a = sys.argv[1:]
+    if a and a[0] == '--one': one(a[1]); sys.exit()
+    todo = [s for s in (a or SYSTEMS) if os.path.exists(os.path.join(HERE, s + '.py'))]; env = dict(os.environ, OMP_NUM_THREADS='1'); run = []; bad = 0
+    while todo or run:
+        while todo and len(run) < 4: run.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), '--one', todo.pop(0)], env=env))
+        for p in run[:]:
+            if p.poll() is not None: run.remove(p); bad += p.returncode != 0
+        time.sleep(.1)
+    if bad: sys.exit('%d systems failed' % bad)
+    write(os.path.join(OUT, 'car_parts.glb'), load())

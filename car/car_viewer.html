@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>הרכב, חלק אחרי חלק</title>
+<style>
+:root{--bg:#c3c8cb;--ink:#16191c;--mut:#5c6368;--line:#b9bfc3;--panel:#eceeefee;--acc:#a3222a}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:14px/1.45 "Segoe UI",Arimo,Arial,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;outline:none}
+#panel{position:fixed;inset-block:0;inset-inline-start:0;width:268px;background:var(--panel);border-inline-end:1px solid var(--line);padding:18px 16px;overflow-y:auto}
+h1{font-size:19px;margin:0 0 2px;font-weight:700}#count{color:var(--mut);margin:0 0 14px;font-size:13px}
+h2{font-size:13px;margin:18px 0 6px;font-weight:700}
+.row{display:flex;flex-wrap:wrap;gap:6px}button{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:4px;padding:7px 11px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+label.s{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:8px;margin:5px 0}input[type=range]{width:100%;accent-color:var(--acc)}
+label.c{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}label.c input{accent-color:var(--acc);width:16px;height:16px}label.c span{color:var(--mut);margin-inline-start:auto;font-variant-numeric:tabular-nums}
+#name{position:fixed;bottom:18px;left:18px;direction:ltr;background:var(--ink);color:#fff;padding:7px 12px;border-radius:4px;font:13px ui-monospace,Consolas,monospace;display:none}
+#open{display:none;position:fixed;top:12px;inset-inline-start:12px;z-index:3}#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut)}
+@media(max-width:720px){#panel{width:min(84vw,290px);transform:translateX(105%);transition:transform .2s;padding-top:60px}#panel.on{transform:none}#open{display:block}}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+</style></head><body>
+<canvas id="c" tabindex="0" aria-label="תצוגה תלת־ממדית של הרכב"></canvas><div id="load">טוען את הרכב…</div>
+<button id="open" aria-expanded="false">אפשרויות</button>
+<div id="panel"><h1>הרכב, חלק אחרי חלק</h1><p id="count"></p>
+<div class="row"><button id="bx" aria-pressed="false">פירוק</button><button id="xr" aria-pressed="false">שקוף</button><button id="li" aria-pressed="false">מעלית</button><button id="dr" aria-pressed="false">נסיעה</button></div>
+<h2>פתיחה</h2><div class="row" id="opens"></div>
+<h2>תנועה</h2><label class="s">היגוי<input id="st" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label><label class="s">מתלה קדמי<input id="tf" type="range" min="-0.07" max="0.07" step="0.002" value="0"></label><label class="s">מתלה אחורי<input id="tr" type="range" min="-0.07" max="0.07" step="0.002" value="0"></label><label class="s">פירוק<input id="ex" type="range" min="0" max="1" step="0.01" value="0"></label>
+<h2>אורות</h2><div class="row" id="lamps"></div>
+<h2>מערכות</h2><div id="sys"></div></div><div id="name"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="car_rig.js"></script>
+<script>
+(function(){'use strict';
+const $=i=>document.getElementById(i),q=new URLSearchParams(location.search),cv=$('c'),SYS={body:'מרכב',glass:'שמשות',lights:'תאורה',interior:'פנים',chassis:'שלדה ותחתית',suspension:'מתלים',steering:'היגוי',wheels:'גלגלים',brakes:'בלמים',engine:'מנוע',drivetrain:'תיבה וצירים',exhaust:'מפלט'};
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:true,preserveDrawingBuffer:q.has('shot')});R.setPixelRatio(q.has('shot')?1:Math.min(devicePixelRatio,2));R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.0;R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;R.localClippingEnabled=true;
+const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(32,1,.05,120);
+// the studio the paint reflects: a pale room, long soft lights overhead, a dark horizon
+function studio(){const s=new THREE.Scene(),add=(w,h,d,x,y,z,c,k,side)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(c).multiplyScalar(k),side:side||THREE.FrontSide}));m.position.set(x,y,z);s.add(m);return m;};
+  add(40,16,40,0,7,0,'#8d9296',.52,THREE.BackSide);add(40,.1,40,0,-.6,0,'#a7abae',.62);add(40,2.2,.1,0,.6,-19.5,'#1b1d20',1);add(40,2.2,.1,0,.6,19.5,'#1b1d20',1);add(.1,2.2,40,-19.5,.6,0,'#1b1d20',1);add(.1,2.2,40,19.5,.6,0,'#1b1d20',1);
+  for(const x of [-6.5,0,6.5])add(1.6,.1,17,x,9.5,0,'#ffffff',x?9:6);add(.1,5,9,-15,5,3,'#fff6ea',5);add(.1,4,9,15,5,-3,'#eaf2ff',3.5);add(8,3.2,.1,0,5.5,16,'#ffffff',3);return s;}
+const pm=new THREE.PMREMGenerator(R);sc.environment=pm.fromScene(studio(),.012).texture;sc.background=new THREE.Color('#c3c8cb').convertSRGBToLinear();sc.fog=new THREE.Fog(sc.background,9,26);
+const sun=new THREE.DirectionalLight('#fff7ec',1.5);sun.position.set(3.5,8,3);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-4,right:4,top:4,bottom:-4,near:1,far:18});sun.shadow.bias=-.0004;sun.shadow.normalBias=.012;sun.shadow.radius=4;sc.add(sun);
+const und=[[-3,-4,2],[3,-4,-2]].map(a=>{const l=new THREE.DirectionalLight('#f3f6ff',0);l.position.set(...a);sc.add(l);return l;});
+const fl=new THREE.Mesh(new THREE.CircleGeometry(40,64),new THREE.MeshStandardMaterial({color:new THREE.Color('#8f9497').convertSRGBToLinear(),roughness:.9,envMapIntensity:.62}));fl.rotation.x=-Math.PI/2;fl.receiveShadow=true;sc.add(fl);
+// the lift: two posts with arms under the four jacking points
+const lift=new THREE.Group(),pst=new THREE.MeshStandardMaterial({color:'#27435c',roughness:.45,metalness:.3}),ar=new THREE.MeshStandardMaterial({color:'#c9a227',roughness:.5});for(const s of [1,-1]){const p=new THREE.Mesh(new THREE.BoxGeometry(.24,3.1,.34),pst);p.position.set(s*1.55,1.55,0);p.userData.post=1;lift.add(p);const b=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,.4),pst);b.position.set(s*1.4,.03,0);b.userData.post=1;lift.add(b);
+  for(const z of [.62,-.70]){const d=Math.hypot(.72,z),a=new THREE.Mesh(new THREE.BoxGeometry(.09,.07,d),ar);a.position.set(s*(1.43+.752)/2,.09,z/2);a.rotation.y=Math.atan2(s*(.752-1.43),z);lift.add(a);const e=new THREE.Mesh(new THREE.CylinderGeometry(.055,.06,.04,24),pst);e.position.set(s*.752,.118,z);lift.add(e);}}
+lift.traverse(o=>{if(o.isMesh)o.castShadow=o.receiveShadow=true;});lift.visible=false;sc.add(lift);
+const view={yaw:.75,pitch:.2,dist:7.2,t:new THREE.Vector3(0,.62,0)},goal={ex:0,lift:0,open:{}},cur={ex:0,lift:0,open:{}};let rig=null,hold=new THREE.Group(),drive=false,xray=false,off={},sel=null,dirty=2;sc.add(hold);
+const press=(b,v)=>b.setAttribute('aria-pressed',v?'true':'false');
+function camera(){const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.round(w*R.getPixelRatio())||cv.height!==Math.round(h*R.getPixelRatio())){R.setSize(w,h,false);cam.aspect=w/h;}
+  const c=Math.cos(view.pitch);cam.position.set(view.t.x+Math.sin(view.yaw)*c*view.dist,view.t.y+Math.sin(view.pitch)*view.dist,view.t.z+Math.cos(view.yaw)*c*view.dist);cam.lookAt(view.t);
+  if(!q.has('shot')&&innerWidth>720)cam.setViewOffset(w,h,134,0,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();}
+function sysOf(o){while(o&&!(o.userData&&o.userData.sys))o=o.parent;return o?o.userData.sys:null;}
+function mats(){for(const n in rig.mats){const m=rig.mats[n];if(m.userData.o0===undefined){m.userData.o0=m.opacity;m.userData.t0=m.transparent;m.userData.d0=m.depthWrite;}const x=xray&&m.userData.xr!==0;m.transparent=x||m.userData.t0;m.opacity=x?Math.min(.13,m.userData.o0):m.userData.o0;m.depthWrite=x?false:m.userData.d0;m.needsUpdate=true;}
+  rig.root.traverse(o=>{if(o.isMesh){const s=sysOf(o);o.castShadow=!xray&&!o.material.userData.t0;let hid=!!off[s];for(const p of V.hide){const k=nm(o);if(k&&k.startsWith(p))hid=true;}o.visible=!hid;}});dirty=2;}
+const nm=o=>{while(o&&!(o.userData&&o.userData.sys))o=o.parent;return o&&o.name;};
+const V=window.VIEW={view,goal,cur,THREE,scene:sc,hide:[],get rig(){return rig;},ready:false,set(o){if(!rig)return;Object.assign(view,o.view||{});if(o.t)view.t.set(o.t[0],o.t[1],o.t[2]);if(o.fov)cam.fov=o.fov;if(o.ex!==undefined)goal.ex=cur.ex=o.ex;if(o.lift!==undefined)goal.lift=cur.lift=o.lift;if(o.open){goal.open=Object.assign({},o.open);cur.open=Object.assign({},o.open);}if(o.xray!==undefined)xray=o.xray;if(o.only){off={};for(const s in SYS)off[s]=!o.only.includes(s);}if(o.off){off={};for(const s of o.off)off[s]=true;}V.hide=o.hide||[];
+    if(o.near)cam.near=o.near;Object.assign(rig.state,o.state||{});mats();step(0);camera();R.render(sc,cam);}};
+function step(dt){const k=dt?1-Math.exp(-dt*4.5):1;cur.ex+=(goal.ex-cur.ex)*k;cur.lift+=(goal.lift-cur.lift)*k;for(const n in goal.open)cur.open[n]=(cur.open[n]||0)+(goal.open[n]-(cur.open[n]||0))*k;rig.state.open=cur.open;
+  if(drive&&dt){const s=rig.state;s.speed+=(16-s.speed)*Math.min(1,dt*.5);s.rpm=1500+s.speed*110;for(let i=0;i<4;i++)s.spin[i]+=s.speed*dt/.316;const t=performance.now()/1000;s.engine=(s.engine||0)+s.rpm/60*dt*2;s.steer=.28*Math.sin(t*.6);s.travel=[0,1,2,3].map(i=>.016*Math.sin(t*3.1+i*1.7)+.012*Math.sin(t*.6)*(i%2?-1:1));}
+  rig.explode(cur.ex);hold.position.y=cur.lift*1.72+cur.ex*.42;und.forEach(l=>l.intensity=1.5*Math.max(cur.lift,cur.ex*.5));lift.visible=goal.lift>0||cur.lift>.01;lift.children.forEach(o=>{if(!o.userData.post)o.position.y=(o.geometry.type==='CylinderGeometry'?.118:.09)+cur.lift*1.72;});}
+let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000);last=t;if(!rig||q.has('shot'))return;step(dt);camera();R.render(sc,cam);}
+new THREE.GLTFLoader().load(q.get('m')||'../city/assets/car/car_parts.glb',g=>{rig=new CarRig(g.scene,THREE);hold.add(g.scene);$('load').remove();let n=0;const cnt={};for(const k in rig.nodes){const o=rig.nodes[k];let has=false;o.traverse(z=>{if(z.isMesh&&nm(z)===k)has=true;});if(has&&k!=='car'){n++;cnt[o.userData.sys]=(cnt[o.userData.sys]||0)+1;}}
+  $('count').textContent=n+' חלקים. לחיצה על חלק מראה את שמו.';for(const s in SYS)if(cnt[s]){const l=document.createElement('label');l.className='c';l.innerHTML='<input type="checkbox" checked>'+SYS[s]+'<span>'+cnt[s]+'</span>';l.firstChild.onchange=e=>{off[s]=!e.target.checked;mats();};$('sys').append(l);}
+  const O={hood:'מכסה מנוע',FL:'דלת נהג',FR:'דלת נוסע',RL:'אחורית שמאל',RR:'אחורית ימין',tailgate:'תא מטען',fuel:'דלק'};for(const h in O)if(rig.hinges.some(z=>z.key===h)){const b=document.createElement('button');b.textContent=O[h];press(b,false);b.onclick=()=>{goal.open[h]=goal.open[h]?0:1;press(b,goal.open[h]);};$('opens').append(b);}
+  const A={low:'אור נמוך',high:'אור גבוה',drl:'אור יום',tail:'אחוריים',brake:'בלם',indL:'איתות שמאל',indR:'איתות ימין',reverse:'רוורס',dome:'תאורת פנים'};for(const k in A)if(Object.values(rig.mats).some(m=>m.userData.lamp===k)){const b=document.createElement('button');b.textContent=A[k];press(b,false);b.onclick=()=>{rig.state.lamps[k]=rig.state.lamps[k]?0:1;press(b,rig.state.lamps[k]);};$('lamps').append(b);}
+  step(0);camera();V.ready=true;},undefined,e=>{$('load').textContent='הרכב לא נטען. צריך לפתוח את הדף דרך שרת, לא כקובץ.';console.error(e);});
+$('bx').onclick=()=>{goal.ex=goal.ex?0:1;$('ex').value=goal.ex;press($('bx'),goal.ex);};$('ex').oninput=e=>{goal.ex=+e.target.value;press($('bx'),goal.ex);};$('xr').onclick=()=>{xray=!xray;press($('xr'),xray);mats();};$('li').onclick=()=>{goal.lift=goal.lift?0:1;press($('li'),goal.lift);view.pitch=goal.lift?-.16:.2;view.t.y=goal.lift?1.95:.62;};
+$('dr').onclick=()=>{drive=!drive;press($('dr'),drive);if(!drive){rig.state.speed=0;rig.state.rpm=0;}};$('st').oninput=e=>rig.state.steer=-e.target.value;const tr=()=>{const a=+$('tf').value,b=+$('tr').value;rig.state.travel=[a,a,b,b];};$('tf').oninput=$('tr').oninput=tr;$('open').onclick=()=>{const v=$('panel').classList.toggle('on');$('open').setAttribute('aria-expanded',v);};
+const P=new Map();let mv=0,pin=0;cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);P.set(e.pointerId,[e.clientX,e.clientY]);mv=0;$('panel').classList.remove('on');};
+cv.onpointermove=e=>{const p=P.get(e.pointerId);if(!p)return;const dx=e.clientX-p[0],dy=e.clientY-p[1];P.set(e.pointerId,[e.clientX,e.clientY]);mv+=Math.abs(dx)+Math.abs(dy);
+  if(P.size===2){const a=[...P.values()],d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1]);if(pin)zoom(pin/d);pin=d;pan(dx/2,dy/2);}else if(e.buttons&2||e.shiftKey)pan(dx,dy);else{view.yaw-=dx*.006;view.pitch=Math.max(-.6,Math.min(1.5,view.pitch+dy*.005));}};
+const zoom=k=>view.dist=Math.max(.5,Math.min(16,view.dist*k));function pan(dx,dy){const k=view.dist*.0012,r=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,0),u=new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld,1);view.t.addScaledVector(r,-dx*k).addScaledVector(u,dy*k);}
+const ray=new THREE.Raycaster();cv.onpointerup=cv.onpointercancel=e=>{P.delete(e.pointerId);pin=0;if(mv<6&&rig){const m=new THREE.Vector2(e.offsetX/cv.clientWidth*2-1,1-e.offsetY/cv.clientHeight*2);ray.setFromCamera(m,cam);const L=[];rig.root.traverse(o=>{if(o.isMesh&&o.visible)L.push(o);});const h=ray.intersectObjects(L)[0];$('name').style.display=h?'block':'none';if(h)$('name').textContent=nm(h.object);}};
+cv.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.0011));};cv.oncontextmenu=e=>e.preventDefault();cv.onkeydown=e=>{const k={ArrowLeft:[-.1,0],ArrowRight:[.1,0],ArrowUp:[0,.08],ArrowDown:[0,-.08]}[e.key];if(k){view.yaw+=k[0];view.pitch+=k[1];e.preventDefault();}if(e.key==='+')zoom(.9);if(e.key==='-')zoom(1.1);};
+requestAnimationFrame(loop);})();
+</script></body></html>

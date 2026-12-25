@@ -1,0 +1,99 @@
+/* The car's motion and materials, shared by the viewer (car_viewer.html) and the game. three.js r128, no build step.
+   Axes: x the car's left, y up, z forward; metres.
+     const rig = new CarRig(gltf.scene, THREE);
+     rig.state.steer = .3; rig.state.travel = [FL, FR, RL, RR]; rig.state.spin = angle; rig.state.open.hood = 1; rig.update(); */
+(function (root) {
+'use strict';
+const L = 2.65, TRACK = 1.54, RATIO = 15.2;                    // wheelbase, track, steering ratio
+class CarRig {
+  constructor(scene, THREE, opt) {
+    this.T = THREE; this.opt = opt || {}; this.root = scene; this.nodes = {}; this.parts = []; this.aims = []; this.spins = []; this.hinges = [];
+    this.state = { steer: 0, travel: [0, 0, 0, 0], spin: [0, 0, 0, 0], open: {}, speed: 0, rpm: 0, lamps: {}, brakePedal: 0, throttle: 0, gear: 0 };
+    scene.traverse(o => { const n = o.userData.name || o.name; if (n && o.userData.sys !== undefined || n === 'car') { o.name = n; this.nodes[n] = o; } });
+    this.car = this.nodes.car || scene;
+    const V = a => new THREE.Vector3().fromArray(a);
+    for (const n in this.nodes) {
+      const o = this.nodes[n], x = o.userData; if (n === 'car') { o.userData.P = new THREE.Vector3(); continue; }
+      x.P = V(x.p); x.pos0 = o.position.clone(); x.q0 = o.quaternion.clone();
+      if (x.a && x.b && !x.arm) this.aims.push({ o, a: V(x.a), b: V(x.b), ap: x.ap, bp: x.bp, len: V(x.a).distanceTo(V(x.b)), stretch: x.stretch, turn: x.turn });
+      if (x.spin && x.axis) this.spins.push({ o, k: x.spin, axis: V(x.axis).normalize() });
+      if (x.hinge && x.axis) this.hinges.push({ o, axis: V(x.axis).normalize(), max: x.open, key: x.hinge });
+      if (x.out) this.parts.push(o);
+    }
+    this.mats = {}; this.root.traverse(o => { if (o.isMesh) { const m = this.material(o.material); o.material = m; o.castShadow = !m.transparent; o.receiveShadow = true; if (m.transparent) o.renderOrder = 2; } });
+    // the kingpin: from the lower ball joint to the strut's top
+    this.king = {}; for (const s of ['FL', 'FR']) { const u = this.nodes['upright_' + s], arm = this.nodes['lower_arm_' + s], rod = this.nodes['strut_' + s + '/rod']; if (!u || !arm || !rod) continue;
+      const bj = V(arm.userData.b), top = V(rod.userData.a); this.king[s] = { u, arm, bj, axis: top.clone().sub(bj).normalize(), r: bj.clone().sub(arm.userData.P) }; }
+    this._q = new THREE.Quaternion(); this._v = new THREE.Vector3(); this._m = new THREE.Matrix4(); this._y = new THREE.Vector3(0, 1, 0); this.update();
+  }
+  /* ---- materials: the file's plain ones, given clear coat, textures, dust and dark corners */
+  material(src) {
+    const T = this.T, name = src.name; if (this.mats[name]) return this.mats[name]; const x = src.userData || {}, phys = !this.opt.simple && (x.cc || x.glass);
+    const m = phys ? new T.MeshPhysicalMaterial() : new T.MeshStandardMaterial(); m.name = name; m.color.copy(src.color); m.metalness = src.metalness; m.roughness = src.roughness; m.userData = Object.assign({}, x);
+    if (phys && x.cc) { m.clearcoat = x.cc; m.clearcoatRoughness = .05; } if (x.op !== undefined) { m.transparent = true; m.opacity = x.op; m.depthWrite = !x.glass; m.side = x.glass ? T.FrontSide : T.DoubleSide; }
+    if (x.em) { m.emissive = new T.Color(x.em).convertSRGBToLinear(); m.emissiveIntensity = x.lamp ? 0 : .8; }
+    const tex = x.tex && CarRig.texture(T, x.tex); if (tex) { if (tex.normal) { m.normalMap = tex.normal; m.normalScale = new T.Vector2(tex.k, tex.k); } if (tex.map) m.map = tex.map; if (tex.rough) m.roughnessMap = tex.rough; }
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute vec4 _ad;varying vec4 vAD;varying vec3 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAD=_ad;vCP=position;');
+      sh.fragmentShader = 'varying vec4 vAD;varying vec3 vCP;float cH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat cN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(cH(i),cH(i+vec3(1,0,0)),f.x),mix(cH(i+vec3(0,1,0)),cH(i+vec3(1,1,0)),f.x),f.y),mix(mix(cH(i+vec3(0,0,1)),cH(i+vec3(1,0,1)),f.x),mix(cH(i+vec3(0,1,1)),cH(i+vec3(1,1,1)),f.x),f.y),f.z);}\n' +
+        sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  float cDu=vAD.g>.002?clamp(vAD.g*(.45+1.1*cN(vCP*90.)*cN(vCP*23.+4.)*2.),0.,1.):0.;
+  float cRu=vAD.b>.002?smoothstep(.62-.3*vAD.b,.95,cN(vCP*60.)*.6+cN(vCP*170.)*.4+.25*vAD.b):0.;
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.145,.052,.018),cRu*.8);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.165,.135),cDu*.8);`)
+          .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(cDu,cRu));')
+          .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(cDu,cRu)*.9;')
+          .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat cAo=vAD.r;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.,.15);reflectedLight.directDiffuse*=mix(cAo,1.,.45);');
+      if (x.flake) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat cFd=length(vViewPosition);if(cFd<7.){vec3 fl=vec3(cH(floor(vCP*1400.)),cH(floor(vCP*1400.)+7.),cH(floor(vCP*1400.)+13.))-.5;normal=normalize(normal+fl*.16*(1.-cFd/7.));}');
+    };
+    m.customProgramCacheKey = () => 'car' + (x.flake ? 'F' : '') + (phys ? 'P' : 'S'); return this.mats[name] = m;
+  }
+  /* small tiling textures, drawn here: height fields turned into normal maps */
+  static texture(T, kind) {
+    const C = CarRig._tex || (CarRig._tex = {}); if (C[kind] !== undefined) return C[kind]; if (typeof document === 'undefined') return C[kind] = null;
+    const N = kind === 'fabric' || kind === 'leather' || kind === 'carpet' ? 256 : 128, H = new Float32Array(N * N); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    const cells = n => { const p = []; for (let i = 0; i < n; i++) p.push([rnd() * N, rnd() * N, rnd()]); return p; }, wrap = d => { d = Math.abs(d); return d > N / 2 ? N - d : d; }; let k = .6;
+    const f2 = (p) => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let a = 1e9, b = 1e9; for (const q of p) { const d = Math.hypot(wrap(q[0] - x), wrap(q[1] - y)); if (d < a) { b = a; a = d; } else if (d < b) b = d; } H[y * N + x] = Math.min(1, (b - a) / 3.2); } };
+    if (kind === 'leather') { f2(cells(330)); k = .5; } else if (kind === 'grain') { f2(cells(260)); k = .28; }
+    else if (kind === 'fabric') { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const u = x / 8, v = y / 8, o = (Math.floor(u) + Math.floor(v)) & 1; H[y * N + x] = (o ? Math.sin((u % 1) * Math.PI) : Math.sin((v % 1) * Math.PI)) * .9 + rnd() * .25; } k = .8; }
+    else if (kind === 'carpet') { for (let i = 0; i < N * N; i++) H[i] = 0; for (const q of cells(5200)) { const x = Math.floor(q[0]), y = Math.floor(q[1]); for (let j = 0; j < 4; j++) H[((y + j) % N) * N + (x + (q[2] > .5 ? j : 0)) % N] = q[2]; } k = 1.1; }
+    else if (kind === 'brushed') { for (let y = 0; y < N; y++) { const a = rnd(); for (let x = 0; x < N; x++) H[y * N + x] = a * .5 + rnd() * .08; } k = .16; }
+    else if (kind === 'cast') { for (let i = 0; i < N * N; i++) H[i] = rnd() * .5; for (const q of cells(420)) H[Math.floor(q[1]) * N + Math.floor(q[0])] = q[2] * 1.4; k = .45; }
+    else if (kind === 'foil') { f2(cells(70)); k = .35; } else if (kind === 'fins') { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) H[y * N + x] = (y % 16 < 3 ? 1.4 : (x + (y % 16)) % 6 < 3 ? .8 : 0); k = 1; }
+    const c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'), im = g.createImageData(N, N), at = (x, y) => H[((y + N) % N) * N + (x + N) % N];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const a = (at(x - 1, y) - at(x + 1, y)) * 1.2, b = (at(x, y + 1) - at(x, y - 1)) * 1.2, l = Math.hypot(a, b, 1), i = (y * N + x) * 4; im.data[i] = (a / l * .5 + .5) * 255; im.data[i + 1] = (b / l * .5 + .5) * 255; im.data[i + 2] = (1 / l * .5 + .5) * 255; im.data[i + 3] = 255; }
+    g.putImageData(im, 0, 0); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return C[kind] = { normal: t, k };
+  }
+  /* where a point of the car at rest is now: it rides on node `n` */
+  _at(p, n, out) {
+    out.copy(p); let o = n && n !== 'car' ? this.nodes[n] : null; if (!o) return out; out.sub(o.userData.P);
+    while (o && o !== this.car) { out.applyQuaternion(this._q.copy(o.quaternion)).add(o.position); o = o.parent; } return out;
+  }
+  update() {
+    const T = this.T, S = this.state, N = this.nodes, st = S.steer, t = S.travel, w = ['FL', 'FR', 'RL', 'RR'];
+    // Ackermann: both front wheels turn about one point on the rear axle's line
+    const R = Math.abs(st) < 1e-4 ? 1e9 : L / Math.tan(st), dF = { FL: Math.atan(L / (R - TRACK / 2)), FR: Math.atan(L / (R + TRACK / 2)) }; this.ack = dF;
+    ['FL', 'FR'].forEach((s, i) => { const k = this.king[s]; if (!k) return; const u = k.u; u.quaternion.setFromAxisAngle(k.axis, dF[s]); u.position.copy(u.userData.P).sub(k.bj).applyQuaternion(u.quaternion).add(k.bj); u.position.y += t[i];
+      const r = Math.hypot(k.r.x, k.r.y), sg = Math.sign(k.r.x); k.arm.rotation.z = sg * (Math.asin(Math.max(-1, Math.min(1, (k.r.y + t[i]) / r))) - Math.asin(k.r.y / r)); });
+    if (N.stabilizer) N.stabilizer.rotation.x = -(t[0] + t[1]) / 2 / .207;
+    const th = [2, 3].map(i => Math.asin(Math.max(-.6, Math.min(.6, t[i] / .41)))); if (N.rear_arm_L) { N.rear_arm_L.rotation.x = th[0]; N.rear_arm_R.rotation.x = th[1]; N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
+    if (N['steering/rack'] && this.king.FL) { const p = this._v, q = N['steering/tie_rod_L'], a = this.aims.find(z => z.o === q); if (a) { this._at(a.b, 'upright_FL', p); const x1 = p.x - a.b.x; const b = this.aims.find(z => z.o === N['steering/tie_rod_R']); this._at(b.b, 'upright_FR', p); N['steering/rack'].position.x = N['steering/rack'].userData.pos0.x + (x1 + p.x - b.b.x) / 2; } }
+    w.forEach((s, i) => { const o = N['wheel_' + s]; if (o) o.rotation.x = Array.isArray(S.spin) ? S.spin[i] : S.spin; });
+    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0 };
+    for (const s of this.spins) { const x = s.o.userData; let v = val[s.k] || 0; if (x.map) { const m = x.map; v = m[2] + (m[3] - m[2]) * Math.max(0, Math.min(1, (v - m[0]) / (m[1] - m[0]))); } s.o.quaternion.setFromAxisAngle(s.axis, v * (x.ratio || 1)); }
+    for (const h of this.hinges) h.o.quaternion.setFromAxisAngle(h.axis, (S.open[h.key] || 0) * h.max);
+    const A = new T.Vector3(), B = new T.Vector3();
+    for (const a of this.aims) { this._at(a.a, a.ap, A); this._at(a.b, a.bp, B); const d = B.sub(A), l = d.length(); d.multiplyScalar(1 / l); a.o.quaternion.setFromUnitVectors(this._y, d);
+      if (a.turn) a.o.quaternion.multiply(this._q.setFromAxisAngle(this._y, (Array.isArray(S.spin) ? S.spin[w.indexOf(a.turn)] : S.spin) * (d.x > 0 ? 1 : -1))); a.o.position.copy(A); if (a.stretch) a.o.scale.y = l / a.len; }
+    if (this.exploded) for (const o of this.parts) o.position.add(this._v.copy(o.userData.offL).multiplyScalar(this.exploded));
+    for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6); }
+  }
+  /* taken apart: every part moves by its own way out (k 0..1); parts that ride on others keep only the difference */
+  explode(k) {
+    const T = this.T; if (!this._ex) { this._ex = 1; for (const n in this.nodes) { const o = this.nodes[n], x = o.userData; if (n === 'car') continue; x.outV = x.out ? new T.Vector3().fromArray(x.out) : null; }
+      const up = o => { let p = o.parent; while (p && p !== this.car) { if (p.userData.outV) return p.userData.outV; p = p.parent; } return null; };
+      for (const o of this.parts) { const v = o.userData.outV.clone(), p = up(o); if (p) v.sub(p); let q = o.parent; const Q = new T.Quaternion(); while (q && q !== this.car) { if (q.userData.q0) Q.premultiply(q.userData.q0); q = q.parent; } o.userData.offL = v.applyQuaternion(Q.invert()); } }
+    for (const o of this.parts) if (!o.userData.a || o.userData.arm) if (!o.userData.spin && !o.userData.hinge) o.position.copy(o.userData.pos0); this.exploded = k; this.update();
+  }
+}
+root.CarRig = CarRig; if (typeof module !== 'undefined') module.exports = CarRig;
+})(typeof window !== 'undefined' ? window : globalThis);

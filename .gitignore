@@ -8,3 +8,4 @@ tools/test/shots/
 tools/tlv/raw-*.json
 tools/tlv/raw-*.pkl
 tools/tlv/bbox-*.json
+car/.cache/
