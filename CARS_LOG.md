@@ -88,6 +88,27 @@ The hatchback (its own history: `CAR_LOG.md`) and eight more cars made the same 
 - Put right after looking at the pictures: the boot's seal was tangled, the dashboard came through the windscreen, a grey patch on the pillar, shoulders too narrow and the doors too wide under the windows.
 - Choices: the drawing's two grilles are the mark of one maker: here there is a single wide one of another shape.
 
+## Lamps, built again
+Why: the first lamps were a flat grey plate with a white edge round it. Each lamp is now real parts in the opening the body has for it
+(`car/lamps.py`; what each car has: `car/<name>/lamp.py`, read off the photographs listed below). The outline stays the drawing's own lamp
+line, so it goes on with the bonnet, wing and bumper lines as the drawing has them.
+- Opening: 3.6 mm of gap all round (was 2.4), the body's edge rolled in, the cover flush with the body.
+- Named parts of each lamp: housing (black box, 9-21 cm deep), bezel (glossy black inner frame, with channels and steps), low / high (projector: domed
+  lens, chrome ring, bowl, cut-off shield; or a bright bowl with bulb and socket; or square LED eyes), drl (light guide in a chrome channel),
+  indicator, tail, brake, reverse with their reflectors, lens (clear, red, amber or smoked, in zones).
+- Glass: what it reflects stays bright however clear it is (`car_rig.js`), so an unlit lamp still reads as glass.
+- Lights: drl, low, high, tail, brake, indicators, reverse; each with its own strength. `car_viewer.html` has a night (`VIEW.set({night:1,lamps:{low:1}})`): dark
+  street, beams on the road, glow. Pictures: `screenshots/lights/<car>.jpg` (rows: front day, rear day, front night, rear night; front, 45 degrees, side).
+- Nothing else stands inside a lamp: the wing's inner panel, the bonnet's inner skin and the washer cap were in the first ones and are cut away there.
+- Photographs: Commons stopped answering (429) after a few files, so lamps were read off the 500 px photographs already there, and the few large ones that came. For a lit
+  lamp there was one photograph (off-roader) and one of the city car's tail lamp; the other cars' lit shapes follow the light guides seen unlit.
+
+| Car | Head lamp (mm: wide x high, deep) | Inside | Tail lamp | Inside |
+|---|---|---|---|---|
+| Sedan | 810 x 224, 200 | three LED eyes, J light guide on the lower edge, indicator along the bonnet | 439 x 145 + 623 x 148 on the lid, 120 | guide round the edge, joined by a strip over the lid; brake bars, amber LEDs before a reflector, clear reverse window |
+
+Sedan, what the pictures showed and was put right: saw-tooth shading on the inner frame (its edges now cut along the lines); panel pieces showing inside; lit red looked orange; beam blobs on the road.
+
 ## Photographs looked at (commons.wikimedia.org, File:...)
 - city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG
 - sedan: Corolla_Steel_Wheel.jpg; 2019_Toyota_Corolla_Altis_(front).jpg; 2019_Toyota_Corolla_Altis_(rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Cockpit).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G.jpg; 2019_Toyota_Corolla_Altis_1.8_G_ZRE211R_(20220516).jpg; 2019_Toyota_Corolla_Altis_1.8_V_(front),_West_Surabaya.jpg; 2019_Toyota_Corolla_Altis_1.8_V_(rear),_West_Surabaya.jpg; 2020_Toyota_Corolla_Altis_1.6_engine_view_in_Brunei.jpg

@@ -18,7 +18,7 @@ def key(s):
     if m in ('coach', 'cabin'):                             # only what this part of coach.py is made with
         q = open(os.path.join(HERE, 'coach.py')).read().split('# -------'); q = [z for z in q if z.strip('- ').strip()]; w = s.partition('.')[2]; w = 'doors' if w.startswith(('door', 'frames')) or m == 'cabin' else w
         named = lambda z: z.strip('- ').split('\n')[0]; own = {'shell': 'the shell', 'doors': 'doors', 'glass': 'glass', 'lamps': 'lamps'}; h = ''.join(z for z in q if named(z) not in own.values() or named(z) == own[w]).encode()
-        return hashlib.md5(h + b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('kit.py', 'surf.py', 'hull.py', CAR + '/spec.py', CAR + '/lines.py') + (('cabin.py', 'interior.py') if m == 'cabin' else ()))).hexdigest()
+        return hashlib.md5(h + b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('kit.py', 'surf.py', 'hull.py', CAR + '/spec.py', CAR + '/lines.py') + (('lamps.py', 'coach_lamp.py', CAR + '/lamp.py') if w == 'lamps' else ()) + (('cabin.py', 'interior.py') if m == 'cabin' else ()))).hexdigest()
     if not HATCH: h = [os.path.join(HERE, CAR, 'spec.py')] + ([os.path.join(HERE, CAR, 'blueprint_lines.json'), os.path.join(HERE, 'coach.py')] if m in ('coach', 'cabin') else []); return hashlib.md5(b''.join(open(q, 'rb').read() for q in [os.path.join(HERE, f + '.py') for f in (m, 'kit', 'surf', 'pts')] + h)).hexdigest()
     return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
@@ -70,9 +70,26 @@ def settle(N):
     for p, v in SP.get('move', {}).items():                 # a last hand: these parts (with what rides on them) a little further
         for n, d in R.items():
             if n.startswith(p): R[n] = dict(d, pivot=None if d['pivot'] is None else d['pivot'] + np.array(v), geo=[(m, (q[0] + np.array(v), q[1], q[2])) for m, q in d['geo']])
+    clear(R)
     gone = [n for n, d in R.items() if d['parent'] != 'car' and d['parent'] not in R]
     if gone: raise SystemExit('no parent: ' + ', '.join('%s (%s)' % (n, R[n]['parent']) for n in gone[:12]))
     return R
+
+
+def clear(R):
+    """Nothing else stands inside a lamp's housing."""
+    import surf
+    for U, D, Q, f, depth in [d['x']['_keep'] for d in R.values() if '_keep' in d['x']]:
+        lo, hi = Q.min(0) - .004, Q.max(0) + .004
+        for n, d in list(R.items()):
+            if n.startswith(('headlamp', 'taillamp', 'body/', 'glass', 'trim', 'taxi')) and not n.endswith(('_inner', '_seal')): continue
+            G, cut = [], False
+            for m, (v, nn, t) in d['geo']:
+                u, z = v @ U, v[:, 2]; k = (u > lo[0]) & (u < hi[0]) & (z > lo[1]) & (z < hi[1])
+                if k.any(): b = f.ev(u[k], z[k]) - v[k] @ D; k[k] = (b > -.02) & (b < depth + .008) & (surf.poly_sd(Q, np.column_stack([u[k], z[k]])) < .004)
+                if k.any(): t = t[~k[t].any(1)]; cut = True
+                if len(t): G.append((m, (v, nn, t)))
+            if cut: R[n] = dict(d, geo=G)
 
 
 def load():
@@ -144,6 +161,7 @@ def write(path, N, ao=None):
         if abs(lq[3]) < 1 - 1e-9: nd['rotation'] = [round(float(z), 7) for z in lq]
         x = {}
         for k, v in d['x'].items():
+            if k[0] == '_': continue
             if k == 'dirt': continue
             x[k] = G(v) if k in ('a', 'b', 'axis', 'king', 'slide') and not isinstance(v, str) else v
         x['sys'] = d['sys']; x['p'] = [round(float(z), 5) for z in o]
@@ -160,7 +178,7 @@ def write(path, N, ao=None):
                 if 'dirt' in d['x'] : md['dirt'] = d['x']['dirt']
                 at = {}; L = ((V - o) @ R).astype(np.float32); LN = NN @ R; at['POSITION'] = put(L, 34962, 5126, 'VEC3', mm=True)
                 fine = 'cc' in q_ or 'glass' in q_; n8 = np.zeros((len(L), 4), np.int16 if fine else np.int8); n8[:, :3] = np.round(LN / np.maximum(np.linalg.norm(LN, axis=1, keepdims=True), 1e-9) * (32767 if fine else 127)); w = put(n8, 34962, 5122 if fine else 5120, 'VEC3', True); views[acc[w]['bufferView']]['byteStride'] = 8 if fine else 4; at['NORMAL'] = w
-                ad = np.full((len(L), 4), 255, np.uint8); ad[:, 1] = np.round(dust(V, NN, md) * 255); ad[:, 2] = np.round(255 * q_.get('rust', 0)); 
+                ad = np.full((len(L), 4), 255, np.uint8); ad[:, 0] = round(255 * q_.get('ao', 1)); ad[:, 1] = np.round(dust(V, NN, md) * 255); ad[:, 2] = np.round(255 * q_.get('rust', 0)); 
                 if ao is not None and (n, m) in ao: ad[:, 0] = ao[(n, m)]
                 at['_AD'] = put(ad, 34962, 5121, 'VEC4', True)
                 if 'tex' in q_:                                      # box mapping, in metres over the texture's size

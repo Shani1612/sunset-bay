@@ -95,7 +95,7 @@ if _t and _g and _share() < .15 and BACK != 'lid': _tail = inter(wrap_('rear', '
 else: _tail = wrap_('rear', 'tail')
 FEATURES = [('wglass', WG, lambda P, n: (P[:, 0] > 0) & (P[:, 2] > BELT - .15) & (n[:, 0] > .12), .0014)] + ([('rglass', cell('rear', 'rwin'), lambda P, n: (P[:, 0] < XT + CO.get('rglass_x', 1.6)) & (P[:, 2] > BELT - .15) & (n[:, 0] < -.12), .0014)] if has('rear', 'rwin') else [])
 FEATURES += [(k, cell('side', k), sd, .0008) for k in ('GF', 'GR', 'GX', 'GQ') if has('side', k)] + [('trim', un(*[cell('side', k) for k in ('dlo_f', 'dlo_r', 'sail', 'dlo_q') if has('side', k)]), sd, .0006)]
-FEATURES += [('head', wrap_('front', 'head'), lambda P, n: (P[:, 0] > XF - .15) & (P[:, 2] > .35), .0012), ('tail', _tail, lambda P, n: P[:, 0] < XR + .15, .0012)]
+FEATURES += [('head', wrap_('front', 'head'), lambda P, n: (P[:, 0] > XF - .15) & (P[:, 2] > .35), .0018), ('tail', _tail, lambda P, n: P[:, 0] < XR + .15, .0018)]
 if has('rear', 'bar'): FEATURES.append(('bar', cell('rear', 'bar'), lambda P, n: P[:, 0] < XR - .2, .0010))
 FEATURES += [(k, cell('front', k), lambda P, n: P[:, 0] > CO.get('front_x', XF + .1), g) for k, g in (('ugrille', 0), ('mouth', 0), ('fog', 0), ('strip', .0008), ('vent', 0)) if has('front', k)]
 if has('rear', 'reflector'): FEATURES.append(('reflector', cell('rear', 'reflector'), lambda P, n: (P[:, 0] < XR) & (n[:, 0] < -.1), .0008))
@@ -215,6 +215,7 @@ def tuck_in(g, d=.007):
     """What would come through the body, pushed back under it."""
     r = []
     for v, t, n in g.p:
+        if not len(v): continue
         for _ in range(2): f = _chunks(F_, v, 40000); m = f > -d; v = v.copy(); v[m] -= nm(v[m]) * (f[m] + d)[:, None] if m.any() else 0
         r.append((v, t, n))
     return Geo.of(r)
@@ -309,7 +310,7 @@ def outline_xy(q):
     """The outline from above of a piece that lies flat, both halves: what was really cut, lamps and all."""
     from shapely.geometry import LineString, box as box_
     from shapely.ops import polygonize, unary_union
-    v, _, t = q; e = surf.boundary(t); P = max(polygonize(unary_union([LineString(v[k][:, :2]) for k in e if np.ptp(v[k][:, :2], 0).max() > 1e-6])), key=lambda p: p.area).buffer(.002)
+    v, _, t = q; e = surf.boundary(t); r = np.round(v[:, :2], 5); P = max(polygonize(unary_union([LineString(r[k]) for k in e if np.ptp(r[k], 0).max() > 1e-6])), key=lambda p: p.area).buffer(.002)
     P = unary_union([P, box_(P.bounds[0], 0, P.bounds[2], .004).intersection(P.buffer(.01))]); m = type(P)(np.array(P.exterior.coords) * [1, -1]) if P.geom_type == 'Polygon' else P; P = unary_union([P, m]).buffer(-.002).simplify(.0008); P = max(P.geoms, key=lambda p: p.area) if P.geom_type != 'Polygon' else P
     return np.array(P.exterior.coords)[:-1]
 
@@ -599,84 +600,13 @@ def glass(c):
 
 
 # ---------------------------------------------------------------- lamps
-def lamp_plane(q, end):
-    """The flat view to look at a lamp in: along its own mean direction; and its outline there."""
-    v, n, t = q; a = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]); s = n[t].mean(1); w = np.linalg.norm(a, axis=1); D = (s * w[:, None]).sum(0) * [1, 1, 0]; D /= np.linalg.norm(D); U = np.array([-D[1], D[0], 0]); U = U if U[1] > 0 else -U; e = surf.boundary(t); nx = {}
-    for i, j in e: nx.setdefault(i, []).append(j)
-    best = []
-    while nx:
-        i0 = next(iter(nx)); L = [i0]; i = i0
-        while i in nx:
-            j = nx[i].pop(); 
-            if not nx[i]: del nx[i]
-            if j == i0: break
-            L.append(j); i = j
-        if len(L) > len(best): best = L
-    p = v[best]; Q = np.column_stack([p @ U, p[:, 2]])
-    from shapely.geometry import Polygon
-    g = Polygon(Q).buffer(0); g = max(g.geoms, key=lambda z: z.area) if g.geom_type != 'Polygon' else g; return U, D, ring(np.array(g.exterior.coords)[:-1], 260)
-
-
-def lamp(c, end, q, base, parent, out):
-    U, D, Q = lamp_plane(q, end); far = 3.0; e = 1 if end == 'front' else -1; o = lambda a, y=0., z=0.: (out[0] + e * a, out[1] + a * .4 + y, out[2] + z); cast_ = lambda u, z, b=0.: on(U * np.reshape(u, (-1, 1)) + Z * np.reshape(z, (-1, 1)) + D * far, -D, b, far + .2, 220); dep = lambda u, z: cast_(u, z) @ D; sd = lambda u, z: poly_sd(Q, np.column_stack([u, z])); lo, hi = Q.min(0), Q.max(0); from shapely.geometry import Polygon; thick = Polygon(Q).area / max(np.ptp(Q, 0)); d1 = .060 if end == 'front' else .036; wall = min(.016, thick * .22)
-    f = lambda u, z: dep(u, z) - .008 - d1 * sstep(0, wall, -sd(u, z)); g = sheet(f, lo[0] - .004, hi[0] + .004, lo[1] - .004, hi[1] + .004, .0050, [], lambda u, z: sd(u, z) + .0004, .0016, .6)._map(np.column_stack([U, Z, D])); g = g if np.linalg.det(np.column_stack([U, Z, D])) > 0 else Geo.of([(v, t[:, ::-1], n) for v, t, n in g.p]); two(c, base + 'housing', g + Geo.of([(v, t[:, ::-1], None if n is None else -n) for v, t, n in g.p]), 'housing', parent, out)
-    f2 = lambda u, z: dep(u, z) - .0125 - d1 * sstep(0, wall, .0055 - sd(u, z)); g = sheet(f2, lo[0] - .004, hi[0] + .004, lo[1] - .004, hi[1] + .004, .0050, [], lambda u, z: sd(u, z) - .0052, .0010, .4)._map(np.column_stack([U, Z, D])); g = g if np.linalg.det(np.column_stack([U, Z, D])) > 0 else Geo.of([(v, t[:, ::-1], n) for v, t, n in g.p]); two(c, base + 'housing', g + Geo.of([(v, t[:, ::-1], None if n is None else -n) for v, t, n in g.p]), 'plastic_sm', parent, out)            # black behind
-    v, n, t = q; a, b, d = surf.rolled(v - n * .0004, n, t, [(0, 0), (.0006, .0005), (.0006, .012)], mid); two(c, base + 'lens', Geo(a, d, b), 'lens' if end == 'front' else 'lens_red', base + 'housing', o(.55)); return U, D, Q, cast_, sd, o, thick
-
-
-def rooms(Q, n, least):
-    """The n roomiest places inside an outline, apart from each other: (u, z, radius)."""
-    lo, hi = Q.min(0), Q.max(0); u, z = np.meshgrid(np.arange(lo[0], hi[0], .003), np.arange(lo[1], hi[1], .003)); P = np.column_stack([u.ravel(), z.ravel()]); r = -poly_sd(Q, P); out = []
-    for _ in range(n):
-        i = r.argmax()
-        if r[i] < least: break
-        out.append((P[i, 0], P[i, 1], r[i])); d = np.hypot(*(P - P[i]).T); r = np.minimum(r, d - r[i] * .95)
-    return out
-
-
 def lamps(c):
-    A = c.add; F = np.array([1., 0, 0]); ai = lambda g, p, D: g.aim(p, np.array(p) + D); hs = CO.get('head', {})
-    U, D, Q, cast_, sd, o, th = lamp(c, 'front', piece('', 'head'), 'headlamp_#/', 'car', (.55, .12, .15)); N = 'headlamp_#/'; HO = N + 'housing'; R = rooms(Q, 3, .011)
-    R = sorted(R, key=lambda q: -q[2])[:hs.get('eyes', 2)]
-    for i, (u, z, r0) in enumerate(R):
-        r = min(r0 - .009, .032); p = cast_([u], [z], .046)[0]
-        if r < .006: continue
-        for _ in range(12):                                 # its ring well behind the lens
-            a = np.linspace(0, 2 * np.pi, 16); q_ = np.array(p) + np.column_stack([0 * a + .008, r * np.cos(a), r * np.sin(a)]); e_ = F_(q_ * [1, 1, 1]).max() + .006
-            if e_ <= 0: break
-            p = p - F * max(e_, .002)
-        if i == 0 or hs.get('led'): a = np.linspace(0, np.pi / 2, 12); two(c, N + 'projector' + '_2' * i, ai(lathe([(r * .8 * np.sin(q_), r * .52 * np.cos(q_)) for q_ in a][::-1] + [(0, r * .52)], 36), p, F), 'bulb', HO, o(.30)); two(c, N + 'projector_ring' + '_2' * i, ai(lathe([(r + .003, -.022), (r + .0025, -.002), (r, .006), (r * .86, .004), (r * .8, -.002), (r * .8, -.022)], 40), p, F), 'chrome', HO, o(.24)); two(c, N + ('low_beam' if i == 0 else 'high_beam'), ai(cyl(r * .76, .003, .001, 28), p - F * .010, F), 'L_low' if i == 0 else 'L_high', HO, o(.18))
-        else: par = [(q_, .55 * q_ ** 2 / .026 - .020) for q_ in np.linspace(.004, r, 12)]; g = ai(lathe(par, 40), p, F); two(c, N + 'high_reflector', g + ai(lathe(par[::-1], 40), p, F), 'reflector', HO, o(.24)); two(c, N + 'high_beam', ai(lathe([(.0058, -.020), (.0058, -.004), (.0045, .001), (0, .003)], 18), p, F), 'L_high', HO, o(.28))
-        two(c, N + 'socket', ai(cyl(max(r, .014), .045, .004, 24), p - F * .066, F), 'nylon', HO, (.35, .10, .12))
-    inn = inset(Q, min(.011, th * .22), 320); lo, hi = inn.min(0), inn.max(0); cy = np.interp(inn[:, 0], *mids(inn)); dr = hs.get('drl', 'low')
-    sel = {'low': (inn[:, 1] < cy) & (inn[:, 0] < hi[0] - .02), 'top': (inn[:, 1] > cy) & (inn[:, 0] < hi[0] - .02), 'ring': np.ones(len(inn), bool), 'inner': inn[:, 0] < lo[0] + (hi[0] - lo[0]) * .45, 'outer': inn[:, 0] > lo[0] + (hi[0] - lo[0]) * .55}[dr]; p = run_of(inn, sel); two(c, N + 'drl', tube(cast_(p[:, 0], p[:, 1], .014)[::2], .0046, 10, closed=dr == 'ring'), 'L_drl', HO, o(.40))
-    isel = {'low': (inn[:, 1] > cy) & (inn[:, 0] > (lo[0] + hi[0]) / 2), 'top': (inn[:, 1] < cy) & (inn[:, 0] > (lo[0] + hi[0]) / 2)}.get(dr, (inn[:, 0] > hi[0] - (hi[0] - lo[0]) * .3)); inn2 = inset(Q, min(.020, th * .36), 320); p = run_of(inn2, isel); len(p) > 5 and two(c, N + 'indicator', tube(cast_(p[:, 0], p[:, 1], .024)[::2], .0042, 8), 'L_ind#', HO, o(.36)); b = []
-    for k in range(4):
-        q = inset(Q, .006 + .0036 * k, 240); e = np.interp(q[:, 0], *mids(inn)); m = (q[:, 1] > e) if dr != 'top' else (q[:, 1] < e); p = run_of(q, m); len(p) > 5 and b.append(tube(cast_(p[:, 0], p[:, 1], .020 + .008 * k)[::2], .0008, 5))
-    b and two(c, N + 'bezel', join(b), 'satin', HO, o(.32))
-    tl = [(p, piece(p, 'tail')) for p in ('shell', 'rbump', 'bedside') if got(p, 'tail')]; gt = [piece('gate', 'tail')] if got('gate', 'tail') and len(piece('gate', 'tail')[2]) > 400 else []
-    for base, L, pr, ow, main in ((['taillamp_#/', mergeq([q for _, q in tl]), 'car', (-.55, .30, .15), 1],) if tl else ()) + ((['taillamp_gate_#/', gt[0], 'body/tailgate' if BACK != 'barn' else 'body/tailgate_#', (-.95, .05, .35), 0],) if gt else ()):
-        U, D, Q, cast_, sd, o, th = lamp(c, 'rear', L, base, pr, ow); HO = base + 'housing'; q = inset(Q, min(.011, th * .22), 260); two(c, base + 'tail', tube(cast_(q[:, 0], q[:, 1], .012)[::2], .0042, 8, True), 'L_tail', HO, o(.25)); q2 = inset(Q, min(.024, th * .40), 200)
-        lo, hi = q2.min(0), q2.max(0); tall = hi[1] - lo[1] > hi[0] - lo[0]; s = 1 if tall else 0; rng = lambda a, b: np.linspace(lo[s] + (hi[s] - lo[s]) * a, lo[s] + (hi[s] - lo[s]) * b, 9)
-        def block(a, b, mat, nm_):
-            g = []
-            for w in rng(a, b):
-                x0, x1 = hull.span([(q2, 1)], s, np.array([w]))
-                if np.isfinite(x0[0]) and x1[0] - x0[0] > .006: t = np.linspace(x0[0], x1[0], 8); g.append(tube(cast_(*( (t, 0 * t + w) if tall else (0 * t + w, t)), .020), .0030, 7))
-            g and two(c, base + nm_, join(g), mat, HO, o(.20))
-        if main: block(.55, .98, 'L_brake', 'brake'); block(.27, .48, 'L_ind#', 'indicator'); block(.02, .20, 'L_rev', 'reverse')
-        else: block(.05, .95, 'L_tail', 'tail_bars')
-
-
-def mids(q):
-    """The middle height of an outline over its length."""
-    x = np.linspace(q[:, 0].min() + .001, q[:, 0].max() - .001, 60); a, b = hull.span([(q, 1)], 0, x); m = np.isfinite(a); return x[m], ((a + b) / 2)[m]
-def run_of(q, m):
-    """The longest unbroken stretch of a closed line where m holds."""
-    if m.all(): return q
-    k = int(np.argmin(m)); q, m = np.roll(q, -k, 0), np.roll(m, -k); e = np.nonzero(np.diff(np.r_[0, m.astype(int), 0]))[0].reshape(-1, 2)
-    if not len(e): return q[:0]
-    a, b = max(e, key=lambda z: z[1] - z[0]); return q[a:b]
+    """The lamps' own parts: lamps.py, as car/<name>/lamp.py describes them."""
+    import importlib.util, lamps as LP; f = importlib.util.spec_from_file_location('lamp', os.path.join(HERE, CAR, 'lamp.py')); X = importlib.util.module_from_spec(f); f.loader.exec_module(X)
+    LP.make(c, F_, piece('', 'head'), 'headlamp_#/', 'car', (.55, .12, .15), 'front', X.FRONT)
+    tl = [piece(p, 'tail') for p in ('shell', 'rbump', 'bedside') if got(p, 'tail')]; gt = got('gate', 'tail') and len(piece('gate', 'tail')[2]) > 400
+    if tl: LP.make(c, F_, mergeq(tl), 'taillamp_#/', 'car', (-.55, .30, .15), 'rear', X.REAR)
+    if gt: LP.make(c, F_, piece('gate', 'tail'), 'taillamp_gate_#/', 'body/tailgate' if BACK != 'barn' else 'body/tailgate_#', (-.95, .05, .35), 'rear', getattr(X, 'GATE', X.REAR))
 
 
 def build(c, what='shell'): dict(shell=shell, door_F=lambda c: doors(c, 'F'), door_R=lambda c: doors(c, 'R'), frames=lambda c: (frames(c), mirrors(c)), glass=glass, lamps=lamps, trim=lambda c: None)[what](c)

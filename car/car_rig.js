@@ -47,9 +47,12 @@ class CarRig {
           .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.95,max(cDu,cRu));')
           .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(cDu,cRu)*.9;')
           .replace('#include <aomap_fragment>', '#include <aomap_fragment>\nfloat cAo=vAD.r;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.,.15);reflectedLight.directDiffuse*=mix(cAo,1.,.45);');
+      if (x.glass) sh.fragmentShader = sh.fragmentShader.replace('#include <tonemapping_fragment>', `{vec3 gs=reflectedLight.directSpecular+reflectedLight.indirectSpecular;
+  float ga=diffuseColor.a,go=min(1.,ga+max(gs.r,max(gs.g,gs.b))*(1.-ga));gl_FragColor=vec4(((outgoingLight-gs)*ga+gs)/max(go,1e-3),go);}
+#include <tonemapping_fragment>`);      // what a pane reflects stays as bright however clear it is
       if (x.flake) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat cFd=length(vViewPosition);if(cFd<4.){vec3 fl=vec3(cH(floor(vCP*1400.)),cH(floor(vCP*1400.)+7.),cH(floor(vCP*1400.)+13.))-.5;normal=normalize(normal+fl*.07*(1.-cFd/4.));}');
     };
-    m.customProgramCacheKey = () => 'car' + (x.flake ? 'F' : '') + (phys ? 'P' : 'S'); return this.mats[name] = m;
+    m.customProgramCacheKey = () => 'car' + (x.flake ? 'F' : '') + (phys ? 'P' : 'S') + (x.glass ? 'G' : ''); return this.mats[name] = m;
   }
   /* the pictures on the dials and the screens. They are looked at from behind the car's +z, so they are drawn mirrored; the part's pivot is their middle */
   static face(T, kind) {
@@ -108,7 +111,7 @@ class CarRig {
     for (const a of this.aims) { this._at(a.a, a.ap, A); this._at(a.b, a.bp, B); const d = B.sub(A), l = d.length(); d.multiplyScalar(1 / l); a.o.quaternion.setFromUnitVectors(this._y, d);
       if (a.turn) a.o.quaternion.multiply(this._q.setFromAxisAngle(this._y, (Array.isArray(S.spin) ? S.spin[w.indexOf(a.turn)] : S.spin) * (d.x > 0 ? 1 : -1))); a.o.position.copy(A); if (a.stretch) a.o.scale.y = l / a.len; }
     if (this.exploded) for (const o of this.parts) o.position.add(this._v.copy(o.userData.offL).multiplyScalar(this.exploded));
-    for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6); }
+    for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6) * (m.userData.k || 1); }
   }
   /* taken apart: every part moves by its own way out (k 0..1); parts that ride on others keep only the difference */
   explode(k) {
