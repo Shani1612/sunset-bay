@@ -6041,7 +6041,7 @@ function placePed(q,dt){
 // on the GPU from its bones baked for every frame of its animations into a float texture (a row a frame, 4 texels a
 // bone); each person their frame and their clothes' colours
 const CROWD={};let CROWD_OK=null;
-const CROWD_AS={Hook:'Cross',Heavy:'Cross',Body:'Cross',Kick:'Cross',KickLow:'Jab',Round:'Cross',Back:'HitBody',Knock:'HitBody',Duck:'Guard',Shove:'Jab',UpBack:'GetUp',UpFront:'GetUp'};
+const CROWD_AS={Upper:'Cross',HitSide:'HitHead',HitLeg:'HitBody',Hook:'Cross',Heavy:'Cross',Body:'Cross',Kick:'Cross',KickLow:'Jab',Round:'Cross',Back:'HitBody',Knock:'HitBody',Duck:'Guard',Shove:'Jab',UpBack:'GetUp',UpFront:'GetUp'};
 const CROWD_CLIPS={Idle:15,Walk:30,Run:30,Sit:10,SitPhone:10,Phone:10,Talk:15,Look:10,Lie:1,Guard:1,Jab:30,Cross:30,HitHead:30,HitBody:30,
   FallBack:30,GetUp:30,Lounge:6,Tread:20};
 function crowdSupported(){
@@ -7094,7 +7094,7 @@ class Doll{
     this.t+=dt;this.world();const N=6,h=dt/N,x=this.x,q=this.q,v=this.v,w=this.w,px=this.px,pq=this.pq,t=_t3;let big=0;
     for(let n=0;n<N;n++){
       px.set(x);pq.set(q);const dl=Math.exp(-this.damp*0.35*h),da=Math.exp(-(1.2+this.damp*4)*h);
-      for(let b=0;b<ND;b++){const k=b*3;v[k+1]-=9.81*h*(1-this.pin);for(let c=0;c<3;c++){v[k+c]*=dl;w[k+c]*=da;x[k+c]+=v[k+c]*h;}
+      for(let b=0;b<ND;b++){const k=b*3;v[k+1]-=9.81*h*(1-this.pin)*(this.soft?0.42+0.58*smoothS(0,this.soft,this.t):1);for(let c=0;c<3;c++){v[k+c]*=dl;w[k+c]*=da;x[k+c]+=v[k+c]*h;}
         const i=b*4,a=w[k]*h,c=w[k+1]*h,d=w[k+2]*h,qx=q[i],qy=q[i+1],qz=q[i+2],qw=q[i+3];q[i]+=0.5*(a*qw+c*qz-d*qy);q[i+1]+=0.5*(c*qw+d*qx-a*qz);q[i+2]+=0.5*(d*qw+a*qy-c*qx);q[i+3]+=0.5*(-a*qx-c*qy-d*qz);qNorm(q,i);}
       // the muscles: each joint a little toward the pose wanted
       if(this.k>0)for(let i=0;i<13;i++){const j=this.J[i],c=j.c*4,p=j.p*4,f=j.o.hinge==='e'||j.o.arm?0.7:1;if(this.rel){const g=this.rel[i];_t4[0]=g[0];_t4[1]=g[1];_t4[2]=g[2];_t4[3]=g[3];}else qCMul(_t4,0,this.tq,p,this.tq,c);qMul(_t4,4,q,p,_t4,0);_t4[8]=-q[c];_t4[9]=-q[c+1];_t4[10]=-q[c+2];_t4[11]=q[c+3];qMul(_t4,12,_t4,4,_t4,8);
@@ -7135,19 +7135,20 @@ const eRig=e=>e===player?player.model&&rigOf(player.model):e.pm?rigOf(e.pm.p):e.
 function dollOff(e){if(e.F&&e.F.doll){e.F.doll=null;DOLLS--;}}
 function dollOk(e){return e===player||DOLLS<DOLL_MAX;}
 function fightRestore(p){const r=p.rig;if(!r||!r.held)return;r.held=false;for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(r.base,i*4);r.B[0].position.fromArray(r.base,NB*4);if(r.fist)for(const f of r.fin)f.b.quaternion.copy(f.o);r.fist=0;}
-const _fpv=new THREE.Vector3(),_LA=new Float64Array(NB*4),_LB=new Float64Array(NB*4),_h=new Float64Array(3),_hb=new Float64Array(3),_fq=new Float64Array(16);
+const _fpv=new THREE.Vector3(),_LA=new Float64Array(NB*4),_LB=new Float64Array(NB*4),_LG=new Float64Array(NB*4),_hg=new Float64Array(3),_h=new Float64Array(3),_hb=new Float64Array(3),_fq=new Float64Array(16);
 // a turn (in the model's space) given to bone i and all that hangs on it
 function worldTurn(r,L,i,q){const p=FPA[i],pw=p<0?r.Q0:r.W,pi=p<0?0:p*4;qMul(_fq,0,q,0,r.W,i*4);qCMul(L,i*4,pw,pi,_fq,0);}
 function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=Math.cos(a/2);return o;}
 const _aq=new Float64Array(4);
 function fightPose(p,e,dt,o){
   if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
-  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft);
   if(!busy&&!(near&&!o.base))return;
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
   const L=r.L,h=r.h;L.set(r.base.subarray(0,NB*4));_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);h[0]=_fpv.x;h[1]=_fpv.y;h[2]=_fpv.z;
   if(busy)fightLayers(r,e,F,dt,o,L,h);
+  if(F&&!(F.doll&&!F.react)){const A=e.act&&ACT[e.act.n];plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(o.speed||0)<0.3&&(F.guard>0.4||!!A||!!F.react||!!e.push));}
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
@@ -7164,7 +7165,7 @@ function fightLayers(r,e,F,dt,o,L,h){
     const W2=r.W.slice(8,12);qCMul(L,8,_fq,4,W2,0);}
   // the stance: arms up, and on the spot the legs too
   if(F.guard>0.005){const c=clipFor(r,'Guard');if(c){F.gt=(F.gt||Math.random()*2)+sd*(0.8+0.2*F.st/100);clipAt(r,c,F.gt,_LA,_h);layMix(L,h,_LA,_h,F.guard,F.gw);}}
-  if(F.bw>0.01){const c=clipFor(r,'Cower');if(c){clipAt(r,c,F.block==='cower'?1.6+0.1*Math.sin(clock*7):0.62,_LA,_h);layMix(L,h,_LA,_h,F.bw,F.block==='cower'?0:1);}}
+  if(F.bw>0.01){const c=F.blockN==='cower'?clipFor(r,'Cower'):clipFor(r,'Cover');if(F.block)F.blockN=F.block;if(c){clipAt(r,c,F.blockN==='cower'?1.6+0.1*Math.sin(clock*7):0.1,_LA,_h);layMix(L,h,_LA,_h,smoothS(0,1,F.bw),F.blockN==='cower'?0:F.gw);}}
   // the moves: each fades in over the one before it
   const A=e.act&&ACT[e.act.n]?e.act:null;
   if(A&&(!F.cur||F.cur.act!==A)){F.cur={act:A,w:0,t:A.t};F.lay.push(F.cur);if(F.lay.length>4)F.lay.shift();}
@@ -7173,7 +7174,7 @@ function fightLayers(r,e,F,dt,o,L,h){
     if(on)l.t=l.act.t;else l.t+=sd*(M.rate||1)*0.6;
     const later=F.lay.slice(i+1).some(q=>q.w>0.97);
     l.w=on?Math.min(1,l.w+sd/(M.fin||0.09)):F.cur?l.w:l.w-sd/(M.fout||0.24);if(!on&&(l.w<=0||later)){F.lay.splice(i--,1);continue;}
-    clipAt(r,c,l.t,_LA,_h);const w=smoothS(0,1,l.w);layMix(L,h,_LA,_h,w*(M.wt||1),M.up||0);}
+    clipAt(r,c,l.t,_LA,_h);if(M.arms){const g=clipFor(r,'Guard');clipAt(r,g,0,_LG,_hg);for(const b of [7,8,9,15,16,17])qMix(_LA,b*4,_LA,b*4,_LG,b*4,M.arms);}const w=smoothS(0,1,l.w);layMix(L,h,_LA,_h,w*(M.wt||1),M.up||0);}
   if(A&&(ACT[A.n].blow||ACT[A.n].aim))blowAim(r,e,F,A,L,h);
   // folded over, a knee giving way, leaning
   if(F.fold||F.knee||F.leanX||F.leanZ){rigFK(r,L,h);
@@ -7210,14 +7211,34 @@ function footIK(r,e,F,dt,L,h,near,o){if(!near||o.ground===false||(o.speed||0)>5)
   [12,20].forEach((f,k)=>{const x=r.X[f*3],z=r.X[f*3+2],g=clamp(groundY(e.x+x*c+z*s,e.z-x*s+z*c,y0+0.3)-y0,-0.32,0.32);fh[k]+=(g-fh[k])*Math.min(1,dt*14);if(Math.abs(fh[k])<0.004)fh[k]=0;else ch=true;});
   if(!ch){r.drop=0;return;}
   const dn=Math.min(fh[0],fh[1],0);h[1]+=dn;
-  [[10,0],[18,1]].forEach(([a,k])=>{const up=fh[k];if(Math.abs(up-dn)<0.003)return;rigFK(r,L,h);const X=r.X,A=a*3,K=A+3,T=A+6,tx=X[T],ty=X[T+1]-dn+up,tz=X[T+2];
-    // two bones to a point: the knee's angle, then the whole leg's way
-    const l1=Math.hypot(X[K]-X[A],X[K+1]-X[A+1],X[K+2]-X[A+2]),l2=Math.hypot(X[T]-X[K],X[T+1]-X[K+1],X[T+2]-X[K+2]),d=clamp(Math.hypot(tx-X[A],ty-X[A+1],tz-X[A+2]),0.2,(l1+l2)*0.999),d0=Math.hypot(X[T]-X[A],X[T+1]-X[A+1],X[T+2]-X[A+2]);
-    const an=v=>Math.acos(clamp((l1*l1+l2*l2-v*v)/(2*l1*l2),-1,1)),bend=an(d0)-an(d);const foot=r.W.slice((a+2)*4,(a+2)*4+4);
-    const t=_t3;_fq[0]=-r.R[a*4];_fq[1]=-r.R[a*4+1];_fq[2]=-r.R[a*4+2];_fq[3]=r.R[a*4+3];qMul(_fq,4,r.W,a*4,_fq,0);qRot(t,0,_fq,4,1,0,0);
-    worldTurn(r,L,a+1,axisQ(_aq,t[0],t[1],t[2],bend));rigFK(r,L,h);
-    const ux=X[T]-X[A],uy=X[T+1]-X[A+1],uz=X[T+2]-X[A+2],ul=Math.hypot(ux,uy,uz),vx=tx-X[A],vy=ty-X[A+1],vz=tz-X[A+2],vl=Math.hypot(vx,vy,vz);const q=new Float64Array(4);qAim(q,0,ux/ul,uy/ul,uz/ul,vx/vl,vy/vl,vz/vl);worldTurn(r,L,a,q);rigFK(r,L,h);
-    qCMul(L,(a+2)*4,r.W,(a+1)*4,foot,0);});
+  [[10,0],[18,1]].forEach(([a,k])=>{const up=fh[k];if(Math.abs(up-dn)<0.003)return;rigFK(r,L,h);const T=a*3+6;legTo(r,L,h,a,r.X[T],r.X[T+1]-dn+up,r.X[T+2]);});
+}
+// a leg (from its thigh a) brought to a place for the ankle: the knee's angle, then the whole leg's way; the foot keeps its turn
+function legTo(r,L,h,a,tx,ty,tz){const X=r.X,A=a*3,K=A+3,T=A+6;
+  const l1=Math.hypot(X[K]-X[A],X[K+1]-X[A+1],X[K+2]-X[A+2]),l2=Math.hypot(X[T]-X[K],X[T+1]-X[K+1],X[T+2]-X[K+2]),d=clamp(Math.hypot(tx-X[A],ty-X[A+1],tz-X[A+2]),0.2,(l1+l2)*0.999),d0=Math.hypot(X[T]-X[A],X[T+1]-X[A+1],X[T+2]-X[A+2]);
+  const an=v=>Math.acos(clamp((l1*l1+l2*l2-v*v)/(2*l1*l2),-1,1)),bend=an(d0)-an(d);const foot=r.W.slice((a+2)*4,(a+2)*4+4);
+  const t=_t3;_fq[0]=-r.R[a*4];_fq[1]=-r.R[a*4+1];_fq[2]=-r.R[a*4+2];_fq[3]=r.R[a*4+3];qMul(_fq,4,r.W,a*4,_fq,0);qRot(t,0,_fq,4,1,0,0);
+  worldTurn(r,L,a+1,axisQ(_aq,t[0],t[1],t[2],bend));rigFK(r,L,h);
+  const ux=X[T]-X[A],uy=X[T+1]-X[A+1],uz=X[T+2]-X[A+2],ul=Math.hypot(ux,uy,uz),vx=tx-X[A],vy=ty-X[A+1],vz=tz-X[A+2],vl=Math.hypot(vx,vy,vz);const q=new Float64Array(4);qAim(q,0,ux/ul,uy/ul,uz/ul,vx/vl,vy/vl,vz/vl);worldTurn(r,L,a,q);rigFK(r,L,h);
+  qCMul(L,(a+2)*4,r.W,(a+1)*4,foot,0);rigFK(r,L,h);}
+// in a fight a foot that is down stays where it is while the body goes over it; too far from under him, it takes a step.
+// F.ft: for each foot how far it is (world) from where the pose has it, whether it is down, and a step's own time
+function plantFeet(r,e,F,dt,L,h,on){
+  if(!on&&!F.ft)return;if(!F.ft)F.ft=[0,1].map(()=>({x:0,z:0,dn:false,s:1,lx:0,lz:0,ox:0,oz:0}));
+  rigFK(r,L,h);const s=Math.sin(e.a),c=Math.cos(e.a),X=r.X,U=F.ft;let any=false,low=0;
+  [13,21].forEach((b,k)=>{const f=U[k],x=e.x+X[b*3]*c+X[b*3+2]*s,z=e.z-X[b*3]*s+X[b*3+2]*c,dn=on&&X[b*3+1]-r.toe<0.055;
+    if(!on||!dn){const q=Math.exp(-dt*(on?16:12));f.x*=q;f.z*=q;f.s=1;f.dn=false;f.up=0;}
+    else if(!f.dn){f.dn=true;f.s=1;f.wx=x+f.x;f.wz=z+f.z;f.up=0;}
+    else if(f.s<1){f.s=Math.min(1,f.s+dt/f.T);const w=1-smoothS(0,1,f.s);f.x=f.ox*w;f.z=f.oz*w;f.up=Math.sin(Math.PI*f.s)*f.hi;if(f.s>=1){f.wx=x;f.wz=z;f.up=0;}}
+    else{f.x=f.wx-x;f.z=f.wz-z;const d=Math.hypot(f.x,f.z),o=U[1-k];if(d>1.2){f.x=f.z=0;f.wx=x;f.wz=z;}
+      else if(d>(o.s<1?0.26:0.11)){f.s=0;f.ox=f.x;f.oz=f.z;f.T=clamp(0.24-d*0.22,0.11,0.2);f.hi=Math.min(0.09,0.03+d*0.16);}}
+    if(Math.hypot(f.x,f.z)>0.004||f.up)any=true;});
+  if(!any){if(!on)F.ft=null;return;}
+  // (a leg too short for it: the hips come down)
+  [10,18].forEach((a,k)=>{const f=U[k],A=a*3,T=A+6,tx=X[T]+f.x*c-f.z*s,tz=X[T+2]+f.x*s+f.z*c,dh=Math.hypot(tx-X[A],tz-X[A+2]),l=r.leg*0.995,v=X[A+1]-X[T+1]-(f.up||0);if(dh<l)low=Math.max(low,v-Math.sqrt(l*l-dh*dh));});
+  low=Math.min(low,0.1);r.lw=(r.lw||0)+clamp(low-(r.lw||0),-dt*0.7,dt*0.7);low=r.lw;
+  const T=[10,18].map((a,k)=>{const f=U[k],q=a*3+6;return [a,X[q]+f.x*c-f.z*s,X[q+1]+(f.up||0),X[q+2]+f.x*s+f.z*c];});h[1]-=low;rigFK(r,L,h);
+  for(const [a,x,y,z] of T)legTo(r,L,h,a,x,y,z);
 }
 
 // =====================================================================================================
@@ -7231,18 +7252,19 @@ const MOVES={Jab:{hit:0.12,reach:1.05,J:100,vmax:4.2,dmg:1,hurt:8,push:0.7},Cros
 const PED_HP=100;
 function inFront(ox,oz,a,x,z,reach,cos){const dx=x-ox,dz=z-oz,d=Math.hypot(dx,dz);if(d>reach)return false;return d<0.25||(dx*Math.sin(a)+dz*Math.cos(a))/d>cos;}
 const ACT={
-  Jab:{c:'Jab',rate:1.15,cut:0.13,part:'head',dmg:6,st:7,J:15,up:0,stag:0.12,blow:1},
-  Cross:{c:'Cross',rate:1.15,cut:0.2,part:'head',dmg:10,st:10,J:26,x:0.15,stag:0.3,blow:1},
-  Hook:{c:'Hook',rate:1.05,cut:0.3,part:'head',dmg:14,st:12,J:34,x:-0.9,stag:0.35,kd:0.25,blow:1},
-  Heavy:{c:'Heavy',rate:0.95,cut:0.42,part:'head',dmg:26,st:24,J:58,x:0.2,y:0.18,stag:0.6,kd:0.6,blow:1,fin:0.14},
-  Body:{c:'Cross',rate:1.1,cut:0.2,part:'belly',dmg:11,st:10,J:34,stag:0.2,low:1,blow:1},
-  Kick:{c:'Kick',rate:1.25,cut:0.36,part:'belly',dmg:16,st:16,J:62,stag:0.9,kd:0.3,foot:1,blow:1,fin:0.12},
-  KickLow:{c:'KickLow',rate:1.5,cut:0.3,part:'leg',dmg:9,st:10,J:26,x:0.6,stag:0.1,foot:1,blow:1},
-  Round:{c:'Round',rate:1.25,cut:0.4,part:'head',dmg:24,st:20,J:62,x:0.85,y:0.1,stag:0.6,kd:0.7,foot:1,blow:1},
-  HitHead:{c:'HitHead',rate:0.9,fin:0.05,fout:0.3,hurt:1},HitBody:{c:'HitChest',rate:0.62,fin:0.05,fout:0.3,hurt:1},
-  Back:{c:'Back',rate:1.25,from:0.42,len:0.62,fin:0.1,fout:0.25,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
+  Jab:{c:'Jab',rate:1.2,cut:0.1,part:'head',dmg:6,st:7,J:15,up:0,stag:0.12,blow:1,fin:0.06},
+  Cross:{c:'Cross',rate:1.15,cut:0.13,part:'head',dmg:10,st:10,J:26,x:0.15,stag:0.3,blow:1,fin:0.07},
+  Hook:{c:'Hook',rate:1.05,cut:0.2,part:'head',dmg:14,st:12,J:34,x:-0.9,stag:0.35,kd:0.25,blow:1,fin:0.07},
+  Upper:{c:'Upper',rate:1.05,cut:0.24,part:'head',dmg:15,st:13,J:34,y:0.8,stag:0.3,kd:0.35,blow:1,fin:0.07},
+  Heavy:{c:'Heavy',rate:1.05,cut:0.42,part:'head',dmg:26,st:24,J:58,x:0.3,y:-0.1,stag:0.6,kd:0.6,blow:1,fin:0.09},
+  Body:{c:'Body',rate:1.05,cut:0.2,part:'belly',dmg:11,st:10,J:34,stag:0.2,low:1,blow:1,fin:0.07},
+  Kick:{c:'Kick',rate:1.15,cut:0.36,part:'belly',dmg:16,st:16,J:62,stag:0.9,kd:0.3,foot:1,blow:1,fin:0.12,arms:0.6},
+  KickLow:{c:'KickLow',rate:1.1,cut:0.26,part:'leg',dmg:9,st:10,J:26,x:0.6,stag:0.1,foot:1,blow:1,fin:0.08},
+  Round:{c:'Round',rate:1.15,cut:0.4,part:'head',dmg:24,st:20,J:62,x:0.85,y:0.1,stag:0.6,kd:0.7,foot:1,blow:1,arms:0.5},
+  HitHead:{c:'RHead',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitSide:{c:'RSide',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitBody:{c:'RGut',rate:1.05,fin:0.05,fout:0.3,hurt:1},HitLeg:{c:'RLeg',rate:1.05,fin:0.05,fout:0.3,hurt:1},
+  Back:{c:'RHead',rate:1.1,from:0.1,len:0.6,fin:0.12,fout:0.3,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
   Duck:{c:'Duck',rate:1.5,from:0.1,len:0.75,fin:0.08,fout:0.2,inv:0.42},Shove:{c:'Cross',rate:0.75,len:0.42,up:1,fin:0.1,fout:0.28,wt:0.8,part:'belly',aim:1},
-  UpBack:{c:'UpBack',rate:1.45,fin:0.02,fout:0.3,noLook:1,hurt:1},UpFront:{c:'UpFront',rate:1.6,fin:0.02,fout:0.3,noLook:1,hurt:1}};
+  UpBack:{c:'UpBack',rate:0.95,fin:0.02,fout:0.3,noLook:1,hurt:1},UpFront:{c:'UpFront',rate:1.6,fin:0.02,fout:0.3,noLook:1,hurt:1}};
 for(const n in ACT)MOVES[n]=MOVES[n]||(ACT[n].blow?{hit:0.2,reach:1.1,J:ACT[n].J*3,vmax:4.5,dmg:1,hurt:8,push:0.7}:undefined);for(const n in MOVES)if(!MOVES[n])delete MOVES[n];
 function actLen(n){const M=ACT[n],c=FD.data&&FD.data.clips[M.c];return M.len?M.len:c?c.dur-(M.from||0):0.6;}      // (in the clip's own seconds)
 function doAct(e,n,o){const M=ACT[n],F=fst(e),T=eRig(e)&&clipFor(eRig(e),M.c),mir=!!(o&&o.mir);
@@ -7293,9 +7315,9 @@ const PART={head:3,belly:1,arms:2};
 // standing: the clip's flinch, the body's own weight over it, and a step back when it was hard
 function react(e,by,M,part,J,jx,jy,jz,nx,nz){const F=fst(e),r=eRig(e);
   standUpF(e);
-  if(e!==player||Math.random()<0.75||M.dmg>9){const big=(M.stag||0)>0.5&&part!=='arms';if(part!=='arms'){doAct(e,big?'Back':part==='belly'?'HitBody':'HitHead',{mir:M.x<0,k:big?rand(0.6,1.05):1});if(big){e.a=Math.atan2(-nx,-nz);}}}
-  if(part==='belly')F.foldV=(F.foldV||0)+J*0.16;if(part==='leg'){F.kneeS=Math.random()<0.5?1:-1;F.kneeV=(F.kneeV||0)+8.5;}
-  if((M.stag||0)<=0.5)e.push={x:nx*M.stag*4.5,z:nz*M.stag*4.5};
+  const fr=Math.abs(wrapA(Math.atan2(-nx,-nz)-e.a))<1.7,side=Math.abs(M.x||0)>=0.3;
+  if(part!=='arms'){doAct(e,part==='leg'?'HitLeg':part==='belly'||!fr?'HitBody':side?'HitSide':'HitHead',{mir:part==='leg'?Math.random()<0.5:side?M.x>0:Math.random()<0.5});if(fr&&e!==player)e.turnA=Math.atan2(-nx,-nz);}
+  {const S=(M.stag||0)*rand(0.85,1.2);e.push={x:nx*S*5,z:nz*S*5};}
   if(r&&r.held!==undefined&&part!=='leg'&&dollOk(e)&&near30(e)){if(!F.doll){F.doll=new Doll(r);DOLLS++;}const D=F.doll;fkNow(r,e);D.from(e,0,0);D.rel=null;F.react={t:0,T:0.42+J*0.006,k0:part==='arms'?0.05:0.02};D.pin=1;
     const b=PART[part]===undefined?2:PART[part],k=b*3,s=part==='head'?1.05:0.9;D.push(b,jx*J*s,jy*J*s,jz*J*s,D.x[k]-jx*0.05+rand(-0.04,0.04),D.x[k+1]+(b===3?0.05:0.02)+rand(-0.03,0.03),D.x[k+2]-jz*0.05+rand(-0.04,0.04));if(b!==2)D.push(2,jx*J*0.3,0,jz*J*0.3);}
   else if(part==='head'){F.leanV=[(F.leanV||[0,0])[0]+0,(F.leanV||[0,0])[1]-J*0.05];}}
@@ -7303,7 +7325,7 @@ function near30(e){return e===player||(e.dc===undefined?99:e.dc)<DOLL_R;}
 // the bones' places as they are now drawn
 function fkNow(r,e){for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.L,i*4);_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);r.h[0]=_fpv.x;r.h[1]=_fpv.y;r.h[2]=_fpv.z;rigFK(r,r.L,r.h);}
 // ---- off his feet: the doll let go, with the blow in it
-function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.doll,b=PART[M.part]===undefined?2:PART[M.part],v=clamp(J*0.042,1.3,2.7),k=b*3;
+function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.doll;D.soft=0.42;const b=PART[M.part]===undefined?2:PART[M.part],v=clamp(J*0.042,1.3,2.7),k=b*3;
     // (he goes over his own feet: the higher, the faster; the knees give, the arms fly out)
     const g0=groundY(e.x,e.z,e.y),sl=Math.random()<0.5?1:-1;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-g0)/1.35,0,1.15);D.v[i*3]=D.v[i*3]*0.5+jx*v*f;D.v[i*3+2]=D.v[i*3+2]*0.5+jz*v*f;D.v[i*3+1]-=i<4?0.35:0;}
     const rx=jz,rz=-jx;for(const [b,s] of [[4,1],[5,1.6],[6,-1],[7,-1.6]]){const o=(b<6?1:-1)*rand(0.5,1.7);D.v[b*3]+=Math.cos(e.a)*o;D.v[b*3+2]-=Math.sin(e.a)*o;D.v[b*3+1]+=rand(0,1.6);}
@@ -7312,7 +7334,7 @@ function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.dol
     if(M.part==='leg')for(const i of [9,11,12,13]){D.v[i*3]+=jx*4.5;D.v[i*3+2]+=jz*4.5;}
     D.push(b,jx*J*0.35,jy*J*0.35,jz*J*0.35,D.x[k]-jx*0.06,D.x[k+1]+0.07,D.x[k+2]-jz*0.06+rand(-0.03,0.03));}
   goDown(e,by,e.hp<=0?rand(3,5.5):rand(0.7,1.8),{x:jx*2.4,z:jz*2.4});}
-function letGo(e){const r=eRig(e),F=fst(e);if(!r||!FD.data||!near30(e)||!dollOk(e)&&!F.doll)return false;if(!F.doll){F.doll=new Doll(r);DOLLS++;}F.react=null;const D=F.doll;D.pin=0;D.goal(false);D.lay=0;D.limp=false;D.t=0;D.still=0;D.asleep=false;D.damp=0.4;fkNow(r,e);D.r=r;D.from(e,(e.vx||0),(e.vz||0));F.fold=F.knee=F.foldV=F.kneeV=0;return true;}
+function letGo(e){const r=eRig(e),F=fst(e);if(!r||!FD.data||!near30(e)||!dollOk(e)&&!F.doll)return false;if(!F.doll){F.doll=new Doll(r);DOLLS++;}F.react=null;const D=F.doll;D.pin=0;D.goal(false);D.soft=0;D.lay=0;D.limp=false;D.t=0;D.still=0;D.asleep=false;D.damp=0.4;fkNow(r,e);D.r=r;D.from(e,(e.vx||0),(e.vz||0));F.fold=F.knee=F.foldV=F.kneeV=0;return true;}
 function goDown(e,by,lie,v){const F=fst(e);F.poise=0;F.block=false;F.lay.length=0;F.cur=null;e.act=null;e.push=null;F.guard=0;
   e.kn={ph:'fall',t:0,lie,by,doll:!!F.doll};
   if(e===player){player.down=1;player.spd=0;player.vy=0;player.a=F.doll?player.a:Math.atan2(-v.x,-v.z);if(!F.doll)player.push={x:v.x*0.6,z:v.z*0.6};}
@@ -7363,12 +7385,12 @@ function lockOn(){const F=fst(player),fw=(keys.has('KeyW')||keys.has('ArrowUp')?
   for(const q of walkersNear(player.x,player.z,LOCK_R)){if(!q.ped&&!q.remote||q.kn||q.mode==='ride'||q.mode==='knocked'||Math.abs((q.y||0)-player.y)>1.2)continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01,c=(dx*wx+dz*wz)/d/wl;
     const s=d-c*1.3-(q===F.tgt?0.6:0)-(q.mode==='fight'?0.7:0);if(c<-0.35&&d>1.3&&q.mode!=='fight')continue;if(s<bs){bs=s;best=q;}}
   return F.tgt=best;}
-const CHAIN={Jab:'Cross',Cross:'Hook',KickLow:'Kick',Kick:'Round',Hook:'Kick'};
+const CHAIN={Jab:'Cross',Cross:'Hook',KickLow:'Kick',Kick:'Round',Hook:'Kick',Upper:'Kick'};
 function startMove(kind){
   if(state!=='play'||paused||player.car||JSR||player.down>0||!player.onGround||!FD.data)return;kind=kind||'punch';const F=fst(player),A=player.act,M=A&&ACT[A.n];
   if(F.st<5)return;F.block=false;const first={punch:'Jab',heavy:'Heavy',kick:'KickLow'}[kind];
   if(A&&M&&M.blow){if(A.t<A.hit*0.5&&kind!=='heavy')return;      // the next of the chain, kept till this one has landed
-    const c=CHAIN[A.n];A.next=kind==='heavy'?'Heavy':kind==='kick'?(A.n==='KickLow'?'Kick':A.n==='Kick'||A.n==='Hook'?'Round':'KickLow'):(c&&!ACT[c].foot?c:'Jab');lockOn();return;}
+    const c=CHAIN[A.n];A.next=kind==='heavy'?'Heavy':kind==='kick'?(A.n==='KickLow'?'Kick':A.n==='Kick'||A.n==='Hook'||A.n==='Upper'?'Round':'KickLow'):(c&&!ACT[c].foot?(c==='Hook'&&Math.random()<0.4?'Upper':c):'Jab');lockOn();return;}
   if(A&&M&&(M.hurt&&A.t-A.t0<0.16))return;
   lockOn();const L=clock-player.lastT<0.45&&CHAIN[player.lastN],n=kind==='punch'&&L&&!ACT[L].foot?L:kind==='kick'&&player.lastN==='KickLow'&&clock-player.lastT<0.45?'Kick':first;
   player.spd*=0.4;aimAct(player,n);player.guardT=clock+4;}
@@ -7437,7 +7459,7 @@ function updateFight(q,dt){const F=fst(q),dx=player.x-q.x,dz=player.z-q.z,d=Math
   if(Math.abs(gap)>0.12){sp=gap>2.2?3.7:gap>0?1.45:-1.05;vx=dx/d*sp;vz=dz/d*sp;}
   if(d<3.4&&!F.block){vx+=-dz/d*q.side*(mine?0.22:0.55);vz+=dx/d*q.side*(mine?0.22:0.55);}
   q.x+=vx*dt;q.z+=vz*dt;F.mvx=vx;F.mvz=vz;q.atkT-=dt*(0.6+0.4*F.st/100);
-  if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':Math.random()<0.5?'Hook':'KickLow';else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}
+  if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':['Hook','Upper','KickLow'][Math.random()*3|0];else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}
     aimAct(q,n);q.combo=n==='Jab'&&Math.random()<0.6?2:q.combo===2&&Math.random()<0.4?1:0;q.atkT=q.combo?0:rand(0.8,1.9);if(!q.combo)q.atkOn=0;}
   collideCircle(q,0.3);return Math.hypot(vx,vz);}
 // ---- shoulders: nobody walks through anybody
@@ -7447,7 +7469,7 @@ function bump(q,dx,dz,v){if(q.puppet||q.act||clock-(q.bumpT||-9)<1.1)return;q.bu
   if(!player.act&&!run)doAct(player,'Shove',{tg:q,mir:-dx*c+dz*s>0});else if(run){player.spd*=0.45;fst(player).leanV=[0,-1.2];}
   noiseHit(300,0.7,run?0.2:0.09,0.12,'lowpass');if(run)lowHit(90,0.14,0.12);
   if(run&&Math.random()<0.5){const M={part:'arms',dmg:4};q.byPlayer=true;q.angry=false;q.hp-=6;fell(q,player,M,40,s*0.96,0.05,c*0.96);SHK.a=0.05;scare(q.x,q.z,q);if(mind(q)==='fight'&&Math.random()<0.6)q.angry=true;return;}
-  standUp(q);const back=run?1:0.62;q.turnA=Math.atan2(player.x-q.x,player.z-q.z);doAct(q,'Back',{k:back,dur:0.42+(run?0.62:0.4),mir:Math.random()<0.5});q.lookT=rand(1.4,2.6);F.look=player;
+  standUp(q);q.turnA=Math.atan2(player.x-q.x,player.z-q.z);doAct(q,'Back',{mir:Math.random()<0.5});{const l=Math.hypot(dx,dz)||1;q.push={x:dx/l*(run?4:2.2),z:dz/l*(run?4:2.2)};}q.lookT=rand(1.4,2.6);F.look=player;
   if(dollOk(q)&&near30(q)){const r=eRig(q);if(r){if(!F.doll){F.doll=new Doll(r);DOLLS++;}fkNow(r,q);F.doll.from(q,0,0);F.doll.pin=1;F.doll.rel=null;F.react={t:0,T:0.5,k0:0.03};const J=run?30:16,l=Math.hypot(dx,dz)||1;F.doll.push(2,dx/l*J,0,dz/l*J,F.doll.x[6]-dx/l*0.1+(Math.random()-0.5)*0.24,F.doll.x[7]+0.12,F.doll.x[8]-dz/l*0.1);}}
   if(mind(q)==='fight'){q.pushed=(q.pushed||0)+1;if(q.pushed>2||run&&Math.random()<0.35){q.pushed=0;setTimeout(()=>{if(peds.includes(q)&&q.mode!=='knocked')startFight(q);},900);}}}
 function solidStep(dt){

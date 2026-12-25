@@ -3,7 +3,7 @@
 # CMU motion capture (mocap.cs.cmu.edu, free for any use) and Quaternius' Universal Animation Library 1 and 2 (CC0).
 # Each bone is kept as its turn from the recording's T pose, in the world, 30 a second; the game brings it to each
 # body. The hips' place is in leg lengths. A clip faces +z: a blow's own direction, or where the person looks at its end.
-import sys,json,struct,base64,numpy as np,bvh
+import sys,json,struct,base64,numpy as np,bvh,fight_rig
 from run_clip import q2m,m2q
 W,OUT=sys.argv[1:3];FPS=30
 BONES=['pelvis','spine01','spine02','spine03','neck','head']+[b+s for s in('_L','_R') for b in('clavicle','upperarm','lowerarm','hand','thigh','calf','foot','toes')]
@@ -42,14 +42,20 @@ class Src:                                        # (a T pose, and clips of worl
         s.kind=kind;s.arg=arg
         if kind=='c':
             B=bvh.load(W+'/cmu/%s.bvh'%arg);j=[B['N'].index(CM[b]) for b in BONES];s.P=B['P'][:,j];s.R=B['R'][:,j];s.rate=1/B['dt'];s.T=s.P[0];s.R0=s.R[0]
-        else:s.g=Glb(W+'/%s.glb'%arg);s.M=U1 if arg=='ual1' else U2;R,P=s.g.clip('A_TPose',[s.M[b] for b in BONES]);s.T=P[0];s.R0=R[0]
+        else:
+            s.g=Glb(W+'/%s.glb'%arg);s.M=U1 if arg=='ual1' else U2
+            R,P=s.g.clip('A_TPose',[s.M[b] for b in BONES]);s.T=P[0];s.R0=R[0]
+        if kind=='r':r,p=Src('g',arg).cut('Punch_Enter',0);s.rig=fight_rig.Rig(s,BONES,(r[24],p[24]));r,p=Src('g',arg).cut('Idle_Loop',0);s.rig0=fight_rig.Rig(s,BONES,(r[0],p[0]))
         I=BONES.index;s.leg=np.linalg.norm(s.T[I('thigh_L')]-s.T[I('calf_L')])+np.linalg.norm(s.T[I('calf_L')]-s.T[I('foot_L')])
         s.dir={a:((s.T[I(b)]-s.T[I(a)])/np.linalg.norm(s.T[I(b)]-s.T[I(a)])).round(4).tolist() for a,b in LIMB}
     def cut(s,a,b):
+        if s.kind=='r':return (s.rig0 if a[0]=='R' and a!='Round' else s.rig).clip(*[fight_rig.MOVES[a][i] for i in(3,0)])
         if s.kind=='c':
             n=round((b-a)/s.rate*FPS)+1;at=np.linspace(a+1,b+1,n);i=np.floor(at).astype(int);w=(at-i)[:,None,None];k=np.minimum(i+1,len(s.P)-1);P=s.P[i]*(1-w)+s.P[k]*w
             q=m2q(np.einsum('nqij,qkj->nqik',np.stack([s.R[i],s.R[k]]).reshape(-1,*s.R.shape[1:]),s.R0)).reshape(2,n,len(BONES),4);q[1]*=np.sign((q[0]*q[1]).sum(-1))[...,None]+1e-9;q=q[0]*(1-w)+q[1]*w;return q2m(q/np.linalg.norm(q,axis=-1)[...,None]),P
-        R,P=s.g.clip(a,[s.M[x] for x in BONES]);return np.einsum('nqij,qkj->nqik',R,s.R0),P
+        R,P=s.g.clip(a,[s.M[x] for x in BONES])
+        if b:r2,p2=s.g.clip(b,[s.M[x] for x in BONES]);R,P=np.concatenate([R,r2[1:]]),np.concatenate([P,p2[1:]])        # (a move and its way back)
+        return np.einsum('nqij,qkj->nqik',R,s.R0),P
 S={}
 def src(k,a):
     if (k,a) not in S:S[k,a]=Src(k,a)
@@ -58,12 +64,19 @@ def yaw(v):return np.arctan2(v[0],v[2])
 def front(P,f):                                   # (where the hips face)
     I=BONES.index;h=P[f,I('thigh_L')]-P[f,I('thigh_R')];return np.array([-h[2],0,h[0]])
 OUTJ=dict(fps=FPS,bones=BONES,limb=[a for a,_ in LIMB],src={},clips={})
-def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=None,trim=None):
+def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=None,trim=None,warp=None,fist=0):
     s=src(kind,arg);R,P=s.cut(a,b);I=BONES.index;n=len(R)
     if trim:R,P=R[trim[0]:trim[1]],P[trim[0]:trim[1]];n=len(R)
+    if kind=='r' and fight_rig.MOVES[a][1]:hit=round(fight_rig.MOVES[a][1]*FPS)
+    if warp:                                      # (its own times brought to better ones: a jab that does not hang in the air)
+        f=np.interp(np.arange(round(warp[-1][1]*FPS)+1)/FPS,[w[1] for w in warp],[w[0] for w in warp])*FPS;i=np.minimum(np.floor(f).astype(int),n-2);w=(f-i)[:,None,None];q=m2q(R);A_,B_=q[i],q[i+1]
+        B_=B_*np.where((A_*B_).sum(-1)<0,-1,1)[...,None];q=A_*(1-w)+B_*w;R=q2m(q/np.linalg.norm(q,axis=-1)[...,None]);P=P[i]*(1-w)+P[i+1]*w;n=len(R)
+    if fist:                                      # (a fist is straight on its forearm)
+        for g in('_L','_R'):R[:,I('hand'+g)]=R[:,I('lowerarm'+g)]
     h=None if hit is None else round((hit-a)/s.rate*FPS) if kind=='c' else hit
     if key is not None:r2,p2=s.cut(key-1,key+1);d=p2[-1,I(by)]-p2[-1,0]          # (it faces as this other blow of the recording does)
     elif by:d=P[h,I(by)]-P[h,0]
+    elif face=='as':d=np.array([0,0,1.])                                          # (the library's own front)
     else:d=front(P,{'end':-1,'start':0,'mid':n//2}[face] if isinstance(face,str) else face)
     if kind=='c' and False:d=-d
     y=-yaw(d);c,q=np.cos(y),np.sin(y);Y=np.array([[c,0,q],[0,1,0],[-q,0,c]]);R=np.einsum('ij,nqjk->nqik',Y,R);P=np.einsum('ij,nqj->nqi',Y,P)
@@ -78,7 +91,7 @@ def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=No
         R=q2m(Q/np.linalg.norm(Q,axis=-1)[...,None])
     Q=m2q(R)
     for i in range(1,n):Q[i]*=np.where((Q[i]*Q[i-1]).sum(-1)<0,-1,1)[:,None]
-    k=kind+arg
+    k=('g' if kind=='r' else kind)+arg
     if k not in OUTJ['src']:OUTJ['src'][k]=[s.dir[a] for a,_ in LIMB]
     e=lambda x,m:base64.b64encode(np.clip(np.round(x*m),-32767,32767).astype('<i2').tobytes()).decode()
     OUTJ['clips'][name]=dict(s=k,n=n,q=e(Q,32767),p=e(p,8000),**({} if h is None else {'hit':round(h/FPS,3)}),**({'loop':1} if loop else {}))
