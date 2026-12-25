@@ -1,7 +1,7 @@
 """The lamps of the van, read off photographs (CARS_LOG.md). (s, t): s from the middle of the car out, t up, over the lamp's bounding box."""
 FRONT = dict(mask=.034, rim=.010, depth=.21, bb=True, finish='lamp_silver', parts=[
     ('guide', dict(pts={'from': (.20, .66), 'to': (.95, .99), 'inset': .018}, r=.0052, b=.011, rnd=.010, chm='chrome')),
-    ('bowl', dict(st=(.285, .355), wd=.128, ht=.112, b=.030, yaw=6, r=.42, name='low', beam='low', facets=.016)),
+    ('bowl', dict(st=(.285, .355), wd=.120, ht=.106, b=.042, yaw=6, r=.42, name='low', beam='low', facets=.016)),
     ('bowl', dict(st=(.535, .515), wd=.100, ht=.080, b=.030, yaw=8, r=.42, name='high', facets=.014)),
     ('field', dict(poly=[(.68, .50), (.82, .60), (.86, .76), (.70, .70)], b=.030, mat='reflector', name='indicator_reflector')),
     ('dots', dict(pts=[(.725, .61), (.80, .68)], n=2, r=.010, b=.024, mat='L_ind#', name='indicator', cup=False)),

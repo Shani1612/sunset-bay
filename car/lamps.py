@@ -12,7 +12,7 @@ A car's lamps are a list of parts (car/<name>/lamp.py), read off photographs of 
   field   a tail lamp's bright stepped reflector behind a part of the cover
   clear, amber   zones of the cover that are not red (tail) / not clear (head)"""
 from kit import *
-import surf, hull
+import surf, coach_lamp
 from surf import _chunks, sstep, poly_sd, split, compact
 Z = np.array([0, 0, 1.]); Y = np.array([0, 1., 0])
 
@@ -22,7 +22,7 @@ class Lamp:
         s.bb = bb
         s.c, s.F, s.q, s.base, s.parent, s.out, s.end = c, F, q, base, parent, out, end; s.e = 1 if end == 'front' else -1; s.A = np.array([float(s.e), 0, 0])
         from coach_lamp import plane; s.U, s.D, s.Q = plane(q); s.lo, s.hi = s.Q.min(0), s.Q.max(0); s.depth, s.rim = depth, rim
-        x = np.linspace(s.lo[0] + 5e-4, s.hi[0] - 5e-4, 160); a, b = hull.span([(s.Q, 1)], 0, x); m = np.isfinite(a); s.x, s.a, s.b = x[m], a[m], b[m]; s.w, s.h = s.hi - s.lo
+        x = np.linspace(s.lo[0] + 5e-4, s.hi[0] - 5e-4, 160); a, b = coach_lamp.span([(s.Q, 1)], 0, x); m = np.isfinite(a); s.x, s.a, s.b = x[m], a[m], b[m]; s.w, s.h = s.hi - s.lo
         u = np.linspace(s.lo[0] - .02, s.hi[0] + .02, 90); z = np.linspace(s.lo[1] - .02, s.hi[1] + .02, 50); G_ = np.array(np.meshgrid(u, z, indexing='ij')).reshape(2, -1).T
         far = 3.0; p, miss = surf.cast(F, s.U * G_[:, :1] + Z * G_[:, 1:] + s.D * far, -s.D, far + .2, 220); d = p @ s.D
         if miss.any():                                      # beside the car: as far as the nearest that is on it
@@ -71,7 +71,7 @@ class Lamp:
     def rimmed(s, p, a, w, v, ring_, back):
         """The wall from the inner frame back to a part: along the axis, from where the ring meets the frame to 'back' behind p."""
         n = len(ring_); O = p + ring_[:, :1] * w + ring_[:, 1:] * v; k = np.linspace(.12, -.10, 45); P = (O[:, None] + a * k[None, :, None]).reshape(-1, 3); u, z = P @ s.U, P[:, 2]; d = (P @ s.D - (s.top(u, z) - s.mask_b(u, z))).reshape(n, -1); i = np.maximum((d < 0).argmax(1), 1); i[(d >= 0).all(1)] = 44; r = np.arange(n); t = d[r, i - 1] / np.where(np.abs(d[r, i - 1] - d[r, i]) < 1e-9, 1, d[r, i - 1] - d[r, i]); x = k[i - 1] + (k[i] - k[i - 1]) * np.clip(t, 0, 1)
-        x = np.maximum(x, -back + .002); f = O + a * (x + .0004)[:, None]; e = O - a * back; j = (r + 1) % n; V = np.vstack([f, e]); T = np.vstack([np.column_stack([r, j, r + n]), np.column_stack([j, j + n, r + n])]); return Geo(V, T) + Geo(V, T[:, ::-1])
+        f = O + a * (np.maximum(x, -back) + .0004)[:, None]; e = O + a * (np.minimum(x, -back) - .003)[:, None]; j = (r + 1) % n; V = np.vstack([f, e]); T = np.vstack([np.column_stack([r, j, r + n]), np.column_stack([j, j + n, r + n])]); return Geo(V, T) + Geo(V, T[:, ::-1])
     def aim(s, g, p, a, w, v): M = np.column_stack([w, v, a]); return Geo.of([(q @ M.T + p, t if np.linalg.det(M) > 0 else t[:, ::-1], None if n is None else n @ M.T) for q, t, n in g.p])
     # --- parts
     def proj(s, st, r=.030, b=.030, yaw=0, name='projector', beam='low', ring='chrome', wall='lamp_black', cut=True):
@@ -84,7 +84,7 @@ class Lamp:
     def bowl(s, st, wd=.05, ht=.04, b=.028, yaw=0, name='high', beam='high', r=.35, bulb='bulb', deep=.050, facets=0, wall='reflector'):
         """A bright bowl cut to a rounded window, its bulb in the middle."""
         p, a, w, v = s.spot(st, b, yaw); c = rrect(wd, ht, min(wd, ht) * r, 6); H = lambda x, y: poly_sd(c, np.column_stack([x, y])); s.hole(p, w, v, lambda x, y: H(x, y) - .0006); s.later.append((name + '_wall', lambda: s.rimmed(p, a, w, v, ring_(c, 56) * (1 + .0006 / min(wd, ht)), .010), wall, .22)); R = np.hypot(wd, ht) / 2
-        g = sheet(lambda x, y: -deep + (deep - .010) * np.minimum((np.hypot(x / wd, y / ht) * 1.75) ** 2, 1.) - .010 * 0 - (.0016 * np.abs(np.sin(x * np.pi / facets)) if facets else 0), -wd / 2 - .002, wd / 2 + .002, -ht / 2 - .002, ht / 2 + .002, .0028, [lambda x, y: np.hypot(x, y) - .0062], lambda x, y: H(np.ravel(x), np.ravel(y)).reshape(np.shape(x)) - .0008, .0010, .8); s.add(name + '_reflector', s.aim(g, p, a, w, v), 'reflector', .24)
+        g = sheet(lambda x, y: -deep + (deep - .010) * np.minimum((np.hypot(x / wd, y / ht) * 1.75) ** 2, 1.) - .010 * 0 - (.0016 * np.abs(np.sin(x * np.pi / facets)) if facets else 0), -wd / 2 - .002, wd / 2 + .002, -ht / 2 - .002, ht / 2 + .002, .0028, [lambda x, y: np.hypot(x, y) - .0062], lambda x, y: H(np.ravel(x), np.ravel(y)).reshape(np.shape(x)) - .0008, .0010, .8); s.add(name + '_reflector', s.aim(g, p, a, w, v), 'reflector' if beam == 'ind#' else 'reflector_' + beam, .24)
         k = .0052; s.add(name + '_bulb', s.aim(lathe([(k * .8, -deep - .004), (k, -deep + .010), (k * .9, -deep + .020), (k * .5, -deep + .0245), (0, -deep + .026)], 20), p, a, w, v), bulb if beam not in ('ind#',) else 'L_ind#', .28)
         if beam != 'ind#': s.add(name + '_beam', s.aim(lathe([(.0024, -deep + .002), (.0024, -deep + .016), (0, -deep + .018)], 12), p, a, w, v), 'L_' + beam, .27); s.add(name + '_glare', s.aim(lathe([(.0100, -deep + .0028), (.0068, -deep + .0012)], 24), p, a, w, v), 'L_' + beam, .25)
         s.add(name + '_socket', s.aim(cyl(.011, .030, .003, 20).at(0, 0, -deep - .034), p, a, w, v), 'nylon', .10)

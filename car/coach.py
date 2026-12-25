@@ -20,7 +20,8 @@ def smooth_cells(L, a=.006, b=.012):
     from shapely.ops import unary_union; from shapely.geometry import Polygon
     p = unary_union([Polygon(q).buffer(0) for q in L]).buffer(a, 16).buffer(-a - b, 16).buffer(2 * b, 16).buffer(-b, 16); return [np.array(g.simplify(.0002).exterior.coords)[:-1] for g in (p.geoms if p.geom_type != 'Polygon' else [p]) if g.area > .01]
 def polys(v, n):
-    if (v, n) not in Q_ and n == 'hood' and v == 'top' and n in H.d[v]['cells']: Q_[(v, n)] = smooth_cells([q for q, _ in H.cell(v, n)])
+    if (v, n) not in Q_ and n == 'hood' and v == 'top' and n in H.d[v]['cells']: Q_[(v, n)] = smooth_cells([q for q, _ in H.cell(v, n)]); Q_[(v, n)] = M.REDRAW[(v, n)](Q_[(v, n)]) if hasattr(M, 'REDRAW') and (v, n) in M.REDRAW else Q_[(v, n)]
+    if (v, n) not in Q_ and hasattr(M, 'REDRAW') and (v, n) in M.REDRAW: r = M.REDRAW[(v, n)]; Q_[(v, n)] = r([q for q, _ in H.cell(v, n)] if n in H.d[v]['cells'] else [])
     if (v, n) not in Q_: Q_[(v, n)] = [approximate_polygon(np.vstack([q, q[:1]]), .00025)[:-1] for q, _ in H.cell(v, n)] if n in H.d[v]['cells'] else []
     return Q_[(v, n)]
 def has(v, n): return bool(polys(v, n))
@@ -49,6 +50,13 @@ def wrap_(end, n):
     if hi[k].max() < WID / 2 - .20: return both_(end, n)
     def f(P): y = np.abs(P[:, 1]); a_, b_ = np.interp(P[:, 2], z[k], lo[k]), np.interp(P[:, 2], z[k], hi[k]); Q = P.copy(); Q[:, 1] = np.minimum(y, np.maximum(b_ - .014, (a_ + b_) / 2)); e = np.interp(P[:, 2], zs[m], xe[m]); return np.maximum(np.maximum(c(Q), (e - P[:, 0]) * (1 if fr else -1) - CO.get('lamp_back', 0) * fr), (y - b_ - .022) * .9)
     return f
+def true_(f):
+    """A cell's distance measured along the skin, not across the view: where the skin turns away from the view a gap would come out wider."""
+    def g(P):
+        v = f(P); k = np.nonzero(np.abs(v) < .012)[0]
+        if len(k): p = P[k]; G = np.column_stack([f(p + d) - f(p - d) for d in np.eye(3) * .002]) / .004; n = nm(p); t = G - n * (G * n).sum(1)[:, None]; v = np.array(v, float); v[k] = v[k] / np.clip(np.linalg.norm(t, axis=1), .22, 1.)
+        return v
+    return g
 def lower_(end): return lambda P: P[:, 2]
 
 
@@ -95,7 +103,7 @@ if _t and _g and _share() < .15 and BACK != 'lid': _tail = inter(wrap_('rear', '
 else: _tail = wrap_('rear', 'tail')
 FEATURES = [('wglass', WG, lambda P, n: (P[:, 0] > 0) & (P[:, 2] > BELT - .15) & (n[:, 0] > .12), .0014)] + ([('rglass', cell('rear', 'rwin'), lambda P, n: (P[:, 0] < XT + CO.get('rglass_x', 1.6)) & (P[:, 2] > BELT - .15) & (n[:, 0] < -.12), .0014)] if has('rear', 'rwin') else [])
 FEATURES += [(k, cell('side', k), sd, .0008) for k in ('GF', 'GR', 'GX', 'GQ') if has('side', k)] + [('trim', un(*[cell('side', k) for k in ('dlo_f', 'dlo_r', 'sail', 'dlo_q') if has('side', k)]), sd, .0006)]
-FEATURES += [('head', wrap_('front', 'head'), lambda P, n: (P[:, 0] > XF - .15) & (P[:, 2] > .35), .0018), ('tail', _tail, lambda P, n: P[:, 0] < XR + .15, .0018)]
+FEATURES += [('head', true_(wrap_('front', 'head')), lambda P, n: (P[:, 0] > XF - .15) & (P[:, 2] > .35), .0018), ('tail', true_(_tail), lambda P, n: P[:, 0] < XR + .15, .0018)]
 if has('rear', 'bar'): FEATURES.append(('bar', cell('rear', 'bar'), lambda P, n: P[:, 0] < XR - .2, .0010))
 FEATURES += [(k, cell('front', k), lambda P, n: P[:, 0] > CO.get('front_x', XF + .1), g) for k, g in (('ugrille', 0), ('mouth', 0), ('fog', 0), ('strip', .0008), ('vent', 0)) if has('front', k)]
 if has('rear', 'reflector'): FEATURES.append(('reflector', cell('rear', 'reflector'), lambda P, n: (P[:, 0] < XR) & (n[:, 0] < -.1), .0008))
@@ -347,9 +355,9 @@ def shell(c):
         if n == 'front': w_ = lambda g: g + Geo.of([(v, t[:, ::-1], None) for v, t, _ in g.p]); B('body/liner_front_#', dn(join([w_(lathe([(r, yi + .01), (r, yi - .085), (r - .012, yi - .092), (.60 * r, yi - .092)], 26, 'y', a, b).at(x, 0, z)) for a, b in ((160, 226), (314, 380))])), 'felt')
     # --- bumpers and what is let into them
     F = 'body/bumper_front'; q = piece('fbump'); A(F, whole(skin(q)), CO.get('bumper', 'paint'), 'car', S_, (.75, 0, 0)); A(F, whole(back(q, .0025)), 'plastic_sm'); R = 'body/bumper_rear'; q = piece('rbump'); A(R, whole(skin(q)), CO.get('rbumper', CO.get('bumper', 'paint')), 'car', S_, (-.75, 0, 0)); A(R, whole(back(q, .0025)), 'plastic_sm')
-    if got('fbump', 'lipf'): A('body/splitter', whole(skin(piece('fbump', 'lipf'), CLAD, -.002)), 'plastic', F, S_, (.75, 0, -.18), dirt=.3)
+    if got('fbump', 'lipf'): A('body/splitter', whole(skin(piece('fbump', 'lipf'), CLAD, -.002)), CO.get('lip_mat', 'plastic'), F, S_, (.75, 0, -.18), dirt=.3)
     if got('rbump', 'valance'): A('body/diffuser', join([whole(tint(skin(near(piece(p, 'valance'), [((CO['flap_gap'][0] + CO['flap_gap'][1]) / 2, .43, .05, .12)], .010), CLAD, -.0015), GAPV)[0] if CO.get('flap_gap') else skin(piece(p, 'valance'), CLAD, -.0015)) for p in ('rbump', 'shell') if got(p, 'valance')]), 'plastic', R, S_, (-.75, 0, -.18), dirt=.3)
-    if got('rbump', 'reflector'): A('reflectors', whole(skin(piece('rbump', 'reflector'), CLAD, -.0005)), 'L_tail', R, 'lights', (-.95, 0, 0))
+    if got('rbump', 'reflector'): A('reflectors', whole(skin(piece('rbump', 'reflector'), CLAD, -.0005)), 'reflex_red', R, 'lights', (-.95, 0, 0))
     for k in ('strip', 'vent'):
         if got('', k): A('body/front_' + k, whole(skin(piece('', k), CLAD, .0015)), 'gloss_black', F, S_, (1.0, 0, .05)); A('body/front_' + k, whole(back(piece('', k), .004)), 'plastic_sm')
     if got('gate', 'bar') or got('rbump', 'bar') or got('shell', 'bar'): A('body/tail_bar', join([whole(skin(piece(p, 'bar'), CLAD, .0006)) for p in ('gate', 'rbump', 'shell') if got(p, 'bar')]), CO.get('bar', 'gloss_black'), 'body/tailgate' if BACK != 'barn' else R, S_, (-.95, 0, .3))
@@ -360,14 +368,17 @@ def shell(c):
         for Q in Qs:
             Q = Q if abs(Q[:, 0].mean()) < .1 or k == 'fog' else Q
             if k == 'fog': continue
-            g = honeycomb(Q, .0155, 1.25, .016) if st == 'comb' else slats(Q, {'slats': .030, 'wide': .075, 'fine': .017}.get(st, .030), {'slats': .011, 'wide': .034, 'fine': .005}.get(st, .011), .012) if st != 'vert' else slats(Q, .034, .011, .012, vert=True); g = g if st == 'comb' or abs(Q[:, 0].mean()) > .1 else g + slats(np.column_stack([np.clip(Q[:, 0], -.017, .017), Q[:, 1]]), .034, .009, .008, vert=True); g = g if abs(Q[:, 0].mean()) < .1 else whole(g); A('body/' + k, g, gr.get(k + '_mat', 'gloss_black' if k == 'ugrille' else 'plastic_sm'), F, S_, (1.0, 0, -.02))
+            g = honeycomb(Q, .0155, 1.25, .016) if st == 'comb' else slats(Q, {'slats': .030, 'wide': .075, 'bold': .072, 'fine': .017}.get(st, .030), {'slats': .011, 'wide': .034, 'bold': .036, 'fine': .005}.get(st, .011), .012, .026 if st == 'bold' else .016) if st != 'vert' else slats(Q, .034, .011, .012, vert=True); g = g if st in ('comb', 'bold') or abs(Q[:, 0].mean()) > .1 else g + slats(np.column_stack([np.clip(Q[:, 0], -.017, .017), Q[:, 1]]), .034, .009, .008, vert=True); g = g if abs(Q[:, 0].mean()) < .1 else whole(g); A('body/' + k, g, gr.get(k + '_mat', 'gloss_black' if k == 'ugrille' else 'plastic_sm'), F, S_, (1.0, 0, -.02))
+            if gr.get(k + '_back'): m_ = honeycomb(Q, .0150, 1.3, .034, .0085, .012); A('body/%s_mesh' % k, m_ if abs(Q[:, 0].mean()) < .1 else whole(m_), 'plastic_sm', F, S_, (.96, 0, -.02))     # close mesh behind the bars
             if k + '_ribs' in CO: g = slats(Q, float(np.ptp(Q[:, 0])) / CO[k + '_ribs'], .006, .022 + CO.get(k + '_d', .055) / 2, CO.get(k + '_d', .055) - .02, vert=True); A('body/%s_ribs' % k, g if abs(Q[:, 0].mean()) < .1 else whole(g), 'plastic', F, S_, (.95, 0, -.02))   # the ribs of the duct behind the bars
-            r = ring(Q, 200, .0035); t = tube(front(r, .0005), .0030, 8, True); A('body/%s_trim' % k, t if abs(Q[:, 0].mean()) < .1 else whole(t), gr.get(k + '_trim', 'gloss_black'), F, S_, (1.1, 0, 0))
+            tr_ = gr.get(k + '_rim', .0030); r = ring(Q, 200, .0005 + tr_); t = tube(front(r, .0005), tr_, 10, True); A('body/%s_trim' % k, t if abs(Q[:, 0].mean()) < .1 else whole(t), gr.get(k + '_trim', 'gloss_black'), F, S_, (1.1, 0, 0))
     if has('front', 'fog'):
         for i, Q in enumerate(polys('front', 'fog')):
             C0 = Q[Q[:, 0] > 0].mean(0) if (Q[:, 0] > 0).all() else Q.mean(0); C0 = np.array(CO['fog_c'][:2]) if 'fog_c' in CO else C0; r = CO['fog_c'][2] if 'fog_c' in CO else min(np.ptp(Q, 0).min() / 2 - .008, .040); p = front([[C0[0], C0[1]]], .020)[0]; d = np.array([1., .12, 0]); d /= np.linalg.norm(d); ai = lambda g: g.aim(p, p + d)
             if r > .012: two(c, 'foglamp_#/lens', ai(lathe([(r, 0), (r, .004), (r * .75, .008), (0, .0095)], 36)), 'lens', F, (.95, .15, -.05)); two(c, 'foglamp_#/reflector', ai(lathe([(0, -.020), (r * .5, -.016), (r * .95, .0), (r, .001)], 36) + lathe([(r, -.010), (r + .004, -.006), (r + .005, .004), (r + .001, .006), (r, .003)], 36)), 'reflector', 'foglamp_#/lens', (.85, .14, -.05)); two(c, 'foglamp_#/lamp', ai(cyl(.010, .004, .001, 20).at(0, 0, -.012)), 'L_drl', 'foglamp_#/lens', (.88, .14, -.05))
             break
+    if 'skid' in CO:                                        # an under-guard: a pressed plate from the bumper's lower edge back under the axle, with ribs and slots
+        x0, z0, x1_, z1_, wy = CO['skid']; tk = lambda u: x0 + (x1_ - x0) * u; h_ = lambda u, y: z0 + (z1_ - z0) * u ** .7 + .010 * sstep(.30, .22, np.abs(np.abs(y) / wy - .5) * 2 - .0) * sstep(0, .1, u) - .030 * sstep(.80, 1., np.abs(y) / wy) * -1; n_ = 70, 26; Y_, U_ = np.meshgrid(np.linspace(-1, 1, n_[0]), np.linspace(0, 1, n_[1]), indexing='ij'); w_ = wy * (1 - .16 * U_); V = np.column_stack([tk(U_).ravel(), (Y_ * w_).ravel(), h_(U_, Y_ * wy).ravel()]); i_ = np.arange(n_[0] * n_[1]).reshape(n_); a, b_, c_, d = i_[:-1, :-1].ravel(), i_[1:, :-1].ravel(), i_[1:, 1:].ravel(), i_[:-1, 1:].ravel(); t_ = np.vstack([np.column_stack([a, c_, b_]), np.column_stack([a, d, c_])]); g = Geo(V, t_); o_ = g.p[0][0] + [0, 0, .004]; A('body/skid_plate', g + Geo(o_, t_[:, ::-1]), 'satin', F, S_, (.75, 0, -.30), dirt=.5)
     zp = CO.get('plate_f', .40); x_, tl = lie(front, zp); plate(c, 'body/plate_front', (x_, 0, zp), CO.get('plate_ft', max(-4, min(8, tl))), F, (.95, 0, 0))
     sen = lambda p, d: lathe([(0, .0025), (.007, .0025), (.0085, .0012), (.0088, -.004)], 18).aim(p, np.array(p) + d); zf, zr = CO.get('sensors', (.50, .52)); A('body/parking_sensors_rear', join([sen(rear([[y, zr]])[0], (-1, 0, 0)) for y in (-.60, -.22, .22, .60)]), 'gloss_black', R, S_, (-.95, 0, 0))
     if CO.get('fsensors', 1): A('body/parking_sensors_front', join([sen(front([[y, zf]])[0], (1, 0, 0)) for y in (-.60, .60)]), 'gloss_black', F, S_, (.95, 0, 0))

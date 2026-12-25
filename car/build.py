@@ -20,7 +20,7 @@ def key(s):
         named = lambda z: z.strip('- ').split('\n')[0]; own = {'shell': 'the shell', 'doors': 'doors', 'glass': 'glass', 'lamps': 'lamps'}; h = ''.join(z for z in q if named(z) not in own.values() or named(z) == own[w]).encode()
         return hashlib.md5(h + b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('kit.py', 'surf.py', 'hull.py', CAR + '/spec.py', CAR + '/lines.py') + (('lamps.py', 'coach_lamp.py', CAR + '/lamp.py') if w == 'lamps' else ()) + (('cabin.py', 'interior.py') if m == 'cabin' else ()))).hexdigest()
     if not HATCH: h = [os.path.join(HERE, CAR, 'spec.py')] + ([os.path.join(HERE, CAR, 'blueprint_lines.json'), os.path.join(HERE, 'coach.py')] if m in ('coach', 'cabin') else []); return hashlib.md5(b''.join(open(q, 'rb').read() for q in [os.path.join(HERE, f + '.py') for f in (m, 'kit', 'surf', 'pts')] + h)).hexdigest()
-    return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
+    return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['lamps', 'coach_lamp', 'hatch_lamp'] if m == 'lights' else []) + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
 
 def one(name):
@@ -99,7 +99,7 @@ def load():
         p = os.path.join(CACHE, s + '.pkl')
         if os.path.exists(p):
             for d in pickle.load(open(p, 'rb')): N[d['name']] = d if s.split('.')[0] in BODY and s[:8] != 'interior' else wheelbase(d, s.split('.')[0])
-    return N
+    clear(N); return N
 
 
 def quat_y(d):

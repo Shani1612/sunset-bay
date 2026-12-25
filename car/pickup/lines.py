@@ -22,3 +22,27 @@ WRAP = .75                                               # how far round the cor
 CORNER = .033                                            # the corners of the ends built this much fuller: the round between the end and the side takes it off
 FLAT = -1.03, -.96, -2.655, -2.70                                       # behind the cab (between these two) the top is level: the bed's sides
 BEHIND = .800, .012                                     # above this z nothing is further back than the side view's outline (but for so much): the step over the bumper goes right across
+
+
+# the front, tidied: the bonnet's edge without the sheet's two ears, a pocket for the fog lamp without its notches, a skid plate under the mouth
+def _edge(qs):
+    import numpy as np
+    out = []
+    for q in qs: q = np.array(q, float); y = np.abs(q[:, 0]); t = np.clip((y - .34) / .134, 0, 1); lim = 1.083 - .010 * t * t * (3 - 2 * t); k = (y < .474) & (q[:, 1] > 1.06); q[k, 1] = np.minimum(q[k, 1], lim[k]); out.append(q)
+    return out
+def _strip(qs):
+    import numpy as np
+    out = _edge(qs)
+    for q in out: k = q[:, 1] < .70; q[k, 1] = np.maximum(q[k, 1], .672)
+    return out
+def _nose(qs):
+    import numpy as np
+    for q in qs: y = np.abs(q[:, 1]); k = (y < .472) & (q[:, 0] > 2.3); q[k, 0] = np.maximum(q[k, 0], 2.475 - .087 * (y[k] / .472) ** 4)
+    return qs
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+REDRAW = {('front', 'strip'): _strip, ('front', 'nothood'): _edge, ('front', 'fbump'): _edge,
+          ('front', 'fog'): lambda qs: [_round([(.640, .552), (.832, .552), (.846, .640), (.838, .770), (.806, .770), (.776, .690), (.728, .655), (.640, .648)], .012)],
+          ('front', 'mouth'): lambda qs: [_round([(-.405, .492), (.405, .492), (.438, .512), (.392, .612), (-.392, .612), (-.438, .512)], .012)],
+          ('top', 'hood'): _nose}

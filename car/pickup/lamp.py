@@ -9,9 +9,9 @@ FRONT = dict(mask=.032, rim=.010, depth=.21, bb=True, steps=[([(.60, .62), (1.1,
 ])
 REAR = dict(mask=.026, rim=.009, depth=.13, bb=True, parts=[
     ('guide', dict(pts={'from': (.17, .97), 'to': (.05, .06), 'inset': .017, 'long': 1}, r=.0052, b=.011, mat='L_tail', name='tail', rnd=.010, chm='chrome')),
-    ('guide', dict(pts=[(.17, .66), (.46, .66)], r=.0070, wide=2., b=.016, mat='L_brake', name='brake', chm='chrome')),
-    ('guide', dict(pts=[(.16, .57), (.56, .57)], r=.0070, wide=2., b=.016, mat='L_brake', name='brake', chm='chrome')),
-    ('guide', dict(pts=[(.15, .48), (.66, .48)], r=.0070, wide=2., b=.016, mat='L_brake', name='brake', chm='chrome')),
+    ('guide', dict(pts=[(.17, .66), (.46, .66)], r=.0070, wide=2., b=.023, mat='L_brake', name='brake', chm='chrome')),
+    ('guide', dict(pts=[(.16, .57), (.56, .57)], r=.0070, wide=2., b=.023, mat='L_brake', name='brake', chm='chrome')),
+    ('guide', dict(pts=[(.15, .48), (.66, .48)], r=.0070, wide=2., b=.023, mat='L_brake', name='brake', chm='chrome')),
     ('field', dict(poly=[(.13, .27), (.82, .27), (.76, .40), (.14, .40)], b=.028, mat='reflector', name='indicator_reflector')),
     ('dots', dict(pts=[(.26, .335), (.66, .335)], n=3, r=.010, b=.024, mat='L_ind#', name='indicator', cup=False)),
     ('field', dict(poly=[(.11, .10), (.74, .10), (.82, .20), (.12, .20)], b=.028, mat='reflector', name='reverse_reflector')),

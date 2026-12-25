@@ -106,8 +106,33 @@ line, so it goes on with the bonnet, wing and bumper lines as the drawing has th
 | Car | Head lamp (mm: wide x high, deep) | Inside | Tail lamp | Inside |
 |---|---|---|---|---|
 | Sedan | 810 x 224, 200 | three LED eyes, J light guide on the lower edge, indicator along the bonnet | 439 x 145 + 623 x 148 on the lid, 120 | guide round the edge, joined by a strip over the lid; brake bars, amber LEDs before a reflector, clear reverse window |
+| City car | 577 x 338, 190 | light guide along the bonnet and one down the outer edge, projector over a bowl, thin indicator | 227 x 329, 120 | guide in a hook round a clear reverse block, brake bars outside |
+| Estate, taxi | 832 x 237, 200 | J light guide, low and high projectors side by side, indicator along the bonnet | 399 x 204 + 400 x 117, 120 / 100 | guide round the edge over body and tailgate, amber LEDs, clear reverse |
+| Crossover | 650 x 265, 200 | long guide on top with the indicator under it, three LED eyes, short guide in the outer corner | 440 x 274, 120 | guide from the shoulder down, clear reverse block, amber below |
+| Off-roader | 411 x 196, 200 | square guide round three LED eyes, amber corner behind an amber window | 255 x 345, 130 | guide all round, amber on top, two brake bars, clear reverse, ribs |
+| Pickup | 667 x 244, 210 | guide on the lower edge, bowl for high, projector for low, amber bulbs before a reflector | 275 x 368, 130 | guide down the slant, three brake bars, amber window, clear reverse |
+| Van | 666 x 341, 210 | grey reflector box, two bowls with bulbs, guide along the bonnet | 140 x 361, 120 | amber on top, brake bars, clear reverse, ribs |
+| Coupe | 552 x 173, 200 | two angled light guides round two LED eyes, dark box | 454 x 184, 130 | smoked cover, wide L-shaped guide, chevron brake, red reflector at the end |
+| Hatchback | 806 x 234, 200 | as the estate | 358 x 154 + 374 x 92, 120 / 100 | C-shaped guide over body and tailgate, amber LEDs, clear reverse |
 
 Sedan, what the pictures showed and was put right: saw-tooth shading on the inner frame (its edges now cut along the lines); panel pieces showing inside; lit red looked orange; beam blobs on the road.
+
+Put right on the way:
+- Gap round a lamp: it was measured in the front view, so where the bumper turns under, 3.6 mm became about 10 and one looked in (coupe). It is now measured along the skin (`coach.true_`); that also took the teeth out of the coupe's lamp corner.
+- Bumper reflectors glowed with the tail lamps; they are plain red reflectors now.
+- A lit bulb left its bowl dark (van): the bowl now shines too.
+- Lit red looked orange, and the red and amber light on the paint was too strong: both weaker.
+
+The pickup's front, which did not look right: one saw through the thin grille bars into the engine bay, the bonnet's front edge had two bumps, the fog lamps sat in
+torn holes, and below the bumper was nothing. Now: five heavy bars before a close honeycomb, a thicker satin frame round it, a straight bonnet edge, a real pocket for each fog lamp,
+honeycomb in the lower mouth and a satin plate under it. The overall outline is unchanged. The redrawn lines are in `car/pickup/lines.py` (`REDRAW`).
+
+After the lamps every car was checked again (`car_blueprint.py`, `car_poke.py`, `car_dims.py`): outline, nothing sticking out of the skin, sizes: all pass. Two were put right on the way:
+the van's low-beam bowl came 8 mm through its glass (set 12 mm deeper), and the pickup's brake bars 6 mm and its skid plate 31 mm below the outline.
+
+The light versions: a lamp is one face with its picture on it. `lamp_pics.py` photographs each lamp of the full model straight on (512 x 400 a car, 30 KB): one picture as it looks unlit, one
+that says what shines when (red: day light or tail, green: beam or brake, blue: indicator, white: reverse), so a far lamp keeps its real light guides and needs no extra draws. The middle and
+far versions are one mesh each (colours on the points): one draw a car, 3 before.
 
 ## Photographs looked at (commons.wikimedia.org, File:...)
 - city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG

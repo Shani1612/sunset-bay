@@ -6,11 +6,11 @@ import os, sys, json, struct, io, numpy as np, pyfqmr
 from scipy.spatial import cKDTree
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE]
-import meshoptimizer as MO, surf; from surf import _chunks
+import meshoptimizer as MO, surf, lamp_pics as LP; from surf import _chunks
 from spec import C as SP, CAR, HATCH
 from build import RAW
-OUT = os.path.join(HERE, '..', 'city', 'assets', 'car', (CAR if not HATCH else 'hatch') + '.glb')
-LAMP = ['drl', 'tail', 'brake', 'indL', 'indR', 'rev', 'lens', 'refl']; LCOL = ['#f1f3f4', '#7d0f12', '#6d0b0e', '#c9721c', '#c9721c', '#dfe3e6', '#cfd8de', '#8f1114']
+from game import GAME
+OUT = os.path.join(HERE, '..', 'city', 'assets', 'car', (CAR if not HATCH else 'hatch') + '.glb'); PLAIN = RAW.replace('.glb', '_game.glb')
 # the parts kept in the near level, and how many triangles each may have; the first that fits holds
 KEEP = [('seat_L/cushion', 260), ('seat_L/backrest', 300), ('seat_L/headrest', 110), ('seat_R/cushion', 260), ('seat_R/backrest', 300), ('seat_R/headrest', 110), ('rear_seat/cushion', 260), ('rear_seat/backrest', 170), ('rear_seat/headrest', 70), ('third_seat', 150),
         ('trim/pillars', 230), ('trim/headliner', 300), ('trim/side_lower', 130), ('trim/boot', 140), ('trim/cargo', 200), ('trim/bulkhead', 120), ('trim/parcel', 40), ('trim/visor', 24), ('trim/mirror', 60), ('trim/tailgate_card', 80), ('trim/carpet', 130), ('trim/toe', 40), ('trim/', 0),
@@ -18,19 +18,18 @@ KEEP = [('seat_L/cushion', 260), ('seat_L/backrest', 300), ('seat_L/headrest', 1
         ('console/body', 340), ('console/selector_lever', 100), ('console/selector_gaiter', 80), ('console/armrest', 80), ('console/handbrake', 40), ('console/', 0), ('pedals/bracket', 0), ('pedals/', 60),
         ('steering/wheel/rim', 460), ('steering/wheel/hub', 170), ('steering/wheel/airbag', 90), ('steering/wheel/', 60), ('steering/column_shroud', 70), ('steering/stalk', 24), ('steering/', 0), ('belts/webbing', 16), ('belts/', 0),
         ('door_FL/inner', 520), ('door_FL/card_cloth', 60), ('door_FL/card_lever', 50), ('door_FL/card_speaker', 110), ('door_FL/card_pull', 60), ('door_FL/card_switches', 40), ('door_FL/card', 420), ('door_FR/card', 170), ('door_RL/card', 170), ('door_RR/card', 170), ('body/side_frame_L', 420), ('body/aperture_seal_F_L', 260),
-        ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 100), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed', 260), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0),
-        ('headlamp', {'housing': 420, 'bezel': 90, 'projector_ring': 40, 'projector': 80, 'low_beam': 40, 'high_reflector': 110, 'high_beam': 20, 'drl': 200, 'indicator': 80, 'lens': 0, '': 0})]
+        ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 100), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed', 260), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0)]
 GLASS = ('glass', 'glass_tint', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='gloss_black', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
 
 
-def read(path):
+def read(path, more=False):
     b = open(path, 'rb').read(); n = struct.unpack('<I', b[12:16])[0]; J = json.loads(b[20:20 + n]); B = b[28 + n:]; P = []; up = {}; at = {}
     def acc(i): a = J['accessors'][i]; v = J['bufferViews'][a['bufferView']]; t = {5120: np.int8, 5121: np.uint8, 5122: np.int16, 5123: np.uint16, 5125: np.uint32, 5126: np.float32}[a['componentType']]; k = dict(SCALAR=1, VEC2=2, VEC3=3, VEC4=4)[a['type']]; st = v.get('byteStride') or k * np.dtype(t).itemsize; q = np.frombuffer(B, np.uint8, st * a['count'], v.get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(a['count'], st)[:, :k * np.dtype(t).itemsize].copy().view(t).reshape(a['count'], k); return q / {5120: 127., 5122: 32767.}[a['componentType']] if a.get('normalized') and a['componentType'] in (5120, 5122) else q
     def rot(q): x, y, z, w = q; return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)], [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)], [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)]])
     def go(i, R, o, chain):
         d = J['nodes'][i]; o = o + R @ np.array(d.get('translation', (0, 0, 0)), float); R = R @ rot(d.get('rotation', (0, 0, 0, 1))); chain = chain + (d['name'],); at[d['name']] = (o, R, d.get('extras', {}))
         if 'mesh' in d:
-            for p in J['meshes'][d['mesh']]['primitives']: a = p['attributes']; P.append(dict(name=d['name'], chain=chain, mat=J['materials'][p['material']]['name'], v=acc(a['POSITION'])[:, :3] @ R.T + o, n=acc(a['NORMAL'])[:, :3] @ R.T, t=acc(p['indices']).reshape(-1, 3).astype(int)))
+            for p in J['meshes'][d['mesh']]['primitives']: a = p['attributes']; P.append(dict(name=d['name'], chain=chain, mat=J['materials'][p['material']]['name'], v=acc(a['POSITION'])[:, :3] @ R.T + o, n=acc(a['NORMAL'])[:, :3] @ R.T, t=acc(p['indices']).reshape(-1, 3).astype(int), **(dict(ad=np.minimum(acc(a['_AD']) / (255. if acc(a['_AD']).max() > 1.01 else 1.), 1.), uv=acc(a['TEXCOORD_0']).astype(float) if 'TEXCOORD_0' in a else None) if more else {})))
         for c in d.get('children', []): go(c, R, o, chain)
     go(0, np.eye(3), np.zeros(3), ()); M = {m['name']: m for m in J['materials']}; return P, at, M
 
@@ -143,9 +142,16 @@ def main():
     def add(node, mat, m, off=0.):
         """A piece of mesh in a node, by the colour it has; (points, normals, triangles) in the file's axes."""
         if m is None or not len(m[2]): return
-        v, n, t = m; k, u = ('paint', (0, 0)) if mat == 'paint' else ('glass', (0, 0)) if mat in GLASS else ('plate', (0, 0)) if mat == 'plate' else ('lamps', ((lampc.get(mat[2:], 6) + .5) / 8, .5)) if mat[:2] == 'L_' and mat[2:] not in ('dome', 'plate') else ('lamps', (7.5 / 8, .5)) if mat == 'refl' else ('trim', None)
+        v, n, t = m; k, u = ('paint', (0, 0)) if mat == 'paint' else ('glass', (0, 0)) if mat in GLASS else ('plate', (0, 0)) if mat == 'plate' else ('lamps', LP.CELLUV(lampc.get(mat[2:], 6))) if mat[:2] == 'L_' and mat[2:] not in ('dome', 'plate') else ('lamps', LP.CELLUV(7)) if mat == 'refl' else ('trim', None)
         if u is None: c = cell(same.get(mat, mat)); u = ((c % 8 + .5) / 8, (c // 8 + .5) / 8)
         G.setdefault(KN + node, {}).setdefault(k, []).append((v - off, n, t, np.tile(u, (len(v), 1))))
+    LS = LP.sheets(KN, os.path.dirname(RAW), HATCH); lamps_ = [LS[2][k] for k in LS[2]]
+    def lampskin(node, X, N0, side):
+        """The lamps' own faces, each lamp with its picture on it."""
+        q = X.reshape(-1, 3, 3) * [side, 1, 1] + mid; q = np.stack([q[..., 2], q[..., 0], q[..., 1]], -1); c = q.mean(1); n0 = N0.reshape(-1, 3, 3).mean(1) * [side, 1, 1]; D = np.stack([surf.poly_sd(l[2], np.column_stack([c @ l[0], c[:, 2]])) + np.abs(c @ l[1] - l[3].ev(c @ l[0], c[:, 2])) + .03 * (1 - np.column_stack([n0[:, 2], n0[:, 0], n0[:, 1]]) @ l[1]) for l in lamps_]); w = D.argmin(0)
+        for i, l in enumerate(lamps_):
+            if not (w == i).any(): continue
+            v, n, t = pack_(X.reshape(-1, 3, 3)[w == i].reshape(-1, 3), N0.reshape(-1, 3, 3)[w == i].reshape(-1, 3)); p = v * [side, 1, 1] + mid; G.setdefault(KN + node, {}).setdefault('lamps', []).append((v, n, t, LP.place(np.column_stack([p[:, 2], p[:, 0], p[:, 1]]), [l])))
     def tuck(W):
         """A part that was under the outside stays under it."""
         X = (W + mid) @ AXI.T[:, :].T if 0 else np.column_stack([W[:, 2] + mid[2], W[:, 0], W[:, 1]]); f = _chunks(F_, X, 40000); m = (f > -.012) & (f < .06)
@@ -153,21 +159,17 @@ def main():
         return W
     by = {}
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
-    lit = [(p['mat'], p['v'][::5] - mid) for p in P if p['mat'][:2] == 'L_' and p['mat'][2:] in ('tail', 'brake', 'indL', 'rev') and p['v'][:, 2].mean() < mid[2] and p['v'][:, 0].mean() > -.05]; LT = (cKDTree(np.vstack([v for _, v in lit])), np.concatenate([np.full(len(v), i) for i, (_, v) in enumerate(lit)])) if lit else None
-    front = [p['v'][::3] - mid for p in P if p['mat'] in ('L_drl', 'L_low', 'L_high') and p['v'][:, 0].mean() > 0]; FT = cKDTree(np.vstack(front)) if front else None; CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray')
+    CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray')
     if not HATCH: F_DARK['trim'] = K.PAINT_TRIM
     def outside(h, gaps, target, node, near):
-        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else (pan != 'under'); keep |= np.isin(lab, F_WIN); dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
+        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
         well = (pan == 'arch') & ~np.isin(lab, F_WIN); mat[well] = 'well'
         for f in set(lab):
             s = (lab == f) & ~well
             if f == '' or not s.any(): continue
             if f == 'gap': mat[s] = 'seal'
             elif f in F_WIN: mat[s] = 'glass' if near else 'window'
-            elif f == 'head':
-                if near: mat[s] = 'lens'
-                else: mat[s] = 'housing'; d = FT.query(c[s])[0] if FT else np.full(s.sum(), 9.); mat[np.flatnonzero(s)[d < (.014 if node == '_lod1' else .022)]] = 'L_drl'
-            elif f == 'tail': mat[s] = np.array([m for m, _ in lit], object)[LT[1][LT[0].query(c[s])[1]]] if LT else 'L_tail'
+            elif f in ('head', 'tail'): mat[s] = 'lamp'
             else: mat[s] = CO.get('clad_mat', F_DARK.get(f, 'plastic')) if f == 'clad' else F_DARK.get(f, 'plastic')
         door = pan == 'FD' if near else np.zeros(len(t), bool); half = slim(v, n, t, np.array(['%s|%s' % ('d' if d else 'b', m) for d, m in zip(door, mat)]), target)
         for key, (x, k, f) in half.items():
@@ -175,7 +177,7 @@ def main():
             for side in (1, -1):
                 X = f3(x) - mid; N0 = f3(k)
                 if m == 'well': X[:, 0] -= .17
-                X[:, 0] *= side; N0[:, 0] *= side; g = f if side > 0 else f[:, ::-1]; dn = d == 'd' and side > 0; add('_door' if dn else node, 'L_indR' if side < 0 and m == 'L_indL' else m, pack_(X[g].reshape(-1, 3), N0[g].reshape(-1, 3)), hinge if dn else 0.)
+                X[:, 0] *= side; N0[:, 0] *= side; g = f if side > 0 else f[:, ::-1]; dn = d == 'd' and side > 0; lampskin(node, X[g].reshape(-1, 3), N0[g].reshape(-1, 3), side) if m == 'lamp' else add('_door' if dn else node, 'L_indR' if side < 0 and m == 'L_indL' else m, pack_(X[g].reshape(-1, 3), N0[g].reshape(-1, 3)), hinge if dn else 0.)
     outside(.013, True, 14000, '_body', True); outside(.015, False, 4200, '_lod1', False); outside(.022, False, 1300, '_lod2', False)
     if not HATCH: slats(add, cell, mid)
     else: slats(add, cell, mid)
@@ -186,22 +188,27 @@ def main():
         if mat == 'plate' and 'plate' in name:
             q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; add('_body', 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))); continue
         b = next((b for k, b in KEEP if k in name), 0)
-        if isinstance(b, dict): b = next(x for k, x in b.items() if name.endswith('/' + k) or k == '')
+        if isinstance(b, dict): b = next(x for k, x in b.items() if name.endswith(k))
         if not b: continue
-        allt = sum(len(p['t']) for (n2, _), q in by.items() if n2 == name for p in q); node = '_steer' if 'steering/wheel' in L_[0]['chain'] else '_door' if 'door_FL_hinge' in L_[0]['chain'] else '_body'; off = sc if node == '_steer' else hinge if node == '_door' else 0.
+        allt = sum(len(p['t']) for (n2, _), q in by.items() if n2 == name for p in q); node = '_steer' if 'steering/wheel' in L_[0]['chain'] else '_door' if 'door_FL_hinge' in L_[0]['chain'] else '_taxi' if name.startswith('taxi') else '_body'; off = sc if node == '_steer' else hinge if node == '_door' else 0.
         for p in L_:
             if os.environ.get('SAY'): print(name, mat, len(p['t']), b)
             X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .004; add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
         if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'step' in name) and mat not in GLASS:
-            for lv, k in (('_lod1', .28), ('_lod2', .09)): [add(lv, mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
+            for lv, k in (('_lod1', .28), ('_lod2', .09)): [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
     for lv, seg, l in (('_wheel', 26, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
         for m, v, n, t in wheel(seg, l):
             if lv == '_wheel': add(lv, m, (v, n, t)); continue
             for x in (1, -1):
                 for z in (wc[2], pos('wheel_RL')[2]): add(lv, m, (v * [x, 1, 1] + [x * wc[0], wc[1], z], n * [x, 1, 1], t if x > 0 else t[:, ::-1]))
+    for lv, k in (('_lod1', 14), ('_lod2', 9)):                 # the wheel wells
+        for z in (wc[2], pos('wheel_RL')[2]):
+            r = SP['tyre']['r'] + .085; a = np.linspace(-.35, np.pi + .35, k); x0, x1 = WI / 2 - .055, wc[0] - SP['tyre']['half'] - .05; e = np.column_stack([0 * a, wc[1] + r * np.sin(a), z + r * np.cos(a)]); V = np.vstack([e + [x0, 0, 0], e + [x1, 0, 0], [[x1, wc[1], z]]]); j = np.arange(k - 1)
+            F = np.vstack([np.column_stack([j, j + 1, j + k]), np.column_stack([j + 1, j + k + 1, j + k]), np.column_stack([j + k, j + k + 1, 0 * j + 2 * k])])
+            for x in (1, -1): add(lv, 'well', (V * [x, 1, 1], np.tile([float(x), 0, 0], (len(V), 1)), F if x > 0 else F[:, ::-1]))
     if os.environ.get('SAY'): print({(n, k): [len(q[2]) for q in L_] for n, g in G.items() for k, L_ in g.items()})
     R = {}; T = {}
-    for nn in ('_body', '_door', '_wheel', '_steer', '_lod1', '_lod2'):
+    for nn in ('_body', '_door', '_wheel', '_steer', '_lod1', '_lod2') + (('_taxi', '_taxi1') if CAR == 'wagon' and not HATCH else ()):
         g = R[KN + nn] = {}
         for k, L_ in G[KN + nn].items(): o = np.cumsum([0] + [len(q[0]) for q in L_]); g[k] = [np.vstack([q[0] for q in L_]), np.vstack([q[1] for q in L_]), np.vstack([q[2] + a for q, a in zip(L_, o)]), np.vstack([q[3] for q in L_])]
         T[nn] = sum(len(q[2]) for q in g.values())
@@ -210,8 +217,19 @@ def main():
     assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#0c0d0e', 0, .7), window=('#0a0d0f', 0, .08), refl=('#8f1114', 0, .3))
     for i, m in enumerate(cells):
         h, me, ro = own.get(m) or ((MT[m]['c'], MT[m]['m'], MT[m]['r']) if m in MT else own['mesh']); h = '#0b1216' if m == 'screen' else h; r, c = i // 8 * 8, i % 8 * 8; col[r:r + 8, c:c + 8] = [int(h[q:q + 2], 16) for q in (1, 3, 5)]; mr[r:r + 8, c:c + 8] = (255, round(255 * max(ro, .06)), round(255 * me))
-    lamp = np.array([[[int(h[i:i + 2], 16) for i in (1, 3, 5)] for h in LCOL]], np.uint8); X = extras(P, at, mid, L, WI, HI, hinge, sc); write(R, X, [png(col), png(mr), png(lamp)]); near = T['_body'] + T['_door'] + 4 * T['_wheel'] + T['_steer']
-    print('%s: near %d (body %d, door %d, 4 wheels %d, steering %d), middle %d, far %d triangles; meshes near %d, middle %d, far %d; %.2f MB' % (KN, near, T['_body'], T['_door'], 4 * T['_wheel'], T['_steer'], T['_lod1'], T['_lod2'], sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2']), os.path.getsize(OUT) / 1e6)); json.dump(dict(near=near, middle=T['_lod1'], far=T['_lod2'], meshes=[sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2'])]), open(os.path.join(os.path.dirname(RAW), 'lods.json'), 'w'))
+    for nn in ('_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
+        if KN + nn not in R: continue
+        g = R[KN + nn]; V = []; o = 0
+        for k, (v, n, t, uv) in g.items():
+            N = len(v); C = np.zeros((N, 4), np.uint8); Q = np.zeros((N, 4), np.uint8); Q[:] = (115, 82, 0, 0); C[:] = (255, 255, 255, 255)
+            if k == 'glass': C[:] = (10, 13, 15, 0); Q[:] = (0, 15, 0, 0)
+            elif k == 'plate': C[:] = (240, 190, 0, 0); Q[:] = (0, 102, 0, 0)
+            elif k == 'lamps': C[:, 3] = 0; Q[:] = (0, 18, 255, 0)
+            elif k == 'trim': i, j = (uv[:, 1] * 64).astype(int), (uv[:, 0] * 64).astype(int); C[:, :3] = col[i, j]; C[:, 3] = 0; Q[:, 0] = mr[i, j, 2]; Q[:, 1] = mr[i, j, 1]
+            V.append((v, n, t + o, uv if k == 'lamps' else np.tile(LP.CELLUV(6), (N, 1)), C, Q)); o += N
+        R[KN + nn] = dict(far=[np.vstack([q[i] for q in V]) for i in range(6)])
+    X = extras(P, at, mid, L, WI, HI, hinge, sc); write(R, X, [png(col), png(mr), LS[0], LS[1]]); near = T['_body'] + T['_door'] + 4 * T['_wheel'] + T['_steer']
+    print('%s: near %d (body %d, door %d, 4 wheels %d, steering %d), middle %d, far %d triangles; meshes near %d, middle %d, far %d; %.2f MB' % (KN, near, T['_body'], T['_door'], 4 * T['_wheel'], T['_steer'], T['_lod1'], T['_lod2'], sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2']), os.path.getsize(PLAIN) / 1e6)); json.dump(dict(near=near, middle=T['_lod1'], far=T['_lod2'], meshes=[sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2'])]), open(os.path.join(os.path.dirname(RAW), 'lods.json'), 'w'))
 
 
 def slats(add, cell, mid):
@@ -238,11 +256,11 @@ def slats(add, cell, mid):
 
 def extras(P, at, mid, L, WI, HI, hinge, sc):
     """The measures the game drives by (game axes: x the car's left, y up, z forward)."""
-    f, r = at['wheel_FL'][0] - mid, at['wheel_RL'][0] - mid; e = dict(wheels_front=f[2], wheels_rear=r[2], track=(f[0] + r[0]) / 2, wheel_r=SP['tyre']['r'], half_width=WI / 2, length=L, seat=[sc[0], sc[1] - .50, sc[2] - .30], door_hinge=list(hinge), door_open=1.13, steer_c=list(sc), high=HI); q = at[[n for n in at if n.startswith('steering/wheel')][0]]; a = np.array(q[2].get('axis', (0, .35, -.94)), float); a = q[1] @ a; a = a * (-1 if a[2] > 0 else 1); e['steer_n'] = list(a / np.linalg.norm(a)); e.update(SP.get('game', {})); return {k: [round(float(z), 4) for z in v] if isinstance(v, (list, tuple)) else round(float(v), 4) if isinstance(v, (float, np.floating)) else v for k, v in e.items()}
+    f, r = at['wheel_FL'][0] - mid, at['wheel_RL'][0] - mid; e = dict(wheels_front=f[2], wheels_rear=r[2], track=(f[0] + r[0]) / 2, wheel_r=SP['tyre']['r'], half_width=WI / 2, length=L, seat=[sc[0], sc[1] - .50, sc[2] - .30], door_hinge=list(hinge), door_open=1.13, steer_c=list(sc), high=HI); q = at[[n for n in at if n.startswith('steering/wheel')][0]]; a = np.array(q[2].get('axis', (0, .35, -.94)), float); a = q[1] @ a; a = a * (-1 if a[2] > 0 else 1); e['steer_n'] = list(a / np.linalg.norm(a)); e.update(GAME[CAR if not HATCH else 'hatch']); return {k: [round(float(z), 4) for z in v] if isinstance(v, (list, tuple)) else round(float(v), 4) if isinstance(v, (float, np.floating)) else v for k, v in e.items()}
 
 
 def write(G, X, pics):
-    buf = bytearray(); views, acc, meshes, nodes = [], [], [], []; order = ('paint', 'glass', 'trim', 'lamps', 'plate')
+    buf = bytearray(); views, acc, meshes, nodes = [], [], [], []; order = ('paint', 'glass', 'trim', 'lamps', 'plate', 'far')
     def raw(b, **k):
         while len(buf) % 4: buf.append(0)
         views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(b), **k)); buf.extend(b); return len(views) - 1
@@ -251,12 +269,12 @@ def write(G, X, pics):
         pr = []
         for k in order:
             if k not in g: continue
-            v, nn, t, uv = g[k]; v = v.astype(np.float32); at = dict(POSITION=put(v, 5126, 'VEC3', 34962, min=v.min(0).tolist(), max=v.max(0).tolist()), NORMAL=put((nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)).astype(np.float32), 5126, 'VEC3', 34962), TEXCOORD_0=put(uv.astype(np.float32), 5126, 'VEC2', 34962)); big = len(v) > 65535; pr.append(dict(attributes=at, indices=put(t.ravel().astype(np.uint32 if big else np.uint16), 5125 if big else 5123, 'SCALAR', 34963), material=order.index(k)))
+            v, nn, t, uv = g[k][:4]; v = v.astype(np.float32); at = dict(POSITION=put(v, 5126, 'VEC3', 34962, min=v.min(0).tolist(), max=v.max(0).tolist()), NORMAL=put((nn / np.maximum(np.linalg.norm(nn, axis=1, keepdims=True), 1e-9)).astype(np.float32), 5126, 'VEC3', 34962), TEXCOORD_0=put(uv.astype(np.float32), 5126, 'VEC2', 34962)); at.update({} if k != 'far' else dict(_COL=put(g[k][4], 5121, 'VEC4', 34962, normalized=True), _MR=put(g[k][5], 5121, 'VEC4', 34962, normalized=True))); big = len(v) > 65535; pr.append(dict(attributes=at, indices=put(t.ravel().astype(np.uint32 if big else np.uint16), 5125 if big else 5123, 'SCALAR', 34963), material=order.index(k)))
         meshes.append(dict(name=n, primitives=pr)); nodes.append(dict(name=n, mesh=len(meshes) - 1, **(dict(extras=X) if n.endswith('_body') else {})))
-    im = [dict(bufferView=raw(p), mimeType='image/png') for p in pics]; pb = lambda **k: dict(pbrMetallicRoughness=k, doubleSided=True); mats = [dict(name='Paint', **pb(baseColorFactor=[.32, .011, .014, 1], metallicFactor=.45, roughnessFactor=.32)), dict(name='Glass', alphaMode='BLEND', **pb(baseColorFactor=[.004, .0065, .008, .55], metallicFactor=0, roughnessFactor=.05)), dict(name='Trim', **pb(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1))), dict(name='Lamps', **pb(baseColorTexture=dict(index=2), metallicFactor=0, roughnessFactor=.15)), dict(name='Plate', **pb(baseColorFactor=[.888, .54, 0, 1], metallicFactor=0, roughnessFactor=.4))]
+    im = [dict(bufferView=raw(p), mimeType='image/jpeg' if p[:2] == b'\xff\xd8' else 'image/png') for p in pics]; pb = lambda **k: dict(pbrMetallicRoughness=k, doubleSided=True); mats = [dict(name='Paint', **pb(baseColorFactor=[.32, .011, .014, 1], metallicFactor=.45, roughnessFactor=.32)), dict(name='Glass', alphaMode='BLEND', **pb(baseColorFactor=[.004, .0065, .008, .55], metallicFactor=0, roughnessFactor=.05)), dict(name='Trim', **pb(baseColorTexture=dict(index=0), metallicRoughnessTexture=dict(index=1))), dict(name='Lamps', emissiveTexture=dict(index=3), **pb(baseColorTexture=dict(index=2), metallicFactor=0, roughnessFactor=.07)), dict(name='Plate', **pb(baseColorFactor=[.888, .54, 0, 1], metallicFactor=0, roughnessFactor=.4)), dict(name='Far', **pb(metallicFactor=0, roughnessFactor=.4))]
     while len(buf) % 4: buf.append(0)
-    J = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=mats, images=im, textures=[dict(source=i, sampler=0) for i in range(3)], samplers=[dict(magFilter=9728, minFilter=9728)], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))]); j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
-    open(OUT, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf)
+    J = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=mats, images=im, textures=[dict(source=i, sampler=int(i > 1)) for i in range(4)], samplers=[dict(magFilter=9728, minFilter=9728), dict(magFilter=9729, minFilter=9987, wrapS=33071, wrapT=33071)], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))]); j = json.dumps(J, separators=(',', ':')).encode(); j += b' ' * (-len(j) % 4)
+    open(PLAIN, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf)
 
 
-if __name__ == '__main__': main()
+if __name__ == '__main__': import pack; main(); pack.pack(PLAIN, OUT)
