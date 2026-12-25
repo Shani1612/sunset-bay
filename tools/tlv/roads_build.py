@@ -4,7 +4,7 @@ islands and dropped kerbs follow from it, and the markings from each road's line
 Out: city/assets/tlv/roads.json.txt (lines, profiles, where each road ends before its junctions: s0, s1) and azr.json.txt (the drawing, for
 azSurf() in city/index.html).  Run: python (shapely 2.1+, scipy) tools/tlv/roads_build.py [-v]"""
 import ast, hashlib, os, pickle, re, sys, types
-D_ = os.path.dirname(os.path.abspath(__file__)); SRC_ = open(D_ + '/roads_steps.py').read(); TREE_ = ast.parse(SRC_); sys.path.insert(0, D_)
+D_ = os.path.dirname(os.path.abspath(__file__)); SRC_ = open(D_ + '/roads_steps.py').read(); compile(SRC_, 'roads_steps.py', 'exec'); TREE_ = ast.parse(SRC_); sys.path.insert(0, D_)
 MK_ = [(1, 'start')] + [(SRC_[:m.start()].count('\n') + 1, m.group(1)) for m in re.finditer(r'^# @step (\w+)', SRC_, re.M)]
 NOT_ = {'SRC_', 'TREE_', 'MK_', 'SEC_', 'LN_', 'KEY_', 'NOT_', 'DRV_I', 'at_', 'G_', 'keep_', 'D_', 'p_', 'h_'}
 def files_():                                      # (what the steps read)
@@ -12,7 +12,7 @@ def files_():                                      # (what the steps read)
     return b''.join(hashlib.md5(open(f, 'rb').read()).digest() for f in o if os.path.exists(f))
 SEC_ = [[n for n in TREE_.body if a <= n.lineno < (MK_[i + 1][0] if i + 1 < len(MK_) else 1 << 30)] for i, (a, _) in enumerate(MK_)]
 LN_ = SRC_.split('\n'); KEY_ = []; h_ = hashlib.md5(files_())
-for i, (a, _) in enumerate(MK_): h_.update('\n'.join(LN_[a - 1:MK_[i + 1][0] - 1 if i + 1 < len(MK_) else None]).encode()); h_.update(open(D_ + '/zebra_seen.json.gz', 'rb').read() if MK_[i][1] == 'cross' else b''); KEY_.append(h_.hexdigest())
+for i, (a, _) in enumerate(MK_): h_.update('\n'.join(LN_[a - 1:MK_[i + 1][0] - 1 if i + 1 < len(MK_) else None]).encode()); h_.update(open(D_ + '/zebra_seen.json.gz', 'rb').read() if MK_[i][1] == 'cross' else open(D_ + '/paint/hashalom.json', 'rb').read() if MK_[i][1] == 'marks' else b''); KEY_.append(h_.hexdigest())
 CF_ = lambda i: D_ + '/raw-cache-%s.pkl' % MK_[i][1]
 def light_(n): return isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)) or isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) or isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and getattr(n.value.func, 'id', '') == 'prepare'
 def exec_(nodes): exec(compile(ast.Module(nodes, []), D_ + '/roads_steps.py', 'exec'), globals())

@@ -1,0 +1,9 @@
+#!/bin/bash
+# The published page's files from the repo, all of them: tools/test/pub.sh PUB   (CLAUDE.md, Publishing). Models: Draco off, gzip, base64; the people as they are, base64
+set -e; cd "$(dirname "$0")/../.."; PUB=$1; mkdir -p "$PUB/assets" "$PUB/.t"
+python3 city/build_page.py city/index.html "$PUB/index.html"
+one(){ f=$1; PUB=$2; o="$PUB/${f#city/}.txt"; [ "$o" -nt "$f" ] && exit 0; mkdir -p "$(dirname "$o")"
+  case $f in city/assets/npc/*) base64 -w0 "$f" >"$o";; *) t="$PUB/.t/$(echo "$f" | tr / _)"; npx --yes @gltf-transform/cli copy "$f" "$t" >/dev/null 2>&1; gzip -9 <"$t" | base64 -w0 >"$o"; rm "$t";; esac; }
+export -f one; find city/assets -name '*.glb' | xargs -P 3 -I{} bash -c 'one "$1" "$2"' _ {} "$PUB"
+(cd city && find assets -type f ! -name '*.glb') | while read f; do mkdir -p "$PUB/$(dirname "$f")"; cp -u "city/$f" "$PUB/$f"; done
+rmdir "$PUB/.t"; find "$PUB" -type f | wc -l

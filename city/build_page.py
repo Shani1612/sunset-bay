@@ -60,7 +60,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('streetbits', 'cars', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq', 'bus'):
+for m in ('streetbits', 'signals', 'cars', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq', 'bus'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)

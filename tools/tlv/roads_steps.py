@@ -641,11 +641,112 @@ for n_ in [n for n, z in enumerate(ZQ) if survey.inside(*z[:2]) or any(Polygon(s
 for s, (_, r_, *_) in zip(survey.ALL, SVS):
     passg.append(Polygon(s['flush']))
     for c in s['cross']: z = [round(v, 3) for v in survey.crossing(c)]; me = rect(z[:2], z[2:4], (z[5] - z[4]) / 2, z[6]); ZQ.append(z); ZX.append(me); LQ.append((me, c['sig']))
+# ---- the crossing and its kerbs are square to each other (ROADS_RULES.md, 6): it is turned (and moved a little along its street) to the kerbs, and what is
+# still aslant in a kerb is made straight over the whole crossing, going back to the old line in a taper on either side
+def local(c, r=30): return unary_union([AP[i] for i in AT.query(Point(c).buffer(r))]).intersection(Point(c).buffer(r)).union(unary_union([g for d, g in SQA if math.dist(d, c) < r + 8])).difference(unary_union([g for d, g in SQC if math.dist(d, c) < r + 8]))
+def reach(loc, q, v, h, ks, out=5):                # (how far the asphalt goes at each k along the kerb, from the crossing's middle line)
+    u = (v[1], -v[0]); o = []
+    for k in ks:
+        for b in (max(.3, h - 2.5), h * .5, .2):
+            p = Point(q[0] + v[0] * b + u[0] * k, q[1] + v[1] * b + u[1] * k)
+            if loc.covers(p): break
+        else: o.append(None); continue
+        x = LineString([p, (p.x + v[0] * (h - b + out), p.y + v[1] * (h - b + out))]).intersection(loc); x = min(getattr(x, 'geoms', [x]), key=lambda g: g.distance(p)); t = b + x.length; o.append(t if t < h + out - .05 else None)
+    return o
+def slope(S, ks):
+    P_ = [(k, t) for k, t in zip(ks, S) if t is not None]
+    if len(P_) < 4: return None
+    mk, mt = sum(k for k, _ in P_) / len(P_), sum(t for _, t in P_) / len(P_); return sum((k - mk) * (t - mt) for k, t in P_) / sum((k - mk) ** 2 for k, _ in P_)
+import statistics
+LNB = [e['q'].buffer(min(1.7, e['hl'], e['hr']), cap_style=2) for e in flat]; LNT = STRtree(LNB)      # (where one drives: never filled)
+def lanes_(g): return unary_union([LNB[i] for i in LNT.query(g)])
+SQA = []; SQC = []; SQZ = []; SQD = []; KZ = []; nsq = [0, 0, 0]; HB_ = Cut(BL.buffer(.4), 60); WC_ = Cut(W, 60); IC_ = Cut(isl, 60); turned = {}
+BIK = {}                                           # (a surveyed bike crossing goes beside its crossing, to the same kerbs)
+for s in survey.ALL:
+    for g in s['bike']:
+        m_ = [sum(p[i] for p in g) / 4 for i in (0, 1)]; n_ = min((n for n in range(len(ZQ)) if survey.inside(*ZQ[n][:2])), key=lambda n: math.dist(m_, ZQ[n][:2])); z = ZQ[n_]; ks_ = sorted((p[0] - z[0]) * z[2] + (p[1] - z[1]) * z[3] for p in g); BIK.setdefault(n_, []).append([(ks_[0] + ks_[1]) / 2, (ks_[2] + ks_[3]) / 2])
+def spread(S): t = [x for x in S if x is not None]; return max(t) - min(t) if len(t) > len(S) - 2 else 9
+for n_, z in enumerate(ZQ):
+    if opened.contains(Point(z[:2])) and not dk.contains(Point(z[:2])): continue
+    c = z[:2]; W_ = z[6]; loc = local(c, max(z[5], -z[4]) + 9); prepare(loc); v0 = (-z[3], z[2]); sv_ = survey.inside(*c); on_i = any(isl.contains(Point(f(.9))) for _, _, f in ends(z)); ks = [(-.5 + i / 6) * (W_ + .8) for i in range(7)]
+    A0_ = [reach(loc, c, (v0[0] * sg, v0[1] * sg), z[5] if sg > 0 else -z[4], [k * sg for k in ks]) for sg in (1, -1)]; t_ = [slope(a, ks) for a in A0_]
+    if None in A0_[0] and None in A0_[1]: pass
+    best = (spread(A0_[0]) + spread(A0_[1]), 0, 0, c, v0, z[5], -z[4]); B0_ = best
+    if not sv_ and best[0] > .12:
+        near = [q for i, q in enumerate(ZX) if q is not LQ[n_][0] and q.distance(Point(c)) < 30]; an = [math.degrees(math.atan(t)) * k for t, k in zip(t_, (1, -1)) if t is not None]; an = sorted({round(a * f_, 1) for a in an + ([sum(an) / 2] if len(an) > 1 else []) for f_ in (1, .5)} | {0}, key=abs)
+        for m in ((0,) if on_i else (0, 1, -1, 2, -2, 3, -3)):
+            for a in an:
+                if abs(a) > 24 or not a and not m: continue
+                pen = abs(m) * .16 + abs(a) * .012
+                if pen >= best[0]: continue
+                for sn in (1, -1):
+                    r_ = math.radians(a * sn); v = (v0[0] * math.cos(r_) - v0[1] * math.sin(r_), v0[0] * math.sin(r_) + v0[1] * math.cos(r_)); u = (v[1], -v[0]); q = (c[0] + z[2] * m, c[1] + z[3] * m)
+                    S = [reach(loc, q, (v[0] * sg, v[1] * sg), z[5] if sg > 0 else -z[4], [k * sg for k in ks]) for sg in (1, -1)]
+                    if spread(S[0]) > 5 or spread(S[1]) > 5: continue
+                    co = spread(S[0]) + spread(S[1]) + pen
+                    if co >= best[0] - .02: continue
+                    h1, h0 = statistics.median(x for x in S[0] if x is not None), statistics.median(x for x in S[1] if x is not None)
+                    if h1 + h0 > (z[5] - z[4]) + 1.5 or h1 + h0 < 2.4: continue
+                    me = rect((q[0] + v[0] * (h1 - h0) / 2, q[1] + v[1] * (h1 - h0) / 2), u, (h1 + h0) / 2, W_)
+                    if any(g.intersects(me.buffer(.9, join_style=2)) for g in near) or slant(me.buffer(-.5, join_style=2), v) > RR.SLANT: continue
+                    best = (co, m, a * sn, q, v, h1, h0)
+    _, m, a, q, v, h1, h0 = best; nsq[0] += bool(m or a); u = (v[1], -v[0]); T_ = []; k0_, k1_ = -W_ / 2 - .3, W_ / 2 + .3
+    for b0, b1 in BIK.get(n_, []): k0_, k1_ = min(k0_, b0 - .3), max(k1_, b1 + .3)
+    for sg, h in ((1, h1), (-1, h0)):              # (each end's kerb: one straight line at T, from k0 to k1)
+        w = (v[0] * sg, v[1] * sg); uu = (w[1], -w[0]); a0, a1 = (k0_, k1_) if sg > 0 else (-k1_, -k0_); n = max(6, round((a1 - a0) / .5)); kk = [a0 + (a1 - a0) * i / n for i in range(n + 1)]; S = reach(loc, q, w, h, kk, 7); G_ = [x for x in S if x is not None]
+        f = lambda k, t: (q[0] + w[0] * t + uu[0] * k, q[1] + w[1] * t + uu[1] * k); ki = W_ / 2 + .12
+        def hold(T, ti): KZ.append((ti, Polygon([f(-ki, 0), f(ki, 0), f(ki, T), f(-ki, T)]), Polygon([f(-ki, T), f(ki, T), f(ki, T + .7), f(-ki, T + .7)]), Polygon([f(-ki, T), f(ki, T), f(ki + 1.2, T + 1.2), f(-ki - 1.2, T + 1.2)])))      # (what stays through the cleaning below: the crossing's asphalt up to the kerb, the pavement behind it, and round both only small corners)
+        if len(G_) < .6 * len(S): T_.append(h); nsq[2] += 1; continue
+        G_ = sorted(G_); md = Point(q[0] + w[0] * (G_[len(G_) // 2] + .6), q[1] + w[1] * (G_[len(G_) // 2] + .6)); ti = isl.distance(md) < W.distance(md)
+        if ti and not BIK.get(n_): a0, a1 = -ki - .04, ki + .04
+        if G_[-1] - G_[0] < .04 and len(G_) == len(S): T_.append(G_[0]); hold(G_[0], ti); continue
+        T = None
+        md_ = statistics.median(G_); en = [next(x for x in S_ if x is not None) for S_ in (S, S[::-1])]; hol = G_[len(G_) // 2] - sum(en) / 2      # (a round corner is cut to its chord, a bay is filled to its)
+        for T in [md_ + max(-2, min(1.8, G_[int((len(G_) - 1) * p_)] - md_)) for p_ in ((1, .8, .6, .4, .2, 0) if hol < -.12 and not ti else (.1, .3, 0) if hol > .12 else (.7, .5, .3, 0) if ti else (.5, .3, 0))]:
+            L_ = [f(a0, T), f(a1, T)]
+            for sd, a_ in ((0, a0), (1, a1)):      # (the taper: 3 m along the kerb for each metre, 1 at least)
+                for sl_, g_ in [(.6, g) for g in (.5, 1, 1.8, 2.6, 3.6, 5)] + [(1.05, g) for g in (.5, 1, 1.5, 2, 3, 4)]:
+                    kx = a_ + (g_ if sd else -g_); t = reach(loc, q, w, h, [kx], 7)[0]
+                    if t is not None and abs(t - T) < min(g_ * sl_ + .05, 1.6 if ti else 4): break
+                    t = None
+                if t is None: kx, t = a_ + (0 if ti else .4 if sd else -.4), T
+                L_.insert(len(L_) if sd else 0, f(kx, t))
+            lo_, hi_ = G_[0] - .4, max(G_[-1] + .4, T + .9 if ti else 0); kl, kr = [((p[0] - q[0]) * uu[0] + (p[1] - q[1]) * uu[1]) for p in (L_[0], L_[-1])]; tl_, tr_ = [((p[0] - q[0]) * w[0] + (p[1] - q[1]) * w[1]) for p in (L_[0], L_[-1])]
+            ad = Polygon([f(kl, min(lo_, tl_)), *L_, f(kr, min(lo_, tr_))]).buffer(0).difference(loc); cu = Polygon([f(kl, max(hi_, tl_)), *L_, f(kr, max(hi_, tr_))]).buffer(0).intersection(loc)
+            if not ad.is_empty: ad = ad.intersection(unary_union([WC_.at(ad), IC_.at(ad)]))
+            if not cu.is_empty: cu = cu.difference(lanes_(cu))
+            oth = [x for i, x in enumerate(ZX) if x is not LQ[n_][0] and x.distance(md) < 25]; cu = cu.difference(unary_union([x.buffer(.15) for x in oth + [y for y in SQD if y.distance(md) < 25]])) if not cu.is_empty else cu; ad = ad.difference(unary_union([rect(y[:2], y[2:4], (y[5] - y[4]) / 2 + 1.5, y[6] + .8) for y in ZQ[:n_] if math.dist(y[:2], c) < 45])) if not ad.is_empty else ad
+            if ad.is_empty or not HB_.at(ad).intersects(ad): break
+        if ad.area > .001: SQA.append((q, ad))
+        if cu.area > .001: SQC.append((q, cu)); SQZ.append((ti, cu))
+        nsq[1] += 1; T_.append(T); hold(T, ti); loc = loc.union(ad).difference(cu)
+    ln = T_[0] + T_[1] - .16; o = (T_[0] - T_[1]) / 2; z[:] = [round(x, 3) for x in (q[0] + v[0] * o, q[1] + v[1] * o, *u, -ln / 2, ln / 2, W_)]; me = rect(z[:2], u, ln / 2, W_); i = next(i for i, x in enumerate(ZX) if x is LQ[n_][0]); ZX[i] = me; LQ[n_] = (me, LQ[n_][1])
+    SQD.append(me)
+    if n_ in BIK: BIK[n_] = [[(z[0] + u[0] * k + v[0] * t, z[1] + u[1] * k + v[1] * t) for k, t in ((b0, -ln / 2), (b0, ln / 2), (b1, ln / 2), (b1, -ln / 2))] for b0, b1 in BIK[n_]]; SQD += [Polygon(g) for g in BIK[n_]]
+if SQA or SQC:
+    KL = unary_union([lanes_(g) for _, _, g, _ in KZ]); KA = unary_union([g for _, g, _, _ in KZ]); kn = lambda t: unary_union([g for t_, _, g, _ in KZ if t_ == t] or [Polygon()]).difference(KA).difference(BL.buffer(.02)).difference(KL)
+    a_, c_ = unary_union([g for _, g in SQA] + [KA]), unary_union([g for _, g in SQC]); ci = unary_union([g for t, g in SQZ if t] + [kn(True)]).difference(KA); a_ = a_.difference(c_.difference(KA)).difference(kn(True)).difference(kn(False)); cw = unary_union([c_, kn(False)]).difference(KA).difference(ci); c_ = unary_union([cw, ci]); KP = STRtree([g for _, _, g, _ in KZ]); KS = STRtree([g for *_, g in KZ])
+    R = unary_union([R, a_.buffer(.01)]).difference(c_); isl = unary_union([isl, ci.buffer(.01)]).difference(a_.buffer(.01)).difference(cw); W = unary_union([W, cw.buffer(.01)]).difference(a_.buffer(.01)).difference(ci)
+    zn = unary_union([g for _, g in SQA + SQC]).buffer(3.2); zp = polys(zn); zt = STRtree(zp); RC2, IC2, WC2 = Cut(R, 60), Cut(isl, 60), Cut(W, 60); kp = STRtree(SQD); up = []; dn = []; di = []      # (no spikes, no slivers beside them; the corners a little round)
+    for g in zp:
+        q = g.buffer(4); r_ = RC2.at(q).intersection(q); i_, w_ = IC2.at(q).intersection(q), WC2.at(q).intersection(q); no_ = unary_union([SQD[k] for k in kp.query(q)]).buffer(.1)
+        t = r_.difference(r_.buffer(-.6).buffer(.61)).intersection(g).difference(no_); r_ = r_.difference(t)      # (first the slits of asphalt, then what is left of pavement in points and crumbs)
+        hr_ = polys(t)                             # (only this place's: with all of them so far it took a quarter of an hour)
+        for h in hr_: (di if i_.distance(h) < w_.distance(h) else dn).append(h)
+        big = unary_union([KZ[k][3] for k in KS.query(q)] + [KZ[k][2] for k in KP.query(q)]).difference(r_)      # (a crossing's kerb stays straight over its whole width, its corners are cut off beside it)
+        for rad in (1, 1, .3): r_ = unary_union([r_, r_.buffer(rad).buffer(-rad).difference(big)])
+        rest_ = g.difference(r_); keep_ = [h for h in polys(q.difference(r_)) if h.area > 3 or h.distance(q.boundary) < .05]; t = g.difference(unary_union(keep_ or [Polygon()])).difference(BL.intersection(q)); up.append(t.intersection(unary_union([i_, w_] + hr_).buffer(.03)))
+    up, dn, di = (unary_union([h for x in L_ for h in polys(x) if h.area > .003] or [Polygon()]) for L_ in (up, dn, di)); R = unary_union([R.difference(unary_union([dn, di])), up.buffer(.01)]); isl = unary_union([isl, di.buffer(.01)]).difference(up.buffer(.01)); W = unary_union([W, dn.buffer(.01)]).difference(up.buffer(.01)).difference(isl)
+    cr_ = [h for g in (isl, W) for h in polys(g) if h.area < 5 and h.distance(zn) < 1]; cr_ = unary_union(cr_) if cr_ else Polygon(); R = unary_union([R, cr_.buffer(.03)]); isl = isl.difference(cr_.buffer(.03)); W = W.difference(cr_.buffer(.03)); ALL = R
+    AP = [q for i in range(-11, 22) for c_ in [clip(ALL, i * 125, -2300, i * 125 + 125, 2400)] for j in range(-19, 20) for q in polys(c_.intersection(box(i * 125, j * 125, i * 125 + 125, j * 125 + 125)))]; AT = STRtree(AP)
+    for g in (R, isl, W): prepare(g)
+say('crossings squared: turned or moved', nsq[0], 'kerbs made straight', nsq[1], 'left', nsq[2])
+IS_ = Cut(isl, 60)
 for z in ZQ:                                       # (their kerbs dropped, or a way through the island)
     for sg, w, f in ends(z):
         md = Point(f(.9))
         if isl.contains(md):
-            st = [q for q in polys(Polygon([f(-1.5, -z[6] / 2), f(-1.5, z[6] / 2), f(40, z[6] / 2), f(40, -z[6] / 2)]).intersection(isl)) if q.distance(md) < .3]
+            wy_ = Polygon([f(-1.5, -z[6] / 2), f(-1.5, z[6] / 2), f(40, z[6] / 2), f(40, -z[6] / 2)]); st = [q for q in polys(wy_.intersection(IS_.at(wy_))) if q.distance(md) < .3]
             if st and st[0].length < 90: passg.append(st[0])
         elif W.contains(md):
             T = [ray(f(-1, k * (z[6] / 2 - .1)), w) for k in (-1, 1)]
@@ -771,25 +872,46 @@ def offl(q, a, b, o):                              # (the line along q from a to
     if b - a < .05: return []
     P = list(substring(q, a, b).coords); return RR.untwist(P, [(p[0] + n[0] * o, p[1] + n[1] * o) for p, n in zip(P, norms(P))], [o] * len(P))
 CLR = [rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2 + .6, z[6] + (5.2 if q[1] else 2)) for z, q in zip(ZQ, LQ)] + [q.buffer(.5) for q in ZSQ]; CT = STRtree(CLR); MK = []; RI = BU(R, -.12); RI_ = Cut(RI, 60)
+def fair(l):                                       # (ROADS_RULES.md 8: a line bends in a curve, never at a corner: a point every half metre, each drawn toward its neighbours' middle until none turns over BEND degrees)
+    if len(l.coords) < 3 or max(abs(RR.turn(*t)) for t in zip(l.coords, l.coords[1:], l.coords[2:])) <= RR.LINE_BEND: return l
+    n = max(4, round(l.length / .5)); P = np.array([l.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]); O = P.copy()
+    for i in range(400):
+        P[1:-1] += .5 * ((P[:-2] + P[2:]) / 2 - P[1:-1])
+        if i % 8 == 7:
+            d = np.diff(P, axis=0); a = np.arctan2(d[:, 1], d[:, 0]); w = np.abs((np.diff(a) + math.pi) % (2 * math.pi) - math.pi)
+            if w.max() < math.radians(RR.LINE_BEND * .75) or np.hypot(*(P - O).T).max() > .45: break
+    return LineString(P)
+def turns_(l):                                     # (the user's rule: no line in a turn. Where a street turns over TURN_A degrees on a radius under TURN_R: [from, to] along it)
+    n = round(l.length)
+    if n < 6: return []
+    P = [l.interpolate(i / n, normalized=True).coords[0] for i in range(n + 1)]; h = np.unwrap([math.atan2(b[1] - a[1], b[0] - a[0]) for a, b in zip(P, P[1:])]); w = 6; o = []
+    c = [abs(h[min(n - 1, i + w)] - h[max(0, i - w)]) / (min(n - 1, i + w) - max(0, i - w)) * n / l.length > 1 / RR.TURN_R for i in range(n)]; i = 0
+    while i < n:
+        if not c[i]: i += 1; continue
+        j = i
+        while j + 1 < n and any(c[j + 1:j + 5]): j += 1
+        if abs(h[j] - h[i]) > math.radians(RR.TURN_A) or max(h[i:j + 1]) - min(h[i:j + 1]) > math.radians(RR.TURN_A): o.append([(i - 1) * l.length / n, (j + 2) * l.length / n])
+        i = j + 1
+    return o
 def emit(kd, P, k):                                # (what is left of a line between the crossings, whole dashes only)
     if len(P) < 2: return
     l = LineString([p for i, p in enumerate(P) if i == 0 or math.dist(p, P[i - 1]) > 1e-3] or P)
-    if l.length < 1.5: return
-    ob = [CLR[i] for i in CT.query(l)]; g = l.difference(unary_union(ob)) if ob else l
+    if l.length < RR.LINE_MIN: return
+    l = fair(l); ob = [CLR[i] for i in CT.query(l)]; g = l.difference(unary_union(ob)) if ob else l
     if not l.within(unary_union([RI_.at(l).buffer(.01)])): g = g.intersection(RI_.at(l).buffer(.01))
     g = shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g
     for h in getattr(g, 'geoms', [g]):
-        if h.geom_type != 'LineString' or h.length < 1.5: continue
+        if h.geom_type != 'LineString' or h.length < RR.LINE_MIN: continue
         P_ = list(h.coords)                        # (no hook at its ends)
         for _ in (0, 1):
             while len(P_) > 2 and abs(RR.turn(*P_[:3])) > 18: P_.pop(0)
             P_.reverse()
         h = LineString(P_)
-        if h.length < 1.5: continue
+        if h.length < RR.LINE_MIN: continue
         pt = PAT[kd]
         if pt:
             n = int((h.length + pt[1]) / sum(pt))
-            if n < 1: continue
+            if n < 2: continue
             ln = n * sum(pt) - pt[1]; a = (h.length - ln) / 2; h = substring(h, a, a + ln)
         MK.append((kd, k, h))
 def ends_(e): return [(e['s0'], through(e['a']) is None and len(legs[e['a']]) > 1), (e['s1'], through(e['b']) is None and len(legs[e['b']]) > 1)]
@@ -800,6 +922,7 @@ def follow(e, n, f):                               # (the next piece of the same
     if not T or n in TN or e not in T: return None
     o = T[0] if T[1] is e else T[1]; g = o['a'] == n
     return (o, g) if o['k'] in okm and o['k'] not in done_ and cfg(o, g) == cfg(e, f) and o['mp'] == e['mp'] and o['bl'] == e['bl'] else None
+nturn = 0
 for e0 in MKE:
     if e0['k'] in done_: continue
     ch = [(e0, True)]; done_.add(e0['k'])
@@ -815,7 +938,12 @@ for e0 in MKE:
             if v > u: R_ = offl(q['q'], q['s0'] + u, q['s0'] + v, o) if g else offl(q['q'], q['s1'] - v, q['s1'] - u, -o)[::-1]; P += R_[1:] if P and R_ else R_
             s += l
         return P
-    A0, B0 = (.5 if fa else 0), L_ - (.5 if fb else 0)
+    A0, B0 = (.5 if fa else 0), L_ - (.5 if fb else 0); L0_ = line(0); C_ = [p for i, p in enumerate(L0_) if i == 0 or math.dist(p, L0_[i - 1]) > .01]; TU = turns_(LineString(C_)) if len(C_) > 1 else []; nturn += len(TU)
+    def lay(kd, o, a, b):                          # (the line from a to b, but for the turns in between)
+        for u, v in TU + [[b, b]]:
+            if u > a: emit(kd, line(o, a, min(u, b)), k_)
+            a = max(a, v)
+            if a >= b: break
     def zones(kd, o, za, zb):                      # (kd, and nearer the junctions za [(kind, metres)...] / zb)
         a, b = A0, B0; zl = []
         for kk, m in za:
@@ -825,7 +953,7 @@ for e0 in MKE:
             if (b - a) - m < 6: break
             zl.append((kk, b - m, b)); b -= m
         for kk, u, v in zl + [(kd, a, b)]:
-            if kk is not None: emit(kk, line(o, u, v), k_)
+            if kk is not None: lay(kk, o, u, v)
     oc = H - nf * lw; two = nf and nb and not e['one'] and not e['src'].get('sh')      # (sh: one lane for both ways, no line in it)
     if two and nf + nb >= 2 and 2 * H >= 5:
         if nf >= 2 or nb >= 2: zones(2, oc, [], [])
@@ -838,9 +966,9 @@ for e0 in MKE:
     for k in range(1, nb): zones(5 if k == 1 and e['bl'] and not f else 0, -H + k * lw, [(1, 25)] if fa else [], [])
     for sg in (1, -1):
         cy, pk = (e['cr'], e['pr']) if (sg > 0) == f else (e['cl'], e['pl'])
-        if cy: emit(4, line(sg * H, A0, B0), k_); emit(4, line(sg * (H + cy), A0, B0), k_)
-        elif pk and c in ('arterial', 'collector'): emit(4, line(sg * H, A0, B0), k_)
-say('lines', len(MK))
+        if cy: lay(4, sg * H, A0, B0); lay(4, sg * (H + cy), A0, B0)
+        elif pk and c in ('arterial', 'collector'): lay(4, sg * H, A0, B0)
+say('lines', len(MK), 'turns left without', nturn)
 # (the lines through each taper: they open with the lanes; a new lane's begins where it is 2 m wide)
 sm = lambda t: t * t * (3 - 2 * t)
 for n, (q, A, B, g_) in TN.items():
@@ -909,14 +1037,21 @@ say('arrows', len(AR))
 def bits_(h, A): h = h.difference(A); return [q for q in getattr(h, 'geoms', [h]) if q.geom_type == 'LineString' and q.length > .3]
 BK = []
 for s, (A_, r_, *_) in zip(survey.ALL, SVS):
-    MK = [(kd, k, q) for kd, k, h in MK for q in ([h] if not h.intersects(A_) else bits_(h, A_))]; AR = [a for a in AR if not A_.contains(Point(a[:2]))]; ZS = [q for q in ZS if not A_.contains(Point((q[0] + q[4]) / 2, (q[1] + q[5]) / 2))]
+    MK = [(kd, k, q) for kd, k, h in MK for q in ([h] if not h.intersects(A_) else [q for q in bits_(h, A_) if q.length >= RR.LINE_MIN])]; AR = [a for a in AR if not A_.contains(Point(a[:2]))]; ZS = [q for q in ZS if not A_.contains(Point((q[0] + q[4]) / 2, (q[1] + q[5]) / 2))]
     for c in s['along']:
         l = LineString([p for i, p in enumerate([p for k in c['of'] for p in E[k]['P']]) if i == 0 or 1]); l = LineString([p for i, p in enumerate(l.coords) if i == 0 or math.dist(p, l.coords[i - 1]) > .02])
-        for o in c['off']: v = 'x' if 'x' in c else 'z'; b_ = box(c['x'][0], -9e3, c['x'][1], 9e3) if v == 'x' else box(-9e3, c['z'][0], 9e3, c['z'][1]); MK += [(c['kind'], c['of'][0], q) for q in bits_((l.offset_curve(o) if o else l).intersection(b_).intersection(r_.buffer(-.12)), Polygon())]
-    MK += [(c['kind'], -1, q) for c in s['line'] for q in bits_(LineString(c['p']).intersection(r_.buffer(-.12)), Polygon())]
-    for (x0, y0), (x1, y1) in s['stop']: l = math.dist((x0, y0), (x1, y1)); n_ = ((y0 - y1) / l * .15, (x1 - x0) / l * .15); ZS.append([round(v, 2) for v in (x0 - n_[0], y0 - n_[1], x1 - n_[0], y1 - n_[1], x1 + n_[0], y1 + n_[1], x0 + n_[0], y0 + n_[1])])
+        for o in c['off']: v = 'x' if 'x' in c else 'z'; b_ = box(c['x'][0], -9e3, c['x'][1], 9e3) if v == 'x' else box(-9e3, c['z'][0], 9e3, c['z'][1]); MK += [(c['kind'], c['of'][0], q) for q in bits_(fair(l.offset_curve(o) if o else l).intersection(b_).intersection(r_.buffer(-.12)), Polygon())]
+    MK += [(c['kind'], -1, q) for c in s['line'] for q in bits_(fair(LineString(c['p'])).intersection(r_.buffer(-.12)), Polygon())]
+    ra_ = R.intersection(A_).buffer(-.2)
+    for (x0, y0), (x1, y1) in [(g.coords[0], g.coords[-1]) for q in s['stop'] for g in bits_(LineString(q).intersection(ra_), Polygon()) if g.length > 1.5]: l = math.dist((x0, y0), (x1, y1)); n_ = ((y0 - y1) / l * .15, (x1 - x0) / l * .15); ZS.append([round(v, 2) for v in (x0 - n_[0], y0 - n_[1], x1 - n_[0], y1 - n_[1], x1 + n_[0], y1 + n_[1], x0 + n_[0], y0 + n_[1])])
+    pt_ = json.load(open(D + '/paint/hashalom.json')) if s is survey.ALL[0] else {}
+    for q in pt_.get('quads', []): ZS.append(q)
+    for l in pt_.get('outline', []):               # (a painted island's outline keeps its corners: no curve through them)
+        for a, b in zip(l, l[1:]):
+            d_ = math.dist(a, b); t = ((b[0] - a[0]) / d_ * .075, (b[1] - a[1]) / d_ * .075)
+            for g in bits_(LineString([(a[0] - t[0], a[1] - t[1]), (b[0] + t[0], b[1] + t[1])]).intersection(ra_), Polygon()): (x0, y0), (x1, y1) = g.coords[0], g.coords[-1]; ZS.append([round(v, 2) for v in (x0 + t[1], y0 - t[0], x1 + t[1], y1 - t[0], x1 - t[1], y1 + t[0], x0 - t[1], y0 + t[0])])
     for x, y, k, m in s['arrow']: q = E[k]['q']; t = q.project(Point(x, y)); a, b = q.interpolate(max(0, t - 1)), q.interpolate(min(q.length, t + 1)); l = a.distance(b); AR.append([x, y, round((b.x - a.x) / l, 3), round((b.y - a.y) / l, 3), 1, m])
-    for g in s['bike']: BK.append([v for p in g for v in p]); MK += [(7, -1, q) for p in ((g[0], g[1]), (g[3], g[2])) for q in bits_(LineString(p).intersection(r_.buffer(-.28)), Polygon())]
+    for g in [g for L_ in BIK.values() for g in L_]: BK.append([v for p in g for v in p]); MK += [(7, -1, q) for p in ((g[0], g[1]), (g[3], g[2])) for q in bits_(LineString(p).intersection(r_.buffer(-.28)), Polygon())]
 # @step out
 prepare(GR); palm = []; PG_ = {}
 for e in flat:
@@ -939,7 +1074,7 @@ def rings_(g, a=125):                              # (a shape in squares: [squar
         for q in polys(q.buffer(0)):
             if q.area > .05: cx, cz = i * a + 62, j * a + 62; o.setdefault((cx, cz), []).append([cm([(x - cx, y - cz) for x, y in list(r.coords)[:-1]]) for r in [q.exterior] + [h for h in q.interiors if Polygon(h).area > .01]])
     pk = lambda r: base64.b64encode(struct.pack('<%dh' % len(r), *r)).decode(); return [[*k, [[pk(r) for r in q] for q in v]] for k, v in o.items()]
-O = dict(bk=BK, attribution='© OpenStreetMap contributors (ODbL)', road=rings_(Jc), walk=rings_(W), isw=rings_(IP), grass=rings_(GR), gard=rings_(GD), flush=rings_(PS), palm=palm, zq=[z + [1 if q[1] else 0] for z, q in zip(ZQ, LQ)], zs=ZS, mk=[[kd, k] + cm(h.simplify(.01).coords) for kd, k, h in MK], ar=AR,
+O = dict(bk=BK, attribution='© OpenStreetMap contributors (ODbL)', road=rings_(Jc), walk=rings_(W), isw=rings_(IP), grass=rings_(GR), gard=rings_(GD), flush=rings_(PS), palm=palm, zq=[z + [1 if q[1] else 0] for z, q in zip(ZQ, LQ)], zs=ZS, mk=[[kd, k] + cm(h.simplify(.006).coords) for kd, k, h in MK], ar=AR,
          kerb=[[k] + cm(LineString(c).simplify(.012).coords) for k, c in kerb], ramp=[[round(v, 2) for p in q for v in p] for q in ramps])
 # (the parks' lawns, off the asphalt: a street through a park was under its grass)
 m10 = lambda r: [(x / 10, z / 10) for x, z in r]; d10 = lambda r: [[round(x * 10), round(z * 10)] for x, z in list(r.coords)[:-1]]; RC_ = Cut(R, 60); O['park'] = []; npk = 0
@@ -1012,5 +1147,5 @@ for e in E.values():
     ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], sv=1 if e['src'].get('sv1') else 0, type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp']))
 mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in MK] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)])] for a in AR]
-SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).area, 1), sum(any(z[:2] == [round(v, 3) for v in survey.crossing(c)[:2]] for z in ZQ) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
+SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).difference(unary_union([rect(z[:2], z[2:4], (z[5] - z[4]) / 2 + 5, z[6] + 9) for z in ZQ if survey.inside(*z[:2])])).area, 1), sum(any(math.dist(z[:2], survey.crossing(c)[:2]) < 1 for z in ZQ) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
 json.dump(dict(sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))

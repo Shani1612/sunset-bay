@@ -233,6 +233,16 @@ for zi, z in enumerate(ZR):
             miss += not on
         if miss > 1: bad('crossing not joined to a pavement', f(.5, 0).x, f(.5, 0).y)
         if isl_ is not None: ZI[zi].add(isl_); GN[isl_] += 1; ZE.append((isl_, f(.5, 0)))
+KB_ = WK_ + IW_; KBT = STRtree(KB_)
+for z in ZR:                                       # (the crossing lies on the asphalt, climbs nothing, and the kerb at each end is straight and square to it: ROADS_RULES.md, 6)
+    f = lambda h, k: (z[0] - z[3] * h + z[2] * k, z[1] + z[2] * h + z[3] * k); me = Polygon([f(z[4], -z[6] / 2), f(z[5], -z[6] / 2), f(z[5], z[6] / 2), f(z[4], z[6] / 2)]); on = sum(KB_[i].intersection(me).area for i in KBT.query(me, predicate='intersects'))
+    if on > RR.CROSS_ON: bad('crossing not on the asphalt', z[0], z[1], '%.2f m2 on a pavement or an island' % on)
+    for sg, h in ((1, z[5]), (-1, -z[4])):
+        S = []
+        for k in [(i / 8 - .5) * z[6] * .98 for i in range(9)]:
+            p = f(sg * (h - 1.5), k); l = LineString([p, f(sg * (h + 2.5), k)]); q = [l.intersection(KB_[i]).distance(Point(p)) - 1.5 for i in KBT.query(l, predicate='intersects')]; S.append(min(q) if q else 2.5)
+        if max(S) - min(S) > RR.CROSS_KERB: bad('crooked kerb at a crossing', *f(sg * h, 0), '%.2f m over its width' % (max(S) - min(S)))
+        elif min(S) > .6: bad('crossing that stops short of its kerb', *f(sg * h, 0), '%.2f m' % min(S))
 for g, p in ZE:
     if GA[g] < RR.ISLAND_CROSS: bad('crossing on a crumb of an island', p.x, p.y, '%.1f m2' % GA[g])
     if GN[g] < 2: bad('crossing that ends on an island', p.x, p.y)
@@ -354,11 +364,23 @@ for r in J.get('pk', []):
     for q in getattr(k, 'geoms', [k]):
         o_ = unary_union([ROAD[i].intersection(q) for i in RT.query(q)]) if not q.is_empty else q
         if o_.area > 3: c_ = o_.representative_point(); bad('grass over a road', c_.x, c_.y, '%d m2' % o_.area)
+# ---- a line in a turn (the user's rule: none at all; an outline's own corners, over 60 degrees at a point, are none)
+for m_ in J['mk']:
+    if m_[0] not in (0, 3, 6, 8) or len(m_[3]) < 3: continue
+    l_ = LineString(m_[3]); n_ = round(l_.length)
+    if n_ < 6 or any(abs(RR.turn(*t_)) > 60 for t_ in zip(m_[3], m_[3][1:], m_[3][2:])): continue
+    P_ = [l_.interpolate(i / n_, normalized=True).coords[0] for i in range(n_ + 1)]; h_ = [math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])) for a, b in zip(P_, P_[1:])]
+    for i in range(1, n_): h_[i] = h_[i - 1] + (h_[i] - h_[i - 1] + 180) % 360 - 180
+    for i in range(n_):
+        j = min(n_ - 1, i + 14)
+        if j - i > 4 and abs(h_[j] - h_[i]) > RR.TURN_A + 8 and abs(h_[j] - h_[i]) / (j - i) > math.degrees(1 / RR.TURN_R) * 1.15: bad('line in a turn', *P_[(i + j) // 2], '%.0f deg in %d m' % (h_[j] - h_[i], j - i)); break
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:
         for a_, b_, c_ in zip(m_[3], m_[3][1:], m_[3][2:]):
             if abs(RR.turn(a_, b_, c_)) > 20 and min(math.dist(a_, b_), math.dist(b_, c_)) > .3: bad('hook in a marking', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
+            if abs(RR.turn(a_, b_, c_)) > RR.LINE_BEND + 3 and min(math.dist(a_, b_), math.dist(b_, c_)) > .1: bad('corner in a line', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
+        if LineString(m_[3]).length < RR.LINE_MIN - .6: bad('crumb of a line', *m_[3][0], '%.1f m' % LineString(m_[3]).length)
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:
