@@ -1,10 +1,11 @@
 """Brakes: vented 280x22 discs and sliding calipers in front, solid 262x10 with small calipers behind."""
 from kit import *
+from spec import C
 
 
-def disc(r, w, vent, hat):
+def disc(r, w, vent, hat, y0=None):
     """Two faces with fine wear rings, vanes between, a hat with the bolt holes; y is the axle, outward."""
-    y0 = -.030 if vent else -.026; h = w / 2; ri = r - (.056 if vent else .046); hh = w / 2 - .007; rr = np.linspace(ri, r - .002, 15)
+    y0 = y0 or (-.030 if vent else -.026); h = w / 2; ri = r - (.056 if vent else .046); hh = w / 2 - .007; rr = np.linspace(ri, r - .002, 15)
     out = [(ri, y0 + h - .001)] + [(q, y0 + h + (.00025 if i % 2 else -.0001)) for i, q in enumerate(rr)] + [(r, y0 + h - .002)]
     face = lathe([(a, b) for a, b in out][::-1], 96, 'y') + lathe([(a, 2 * y0 - b) for a, b in out], 96, 'y')
     if vent:                                                        # drilled in a spiral, with six shallow wiping slots
@@ -31,10 +32,10 @@ def caliper(R, w, sz):
 def build(c):
     from suspension import S_
     for s, (x, y) in WHEELS.items():
-        f = s[0] == 'F'; k = 1 if y > 0 else -1; R, w, hat = (.140, .022, .074) if f else (.131, .010, .072); y0 = -.030 if f else -.026; U, W = 'upright_' + s, 'wheel_' + s; ang = 175 if f else 20
+        f = s[0] == 'F'; k = 1 if y > 0 else -1; R, w, hat = C['brake']['front' if f else 'rear']; y0 = -.030 if f else -.026; U, W = 'upright_' + s, 'wheel_' + s; ang = 175 if f else 20
         def A(n, g, m, o, par=U, sp=True, turn=True):
             g = g.rot('y', ang) if turn else g; g = g if k > 0 else g.flip(); c.add(par + '/' + n, g.at(x, y, RW), m, par, 'brakes', (o[0], k * o[1], o[2]) if o else None)
-        fc, bd = disc(R, w, f, hat); A('brake_disc', fc, 'disc_face', (0, .60, 0), W, turn=False); A('brake_disc', bd, 'cast_iron', None, W, turn=False)
+        fc, bd = disc(R, w, w > .016, hat, y0); A('brake_disc', fc, 'disc_face', (0, .60, 0), W, turn=False); A('brake_disc', bd, 'cast_iron', None, W, turn=False)
         far = -1 if f else 1; q = (far * .22, .60, 0); sz = 1.0 if f else .82; Y = y0; L = .062 * sz
         A('caliper', caliper(R, w, sz).at(0, Y, 0), 'cast_iron' if False else 'alu_cast', q); A('caliper', join([bolt(.008).rot('x', 90).at(R - .020, Y - (w / 2 + .046), z * (L + .012)) for z in (1, -1)]), 'bolt', None); A('caliper', cyl(.0035, .012, .001, 8).aim((R - .02, Y - w / 2 - .055, .020), (R + .02, Y - w / 2 - .075, .035)) + cyl(.0048, .009, .001, 10).aim((R - .012, Y - w / 2 - .059, .023), (R + .02, Y - w / 2 - .075, .035)), 'rubber', None)
         br = sweep([(R - .034, Y - w / 2 - .016, z) for z in np.linspace(-(L + .026), L + .026, 5)], rrect(.030, .012, .003), up=(1, 0, 0)) + join([box(.055, w + .030, .016, .005, (R - .010, Y - .004, z * (L + .012))) for z in (1, -1)]); A('caliper_bracket', br, 'cast_iron', (far * .13, .50, 0)); A('piston', cyl(.027 * sz, .030, .003, 32, 'y', hole=.020 * sz).at(R - .026, Y - w / 2 - .036, 0), 'chrome', (far * .32, .42, 0))

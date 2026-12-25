@@ -2,6 +2,7 @@
 Moving nodes: `upright_X` rides up and down with its wheel and turns with the steering; parts with a/b (and ap/bp, the
 nodes their ends sit on) are pointed from a to b every frame, and stretched too where `stretch` is set."""
 from kit import *
+from spec import C as SP
 
 TOP = np.array([1.305, .572, .846])                      # the strut's top bearing
 LOW = np.array([1.322, .668, .440])                      # where the strut enters the knuckle
@@ -15,7 +16,9 @@ def build(c):
     A, B = c.add, c.both; S = 'suspension'
     for s, (x, y) in WHEELS.items():
         c.group('upright_' + s, 'car' if s[0] == 'F' else 'arm_' + s[0] + s[1], (x, y, RW), 'suspension')
-    c.nodes['upright_RL']['parent'] = 'rear_arm_L'; c.nodes['upright_RR']['parent'] = 'rear_arm_R'
+    if SP['rear'] == 'beam': c.nodes['upright_RL']['parent'] = 'rear_arm_L'; c.nodes['upright_RR']['parent'] = 'rear_arm_R'
+    else:
+        for s in ('upright_RL', 'upright_RR'): del c.nodes[s]; c.order.remove(s)                       # rear.py has its own
     def bothF(n, g, m, p='car', o=None, **x):
         for s, q, k in (('FL', g, 1), ('FR', g.flip(), -1)):
             f = lambda v: v if not isinstance(v, (tuple, list, np.ndarray)) else (v[0], k * v[1], v[2])
@@ -63,7 +66,8 @@ def build(c):
     for s, k in (('L', 1), ('R', -1)):
         a, b = LB * [1, k, 1], LT * [1, k, 1]; h = np.linalg.norm(b - a); g = (cyl(.005, h, .001, 12) + lathe([(0, -.013), (.011, -.012), (.014, 0), (.011, .012), (0, .013)], 18) + lathe([(0, -.013), (.011, -.012), (.014, 0), (.011, .012), (0, .013)], 18).at(0, 0, h)).aim(a, b)
         A('stabilizer/link_' + s, g, 'steel_black', 'car', S, (-.1, k * .35, -.2), a=a, ap='stabilizer_' + s, b=b, bp='upright_F' + s, stretch=1); A('stabilizer/link_' + s, (bolt(.009).rot('x', 90 * k).at(0, k * .012, 0)).at(*a) + bolt(.009).rot('x', 90 * k).at(*b).at(0, -k * .012, 0), 'bolt')
-    rear(c, S); steering(c)
+    if SP['rear'] == 'beam': rear(c, S)
+    steering(c)
 
 
 PIV = np.array([-.915, .560, .302]); SPR = np.array([-1.205, .470, .275]); DLO, DUP = np.array([-1.455, .610, .240]), np.array([-1.395, .590, .660])
@@ -96,6 +100,11 @@ HW = np.array([.400, .365, .930]); TILT = 24.0                    # the steering
 
 
 def steering(c):
+    column(c)
+    if SP['frame'] != 'ladder': rack(c)                    # (truck.py has its own)
+
+
+def column(c):
     A, B = c.add, c.both; S = 'steering'; t = np.radians(TILT); AXS = np.array([np.cos(t), 0, -np.sin(t)])        # down the column
     c.group('steering/wheel', 'car', HW, S, spin='steer', axis=-AXS)
     F = lambda g: g._map(np.column_stack([[-np.sin(t), 0, -np.cos(t)], [0, 1, 0], -AXS])) .at(*HW)                # local: -x up, y left, z to the driver
@@ -120,6 +129,10 @@ def steering(c):
     A('steering/intermediate_shaft', (cyl(.0095, np.linalg.norm(UJ2 - UJ1) - .06, .001, 16).at(0, 0, .03) + cyl(.0135, .12, .002, 20).at(0, 0, .08)).aim(UJ1, UJ2), 'steel', 'steering/intermediate', S, (.05, .12, .1))
     yoke = ext(outline([(-.013, -.004, .003), (.013, -.004, .003), (.013, .020, .012), (-.013, .020, .012)]), .005, .001, [circle(.005, 12) + [0, .012]], 'x'); uj = lambda p, e: (yoke.at(-.0155, 0, -.024) + yoke.at(.0105, 0, -.024) + yoke.rot('z', 90).rot('x', 180).at(0, -.0025 + .0155, .012) + yoke.rot('z', 90).rot('x', 180).at(0, -.0025 - .0105, .012) + cyl(.0045, .030, .001, 10, 'x').at(-.015, 0, -.010) + cyl(.0045, .030, .001, 10, 'y').at(0, -.015, -.010) + cyl(.013, .018, .002, 18).at(0, 0, -.040) + cyl(.013, .018, .002, 18).at(0, 0, .008)).aim(p, e)
     A('steering/u_joint_upper', uj(UJ1, UJ2), 'steel', 'steering/intermediate', S, (.05, .16, .2)); A('steering/u_joint_lower', uj(UJ2, PIN), 'steel', 'steering/intermediate', S, (.05, .16, -.1))
+
+
+def rack(c):
+    A, B = c.add, c.both; S = 'steering'; UJ2 = np.array([1.060, .235, .372])
     # the rack: a tube with the pinion's tower, gaiters and tie rods
     RX, RZ = RE[0], RE[2]
     A('steering/rack_housing', cyl(.0225, .50, .003, 30, 'y').at(RX, -.25, RZ) + cyl(.029, .10, .004, 30, 'y').at(RX, .15, RZ) + lathe([(.0, -.062), (.021, -.060), (.024, -.052), (.024, .03), (.017, .046), (.0125, .052), (.0125, .060), (.0085, .061), (.0085, .098), (0, .098)], 28).aim((RX, .205, RZ), UJ2) + join([ext(outline([(-.045, -.016, .012), (.045, -.016, .012), (.045, .016, .012), (-.045, .016, .012)]), .034, .005, [circle(.007, 14) + [-.030, 0], circle(.007, 14) + [.030, 0]]).at(RX, y, RZ - .050) for y in (.10, -.205)]), 'alu_cast', 'car', S, (-.1, 0, -.34), dirt=.5)

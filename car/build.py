@@ -4,12 +4,19 @@ written to city/assets/car/car_parts.glb, one node a part, with its parent, pivo
 import sys, os, json, struct, pickle, time, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
+from spec import C as SP, CAR, HATCH
 SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'doors.F', 'doors.R', 'doors.S', 'glass', 'interior.D', 'interior.S', 'interior.L', 'interior.C', 'lights']
-BODY = ('body', 'doors', 'glass', 'interior', 'lights'); CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
+BODY = ('body', 'doors', 'glass', 'interior', 'lights')                   # built where they stand
+if not HATCH:                                           # the other cars: the same systems set in place by fit.py, and those built in the car's own frame
+    own = ['coach.' + k for k in ('shell', 'doors', 'glass', 'lamps', 'trim')] + (['truck'] if SP['frame'] == 'ladder' else ['rear'] if SP['rear'] != 'beam' else []) + (['drive'] if SP['engine']['lay'] == 'long' else [])
+    SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine'] + (['drivetrain'] if SP['engine']['lay'] == 'cross' else []) + (['exhaust'] if SP['frame'] != 'ladder' else []) + ['interior.D', 'interior.S', 'cabin'] + own; BODY = ('coach', 'cabin', 'truck', 'rear', 'drive')
+CACHE = os.path.join(HERE, '.cache', *([] if HATCH else [CAR])); FILE = 'car_parts.glb' if HATCH else CAR + '_parts.glb'; OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
 
 
 def key(s):
-    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
+    import hashlib; m = s.split('.')[0]
+    if not HATCH: h = [os.path.join(HERE, CAR, 'spec.py')] + ([os.path.join(HERE, CAR, 'blueprint_lines.json'), os.path.join(HERE, 'coach.py')] if m in ('coach', 'cabin') else []); return hashlib.md5(b''.join(open(q, 'rb').read() for q in [os.path.join(HERE, f + '.py') for f in (m, 'kit', 'surf', 'pts')] + h)).hexdigest()
+    return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
 
 def one(name):
@@ -39,8 +46,25 @@ def wheelbase(d, sy=''):
     x = {k: f(v) if k in ('a', 'b') and not isinstance(v, str) else v for k, v in d['x'].items()}; return dict(d, pivot=None if d['pivot'] is None else f(d['pivot']), x=x, geo=[(m, (f(v), n, t)) for m, (v, n, t) in d['geo']])
 
 
+def settle(N):
+    """Another car's parts: each system set into place, without the parts this car has not got."""
+    import fit; R = {}; drop = tuple(SP.get('drop', ())); r = {}
+    for s, D in N.items():
+        for d in D: r[d['name']] = d
+    def root(d):
+        while d['parent'] in r: d = r[d['parent']]
+        return d['name']
+    for s, D in N.items():
+        D = [dict(d, root=root(d)) for d in D if not (drop and d['name'].startswith(drop))]
+        for d in (D if s.split('.')[0] in BODY else fit.place(D)): R[d['name']] = d
+    gone = [n for n, d in R.items() if d['parent'] != 'car' and d['parent'] not in R]
+    if gone: raise SystemExit('no parent: ' + ', '.join('%s (%s)' % (n, R[n]['parent']) for n in gone[:12]))
+    return R
+
+
 def load():
     N = {}
+    if not HATCH: return settle({s: pickle.load(open(os.path.join(CACHE, s + '.pkl'), 'rb')) for s in SYSTEMS if os.path.exists(os.path.join(CACHE, s + '.pkl'))})
     for s in SYSTEMS:
         p = os.path.join(CACHE, s + '.pkl')
         if os.path.exists(p):
@@ -141,11 +165,12 @@ def quat_mul(a, b):
 if __name__ == '__main__':
     os.makedirs(CACHE, exist_ok=True); a = sys.argv[1:]
     if a and a[0] == '--one': one(a[1]); sys.exit()
-    import panels; panels.get(); old = lambda s: not os.path.exists(os.path.join(CACHE, s + '.key')) or open(os.path.join(CACHE, s + '.key')).read() != key(s); todo = [s for s in SYSTEMS if os.path.exists(os.path.join(HERE, s.split('.')[0] + '.py')) and (old(s) or s in a or 'all' in a)]; env = dict(os.environ, OMP_NUM_THREADS='1'); run = []; bad = 0
+    if HATCH: import panels; panels.get()
+    old = lambda s: not os.path.exists(os.path.join(CACHE, s + '.key')) or open(os.path.join(CACHE, s + '.key')).read() != key(s); todo = [s for s in SYSTEMS if os.path.exists(os.path.join(HERE, s.split('.')[0] + '.py')) and (old(s) or s in a or 'all' in a)]; env = dict(os.environ, OMP_NUM_THREADS='1'); run = []; bad = 0
     while todo or run:
         while todo and len(run) < 4: run.append(subprocess.Popen([sys.executable, os.path.abspath(__file__), '--one', todo.pop(0)], env=env))
         for p in run[:]:
             if p.poll() is not None: run.remove(p); bad += p.returncode != 0
         time.sleep(.1)
     if bad: sys.exit('%d systems failed' % bad)
-    write(os.path.join(OUT, 'car_parts.glb'), load())
+    write(os.path.join(OUT, FILE), load())

@@ -1,15 +1,18 @@
-"""The 1.6 four across the bay: crank along y, belt end on the right, gearbox on the left, intake in front, exhaust
-behind; and everything round it under the bonnet."""
+"""The engine across the bay (the 1.6 four, or three or six cylinders as spec.py says): crank along y, belt end on the right, gearbox on the left,
+intake in front, exhaust behind; and everything round it under the bonnet. An engine that stands along the car is built the same and turned by
+place(): its belt end looks forward, the intake is on the left and the exhaust on the right."""
 from kit import *
+from spec import C as SP
+NC = SP['engine']['cyl']; LONG = SP['engine']['lay'] == 'long'; DY = (4 - NC) * .084          # DY: how far the belt end moves (fewer cylinders: inwards)
 
 EX, EZ = 1.500, .400                               # the crank's axis (x, z)
 LEAN = 8                                           # the block leans back (degrees)
-CY = [-.300, -.216, -.132, -.048]                  # the cylinders (y), bores 84 mm apart
-Y0, Y1 = -.352, .004                               # the block's two ends
+CY = [-.300, -.216, -.132, -.048] if NC == 4 else [-.048 - .084 * (NC - 1 - i) for i in range(NC)]                  # the cylinders (y), bores 84 mm apart
+Y0, Y1 = -.352 + DY, .004                               # the block's two ends
 L_ = lambda g: g.rot('y', -LEAN, (EX, 0, EZ))      # from the upright engine to the leaning one
 def Lp(p):
     a = np.radians(-LEAN); x, y, z = p[0] - EX, p[1], p[2] - EZ; return np.array([EX + x * np.cos(a) + z * np.sin(a), y, EZ - x * np.sin(a) + z * np.cos(a)])
-YB = -.398                                          # the belt's plane
+YB = -.398 + DY                                          # the belt's plane
 PUL = {'crank': (EX, EZ, .072), 'ac': (1.625, .345, .056), 'alt': (1.640, .560, .029), 'tens': (1.575, .470, .034), 'pump': (1.435, .535, .055)}
 
 
@@ -31,7 +34,26 @@ def belt(P, w=.0225, t=.0045):
     p = np.array(pts); return sweep(np.column_stack([p[:, 0], np.full(len(p), YB), p[:, 1]]), np.array([(-t / 2, -w / 2), (t / 2, -w / 2), (t / 2, w / 2), (-t / 2, w / 2)]), True, up=(0, 1, 0))
 
 
+BELT_END = ('alternator', 'ac_compressor', 'water_pump', 'belt_tensioner', 'oil_cap')            # what sits at the belt end and goes with it
+OWN = ('airbox', 'air_filter', 'intake_hose', 'air_duct', 'ac_pipes')                            # not on an engine along the car: long_bay() has its own
+
+
+def place(p):
+    """A point of the engine built across the bay, on an engine along the car: a quarter turn about its own middle."""
+    p = np.asarray(p, float); c = np.array([EX, (Y0 + Y1) / 2, EZ]); q = p - c; return np.stack([-q[..., 1], q[..., 0], q[..., 2]], -1) + [EX + SP['engine'].get('dx', 0), SP['engine'].get('dy', 0), EZ]
+
+
 def build(c):
+    if NC != 4 or LONG:
+        real = c.add
+        class W:                                            # (the same calls, with the belt end moved and the parts of the bay left out)
+            nodes = c.nodes
+            def __getattr__(s, k): return getattr(c, k)
+            def add(s, n, g, m, *a, **k):
+                b = n.split('/')[1]
+                if LONG and b in OWN: return
+                real(n, g.at(0, DY, 0) if b in BELT_END and DY else g, m, *a, **k)
+        c = W()
     A = c.add; S = 'engine'; up = lambda z, x=0, y=0: (x, y, z); ym = (Y0 + Y1) / 2; hy = (Y1 - Y0) / 2
     c.group('engine', 'car', (1.45, 0, .55), S); E = 'engine'
     def block(P):
@@ -101,7 +123,31 @@ def build(c):
     A('engine/oil_pan', solid(pan, (1.38, Y0 - .02, .20), (1.62, Y1 + .02, .34), .007, .34) + ext(vo(.004), .005, .001).at(0, 0, .318), 'alu_cast', E, S, (0, 0, -.32), dirt=.7); A('engine/oil_pan', bolt(.014, .008).rot('x', 180).at(EX - .01, ym + .05, .216) + join([bolt(.006).rot('x', 180).at(EX + sx * .097, y, .318) for sx in (1, -1) for y in np.linspace(Y0 + .02, Y1 - .02, 5)]), 'bolt')
     A('engine/oil_filter', lathe([(0, -.082), (.028, -.082), (.036, -.077), (.038, -.070), (.038, -.006), (.036, 0), (0, 0)], 36, 'x').rot('z', 180).rot('y', 18).at(1.612, -.18, .400), 'blue_pl', E, S, (.42, 0, -.12)); A('engine/oil_filter', join([box(.018, .003, .007, .001, (.074, .0355, 0)).rot('x', a) for a in range(0, 360, 24)]).rot('y', 18).at(1.612, -.18, .400), 'blue_pl')
     dp = bend([(1.595, -.045, .345), (1.640, -.035, .50), (1.625, -.030, .74), (1.610, -.028, .835)], .08, 6); A('engine/dipstick', tube(dp, .0042, 8), 'steel', E, S, (.28, .05, .75)); A('engine/dipstick', tube(np.array([(1.610, -.028, .835) + .014 * np.array([np.cos(a), np.sin(a), 1 + 0 * a]) * [1, 1, 0] + (0, 0, .004) for a in np.linspace(0, 6.2832, 20, endpoint=False)]), .0036, 8, True) + cyl(.006, .012, .002, 12).at(1.610, -.028, .826), 'yellow_pl')
+    if LONG:
+        for n, d in c.nodes.items():
+            if n != 'engine' and n.split('/')[1] in OWN: continue
+            turn_node(d)
+        long_bay(c, S)
     cooling(c, S); bay(c, S)
+
+
+def long_bay(c, S):
+    """The intake of an engine along the car: the air box on the left behind the lamp, its hose back to the throttle; the air conditioning's pipes."""
+    A = c.add; BX = np.array([1.600, .470, .630]); th = place((1.665, Y1 + .055, .640)); t2 = place((1.665, Y1 + .12, .640)); mo = BX + (-.12, -.02, .01)
+    def ab(P):
+        d = dbox(P, BX, (.105, .095, .078), .024); x, y, z = P.T
+        for xx in np.arange(1.50, 1.70, .024): d = d + .0022 * np.exp(-((x - xx) / .004) ** 2) * (z > BX[2] + .05)
+        return smin(d, dcyl(P, BX + (-.09, -.02, .010), BX + (-.145, -.02, .010), .037, .003), .008)
+    A('engine/airbox', solid(ab, BX - (.17, .12, .10), BX + (.13, .12, .10), .0062, .32) + ext(rrect(.222, .202, .026), .009, .002).at(BX[0], BX[1], BX[2] + .012), 'nylon', 'car', S, (.20, .15, .62)); A('engine/air_filter', join([ext(np.array([(BX[0] - .085, BX[2] - .030), (BX[0] + .085, BX[2] - .030), (BX[0] + .085, BX[2] + .004), (BX[0] - .085, BX[2] + .004)]), .003, .0005, axis='y').at(0, BX[1] - .07 + i * .0085, 0) for i in range(17)]), 'label', 'car', S, (.20, .15, .92))
+    A('engine/intake_hose', hose([mo + (-.02, 0, 0), mo + (-.10, -.01, .005), (t2 + mo) / 2 + (-.06, .02, .01), t2, th], .0345, 26, 10, 9), 'rubber', 'car', S, (.0, .15, .78)); A('engine/air_duct', hose([BX + (.09, 0, 0), BX + (.17, -.02, .05), (1.86, .40, .700), (1.93, .34, .705)], .030, 18, 8), 'nylon', 'car', S, (.48, .15, .55))
+    p = place((1.625, -.27 + DY, .42)); A('engine/ac_pipes', tube(bend([p, p + (.03, .03, .05), (1.80, .30, .50), (1.835, .30, .52)], .03), .0085, 12) + tube(bend([p + (-.03, 0, 0), p + (-.05, .10, .05), (1.40, .36, .52), (1.05, .33, .60), (.725, .30, .62)], .04), .0065, 12), 'alu', 'car', S, (.0, .30, .30))
+
+
+def turn_node(d):
+    M = np.array([[0, -1., 0], [1, 0, 0], [0, 0, 1]]); o = place(np.zeros(3)); d['geo'] = [(m, g._map(M, o)) for m, g in d['geo']]; x = d['x']
+    if d['pivot'] is not None: d['pivot'] = place(d['pivot'])
+    if 'axis' in x and not isinstance(x['axis'], str): x['axis'] = tuple(M @ np.array(x['axis'], float))
+    if d.get('out') is not None: d['out'] = tuple(M @ np.array(d['out'], float) * [.35, 1, 1])
 
 
 def hole2(cx, cy, r): return lambda x, y: np.hypot(x - cx, y - cy) - r
@@ -116,8 +162,8 @@ def cooling(c, S):
     for k in range(7):
         r = np.linspace(.040, .150, 7); s = np.linspace(-1, 1, 6); R, U = np.meshgrid(r, s, indexing='ij'); an = .10 * (R / .15) ** 2 * 1.6 + U * (.016 + .012 * (R - .04) / .11) / R; X = .016 - U * .012 * (1.15 - R * 3) + .003 * U * U; V = np.stack([X, R * np.cos(an), R * np.sin(an)], -1).reshape(-1, 3); i, j = [q.ravel() for q in np.meshgrid(np.arange(6), np.arange(5), indexing='ij')]; q = i * 6 + j; t = np.vstack([np.column_stack([q, q + 1, q + 7]), np.column_stack([q, q + 7, q + 6])]); bl.append((Geo(V, t) + Geo(V - (.0022, 0, 0), t[:, ::-1])).rot('x', k * 360 / 7))
     A('engine/fan', join(bl).at(*FC) + lathe([(0, .030), (.030, .030), (.041, .024), (.043, .004), (0, .004)], 36, 'x').at(*FC) + lathe([(.1495, .004), (.1525, .004), (.1525, .022), (.1495, .022), (.1495, .004)], 60, 'x').at(*FC), 'plastic_sm', 'engine/fan_axis', S, (.20, 0, .28)); A('engine/fan_motor', lathe([(0, -.040), (.026, -.040), (.032, -.034), (.033, .0), (0, .0)], 30, 'x').at(*FC), 'steel_black', 'engine/fan_shroud', S, (.12, 0, .28))
-    A('engine/radiator_hose_upper', hose([(RX - .050, -.335, .625), (1.770, -.330, .645), (1.730, -.20, .705), (1.62, .02, .742), (1.50, .045, .715)], .0190, 18, 10), 'rubber', 'car', S, (.22, 0, .72)); A('engine/radiator_hose_upper', clamp(.0195, axis='x').at(RX - .040, -.335, .625), 'zinc')
-    A('engine/radiator_hose_lower', hose([(RX - .050, .335, .345), (1.74, .30, .330), (1.66, .10, .300), (1.62, -.05, .310), (1.60, -.10, .36)], .0190, 18, 10), 'rubber', 'car', S, (.22, .10, -.42)); A('engine/radiator_hose_lower', clamp(.0195, axis='x').at(RX - .040, .335, .345), 'zinc'); A('engine/thermostat_housing', solid(lambda P: smin(dcap(P, (1.45, .010, .690), (1.49, .045, .715), .022), dcyl(P, (1.45, .002, .69), (1.45, .014, .69), .036, .003), .012), (1.40, -.02, .64), (1.55, .09, .76), .005, .4), 'nylon', 'engine', S, (0, .18, .55))
+    A('engine/radiator_hose_upper', hose([(RX - .050, -.335, .625), (1.770, -.330, .645), (1.730, -.20, .705), (1.62, .02, .742), (1.50, .045, .715)] if not LONG else [(RX - .050, -.335, .625), (1.76, -.330, .66), (1.62, -.27, .72), place((1.40, .10, .735)), place((1.48, .045, .715))], .0190, 18, 10), 'rubber', 'car', S, (.22, 0, .72)); A('engine/radiator_hose_upper', clamp(.0195, axis='x').at(RX - .040, -.335, .625), 'zinc')
+    A('engine/radiator_hose_lower', hose([(RX - .050, .335, .345), (1.74, .30, .330), (1.66, .10, .300), (1.62, -.05, .310), (1.60, -.10, .36)] if not LONG else [(RX - .050, .335, .345), (1.76, .31, .330), (1.70, .20, .34), place((PUL['pump'][0] + .10, Y0 - .01, .47)), place((PUL['pump'][0] + .02, Y0 - .01, PUL['pump'][1]))], .0190, 18, 10), 'rubber', 'car', S, (.22, .10, -.42)); A('engine/radiator_hose_lower', clamp(.0195, axis='x').at(RX - .040, .335, .345), 'zinc'); A('engine/thermostat_housing', solid(lambda P: smin(dcap(P, (1.45, .010, .690), (1.49, .045, .715), .022), dcyl(P, (1.45, .002, .69), (1.45, .014, .69), .036, .003), .012), (1.40, -.02, .64), (1.55, .09, .76), .005, .4), 'nylon', 'engine', S, (0, .18, .55))
 
 
 def bay(c, S):
@@ -129,7 +175,7 @@ def bay(c, S):
     jar('engine/washer_tank', (1.78, .610, .560), (.065, .045, .120), .03, 0, 'blue_pl', (.2, .42, .25), .024)
     # brake booster, master cylinder and its jar on the firewall, in front of the driver
     B = np.array([.735, .365, .690]); A('engine/brake_booster', lathe([(0, 0), (.090, .0), (.112, .010), (.119, .030), (.1215, .034), (.1215, .042), (.118, .046), (.108, .072), (.075, .088), (.040, .094), (0, .094)][::1], 56, 'x').at(*B), 'steel_black', 'car', S, (.05, .10, .62)); A('engine/master_cylinder', cyl(.016, .125, .003, 24, 'x').at(B[0] + .090, B[1], B[2]) + ext(rrect(.075, .040, .014), .010, .002, axis='x').at(B[0] + .092, B[1], B[2]) + join([cyl(.006, .012, .001, 6, 'y').at(B[0] + dx, B[1] - .026, B[2]) for dx in (.14, .18)]), 'alu_cast', 'car', S, (.18, .10, .62))
-    jar('engine/brake_reservoir', (B[0] + .150, B[1], B[2] + .046), (.052, .030, .026), .012, 0, 'yellow_pl', (.18, .10, .85), .019); A('engine/vacuum_hose', hose([(B[0] + .085, B[1] - .05, B[2] + .03), (.90, .24, .715), (1.10, .10, .70), (1.33, .05, .755), (1.52, .045, .77), (1.64, .0, .69)], .0075, 10, 8), 'rubber', 'car', S, (.05, .05, .92))
+    jar('engine/brake_reservoir', (B[0] + .150, B[1], B[2] + .046), (.052, .030, .026), .012, 0, 'yellow_pl', (.18, .10, .85), .019); A('engine/vacuum_hose', hose([(B[0] + .085, B[1] - .05, B[2] + .03), (.90, .24, .715), (1.10, .10, .70), (1.33, .05, .755), (1.52, .045, .77), (1.64, .0, .69)] if not LONG else [(B[0] + .085, B[1] - .05, B[2] + .03), (.92, .30, .74), place((1.665, .06, .72)), place((1.665, -.02, .69))], .0075, 10, 8), 'rubber', 'car', S, (.05, .05, .92))
     # abs block
     A('engine/abs_unit', box(.09, .075, .07, .005, (1.00, .575, .56)) + cyl(.026, .06, .003, 24, 'x').at(1.045, .575, .555), 'alu_cast', 'car', S, (-.1, .35, .35)); A('engine/abs_unit', box(.03, .078, .074, .004, (.945, .575, .56)), 'cable')
     # the battery in its tray behind the air box
