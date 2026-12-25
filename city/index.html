@@ -1401,7 +1401,7 @@ function warmTodo(root){const L=[],seen=new Set(),far=MOBILE&&(DZG&&root===DZG.s
     if(!far)for(const n of WARM_MAPS){const t=M[n];if(t&&t.image&&!WARM.tex.has(t)&&!seen.has(t)){seen.add(t);L.unshift({t});}}}});return L;}
 {const add0=scene.add;scene.add=function(...a){add0.apply(scene,a);
   if(WARM.on)for(const o of a){if(!o||o.isLight||o.isCamera||o.userData.noWait)continue;let sk=false;o.traverse(m=>{if(m.isSkinnedMesh)sk=true;});if(sk||!warmTodo(o).length)continue;
-    const H=[];o.traverse(m=>{if(m.material){H.push([m,m.layers.mask]);m.layers.mask=0;}});WARM.q.push({o,H,L:null,t0:performance.now()});}
+    const H=[];o.traverse(m=>{if(m.material){H.push([m,m.layers.mask]);m.layers.mask=0;}});o.userData.wait=true;WARM.q[o.userData.first?'unshift':'push']({o,H,L:null,t0:performance.now()});}
   return scene;};}
 function warmImg(im){if(!im||im.complete===undefined)return true;if(!im.complete)return false;if(!im.decode)return true;if(im._dec===undefined){im._dec=0;im.decode().then(()=>{im._dec=1;},()=>{im._dec=1;});}return im._dec===1;}
 function warmMat(o,M){      // (three's own compile, of this one material, by the city's lights, for the target now set)
@@ -1416,7 +1416,7 @@ function warmStep(ms){if(!WARM.q.length)return;const t0=performance.now();let n=
       if(w.t){if(!WARM.tex.has(w.t)){if(!warmImg(w.t.image)&&performance.now()-J.t0<4000)return;WARM.tex.add(w.t);try{renderer.initTexture(w.t);}catch(e){}n++;}}
       else if(!WARM.mat.has(w.k)){WARM.mat.set(w.k,1);if(WARM.mat.size>4000)WARM.mat.clear();try{warmMat(w.o,w.M);}catch(e){console.warn('warm',w.M.name,e);}n++;}
       J.L.shift();}
-    for(const [m,k] of J.H)m.layers.mask|=k;WARM.q.shift();WARM.n++;}
+    for(const [m,k] of J.H)m.layers.mask|=k;J.o.userData.wait=false;WARM.q.shift();WARM.n++;}
   WARM.cost=performance.now()-t0;}
 // ---- the reflections (a cube picture from a point: six views of the city): a view a frame, one picture at a time, in the
 // screen's own encoding, so the shaders are the screen's and none is built for them alone
@@ -4347,15 +4347,18 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
 function tlvRetire(c){if(c.vis)detachVis(c);c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
   const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
+  if(!BM.solo&&TLVT.at&&Math.hypot(TLVT.at[0]-cx,TLVT.at[1]-cz)>250)TLVT.init=false;TLVT.at=[cx,cz];   // (put down somewhere else: its streets fill at once)
   if(!TLVT.drive)TLVT.drive=TLVR.edges.filter(e=>e.T&&e.s1-e.s0>15&&e.type!=='service'&&(e.lf||e.lb));
   TLVT.cars=TLVT.cars.filter(c=>c.mode==='ai'&&c.td);
-  // (the Ayalon has a count of its own, and is seen from its bridges a long way: cars on it to 650 m on a computer)
-  const RM=BM.solo||MOBILE?R:650,mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
+  // (the Ayalon has a count of its own, and is seen from its bridges a long way: cars on it to 430 m on a computer, dense)
+  const RM=BM.solo||MOBILE?R:430,mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
   const near=[],nearM=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
-    const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else{near.push(e);if(e.L>250)near.push(e,e);}}}
-  for(let tr=0,T=BM.solo?80:TLVT.init?12:500;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
-    const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<220&&seen(p.x,1,p.z,3,false))continue;let free=true;nearCars(p.x,p.z,o=>{if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;});
-    for(const o of TLVT.cars)if(free&&!o.hidden&&Math.hypot(o.x-p.x,o.z-p.z)<11)free=false;if(!free)continue;
+    const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){for(let i=0;i<e.L*tlvLanesN(e,e.lf?1:-1);i+=90)nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else{near.push(e);if(e.L>250)near.push(e,e);}}}
+  if(!MOBILE)NM=Math.min(NM,230);
+  for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:1200;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
+    const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<220&&seen(p.x,1,p.z,3,false))continue;let free=true;
+    // (11 m from any other car; on the Ayalon 13 m along its own lane, whatever drives in the next one)
+    const ax=Math.sin(p.a),az=Math.cos(p.a),hit=o=>{if(!free||o.hidden)return;const dx=o.x-p.x,dz=o.z-p.z;if(mw?Math.abs(dx*ax+dz*az)<13&&Math.abs(dx*az-dz*ax)<2.2:Math.hypot(dx,dz)<11)free=false;};nearCars(p.x,p.z,hit);for(const o of TLVT.cars)hit(o);if(!free)continue;
     // (a few city buses, on the main streets: Dizengoff, Ibn Gabirol, King George...)
     const bus=!!CARS.bus&&/^(primary|secondary|tertiary)$/.test(e.type)&&TLVT.cars.filter(o=>!o.hidden&&o.kind==='bus').length<(MOBILE?2:5);
     let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_KINDS),bus?'#ecebe6':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
@@ -6426,7 +6429,7 @@ function makeVis(kind){
     const m=new THREE.Mesh(new THREE.PlaneGeometry(P.w*1.02,P.h*1.02),pm);
     m.position.set(P.c.x,P.c.y,P.z+P.sg*0.006);if(P.sg<0)m.rotation.y=Math.PI;bodyG.add(m);
   }
-  g.visible=false;scene.add(g);
+  g.visible=false;g.userData.first=true;scene.add(g);
   const sn=X.steer_n?new THREE.Vector3(X.steer_n[0],X.steer_n[1],X.steer_n[2]).normalize():new THREE.Vector3(0,0,-1);
   const rack=new THREE.Mesh(rackGeos()[0],new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45,metalness:0.15}));
   rack.castShadow=true;rack.visible=false;const R=carRoof(kind);rack.position.set(0,R.y,R.z);bodyG.add(rack);
@@ -8338,7 +8341,7 @@ function farCarSets(){
       // (each car's paint as its instance's colour: the buffer made here, full size: three.js would make it
       // as long as the count, which is 0 now, and every far car would be drawn black)
       if(paint){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);}
-      scene.add(im);return {im,paint};}));}
+      im.userData.first=true;scene.add(im);return {im,paint};}));}      // (ahead in the queue of what loads: streets without cars look dead)
 }
 // (v40: the far cars' lamps: their headlights and tail lights lit at night (the lamp map as the near cars', one texel
 // per lamp: the running lights white, the tail red); one material per model's own)
@@ -8378,7 +8381,8 @@ function placeCars(dt){if(BM.on&&!BM.draw)return;
   }
   for(const c of ALLCARS){
     if(c.hidden)continue;
-    if(c.vis){c.farI=0;c.lod=0;castShadows(c.vis,c.g,c.dc<22?true:c.dc<70?'body':false);carVisuals(c,dt);continue;}
+    if(c.vis){c.farI=c.vis.g.userData.wait?1:0;c.lod=0;   // (its near model's shaders still on their way: the far one is drawn meanwhile)
+      castShadows(c.vis,c.g,c.dc<22?true:c.dc<70?'body':false);carVisuals(c,dt);continue;}
     c.lod=1;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:650)?0:c.dc<far2?1:2);carVisuals(c,dt);
   }
   drawFarCars();

@@ -696,7 +696,8 @@ for nme in ('station0', 'station1'):
             lattice('az_vio', (x_, 0, z0 + 9), (x_, 28, z0 + 9), 1.9, .2, (.88, .88, .87), 2.4); beam('az_vio', (x_, 28, z0 + 9), (x_, 31.5, z0 + 9), .12, WHITE)
             for i in (9, 13, 17): beam('az_paint', (x_, 27.5, z0 + 9), (x_, yo(i), row[i][2]), .06, (.7, .7, .7))
     else:                                                            # (the southern hall: a flat cream roof over a strip of windows, 6.10.2025)
-        g_ = g.buffer(1.8, join_style=2); slab('az_panel', g_, 5.6, 6.7, (.88, .84, .74)); slab('az_paint', g.buffer(-1.0, join_style=2), 4.6, 5.6, (.75, .72, .64), False, False)
+        g_ = g.buffer(1.8, join_style=2); slab('az_panel', g_, 5.6, 6.7, (.88, .84, .74)); cap('az_roof', g_.buffer(-.1), 6.73, True, (.50, .53, .49))      # (from above: grey-green sheet, the municipality's picture of 2026)
+        slab('az_paint', g.buffer(-1.0, join_style=2), 4.6, 5.6, (.75, .72, .64), False, False)
     for i, x in enumerate((-4, 4)): bx('az_paint', c.x + x, c.y, 2.6, 1.1, 0, 1.25, 1.57, (.30, .33, .36))       # (the ticket gates' block, a board)
     bx('az_paint', c.x, c.y - 4, 5, .3, 2.7, 3.9, 0, DARK, True); quadw('az_sign', (c.x + 2.4, c.y - 3.84), (c.x - 2.4, c.y - 3.84), 2.8, 3.8, 0, 1, .25, .5) if False else None
     for s_ in (z0, z1): quadw('az_sign', (c.x + 5, s_ + (1.75 if s_ == z1 else -1.75)), (c.x - 5, s_ + (1.75 if s_ == z1 else -1.75)), 4.7, 6.3, 0, 1, .25, .5) if s_ == z1 else quadw('az_sign', (c.x - 5, s_ - 1.75), (c.x + 5, s_ - 1.75), 4.7, 6.3, 0, 1, .25, .5)
@@ -735,7 +736,7 @@ for p in A['plat']:                                                  # (the plat
     for i in range(n + 1):
         c = g.intersection(LineString([(1600, m.coords[0][1] + i * 9), (2000, m.coords[0][1] + i * 9)]))
         if c.is_empty or c.length < 2.4: continue
-        x, z, w = c.centroid.x, c.centroid.y, min(5, c.length); bx('az_paint', x, z, .3, .3, YT + 1, YT + 4.6, 0, STEEL); bx('az_paint', x, z, w, 9.05, YT + 4.6, YT + 4.75, 0, WHITE, True); bx('az_lamp', x, z, .2, 5, YT + 4.5, YT + 4.6, 0, W, True)
+        x, z, w = c.centroid.x, c.centroid.y, min(5, c.length); bx('az_paint', x, z, .3, .3, YT + 1, YT + 4.6, 0, STEEL); bx('az_paint', x, z, w, 9.05, YT + 4.6, YT + 4.75, 0, (.60, .62, .60), True); bx('az_lamp', x, z, .2, 5, YT + 4.5, YT + 4.6, 0, W, True)
         if i % 3 == 1: bx('az_paint', x, z + 3, .5, 2.2, YT + 1, YT + 1.5, 0, (.16, .3, .38))
 # (the works in the stream's channel north of HaShalom, December 2026: a floor of boards and steel over it, a wall of rusty bars waiting for concrete, white sacks, planks)
 wk = __import__('random').Random(12); RUST = (.40, .20, .11); wz = lambda z: (lambda c: (c.bounds[0], c.bounds[2]) if not c.is_empty else None)(rv.intersection(LineString([(1780, z), (1900, z)])))
