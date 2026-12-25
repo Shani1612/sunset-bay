@@ -40,7 +40,7 @@ def lean(v, t, n0, target, tuck=None):
     for ag, bo in ((4, True), (7, True), (7, False)):
         if len(F) > target * 1.15: s = pyfqmr.Simplify(); s.setMesh(W, F.astype(np.int32)); s.simplify_mesh(target_count=int(target), aggressiveness=ag, preserve_border=bo, max_iterations=150, verbose=False); a, f, _ = s.getMesh(); W, F = np.asarray(a, float), np.asarray(f, int)
     if not len(F): return None
-    if tuck is not None: W = tuck(W)
+    if tuck is not None: W = tuck(W, F)
     return corners(W, F, v, n0)
 
 
@@ -152,11 +152,19 @@ def main():
         for i, l in enumerate(lamps_):
             if not (w == i).any(): continue
             v, n, t = pack_(X.reshape(-1, 3, 3)[w == i].reshape(-1, 3), N0.reshape(-1, 3, 3)[w == i].reshape(-1, 3)); p = v * [side, 1, 1] + mid; G.setdefault(KN + node, {}).setdefault('lamps', []).append((v, n, t, LP.place(np.column_stack([p[:, 2], p[:, 0], p[:, 1]]), [l])))
-    def tuck(W):
-        """A part that was under the outside stays under it."""
-        X = (W + mid) @ AXI.T[:, :].T if 0 else np.column_stack([W[:, 2] + mid[2], W[:, 0], W[:, 1]]); f = _chunks(F_, X, 40000); m = (f > -.012) & (f < .06)
-        if m.any(): X[m] -= nm(X[m]) * (f[m] + .012)[:, None]; W = np.column_stack([X[:, 1], X[:, 2], X[:, 0]]) - mid
-        return W
+    def tuck(W, T):
+        """A part that was under the outside stays under it: its corners, and (a few turns) the middles of its triangles and edges."""
+        X = np.column_stack([W[:, 2] + mid[2], W[:, 0], W[:, 1]]); f = _chunks(F_, X, 40000); m = (f > -.012) & (f < .06)
+        if m.any(): X[m] -= nm(X[m]) * (f[m] + .012)[:, None]
+        B = np.array([[1, 1, 1], [1.5, 1.5, 0], [0, 1.5, 1.5], [1.5, 0, 1.5], [2, .5, .5], [.5, 2, .5], [.5, .5, 2]]) / 3
+        for _ in range(5):
+            P_ = np.einsum('kj,tjc->tkc', B, X[T]).reshape(-1, 3); f = _chunks(F_, P_, 40000); b = f > -.008
+            if not b.any(): break
+            d = np.zeros((len(P_), 3)); d[b] = nm(P_[b]) * (np.minimum(f[b], .05) + .012)[:, None]; d = d.reshape(len(T), -1, 3); k = np.linalg.norm(d, axis=2).argmax(1); d = d[np.arange(len(T)), k]; h = np.linalg.norm(d, axis=1); V = np.zeros((len(X), 3)); H = np.zeros(len(X))
+            for c in range(3):
+                o = np.argsort(h); better = h[o] > 0; q = T[o, c]; up = np.zeros(len(X)); vec = np.zeros((len(X), 3)); up[q[better]] = h[o][better]; vec[q[better]] = d[o][better]; m = up > H; H[m] = up[m]; V[m] = vec[m]
+            X -= V
+        return np.column_stack([X[:, 1], X[:, 2], X[:, 0]]) - mid
     by = {}
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
     CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray')
@@ -184,7 +192,7 @@ def main():
     # the parts
     used = set()
     for (name, mat), L_ in by.items():
-        if mat in ('lens', 'lens_red', 'bulb', 'white_pl', 'glass_clear', 'plate_blue', 'ink', 'bolt', 'thread') or name.startswith(('glass/', 'engine', 'chassis')) or any(c.startswith(('wheel_', 'engine')) for c in L_[0]['chain']): continue
+        if name.endswith('plate_rear_holder') or name.endswith('plate_front_holder') or mat in ('lens', 'lens_red', 'bulb', 'white_pl', 'glass_clear', 'plate_blue', 'ink', 'bolt', 'thread') or name.startswith(('glass/', 'engine', 'chassis')) or any(c.startswith(('wheel_', 'engine')) for c in L_[0]['chain']): continue
         if mat == 'plate' and 'plate' in name:
             q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; add('_body', 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))); continue
         b = next((b for k, b in KEEP if k in name), 0)
@@ -193,7 +201,7 @@ def main():
         allt = sum(len(p['t']) for (n2, _), q in by.items() if n2 == name for p in q); node = '_steer' if 'steering/wheel' in L_[0]['chain'] else '_door' if 'door_FL_hinge' in L_[0]['chain'] else '_taxi' if name.startswith('taxi') else '_body'; off = sc if node == '_steer' else hinge if node == '_door' else 0.
         for p in L_:
             if os.environ.get('SAY'): print(name, mat, len(p['t']), b)
-            X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .004; add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
+            X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .012; add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
         if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'step' in name) and mat not in GLASS:
             for lv, k in (('_lod1', .28), ('_lod2', .09)): [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
     for lv, seg, l in (('_wheel', 26, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):

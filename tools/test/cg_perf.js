@@ -12,7 +12,7 @@ const URL = process.argv[3] || 'http://127.0.0.1:8765/city/';
     const g = window.__city, out = {};
     g.start(); if (g.setQuality) g.setQuality(0, false);
     g.tick(60, 1 / 60);
-    const views = { street: null, high: [0, 40, 0], sea: [g.Xs[0] - 40, 6, g.Zs[1]] };
+    const views = { street: null, high: [0, 40, 0], sea: [-560, 6, 60] };
     for (const [name, v] of Object.entries(views)) {
       if (v) { g.player.x = v[0]; g.player.z = v[2]; }
       g.tick(30, 1 / 60);
