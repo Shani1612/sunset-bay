@@ -3,8 +3,8 @@
 c='c'
 CLIPS=[
  (('Guard','r','ual1','Guard'),dict(face='as',loop=1)),
- (('Jab','g','ual1','Punch_Jab'),dict(face='as',hit=6,fist=1,warp=[(0,0),(.1,.07),(.2,.2),(.34,.25),(.5,.38),(.87,.62)])),
- (('Cross','g','ual1','Punch_Cross'),dict(face='as',hit=8,fist=1,warp=[(0,0),(.12,.1),(.33,.267),(.5,.34),(.7,.5),(1,.76)])),
+ (('Jab','g','ual1','Punch_Jab'),dict(face='as',hit=6,fist=1,box=1,warp=[(0,0),(.1,.07),(.2,.2),(.34,.25),(.5,.38),(.87,.62)])),
+ (('Cross','g','ual1','Punch_Cross'),dict(face='as',hit=8,fist=1,box=1,warp=[(0,0),(.12,.1),(.33,.267),(.5,.34),(.7,.5),(1,.76)])),
  (('Hook','r','ual1','Hook'),dict(face='as')),
  (('Upper','r','ual1','Upper'),dict(face='as')),
  (('Heavy','r','ual1','Heavy'),dict(face='as')),

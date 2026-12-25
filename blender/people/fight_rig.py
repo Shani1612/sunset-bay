@@ -19,12 +19,13 @@ def slerp(A,B,w):
     if a<1e-5:return B
     ax=np.array([M[2,1]-M[1,2],M[0,2]-M[2,0],M[1,0]-M[0,1]])/(2*np.sin(a)+1e-9);return A@about(un(ax),np.degrees(a)*w)
 class Rig:
-    def __init__(s,src,bones,guard):          # guard: (turns, places) of the stance, one frame
-        s.T=src.T;s.B=bones;s.I=bones.index;s.G,s.P=guard;s.par={}
+    def __init__(s,src,bones,guard,was):      # guard: (turns, places) of the stance, one frame; was: its turns before the back was put straight
+        s.T=src.T;s.B=bones;s.I=bones.index;s.G,s.P=guard;s.par={};s.sh=np.zeros(3)
         p=dict(spine01='pelvis',spine02='spine01',spine03='spine02',neck='spine03',head='neck')
         for g in('_L','_R'):
             p.update({'clavicle'+g:'spine03','upperarm'+g:'clavicle'+g,'lowerarm'+g:'upperarm'+g,'hand'+g:'lowerarm'+g,'thigh'+g:'pelvis','calf'+g:'thigh'+g,'foot'+g:'calf'+g,'toes'+g:'foot'+g})
         s.par=p
+        G=s.G;a=s.pose({})[1][s.I('spine03')+0];s.G=was;b=s.pose({})[1][s.I('spine03')+0];s.G=G;s.sh=a-b      # (the fists' places below were set for the old trunk: they go with it)
     def off(s,b):return s.T[s.I(b)]-s.T[s.I(s.par[b])]
     def pose(s,k):
         g=lambda n:float(k.get(n,0));I=s.I;G=s.G;D={};X={}
@@ -39,7 +40,7 @@ class Rig:
             u,l,n='upperarm'+sd,'lowerarm'+sd,'hand'+sd;put(u);A=X[u]
             r=[C@G[I(b)] for b in(u,l,n)]                             # (the arm as it hangs on the chest in the stance)
             H=A+C@(s.P[I(n)]-s.P[I(u)]);E=C@(s.P[I(l)]-s.P[I(u)])
-            tg=H*(1-w)+np.array([g(c+'x'),g(c+'y'),g(c+'z')])*w;pole=un(E)*(1-w)+un(np.array([g(c+'px'),g(c+'py'),g(c+'pz')]))*w
+            tg=H*(1-w)+(np.array([g(c+'x'),g(c+'y'),g(c+'z')])+s.sh)*w;pole=un(E)*(1-w)+un(np.array([g(c+'px'),g(c+'py'),g(c+'pz')]))*w
             l1,l2=np.linalg.norm(s.off(l)),np.linalg.norm(s.off(n));v=tg-A;d=min(np.linalg.norm(v),(l1+l2)*.995);v=un(v)
             ca=(l1*l1+d*d-l2*l2)/(2*l1*d);q=un(pole-v*(pole@v));K=v*l1*ca+q*l1*np.sqrt(max(0,1-ca*ca));f=un(v*d-K);U=un(K);N=un(np.cross(U,f))
             u0=un(s.off(l));f0=un(s.off(n));n0=np.array([0,-sg,0.]);Du=frame(U,N)@frame(u0,n0).T;Df=frame(f,N)@frame(f0,n0).T;tw=-sg*g(c+'tw')

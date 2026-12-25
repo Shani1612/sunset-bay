@@ -144,8 +144,7 @@ body.touch #mpLog{bottom:300px}
   <div id="help" class="panel">
     <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> הליכה ונהיגה · <kbd>Shift</kbd> ריצה<br>
     <kbd>M</kbd> מפה · <kbd>Space</kbd> קפיצה / בלם יד · <kbd>F</kbd> כניסה ויציאה מרכב<br>
-    <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב ושוב: רצף של שלוש, החזקה: אגרוף חזק) · <kbd>R</kbd> בעיטה<br>
-    <kbd>V</kbd> או לחצן ימני: חסימה · <kbd>Space</kbd> בזמן קרב: התחמקות<br>
+    <kbd>Q</kbd> או לחצן שמאלי: אגרוף (שוב ושוב: רצף של שלוש, החזקה: אגרוף חזק)<br>
     <kbd>H</kbd> צופר · <kbd>Z</kbd> <kbd>X</kbd> איתות שמאלה וימינה · <kbd>B</kbd> מהבהבים · <kbd>L</kbd> הבהוב אורות · עכבר: להסתכל מסביב (לחיצה נועלת)<br>
     <kbd>N</kbd> שקיעה / לילה / יום · <kbd>T</kbd> מזג אוויר · <kbd>C</kbd> מצלמה · <kbd>G</kbd> מונה fps · <kbd>Tab</kbd> הסתרת העזרה · <kbd>P</kbd> השהיה
     <div class="tlvAttr" hidden>מפה: © OpenStreetMap contributors (ODbL) · גובה בניינים: עיריית תל אביב-יפו</div>
@@ -6898,7 +6897,7 @@ function updatePlayer(dt){
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
   let mx=lx*fw+rx*st,mz=lz*fw+rz*st;const ml=Math.hypot(mx,mz);
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.run;
-  const lock=fight&&!run&&player.onGround,want=(ml>0.15?(run?4.17:1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:1);   // real speeds: a walk at 5 km/h, a run at 15 km/h
+  const lock=fight&&!run&&player.onGround,want=(ml>0.15?(run?4.17:1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:clock-(player.bumpT||-9)<0.7?0.3:1);   // (he ran into somebody: a stumble); real speeds: a walk at 5 km/h, a run at 15 km/h
   player.spd+=(want-player.spd)*Math.min(1,dt*8);
   if(ml>0.15){mx/=ml;mz/=ml;if(!lock&&!(player.act&&ACT[player.act.n]))player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);player.wa=Math.atan2(mx,mz);}
   if(lock){if(!player.act)player.a=turnTo(player.a,Math.atan2(player.F.tgt.x-player.x,player.F.tgt.z-player.z),dt*9);}else if(!player.act)player.wa=player.a;      // (facing whom he fights, he steps any way)
@@ -6912,7 +6911,7 @@ function updatePlayer(dt){
           flash(player.hp<=0?'נפלת!':'אאוץ׳!','#ff6b5e');}}}}
   // jumping
   const gy=groundY(player.x,player.z,player.y);
-  if(!keys.has('Space'))player.spHeld=false;else if(lock){if(!player.spHeld){player.spHeld=true;dodge();}}else if(player.onGround&&!player.act&&!player.spHeld){player.vy=4.4;player.onGround=false;}
+  if(!keys.has('Space'))player.spHeld=false;else if(lock&&!FISTS){if(!player.spHeld){player.spHeld=true;dodge();}}else if(player.onGround&&!player.act&&!player.spHeld){player.vy=4.4;player.onGround=false;}
   player.vy-=14*dt;player.y+=player.vy*dt;
   if(player.y<=gy){player.y=lerp(player.y,gy,0.5);if(player.vy<0){player.vy=0;player.onGround=true;}}
   if(player.y<gy)player.y=gy;
@@ -6952,6 +6951,18 @@ function qAim(o,k,ax,ay,az,bx,by,bz){const c=ax*bx+ay*by+az*bz;if(c<-0.9999){o[k
   o[k]=ay*bz-az*by;o[k+1]=az*bx-ax*bz;o[k+2]=ax*by-ay*bx;o[k+3]=1+c;qNorm(o,k);}
 const _t4=new Float64Array(16),_t3=new Float64Array(12);
 // ---- 1. a body's rig: its bones, their rest turns and places before the model's own yaw (up y, ahead +z)
+// a closed fist for a body's own hands, from its rest: each finger's three bones bent to 80, 175 and 240 degrees from the way the
+// hand points, side by side; the thumb over them
+const THUMB=[[0.75,0.6,0.28],[0.62,0.72,-0.32],[0.12,0.3,-0.95]];
+function fistOf(root,sk){const out=[],V=()=>new THREE.Vector3(),M=new THREE.Matrix4(),s=V(),bind=b=>{const i=sk.bones.indexOf(b);if(i<0)return null;const x={p:V(),q:new THREE.Quaternion()};M.copy(sk.boneInverses[i]).invert().decompose(x.p,x.q,s);x.q.normalize();return x;};
+  for(const sd of ['L','R']){const bn=(n,k)=>root.getObjectByName(n+'0'+k+'_'+sd),B=n=>{const b=bn(n,1);return b?bind(b):null;},H=root.getObjectByName('hand_'+sd),hb=H&&bind(H),I=B('index'),K=B('pinky'),D=B('middle');if(!hb||!I||!K||!D)continue;
+    const h=D.p.clone().sub(hb.p).normalize(),a=I.p.clone().sub(K.p);a.addScaledVector(h,-a.dot(h)).normalize();const m=V().crossVectors(a,h);if(V().set(0,0,1).applyQuaternion(I.q).dot(m)*FSG<0)m.negate();const ax=V().crossVectors(h,m);
+    for(const n of ['index','middle','ring','pinky','thumb']){let up=null;for(let k=1;k<4;k++){const b=bn(n,k);if(!b)break;const w=bind(b),d=V().set(0,1,0).applyQuaternion(w.q),q=new THREE.Quaternion();
+      if(n==='thumb'){const t=THUMB[k-1];q.setFromUnitVectors(d,V().addScaledVector(h,t[0]).addScaledVector(m,t[1]).addScaledVector(a,t[2]).normalize());}
+      else{q.setFromUnitVectors(d,h);q.premultiply(new THREE.Quaternion().setFromAxisAngle(ax,[1.4,3.05,4.15][k-1]));}
+      q.multiply(w.q);const pq=up||bind(b.parent).q;out.push({b,q:pq.clone().invert().multiply(q),o:new THREE.Quaternion(),t:n==='thumb'});up=q;}}}
+  return out;}
+let FSG=1;
 function rigOf(p){
   const key=p.root.scale.x+'|'+p.root.position.y;if(p.rig&&p.rig.key===key)return p.rig;
   let sk=null;p.root.traverse(m=>{if(!sk&&m.isSkinnedMesh)sk=m.skeleton;});if(!sk)return null;
@@ -6963,8 +6974,7 @@ function rigOf(p){
   FBN.forEach((n,i)=>{M.multiplyMatrices(X,M.copy(sk.boneInverses[sk.bones.indexOf(B[i])]).invert());M.decompose(v,q,s);q.normalize();q.toArray(r.R,i*4);v.toArray(r.P,i*3);if(i)B[i].position.toArray(r.off,i*3);});
   Rm.decompose(v,q,s);r.Q0=new Float64Array(q.toArray());r.s=s.x;r.Rm=Rm;r.Ri=Rm.clone().invert();
   const d=(a,b)=>Math.hypot(r.P[a*3]-r.P[b*3],r.P[a*3+1]-r.P[b*3+1],r.P[a*3+2]-r.P[b*3+2]);
-  r.fin=[];for(const sd of ['L','R'])for(const [n,A] of [['index',[1.25,1.55,0.9]],['middle',[1.3,1.55,0.9]],['ring',[1.35,1.5,0.9]],['pinky',[1.4,1.45,0.9]],['thumb',[0.35,0.75,0.75]]])A.forEach((a,k)=>{const b=p.root.getObjectByName(n+'0'+(k+1)+'_'+sd);
-    if(b)r.fin.push({b,q:new THREE.Quaternion().setFromEuler(new THREE.Euler(a,0,n==='thumb'&&k===0?(sd==='L'?-0.35:0.35):0)),o:new THREE.Quaternion(),t:n==='thumb'});});
+  r.fin=fistOf(p.root,sk);
   r.leg=d(10,11)+d(11,12);r.toe=Math.min(r.P[13*3+1],r.P[21*3+1]);r.foot=Math.min(r.P[12*3+1],r.P[20*3+1]);r.arm=d(7,8)+d(8,9);r.hip=r.P[1];
   return p.rig=r;
 }
@@ -7157,6 +7167,7 @@ function fightPose(p,e,dt,o){
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
   const L=r.L,h=r.h;L.set(r.base.subarray(0,NB*4));_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);h[0]=_fpv.x;h[1]=_fpv.y;h[2]=_fpv.z;
+  if(p.w&&near){const f=e===player?1:1-smoothS(MOBILE?6:11,MOBILE?9:16,e.dc||0);posture(r,L,h,((p.w.Idle||0)+(p.w.Walk||0))*f,r.T==='hero'?p.w.Idle||0:0);}
   if(busy)fightLayers(r,e,F,dt,o,L,h);
   if(F&&!(F.doll&&!F.react)){const A=e.act&&ACT[e.act.n];plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(o.speed||0)<0.3&&(F.guard>0.4||!!A||!!F.react||!!e.push));}
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
@@ -7167,6 +7178,14 @@ function fightPose(p,e,dt,o){
     rigFK(r,L,h);let d=0;for(const [a,b] of [[7,8],[15,16]]){const y=(r.X[a*3+1]-r.X[b*3+1])/Math.max(0.05,Math.hypot(r.X[a*3]-r.X[b*3],r.X[a*3+1]-r.X[b*3+1],r.X[a*3+2]-r.X[b*3+2]));d+=smoothS(0.75,0.97,y)/2;}
     if(d<0.98)for(const [m,i] of p.press)m.morphTargetInfluences[i]*=d;}
 }
+// many of the standing and walking clips lean the chest up to 13 degrees back and the neck forward from it, like a bad back:
+// as much as it leans, the trunk is brought into one line; the hero's half bent knees straighten when he stands
+const SHD=0.26;
+function posture(r,L,h,w,st){if(w<0.02)return;rigFK(r,L,h);
+  _fq[0]=-r.R[8];_fq[1]=-r.R[9];_fq[2]=-r.R[10];_fq[3]=r.R[11];qMul(_fq,4,r.W,8,_fq,0);qRot(_t3,0,_fq,4,0,1,0);const b=clamp(0.01-Math.atan2(_t3[2],_t3[1]),0,0.26)*w;
+  if(b>0.004)for(const [i,d] of [[2,1],[3,-0.81],[4,-0.9],[5,0.62]]){worldTurn(r,L,i,axisQ(_aq,1,0,0,d*b));rigFK(r,L,h);}
+  if(r.T==='hero')for(const [c,s] of [[6,-1],[14,1]])for(const [i,k] of [[c,1],[c+1,-1]]){rigFK(r,L,h);worldTurn(r,L,i,axisQ(_aq,0,0,1,s*k*SHD*w));}      // (his shoulders come down from his ears)
+  if(st>0.02){rigFK(r,L,h);const X=r.X,T=[10,18].map(a=>[a,X[a*3+6],X[a*3+7],X[a*3+8]]);h[1]+=0.017*st;rigFK(r,L,h);for(const [a,x,y,z] of T)legTo(r,L,h,a,x,y,z);}}
 function layMix(L,h,A,ha,w,up){if(w<=0)return;for(let i=0;i<NB;i++){const k=up?w*(UPPER[i]+(1-UPPER[i])*(1-up)):w;if(k>0)qMix(L,i*4,L,i*4,A,i*4,Math.min(1,k));}const k=up?w*(1-up):w;for(let c=0;c<3;c++)h[c]+=(ha[c]-h[c])*k;}
 function fightLayers(r,e,F,dt,o,L,h){
   const sd=F.stop>0?0:dt;
@@ -7395,8 +7414,10 @@ function lockOn(){const F=fst(player),fw=(keys.has('KeyW')||keys.has('ArrowUp')?
   for(const q of walkersNear(player.x,player.z,LOCK_R)){if(!q.ped&&!q.remote||q.kn||q.mode==='ride'||q.mode==='knocked'||Math.abs((q.y||0)-player.y)>1.2)continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01,c=(dx*wx+dz*wz)/d/wl;
     const s=d-c*1.3-(q===F.tgt?0.6:0)-(q.mode==='fight'?0.7:0);if(c<-0.35&&d>1.3&&q.mode!=='fight')continue;if(s<bs){bs=s;best=q;}}
   return F.tgt=best;}
+// (fists only, for now: true turns off kicks, blocking and dodging, for everybody)
+const FISTS=true;
 const CHAIN={Jab:'Cross',Cross:'Hook',KickLow:'Kick',Kick:'Round',Hook:'Kick',Upper:'Kick'};
-function startMove(kind){
+function startMove(kind){if(FISTS&&kind==='kick')return;
   if(state!=='play'||paused||player.car||JSR||player.down>0||!player.onGround||!FD.data)return;kind=kind||'punch';const F=fst(player),A=player.act,M=A&&ACT[A.n];
   if(F.st<5)return;F.block=false;const first={punch:'Jab',heavy:'Heavy',kick:'KickLow'}[kind];
   if(A&&M&&M.blow){if(A.t<A.hit*0.5&&kind!=='heavy')return;      // the next of the chain, kept till this one has landed
@@ -7404,7 +7425,7 @@ function startMove(kind){
   if(A&&M&&(M.hurt&&A.t-A.t0<0.16))return;
   lockOn();const L=clock-player.lastT<0.45&&CHAIN[player.lastN],n=kind==='punch'&&L&&!ACT[L].foot?L:kind==='kick'&&player.lastN==='KickLow'&&clock-player.lastT<0.45?'Kick':first;
   player.spd*=0.4;aimAct(player,n);player.guardT=clock+4;}
-function setBlock(on){CMD.block=on;}
+function setBlock(on){CMD.block=on&&!FISTS;}
 // (held: the strong one)
 function punchDown(){if(CMD.down)return;CMD.down=clock||0.001;CMD.big=false;}
 function punchUp(){if(CMD.down&&!CMD.big)startMove();CMD.down=0;}
@@ -7464,22 +7485,23 @@ function updateFight(q,dt){const F=fst(q),dx=player.x-q.x,dz=player.z-q.z,d=Math
   q.sideT-=dt;if(q.sideT<=0){q.side=Math.random()<0.5?1:-1;q.sideT=rand(1.2,3.5);}
   const mine=q.atkOn||ATK<2,tired=F.st<18,A=player.act,hot=A&&ACT[A.n]&&ACT[A.n].blow&&!A.done&&d<1.6;
   // a blow coming: arms up, or a step away
-  if(hot&&!q.seen){q.seen=1;const p=Math.random();if(p<0.34)q.blockT=rand(0.45,0.95);else if(p<0.44&&F.st>25){F.st-=10;doAct(q,'Duck',{mir:q.side>0});q.push={x:-dx/d*3.2,z:-dz/d*3.2};return 0;}}if(!hot)q.seen=0;
+  if(hot&&!q.seen&&!FISTS){q.seen=1;const p=Math.random();if(p<0.34)q.blockT=rand(0.45,0.95);else if(p<0.44&&F.st>25){F.st-=10;doAct(q,'Duck',{mir:q.side>0});q.push={x:-dx/d*3.2,z:-dz/d*3.2};return 0;}}if(!hot)q.seen=0;
   q.blockT=(q.blockT||0)-dt;F.block=q.blockT>0;
   const want=F.block?d:mine&&!tired?0.98:tired?2.6:2.2;let vx=0,vz=0,sp=0;const gap=d-want;
   if(Math.abs(gap)>0.12){sp=gap>2.2?3.7:gap>0?1.45:-1.05;vx=dx/d*sp;vz=dz/d*sp;}
   if(d<3.4&&!F.block){vx+=-dz/d*q.side*(mine?0.22:0.55);vz+=dx/d*q.side*(mine?0.22:0.55);}
   q.x+=vx*dt;q.z+=vz*dt;F.mvx=vx;F.mvz=vz;q.atkT-=dt*(0.6+0.4*F.st/100);
-  if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':['Hook','Upper','KickLow'][Math.random()*3|0];else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}
+  if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':['Hook','Upper','KickLow'][Math.random()*3|0];else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}if(FISTS&&ACT[n].foot)n=n==='Kick'?'Cross':'Body';
     aimAct(q,n);q.combo=n==='Jab'&&Math.random()<0.6?2:q.combo===2&&Math.random()<0.4?1:0;q.atkT=q.combo?0:rand(0.8,1.9);if(!q.combo)q.atkOn=0;}
   collideCircle(q,0.3);return Math.hypot(vx,vz);}
 // ---- shoulders: nobody walks through anybody
 const R_P=0.27;
 function solidPed(q){return q.mode!=='ride'&&!(q.kn&&q.kn.ph!=='up')&&!q.car;}
 function bump(q,dx,dz,v){if(q.puppet||q.act||clock-(q.bumpT||-9)<1.1)return;q.bumpT=clock;const F=fst(q),run=v>2.9,s=Math.sin(player.a),c=Math.cos(player.a);
-  if(!player.act&&!run)doAct(player,'Shove',{tg:q,mir:-dx*c+dz*s>0});else if(run){player.spd*=0.45;fst(player).leanV=[0,-1.2];}
+  if(!player.act&&!run)doAct(player,'Shove',{tg:q,mir:-dx*c+dz*s>0});else if(run){player.spd*=0.3;player.bumpT=clock;fst(player).leanV=[0,-1.2];}
   noiseHit(300,0.7,run?0.2:0.09,0.12,'lowpass');if(run)lowHit(90,0.14,0.12);
-  if(run&&Math.random()<0.5){const M={part:'arms',dmg:4};q.byPlayer=true;q.angry=false;q.hp-=6;fell(q,player,M,40,s*0.96,0.05,c*0.96);SHK.a=0.05;scare(q.x,q.z,q);if(mind(q)==='fight'&&Math.random()<0.6)q.angry=true;return;}
+  if(run&&Math.random()<0.5){const M={part:'arms',dmg:4};q.byPlayer=true;q.angry=false;q.hp-=6;const sd=(dx*c-dz*s>=0?1:-1)*0.55;fell(q,player,M,105,s*0.83+c*sd,0.08,c*0.83-s*sd);      // (thrown on and aside: he does not run through them)
+    SHK.a=0.05;scare(q.x,q.z,q);if(mind(q)==='fight'&&Math.random()<0.6)q.angry=true;return;}
   standUp(q);q.turnA=Math.atan2(player.x-q.x,player.z-q.z);doAct(q,'Back',{mir:Math.random()<0.5});{const l=Math.hypot(dx,dz)||1;q.push={x:dx/l*(run?4:2.2),z:dz/l*(run?4:2.2)};}q.lookT=rand(1.4,2.6);F.look=player;
   if(dollOk(q)&&near30(q)){const r=eRig(q);if(r){if(!F.doll){F.doll=new Doll(r);DOLLS++;}fkNow(r,q);F.doll.from(q,0,0);F.doll.pin=1;F.doll.rel=null;F.react={t:0,T:0.5,k0:0.03};const J=run?30:16,l=Math.hypot(dx,dz)||1;F.doll.push(2,dx/l*J,0,dz/l*J,F.doll.x[6]-dx/l*0.1+(Math.random()-0.5)*0.24,F.doll.x[7]+0.12,F.doll.x[8]-dz/l*0.1);}}
   if(mind(q)==='fight'){q.pushed=(q.pushed||0)+1;if(q.pushed>2||run&&Math.random()<0.35){q.pushed=0;setTimeout(()=>{if(peds.includes(q)&&q.mode!=='knocked')startFight(q);},900);}}}
@@ -8039,7 +8061,7 @@ function mapGoal(m,W,H,S,ang){const G=BM.goal;if(!G)return;const dx=G.x-player.x
 // indicators (in a row at the bottom, below the player); flying the throttle. The big one says what it does now
 function touchButtons(){
   const car=!!player.car&&true,foot=!player.car&&!JSR&&true,set=(id,on)=>{const b=$(id);if(b.hidden===on)b.hidden=!on;};
-  set('tJ',foot);set('tR',foot);set('tP',foot);set('tK',foot);set('tB',foot);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);
+  set('tJ',foot);set('tR',foot);set('tP',foot);set('tK',foot&&!FISTS);set('tB',foot&&!FISTS);set('tH',car);set('tIL',car);set('tHz',car);set('tIR',car);
   let l='F';if(JSR||player.car)l='צא';else if(jsNear())l='אופנוע';else if(nearestCar())l='רכב';
   const f=$('tF');if(f.textContent!==l){f.textContent=l;f.classList.toggle('dim',l==='F');}
 }

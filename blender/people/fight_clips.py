@@ -37,6 +37,14 @@ class Glb:
             else:M[i]=(r,p,sc)
             return M[i]
         Q=[g(s.ix[k]) for k in names];return np.stack([q[0] for q in Q],1),np.stack([q[1] for q in Q],1)
+# The library's people stand with the hips tucked and the small of the back leaning 25 degrees backward, the chest then thrown forward: a man
+# with a bad back. Their trunk is turned, bone by bone, to a boxer's: from the hips up in one line, a little forward, the chin down.
+FIGHT=dict(pelvis=5,spine01=8,spine02=12,spine03=15,neck=11,head=8);REST=dict(pelvis=0,spine01=1,spine02=4,spine03=8,neck=5,head=5)
+def pitch(m):return np.degrees(np.arctan2(m[2,1],m[1,1]))
+def upright(R,ref,to):
+    R=R.copy()
+    for b,d in to.items():i=BONES.index(b);R[...,i,:,:]=fight_rig.rot('x',d-pitch(ref[i]))@R[...,i,:,:]
+    return R
 class Src:                                        # (a T pose, and clips of world turns from it and joints' places)
     def __init__(s,kind,arg):
         s.kind=kind;s.arg=arg
@@ -45,7 +53,7 @@ class Src:                                        # (a T pose, and clips of worl
         else:
             s.g=Glb(W+'/%s.glb'%arg);s.M=U1 if arg=='ual1' else U2
             R,P=s.g.clip('A_TPose',[s.M[b] for b in BONES]);s.T=P[0];s.R0=R[0]
-        if kind=='r':r,p=Src('g',arg).cut('Punch_Enter',0);s.rig=fight_rig.Rig(s,BONES,(r[24],p[24]));r,p=Src('g',arg).cut('Idle_Loop',0);s.rig0=fight_rig.Rig(s,BONES,(r[0],p[0]))
+        if kind=='r':r,p=Src('g',arg).cut('Punch_Enter',0);s.rig=fight_rig.Rig(s,BONES,(upright(r[24],r[24],FIGHT),p[24]),r[24]);r,p=Src('g',arg).cut('Idle_Loop',0);s.rig0=fight_rig.Rig(s,BONES,(upright(r[0],r[0],REST),p[0]),r[0])
         I=BONES.index;s.leg=np.linalg.norm(s.T[I('thigh_L')]-s.T[I('calf_L')])+np.linalg.norm(s.T[I('calf_L')]-s.T[I('foot_L')])
         s.dir={a:((s.T[I(b)]-s.T[I(a)])/np.linalg.norm(s.T[I(b)]-s.T[I(a)])).round(4).tolist() for a,b in LIMB}
     def cut(s,a,b):
@@ -64,8 +72,10 @@ def yaw(v):return np.arctan2(v[0],v[2])
 def front(P,f):                                   # (where the hips face)
     I=BONES.index;h=P[f,I('thigh_L')]-P[f,I('thigh_R')];return np.array([-h[2],0,h[0]])
 OUTJ=dict(fps=FPS,bones=BONES,limb=[a for a,_ in LIMB],src={},clips={})
-def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=None,trim=None,warp=None,fist=0):
-    s=src(kind,arg);R,P=s.cut(a,b);I=BONES.index;n=len(R)
+def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=None,trim=None,warp=None,fist=0,box=0):
+    s=src(kind,arg);R,P=s.cut(a,b)
+    if box:R=upright(R,R[0],FIGHT)
+    I=BONES.index;n=len(R)
     if trim:R,P=R[trim[0]:trim[1]],P[trim[0]:trim[1]];n=len(R)
     if kind=='r' and fight_rig.MOVES[a][1]:hit=round(fight_rig.MOVES[a][1]*FPS)
     if warp:                                      # (its own times brought to better ones: a jab that does not hang in the air)
