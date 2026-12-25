@@ -193,6 +193,11 @@ body.touch #mpLog{bottom:300px}
 (function(){
 const $=id=>document.getElementById(id);
 const MOBILE=('ontouchstart' in window)||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
+// a phone whose page died last time (the mark it leaves while it is on screen was never taken off) starts light for two weeks: smaller textures,
+// a nearer city, fewer people, one shop open at a time (?lite=1 / ?lite=0)
+const LITE=(()=>{if(!MOBILE)return false;const q=/[?&]lite=([01])/.exec(location.search);let on=false;try{const S=localStorage,now=Date.now();if(S.getItem('sb-run'))S.setItem('sb-lite',now);on=now-(+S.getItem('sb-lite')||0)<12096e5;
+    const mark=()=>{try{if(document.hidden)S.removeItem('sb-run');else S.setItem('sb-run','1');}catch(e){}};mark();document.addEventListener('visibilitychange',mark);addEventListener('pageshow',mark);addEventListener('pagehide',()=>{try{S.removeItem('sb-run');}catch(e){}});}catch(e){}
+  return q?q[1]==='1':on;})();
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
 const rand=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
 const wrapA=a=>{while(a>Math.PI)a-=2*Math.PI;while(a<-Math.PI)a+=2*Math.PI;return a;};
@@ -1014,7 +1019,7 @@ const texL=new THREE.TextureLoader(manager);
 // of a model's texture is let go once the GPU has it. The city's geometry likewise (freeOnUpload)
 const MOB_TEX={map:1024,emissiveMap:512,normalMap:512,roughnessMap:512,metalnessMap:512,aoMap:512};
 const MOB_STATS={n:0,mb:0};
-function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.height)return;const s=Math.max(im.width,im.height);if(s<=cap&&!release)return;
+function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.height)return;if(LITE)cap=Math.min(cap,cap>=1024?512:256);const s=Math.max(im.width,im.height);if(s<=cap&&!release)return;
   const k=Math.min(1,cap/s),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();if(im.tagName==='IMG')setTimeout(()=>im.removeAttribute('src'),0);t.image=c;t.needsUpdate=true;MOB_STATS.n++;MOB_STATS.mb+=c.width*c.height*5.3e-6;
   if(release)t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};}
@@ -1317,7 +1322,7 @@ function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if
     // (its inside and what stands in its windows: on a phone only when one comes near, its memory can't hold them all the time)
     const inside=()=>{get('assets/dzin.glb',g=>{try{ctrIn(g.scene);}catch(e){console.warn('center',e);}},0);if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);};
     const H=TLVD.dzo&&TLVD.dzo.gates;if(!MOBILE||!H){inside();return;}let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const {x,z} of H){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
-    const t=setInterval(()=>{if(state!=='play'||Math.hypot(Math.max(x0-player.x,0,player.x-x1),Math.max(z0-player.z,0,player.z-z1))>90)return;clearInterval(t);inside();},700);},0);}
+    const t=setInterval(()=>{if(state!=='play'||Math.hypot(Math.max(x0-player.x,0,player.x-x1),Math.max(z0-player.z,0,player.z-z1))>(LITE?30:90))return;clearInterval(t);inside();},700);},0);}
 function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
@@ -1329,7 +1334,7 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
     try{buildWorld();}catch(e){fail(e);return;}
-    $('status').textContent='מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
+    $('status').textContent=LITE?'מוכן. (מצב קל, כי המשחק נסגר בפעם הקודמת)':'מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
     if(MAPONLY){tlvMallLoad();mapOnly();return;}
     startNPCs();TLVST.go=true;tlvMallLoad();});};
 
@@ -2151,7 +2156,7 @@ const ST_MAPS=['map','normalMap','roughnessMap','metalnessMap','emissiveMap','ao
 function stLoader(){TLVST.L=new THREE.GLTFLoader();TLVST.L.setDRACOLoader(draco);
   TLVST.L.register(P=>({name:'SB_shared_textures',loadTexture(i){const T=P.json.textures[i],I=P.json.images[T.source];if(!I.uri||I.uri.startsWith('data:'))return null;const u='assets/st/'+I.uri;
     return SHTEX[u]||(SHTEX[u]=new Promise((ok,no)=>new THREE.TextureLoader().load(u,t=>{t.flipY=false;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.magFilter=THREE.LinearFilter;t.minFilter=THREE.LinearMipmapLinearFilter;t.shared=1;t.u=u;stPhoneTex(t,/_col\./.test(u)?(/\/(gk|sg|sign|board)/.test(u)?1024:512):256);ok(t);},undefined,e=>{delete SHTEX[u];no(e);})));}}));}
-function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?45:62,OUT=MOBILE?70:90,MAX=MOBILE?(Math.hypot(cx-112,cz-285)<150?2:3):7;let out=false;   // (two by Dizengoff Center, whose own things take the memory of one)
+function tlvStreetNear(){const cx=player.x,cz=player.z,IN=MOBILE?45:62,OUT=MOBILE?70:90,MAX=LITE?1:MOBILE?(Math.hypot(cx-112,cz-285)<150?2:3):7;let out=false;   // (two by Dizengoff Center, whose own things take the memory of one)
   const L=TLVST.shops.map(S=>({S,d:Math.hypot(S.x-cx,S.z-cz)})).filter(q=>q.d<OUT*2||q.S.root||q.S.busy).sort((a,b)=>a.d-b.d);if(!L.length)return;     // (a phone holds the three nearest, a computer seven)
   for(let i=0;i<L.length;i++){const {S,d}=L[i];if(S.root&&(d>OUT||i>=MAX&&d>L[MAX-1].d+6)){tlvStreetOut(S);out=true;}}
   let n=TLVST.shops.filter(S=>S.root||S.busy).length;
@@ -4265,7 +4270,7 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   const da=wrapA(a-c.a);c.x=x;c.z=z;c.steer=clamp(da/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.5,0.5);c.a=a;c.ind=0;}
 function tlvRetire(c){if(c.vis)detachVis(c);c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
-  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
+  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
   if(!TLVT.drive)TLVT.drive=TLVR.edges.filter(e=>e.T&&e.s1-e.s0>15&&e.type!=='service'&&(e.lf||e.lb));
   TLVT.cars=TLVT.cars.filter(c=>c.mode==='ai'&&c.td);
   let n=0;for(const c of TLVT.cars){if(c.hidden)continue;if(Math.hypot(c.x-cx,c.z-cz)>R+110)tlvRetire(c);else n++;}
@@ -4468,7 +4473,7 @@ function drawFrame(){let k=0,si=0,hi=0;const B=(CTR.inB||CTR.hull)&&TLVS.dzHull;
   return c;}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
 function tlvLight(e,end){const L=end?e.sigB:e.sigA;return L?light(L.n,L.ax):'green';}
-function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const R=[1100,950,800,650,500][Math.max(0,QI)]*(MOBILE?0.7:1),v=Math.hypot(c.x-x,c.z-z)<R;for(const m of c.m)m.visible=v;}}
+function tlvCellsVis(){const x=camera.position.x,z=camera.position.z;for(const c of TLVR.cells.values()){const R=[1100,950,800,650,500][Math.max(0,QI)]*(LITE?0.45:MOBILE?0.7:1),v=Math.hypot(c.x-x,c.z-z)<R;for(const m of c.m)m.visible=v;}}
 // the map: each 250 m tile drawn once on its own canvas (sea, sand, parks, roads, the buildings when they are in)
 const TLV_MPX=1.2;
 function tlvMapTile(i,j,probe){const key=i+'|'+j,T=TLVR.tiles.get(key);
