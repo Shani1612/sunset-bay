@@ -131,9 +131,10 @@ for i, e in G.items():
     c = g.centroid; box(g, cut.get(i) or e['h'], tl.get((math.floor(c.x / 250), math.floor(c.y / 250)), 255))
 game = shapely.prepared.prep(unary_union([Polygon([(t['i'] * 250, t['j'] * 250), (t['i'] * 250 + 250, t['j'] * 250), (t['i'] * 250 + 250, t['j'] * 250 + 250), (t['i'] * 250, t['j'] * 250 + 250)]) for t in TI if t['n'] > 3]))
 nin = len(X)
+site = unary_union([Polygon(v) for k, L in AZ['feet'].items() if k in ('עזריאלי משולש', 'עזריאלי עגול', 'מרכז עזריאלי', 'עזריאלי מרובע') for v in L if len(v) > 2]).convex_hull      # (Azrieli's block is a model of its own, to its last corner)
 for b in B:
     c = b['c']; g = b['g']
-    if b['o'] in used or b['o'] in G or b.get('r') and len(gt.query(g)) and sum(gp[i][0].intersection(g).area for i in gt.query(g)) > .2 * g.area or b['o'] in DRAWN or game.contains(c) or own.contains(c) or not (-4000 < c.x < 6200 and -4300 < c.y < 5600): continue
+    if b['o'] in used or b['o'] in G or b.get('r') and len(gt.query(g)) and sum(gp[i][0].intersection(g).area for i in gt.query(g)) > .2 * g.area or b['o'] in DRAWN or game.contains(c) or own.contains(c) or site.intersection(g).area > .5 * g.area or not (-4000 < c.x < 6200 and -4300 < c.y < 5600): continue
     far = max(-1200 - c.x, c.x - 2600, -1500 - c.y, c.y - 1750, 0); h = H(b) or guess(b)
     if g.area < (70 if far < 900 else 160 if far < 2000 else 330) and h < 20: continue
     box(g, h, 255)

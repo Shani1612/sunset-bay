@@ -156,15 +156,15 @@ def ring(i, d=0): return [(X + (fr(i, k) + d) * math.cos(2 * math.pi * k / NA), 
 def clad(i, k): return SK0 <= i < SKT - (6 if (k // 6) % 3 == 0 else 0) and not 34 <= k < 38          # (the hoist's strip on the west stays open)
 for i in range(1, NF + 1):
     y = i * FL; r = ring(i); vis = i < SK0 + 1 or i >= SKT - 8
-    if vis: wall('az_concRaw', r, y - .42, y, (1, .99, .95)); cap('az_concRaw', r, y - .42, False, (.52, .51, .5))
+    if vis: wall('az_concRaw', r, y - .62, y, (1, 1, 1)); cap('az_paint', r, y - .62, False, (.25, .285, .34))       # (the slabs' undersides: grey in the shade, 10.3.2025)
     if i == NF or i < 9: cap('az_concRaw', r, y, True, (.7, .69, .67))
     elif not vis:                                                  # (only the strip by the hoist)
         for k in range(33, 38): a, b = r[k], r[k + 1]; quadw('az_concRaw', a, b, y - .42, y, 0, 2.4, 0, .42, (1, .99, .95))
     if i < NF and vis:
         for k in range(18):
-            a = 2 * math.pi * (k + .5) / 18; rr = fr(i, round((k + .5) * 4)) - 1.7; q = circ(X + rr * math.cos(a), Z + rr * math.sin(a), .42, 6); wall('az_concRaw', q, y, y + FL - .32, (.62, .61, .6))
+            a = 2 * math.pi * (k + .5) / 18; rr = fr(i, round((k + .5) * 4)) - 1.7; q = circ(X + rr * math.cos(a), Z + rr * math.sin(a), .62, 8); wall('az_concRaw', q, y, y + FL - .5, (.95, .96, .98))
         if i >= SKT: [beam('az_paint', (a[0], y + 1.05, a[1]), (b[0], y + 1.05, b[1]), .07, YEL) for a, b in zip(r[::3], r[3::3] + r[:1])]
-for k in range(18): a = 2 * math.pi * (k + .5) / 18; wall('az_concRaw', circ(X + 27.5 * math.cos(a), Z + 27.5 * math.sin(a), .6, 8), 0, FL, (.62, .61, .6))
+for k in range(18): a = 2 * math.pi * (k + .5) / 18; wall('az_concRaw', circ(X + 27.5 * math.cos(a), Z + 27.5 * math.sin(a), .75, 8), 0, FL, (.95, .96, .98))
 for i in range(SK0, SKT):
     p, q = ring(i, .25), ring(i, .25)
     for k in range(NA):
@@ -217,7 +217,10 @@ for a, b, c, d in A['lines']:
 near(X, Z); yard = Polygon(circ(X, Z, 39, 40)).buffer(0)
 for r_ in Polygon(A['trench'][0]).buffer(2).intersection(yard).geoms if False else []: pass
 hoard = yard.difference(Polygon(A['trench'][0]).buffer(1.5)).difference(Polygon(F['מרכז עזריאלי']).buffer(6.5)); hoard = max(hoard.geoms, key=lambda g: g.area) if hoard.geom_type[0] == 'M' else hoard
-wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.80, .82, .82)); wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.6, .62, .62), inside=True); solids.append([[list(p) for p in hoard.exterior.coords[:-1]], 2.6, 0]); cap('az_dirt', hoard, .03)
+wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.035, .036, .04)); wall('az_paint', hoard.exterior.coords[:-1], 0, 2.6, (.6, .62, .62), inside=True); solids.append([[list(p) for p in hoard.exterior.coords[:-1]], 2.6, 0]); cap('az_dirt', hoard, .03)
+hr = pos(hoard.exterior.coords[:-1])                               # (the black fence with the tower's name, 10.3.2025)
+for i in range(0, len(hr) - 2, 4):
+    if 9 < math.dist(hr[i], hr[i + 2]) < 14: letters(hr[i], hr[i + 2], .55, 2.0, 7, (1, .82, .16) if i % 8 else W, .75)
 for i in range(9): a = i * .71; x, z = X + 35 * math.cos(a), Z + 35 * math.sin(a); (hoard.contains(Point(x, z)) and bx('az_paint', x, z, 6, 2.4, 0, 2.6 * (1 + i % 2), a + 1.57, [(.85, .85, .83), (.12, .25, .5), (.75, .4, .08)][i % 3]))
 # ======== the mall (outline: the municipality; heights and fronts: photographs of 2022-2026, see AZRIELI2_LOG.md; the roof: the municipality's picture of
 # 2023, OR() undoes its lean). Pale panels in eight bands with dark joints, over an open ground floor on round columns; no two sides alike:
@@ -253,7 +256,7 @@ for a, b in zip(r, r[1:] + [r[0]]):
     quadw('az_glass', off(a, n, -.1), off(b, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); quadw('az_glass', off(b, n, -.1), off(a, n, -.1), TOP, TOP + 1.15, s, s + l, 0, 1.1); beam('az_paint', (*off(a, n, -.1)[:1], TOP + 1.17, off(a, n, -.1)[1]), (off(b, n, -.1)[0], TOP + 1.17, off(b, n, -.1)[1]), .06, STEEL)
     quadw('az_panel', off(b, n, -.45), off(a, n, -.45), HM, TOP, 0, l, 0, .6, (.7, .69, .66)); poly('az_panel', [(b[0], TOP, b[1]), (a[0], TOP, a[1]), (*off(a, n, -.45)[:1], TOP, off(a, n, -.45)[1]), (off(b, n, -.45)[0], TOP, off(b, n, -.45)[1])], [(0, 0)] * 4, (.85, .84, .81))
     s += l
-cap('az_soff', body, GF, False, (.86, .85, .82))
+cap('az_soff', body, GF, False, (.52, .57, .66))
 for q, q0 in [(q, g) for g in LOW for q in [g.exterior] + list(g.interiors)]:                     # (the ground floor behind the columns: shop fronts, dark glass, bare wall)
     rr = pos(q.coords[:-1]); rr = rr if q is q0.exterior else rr[::-1]; s = 0
     for a, b in zip(rr, rr[1:] + [rr[0]]):
@@ -323,9 +326,9 @@ for a, b, k in EDGE:
     if k not in ('led', 'south', 'flank'): continue
     l = math.dist(a, b); n = nrm(a, b); d = (np.array(b) - np.array(a)) / l
     for i in range(max(1, round(l / .8))):
-        p = off(np.array(a) + d * (i + .5) * .8, n, -1.5 - R.random() * .5); h = 1.3 + R.random() * 1.1
+        p = off(np.array(a) + d * (i + .5) * .8, n, -1.5 - R.random() * .5); h = (2.1 if k == 'led' else 1.4) + R.random() * 1.4
         for e in (R.random() * 3, R.random() * 3 + 1.5): c, s_ = math.cos(e) * 1.1, math.sin(e) * 1.1; poly('az_green', [(p[0] - c, HM, p[1] - s_), (p[0] + c, HM, p[1] + s_), (p[0] + c, HM + h, p[1] + s_), (p[0] - c, HM + h, p[1] - s_)], [(0, 0), (1, 0), (1, 1), (0, 1)], (.5,) * 3)
-        if R.random() < .18 and all(math.dist(p, t[:2]) > 3 for t in RT): RT.append([round(p[0], 1), round(p[1], 1), 0, HM, round(R.uniform(.34, .46), 2)])
+        if R.random() < (.5 if k == 'led' else .18) and all(math.dist(p, t[:2]) > (2.2 if k == 'led' else 3) for t in RT): RT.append([round(p[0], 1), round(p[1], 1), 0, HM, round(R.uniform(.34, .46), 2)])
 def torus(m, c, r, y, rt, h, C, n=56, k=8, wob=0):
     P = lambda i, j: (c[0] + (r + rt * math.cos(2 * math.pi * j / k)) * math.cos(2 * math.pi * i / n), y + h * math.sin(2 * math.pi * j / k) + wob * math.sin(2 * math.pi * i / n + .6), c[1] + (r + rt * math.cos(2 * math.pi * j / k)) * math.sin(2 * math.pi * i / n))
     for i in range(n):
