@@ -7070,10 +7070,10 @@ class Doll{
       if(this.pin>0)for(const b of [0,12,13]){const k=b*3,f=this.pin*(b?0.5:0.16);for(let c=0;c<3;c++)x[k+c]+=(this.tx[k+c]-x[k+c])*f;_t4[8]=-q[b*4];_t4[9]=-q[b*4+1];_t4[10]=-q[b*4+2];_t4[11]=q[b*4+3];qMul(_t4,12,this.tq,b*4,_t4,8);const s=(_t4[15]<0?-2:2)*f*0.8,m=this.inv(b,0,1,0);this.bend(b,-1,_t4[12]*s,_t4[13]*s,_t4[14]*s,1);}
       this.joints();
       // touching: out of it, and the ground holds what lies on it
-      for(const c of this.planes){const b=c[0],k=b*3;if(this.pin>0.5&&c[7]&&(b>=8))continue;qRot(t,0,q,b*4,...c[1]);const rx=t[0]-c[2]*c[6],ry=t[1]-c[3]*c[6],rz=t[2]-c[4]*c[6],e=c[5]-((x[k]+rx)*c[2]+(x[k+1]+ry)*c[3]+(x[k+2]+rz)*c[4]);
-        if(e<=0||e>0.7)continue;
-        // (what was already inside comes out without being thrown)
-        const ap=(px[k]-x[k])*c[2]+(px[k+1]-x[k+1])*c[3]+(px[k+2]-x[k+2])*c[4],xs=e-Math.max(0,ap)-0.002;if(xs>0){px[k]+=c[2]*xs;px[k+1]+=c[3]*xs;px[k+2]+=c[4]*xs;}
+      for(const c of this.planes){const b=c[0],k=b*3;if(this.pin>0.5&&c[7]&&(b>=8))continue;qRot(t,0,q,b*4,...c[1]);const rx=t[0]-c[2]*c[6],ry=t[1]-c[3]*c[6],rz=t[2]-c[4]*c[6],eA=c[5]-((x[k]+rx)*c[2]+(x[k+1]+ry)*c[3]+(x[k+2]+rz)*c[4]);
+        if(eA<=0||eA>0.7)continue;
+        // (what came in now goes out at once, what was already inside at 1.3 m/s: nobody is thrown by a wall)
+        qRot(t,0,pq,b*4,...c[1]);const e0=c[5]-((px[k]+t[0]-c[2]*c[6])*c[2]+(px[k+1]+t[1]-c[3]*c[6])*c[3]+(px[k+2]+t[2]-c[4]*c[6])*c[4]),e=Math.min(eA,Math.max(0,eA-Math.max(0,e0))+1.3*h);
         this.shove(b,rx,ry,rz,c[2]*e,c[3]*e,c[4]*e,1);
         // friction: against how that point went in this step
         qRot(t,0,pq,b*4,...c[1]);const ox=px[k]+t[0]-c[2]*c[6],oy=px[k+1]+t[1]-c[3]*c[6],oz=px[k+2]+t[2]-c[4]*c[6];qRot(t,0,q,b*4,...c[1]);const mx=ox-(x[k]+t[0]-c[2]*c[6]),my=oy-(x[k+1]+t[1]-c[3]*c[6]),mz=oz-(x[k+2]+t[2]-c[4]*c[6]),d=mx*c[2]+my*c[3]+mz*c[4],fx=mx-c[2]*d,fy=my-c[3]*d,fz=mz-c[4]*d,l=Math.hypot(fx,fy,fz);
@@ -7432,7 +7432,7 @@ function solidStep(dt){
 function fightTick(dt){
   if(!FD.data)return;ATK=0;const P=player.F||fst(player);
   solidStep(dt);
-  const each=e=>{const F=e.F;if(!F)return;F.stop=Math.max(0,F.stop-dt);F.inv=Math.max(0,F.inv-dt);
+  DOLLS=0;const each=e=>{const F=e.F;if(!F)return;if(F.doll)DOLLS++;F.stop=Math.max(0,F.stop-dt);F.inv=Math.max(0,F.inv-dt);
     if(clock-F.stT>0.8)F.st=Math.min(100,F.st+dt*(F.block?6:17));F.poise=Math.max(0,F.poise-dt*11);
     // (springs: folding over a blow to the belly, a knee, leaning)
     if(F.fold||F.foldV){F.foldV=(F.foldV||0)+(-90*F.fold-11*(F.foldV||0))*dt;F.fold=clamp(F.fold+F.foldV*dt,-0.2,1);if(Math.abs(F.fold)+Math.abs(F.foldV)<0.02)F.fold=F.foldV=0;}

@@ -12,7 +12,7 @@ def files_():                                      # (what the steps read)
     return b''.join(hashlib.md5(open(f, 'rb').read()).digest() for f in o if os.path.exists(f))
 SEC_ = [[n for n in TREE_.body if a <= n.lineno < (MK_[i + 1][0] if i + 1 < len(MK_) else 1 << 30)] for i, (a, _) in enumerate(MK_)]
 LN_ = SRC_.split('\n'); KEY_ = []; h_ = hashlib.md5(files_())
-for i, (a, _) in enumerate(MK_): h_.update('\n'.join(LN_[a - 1:MK_[i + 1][0] - 1 if i + 1 < len(MK_) else None]).encode()); KEY_.append(h_.hexdigest())
+for i, (a, _) in enumerate(MK_): h_.update('\n'.join(LN_[a - 1:MK_[i + 1][0] - 1 if i + 1 < len(MK_) else None]).encode()); h_.update(open(D_ + '/zebra_seen.json.gz', 'rb').read() if MK_[i][1] == 'cross' else b''); KEY_.append(h_.hexdigest())
 CF_ = lambda i: D_ + '/raw-cache-%s.pkl' % MK_[i][1]
 def light_(n): return isinstance(n, (ast.FunctionDef, ast.ClassDef, ast.Import, ast.ImportFrom)) or isinstance(n, ast.Assign) and isinstance(n.value, ast.Lambda) or isinstance(n, ast.Expr) and isinstance(n.value, ast.Call) and getattr(n.value.func, 'id', '') == 'prepare'
 def exec_(nodes): exec(compile(ast.Module(nodes, []), D_ + '/roads_steps.py', 'exec'), globals())

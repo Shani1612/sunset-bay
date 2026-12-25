@@ -3,7 +3,7 @@ profiles of roads_align.py. The asphalt is one shape: the streets' bands, their 
 islands and dropped kerbs follow from it, and the markings from each road's line and lanes. Nothing is drawn by hand.
 Out: city/assets/tlv/roads.json.txt (lines, profiles, where each road ends before its junctions: s0, s1) and azr.json.txt (the drawing, for
 azSurf() in city/index.html).  Run: python (shapely 2.1+, scipy) tools/tlv/roads_build.py [-v]"""
-import base64, collections, glob, json, math, os, pickle, struct, sys, time
+import base64, collections, glob, gzip, json, math, os, pickle, struct, sys, time
 from multiprocessing import Pool
 t0 = time.time()
 if '-t' in sys.argv: import faulthandler; faulthandler.dump_traceback_later(int(sys.argv[sys.argv.index('-t') + 1]), exit=True)
@@ -313,6 +313,26 @@ for h in cand:
         md = MD.area(h) / h.area
         if ring_ or md > .55 or (h.buffer(-6.5).is_empty or h.area < 450) and h.area < 6000 and not len(BP.query(h, predicate='contains')): isl.append(h.buffer(-.02))
 isl = unary_union(isl).difference(opened); isl0 = isl; isl = unary_union([g for g in polys(BU(isl, -.55, .55).intersection(isl)) if g.area > (3 if not g.buffer(-.95).is_empty else 14)])      # (no tail thinner than 1.1 m: asphalt)
+# (a median is one whole island from kerb to kerb: everything between two carriageways that run side by side up to 15 m apart, an underpass's opening
+# taken out of it. Before this each side laid a pavement of its own there, and it stopped short in the middle: ROADS_RULES.md, 5a)
+one_ = [e for e in E.values() if e['draw'] and e['one'] and e['c'] in ('arterial', 'collector', 'link') and e['L'] > 6 and e['k'] not in RJ['ring']]; ob_ = [side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + 15) for e in one_ for sg in (1, -1)]; ot_ = STRtree(ob_); GP = []
+way_ = lambda q, p: (lambda s: (lambda a, b: math.atan2(b.y - a.y, b.x - a.x))(q.interpolate(max(0, s - 3)), q.interpolate(min(q.length, s + 3))))(q.project(p))
+faces_ = lambda e, sg, o: side(e['q'], sg, 40).intersection(o['q']).length > .25 * o['q'].intersection(e['q'].buffer(40)).length
+for i, e in enumerate(one_):
+    if e['lo']: continue
+    for k in (0, 1):
+        for j in ot_.query(ob_[2 * i + k], predicate='intersects'):
+            o = one_[j // 2]
+            if o is e or not o['lo'] and j // 2 < i: continue
+            g = ob_[2 * i + k].intersection(ob_[j])
+            if g.area < 8: continue
+            c = g.representative_point(); d = abs(math.sin(way_(e['q'], c) - way_(o['q'], c)))
+            m1, m2 = (o['q'].distance(c), e['q'].distance(c))
+            if d > .3 or m1 + m2 > 15 + e['h'] + o['h'] or not faces_(e, 1 - 2 * k, o) or not faces_(o, 1 - 2 * (j % 2), e): continue      # (each on the side that faces the other)
+            GP.append(g)
+lowb_ = unary_union([band(e, e['q']).buffer(.3) for e in low]); GP = unary_union(GP).buffer(.4, join_style=1).buffer(-.4, join_style=1).difference(unary_union([R.buffer(.02), opened, lowb_, BL.buffer(1.2), LOT, DRV]))
+GP = [g for g in polys(BU(GP, -.55, .55).intersection(GP)) if g.area > 8 and not len(BP.query(g, predicate='contains'))]; say('medians filled', len(GP), round(sum(g.area for g in GP)), 'm2')
+isl = unary_union([isl] + [g.buffer(-.02) for g in GP]); isl = BU(isl, .3, -.3).difference(unary_union([R.buffer(.01), opened, lowb_]))
 mid += [g.buffer(.06) for g in polys(isl0.difference(isl)) if g.area > .05]; R = BU(unary_union([R] + mid), .02, -.02).simplify(.03).difference(isl); ALL = R; say('islands', len(polys(isl)), 'taken out', len(mid))
 # @step pave
 # ---- the pavements: worked out square by square, side by side
@@ -450,15 +470,39 @@ def whole(c):                                     # (the junction with the nodes
                 for m in (e['a'], e['b']):
                     if m not in c: c.add(m); q.append(m)
     return sorted(c)
-CAND = []
+# ---- what is really painted (tools/tlv/zebra.py, from the municipality's aerial picture of 2023): a crossing is laid where one is seen; one that only
+# the map or the rule has is laid only where the picture can't tell (a tree, deep shade) or shows a trace of it
+SEEN = json.load(gzip.open(D + '/zebra_seen.json.gz')); WEAK = STRtree([Point(q[:2]) for q in SEEN['weak'] + SEEN['seen'] if q[5] >= .45 or q[4] >= 4.5]); HIDP = STRtree([Point(q) for q in SEEN['hid']]); VISP = STRtree([Point(q) for q in SEEN['see']]); VP_ = [Point(q) for q in SEEN['see']]; HP_ = [Point(q) for q in SEEN['hid']]
+LOTB = LOT.buffer(1); prepare(LOTB)
+def may(c, m=7):                                   # (may there be a crossing here, by the picture?)
+    p = Point(c)
+    if m and len(WEAK.query(p, predicate='dwithin', distance=m)): return True
+    h = HIDP.query(p, predicate='dwithin', distance=5); v = VISP.query(p, predicate='dwithin', distance=5); return len(h) >= len(v)
+OSMC = STRtree([Point(x['p']) for x in MORE]); CWT_ = STRtree(CW); JNT_ = STRtree([Point(XY[n]) for n in legs if len(legs[n]) > 2]); nweak = 0
+CAND = []; nsee = 0; nfar = []
+for x_, z_, vx_, vz_, ln_, sc_ in sorted(SEEN['seen'], key=lambda q: -q[4] * q[5]):
+    l = LineString([(x_ - vx_ * (ln_ / 2 + 3), z_ - vz_ * (ln_ / 2 + 3)), (x_ + vx_ * (ln_ / 2 + 3), z_ + vz_ * (ln_ / 2 + 3))]); c = Point(x_, z_); o = []
+    for i in LNT.query(l.buffer(9)):
+        e = flat[i]; q = e['q']; g = q.intersection(l); t = q.project(g.centroid if not g.is_empty else c); a, b = q.interpolate(max(0, t - 2)), q.interpolate(min(q.length, t + 2)); m = math.dist((a.x, a.y), (b.x, b.y)) or 1
+        k = abs(vx_ * (b.x - a.x) + vz_ * (b.y - a.y)) / m; d = 0 if not g.is_empty else max(0, q.distance(c) - e['h'])
+        if k < .72 and d < 9: o.append((d + k * 4 + (3 if e['inJ'] else 0) + max(0, q.distance(c) - e['h']), i, t))
+    if not o: nfar.append((round(x_), round(z_))); continue
+    _, i, t = min(o); e = flat[i]
+    osm_ = any(len(q.query(c, predicate='dwithin', distance=16)) for q in (OSMC, CWT_)); a_ = ln_ * sc_
+    if not (a_ >= 1.7 and sc_ >= .46 if osm_ else sc_ >= .5 and a_ >= 2.2 or ln_ >= 8 if len(JNT_.query(c, predicate='dwithin', distance=24)) else sc_ >= .56 and a_ >= 3.4 or ln_ >= 9 and sc_ >= .5): nweak += 1; continue      # (looked through in the pictures: with no crossing in the map and no junction by it, a few even stripes are parked cars or a bay's lines)
+    nsee += 1; w = (vx_, vz_); W_ = 4 if e['type'] in MAIN or e['type'] == 'tertiary' or 'link' in e['type'] else 3; n_ = (e['a'], -1) if t < e['L'] / 2 else (e['b'], 1); sg_ = len(SGT.query(l.buffer(9), predicate='intersects')) > 0
+    if LOTB.contains(c): continue
+    P_ = [(x_, z_)] + [(q.x, q.y) for q in (e['q'].interpolate(min(e['L'], max(0, t - n_[1] * k))) for k in (0, 3, 6, 9, 12))]; CAND.append((-1, -ln_ * sc_, P_, w, W_, sg_))
+say('painted ones of the picture', nsee, 'on no street', len(nfar), 'too little to tell', nweak)
 for l in RUN:
     if not len(AT.query(l)): continue
     a, b = l.coords[0], l.coords[-1]; m = math.dist(a, b); w = ((b[0] - a[0]) / m, (b[1] - a[1]) / m); x_ = l.intersection(unary_union([AP[i] for i in AT.query(l)]))
     for g in getattr(x_, 'geoms', [x_]):
         if g.geom_type != 'LineString' or g.length < 2: continue
         c = g.interpolate(.5, normalized=True)
-        if RB.contains(c) and (not opened.intersects(c) or dk.contains(c)): CAND.append((0, -g.length, (c.x, c.y), w, 4, len(SGT.query(g.buffer(4), predicate='intersects')) > 0))
-for x in MORE: CAND.append((1, 0, x['p'], (-x['u'][1], x['u'][0]), x['W'], x['sig']))
+        if may((c.x, c.y)) and RB.contains(c) and (not opened.intersects(c) or dk.contains(c)): CAND.append((0, -g.length, (c.x, c.y), w, 4, len(SGT.query(g.buffer(4), predicate='intersects')) > 0))
+for x in MORE:
+    if may(x['p']): CAND.append((1, 0, x['p'], (-x['u'][1], x['u'][0]), x['W'], x['sig']))
 for x in G['x']:
     e = E.get(x['e'])
     if not e or e['lo']: continue
@@ -466,9 +510,18 @@ for x in G['x']:
 STR_ = unary_union(list(BA.values()) + fills).buffer(.1); prepare(STR_); EN1 = [Point(G['n'][str(n)]) for n, L in legs.items() if len(L) == 1 and len(RJ['nodes'][int(n)]['e']) == 1]
 CAND.sort(key=lambda t: t[:2]); out_n = []
 for pr, _, c, w, W_, sig in CAND:
+    if pr < 0:                                     # (a painted one: where it is, or as near on its street as the game's street has room)
+        b = None
+        for c_ in c:
+            if any(z.distance(Point(c_)) < .5 for z in ZX): b = 0; break
+            b = fit(c_, w, W_) if RB.contains(Point(c_)) and not (opened.contains(Point(c_)) and not dk.contains(Point(c_))) else None
+            if b: break
+        if b and not same(b[5], b[2]): lay(b, W_, sig)
+        elif b is None: out_n.append((round(c[0][0]), round(c[0][1])))
+        continue
     probe = rect(c, (w[1], -w[0]), 1.5, W_)
     if same(probe, (w[1], -w[0])): continue
-    if not STR_.contains(Point(c)) or any(q.distance(Point(c)) < 11 for q in EN1): continue      # (in a car park, at a dead end)
+    if LOTB.contains(Point(c)) or not STR_.contains(Point(c)) or any(q.distance(Point(c)) < 11 for q in EN1): continue      # (in a car park, at a dead end)
     b = fit(c, w, W_) if RB.contains(Point(c)) else None
     if b and not same(b[5], b[2]): lay(b, W_, sig)
     elif not b: out_n.append((round(c[0]), round(c[1])))
@@ -478,6 +531,7 @@ def full(c):                                      # (no lights, but a crossing o
     if len(L) < 3 or sum(e['c'] in ('collector', 'arterial') for e, _ in L) < 3: return False
     for e, n in L: s0, d_ = (e['s0'], 1) if e['a'] == n else (e['s1'], -1); q = substring(e['q'], *sorted((min(e['L'], max(0, s0 - 9 * d_)), min(e['L'], max(0, s0 + 26 * d_))))); z += any(x.intersects(q) for x in ZX)
     return z >= 2
+ISB = isl.buffer(.7); prepare(ISB)
 def atlights(walk):                               # (walk: only from pavement to pavement)
     nl = 0; nol = []
     rn = {n for k in RJ['ring'] if k in E for n in (E[k]['a'], E[k]['b'])}      # (a roundabout: across every arm)
@@ -490,9 +544,9 @@ def atlights(walk):                               # (walk: only from pavement to
                 continue
             for o in (2.4, 5, 8, 12, 17):
                 s = s0 + o * d_
-                if not 1 < s < e['L'] - 1: continue
+                if not 1 < s < e['L'] - 1 or not may(e['q'].interpolate(s).coords[0], 0): continue
                 a, b = side_pt(e['q'], s, 0), side_pt(e['q'], s, 1); p = e['q'].interpolate(s); b = fit((p.x, p.y), (b[0] - a[0], b[1] - a[1]), 4 if e['type'] in MAIN or e['type'] == 'tertiary' else 3, .6) if RB.contains(p) and (not opened.contains(p) or dk.contains(p)) else None
-                if b and not same(b[5], b[2]) and not (walk and isl.buffer(.7).intersects(LineString([(b[1][0] + b[3][0] * k * b[4], b[1][1] + b[3][1] * k * b[4]) for k in (-1.05, 1.05)]))): lay(b, 4 if e['type'] in MAIN or e['type'] == 'tertiary' else 3, sg_); nl += 1; break
+                if b and not same(b[5], b[2]) and not (walk and ISB.intersects(LineString([(b[1][0] + b[3][0] * k * b[4], b[1][1] + b[3][1] * k * b[4]) for k in (-1.05, 1.05)]))): lay(b, 4 if e['type'] in MAIN or e['type'] == 'tertiary' else 3, sg_); nl += 1; break
             else: nol.append((round(XY[n][0]), round(XY[n][1])))
     return nl, nol
 nl, nol = atlights(False)
@@ -502,8 +556,8 @@ def ends(z):
     c, u, w = z[:2], z[2:4], (-z[3], z[2])
     for sg in (1, -1):
         h = z[5] if sg > 0 else -z[4]; f = lambda o, k=0: (c[0] + w[0] * sg * (h + o) + u[0] * k, c[1] + w[1] * sg * (h + o) + u[1] * k); yield sg, (w[0] * sg, w[1] * sg), f
-IS = polys(isl); IST = STRtree(IS); done = 0; bad = True; nadd = nrm = 0
-for rnd_ in range(4):
+IS = polys(BU(isl, -.35, .35)); IST = STRtree(IS); RCP = [Point(c[0], c[1]) for c in set(RJ['ring'].values())]; near_ = lambda g: [y for y in ZQ if g.distance(Point(y[:2])) < 24]; done = 0; bad = True; nadd = nrm = 0
+for rnd_ in range(6):
     kill = []
     for n_, z in enumerate(list(ZQ)):
         for sg, w, f in ends(z):
@@ -511,13 +565,27 @@ for rnd_ in range(4):
             if not isl.contains(md): continue
             g = IS[min(IST.query(md.buffer(.5)), key=lambda i: IS[i].distance(md))]; x = LineString([f(-.2), f(60)]).intersection(g); x = min(getattr(x, 'geoms', [x]), key=lambda q: q.distance(md)); t = x.length
             far_ = f(t + 2)
-            if any(y is not z and Point(far_).distance(q[0]) < 7 and not q[0].intersects(LineString([f(-.5), f(.2)])) for y, q in zip(ZQ, LQ)): continue
-            b = fit(far_, w, z[6], .8) if RB.contains(Point(far_)) and t < 26 else None
+            ne = sum(g.distance(Point(q_(.5))) < .3 for y in near_(g) for _, _, q_ in ends(y))      # (how many crossings end on this island)
+            rg = any(g.distance(c_) < .1 for c_ in RCP)
+            if not rg and ne > 1 and any(y is not z and Point(far_).distance(q[0]) < 7 and not q[0].intersects(LineString([f(-.5), f(.2)])) for y, q in zip(ZQ, LQ)): continue
+            b = fit(far_, w, z[6], .8) if not rg and RB.contains(Point(far_)) and t < 26 and (ne < 2 or may(far_, 9)) and not LOTB.contains(Point(far_)) else None
             if b and not same(b[5], b[2]): lay(b, z[6], LQ[n_][1]); nadd += 1
-            elif rnd_: kill.append(n_)
+            elif rnd_ and (ne < 2 or rg or g.area < RR.ISLAND_CROSS): kill.append(n_)
+    if rnd_ in (1, 4):                             # (moved away from what the picture shows: only as the other half of one it does show)
+        ok_ = [any(may((z[0] - z[3] * o, z[1] + z[2] * o), 12) for o in (z[4] / 2, 0, z[5] / 2)) for z in ZQ]; on_ = [{int(IST.nearest(Point(f(.9)))) for _, _, f in ends(z) if isl.contains(Point(f(.9)))} for z in ZQ]; good_ = {g for k, o in zip(ok_, on_) if k for g in o}
+        kill += [n_ for n_ in range(len(ZQ)) if not ok_[n_] and not on_[n_] & good_]
     for n_ in sorted(set(kill), reverse=True): ZQ.pop(n_); q = LQ.pop(n_); ZX.remove(q[0]); nrm += 1
     if not kill and rnd_ > 1: break
-nl, nol = atlights(True); say('and after', nl, 'none', len(nol), nol)
+    if rnd_ == 3: nl, nol = atlights(True); say('and after', nl, 'none', len(nol), nol)
+WS_ = [g for g in polys(W) if g.area < 60 and g.distance(isl) < .4]; ISW = BU(unary_union([isl] + WS_), .3, -.3); IS = polys(ISW); IST = STRtree(IS)      # (a bit of pavement in the middle of an island is the island too)
+def seen_(z):                                      # (as the checker asks it)
+    return len(WEAK.query(LineString([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] - 6, z[5] + 6)]), predicate='dwithin', distance=RR.CROSS_SEEN)) > 0 or len(HIDP.query(Point(z[:2]), predicate='dwithin', distance=9)) > 0 or not len(VISP.query(Point(z[:2]), predicate='dwithin', distance=9))
+for _ in range(8):                                 # (nothing more is laid now: what still ends on an island alone, or lost the half the picture shows, goes)
+    en_ = [{int(IST.nearest(Point(f(.9)))) for _, _, f in ends(z) if ISW.distance(Point(f(.9))) < .3} for z in ZQ]; ok_ = [seen_(z) for z in ZQ]
+    mates = lambda n, g: [m for m in range(len(ZQ)) if m != n and g in en_[m] and math.hypot(ZQ[m][0] - ZQ[n][0], ZQ[m][1] - ZQ[n][1]) < 40 and min(abs((ZQ[m][0] - ZQ[n][0]) * ZQ[q][2] + (ZQ[m][1] - ZQ[n][1]) * ZQ[q][3]) for q in (m, n)) < 12]      # (its other half: on the same island and near)
+    kill = [n for n in range(len(ZQ)) if any(not mates(n, g) for g in en_[n]) or not ok_[n] and not any(ok_[m] for g in en_[n] for m in mates(n, g))]
+    if not kill: break
+    for n_ in sorted(kill, reverse=True): ZQ.pop(n_); q = LQ.pop(n_); ZX.remove(q[0]); nrm += 1
 for z in ZQ:                                       # (their kerbs dropped, or a way through the island)
     for sg, w, f in ends(z):
         md = Point(f(.9))
@@ -531,8 +599,8 @@ for z in ZQ:                                       # (their kerbs dropped, or a 
             ramps.append([q(0, 0), q(1, 0), q(1, 1.15), q(0, 1.15)]); rampcut.append(Polygon([q(0, -.4), q(1, -.4), q(1, 1.15), q(0, 1.15)]))
 say('crossings', len(ZQ), 'of', len(CAND), 'over an island', nadd, 'taken out', nrm, 'no room', len(out_n), out_n)
 # @step kerbs
-PS = unary_union(passg); I = BU(isl.difference(PS), -.25, .25); say('i1'); RC_ = STRtree(rampcut); W = unary_union([q for g in polys(W) for q in polys(g.difference(unary_union([rampcut[k] for k in RC_.query(g)])) if len(RC_.query(g)) else g)]); say('ramps cut')
-I = unary_union([g for g in polys(I) if g.area > 1.2]); rest = isl.difference(I).difference(PS)      # (an island's crumbs: asphalt)
+PS = BU(unary_union(passg), .8, -.8).intersection(isl); I = BU(isl.difference(PS), -.25, .25); say('i1'); RC_ = STRtree(rampcut); W = unary_union([q for g in polys(W) for q in polys(g.difference(unary_union([rampcut[k] for k in RC_.query(g)])) if len(RC_.query(g)) else g)]); say('ramps cut')
+I = unary_union([g.buffer(.9).buffer(-.9) for g in polys(I) if g.area > 1.2]).intersection(isl.buffer(1)).difference(PS); isl = unary_union([isl, I]); PS = BU(unary_union([PS] + [g.buffer(.03) for g in polys(isl.difference(I).difference(PS)) if g.distance(PS) < .05 and g.area > .02]), .05, -.05).intersection(isl).difference(I); rest = isl.difference(I).difference(PS)      # (an island's crumbs by a way through: paved with it; others: asphalt)
 # ---- grass on the wide islands (paved by a crossing, on a bridge and where narrow), a kerb stone round it; the front gardens
 grass = []; dk1 = dk.buffer(1); PS16 = PS.buffer(1.6)
 for g in polys(I):
@@ -840,6 +908,11 @@ for f, s_ in HS.items():
     open(OUT + '/' + f, 'w').write(json.dumps(T if '' in S else {k: json.dumps(t, separators=(',', ':'), ensure_ascii=False) for k, t in S.items()}, separators=(',', ':'), ensure_ascii=False))
 say('houses at the kerb', dict(nh), 'left, with a shop or a model of their own', left)
 J0 = json.load(__import__('gzip').open(D + '/roads_src.json.gz')); f1 = lambda v: (lambda r: int(r) if r == int(r) else r)(round(v * 10, 2))
+KE_ = {a for e in J0['edges'] for a in e} | {'yp', 'bridge'}; KN_ = {a for n in J0['nodes'] for a in n}            # (roads and nodes that the lines' step cut in two are written too, with the turns that name them)
+J0['nodes'] += [{a: v for a, v in n.items() if a in KN_} for n in RJ['nodes'][len(J0['nodes']):]]; J0['edges'] += [{a: v for a, v in e.items() if a in KE_} for e in RJ['edges'][len(J0['edges']):]]
+for n, m in zip(J0['nodes'], RJ['nodes']): n['e'] = list(m['e'])
+for e, m in zip(J0['edges'], RJ['edges']): e['a'], e['b'] = m['a'], m['b']
+J0['restr'] = RJ['restr']
 for n, p in zip(J0['nodes'], XY): n['x'], n['z'] = f1(p[0]), f1(p[1])
 for k, e in enumerate(J0['edges']):
     s = RJ['edges'][k]; o = E.get(k)
@@ -854,8 +927,12 @@ for k, e in enumerate(J0['edges']):
         if tpe(o): e['tp'] = tpe(o)
     e.pop('tw', None)
     if k in TW: e['tw'] = TW[k]
-J0['crossings'] = [dict(c, s=round(c['s'], 1)) for c in RJ['crossings']]; J0['signs'] = RJ['signs']
+J0['crossings'] = []                               # (where they are laid, on every street they go over)
+for z, q in zip(ZQ, LQ):
+    for i in LNT.query(q[0], predicate='intersects'): J0['crossings'].append(dict(e=flat[i]['k'], s=round(flat[i]['q'].project(Point(z[:2])), 1), k='signals' if q[1] else 'marked'))
+J0['crossings'].sort(key=lambda c: (c['e'], c['s'])); J0['signs'] = RJ['signs']
 for c in J0['signs']: c['s'] = round(c['s'], 1)
+assert len(J0['edges']) == len(RJ['edges']) > max(E) and len(J0['nodes']) == len(RJ['nodes']), 'a road is missing from roads.json'
 json.dump(J0, open(OUT + '/roads.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); say('sizes', os.path.getsize(OUT + '/azr.json.txt') >> 10, os.path.getsize(OUT + '/roads.json.txt') >> 10, 'KB')
 # ---- the same as tools/test/roads_dump.js takes from the game, straight from here (tools/tlv/roads_check.py raw-roads-dump.json)
 r3 = lambda P: [[round(x, 3), round(z, 3)] for x, z in P]; ED = []; nd_ = collections.defaultdict(list)

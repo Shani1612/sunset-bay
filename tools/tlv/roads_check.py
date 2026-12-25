@@ -195,6 +195,58 @@ for p in J['P'].get('x', []):                      # (a crossing goes square ove
         q = FLN[i].intersection(p).centroid; t = FLN[i].project(q); a, b = FLN[i].interpolate(max(0, t - 2)), FLN[i].interpolate(min(FLN[i].length, t + 2)); m = math.dist((a.x, a.y), (b.x, b.y)) or 1
         for k in (0, 1): d = math.dist(c[k], c[k + 1]) or 1; o[k] = max(o[k], abs((c[k + 1][0] - c[k][0]) * (b.x - a.x) + (c[k + 1][1] - c[k][1]) * (b.y - a.y)) / d / m)
     if min(o) > RR.SLANT + .06: bad('slanting crossing', p.centroid.x, p.centroid.y, '%.0f deg' % (math.degrees(math.asin(min(1, min(o))))))
+# ---- the crossings and the islands, from the drawing itself (ROADS_RULES.md, 5a and 6)
+import base64, gzip, struct
+D_ = os.path.dirname(os.path.abspath(__file__)); AZR = json.load(open(D_ + '/../../city/assets/tlv/azr.json.txt')); PIC = json.load(gzip.open(D_ + '/zebra_seen.json.gz'))
+def shapes(L):
+    o = []
+    for cx, cz, Q in L:
+        for q in Q:
+            R_ = []
+            for s in q:
+                b = base64.b64decode(s); v = struct.unpack('<%dh' % (len(b) // 2), b); x = y = 0; r = []
+                for i in range(0, len(v), 2): x += v[i]; y += v[i + 1]; r.append((cx + x / 100, cz + y / 100))
+                R_.append(r)
+            g = Polygon(R_[0], R_[1:]); o.append(g if g.is_valid else g.buffer(0))
+    return o
+WK_ = shapes(AZR['walk']) + [Polygon(list(zip(r[::2], r[1::2]))).buffer(.02) for r in AZR['ramp']]; IW_ = [g for g in shapes(AZR['isw']) + shapes(AZR['flush']) + shapes(AZR['grass']) if not g.is_empty]; WKT = STRtree(WK_); IWT = STRtree(IW_); GRP = list(range(len(IW_)))
+def root(i):
+    while GRP[i] != i: i = GRP[i]
+    return i
+for i, j in zip(*IWT.query(IW_, predicate='dwithin', distance=.08)):
+    a, b = root(int(i)), root(int(j)); GRP[max(a, b)] = min(a, b)
+GA = collections.Counter(); GN = collections.Counter(); ZE = []; ZI = collections.defaultdict(set); ZR = AZR['zq']; ZG = [Point(z[:2]) for z in ZR]; ZT = STRtree(ZG)
+for i, g in enumerate(IW_): GA[root(i)] += g.area
+for zi, z in enumerate(ZR):
+    for sg, h in ((1, z[5]), (-1, -z[4])):
+        f = lambda o, k: Point(z[0] - z[3] * sg * (h + o) + z[2] * k, z[1] + z[2] * sg * (h + o) + z[3] * k); miss = 0; isl_ = None
+        for k in (-z[6] * .35, 0, z[6] * .35):
+            on = False
+            for o in (.3, .8, 1.3, 1.7, 2.1) + ((2.5, 2.9) if k else ()):
+                p = f(o, k); w_ = len(WKT.query(p, predicate='dwithin', distance=.05)) > 0; q = IWT.query(p, predicate='dwithin', distance=.05); on |= w_ or len(q) > 0
+                if len(q) and not w_: isl_ = root(int(q[0]))
+            miss += not on
+        if miss > 1: bad('crossing not joined to a pavement', f(.5, 0).x, f(.5, 0).y)
+        if isl_ is not None: ZI[zi].add(isl_); GN[isl_] += 1; ZE.append((isl_, f(.5, 0)))
+for g, p in ZE:
+    if GA[g] < RR.ISLAND_CROSS: bad('crossing on a crumb of an island', p.x, p.y, '%.1f m2' % GA[g])
+    if GN[g] < 2: bad('crossing that ends on an island', p.x, p.y)
+for i, z in enumerate(ZR):
+    for j in ZT.query(ZG[i], predicate='dwithin', distance=RR.CROSS_APART + 2):
+        y = ZR[j]
+        if j <= i or abs(z[2] * y[2] + z[3] * y[3]) < .8: continue
+        dx, dz = y[0] - z[0], y[1] - z[1]; al = abs(dx * z[2] + dz * z[3]); ac = abs(-dx * z[3] + dz * z[2])
+        if al < RR.CROSS_APART and ac < ((z[5] - z[4]) + (y[5] - y[4])) / 2 * .6: bad('two crossings side by side', *z[:2], '%.1f m' % al)
+PW_ = STRtree([Point(q[:2]) for q in PIC['weak'] + PIC['seen']]); PH_ = STRtree([Point(q) for q in PIC['hid']]); PS_ = STRtree([Point(q) for q in PIC['see']])
+OK_ = [len(PW_.query(LineString([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] - 6, z[5] + 6)]), predicate='dwithin', distance=RR.CROSS_SEEN)) > 0 for z in ZR]; FR_ = [len(PH_.query(p, predicate='dwithin', distance=9)) > 0 or len(PS_.query(p, predicate='dwithin', distance=9)) == 0 for p in ZG]; IO_ = {g for i, k in enumerate(OK_) if k or FR_[i] for g in ZI[i]}
+for i, (z, p) in enumerate(zip(ZR, ZG)):
+    if not OK_[i] and not ZI[i] & IO_ and len(PH_.query(p, predicate='dwithin', distance=9)) == 0 and len(PS_.query(p, predicate='dwithin', distance=9)): bad('crossing that is not in the picture', *z[:2])
+AS_ = shapes(AZR['road']); AST_ = STRtree(AS_)
+for i, g in enumerate(IW_):                        # (a slit of asphalt that runs to a point between two islands, or an island and the pavement)
+    if g.length < 14 or root(i) != i and g.area < 4: continue
+    b = g.buffer(2.4); near = unary_union([IW_[j] for j in IWT.query(b)] + [WK_[j] for j in WKT.query(b)]); s_ = near.intersection(b).buffer(.7).buffer(-.72).difference(near); r_ = unary_union([AS_[j].intersection(b) for j in AST_.query(b)])
+    for q in getattr(s_.intersection(r_), 'geoms', [s_.intersection(r_)]):
+        if q.geom_type == 'Polygon' and q.area > 1.5 and q.length > 8: c = q.representative_point(); bad('slit in an island', c.x, c.y, '%.1f m2' % q.area)
 for kd, k, w, P in J['mk']:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)

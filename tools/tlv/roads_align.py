@@ -113,6 +113,30 @@ def align(verbose=False):
     J = json.loads(gzip.open(D + '/roads_src.json.gz').read()); E, N = J['edges'], J['nodes']; XY = [(n['x'] / 10, n['z'] / 10) for n in N]
     st_, note_ = osm_ref.apply(J); XY = [(n['x'] / 10, n['z'] / 10) for n in N]; XY0 = list(XY)      # (every road on OSM's own line, its lanes by OSM's tags)
     if verbose: print('OSM', st_); print([x for x in note_ if x[1] != 'lanes' and x[1] != 'oneway'])
+    # ---- a street down to an underpass is a street like any other as long as it is level: cut in two where it starts to go down (ROADS_RULES.md, 5a)
+    for i in range(len(E)):
+        e = E[i]; Y = e.get('yp')
+        if not Y or e['type'].startswith('motorway') or e.get('tunnel'): continue
+        for end in ('a', 'b'):
+            V = Y if end == 'a' else [[Y[-1][0] - s, y] for s, y in Y[::-1]]; j = next((k for k, v in enumerate(V) if abs(v[1]) > .012), 0); lv = V[max(0, j - 1)][0] - 2
+            if j < 2 or lv < 25: continue
+            import shapely
+            from shapely.ops import substring
+            q = shapely.LineString([XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]); lv *= q.length / Y[-1][0]; cut = lv if end == 'a' else q.length - lv; n, k = len(N), len(E); old = e[end]
+            c = q.interpolate(cut); N.append(dict({v: w for v, w in N[old].items() if v == 'az'}, x=round(c.x * 10, 2), z=round(c.y * 10, 2), e=[i, k])); XY.append((c.x, c.y)); XY0 = list(XY)
+            t10 = lambda g: [[round(x * 10, 2), round(z * 10, 2)] for x, z in g.coords]; new = {v: w for v, w in e.items() if v not in ('yp',)}
+            up, dn = (substring(q, 0, cut), substring(q, cut, q.length)) if end == 'a' else (substring(q, cut, q.length), substring(q, 0, cut)); new['p'] = t10(up); e['p'] = t10(dn); new[end] = old; new['b' if end == 'a' else 'a'] = n; e[end] = n; new['w'] = e['w']
+            f = Y[-1][0] / q.length; e['yp'] = [[0, 0]] + [[round(s - cut * f, 1), y] for s, y in Y if s > cut * f + .5] if end == 'a' else [[s, y] for s, y in Y if s < cut * f - .5] + [[round(cut * f, 1), 0]]; E.append(new)
+            N[old]['e'] = [k if v == i else v for v in N[old]['e']]
+            for c in J.get('crossings', []) + J.get('signs', []):
+                if c['e'] == i and (c['s'] < cut if end == 'a' else c['s'] > cut): c['e'] = k; c['s'] -= 0 if end == 'a' else cut
+                elif c['e'] == i and end == 'a': c['s'] -= cut
+            for r in J.get('restr', []):
+                if r['v'] == old:
+                    for v in ('f', 't'):
+                        if r[v] == i: r[v] = k
+            if verbose: print('level part of', i, e.get('name'), round(lv, 1), 'm: road', k, 'node', n)
+            break
     inc = collections.defaultdict(list)
     for i, e in enumerate(E):
         e['P'] = [XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]; e['c'] = RR.klass(e['type']); e['P0'] = e['P']
