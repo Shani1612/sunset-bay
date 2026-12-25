@@ -64,8 +64,13 @@ M = {
     'carpet':      dict(c='#1c1d1f', m=0, r=1, tex='carpet', ts=.08),
     'headliner':   dict(c='#b9b6ae', m=0, r=.95, tex='fabric', ts=.05),
     'belt':        dict(c='#1a1a1c', m=0, r=.7, tex='fabric', ts=.02),
-    'screen':      dict(c='#050608', m=0, r=.08, em='#9fc4ff', lamp='screen'),
-    'gauge':       dict(c='#060708', m=0, r=.25, lamp='gauge'),
+    'felt_mat':    dict(c='#17181a', m=0, r=1, tex='carpet', ts=.05),
+    'glass_clear': dict(c='#0c0e10', m=0, r=.03, op=.10, glass=1),
+    # drawn faces (car_rig.js): the picture's size is ts, its middle the part's pivot
+    'screen':      dict(c='#ffffff', m=0, r=.10, em='#ffffff', lamp='screen', face='screen', tex='-', ts=.26),
+    'trip':        dict(c='#ffffff', m=0, r=.20, em='#ffffff', lamp='screen', face='trip', tex='-', ts=.08),
+    'dial_speed':  dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='gauge', face='dial_speed', tex='-', ts=.104),
+    'dial_rpm':    dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='gauge', face='dial_rpm', tex='-', ts=.104),
     'needle':      dict(c='#ff3a1e', m=0, r=.5, em='#ff3a1e'),
     # lamps: the material's name is its function
     'lens':        dict(c='#f2f6f8', m=0, r=.03, op=.16, glass=1),

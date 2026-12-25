@@ -4,12 +4,12 @@ written to city/assets/car/car_parts.glb, one node a part, with its parent, pivo
 import sys, os, json, struct, pickle, time, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
-SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'doors.F', 'doors.R', 'doors.S', 'glass', 'interior', 'lights']
+SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'doors.F', 'doors.R', 'doors.S', 'glass', 'interior.D', 'interior.S', 'interior.L', 'interior.C', 'lights']
 CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
 
 
 def key(s):
-    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
+    import hashlib; m = s.split('.')[0]; return hashlib.md5(b''.join(open(os.path.join(HERE, f + '.py'), 'rb').read() for f in [m, 'kit', 'surf'] + (['chassis', 'doors'] if m == 'interior' else []) + (['skin', 'shape', 'panels', 'lines'] if 'skin' in open(os.path.join(HERE, m + '.py')).read() else []))).hexdigest()
 
 
 def one(name):

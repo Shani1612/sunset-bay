@@ -32,7 +32,8 @@ class CarRig {
     const m = phys ? new T.MeshPhysicalMaterial() : new T.MeshStandardMaterial(); m.name = name; m.color.copy(src.color); m.metalness = src.metalness; m.roughness = src.roughness; m.userData = Object.assign({}, x);
     if (phys && x.cc) { m.clearcoat = x.cc; m.clearcoatRoughness = .05; } if (x.op !== undefined) { m.transparent = true; m.opacity = x.op; m.depthWrite = !x.glass; m.side = x.glass ? T.FrontSide : T.DoubleSide; }
     if (x.em) { m.emissive = new T.Color(x.em).convertSRGBToLinear(); m.emissiveIntensity = x.lamp ? 0 : .8; }
-    const tex = x.tex && CarRig.texture(T, x.tex); if (tex) { if (tex.normal) { m.normalMap = tex.normal; m.normalScale = new T.Vector2(tex.k, tex.k); } if (tex.map) m.map = tex.map; if (tex.rough) m.roughnessMap = tex.rough; }
+    const pic = x.face && CarRig.face(T, x.face); if (pic) { m.map = pic; m.emissiveMap = pic; }
+    const tex = x.tex && x.tex !== '-' && CarRig.texture(T, x.tex); if (tex) { if (tex.normal) { m.normalMap = tex.normal; m.normalScale = new T.Vector2(tex.k, tex.k); } if (tex.map) m.map = tex.map; if (tex.rough) m.roughnessMap = tex.rough; }
     m.onBeforeCompile = sh => {
       sh.vertexShader = 'attribute vec4 _ad;varying vec4 vAD;varying vec3 vCP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvAD=_ad;vCP=position;');
       sh.fragmentShader = 'varying vec4 vAD;varying vec3 vCP;float cH(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat cN(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(cH(i),cH(i+vec3(1,0,0)),f.x),mix(cH(i+vec3(0,1,0)),cH(i+vec3(1,1,0)),f.x),f.y),mix(mix(cH(i+vec3(0,0,1)),cH(i+vec3(1,0,1)),f.x),mix(cH(i+vec3(0,1,1)),cH(i+vec3(1,1,1)),f.x),f.y),f.z);}\n' +
@@ -46,6 +47,19 @@ class CarRig {
       if (x.flake) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\nfloat cFd=length(vViewPosition);if(cFd<4.){vec3 fl=vec3(cH(floor(vCP*1400.)),cH(floor(vCP*1400.)+7.),cH(floor(vCP*1400.)+13.))-.5;normal=normalize(normal+fl*.07*(1.-cFd/4.));}');
     };
     m.customProgramCacheKey = () => 'car' + (x.flake ? 'F' : '') + (phys ? 'P' : 'S'); return this.mats[name] = m;
+  }
+  /* the pictures on the dials and the screens. They are looked at from behind the car's +z, so they are drawn mirrored; the part's pivot is their middle */
+  static face(T, kind) {
+    const C = CarRig._face || (CarRig._face = {}); if (C[kind]) return C[kind]; if (typeof document === 'undefined') return null; const N = 512, c = document.createElement('canvas'); c.width = c.height = N; const g = c.getContext('2d'); g.fillStyle = '#07090b'; g.fillRect(0, 0, N, N); g.translate(N, 0); g.scale(-1, 1); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const F = (s, w) => { g.font = (w || 600) + ' ' + s + 'px "Segoe UI",Arimo,Arial,sans-serif'; }, tx = (s, x, y, col) => { g.fillStyle = col || '#eef2f5'; g.fillText(s, x, y); };
+    if (kind.startsWith('dial')) { const sp = kind === 'dial_speed', max = sp ? 220 : 7, big = sp ? 20 : 1, sub = sp ? 4 : 5, n = max / big * sub; g.translate(N / 2, N / 2);
+      for (let i = 0; i <= n; i++) { const a = (-130 + 260 * i / n - 90) * Math.PI / 180, b = i % sub === 0, red = !sp && i / sub >= 6; g.strokeStyle = red ? '#ff3b22' : '#e9eef2'; g.lineWidth = b ? 6 : 2.5; g.beginPath(); g.moveTo(Math.cos(a) * 236, Math.sin(a) * 236); g.lineTo(Math.cos(a) * (b ? 206 : 220), Math.sin(a) * (b ? 206 : 220)); g.stroke(); if (b) { F(sp ? 34 : 44); tx(String(i / sub * big), Math.cos(a) * 170, Math.sin(a) * 170, red ? '#ff5a40' : 0); } }
+      F(24, 400); tx(sp ? 'km/h' : 'x1000 r/min', 0, 92, '#9aa5ad'); g.strokeStyle = '#2b3238'; g.lineWidth = 2; g.beginPath(); g.arc(0, 0, 120, 0, 7); g.stroke(); }
+    else if (kind === 'trip') { g.fillStyle = '#0d1216'; g.fillRect(0, 0, N, N); F(60); tx('D', N / 2, 130, '#8fd0ff'); F(34, 400); tx('482 km', N / 2, 220); tx('24°C', N / 2, 280, '#9aa5ad'); g.fillStyle = '#2d7fc4'; g.fillRect(170, 330, 120, 14); g.strokeStyle = '#56626b'; g.lineWidth = 3; g.strokeRect(168, 328, 176, 18); }
+    else { g.fillStyle = '#e9e4d8'; g.fillRect(0, 0, N, N); g.fillStyle = '#9fc6da'; g.beginPath(); g.moveTo(0, 0); g.lineTo(120, 0); g.quadraticCurveTo(150, 250, 90, 512); g.lineTo(0, 512); g.fill(); const rd = (w, col, p) => { g.strokeStyle = col; g.lineWidth = w; g.lineCap = g.lineJoin = 'round'; g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1])); g.stroke(); };
+      for (let i = 0; i < 9; i++) { rd(9, '#ffffff', [[130, 60 + i * 52], [520, 20 + i * 56]]); rd(9, '#ffffff', [[165 + i * 44, 0], [140 + i * 48, 512]]); } g.fillStyle = '#b9d6a2'; g.fillRect(330, 268, 62, 44); rd(20, '#f3c04f', [[260, 420], [282, 250], [420, 225], [520, 212]]); rd(9, '#2a7de1', [[262, 400], [282, 250], [400, 229]]);
+      g.fillStyle = '#1b2025'; g.beginPath(); g.moveTo(262, 372); g.lineTo(278, 414); g.lineTo(262, 404); g.lineTo(246, 414); g.fill(); g.fillStyle = '#12171bee'; g.fillRect(0, 128, 512, 34); g.fillRect(0, 352, 92, 40); F(20); tx('12:47', 256, 146); F(15, 400); tx('24°C', 460, 146, '#b9c3ca'); F(18); tx('250 m', 48, 372); }
+    const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.offset.set(.5, .5); t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 8; return C[kind] = t;
   }
   /* small tiling textures, drawn here: height fields turned into normal maps */
   static texture(T, kind) {
@@ -78,7 +92,7 @@ class CarRig {
     const th = [2, 3].map(i => Math.asin(Math.max(-.6, Math.min(.6, t[i] / .41)))); if (N.rear_arm_L) { N.rear_arm_L.rotation.x = th[0]; N.rear_arm_R.rotation.x = th[1]; N.rear_beam.rotation.x = (th[0] + th[1]) / 2; N.rear_beam.rotation.z = Math.atan2(t[2] - t[3], 1.12) * .5; }
     if (N['steering/rack'] && this.king.FL) { const p = this._v, q = N['steering/tie_rod_L'], a = this.aims.find(z => z.o === q); if (a) { this._at(a.b, 'upright_FL', p); const x1 = p.x - a.b.x; const b = this.aims.find(z => z.o === N['steering/tie_rod_R']); this._at(b.b, 'upright_FR', p); N['steering/rack'].position.x = N['steering/rack'].userData.pos0.x + (x1 + p.x - b.b.x) / 2; } }
     w.forEach((s, i) => { const o = N['wheel_' + s]; if (o) o.rotation.x = Array.isArray(S.spin) ? S.spin[i] : S.spin; });
-    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0, wiper_rear: S.wiperRear || 0 };
+    const val = { steer: st * RATIO, speed: S.speed * 3.6, rpm: S.rpm, brake: S.brakePedal, throttle: S.throttle, gear: S.gear, fan: S.fan || 0, shift: S.shift !== undefined ? S.shift : [0, -.10, .10, .2][0] + (S.gear < 0 ? .08 : S.gear > 0 ? -.08 : 0), handbrake: S.handbrake || 0, engine: S.engine || 0, belt: S.engine || 0, wiper: S.wiper || 0, wiper_rear: S.wiperRear || 0 };
     for (const s of this.spins) { const x = s.o.userData; let v = val[s.k] || 0; if (x.map) { const m = x.map; v = m[2] + (m[3] - m[2]) * Math.max(0, Math.min(1, (v - m[0]) / (m[1] - m[0]))); } s.o.quaternion.setFromAxisAngle(s.axis, v * (x.ratio || 1)); }
     for (const h of this.hinges) h.o.quaternion.setFromAxisAngle(h.axis, (S.open[h.key] || 0) * h.max);
     const A = new T.Vector3(), B = new T.Vector3();
