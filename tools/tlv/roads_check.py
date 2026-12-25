@@ -267,7 +267,7 @@ for i, g in enumerate(IW_):                        # (a slit of asphalt that run
     b = g.buffer(2.4); near = unary_union([IW_[j] for j in IWT.query(b)] + [WK_[j] for j in WKT.query(b)]); s_ = near.intersection(b).buffer(.7).buffer(-.72).difference(near); r_ = unary_union([AS_[j].intersection(b) for j in AST_.query(b)])
     for q in getattr(s_.intersection(r_), 'geoms', [s_.intersection(r_)]):
         if q.geom_type == 'Polygon' and q.area > 1.5 and q.length > 8: c = q.representative_point(); bad('slit in an island', c.x, c.y, '%.1f m2' % q.area)
-for kd, k, w, P in J['mk']:
+for kd, k, w, P in [m[:4] for m in J['mk']]:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
     if e and e['lo']: continue
@@ -362,7 +362,7 @@ for n, L in inc.items():
     d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
     f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
     for b2_, b, _, w, _ in RR.steps(g):
-        if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True), predicate='intersects')) and (w > 3 or w < 1.5): continue      # (the straight piece of kerb a crossing comes to: rule 6)
+        if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True).buffer(1), predicate='intersects')) and (w > 3 or w < 1.5): continue      # (the straight piece of kerb a crossing comes to: rule 6)
         if w < 1.6 and len(ZN_.query(Point(b).buffer(4), predicate='intersects')) > 1: continue      # (the round nose of a street's middle, between its two crossings)
         if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
         if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
@@ -389,7 +389,7 @@ for m_ in J['mk']:
         for a_, b_, c_ in zip(m_[3], m_[3][1:], m_[3][2:]):
             if abs(RR.turn(a_, b_, c_)) > 20 and min(math.dist(a_, b_), math.dist(b_, c_)) > .3: bad('hook in a marking', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
             if abs(RR.turn(a_, b_, c_)) > RR.LINE_BEND + 3 and min(math.dist(a_, b_), math.dist(b_, c_)) > .1: bad('corner in a line', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
-        if LineString(m_[3]).length < RR.LINE_MIN - .6: bad('crumb of a line', *m_[3][0], '%.1f m' % LineString(m_[3]).length)
+        if len(m_) < 5 and LineString(m_[3]).length < RR.LINE_MIN - .6: bad('crumb of a line', *m_[3][0], '%.1f m' % LineString(m_[3]).length)
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:

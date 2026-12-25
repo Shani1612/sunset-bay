@@ -37,7 +37,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m37458",
+"id": "m37406",
 "was": 0,
 "where": "azrieli"
 },
@@ -289,7 +289,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m37501",
+"id": "m45076",
 "was": 183,
 "where": "azrieli"
 },
@@ -793,7 +793,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m38337",
+"id": "m40078",
 "was": 170,
 "where": "azrieli"
 },
@@ -1144,7 +1144,7 @@
 "col": null,
 "src": "muni",
 "id": "w495740600",
-"was": 7,
+"was": 136.5,
 "where": "map"
 },
 {
@@ -1158,7 +1158,7 @@
 "col": null,
 "src": "muni",
 "id": "w495737343",
-"was": 132,
+"was": 136.5,
 "where": "map"
 },
 {
@@ -1409,7 +1409,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m38376",
+"id": "m40245",
 "was": 124.1,
 "where": "azrieli"
 },
@@ -1564,7 +1564,7 @@
 "col": null,
 "src": "muni",
 "id": "w180627242",
-"was": 115,
+"was": 120.2,
 "where": "map"
 },
 {
@@ -1717,7 +1717,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m39278",
+"id": "m41615",
 "was": 0,
 "where": "new"
 },
@@ -1900,7 +1900,7 @@
 "col": null,
 "src": "muni",
 "id": "w1286773379",
-"was": 102,
+"was": 110.6,
 "where": "map"
 },
 {
@@ -2768,7 +2768,7 @@
 "col": "#778899",
 "src": "muni",
 "id": "w198774062",
-"was": 96.5,
+"was": 96.8,
 "where": "azrieli"
 },
 {
@@ -2900,20 +2900,6 @@
 {
 "name": "",
 "h": 95,
-"n": 25,
-"x": -966.1,
-"z": 1201.4,
-"a": 1148,
-"kind": "apartments",
-"col": null,
-"src": "muni",
-"id": "m42920",
-"was": 95,
-"where": "map"
-},
-{
-"name": "",
-"h": 95,
 "n": 27,
 "x": 1262.6,
 "z": -23.1,
@@ -2921,9 +2907,23 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m43055",
+"id": "m44299",
 "was": 95,
-"where": "map"
+"where": "new"
+},
+{
+"name": "",
+"h": 95,
+"n": 25,
+"x": -966.1,
+"z": 1201.4,
+"a": 1148,
+"kind": "apartments",
+"col": null,
+"src": "muni",
+"id": "m44358",
+"was": 95,
+"where": "new"
 },
 {
 "name": "",
@@ -3117,7 +3117,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m4069",
+"id": "m25351",
 "was": 89,
 "where": "new"
 },
@@ -3537,7 +3537,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m42377",
+"id": "m43196",
 "was": 80.0,
 "where": "new"
 },
@@ -3593,7 +3593,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m38457",
+"id": "m45244",
 "was": 110.5,
 "where": "new"
 },
@@ -3719,9 +3719,9 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m12198",
+"id": "m12572",
 "was": 77.3,
-"where": "map"
+"where": "new"
 },
 {
 "name": "בית גיבור",
@@ -4000,7 +4000,7 @@
 "col": null,
 "src": "muni",
 "id": "w539793996",
-"was": 71,
+"was": 64,
 "where": "map"
 },
 {
@@ -4462,7 +4462,7 @@
 "col": "#F2E1D6",
 "src": "muni",
 "id": "w491198729",
-"was": 22,
+"was": 35.5,
 "where": "map"
 },
 {
@@ -4699,9 +4699,9 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m42121",
+"id": "m42975",
 "was": 67,
-"where": "map"
+"where": "new"
 },
 {
 "name": "",
@@ -4882,7 +4882,7 @@
 "col": null,
 "src": "muni",
 "id": "w90846144",
-"was": 64,
+"was": 65.4,
 "where": "map"
 },
 {
@@ -5161,7 +5161,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m41877",
+"id": "m42707",
 "was": 0,
 "where": "new"
 },
@@ -5246,7 +5246,7 @@
 "col": "#FFFFFF",
 "src": "muni",
 "id": "w492073131",
-"was": 59,
+"was": 60.9,
 "where": "map"
 },
 {
@@ -5259,8 +5259,8 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m29592",
-"was": 10,
+"id": "m29452",
+"was": 34.3,
 "where": "new"
 },
 {
@@ -5329,9 +5329,9 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m40318",
+"id": "m42106",
 "was": 0,
-"where": "new"
+"where": "map"
 },
 {
 "name": "",
@@ -5554,7 +5554,7 @@
 "col": null,
 "src": "muni",
 "id": "w506062949",
-"was": 46,
+"was": 61,
 "where": "map"
 },
 {
@@ -5805,7 +5805,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m13305",
+"id": "m12596",
 "was": 0,
 "where": "new"
 },
@@ -5959,7 +5959,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m1409",
+"id": "m1120",
 "was": 0,
 "where": "new"
 },
@@ -6002,7 +6002,7 @@
 "col": null,
 "src": "muni",
 "id": "w365392882",
-"was": 55.3,
+"was": 56.1,
 "where": "map"
 },
 {
@@ -6099,7 +6099,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m42122",
+"id": "m42976",
 "was": 42.8,
 "where": "new"
 },
@@ -6561,7 +6561,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m4169",
+"id": "m3515",
 "was": 0,
 "where": "new"
 },
@@ -6771,7 +6771,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m32854",
+"id": "m44591",
 "was": 0,
 "where": "new"
 },
@@ -6785,7 +6785,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m39649",
+"id": "m38155",
 "was": 0,
 "where": "new"
 },
@@ -6856,7 +6856,7 @@
 "col": null,
 "src": "muni",
 "id": "w149733612",
-"was": 46,
+"was": 52.3,
 "where": "map"
 },
 {
@@ -6883,7 +6883,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m24089",
+"id": "m39826",
 "was": 0,
 "where": "new"
 },
@@ -7177,9 +7177,9 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m37673",
+"id": "m37219",
 "was": 50.2,
-"where": "map"
+"where": "new"
 },
 {
 "name": "",
@@ -7457,7 +7457,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m38461",
+"id": "m45248",
 "was": 0,
 "where": "new"
 },
@@ -7882,20 +7882,6 @@
 "where": "new"
 },
 {
-"name": "משרד מכירות",
-"h": 47.4,
-"n": 1,
-"x": 2624.3,
-"z": 3158.5,
-"a": 385,
-"kind": "apartments",
-"col": null,
-"src": "muni",
-"id": "m39545",
-"was": 0,
-"where": "new"
-},
-{
 "name": "",
 "h": 47.4,
 "n": 0,
@@ -7905,7 +7891,21 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m44613",
+"id": "m34299",
+"was": 0,
+"where": "new"
+},
+{
+"name": "משרד מכירות",
+"h": 47.4,
+"n": 1,
+"x": 2624.3,
+"z": 3158.5,
+"a": 385,
+"kind": "apartments",
+"col": null,
+"src": "muni",
+"id": "m37920",
 "was": 0,
 "where": "new"
 },
@@ -7947,7 +7947,7 @@
 "kind": "apartments",
 "col": null,
 "src": "muni",
-"id": "m38127",
+"id": "m45201",
 "was": 0,
 "where": "new"
 },
