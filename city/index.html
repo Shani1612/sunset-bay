@@ -6891,7 +6891,7 @@ const FBN=['pelvis','spine01','spine02','spine03','neck','head','clavicle_L','up
 const FMIR=FBN.map(n=>B_[n.endsWith('_L')?n.slice(0,-1)+'R':n.endsWith('_R')?n.slice(0,-1)+'L':n]);
 const UPPER=new Float32Array(NB);for(const i of [2,3,4,5,6,7,8,9,14,15,16,17])UPPER[i]=1;UPPER[1]=0.6;
 const FD={data:null,q:{},p:{},cache:new Map(),rigs:new Map()};
-fetch('assets/people/fight.json.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(d=>{
+if(!MAPONLY)fetch('assets/people/fight.json.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(d=>{
   const dec=s=>{const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return new Int16Array(u.buffer);};
   d.map=d.bones.map(n=>B_[n]);for(const n in d.clips){const c=d.clips[n];c.Q=dec(c.q);c.P=dec(c.p);c.q=c.p=null;c.dur=(c.n-1)/d.fps;}FD.data=d;
 }).catch(e=>console.warn('fight clips',e));
