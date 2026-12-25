@@ -110,6 +110,13 @@ def grid_sd(Q, G, n, h):
     d = cKDTree(dense(Q, .001, True)).query(G, workers=-1)[0]; ins = polygon2mask(tuple(n), (Q - G[0]) / h).ravel(); v = np.where(ins, -d, d); m = d < 2 * h; v[m] = poly_sd(Q, G[m]); return v.reshape(n)
 
 
+def smooth_nose(q):
+    """The side view's nose without the hollows of grille and bumper seams: those are cut into the skin (face.py), not pressed into it all the way across."""
+    from shapely.geometry import Polygon, box; from shapely.ops import unary_union
+    p = Polygon(q).buffer(0); x1 = q[:, 0].max(); r = getattr(M, 'NOSE', .55); z = q[q[:, 0] > x1 - .10][:, 1]; f = p.buffer(r, 64).buffer(-r, 64).intersection(box(x1 - getattr(M, 'NOSE_IN', .16), z.min() - .01, x1 + .1, getattr(M, 'NOSE_TOP', z.max() + .06)))
+    g = unary_union([p, f.buffer(1e-5)]); g = max(g.geoms, key=lambda k: k.area) if g.geom_type != 'Polygon' else g; return np.array(g.exterior.coords)[:-1]
+
+
 class Curve:
     def __init__(s, u, v): m = np.isfinite(v); s.u, s.v = u[m], v[m]
     def __call__(s, x): return np.interp(x, s.u, s.v)
@@ -117,8 +124,8 @@ class Curve:
 
 class Hull:
     def __init__(s):
-        s.d, s.wheel = drawing(); d = s.d; s.side = s_ = d['side']['body']; xs = np.linspace(s_[:, 0].min() + .001, s_[:, 0].max() - .001, 500); s.x0, s.x1 = s_[:, 0].min(), s_[:, 0].max()
-        lo, hi = span([(s_, 1)], 0, xs); s.top_, s.under = Curve(xs, hi), Curve(xs, lo); zs = np.linspace(s_[:, 1].min() + .001, s_[:, 1].max() - .001, 500); a, b = span([(s_, 1)], 1, zs); s.nose, s.tail = Curve(zs, b), Curve(zs, a)
+        s.d, s.wheel = drawing(); d = s.d; s.side = s_ = smooth_nose(d['side']['body']); xs = np.linspace(s_[:, 0].min() + .001, s_[:, 0].max() - .001, 500); s.x0, s.x1 = s_[:, 0].min(), s_[:, 0].max()
+        lo, hi = span([(s_, 1)], 0, xs); s.top_, s.under = Curve(xs, hi), Curve(xs, lo); k = xs > s.x1 - .09; s.under.v = np.where(k, np.minimum(s.under.v, np.interp(s.x1 - .09, xs, s.under.v)), s.under.v); zs = np.linspace(s_[:, 1].min() + .001, s_[:, 1].max() - .001, 500); a, b = span([(s_, 1)], 1, zs); s.nose, s.tail = Curve(zs, b), Curve(zs, a)
         t = d['top']['body']; a, b = span([(t, 1)], 0, xs); w = (b - a) / 2; k = s.notch('top', 0, xs); w[k] = np.nan; s.wide = Curve(xs, w); ys = np.linspace(0, WID / 2 - .0005, 400); a, b = span([(np.vstack([t]), 1)], 1, ys); a2, b2 = span([(t * [1, -1], 1)], 1, ys); s.tnose, s.ttail = Curve(ys, (b + b2) / 2), Curve(ys, (a + a2) / 2)
         def ends(v): q = d[v]['body']; a, b = span([(q, 1)], 1, zs); w = (b - a) / 2; w[s.notch(v, 1, zs)] = np.nan; return w
         fw, rw = ends('front'), ends('rear'); g = np.fmax(fw, rw); s.fw = Curve(zs, g if not hasattr(M, 'WIDTH') else np.where(np.isfinite(g) & ((zs < M.WIDTH[0][0] - .012) | (zs > M.WIDTH[-1][0] + .012)), g, np.where((zs >= M.WIDTH[0][0]) & (zs <= M.WIDTH[-1][0]), np.interp(zs, *np.transpose(M.WIDTH)), np.nan))); q = d['front']['body']; a, b = span([(q, 1)], 0, ys); a2, b2 = span([(q * [-1, 1], 1)], 0, ys); s.ftop = Curve(ys, (b + b2) / 2); s.zwide = zs[np.nanargmax(np.round(g, 3))]
@@ -210,7 +217,7 @@ class Hull:
         for amp, wd, X, C in s.cre: u = z - np.interp(x, X, C); e = sstep(X[0], X[0] + .25, x) * sstep(X[-1], X[-1] - .25, x); q = np.sqrt(u * u + .003 ** 2) - .003; v = v + amp * e * np.where(u > 0, np.exp(-q / wd), np.exp(-(u / wd) ** 2 * 1.5))
         for ax, az, r in s.arch: e = np.hypot(x - ax, z - az) - r; k = np.maximum(k, np.where(e < w * .5, 1, np.exp(-((e - w * .5) / (w * .5)) ** 2)) * sstep(az - .10, az + .10, z))
         for hx, hz, rx, rz in s.dents: e = ((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2; v = v - .013 * np.maximum(1 - e, 0) ** 2 * (3 - 2 * np.maximum(1 - e, 0))            # the hollow behind a door handle
-        return v + a * k
+        t = np.clip((x - s.x1) / getattr(M, 'NOSE_FREE', .36) + 1, 0, 2); return v + a * k + .35 * t * t            # right at the front the nose's own sheet says how wide it is: cut by the flank too, the bumper had a step
     def bent(s, P):
         x, y, z = P.T; ay = np.abs(y); f = sstep(*s.xn, x) * sstep(s.zn[0] + s.zn[1], s.zn[0], z); r = sstep(-.25, -.75, x) * sstep(s.zt[0] + s.zt[1], s.zt[0], z); return np.column_stack([x + f * s.N(ay, z) - r * s.T(ay, z), ay, z])
     def shell(s, P, bend=True):
@@ -226,7 +233,8 @@ class Hull:
 
 
 def get():
-    import sys; sys.modules.setdefault('hull', sys.modules[__name__]); k = hashlib.md5(b''.join(open(q, 'rb').read() for q in (os.path.join(D, 'lines.py'), os.path.join(HERE, 'hull.py'), os.path.join(HERE, 'sheet.py')))).hexdigest(); f = os.path.join(CACHE, 'hull.pkl')
+    # what comes after `# the front` in lines.py (openings redrawn) does not change the hull, nor doors, glass or lamps (build.py)
+    import sys; sys.modules.setdefault('hull', sys.modules[__name__]); k = hashlib.md5(open(os.path.join(D, 'lines.py'), 'rb').read().split(b'\n# the front')[0] + b''.join(open(q, 'rb').read() for q in (os.path.join(HERE, 'hull.py'), os.path.join(HERE, 'sheet.py')))).hexdigest(); f = os.path.join(CACHE, 'hull.pkl')
     if os.path.exists(f):
         k0, st = pickle.load(open(f, 'rb'))
         if k0 == k: h = Hull.__new__(Hull); h.__dict__.update(st); return h

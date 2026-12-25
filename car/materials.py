@@ -8,6 +8,9 @@ M = {
     'gloss_black': dict(c='#0b0b0d', m=.0, r=.12, cc=1),
     'plastic':     dict(c='#1d1e20', m=0, r=.72, tex='grain', ts=.04),
     'plastic_sm':  dict(c='#17181a', m=0, r=.48),
+    'grille':      dict(c='#0d0e0f', m=0, r=.50, ao=.55),                       # the nets and bars of the front
+    'void':        dict(c='#020202', m=0, r=1, ao=.25),                          # the dark behind them
+    'satin_dark':  dict(c='#4a4d51', m=.9, r=.34, cc=.3),
     'rubber':      dict(c='#141414', m=0, r=.86, dirt=.25),
     'tire_mark':   dict(c='#3a3a3a', m=0, r=.7),
     'tread':       dict(c='#1a1a1a', m=0, r=.93, dirt=.45),

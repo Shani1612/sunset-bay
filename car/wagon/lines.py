@@ -16,3 +16,20 @@ CREASE = [(33, .007, .035), (35, -.006, .030)]           # lines along the side:
 GAP = .020                                               # tyre to arch
 CROWN = .6                                               # the roof ends where it gets this steep
 WRAP = .55                                               # how far round the corners from the ends the bumpers are what is widest
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+def _band(qs):
+    """A slim band from lamp to lamp: as high as the lamps' inner ends where it meets them, slimmer in the middle; the rest of the drawn cell is the bumper's paint."""
+    import numpy as np; from shapely.geometry import Polygon
+    y = np.linspace(-.302, .302, 121); k = (np.abs(y) / .29) ** 2; p = Polygon(np.vstack([np.column_stack([y, 0.6135 + 0.0050 * k]), np.column_stack([y, 0.6450 + 0.0250 * k])[::-1]])); out = []
+    for q in qs: g = Polygon(q).buffer(0).intersection(p); out += [np.array(k.exterior.coords)[:-1] for k in (g.geoms if hasattr(g, 'geoms') else [g]) if k.area > 1e-4]
+    return out
+def _mouth(qs):
+    """Without the dip at the top of the mouth, where the drawing has an emblem."""
+    import numpy as np; from shapely.geometry import Polygon, box; from shapely.ops import unary_union
+    p = unary_union([Polygon(q).buffer(0) for q in qs]); top = p.bounds[3] - .0005; return [np.array(unary_union([p, box(-.17, .45, .17, top)]).exterior.coords)[:-1]]
+REDRAW = {('front', 'strip'): _band, ('front', 'mouth'): _mouth}

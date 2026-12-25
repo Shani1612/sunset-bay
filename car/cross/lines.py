@@ -19,3 +19,10 @@ GAP = .036                                               # tyre to arch
 WRAP = .9                                               # how far round the corners from the ends the bumpers are what is widest
 CORNER = .024                                            # the corners of the ends built this much fuller: the round between the end and the side takes it off
 LIP = .001, .045                                         # the arches' edge stands out less: the plastic round it is the widest
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+REDRAW = {('front', 'mouth'): lambda qs: [_round([(-.505, .486), (.505, .486), (.535, .464), (.594, .322), (.560, .302), (-.560, .302), (-.594, .322), (-.535, .464)], .008)]}

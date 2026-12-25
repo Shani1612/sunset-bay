@@ -25,3 +25,10 @@ STIFF = 9                                                # a stiffer sheet: no d
 TOP = .012                                               # the outline from the front holds this near the roof (a box has no round shoulder)
 CORNER = .008                                            # the corners of the ends built this much fuller
 WRAP = .75
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+REDRAW = {('front', 'mouth'): lambda qs: [_round([(-.42, .462), (.42, .462), (.53, .436), (.605, .398), (.590, .348), (.45, .330), (-.45, .330), (-.590, .348), (-.605, .398), (-.53, .436)], .010)]}

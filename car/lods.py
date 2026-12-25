@@ -12,7 +12,7 @@ from build import RAW
 from game import GAME
 OUT = os.path.join(HERE, '..', 'city', 'assets', 'car', (CAR if not HATCH else 'hatch') + '.glb'); PLAIN = RAW.replace('.glb', '_game.glb')
 # the parts kept in the near level, and how many triangles each may have; the first that fits holds
-KEEP = [('seat_L/cushion', 260), ('seat_L/backrest', 300), ('seat_L/headrest', 110), ('seat_R/cushion', 260), ('seat_R/backrest', 300), ('seat_R/headrest', 110), ('rear_seat/cushion', 260), ('rear_seat/backrest', 170), ('rear_seat/headrest', 70), ('third_seat', 150),
+KEEP = [*((k, 0) for k in ('face_net', 'face_grid', 'face_comb', 'face_ribs', 'face_bars', 'face_wings_', 'fog_led')), ('body/face_', 200), ('seat_L/cushion', 260), ('seat_L/backrest', 300), ('seat_L/headrest', 110), ('seat_R/cushion', 260), ('seat_R/backrest', 300), ('seat_R/headrest', 110), ('rear_seat/cushion', 260), ('rear_seat/backrest', 170), ('rear_seat/headrest', 70), ('third_seat', 150),
         ('trim/pillars', 230), ('trim/headliner', 300), ('trim/side_lower', 130), ('trim/boot', 140), ('trim/cargo', 200), ('trim/bulkhead', 120), ('trim/parcel', 40), ('trim/visor', 24), ('trim/mirror', 60), ('trim/tailgate_card', 80), ('trim/carpet', 130), ('trim/toe', 40), ('trim/', 0),
         ('dash/top', 560), ('dash/lower', 480), ('dash/strip', 70), ('dash/vent', 60), ('dash/cluster_glass', 0), ('dash/cluster', 20), ('dash/dial_ring', 0), ('dash/dial', 40), ('dash/screen', 24), ('dash/climate_knob', 36), ('dash/climate', 16), ('dash/meter', 60), ('dash/', 0),
         ('console/body', 340), ('console/selector_lever', 100), ('console/selector_gaiter', 80), ('console/armrest', 80), ('console/handbrake', 40), ('console/', 0), ('pedals/bracket', 0), ('pedals/', 60),

@@ -24,6 +24,8 @@ FLAT = -1.03, -.96, -2.655, -2.70                                       # behind
 BEHIND = .800, .012                                     # above this z nothing is further back than the side view's outline (but for so much): the step over the bumper goes right across
 
 
+NOSE_FREE = .28         # over how much of its length the nose alone says how wide it is (hull.flank)
+
 # the front, tidied: the bonnet's edge without the sheet's two ears, a pocket for the fog lamp without its notches, a skid plate under the mouth
 def _edge(qs):
     import numpy as np

@@ -1,6 +1,7 @@
 """The outer panels and what is fixed to them: bonnet, wings, roof, sills, bumpers, grilles, tailgate, plates, wipers."""
 from skin import *
 from lines import L as L_
+import face
 from scipy.interpolate import LinearNDInterpolator, NearestNDInterpolator
 
 
@@ -22,17 +23,6 @@ def opening(c, name, f, D, depth, parent, mat='plastic', floor=None, both=False)
     v, n, t = piece('', f); D = np.array(D, float); e = surf.boundary(t); e = e[~mid(v[e].mean(1))]; k = len(v); w = np.vstack([np.column_stack([e[:, 1], e[:, 0], e[:, 0] + k]), np.column_stack([e[:, 1], e[:, 0] + k, e[:, 1] + k])]); g = Geo(np.vstack([v - n * .0015, v + D * depth]), w)
     if floor: g = g + Geo(v + D * depth, t, np.broadcast_to(-D, v.shape))
     (c.both(name, g, mat, parent, 'body', (.55, .1, 0)) if both else c.add(name, whole(g), mat, parent, 'body', (.95, 0, 0)))
-
-
-def honeycomb(Q, s, sx, zoff, b, w=.0034, d=.014):
-    A, B = [], []; lo, hi = Q.min(0), Q.max(0)
-    for i in range(int(lo[0] / (1.5 * s * sx)) - 1, int(hi[0] / (1.5 * s * sx)) + 2):
-        for j in range(-1, int((hi[1] - lo[1]) / (1.7 * s)) + 2):
-            cx, cz = i * 1.5 * s * sx, lo[1] + (j + .5 * (i % 2)) * np.sqrt(3) * s; a = np.radians([0, 60, 120, 180]); q = np.column_stack([cx + s * sx * np.cos(a), cz + s * np.sin(a)])
-            for k in range(3): A.append(q[k]); B.append(q[k + 1])
-    A, B = np.array(A), np.array(B); m = poly_sd(Q, (A + B) / 2) < .004; A, B = A[m], B[m]; u, inv = np.unique(np.round(np.vstack([A, B]), 5), axis=0, return_inverse=True); inv = inv.ravel(); p = front(u, b); p0, p1 = p[inv[:len(A)]], p[inv[len(A):]]
-    T = p1 - p0; T /= np.linalg.norm(T, axis=1, keepdims=True); D = np.array([-1., 0, 0]); W = np.cross(T, D); W /= np.linalg.norm(W, axis=1, keepdims=True); p0 = p0 - T * w * .3; p1 = p1 + T * w * .3
-    V = np.stack([q + W * sg * w / 2 * (1 if dz else .55) + D * dz for q in (p0, p1) for dz in (0, d) for sg in (-1, 1)], 1).reshape(-1, 3); F = np.array([[0, 1, 5], [0, 5, 4], [0, 4, 6], [0, 6, 2], [1, 3, 7], [1, 7, 5]]); return Geo(V, (np.arange(len(p0))[:, None, None] * 8 + F[None]).reshape(-1, 3))
 
 
 def plate(c, name, C_, tilt, parent, out, s='73-518-26'):
@@ -74,11 +64,14 @@ def build(c):
     F = 'body/bumper_front'; q = piece('fbump'); A(F, whole(skin(q)), 'paint', 'car', S_, OUT['fbump']); A(F, whole(back(q, .0025)), 'plastic_sm'); q = piece('fbump', 'valance'); A('body/splitter', whole(skin(q, [(0, 0), (.0008, .0006), (.001, .010)], -.002)), 'plastic', F, S_, (.75, 0, -.18), dirt=.3); yy = np.linspace(-.80, .80, 60); lp = front(np.column_stack([yy, 0 * yy + .204]), .006); A('body/splitter', sweep(lp, rrect(.030, .009, .004), up=(0, 0, 1)), 'plastic')
     B = 'body/bumper_rear'; q = piece('rbump'); A(B, whole(skin(q)), 'paint', 'car', S_, OUT['rbump']); A(B, whole(back(q, .0025)), 'plastic_sm'); A('body/diffuser', whole(skin(piece('rbump', 'valance'), [(0, 0), (.0008, .0006), (.001, .010)], -.0015)), 'plastic', B, S_, (-.75, 0, -.18), dirt=.3)
     fin = join([box(.13, .009, .040, .003, rear([[y, .318]], .055)[0]) for y in (-.33, -.11, .11, .33)]); A('body/diffuser', fin, 'plastic')
-    opening(c, 'body/grille_upper_frame', 'ugrille', (-1, 0, 0), .050, F, floor=1); opening(c, 'body/grille_lower_frame', 'mouth', (-1, 0, 0), .060, F); opening(c, 'body/fog_frame_#', 'fog', (-.9, -.43, 0), .045, F, floor=1, both=True)
-    y = np.linspace(-.30, .30, 90); bars = []
-    for z in (.640, .624, .608, .594): m = poly_sd(S.UGR, np.column_stack([y, 0 * y + z])) < -.002; bars.append(sweep(front(np.column_stack([y[m], np.full(m.sum(), z)]), .012), np.array([(-.009, -.0016), (.004, -.0030), (.009, -.0012), (.009, .0012), (.004, .0030), (-.009, .0016)]), up=(0, 0, 1)))
-    A('body/grille_upper', join(bars), 'gloss_black', F, S_, (1.0, 0, .05)); r = ring(S.UGR, 160, .0035); A('body/grille_trim', tube(front(r, .0005), .0032, 8, True), 'satin', F, S_, (1.12, 0, .05))
-    A('body/grille_lower', honeycomb(S.MOUTH, .0150, 1.25, 0, .017), 'plastic_sm', F, S_, (1.0, 0, -.05)); y = np.linspace(-.525, .525, 80); A('body/grille_blade', sweep(front(np.column_stack([y, np.interp(np.abs(y), [0, .29, .366, .428, .469, .50, .53], [.226, .228, .236, .258, .282, .308, .338])]), .004), np.array([(-.016, -.002), (.006, -.0065), (.012, 0), (.006, .0065), (-.016, .002)]), up=(0, 0, 1)), 'gloss_black', F, S_, (1.08, 0, -.05))
+    # the face, read off photographs (CARS_LOG.md): a fine dark comb in a wide black mouth, a smooth black band between the lamps; black behind everything
+    Mo, Ug = face.Polygon(S.MOUTH).buffer(0), face.Polygon(S.UGR).buffer(0); fr_ = lambda p: front(p, 0.)
+    for k, n_, d_, D_, two in (('ugrille', 'grille_upper', .045, (-1, 0, 0), False), ('mouth', 'grille_lower', .050, (-1, 0, 0), False), ('fog', 'fog', .045, (-.9, -.43, 0), True)):
+        opening(c, 'body/%s_frame%s' % (n_, '_#' if two else ''), k, D_, d_, F, 'grille', both=two); v_, _, t_ = piece('', k); g_ = Geo(v_ + np.array(D_) * d_, t_)
+        c.both('body/fog_void_#', g_, 'void', F, S_, (.85, .05, 0)) if two else A('body/%s_void' % n_, whole(g_), 'void', F, S_, (.85, 0, 0))
+    for n_, m_, p_, o_ in (('upper', 'gloss_black', Ug.buffer(-.001), dict(b=.007, th=.03, r=.003)), ('upper_line', 'satin_dark', face.line(*face.curve([(0, .592), (.08, .592), (.15, .612), (.27, .630)]), w=.006), dict(b=.003, th=.012, r=.002)),
+                           ('comb', 'grille', face.net(Mo, .044, .0165, .0052), dict(b=.016, th=.022, r=.0016, slant=.02)), ('rim', 'grille', face.frame(Mo, .016), dict(b=.001, th=.035, r=.005))):
+        A('body/face_' + n_, face.plate(p_, fr_, **o_), m_, F, S_, (1.0, 0, 0))
     sen = lambda p, d: lathe([(0, .0025), (.007, .0025), (.0085, .0012), (.0088, -.004)], 18).aim(p, np.array(p) + d); A('body/parking_sensors_front', join([sen(front([[yy_, .505 if abs(yy_) > .5 else .572]])[0], (1, .0, 0)) for yy_ in (-.68, -.40, .40, .68)]), 'gloss_black', F, S_, (.95, 0, 0)); A('body/parking_sensors_rear', join([sen(rear([[yy_, .60]])[0], (-1, 0, 0)) for yy_ in (-.66, -.24, .24, .66)]), 'gloss_black', B, S_, (-.95, 0, 0))
     p = front([[.30, .580]])[0]; A('body/tow_cover', ext(rrect(.040, .040, .008), .002, .0008, axis='x').rot('z', 4).at(*p) , 'paint', F, S_, (.95, .05, 0))
     q_ = front([[0, .399]])[0]; plate(c, 'body/plate_front', (q_[0] - .006, 0, .399), 1.5, F, (.95, 0, 0))

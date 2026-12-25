@@ -14,3 +14,12 @@ PAIRS = [('side', 220, 'top', 168, 'RY'), ('side', 224, 'top', 164, 'R', dict(wi
 CELLS = [('GF', 'side', 'top', 'Y'), ('GR', 'side', 'top', 'Y'), ('GX', 'side', 'top', 'Y'), ('dlo_f', 'side', 'top', 'Y'), ('dlo_r', 'side', 'top', 'Y'), ('sail', 'side', 'top', 'Y'), ('lamps', 'side', 'front', 'NY', dict(edge=0)), ('taillamps', 'side', 'rear', 'TY', dict(edge=1)), ('wind', 'front', 'top', 'R', dict(edge=1)), ('rwin', 'rear', 'top', 'T', dict(edge=0))]
 IGNORE = dict(side=[71, 93, 38])                         # the aerial, the soft flap under the nose
 CREASE = [(71, .007, .030), (72, .005, .040), (73, -.008, .030)]           # lines along the side: how far they stand out, how wide
+
+NOSE = .18            # how much of the nose's grooves is filled (hull.smooth_nose)
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+REDRAW = {('front', 'fog'): lambda qs: _both([(.672, .466), (.722, .488), (.731, .478), (.731, .290), (.722, .280), (.590, .274), (.600, .292), (.660, .300), (.670, .312)], .003), ('front', 'vent'): lambda qs: []}

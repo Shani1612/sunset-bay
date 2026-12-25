@@ -29,3 +29,12 @@ WRAP = .75                                               # how far round the cor
 CORNER = .024                                            # the corners of the ends built this much fuller: the round between the end and the side takes it off
 HOLD = 1.08                                              # above this no part of the side is wider than the view from the front says
 BODY = dict(side=[(35, .392)])                           # the mud flap covers a strip of the body: it goes on behind it, down to this height
+
+NOSE = .35; NOSE_FREE = .28   # hull.smooth_nose, hull.flank
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+REDRAW = {('front', 'mouth'): lambda qs: [_round([(-.395, .392), (.395, .392), (.395, .572), (-.395, .572)], .008)]}

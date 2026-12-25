@@ -16,3 +16,17 @@ CREASE = [(58, .007, .035), (49, -.006, .030)]           # lines along the side:
 GAP = .032                                              # tyre to arch
 CLOSE = dict(rear=.05)                                  # the aerial's foot on the roof
 WRAP = .55                                               # how far round the corners from the ends the bumpers are what is widest
+
+# the front's openings, redrawn after photographs (what fills them: face.py)
+def _round(p, r):
+    import numpy as np; from shapely.geometry import Polygon
+    a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
+def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
+def _band(qs):
+    """A slim band from lamp to lamp: as high as the lamps' inner ends where it meets them, slimmer in the middle; the rest of the drawn cell is the bumper's paint."""
+    import numpy as np; from shapely.geometry import Polygon
+    y = np.linspace(-.302, .302, 121); k = (np.abs(y) / .29) ** 2; p = Polygon(np.vstack([np.column_stack([y, 0.6165 + 0.0040 * k]), np.column_stack([y, 0.6400 + 0.0260 * k])[::-1]])); out = []
+    for q in qs: g = Polygon(q).buffer(0).intersection(p); out += [np.array(k.exterior.coords)[:-1] for k in (g.geoms if hasattr(g, 'geoms') else [g]) if k.area > 1e-4]
+    return out
+REDRAW = {('front', 'strip'): _band, ('front', 'mouth'): lambda qs: [_round([(-.372, .578), (.372, .578), (.420, .548), (.560, .345), (.572, .290), (.545, .252), (-.545, .252), (-.572, .290), (-.560, .345), (-.420, .548)], .012)],
+          ('front', 'fog'): lambda qs: _both([(.602, .530), (.798, .520), (.822, .496), (.833, .330), (.806, .290), (.610, .266), (.612, .277), (.690, .312), (.712, .372), (.772, .388), (.796, .416), (.792, .472), (.772, .498), (.602, .512)], .003)}

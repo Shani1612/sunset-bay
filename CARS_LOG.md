@@ -134,6 +134,25 @@ The light versions: a lamp is one face with its picture on it. `lamp_pics.py` ph
 that says what shines when (red: day light or tail, green: beam or brake, blue: indicator, white: reverse), so a far lamp keeps its real light guides and needs no extra draws. The middle and
 far versions are one mesh each (colours on the points): one draw a car, 3 before.
 
+## Fronts, built again
+Why: the fronts looked worst of all. Beside photographs of the real cars: one saw through the thin, bright nets to the radiator; no opening had a frame; and the bumper's sheet was creased, with a step on each side.
+- `car/face.py` (tools: bars, louvres, combs, frames, plates laid on the skin with rounded edges) and `car/<car>/face.py` (each car's own pieces). The openings redrawn: `REDRAW` in `car/<car>/lines.py`.
+- Behind each opening is a black wall; bars, combs and frames are near black and thick, as in the photographs.
+- The bumper's sheet (`car/hull.py`): the grooves that the side drawing has at the nose (grille and bumper seams) were pressed all the way across the car. `smooth_nose` fills them, and the openings are cut
+  in the sheet instead. The step came from the flank cutting the nose; now the nose alone says how wide it is over its last 36 cm.
+
+| Car | What its front has now |
+|---|---|
+| City car | thin light line between the lamps; wide mouth with louvres, a grey cross-bar, black plate panel, comb, upright hoops at its corners; ribbed air slits at the bumper's ends |
+| Sedan | gloss band with a bright line under the bonnet; wide mouth of slanted bars; angular black pockets with the fog lamps |
+| Estate, taxi | slanted bars, satin blade along the lower edge |
+| Crossover | patterned grille in a satin surround, skid plate, fog pockets with a bracket |
+| Off-roader | square grid in a heavy dark frame with slots above, dark panel with the plate, lower grid, skid plate |
+| Pickup | heavy bars before a net, thick frame |
+| Van | broad louvres with a net behind, narrow slot low in the bumper |
+| Coupe | two-part grille with upright fins, wide low mouth, triangular openings with fins at the sides, black lip |
+| Hatchback | fine black comb in the wide mouth, plain black band between the lamps |
+
 ## Photographs looked at (commons.wikimedia.org, File:...)
 - city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG
 - sedan: Corolla_Steel_Wheel.jpg; 2019_Toyota_Corolla_Altis_(front).jpg; 2019_Toyota_Corolla_Altis_(rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Cockpit).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G.jpg; 2019_Toyota_Corolla_Altis_1.8_G_ZRE211R_(20220516).jpg; 2019_Toyota_Corolla_Altis_1.8_V_(front),_West_Surabaya.jpg; 2019_Toyota_Corolla_Altis_1.8_V_(rear),_West_Surabaya.jpg; 2020_Toyota_Corolla_Altis_1.6_engine_view_in_Brunei.jpg
@@ -143,3 +162,4 @@ far versions are one mesh each (colours on the points): one draw a car, 3 before
 - pickup: Hughenden,_capital_of_the_Shire_of_Flinders,_rural_Queensland,_Australia_11.jpg; Parqueadero_de_la_Calle_5,_Garzón.jpg; Toyota_HiLux_Invincible_(AN220-AN230)_IMG_8501.jpg; Car_tracks_of_a_Toyota_Hilux_4x4,_on_Namibia_sands_roads.jpg; Cheddi_Jagan_Bio-Diversity_Park_HDR_Lima_Sands_-_panoramio.jpg; FRNSW_Education_and_Training.jpg; Hard_Work!.jpg; Nord_Star_pop-up_camper_(2)_ACC_Berlin_2017.JPG; 18_Toyota_HiLux_back.jpg; 18_Toyota_HiLux.jpg; 1981?_Toyota_pickup_truck,_Golden_Super_Cruise_2026-08-01.jpg; 1983-1988_Toyota_Hilux_(LN56R)_2.4D_4-door_utility_01.jpg; 1983-1988_Toyota_Hilux_(YN58R)_2-door_utility_01.jpg
 - van: 2017_Mercedes-Benz_Vito_111_CDi_1.6.jpg; 2015_12_05_Essen_153750_(23442745770).jpg; 2015_12_05_Essen_153804_(23629945312).jpg; 2015_12_05_Essen_153842_(23629945722).jpg; 2015_Mercedes-Benz_Vito_116_Bluetec_2.1_Front.jpg; 2015_Mercedes-Benz_Vito_116_Bluetec_2.1_Rear.jpg; 2018_Mercedes-Benz_Vito_119_Sport_Bluetec_Automatic_2.1_Front.jpg; 2018_Mercedes-Benz_Vito_119_Sport_Bluetec_Automatic_2.1_Rear.jpg; 2019-07-10_15-58-52_tdf-Husseren-les-Chateaux.jpg; 2019er_Mercedes_Benz_Vito_(Wilhelmshavener_Zeitung).jpg
 - coupe: BMW_G42_1X7A5766.jpg; 2022_BMW_2_Series.jpg; 2022_BMW_220i_M_Sport_Automatic_2.0_Front.jpg; 2022_BMW_220i_M_Sport_Automatic_2.0_Rear.jpg; 2022-01-29_BMW_220i_G42.jpg; 2022-01-29_BMW_220i-G42_Rearlight.jpg; 2023_BMW_230i_M_Sport_Auto.jpg; 2023_BMW_230i_M_Sport.jpg; BMW_2_SERIES_COUPE_(G42)_China_(2).jpg; BMW_2_SERIES_COUPE_(G42)_China_(3).jpg
+- hatchback (front): 2018_Toyota_Corolla_(MZEA12R)_Ascent_Sport_hatchback_(2018-10-01)_01.jpg; Toyota Corolla Hatchback Hybrid (front).jpg
