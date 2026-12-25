@@ -15,6 +15,7 @@ M = {
     'chrome':      dict(c='#d9dcdf', m=1, r=.07),
     'satin':       dict(c='#a9adb2', m=1, r=.32),
     'glass':       dict(c='#1a2422', m=0, r=.03, op=.30, glass=1),
+    'glass_tint':  dict(c='#0c1210', m=0, r=.03, op=.62, glass=1),
     'glass_dark':  dict(c='#0a0d0c', m=0, r=.03, op=.72, glass=1),
     'mirror':      dict(c='#dfe5ea', m=1, r=.02),
     'plate':       dict(c='#f4c20d', m=0, r=.42),

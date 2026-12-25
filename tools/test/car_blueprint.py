@@ -13,8 +13,13 @@ to = lambda v, p: (np.asarray(p, float) * [K, -K] + [W / 2, H / 2 + (MID * K if 
 AX = dict(side=(0, 2), top=(0, 1), front=(1, 2), rear=(1, 2)); bad = []
 
 
+LADDER = not HATCH and "frame='ladder'" in open(os.path.join(ROOT, 'car', CAR, 'spec.py')).read()
+# a car on a frame: the sheet leaves out what hangs below the body, so it is left out here too
+UNDER = ''.join(',"%s"' % k for k in ('chassis/spare', 'chassis/frame', 'chassis/tow_hook', 'chassis/fuel_tank', 'chassis/body_mount', 'chassis/fuel_', 'chassis/brake_', 'chassis/line', 'spring_R', 'damper_R', 'rear_axle', 'brake_hose', 'drivetrain/prop')) if LADDER else ''
+
+
 def shapes():
-    d = tempfile.mkdtemp(); fov = 2 * np.degrees(np.arctan(H / 2 / K / 80)); q = ['%s|{flat:"%s",sil:1,fov:%.6f,view:{dist:80}%s}' % (v, v, fov, '' if HATCH else ',hide:["body/antenna","body/plate","exhaust","body/taxi","body/parking"]') for v in J]
+    d = tempfile.mkdtemp(); fov = 2 * np.degrees(np.arctan(H / 2 / K / 80)); q = ['%s|{flat:"%s",sil:1,fov:%.6f,view:{dist:%.3f}%s}' % (v, v, fov, 80 * (500 / K) ** .5, '' if HATCH else ',hide:["body/antenna","body/plate","exhaust","body/taxi","body/parking"%s]' % UNDER) for v in J]
     r = subprocess.run(['node', os.path.join(HERE, 'car_shots.js'), d] + q, env=dict(os.environ, NODE_PATH='/opt/node22/lib/node_modules', W=str(W), H=str(H)), capture_output=True, text=True); print(r.stdout.strip(), r.stderr[-400:])
     out = {}
     for v in J: out[v] = np.asarray(Image.open(os.path.join(d, v + '.jpg')).convert('L')) < 128

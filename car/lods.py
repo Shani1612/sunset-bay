@@ -20,7 +20,7 @@ KEEP = [('seat_L/cushion', 260), ('seat_L/backrest', 300), ('seat_L/headrest', 1
         ('door_FL/inner', 520), ('door_FL/card_cloth', 60), ('door_FL/card_lever', 50), ('door_FL/card_speaker', 110), ('door_FL/card_pull', 60), ('door_FL/card_switches', 40), ('door_FL/card', 420), ('door_FR/card', 170), ('door_RL/card', 170), ('door_RR/card', 170), ('body/side_frame_L', 420), ('body/aperture_seal_F_L', 260),
         ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 100), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed', 260), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0),
         ('headlamp', {'housing': 420, 'bezel': 90, 'projector_ring': 40, 'projector': 80, 'low_beam': 40, 'high_reflector': 110, 'high_beam': 20, 'drl': 200, 'indicator': 80, 'lens': 0, '': 0})]
-GLASS = ('glass', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='gloss_black', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
+GLASS = ('glass', 'glass_tint', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='gloss_black', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
 
 
 def read(path):

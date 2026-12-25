@@ -23,7 +23,7 @@ def drawing():
     R = BL.load(f); V = SH.views(R); a, b, r = SH.wheels(R, V['side']); m = WB / (b[0] - a[0]); mid = (a[0] + b[0]) / 2; G = {v: SH.faces(R, V[k]) for v, k in M.VIEW.items()}; zero = (a[1] + b[1]) / 2 + r; U = {}
     clean = lambda p: max(p.geoms, key=lambda q: q.area) if p.geom_type != 'Polygon' else p
     for v, g in G.items():
-        no = M.FACES[v].get('not_body', []); p = unary_union([q.buffer(.02) for i, q in enumerate(g) if i not in no]); 
+        no = M.FACES[v].get('not_body', []); p = unary_union([q.buffer(.02) for i, q in enumerate(g) if i not in no] + [g[i].buffer(.02).intersection(box(-1e6, -1e6, 1e6, zero - z_ / m)) for i, z_ in getattr(M, 'BODY', {}).get(v, [])]); 
         if v == 'side':                                 # without the wheels: straight across under them
             w = [Point(*c).buffer(r * 1.02, 64) for c in (a, b)]; q = p.difference(unary_union(w)); q = clean(q); y = np.array(q.exterior.coords); cut = []
             for c in (a, b): s = y[np.abs(np.hypot(*(y - c).T) - r * 1.02) < .3]; e0, e1 = s[s[:, 0] < c[0]], s[s[:, 0] > c[0]]; i0, i1 = e0[e0[:, 1].argmax()], e1[e1[:, 1].argmax()]; cut.append(Polygon([(i0[0], c[1] - r), (i0[0] - 1, i0[1] - .05), (i0[0], i0[1]), (i1[0], i1[1]), (i1[0] + 1, i1[1] - .05), (i1[0], c[1] - r)]))
@@ -45,7 +45,7 @@ def drawing():
             if (v, n) in getattr(M, 'CLIP', {}):
                 b = M.CLIP[(v, n)]; bx = box(*b) if v == 'side' else unary_union([box(*b), box(-b[2], b[1], -b[0], b[3])] if v != 'top' else [box(*b), box(b[0], -b[3], b[2], -b[1])]); w = [Polygon(z).buffer(0).intersection(bx) for z in cells[n]]; cells[n] = [np.array(k_.exterior.coords)[:-1] for q in w for k_ in (q.geoms if q.geom_type != 'Polygon' else [q]) if k_.geom_type == 'Polygon' and k_.area > 1e-5]
         ln = sorted({l for q in getattr(M, 'PAIRS', []) for w, l in ((q[0], q[1]), (q[2], q[3])) if w == v and l is not None} | ({q[0] for q in getattr(M, 'CREASE', [])} if v == 'side' else set()) | set(getattr(M, 'KEEP', {}).get(v, [])))
-        full = unary_union([q.buffer(.03) for i, q in enumerate(G[v]) if i not in getattr(M, 'IGNORE', {}).get(v, [])]).buffer(-.03); g_ = full.bounds; full = full.union(full.buffer(.05 / m).buffer(-.05 / m).intersection(box(g_[0], g_[1], g_[2], g_[1] + getattr(M, 'CLOSE_TO', .22) * (g_[3] - g_[1])))) if v in getattr(M, 'CLOSE', {}) and v != 'side' else full; full = [T[v](np.array(q.exterior.coords)[:-1]) for q in (full.geoms if full.geom_type != 'Polygon' else [full]) if q.area > 2]            # everything drawn, wheels and mirrors too: for the comparison
+        full = unary_union([q.buffer(.03) for i, q in enumerate(G[v]) if i not in getattr(M, 'IGNORE', {}).get(v, [])]).buffer(-.03); g_ = full.bounds; full = full.union(full.buffer(.05 / m).buffer(-.05 / m).intersection(box(g_[0], g_[1], g_[2], g_[1] + .22 * (g_[3] - g_[1])))) if v in getattr(M, 'CLOSE', {}) and v != 'side' else full; full = [T[v](np.array(q.exterior.coords)[:-1]) for q in (full.geoms if full.geom_type != 'Polygon' else [full]) if q.area > 2]            # everything drawn, wheels and mirrors too: for the comparison
         O[v] = dict(full=full, body=T[v](B[v]), cells=cells, lines={i: T[v](R[i]) for i in ln})
     print('stretched: overhangs %.2f%%, height %.2f%%, width %.2f%%; wheel %.4f' % ((k - 1) * 100, (kz - 1) * 100, (ky - 1) * 100, r * m * kz)); w = float(r * m * kz); rd = lambda p, e=.0004: BL.simplify(p, e)
     json.dump(dict(size=dict(length=LEN, width=WID, height=HIGH, wheelbase=WB), wheel=round(w, 4), views={v: dict(outline=rd(np.vstack([q['body'], q['body'][:1]])), full=[rd(np.vstack([z, z[:1]])) for z in q['full']], cells={n: [rd(np.vstack([z, z[:1]])) for z in p] for n, p in q['cells'].items()}, lines={str(i): rd(z) for i, z in q['lines'].items()}) for v, q in O.items()}), open(J, 'w'), separators=(',', ':')); return O, w
@@ -121,7 +121,7 @@ class Hull:
         lo, hi = span([(s_, 1)], 0, xs); s.top_, s.under = Curve(xs, hi), Curve(xs, lo); zs = np.linspace(s_[:, 1].min() + .001, s_[:, 1].max() - .001, 500); a, b = span([(s_, 1)], 1, zs); s.nose, s.tail = Curve(zs, b), Curve(zs, a)
         t = d['top']['body']; a, b = span([(t, 1)], 0, xs); w = (b - a) / 2; k = s.notch('top', 0, xs); w[k] = np.nan; s.wide = Curve(xs, w); ys = np.linspace(0, WID / 2 - .0005, 400); a, b = span([(np.vstack([t]), 1)], 1, ys); a2, b2 = span([(t * [1, -1], 1)], 1, ys); s.tnose, s.ttail = Curve(ys, (b + b2) / 2), Curve(ys, (a + a2) / 2)
         def ends(v): q = d[v]['body']; a, b = span([(q, 1)], 1, zs); w = (b - a) / 2; w[s.notch(v, 1, zs)] = np.nan; return w
-        fw, rw = ends('front'), ends('rear'); g = np.fmax(fw, rw); s.fw = Curve(zs, g); q = d['front']['body']; a, b = span([(q, 1)], 0, ys); a2, b2 = span([(q * [-1, 1], 1)], 0, ys); s.ftop = Curve(ys, (b + b2) / 2); s.zwide = zs[np.nanargmax(np.round(g, 3))]
+        fw, rw = ends('front'), ends('rear'); g = np.fmax(fw, rw); s.fw = Curve(zs, g if not hasattr(M, 'WIDTH') else np.where(np.isfinite(g) & ((zs < M.WIDTH[0][0] - .012) | (zs > M.WIDTH[-1][0] + .012)), g, np.where((zs >= M.WIDTH[0][0]) & (zs <= M.WIDTH[-1][0]), np.interp(zs, *np.transpose(M.WIDTH)), np.nan))); q = d['front']['body']; a, b = span([(q, 1)], 0, ys); a2, b2 = span([(q * [-1, 1], 1)], 0, ys); s.ftop = Curve(ys, (b + b2) / 2); s.zwide = zs[np.nanargmax(np.round(g, 3))]
         # a signed distance for the side view on a 3 mm grid, its corners eased a little
         h = s.gh = .003; s.gl = np.array([s.x0 - .20, s_[:, 1].min() - .15]); n = np.ceil((np.array([s.x1 + .20, s_[:, 1].max() + .30]) - s.gl) / h).astype(int) + 1; G = np.stack(np.meshgrid(s.gl[0] + np.arange(n[0]) * h, s.gl[1] + np.arange(n[1]) * h, indexing='ij'), -1).reshape(-1, 2); v = grid_sd(dense(s_, .004, True), G, n, h); s.sd = nd.spline_filter(nd.gaussian_filter(v, 1.6), 3); from shapely.geometry import Polygon; fill = Polygon(s_).buffer(.0).buffer(M.FILL if hasattr(M, 'FILL') else .30, 32).buffer(-(M.FILL if hasattr(M, 'FILL') else .30), 32); f = np.array(fill.exterior.coords)[:-1]; s.full = f; vf = grid_sd(dense(f, .004, True), G, n, h); z_ = s.gl[1] + np.arange(n[1]) * h; x_ = s.gl[0] + np.arange(n[0]) * h; low = sstep(*getattr(M, 'FILLZ', (HIGH * .74, HIGH * .62)), z_)[None] * sstep(.5, .9, np.abs(x_))[:, None]; vf = v + (vf - v) * low; s.sf = nd.spline_filter(nd.gaussian_filter(vf, 3.0), 3); gx, gz = np.gradient(nd.gaussian_filter(v, 5), h); s.gx, s.gz = [np.clip(q, -1, 1) for q in (gx, gz)]
         s.arches(); s.fit()
@@ -170,11 +170,12 @@ class Hull:
         for q, o_ in s.outer: Y.add(q[:, [0, 2]], q[:, 1] + o_, .4)
         p = P['Y']; Y.add(p[:, [0, 2]], p[:, 1], getattr(M, 'TRUST', .35)); Y.solve(getattr(M, 'STIFF', 6.))
         for it in range(4):                             # the outlines from the front and from above, exactly
-            Z = Y.axis(1); X_ = Y.axis(0); in_ = (X_ > s.x0 + .03) & (X_ < s.x1 - .03); ins = np.array([[(s.under(a) - .01 < b < s.top_(a) - .0) for b in Z] for a in X_]) if it == 0 else ins; v = np.where(ins, Y.v, -9); dz = f(np.clip(Z, .15, H - .015)) - v.max(0); dz = dz if not hasattr(M, 'CABIN') else dz + (v.max(0) - v[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])].max(0)) * sstep(*M.CABIN[2:], Z); dz[(Z < .16) | (Z > H - .06)] = 0; dz = np.where(np.abs(dz) > .2, 0, dz); Y.v += nd.gaussian_filter1d(dz, 1.0)[None]
+            Z = Y.axis(1); X_ = Y.axis(0); in_ = (X_ > s.x0 + .03) & (X_ < s.x1 - .03); ins = np.array([[(s.under(a) - .01 < b < s.top_(a) - .0) for b in Z] for a in X_]) if it == 0 else ins; v = np.where(ins, Y.v, -9); dz = f(np.clip(Z, .15, H - .015 if not hasattr(M, 'TOP') else H - M.TOP - .008)) - v.max(0); dz = dz if not hasattr(M, 'CABIN') else dz + (v.max(0) - v[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])].max(0)) * sstep(*M.CABIN[2:], Z); dz[(Z < .16) | (Z > H - getattr(M, 'TOP', .06))] = 0; dz = np.where(np.abs(dz) > .2, 0, dz); Y.v += nd.gaussian_filter1d(dz, 1.0)[None]
             v = np.where(ins, Y.v, -9); k = np.abs(Z - zw); dx = s.wide(X_) - v.max(1);
             if hasattr(M, 'WRAP'): zc = zw + (s.zends[0] - zw) * sstep(s.x1 - M.WRAP, s.x1 - M.WRAP * .4, X_) + (s.zends[1] - zw) * sstep(s.x0 + M.WRAP, s.x0 + M.WRAP * .4, X_); k = np.abs(Z[None] - zc[:, None]); dx = s.wide(X_) - np.where(k < .10, v, -9).max(1)      # towards the ends it is the bumper that is widest from above
             else: k = k[None]
             dx[~in_ | (np.abs(dx) > .2)] = 0; g = np.exp(-(np.maximum(k - .12, 0) / .16) ** 2); Y.v += nd.gaussian_filter1d(dx, 1.0)[:, None] * g
+        if hasattr(M, 'HOLD'): Z = Y.axis(1); g_ = f(np.clip(Z, .15, H - .015)); v = np.where(ins, Y.v, -9); v = v[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])] if hasattr(M, 'HOLD_UP') else v; dz = np.clip(g_ + (0 if hasattr(M, 'HOLD_UP') else .004) - v.max(0), -9, M.HOLD_UP[0] * sstep(*M.HOLD_UP[1:], Z) if hasattr(M, 'HOLD_UP') else 0); dz[(Z > H - .06) | (dz < -.2)] = 0; dz = nd.gaussian_filter1d(dz, 2.6) * sstep(M.HOLD - .06, M.HOLD + .02, Z); Y.v += dz[None] * sstep(-.14, -.02, nd.gaussian_filter1d(Y.v, 3, axis=0) - g_[None])
         Y.done(); s.relief()
         # the roof, windscreen and bonnet: what is left to fall after the ends' bend
         R = s.R = Sheet((s.x0 - .05, 0), (s.x1 + .05, W + .05)); R.add(np.column_stack([x, 0 * x]), 0, .5); y = np.linspace(0, W - .02, 60); zr = np.array([s.ftop(q) for q in y]); xr = xs_ = np.linspace(s.x0, s.x1, 400); xm = xr[np.argmax(s.top_(xr))]; ed = y[np.abs(np.gradient(zr, y)) < getattr(M, 'CROWN', .6)]; ed = ed.max() if len(ed) else .5; ed = min(ed, y[np.argmax(np.abs(np.gradient(zr, y)) >= M.CROWN)]) if hasattr(M, 'CROWN') else ed; m = y < ed; crown = HIGH - zr
@@ -182,7 +183,7 @@ class Hull:
         for q in np.linspace(s.x0 + .05, s.x1 - .05, 60): R.add(np.column_stack([0 * y + q, y]), crown[np.minimum(np.arange(60), m.sum() - 1)] * 1.0 + np.maximum(y - ed, 0) * .5, .02)
         p = P['R']
         if len(p): v = s.top_(np.clip(s.bent(p)[:, 0], s.x0 + .005, s.x1 - .005)) - p[:, 2]; ok = (v > -.03) & (v < .4); R.add(p[ok][:, :2], v[ok], 1.5)
-        R.solve(getattr(M, 'STIFF', 6.) * .6, 1); R.v = np.maximum(R.v - R.v[:, :1], -.002); R.done()
+        R.solve(getattr(M, 'STIFF', 6.) * .6, 1); R.v = np.maximum(R.v - R.v[:, :1], -.002); R.v *= 1 if not hasattr(M, 'FLAT') else (.03 + .97 * np.maximum(sstep(*M.FLAT[:2], R.axis(0)), sstep(*M.FLAT[2:], R.axis(0)) if len(M.FLAT) > 2 else 0))[:, None]; R.done()
         print('sheets: off the lines (mm, mean / most):', {k: '%.0f/%.0f' % (np.abs(e).mean() * 1000, np.abs(e).max() * 1000) for k, e in s.off().items()})
     def off(s):
         r = {}
@@ -192,10 +193,13 @@ class Hull:
         """Bends an end so that from above it has exactly the drawn plan."""
         y, z = E.axis(0), E.axis(1); m = (z >= zz.min()) & (z <= zz.max() + .004)
         if m.sum() < 2: return
-        for _ in range(3): d = np.abs(plan(np.minimum(y, WID / 2 - .003)) - edge) - E.v[:, m].min(1) - .011 * sstep(WID / 2 - .20, WID / 2 - .05, y); d = np.clip(nd.gaussian_filter1d(d, 2.6, mode='nearest'), -.08, .08) * sstep(WID * .17, WID * .30, y); E.v += d[:, None]
+        for _ in range(3): d = np.abs(plan(np.minimum(y, WID / 2 - .003)) - edge) - E.v[:, m].min(1) - (M.CORNER * sstep(WID / 2 - .42, WID / 2 - .20, y) if hasattr(M, 'CORNER') else .011 * sstep(WID / 2 - .20, WID / 2 - .05, y)); d = np.clip(nd.gaussian_filter1d(d, 2.6, mode='nearest'), -.08, .08) * sstep(WID * .17, WID * .30, y); E.v += d[:, None]
     def relief(s):
         """Creases along the flank: smooth curves, kept as tables."""
-        s.cre = []
+        s.cre = []; s.dents = []
+        for n in ('handle_f', 'handle_r'):
+            q = s.d['side']['cells'].get(n)
+            if q: q = max(q, key=lambda z: np.ptp(z, 0).prod()); m = (q.min(0) + q.max(0)) / 2; s.dents.append((m[0], m[1] - .004, .066, .036))
         for i, amp, w in getattr(M, 'CREASE', []):
             q = s.d['side']['lines'][i]; q = q[np.argsort(q[:, 0])]; x = np.arange(q[0, 0], q[-1, 0], .005); c = nd.gaussian_filter1d(np.interp(x, q[:, 0], q[:, 1]), 14, mode='nearest'); m = x - x[0] < .12; m2 = x[-1] - x < .12
             for k in (m, m2): a = np.polyfit(x[k], np.interp(x[k], q[:, 0], q[:, 1]), 1); b = np.polyval(a, x); e = np.clip(np.minimum(np.abs(x - x[k][0]), np.abs(x - x[k][-1])) / .12, 0, 1); c = np.where(k, b + (c - b) * sstep(0, 1, np.clip((x - x[0] if k is m else x[-1] - x) / .12, 0, 1)), c)
@@ -205,6 +209,7 @@ class Hull:
         v = s.Y(x, z); a, w = getattr(M, 'LIP', (.006, .045)); k = v * 0
         for amp, wd, X, C in s.cre: u = z - np.interp(x, X, C); e = sstep(X[0], X[0] + .25, x) * sstep(X[-1], X[-1] - .25, x); q = np.sqrt(u * u + .003 ** 2) - .003; v = v + amp * e * np.where(u > 0, np.exp(-q / wd), np.exp(-(u / wd) ** 2 * 1.5))
         for ax, az, r in s.arch: e = np.hypot(x - ax, z - az) - r; k = np.maximum(k, np.where(e < w * .5, 1, np.exp(-((e - w * .5) / (w * .5)) ** 2)) * sstep(az - .10, az + .10, z))
+        for hx, hz, rx, rz in s.dents: e = ((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2; v = v - .013 * np.maximum(1 - e, 0) ** 2 * (3 - 2 * np.maximum(1 - e, 0))            # the hollow behind a door handle
         return v + a * k
     def bent(s, P):
         x, y, z = P.T; ay = np.abs(y); f = sstep(*s.xn, x) * sstep(s.zn[0] + s.zn[1], s.zn[0], z); r = sstep(-.25, -.75, x) * sstep(s.zt[0] + s.zt[1], s.zt[0], z); return np.column_stack([x + f * s.N(ay, z) - r * s.T(ay, z), ay, z])
@@ -214,7 +219,10 @@ class Hull:
         e = .02; ay = q[:, 1]; z = P[:, 2]; sl = np.where(P[:, 0] > 0, np.hypot(s.N(ay + e, z) - s.N(ay - e, z), s.N(ay, z + e) - s.N(ay, z - e)), np.hypot(s.T(ay + e, z) - s.T(ay - e, z), s.T(ay, z + e) - s.T(ay, z - e))) / (2 * e) * (np.abs(P[:, 0]) > .5); rr = (s.R(P[:, 0], ay + e) - s.R(P[:, 0], ay - e)) / (2 * e); return d / np.sqrt(1 + (mc(s.gx, 1) * sl) ** 2 + (mc(s.gz, 1) * rr) ** 2)
     def sides(s, P): 
         x, y, z = P.T; e = .012; g = np.hypot(s.Y(x + e, z) - s.Y(x - e, z), s.Y(x, z + e) - s.Y(x, z - e)) / (2 * e); return (np.abs(y) - s.flank(x, z)) / np.sqrt(1 + np.minimum(g, 6) ** 2)
-    def F(s, P): return smax(s.shell(P), s.sides(P), getattr(M, 'EDGE', .025))
+    def F(s, P):
+        f = smax(s.shell(P), s.sides(P), getattr(M, 'EDGE', .025))
+        if hasattr(M, 'BEHIND'): z0, e = M.BEHIND; f = smax(f, smin(s.tail(np.maximum(P[:, 2], z0 + .004)) - e - P[:, 0], P[:, 2] - z0, .006), .008); f = smax(f, s.tail(P[:, 2]) - .015 - P[:, 0], .005)
+        return f
 
 
 def get():

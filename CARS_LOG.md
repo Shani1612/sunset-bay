@@ -22,21 +22,22 @@ The hatchback (its own history: `CAR_LOG.md`) and eight more cars made the same 
   `car/cabin.py` the seats, dashboard and linings. The files are kept packed (Draco), about 10 MB each.
 - Checks, each with `CAR=<name>`: `tools/test/car_blueprint.py` (silhouette and windows), `car_dims.py` (sizes), `car_poke.py` (nothing inside comes out).
 - The drawings show 6-7 cm round the tyres; 2-4 cm was asked. The asked gap is built, and the ring round the tyre is left out of the silhouette count.
-- Photographs: Wikimedia Commons answers "too many requests" to this machine and Openverse is outside its network, so the cars so far are compared with the drawings only. To be done when a source opens.
+- Photographs (Wikimedia Commons, looked at only, not in the repository): ten each for the city car, sedan, crossover, off-roader, van and coupe. For the estate only about seven of 13 show the car, and for the pickup four of 13. File names: end of this log.
+  What they changed: door handles that stand off the door with a hollow behind them (they were flat), dark glass behind on the crossover and the off-roader, black bumpers on the van, a dull chrome one on the pickup, dark wheels on the off-roader and the coupe.
 
 ## 1. City car (five doors)
 - Drawing: dimensions.com, element/kia-picanto-ja-3rd-gen. Length 3.595, width 1.595, height 1.485, wheelbase 2.400, track about 1.39, tyre 195/45 R16.
 - Differs from the hatchback: three cylinders, smaller brakes, four bolts, twin beam with drums' place taken by small discs, no spare wheel, one short bench behind, aerial on the roof, number plate on the bumper line of the back door.
-- Silhouette: side 99.16%, front 99.06%, rear 99.01%, top 99.41%; worst point 18.4 mm. Windows and pillars: 98% within 6 mm. Sizes: 3.592 x 1.605 x 1.485, clearance 15 cm, tyre to arch 33 mm.
-- 605 parts, 2,490,010 triangles.
+- Silhouette: side 99.15%, front 99.06%, rear 99.01%, top 99.42%; worst point 18.4 mm. Windows, pillars, doors and lamps: 98% within 22 mm. Sizes: 3.592 x 1.605 x 1.485, clearance 18.5 cm, tyre to arch 33-33 mm.
+- 606 parts, 2,898,316 triangles.
 - Put right after looking at the pictures: a red strip under the windscreen, a step at the bonnet's rear corner, ragged lower edge of the head lamps, saw-tooth edge of the open doors, hinges and struts showing through the skin.
 - Left: the drawn line of the back door's lower edge from behind and the bonnet's front edge are further than 3 cm from the cut (not windows or pillars).
 
 ## 2. Family sedan
 - Drawing: dimensions.com, element/toyota-corolla-e210. Length 4.640, width 1.780, height 1.440, wheelbase 2.700, tyre 205/55 R16.
 - Differs from the hatchback: a boot lid on goose necks with the rear window fixed, a small fixed window behind the rear door, tail lamps split between body and lid, fin aerial, a wide slatted mouth.
-- Silhouette: side 98.78%, front 98.79%, rear 98.63%, top 99.31%; worst point 18.0 mm. Windows and pillars: 98% within 6 mm. Sizes: 4.641 x 1.792 x 1.440, clearance 16.7 cm, tyre to arch 39 mm.
-- 618 parts, 2,715,576 triangles.
+- Silhouette: side 98.78%, front 98.79%, rear 98.63%, top 99.31%; worst point 18.0 mm. Windows, pillars, doors and lamps: 98% within 23 mm. Sizes: 4.641 x 1.792 x 1.440, clearance 16.7 cm, tyre to arch 39-39 mm.
+- 619 parts, 3,200,292 triangles.
 - Put right after looking at the pictures: a saw-tooth seam of the lid under the lamp, the bonnet's inner panel showing inside the head lamp, the bumper's corners too narrow from above, painted flaps hanging under the bumper, the floor 2 cm too high.
 - Left: the bonnet's front corner by the lamp and the lid's upper corner are further than 3 cm from the drawn line (not windows or pillars).
 
@@ -44,6 +45,55 @@ The hatchback (its own history: `CAR_LOG.md`) and eight more cars made the same 
 - Drawing: dimensions.com, element/toyota-corolla-touring-e210. Length 4.650, width 1.790, height 1.460, wheelbase 2.700, tyre 205/55 R16.
 - Differs from the sedan: a long roof with rails, a long rear side window, a large back door on gas struts, a flat load floor with a cover, its own bumpers.
 - Taxi: the same car with a yellow sign on the roof and a meter on the dashboard (parts `taxi/*`, hidden until the button in the viewer is pressed). The sign says "taxi" in Hebrew and English and belongs to no company.
-- Silhouette: side 98.74%, front 98.28%, rear 98.27%, top 99.32%; worst point 19.0 mm. Windows and pillars: 98% within 6 mm. Sizes: 4.650 x 1.802 x 1.473, clearance 17 cm, tyre to arch 35 mm.
-- 642 parts, 2,821,200 triangles.
+- Silhouette: side 98.74%, front 98.28%, rear 98.27%, top 99.32%; worst point 19.0 mm. Windows, pillars, doors and lamps: 98% within 20 mm. Sizes: 4.650 x 1.802 x 1.460, clearance 17.0 cm, tyre to arch 34-35 mm.
+- 643 parts, 3,357,718 triangles.
 - Put right after looking at the pictures: struts of the back door outside the skin, wavy roof rails, the aerial across the back door's gap, ragged paint underneath, 47 mm between tyre and arch.
+
+## 4. Compact crossover
+- Drawing: dimensions.com, element/kia-seltos-sp2. Length 4.370, width 1.800, height 1.595 (1.61 with the rails), wheelbase 2.630.
+- Differs from the hatchback: black cladding round the arches and along the sills, roof rails, a honeycomb grille from lamp to lamp, a black band across the back door, dark glass behind the front doors.
+- Silhouette: side 99.01%, front 98.31%, rear 98.39%, top 99.48%; worst point 18.1 mm. Windows, pillars, doors and lamps: 98% within 22 mm. Sizes: 4.373 x 1.819 x 1.595, clearance 20.6 cm, tyre to arch 29-29 mm.
+- 637 parts, 3,229,460 triangles.
+- Put right after looking at the pictures: the grille stood out of the bonnet, the cladding ended in the air at the bumpers, the rails floated above the roof, the band across the back door was cut by the lamps.
+
+## 5. Large off-roader, seven seats
+- Drawing: dimensions.com, element/toyota-land-cruiser-j250. Length 4.920, width 1.980, height 1.872 (1.93 with the rails), wheelbase 2.850.
+- Differs from the hatchback: a ladder frame with wishbones in front and a solid axle on coils behind, four driven wheels with a transfer case, a diesel along the car, three rows of seats, upright glass, square lamps, a narrow side step, dark wheels.
+- Silhouette: side 98.30%, front 98.29%, rear 98.28%, top 99.44%; worst point 19.6 mm. Windows, pillars, doors and lamps: 98% within 29 mm. Sizes: 4.922 x 1.995 x 1.872, clearance 27.3 cm, tyre to arch 37-37 mm.
+- 588 parts, 3,669,395 triangles.
+- Put right after looking at the pictures: holes in the bumper's step, ridges along the shoulders, no floor under the third row, a crack by the mud flap, bent ends of the rails, the radiator showing in the grille, the spare wheel under the bumper.
+- Choices: the axles, springs, exhaust and spare wheel hang below the body and are not in the drawing: left out of the silhouette on both sides. A thin side step was added (the photographs have one).
+
+## 6. Double cab pickup
+- Drawing: dimensions.com, element/toyota-hilux-double-cab-an110-an120-an130. Length 5.330, width 1.855, height 1.815, wheelbase 3.090.
+- Differs from the hatchback: a ladder frame, leaf springs behind, an open bed with a ribbed liner, tie-down hooks and a tailgate that drops, steps along the cab, a separate rear bumper in dull chrome.
+- Silhouette: side 98.56%, front 98.66%, rear 98.81%, top 98.90%; worst point 19.0 mm. Windows, pillars, doors and lamps: 98% within 24 mm. Sizes: 5.345 x 1.861 x 1.815, clearance 27.0 cm, tyre to arch 38-38 mm.
+- 568 parts, 3,142,351 triangles.
+- Put right after looking at the pictures: the bed's sides sagged, black caps showed through the paint, a gap in the bed's floor, saw-teeth along the bumper, the step above the bumper was filled in.
+- Choices: the frame, springs, exhaust and mud flaps below the body are left out of the silhouette on both sides. The drawing's bonnet and rear door lines differ from the cut in places (not windows or pillars).
+
+## 7. Panel van
+- Drawing: dimensions.com, element/mercedes-benz-metris-van. Length 5.140, width 1.928, height 1.910, wheelbase 3.200.
+- Differs from the hatchback: a closed load space with ribs, a ribbed floor and wheel boxes, a door that slides back on a rail, two back doors hinged at the sides, a bulkhead behind the seats, steel wheels, black bumpers and mirrors.
+- Silhouette: side 99.12%, front 99.42%, rear 99.41%, top 99.49%; worst point 18.1 mm. Windows, pillars, doors and lamps: 98% within 19 mm. Sizes: 5.142 x 1.946 x 1.910, clearance 20.5 cm, tyre to arch 38-38 mm.
+- 578 parts, 3,396,266 triangles.
+- Put right after looking at the pictures: the back doors opened inwards, their upper edge was ragged, a gap at the edge of the floor, a horn at the corner of the bumper.
+- Choices: the drawing is of the van with side windows: they are blanked here with body-colour panels, as on the goods van. The doors are parted at the line the view from above gives.
+
+## 8. Sports coupe, two doors
+- Drawing: dimensions.com, element/bmw-2-series-g42-2nd-gen. Length 4.537, width 1.838, height 1.390, wheelbase 2.741.
+- Differs from the hatchback: an engine along the car driving the back wheels, struts in front and a multi link axle behind, two long doors, two seats behind, a boot lid, wide low tyres on dark ten-spoke wheels.
+- Silhouette: side 98.80%, front 99.00%, rear 98.97%, top 99.42%; worst point 20.0 mm. Windows, pillars, doors and lamps: 98% within 28 mm. Sizes: 4.535 x 1.849 x 1.390, clearance 14.9 cm, tyre to arch 21-23 mm.
+- 565 parts, 2,865,589 triangles.
+- Put right after looking at the pictures: the boot's seal was tangled, the dashboard came through the windscreen, a grey patch on the pillar, shoulders too narrow and the doors too wide under the windows.
+- Choices: the drawing's two grilles are the mark of one maker: here there is a single wide one of another shape.
+
+## Photographs looked at (commons.wikimedia.org, File:...)
+- city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG
+- sedan: Corolla_Steel_Wheel.jpg; 2019_Toyota_Corolla_Altis_(front).jpg; 2019_Toyota_Corolla_Altis_(rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Cockpit).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G.jpg; 2019_Toyota_Corolla_Altis_1.8_G_ZRE211R_(20220516).jpg; 2019_Toyota_Corolla_Altis_1.8_V_(front),_West_Surabaya.jpg; 2019_Toyota_Corolla_Altis_1.8_V_(rear),_West_Surabaya.jpg; 2020_Toyota_Corolla_Altis_1.6_engine_view_in_Brunei.jpg
+- wagon: City_of_London_Police_Toyota_Corolla_hybrid_response_vehicles.jpg; Les_4_Jours_de_Dunkerque_2025_-_A_Véhicule_Euskaltel-Euskadi.jpg; Les_4_Jours_de_Dunkerque_2025_-_Véhicule_Euskaltel-Euskadi.jpg; Police_vehicles_in_Krakow_01.jpg; Police_vehicles_in_Krakow_02.jpg; 2018_Toyota_Corolla_(MZEA12R)_Ascent_Sport_hatchback_(2018-10-01)_01.jpg; 2024_Toyota_Corolla_Touring_Hybrid_W×B.jpg; 20210425_Liege_Bastogne_Lg024.jpg; 20210425_Liege_Bastogne_Lg199.jpg; Codfathers_fish_and_chip_shop,_Fore_Street,_Saltash,_Cornwall_-_January_2024.jpg; Congestión_de_tráfico_en_Autopista_General_Paz._Septiembre_2025_-_(2).jpg; Congestión_de_tráfico_en_Autopista_General_Paz._Septiembre_2025_-_(3).jpg; Toyota_taxi,_Riga.jpg
+- cross: '22_Kia_Seltos_AWD.jpg; '22_Kia_Seltos.jpg; '24_Kia_Seltos.jpg; 0_Kia_Seltos_1.jpg; 0_Kia_Seltos_2.jpg; 0_Kia_Seltos_3.jpg; 0_Kia_Seltos_4_(cropped).jpg; 0_Kia_Seltos_4.jpg; 0_Kia_Seltos_5.jpg; 0_Kia_Seltos_6.jpg
+- suv: TLCP_J250_front_(cropped).jpg; 2024_Toyota_Land_Cruiser_Prado_2.4_Turbo_in_Avant_Garde_Bronze,_front_left.jpg; 2024_Toyota_Land_Cruiser_Prado_2.4_Turbo_in_Avant_Garde_Bronze,_rear_left.jpg; 2024_Toyota_Land_Cruiser_Prado_2.4_Turbo_in_Black_Mica,_front_left.jpg; 2025_Land_Cruiser_Prado_Bahrain_rear.jpg; 2025_Land_Cruiser_Prado_Bahrain.jpg; 2025_Toyota_Land_Cruiser_Prado_2.4_Turbo_in_White_Pearl_Mica,_rear_left.jpg; 2025_Toyota_Land_Cruiser_Prado_250_2.4_Turbo_in_White_Pearl_Mica,_front_left.jpg; J25-Front.jpg; J25-Heck.jpg
+- pickup: Hughenden,_capital_of_the_Shire_of_Flinders,_rural_Queensland,_Australia_11.jpg; Parqueadero_de_la_Calle_5,_Garzón.jpg; Toyota_HiLux_Invincible_(AN220-AN230)_IMG_8501.jpg; Car_tracks_of_a_Toyota_Hilux_4x4,_on_Namibia_sands_roads.jpg; Cheddi_Jagan_Bio-Diversity_Park_HDR_Lima_Sands_-_panoramio.jpg; FRNSW_Education_and_Training.jpg; Hard_Work!.jpg; Nord_Star_pop-up_camper_(2)_ACC_Berlin_2017.JPG; 18_Toyota_HiLux_back.jpg; 18_Toyota_HiLux.jpg; 1981?_Toyota_pickup_truck,_Golden_Super_Cruise_2026-08-01.jpg; 1983-1988_Toyota_Hilux_(LN56R)_2.4D_4-door_utility_01.jpg; 1983-1988_Toyota_Hilux_(YN58R)_2-door_utility_01.jpg
+- van: 2017_Mercedes-Benz_Vito_111_CDi_1.6.jpg; 2015_12_05_Essen_153750_(23442745770).jpg; 2015_12_05_Essen_153804_(23629945312).jpg; 2015_12_05_Essen_153842_(23629945722).jpg; 2015_Mercedes-Benz_Vito_116_Bluetec_2.1_Front.jpg; 2015_Mercedes-Benz_Vito_116_Bluetec_2.1_Rear.jpg; 2018_Mercedes-Benz_Vito_119_Sport_Bluetec_Automatic_2.1_Front.jpg; 2018_Mercedes-Benz_Vito_119_Sport_Bluetec_Automatic_2.1_Rear.jpg; 2019-07-10_15-58-52_tdf-Husseren-les-Chateaux.jpg; 2019er_Mercedes_Benz_Vito_(Wilhelmshavener_Zeitung).jpg
+- coupe: BMW_G42_1X7A5766.jpg; 2022_BMW_2_Series.jpg; 2022_BMW_220i_M_Sport_Automatic_2.0_Front.jpg; 2022_BMW_220i_M_Sport_Automatic_2.0_Rear.jpg; 2022-01-29_BMW_220i_G42.jpg; 2022-01-29_BMW_220i-G42_Rearlight.jpg; 2023_BMW_230i_M_Sport_Auto.jpg; 2023_BMW_230i_M_Sport.jpg; BMW_2_SERIES_COUPE_(G42)_China_(2).jpg; BMW_2_SERIES_COUPE_(G42)_China_(3).jpg

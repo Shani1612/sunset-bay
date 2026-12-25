@@ -5,7 +5,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.pa
 import glb_read; from spec import C, CAR; from pts import XF, XR, YF, YR, RW
 SIZE = (4.37, 1.79, 1.45, 2.64) if CAR == 'hatch' else __import__('hull').M.SIZE
 P = glb_read.points(os.path.join(R, 'city', 'assets', 'car', 'car_parts.glb' if CAR == 'hatch' else CAR + '_parts.glb')); real = C.get('real', {}); bad = 0
-body = np.vstack([p for n, p in P.items() if n.startswith(('body/', 'door_', 'glass/', 'headlamp', 'taillamp')) and not any(k in n for k in ('antenna', 'mirror', 'plate', 'wiper', 'taxi', 'step_', 'sensor', 'snorkel'))]); tyre = {k: P['wheel_%s/tire' % k] for k in ('FL', 'FR', 'RL', 'RR')}; mid = {k: (p.min(0) + p.max(0)) / 2 for k, p in tyre.items()}
+body = np.vstack([p for n, p in P.items() if n.startswith(('body/', 'door_', 'glass/', 'headlamp', 'taillamp')) and not any(k in n for k in ('antenna', 'mirror', 'plate', 'wiper', 'taxi', 'step_', 'roof_rail', 'sensor', 'snorkel'))]); tyre = {k: P['wheel_%s/tire' % k] for k in ('FL', 'FR', 'RL', 'RR')}; mid = {k: (p.min(0) + p.max(0)) / 2 for k, p in tyre.items()}
 low = min((p[:, 2].min(), n) for n, p in P.items() if not n.startswith(('wheel_', 'upright', 'rear_axle', 'lower_arm', 'door_', 'taxi')))
 
 
