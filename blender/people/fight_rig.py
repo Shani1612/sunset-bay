@@ -71,6 +71,15 @@ class Rig:
 L=lambda x,y,z,px,py,pz,tw=0:dict(Lx=x,Ly=y,Lz=z,Lpx=px,Lpy=py,Lpz=pz,Ltw=tw)
 R=lambda x,y,z,px,py,pz,tw=0:dict(Rx=x,Ry=y,Rz=z,Rpx=px,Rpy=py,Rpz=pz,Rtw=tw)
 MOVES={
+ # the stance itself, alive: the weight goes from foot to foot, the chest breathes, the hands never quite still
+ 'Guard':(2.0,None,None,{0:{},.27:dict(py=-.022,px=.014,cyaw=3,cpit=1.5),.55:dict(py=-.004,px=.026,pz=.012,cyaw=5,cpit=-1,lheel=5),.82:dict(py=-.024,px=.012,pz=.016,cyaw=1,cpit=2,lheel=0,rheel=5),
+  1.12:dict(py=-.006,px=-.012,pz=.004,cyaw=-3,cpit=0,rheel=9),1.4:dict(py=-.026,px=-.022,pz=-.012,cyaw=-5,cpit=2.4,rheel=2),1.7:dict(py=-.006,px=-.008,pz=-.006,cyaw=-2,cpit=.4),2.0:{}}),
+ # under a blow: the knees take him down, the head goes round it and comes up on the other side
+ 'Duck':(.72,None,None,{
+  .13:dict(py=-.12,px=.05,cpit=16,crol=-8,pyaw=6,cyaw=10,hpit=-4,rheel=16),
+  .26:dict(py=-.215,px=.10,pz=.02,cpit=27,crol=-15,pyaw=10,cyaw=18,hpit=-12,rheel=24,lheel=6),
+  .42:dict(py=-.16,px=.0,pz=.03,cpit=22,crol=6,pyaw=-4,cyaw=-10,hpit=-10,rheel=20,lheel=8),
+  .56:dict(py=-.06,px=-.05,cpit=8,crol=7,cyaw=-9,hpit=-3,rheel=8,lheel=0)}),
  # the lead hook: he winds the hips the other way, and the arm comes round with the whole trunk
  'Hook':(.80,.267,'hand_L',{
   .12:dict(px=.05,py=-.045,pz=.03,pyaw=10,cyaw=20,cpit=5,crol=-6,Lw=.75,**L(.40,1.24,.16,1,.0,-.3,20)),
@@ -107,7 +116,7 @@ MOVES={
   .62:dict(px=.12,pyaw=34,cyaw=12,prol=4,rf=1,rX=-.22,rY=.42,rZ=.22,rKX=-.6,rKY=.2,rKZ=1,rpoint=30,Rw=.5,lyaw=40),
   .80:dict(px=.05,py=-.03,pz=.02,pyaw=6,cyaw=0,rf=0,rX=-.17,rY=.14,rZ=-.2,Rw=0,rheel=16,lyaw=10,lheel=0),.92:dict(pyaw=1,lyaw=0,rheel=0,py=-.01)}),
  # behind his arms: the fists to the temples, the elbows together, the chin down
- 'Cover':(.5,None,None,{0:dict(py=-.07,cpit=13,hpit=8,Lw=1,Rw=1,**L(.085,1.44,.16,.25,-1,.45,-70),**R(-.10,1.43,.15,-.25,-1,.45,-70)),.25:dict(py=-.075,cpit=14),.5:dict(py=-.07,cpit=13,hpit=8,Lw=1,Rw=1,**L(.085,1.44,.16,.25,-1,.45,-70),**R(-.10,1.43,.15,-.25,-1,.45,-70))}),
+ 'Cover':(.5,None,None,{0:dict(py=-.07,cpit=13,hpit=8,Lw=1,Rw=1,**L(.085,1.40,.19,.25,-1,.45,-70),**R(-.10,1.39,.18,-.25,-1,.45,-70)),.25:dict(py=-.075,cpit=14),.5:dict(py=-.07,cpit=13,hpit=8,Lw=1,Rw=1,**L(.085,1.40,.19,.25,-1,.45,-70),**R(-.10,1.39,.18,-.25,-1,.45,-70))}),
  # --- blows taken, by somebody who stood with his arms down (the feet step by themselves in the game)
  'RHead':(1.0,None,None,{
   .06:dict(hpit=-26,hyaw=6,cpit=-7,pz=-.03),
@@ -132,4 +141,10 @@ MOVES={
   .18:dict(py=-.17,px=.09,prol=-9,crol=10,cpit=16,cyaw=-12,hpit=4,Lw=.7,Rw=.8,**L(.44,1.06,.18,1,-.3,-.4,0),**R(-.19,.80,.18,-1,.0,-.6,0)),
   .42:dict(py=-.10,px=.07,prol=-5,crol=7,cpit=18,cyaw=-10,Lw=.4,Rw=.95,**L(.40,1.04,.18,1,-.3,-.4,0),**R(-.15,.80,.16,-1,.0,-.6,0)),
   .72:dict(py=-.03,px=.03,cpit=6,Lw=0,Rw=.3)}),
+ # shoved: back on his heels, the arms out to keep his balance, then upright and a look
+ 'RPush':(1.0,None,None,{
+  .09:dict(cpit=-10,ppit=-4,hpit=10,cyaw=-16,pyaw=-6,pz=-.03),
+  .22:dict(cpit=-6,hpit=10,cyaw=-22,pyaw=-10,py=-.05,pz=-.05,crol=4,Lw=.75,Rw=.6,**L(.46,1.10,.20,1,-.4,-.4,0),**R(-.46,1.04,.06,-1,-.4,-.5,0)),
+  .42:dict(cpit=9,hpit=0,cyaw=-12,pyaw=-6,py=-.06,Lw=.6,Rw=.4,**L(.42,1.02,.22,1,-.4,-.4,0),**R(-.42,.98,.10,-1,-.4,-.5,0)),
+  .70:dict(cpit=3,cyaw=-4,py=-.01,Lw=.1,Rw=.05)}),
 }

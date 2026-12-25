@@ -72,7 +72,10 @@ def add(name,kind,arg,a,b=0,hit=None,by=None,face='end',loop=0,key=None,keyat=No
         f=np.interp(np.arange(round(warp[-1][1]*FPS)+1)/FPS,[w[1] for w in warp],[w[0] for w in warp])*FPS;i=np.minimum(np.floor(f).astype(int),n-2);w=(f-i)[:,None,None];q=m2q(R);A_,B_=q[i],q[i+1]
         B_=B_*np.where((A_*B_).sum(-1)<0,-1,1)[...,None];q=A_*(1-w)+B_*w;R=q2m(q/np.linalg.norm(q,axis=-1)[...,None]);P=P[i]*(1-w)+P[i+1]*w;n=len(R)
     if fist:                                      # (a fist is straight on its forearm)
-        for g in('_L','_R'):R[:,I('hand'+g)]=R[:,I('lowerarm'+g)]
+        for g in('_L','_R'):
+            u=s.T[I('hand'+g)]-s.T[I('lowerarm'+g)];u/=np.linalg.norm(u)
+            for f in range(n):
+                x,y=R[f,I('hand'+g)]@u,R[f,I('lowerarm'+g)]@u;v=np.cross(x,y);c=x@y;K=np.array([[0,-v[2],v[1]],[v[2],0,-v[0]],[-v[1],v[0],0]]);R[f,I('hand'+g)]=(np.eye(3)+K+K@K/(1+c))@R[f,I('hand'+g)]
     h=None if hit is None else round((hit-a)/s.rate*FPS) if kind=='c' else hit
     if key is not None:r2,p2=s.cut(key-1,key+1);d=p2[-1,I(by)]-p2[-1,0]          # (it faces as this other blow of the recording does)
     elif by:d=P[h,I(by)]-P[h,0]

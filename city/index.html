@@ -7051,10 +7051,10 @@ class Doll{
     let a=t[6]*s,c=t[7]*s,d=t[8]*s;const l=Math.hypot(a,c,d);if(l>0.4){const f=0.4/l;a*=f;c*=f;d*=f;}
     const qx=q[i],qy=q[i+1],qz=q[i+2],qw=q[i+3];q[i]+=0.5*(a*qw+c*qz-d*qy);q[i+1]+=0.5*(c*qw+d*qx-a*qz);q[i+2]+=0.5*(d*qw+a*qy-c*qx);q[i+3]+=0.5*(-a*qx-c*qy-d*qz);qNorm(q,i);}
   // what the muscles want while he falls: folding up, a knee or both giving way, the arms out to catch himself; and lying: loose
-  goal(lie){const R=()=>Math.random(),o=this.rel=[],ax=(x,y,z,a)=>axisQ(new Float64Array(4),x,y,z,a),aim=(j,m)=>{const q=new Float64Array(4),l=Math.hypot(...m);qAim(q,0,...j.u,m[0]/l,m[1]/l,m[2]/l);return q;},
+  goal(lie,hd){const R=()=>Math.random(),o=this.rel=[],ax=(x,y,z,a)=>axisQ(new Float64Array(4),x,y,z,a),aim=(j,m)=>{const q=new Float64Array(4),l=Math.hypot(...m);qAim(q,0,...j.u,m[0]/l,m[1]/l,m[2]/l);return q;},
       side=R()<0.5?1:0,f=lie?0.35:1;
     this.J.forEach((j,i)=>{const {c}=j;let q;
-      if(c===1||c===2)q=ax(1,(R()-0.5)*0.5,(R()-0.5)*0.5,lie?R()*0.12:0.2+R()*0.2);else if(c===3)q=lie?ax(0.2,R()-0.5>0?1:-1,0.1,R()*0.7):ax(1,0,0,0.35);
+      if(c===1||c===2)q=ax(1,(R()-0.5)*0.5,(R()-0.5)*0.5,lie?R()*0.12:hd?-0.1-R()*0.14:0.2+R()*0.2);else if(c===3)q=lie?ax(0.2,R()-0.5>0?1:-1,0.1,R()*0.7):ax(1,0,0,hd?-0.4:0.35);
       else if(c===4||c===6){const s=c===4?1:-1;q=aim(j,lie?[s*(0.35+R()*0.8),-0.8+R()*0.5,0.15+R()*0.2]:[s*(0.45+R()*0.5),-0.75+R()*0.45,-0.35+R()*0.8]);}
       else if(c===5||c===7)q=ax(...j.ax,lie?0.25+R()*1.1:0.5+R()*0.7);
       else if(c===8||c===10){const k=(c===8)===!!side;q=ax(-1,0,(c===8?1:-1)*(0.1+R()*0.25),(k?0.75:0.45)*(lie?0.15+R()*0.6:1)+R()*0.1);}
@@ -7191,7 +7191,7 @@ function fightLayers(r,e,F,dt,o,L,h){
 const _bt={x:0,y:0,z:0};
 function blowAim(r,e,F,A,L,h){const M=ACT[A.n],T=A.tg||F.tgt,c=clipFor(r,M.c,A.mir);if(!T||!c||c.by===undefined)return;const w=smoothS(A.hit-0.16,A.hit-0.02,A.t)*(1-smoothS(A.hit+0.05,A.hit+0.26,A.t));if(w<=0)return;
   const q=eRig(T);if(!A.at){if(q&&q.held!==undefined){fkNow(q,T);bodyAt(q,T,M.part==='head'?5:M.part==='leg'?11:2,_bt);if(M.part==='head')_bt.y+=0.05;if(M.part==='leg')_bt.y+=0.12;}else{_bt.x=T.x;_bt.z=T.z;_bt.y=(T.y||0)+(M.part==='head'?1.6:M.part==='leg'?0.6:1.12);}if(A.t>=A.hit-0.03)A.at={..._bt};}
-  const P=A.at||_bt,s=Math.sin(e.a),k=Math.cos(e.a),dx=P.x-e.x,dz=P.z-e.z,tx=dx*k-dz*s,ty=P.y-(e.y||0),tz=dx*s+dz*k;
+  const P=A.at||_bt,s=Math.sin(e.a),k=Math.cos(e.a),dx=P.x-e.x,dz=P.z-e.z,tx=dx*k-dz*s,ty=P.y-(e.y||0)+(r.lw||0),tz=dx*s+dz*k;
   const leg=c.by>=10&&c.by<=13||c.by>=18,root=leg?(c.by>=18?18:10):(c.by>=14?15:7),tip=leg?root+2:root+2;
   // (the trunk a little up or down with it, the limb the rest)
   for(const [i,f,lim] of [[2,leg?0:0.35,0.22],[root,1,0.75]]){if(!f)continue;rigFK(r,L,h);const X=r.X,o=root*3,p=tip*3;let ax=X[p]-X[o],ay=X[p+1]-X[o+1],az=X[p+2]-X[o+2],bx=tx-X[o],by=ty-X[o+1],bz=tz-X[o+2];const la=Math.hypot(ax,ay,az),lb=Math.hypot(bx,by,bz);if(la<0.05||lb<0.05)return;
@@ -7262,8 +7262,8 @@ const ACT={
   KickLow:{c:'KickLow',rate:1.1,cut:0.26,part:'leg',dmg:9,st:10,J:26,x:0.6,stag:0.1,foot:1,blow:1,fin:0.08},
   Round:{c:'Round',rate:1.15,cut:0.4,part:'head',dmg:24,st:20,J:62,x:0.85,y:0.1,stag:0.6,kd:0.7,foot:1,blow:1,arms:0.5},
   HitHead:{c:'RHead',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitSide:{c:'RSide',rate:1.05,fin:0.045,fout:0.3,hurt:1},HitBody:{c:'RGut',rate:1.05,fin:0.05,fout:0.3,hurt:1},HitLeg:{c:'RLeg',rate:1.05,fin:0.05,fout:0.3,hurt:1},
-  Back:{c:'RHead',rate:1.1,from:0.1,len:0.6,fin:0.12,fout:0.3,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
-  Duck:{c:'Duck',rate:1.5,from:0.1,len:0.75,fin:0.08,fout:0.2,inv:0.42},Shove:{c:'Cross',rate:0.75,len:0.42,up:1,fin:0.1,fout:0.28,wt:0.8,part:'belly',aim:1},
+  Back:{c:'RPush',rate:1,fin:0.06,fout:0.3,hurt:1},Knock:{c:'Knock',fin:0.06,hurt:1},
+  Duck:{c:'Duck',rate:1.15,fin:0.06,fout:0.2,inv:0.42},Shove:{c:'Cross',rate:0.75,len:0.42,up:1,fin:0.1,fout:0.28,wt:0.8,part:'belly',aim:1},
   UpBack:{c:'UpBack',rate:0.95,fin:0.02,fout:0.3,noLook:1,hurt:1},UpFront:{c:'UpFront',rate:1.6,fin:0.02,fout:0.3,noLook:1,hurt:1}};
 for(const n in ACT)MOVES[n]=MOVES[n]||(ACT[n].blow?{hit:0.2,reach:1.1,J:ACT[n].J*3,vmax:4.5,dmg:1,hurt:8,push:0.7}:undefined);for(const n in MOVES)if(!MOVES[n])delete MOVES[n];
 function actLen(n){const M=ACT[n],c=FD.data&&FD.data.clips[M.c];return M.len?M.len:c?c.dur-(M.from||0):0.6;}      // (in the clip's own seconds)
@@ -7284,7 +7284,7 @@ function actStep(e,dt){
   return true;}
 // a blow at whoever he faces: the step in is made as long as it takes to reach
 function aimAct(e,n){const F=fst(e),A=doAct(e,n),r=eRig(e),c=r&&clipFor(r,ACT[n].c),T=F.tgt;if(!c||!T)return A;
-  A.D=(n==='Kick'?0.31:ACT[n].foot?0.27:0.13)+c.reach*r.leg/c.leg;return A;}
+  A.D=(n==='Kick'?0.31:ACT[n].foot?0.27:0.18)+c.reach*r.leg/c.leg;return A;}
 function bodyAt(r,e,i,o){const s=Math.sin(e.a),c=Math.cos(e.a),x=r.X[i*3],z=r.X[i*3+2];o.x=e.x+x*c+z*s;o.y=(e.y||0)+r.X[i*3+1];o.z=e.z-x*s+z*c;return o;}
 const _hp={x:0,y:0,z:0};
 function land(e,A,M){const F=fst(e),fx=Math.sin(e.a),fz=Math.cos(e.a),reach=(M.foot?1.15:0.98);let best=null,bd=9,n=0;
@@ -7325,7 +7325,7 @@ function near30(e){return e===player||(e.dc===undefined?99:e.dc)<DOLL_R;}
 // the bones' places as they are now drawn
 function fkNow(r,e){for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.L,i*4);_fpv.copy(r.B[0].position).applyMatrix4(r.Rm);r.h[0]=_fpv.x;r.h[1]=_fpv.y;r.h[2]=_fpv.z;rigFK(r,r.L,r.h);}
 // ---- off his feet: the doll let go, with the blow in it
-function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.doll;D.soft=0.42;const b=PART[M.part]===undefined?2:PART[M.part],v=clamp(J*0.042,1.3,2.7),k=b*3;
+function fell(e,by,M,J,jx,jy,jz){const F=fst(e),ok=letGo(e);if(ok){const D=F.doll;D.soft=0.42;D.goal(false,M.part==='head'&&Math.abs(wrapA(Math.atan2(-jx,-jz)-e.a))<1.5);const b=PART[M.part]===undefined?2:PART[M.part],v=clamp(J*0.042,1.3,2.7),k=b*3;
     // (he goes over his own feet: the higher, the faster; the knees give, the arms fly out)
     const g0=groundY(e.x,e.z,e.y),sl=Math.random()<0.5?1:-1;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-g0)/1.35,0,1.15);D.v[i*3]=D.v[i*3]*0.5+jx*v*f;D.v[i*3+2]=D.v[i*3+2]*0.5+jz*v*f;D.v[i*3+1]-=i<4?0.35:0;}
     const rx=jz,rz=-jx;for(const [b,s] of [[4,1],[5,1.6],[6,-1],[7,-1.6]]){const o=(b<6?1:-1)*rand(0.5,1.7);D.v[b*3]+=Math.cos(e.a)*o;D.v[b*3+2]-=Math.sin(e.a)*o;D.v[b*3+1]+=rand(0,1.6);}
@@ -7441,7 +7441,8 @@ function alarmed(dt){ALM-=dt;if(ALM>0)return;ALM=0.5;const f=inFight(),t=player.
 function awayFrom(o,x,z){const T=o.tw,w=o.path[0];if(!T||!w||w.wait)return;const dx=w.x-o.x,dz=w.z-o.z;if(dx*(o.x-x)+dz*(o.z-z)<0&&tlvPedRun&&T.e&&o.tw){const S=T.e.T?nearS(T.e,o):null;if(S!==null)tlvPedRun(o,T.e,T.sg,-T.dir,S,[]);}}
 function nearS(e,o){let b=null,bd=1e9;for(const p of e.T){const d=(p[0]-o.x)**2+(p[1]-o.z)**2;if(d<bd){bd=d;b=p[2];}}return b===null?null:clamp(b,e.s0+2,e.s1-2);}
 // their own move, as it plays (updatePed): a blow of theirs, a flinch, a step
-function pedAct(q,dt){const A=q.act;if(ACT[A.n]){if(q.puppet)return;actStep(q,dt);}
+function pedAct(q,dt){const A=q.act;if(ACT[A.n]){if(q.puppet)return;actStep(q,dt);
+    if(q.act===A&&ACT[A.n].hurt&&!A.then&&A.t>0.62&&(q.coverT>0||q.fleeAfter||q.mode==='fight'))q.act=null;}      // (he knows what he does next before he is upright)
   else{A.t+=dt;if(A.t>=(A.dur||0.6))q.act=null;}
   if(!q.act&&q.fleeAfter){q.fleeAfter=false;if(q.mode!=='fight'&&q.mode!=='knocked'){q.mode='path';q.path=[];joinNearestLoop(q);flee(q,player.x,player.z,8);}}
   collideCircle(q,0.3);}
@@ -7506,7 +7507,7 @@ function fightTick(dt){
     {const A=e.act&&ACT[e.act.n],f=F.doll&&!F.react||A&&A.aim?0:A&&A.blow?1:F.guard>0.3?0.92:F.block&&F.block!=='cower'?1:0;F.fist=(F.fist||0)+(f-(F.fist||0))*Math.min(1,dt*(f?14:5));}
     let y=0,bk=false;const mx=e===player?player.mvx||0:F.mvx||0,mz=e===player?player.mvz||0:F.mvz||0,free=e===player?player.wa!==undefined&&(on||F.block):e.mode==='fight';
     if(free&&!e.act&&Math.hypot(mx,mz)>0.3){y=wrapA(Math.atan2(mx,mz)-e.a);if(Math.abs(y)>1.75){y=wrapA(y+Math.PI);bk=true;}y=clamp(y,-1.25,1.25);}F.back=bk;F.yaw+=(y-F.yaw)*Math.min(1,dt*10);if(Math.abs(F.yaw)<0.01)F.yaw=0;if(e!==player&&e.mode==='fight')F.mvx=F.mvz=0;
-    const b=F.block?1:0;F.bw+=(b-F.bw)*Math.min(1,dt*(b?16:9));};
+    const b=F.block?1:0;F.bw+=(b-F.bw)*Math.min(1,dt*(b?F.block==='cower'?7:16:9));};
   if(MP.on)for(const [,A] of MP.av)if(A.walker&&A.walker.F)each(A.walker);
   each(player);P.look=inFight()?P.tgt:null;
   for(const q of peds){const F=q.F;if(!F)continue;each(q);if(q.mode==='fight'&&(q.atkOn||q.act&&ACT[q.act.n]&&ACT[q.act.n].blow))ATK++;
