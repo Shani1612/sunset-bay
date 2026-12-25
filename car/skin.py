@@ -36,5 +36,11 @@ def ring(Q, n, d=0.):
     if d:
         a = np.sum(p[:, 0] * np.roll(p[:, 1], -1) - p[:, 1] * np.roll(p[:, 0], -1)); e = np.roll(p, -1, 0) - np.roll(p, 1, 0); e /= np.maximum(np.linalg.norm(e, axis=1, keepdims=True), 1e-9); p = p + np.column_stack([-e[:, 1], e[:, 0]]) * d * np.sign(a)
     return p
+def trimmed(F, lo, hi, h, cut, keep=.3):
+    """A solid with everything where cut > 0 taken off clean (the cut is left open)."""
+    v, t = surf.mesh(F, lo, hi, h, 3); p = cut(v); p = np.where(np.abs(p) < 1e-6, 1e-6, p); v, t, _, s = surf.split(v, t, np.zeros(len(t), int), p); v, t, _ = surf.compact(v, t[s < 0]); return thin(v, t, F, keep)
+def band(Q, d, a, b, n=240, at=None):
+    """A strip along an outline (moved in by d) from depth a to depth b under the car's side: it closes the cut edge of a pressing."""
+    r = ring(Q, n, d); u, w = (at or side)(r, a), (at or side)(r, b); i = np.arange(n); j = (i + 1) % n; t = np.vstack([np.column_stack([i, j, j + n]), np.column_stack([i, j + n, i + n])]); return whole(Geo(np.vstack([u, w]), t))
 def flat(p, w, up, cl=False): return sweep(p, w, cl, up=up)
 def poly(Q): return lambda i, j: (lambda q: poly_sd(Q, q[:, [i, j]]))

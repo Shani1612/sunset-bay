@@ -5,7 +5,10 @@ Z = np.array([0, 0, 1.])
 
 
 def cover(q, off=.0004, t=.0028): v, n, f = q; a, b, d = surf.rolled(v - n * off, n, f, [(0, 0), (.0006, .0005), (.0006, .012)], mid); return Geo(a, d, b)
-def tub(q, phi, D, d0, d1, w): v, n, f = q; return Geo(v - D * (d0 + d1 * sstep(0, w, -phi(v)))[:, None], f)
+def tub(Q, U, D, d0, d1, w, part=None):
+    """The housing behind a lamp: a dish as deep as d0 + d1, its walls within w of the outline; part(points) < 0 keeps one side of a split lamp."""
+    dep = lambda u, z: diag(U, D, np.column_stack([u, z])) @ D; sd = lambda u, z: poly_sd(Q, np.column_stack([u, z])) if part is None else np.maximum(poly_sd(Q, np.column_stack([u, z])), part(diag(U, D, np.column_stack([u, z]))))
+    f = lambda u, z: dep(u, z) - d0 - d1 * sstep(0, w, -sd(u, z)); g = sheet(f, Q[:, 0].min() - .004, Q[:, 0].max() + .004, Q[:, 1].min() - .004, Q[:, 1].max() + .004, .0042, [], lambda u, z: sd(u, z) + .0004, .0016, .6); return g._map(np.column_stack([U, Z, D]))
 def aimed(g, p, D): return g.aim(p, np.array(p) + D)
 def two(c, name, geo, mat, parent, out, sys='lights'):
     for s, k in (('L', 1), ('R', -1)): c.add(name.replace('#', s), geo if k > 0 else geo.flip(), mat.replace('#', s), parent.replace('#', s), sys, None if out is None else (out[0], k * out[1], out[2]))
@@ -20,7 +23,7 @@ def span(Q):
 
 def build(c):
     # --- head lamps: the main beam where it is drawn, the high beam inward of it, the day light along the lower edge
-    U, D = S.HU, S.HD; q = piece('', 'head'); phi = lambda v: poly_sd(S.HEAD, np.column_stack([v @ U, v[:, 2]])); H = 'headlamp_#/'; o = lambda a: (.55 + a, .12 + a * .5, .15); two(c, H + 'housing', tub(q, phi, D, .008, .060, .017), 'housing', 'car', o(0)); two(c, H + 'lens', cover(q), 'lens', H + 'housing', o(.55)); L = lambda u, z, b: diag(U, D, [[u, z]], b)[0]
+    U, D = S.HU, S.HD; q = piece('', 'head'); phi = lambda v: poly_sd(S.HEAD, np.column_stack([v @ U, v[:, 2]])); H = 'headlamp_#/'; o = lambda a: (.55 + a, .12 + a * .5, .15); two(c, H + 'housing', tub(S.HEAD, U, D, .008, .060, .017), 'housing', 'car', o(0)); two(c, H + 'lens', cover(q), 'lens', H + 'housing', o(.55)); L = lambda u, z, b: diag(U, D, [[u, z]], b)[0]
     z0, z1 = span(S.HEAD); F = np.array([1., 0, 0]); ua, ub = S.HEAD[:, 0].min(), S.HEAD[:, 0].max(); m = front([[.690, .678]])[0]; u1 = m @ U; u2 = front([[.555, .674]])[0] @ U
     p = L(u1, (z0(u1) + z1(u1)) / 2 + .004, .046); r = .0260; a = np.linspace(0, np.pi / 2, 12); two(c, H + 'projector', aimed(lathe([(r * np.sin(q_), .017 * np.cos(q_)) for q_ in a][::-1] + [(0, .017)], 40), p, F), 'bulb', H + 'housing', o(.30)); two(c, H + 'projector_ring', aimed(lathe([(r + .009, -.022), (r + .0085, -.002), (r + .006, .006), (r + .002, .004), (r, -.002), (r, -.022)], 44), p, F), 'chrome', H + 'housing', o(.24)); two(c, H + 'low_beam', aimed(cyl(.0245, .003, .001, 32), p - F * .010, F), 'L_low', H + 'housing', o(.18)); P1 = p
     p = L(u2, (z0(u2) + z1(u2)) / 2, .044); R1 = min(.0285, (z1(u2) - z0(u2)) / 2 - .006); par = [(R_, .55 * R_ ** 2 / .026 - .020) for R_ in np.linspace(.005, R1, 14)]; two(c, H + 'high_reflector', aimed(lathe(par, 44), p, F) + aimed(lathe([(R1, par[-1][1]), (R1 + .0015, par[-1][1] + .001), (R1 + .002, par[-1][1] - .012)][::-1], 44), p, F), 'reflector', H + 'housing', o(.24)); two(c, H + 'high_reflector', aimed(lathe(par[::-1], 44), p, F), 'reflector', 'car', None); two(c, H + 'high_beam', aimed(lathe([(.0058, -.020), (.0058, -.004), (.0045, .001), (0, .003)], 18), p, F), 'L_high', H + 'housing', o(.28))
@@ -32,7 +35,7 @@ def build(c):
     # --- tail lamps, in two pieces: on the body and on the tailgate
     U, D = S.TU, S.TD; phi = lambda v: poly_sd(S.TAIL, np.column_stack([v @ U, v[:, 2]])); lo_, up_ = span(S.TAIL); ta, tb = S.TAIL[:, 0].min(), S.TAIL[:, 0].max(); u = np.linspace(ta + .02, tb - .02, 200); w = diag(U, D, np.column_stack([u, (up_(u) + lo_(u)) / 2])); yg = np.interp(w[:, 2], [.80, .847, .89, .948, 1.0], [.588, .590, .606, .620, .620]); us = u[np.argmin(np.abs(w[:, 1] - yg))]
     for part, pr, ow, side_ in (('taillamp_#/', 'car', (-.55, .35, .15), lambda k: k > us + .014), ('taillamp_gate_#/', 'body/tailgate', (-.95, .05, .35), lambda k: k < us - .014)):
-        q = piece('shell' if side_(0) else 'gate', 'tail'); h = np.array(ow); two(c, part + 'housing', tub(q, phi, D, .007, .034, .013), 'housing', pr, tuple(h)); two(c, part + 'lens', cover(q), 'lens_red', part + 'housing', tuple(h + (-.40, .15, 0)))
+        q = piece('shell' if side_(0) else 'gate', 'tail'); h = np.array(ow); two(c, part + 'housing', tub(S.TAIL, U, D, .007, .034, .013, (lambda v: .0025 - S.gate(v)) if side_(0) else (lambda v: S.gate(v) + .0025)), 'housing', pr, tuple(h)); two(c, part + 'lens', cover(q), 'lens_red', part + 'housing', tuple(h + (-.40, .15, 0)))
         k = u[side_(u)]; e = .013; n = len(k); g = tube(diag(U, D, np.column_stack([k, up_(k) - e]), .012), .0042, 9) + tube(diag(U, D, np.column_stack([k, lo_(k) + e]), .012)[(up_(k) - lo_(k)) > 2.4 * e], .0042, 9); two(c, part + 'tail', g, 'L_tail', part + 'housing', tuple(h + (-.25, .1, 0)))
         if side_(0):
             m = np.linspace(us + .040, tb - .110, 6); two(c, part + 'brake', join([sweep(diag(U, D, [[a_ - .006, lo_(a_) + .026], [a_ + .006, (up_(a_) + lo_(a_)) / 2 + .014]], .020), rrect(.012, .007, .003), up=D) for a_ in m]), 'L_brake', part + 'housing', tuple(h + (-.20, .1, 0))); m = np.linspace(us + .030, tb - .060, 30); two(c, part + 'indicator', sweep(diag(U, D, np.column_stack([m, up_(m) - .030]), .018), rrect(.005, .010, .002), up=Z), 'L_ind#', part + 'housing', tuple(h + (-.20, .1, .05)))

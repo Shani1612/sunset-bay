@@ -50,7 +50,7 @@ def tails():
     Y, Z_ = np.meshgrid(np.arange(0, 1.1, D), np.arange(0, 1.62, D), indexing='ij'); I = np.interp
     rb = rear_plan(Y) + 2.127; ru = lamp_plan(Y) + 2.030; rm = I(Y, [0, .1, .2, .3, .4, .5, .6, .65, .70, .75, .78, .82, .93], [0, .002, .010, .030, .060, .103, .150, .180, .222, .285, .345, .45, .80]); rs = I(Y, [0, .3, .4, .5, .6, .7, .8, .85, .93], [0, .012, .036, .080, .155, .235, .335, .42, .72])
     z = np.array([0, .60, .665, .83, .95, 1.7]); w = lambda i: np.clip(1 - np.abs(I(Z_, z, np.arange(6)) - i), 0, 1); low = tail(Z_) + rb * (w(0) + w(1)) + rs * w(2) + rm * w(3) + ru * (w(4) + w(5))
-    rg = window_plan(Y) - glass(window_foot(Y)); up = glass(Z_) + np.maximum(rg, 0); v = np.where(Z_ < 1.0, low, up); f = spoiler_foot(Y) - .028; s = sstep(f - .004, f + .008, Z_); return Sheet(0, 0, v * (1 - s) + np.minimum(-spoiler_plan(Y), up) * s, (.010, .006))
+    rg = window_plan(Y) - glass(window_foot(Y)); up = glass(Z_) + np.maximum(rg, 0); k = sstep(1.0 - .001 - .06 * sstep(.42, .60, Y), 1.0 + .06 * sstep(.42, .60, Y), Z_); v = low * (1 - k) + up * k; f = spoiler_foot(Y) - .028; s = sstep(f - .004, f + .008, Z_); return Sheet(0, 0, v * (1 - s) + np.minimum(-spoiler_plan(Y), up) * s, (.010, .006))
 
 
 SIDE, TOPS, NOSE, TAILS = flanks(), tops(), noses(), tails()
@@ -130,7 +130,7 @@ th = np.radians(38); HU, HD = np.array([-np.sin(th), np.cos(th), 0]), np.array([
 
 def lamps():
     """The lamps' outlines (along HU or TU, z): the drawing's lines laid on the surface. The head lamp is drawn from the front; the tail lamp from behind, and its outer end from the side."""
-    b = LN.L('front', 'bonnet'); b = b[(b[:, 0] > .315) & (b[:, 1] < .80)]; b = b[np.argsort(b[:, 0])]; g = LN.L('front', 'grille_and_lamps'); g = g[(g[:, 0] > .28) & (np.arange(len(g)) < 40)]; p = soft(np.vstack([b - [0, .004], g + [0, 0]]), .006); q = on_front(p); H = np.column_stack([q @ HU, q[:, 2]])
+    b = LN.L('front', 'bonnet'); b = b[(b[:, 0] > .315) & (b[:, 1] < .80)]; b = b[np.argsort(b[:, 0])]; g = LN.L('front', 'grille_and_lamps'); g = g[(g[:, 0] > .28) & (np.arange(len(g)) < 40)]; p = soft(np.vstack([b + [0, .004], g]), .006); q = on_front(p); H = np.column_stack([q @ HU, q[:, 2]])
     s = LN.L('side', 'head_lamp'); s = on_side(dense(s[np.argsort(s[:, 0])], .01)); s = s[np.argsort(s[:, 2])]; k = sstep(.60, .68, q[:, 1]) * sstep(.570, .640, q[:, 2]) * sstep(.800, .770, q[:, 2]); H[:, 0] += .5 * k * (np.interp(q[:, 2], s[:, 2], s @ HU) - H[:, 0])       # the outer end: the front view and the side view don't agree on it (4 cm), so half way between them
     r = _l[(_l[:, 0] > .30) & (_l[:, 0] < .60)]; r = r[r[:, 1] > .84]; t = r[(r[:, 1] > .90)]; t = t[np.argsort(-t[:, 0])]; u = r[(r[:, 1] <= .90) & (r[:, 1] > .846)]; u = u[np.argsort(u[:, 0])]; s = LN.L('side', 'tail_lamp'); i = np.argmin(np.hypot(*(s - (-1.738, .954)).T)); s = s[i:]; s = dense(s[s[:, 0] > -1.88], .006)
     a, b = on_rear(dense(np.vstack([t, u, [.590, .846], [.590, .800]]), .006)), on_side(s); w = np.vstack([a, b[::-1]]); return inset(H, .001), inset(np.column_stack([w @ TU, w[:, 2]]), .001)

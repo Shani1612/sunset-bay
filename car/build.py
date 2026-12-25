@@ -28,11 +28,11 @@ def tuck(p):
     x, z = p[..., 0], p[..., 2]; u = LN.under(np.atleast_1d(x)).reshape(np.shape(x)) + .002; b = np.interp(x, [-1.62, -1.2], [.204, .143]); T = np.interp(x, [-1.62, -1.2], [.50, .33]); q = p.copy(); k = np.clip((x - 1.80) / .06, 0, 1) * np.clip((z - .60) / .1, 0, 1) * np.clip((np.abs(q[..., 1]) - .25) / .35, 0, 1) ** 2; q[..., 1] *= 1 - .13 * k; ze = .05 * k; q[..., 0] = np.where(x < -1.6, -1.6 + (x + 1.6) * .89, x) - .03 * k; q[..., 2] = np.where(z < T, u + (z - b) * (T - u) / (T - b), z) - ze; return q
 
 
-def wheelbase(d):
+def wheelbase(d, sy=''):
     """The chassis was built with the axles at +-1.325 and the body with the drawing's +-1.320: everything out from x = +-1 moves 5 mm in, what is between comes with it."""
-    import lines as LN; s = d['name']; tuck_ = s.startswith(('chassis/', 'exhaust/')); ty = s.endswith('/tire')
+    import lines as LN; s = d['name']; tuck_ = s.startswith(('chassis/', 'exhaust/')) or sy == 'interior'; ty = s.endswith('/tire')
     def f(p):
-        p = np.asarray(p, float) - np.asarray(np.clip(np.asarray(p, float)[..., :1], -1, 1) * .005) * [1, 0, 0]
+        p = np.asarray(p, float) - (0 if sy else np.asarray(np.clip(np.asarray(p, float)[..., :1], -1, 1) * .005) * [1, 0, 0])
         if tuck_: p = tuck(p)
         if ty: y = np.abs(p[..., 1]); p[..., 1] = np.sign(p[..., 1]) * (y - .013 * np.clip((.79 - y) / .07, 0, 1))            # drawn 1.3 cm wider, inwards
         return p
@@ -44,7 +44,7 @@ def load():
     for s in SYSTEMS:
         p = os.path.join(CACHE, s + '.pkl')
         if os.path.exists(p):
-            for d in pickle.load(open(p, 'rb')): N[d['name']] = d if s.split('.')[0] in BODY else wheelbase(d)
+            for d in pickle.load(open(p, 'rb')): N[d['name']] = d if s.split('.')[0] in BODY and s[:8] != 'interior' else wheelbase(d, s.split('.')[0])
     return N
 
 
