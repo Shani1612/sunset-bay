@@ -663,4 +663,4 @@ print(len(lines), 'lines', len(solids), 'solids', sum(len(b[0]) // 3 for b in B.
 def pack():                                                         # (joined vertices, then Draco: npx @gltf-transform/cli)
     f = ROOT + '/city/assets/azrieli.glb'; t = f + '.t.glb'; g = ['npx', '-y', '@gltf-transform/cli']
     subprocess.run(g + ['weld', f, t], check=True, capture_output=True); subprocess.run(g + ['draco', t, f, '--quantize-position', '16', '--quantize-texcoord', '14', '--quantize-normal', '10'], check=True, capture_output=True); os.remove(t)
-if '--check' not in sys.argv: build(); pack(); print(os.path.getsize(ROOT + '/city/assets/azrieli.glb'))
+if '--check' not in sys.argv: build(); pack(); subprocess.run([sys.executable, ROOT + '/tools/split_glb.py', 'azrieli'], check=True)

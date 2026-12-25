@@ -56,6 +56,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #mpCreated strong{font:900 28px/1 var(--font);letter-spacing:3px;color:#ffe08a}
 #mpCopyStatus{font-size:12px!important}
 #play{font:900 24px var(--font);padding:12px 56px;border-radius:40px;border:0;background:var(--orange);color:#2a1400;cursor:pointer;box-shadow:0 6px 20px #0005}
+#gfx{font:600 14px var(--font);padding:7px 16px;margin-top:10px;border-radius:20px;border:1px solid #fff6;background:#0003;color:#fff;cursor:pointer}
 #play:disabled{opacity:.45;cursor:default}
 #err{color:#ffe0d8;max-width:540px;text-shadow:0 1px 4px #000}
 #gpuw{color:#fff;background:#1d2430e6;border-radius:12px;padding:12px 16px;max-width:560px;font:500 15px/1.55 var(--font);margin-top:12px}
@@ -179,6 +180,7 @@ body.touch #mpLog{bottom:300px}
   <div id="mpCreated" hidden><span>קוד החדר שלך</span><strong id="mpCode"></strong><button id="mpCopy" type="button">העתק קישור הזמנה</button><span id="mpCopyStatus" aria-live="polite"></span></div>
   <input id="mpRoom" hidden maxlength="4" inputmode="numeric" autocomplete="off" placeholder="קוד חדר (למשל: 4821)">
   <button id="play" disabled>שחק</button>
+  <button id="gfx" type="button" hidden></button>
   <div id="err" hidden></div>
   <div id="gpuw" hidden><b>הדפדפן מצייר את המשחק בלי כרטיס המסך, ולכן הוא יהיה איטי מאוד (בערך פריים בשנייה).</b><br>
     כדי לתקן: בכרום או באדג' פתחו את ההגדרות ← מערכת, הפעילו את "השתמש בהאצת חומרה כשזמינה" והפעילו מחדש את הדפדפן.
@@ -193,9 +195,10 @@ body.touch #mpLog{bottom:300px}
 (function(){
 const $=id=>document.getElementById(id);
 const MOBILE=('ontouchstart' in window)||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches);
-// a phone whose page died last time (the mark it leaves while it is on screen was never taken off) starts light for two weeks: smaller textures,
-// a nearer city, fewer people, one shop open at a time (?lite=1 / ?lite=0)
-const LITE=(()=>{if(!MOBILE)return false;const q=/[?&]lite=([01])/.exec(location.search);let on=false;try{const S=localStorage,now=Date.now();if(S.getItem('sb-run'))S.setItem('sb-lite',now);on=now-(+S.getItem('sb-lite')||0)<12096e5;
+// a phone plays light: smaller textures, a nearer city, fewer people, one shop open at a time; the full picture is for whoever asks for it at the
+// start (sb-full), until a page dies with it: the mark it leaves while it is on screen was never taken off (?lite=1 / ?lite=0)
+let PHLITE=false;
+const LITE=(()=>{if(!MOBILE)return false;const q=/[?&]lite=([01])/.exec(location.search);let on=true;try{const S=localStorage,now=Date.now();if(S.getItem('sb-run')){if(S.getItem('sb-full'))PHLITE=true;S.removeItem('sb-full');}on=!S.getItem('sb-full');
     const mark=()=>{try{if(document.hidden)S.removeItem('sb-run');else S.setItem('sb-run','1');}catch(e){}};mark();document.addEventListener('visibilitychange',mark);addEventListener('pageshow',mark);addEventListener('pagehide',()=>{try{S.removeItem('sb-run');}catch(e){}});}catch(e){}
   return q?q[1]==='1':on;})();
 const clamp=(v,a,b)=>v<a?a:v>b?b:v, lerp=(a,b,t)=>a+(b-a)*t;
@@ -1315,7 +1318,10 @@ let DZG=null;   // (Dizengoff Center, blender/make_dizengoff.py)
 let DZ3G=null;   // (three of its shops in full detail, blender/make_dz_shops3.py)
 // (both come once the game is ready, not before it: 29 MB that the start, 300 m away, doesn't show; tlvMallLoad)
 function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if(n<3)setTimeout(()=>get(f,ok,n+1),6000*(n+1));},n);
-  if(TLVD.az)get('assets/azrieli.glb',g=>{try{azIn(g);}catch(e){console.warn('azrieli',e);}},0);
+  // (Azrieli: the towers at once; what stands along the Ayalon, most of the file, on a phone only when one comes near)
+  if(TLVD.az)get('assets/azrieli.glb',g=>{const IN=()=>{try{azIn(g);}catch(e){console.warn('azrieli',e);}},near=ok=>get('assets/azn.glb',n=>ok(n.scene.children.slice()),0);
+    if(!MOBILE){near(L=>{for(const o of L)g.scene.add(o);IN();});return;}
+    IN();const t=setInterval(()=>{const c=camera.position;if(state!=='play'||c.x<620||c.z<-1500||c.z>2300)return;clearInterval(t);near(L=>{for(const o of L){g.scene.add(o);o.updateMatrixWorld(true);AZ.near.push({o,B:new THREE.Box3().setFromObject(o),late:true});g.scene.remove(o);}});},700);},0);
   if(TLVD.towers)get('assets/towers.glb',g=>{try{towersIn(g);}catch(e){console.warn('towers',e);}},0);
   fetch('assets/tlv/sky.json.txt').then(r=>r.json()).then(skylineIn).catch(e=>console.warn('skyline',e));
   if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn(o.scene);}catch(e){console.warn('center',e);}if(MAPONLY)return;
@@ -1334,7 +1340,7 @@ manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||T
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
   Promise.race([font,new Promise(r=>setTimeout(r,2500))]).then(()=>{
     try{buildWorld();}catch(e){fail(e);return;}
-    $('status').textContent=LITE?'מוכן. (מצב קל, כי המשחק נסגר בפעם הקודמת)':'מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
+    $('status').textContent=PHLITE?'מוכן. (חזרנו לגרפיקה קלה, כי המשחק נסגר בפעם הקודמת)':'מוכן.';gameReady=true;mpUpdatePlay();$('start').classList.add('ready');WARM.on=true;if(!MOBILE)WARM.q.push({o:scene,H:[],L:null,t0:performance.now()});
     if(MAPONLY){tlvMallLoad();mapOnly();return;}
     startNPCs();TLVST.go=true;tlvMallLoad();});};
 
@@ -2130,14 +2136,17 @@ function stFarNear(){if(!STFAR.G)return;const cx=camera.position.x,cz=camera.pos
 // ---- the names over the doors: raised letters from the faces' outlines (blender/make_glyphs.py), right to left, fitted to the board.
 // far: their front faces only, all the names of one colour in one mesh
 function stWord(o,deep){const F=STFAR.GL[o.font||'secular'],P=[],w=[...o.name_he].reverse().join('').replace(/\d+/g,d=>[...d].reverse().join(''));let x=0;const cs=[...w].map(c=>{const q=F[c],a=x;x+=q?q[0]:300;return [q,a];});
+  const TR=F.tr||(F.tr=new Map());      // (each letter cut into triangles once, not at every shop)
   const h=0.60,sc=Math.min(h/1000*1.05,(o.W-0.7)/x),z0=2.62+(3.275+0.5-2.62)/2-0.30*sc*1000;      // (0.6 of the height in the board's middle)
-  for(const [q,a] of cs){if(!q)continue;const C=q[1].map(c=>{const r=[];for(let i=0;i<c.length;i+=2)r.push(new THREE.Vector2(c[i],c[i+1]));return r;}),ar=C.map(c=>THREE.ShapeUtils.area(c)),big=ar.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);
+  for(const [q,a] of cs){if(!q)continue;if(!deep){let l=TR.get(q);if(!l){TR.set(q,l=[]);cut(q,(all,tri)=>{for(const t of tri)for(const i of t)l.push(all[i].x,all[i].y);});}for(let i=0;i<l.length;i+=2)P.push((l[i]+a-x/2)*sc,z0+l[i+1]*sc,0.115);continue;}
+    cut(q,(all,tri,S,inS)=>{const X=p=>[(p.x+a-x/2)*sc,z0+p.y*sc];for(const t of tri)for(const i of t){const p=X(all[i]);P.push(p[0],p[1],0.150);}
+      for(const c of [S].concat(inS))for(let i=0;i<c.length;i++){const p=X(c[i]),r=X(c[(i+1)%c.length]);P.push(p[0],p[1],0.1,r[0],r[1],0.1,r[0],r[1],0.15,p[0],p[1],0.1,r[0],r[1],0.15,p[0],p[1],0.15);}});}
+  return P;
+  function cut(q,ok){const C=q[1].map(c=>{const r=[];for(let i=0;i<c.length;i+=2)r.push(new THREE.Vector2(c[i],c[i+1]));return r;}),ar=C.map(c=>THREE.ShapeUtils.area(c)),big=ar.reduce((m,v)=>Math.abs(v)>Math.abs(m)?v:m,0);
     const out=C.filter((c,i)=>ar[i]*big>0),ho=C.filter((c,i)=>ar[i]*big<0);
     for(const S of out){const inS=ho.filter(c=>{let k=false;const p=c[0];for(let i=0,j=S.length-1;i<S.length;j=i++)if((S[i].y>p.y)!==(S[j].y>p.y)&&p.x<(S[j].x-S[i].x)*(p.y-S[i].y)/(S[j].y-S[i].y)+S[i].x)k=!k;return k;}),all=S.concat(...inS);
-      const X=p=>[(p.x+a-x/2)*sc,z0+p.y*sc];let tri=[];try{tri=THREE.ShapeUtils.triangulateShape(S.slice(),inS.map(c=>c.slice()));}catch(e){}
-      for(const t of tri)for(const i of t){const p=X(all[i]);P.push(p[0],p[1],deep?0.150:0.115);}
-      if(deep)for(const c of [S].concat(inS))for(let i=0;i<c.length;i++){const p=X(c[i]),r=X(c[(i+1)%c.length]);P.push(p[0],p[1],0.1,r[0],r[1],0.1,r[0],r[1],0.15,p[0],p[1],0.1,r[0],r[1],0.15,p[0],p[1],0.15);}}}
-  return P;}
+      let tri=[];try{tri=THREE.ShapeUtils.triangulateShape(S.slice(),inS.map(c=>c.slice()));}catch(e){}
+      ok(all,tri,S,inS);}}}
 function stInk(c,far){const k=new THREE.Color(c).convertSRGBToLinear(),M=new THREE.MeshStandardMaterial({color:k,roughness:0.5,metalness:0,side:THREE.DoubleSide,flatShading:true});M.extensions={derivatives:true};(TLVST.ink||(TLVST.ink=new Set())).add(M);M.userData.k=k.r*0.3+k.g*0.6+k.b*0.1;M.emissive.copy(k);M.emissiveIntensity=0;if(far){M.polygonOffset=true;M.polygonOffsetFactor=-1;M.polygonOffsetUnits=-8;}return M;}
 function stSignsFar(){const by=new Map();for(const S of TLVST.shops){const o=S.o;if(!o.id)continue;let q=S.w0;try{q=stWord(o,false);}catch(e){console.warn('sign',o.name_he,e);continue;}
     const m=new THREE.BufferGeometry(),A=new Float32Array(q.length);for(let i=0;i<q.length;i+=3){const u=q[i],v=-q[i+2];A[i]=o.o[0]-o.f[1]*u+o.f[0]*v;A[i+1]=o.y+q[i+1];A[i+2]=o.o[1]+o.f[0]*u+o.f[1]*v;}
@@ -3537,7 +3546,8 @@ const TRI={a:new Float32Array(1<<18),n:0};
 function triNew(ax,az,bx,bz,cx,cz){let o=TRI.n;if(o+6>TRI.a.length){const b=new Float32Array(TRI.a.length*2);b.set(TRI.a);TRI.a=b;}const T=TRI.a;T[o]=ax;T[o+1]=az;T[o+2]=bx;T[o+3]=bz;T[o+4]=cx;T[o+5]=cz;TRI.n+=6;const q={t:o,p:null,y:0,is:0,k:null,e:null};q.p=q;return q;}
 function inTri(o,x,z){const T=TRI.a,ax=T[o],az=T[o+1],bx=T[o+2],bz=T[o+3],cx=T[o+4],cz=T[o+5],u=(bx-ax)*(z-az)-(bz-az)*(x-ax),v=(cx-bx)*(z-bz)-(cz-bz)*(x-bx),w=(ax-cx)*(z-cz)-(az-cz)*(x-cx),E=1e-5;return u>=-E&&v>=-E&&w>=-E||u<=E&&v<=E&&w<=E;}
 // (into the cells of size c it really lies over: a long thin one crosses many that it never touches)
-function triCells(q,M,c){const o=q.t,T=TRI.a,X=[T[o],T[o+2],T[o+4]],Z=[T[o+1],T[o+3],T[o+5]],e=0.02,x0=Math.min(...X)-e,x1=Math.max(...X)+e,z0=Math.min(...Z)-e,z1=Math.max(...Z)+e,sg=Math.sign((X[1]-X[0])*(Z[2]-Z[0])-(Z[1]-Z[0])*(X[2]-X[0]))||1;
+const TC_X=[0,0,0],TC_Z=[0,0,0];
+function triCells(q,M,c){const o=q.t,T=TRI.a,X=TC_X,Z=TC_Z;for(let i=0;i<3;i++){X[i]=T[o+i*2];Z[i]=T[o+i*2+1];}const e=0.02,x0=Math.min(X[0],X[1],X[2])-e,x1=Math.max(X[0],X[1],X[2])+e,z0=Math.min(Z[0],Z[1],Z[2])-e,z1=Math.max(Z[0],Z[1],Z[2])+e,sg=Math.sign((X[1]-X[0])*(Z[2]-Z[0])-(Z[1]-Z[0])*(X[2]-X[0]))||1;
   for(let i=Math.floor(x0/c);i<=Math.floor(x1/c);i++)for(let j=Math.floor(z0/c);j<=Math.floor(z1/c);j++){let out=false;
     for(let k=0;k<3&&!out;k++){const n=(k+1)%3,dx=(X[n]-X[k])*sg,dz=(Z[n]-Z[k])*sg,px=dz<0?(i+1)*c+e:i*c-e,pz=dx>0?(j+1)*c+e:j*c-e;if(dx*(pz-Z[k])-dz*(px-X[k])<0)out=true;}
     if(out)continue;const h=i+'|'+j,l=M.get(h);if(l)l.push(q);else M.set(h,[q]);}}
@@ -3757,8 +3767,9 @@ function azMark(e,E,ND,C,white){const S0=e.s0,S1=e.s1,LH=e.LW/2,n=Math.max(1,e.l
 const TLV_PAT={0:[0.1,1,2],1:[0.1,1,1],2:[0.3,0,0],3:[0.15,2,1],4:[0.1,0,0],5:[0.15,4.5,1.5],6:[0.3,1,1]};      // (a marking's kind: its width, dash and gap, m)
 function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
   const ring=s=>{const b=atob(s),n=b.length>>2,o=new Array(n);let x=0,z=0;for(let i=0;i<n;i++){const c=i*4;x+=(b.charCodeAt(c)|b.charCodeAt(c+1)<<8)<<16>>16;z+=(b.charCodeAt(c+2)|b.charCodeAt(c+3)<<8)<<16>>16;o[i]=new V2(x/100,z/100);}return o;};
+  const tA=[[0,0,0],[0,0,0],[0,0,0]],[a,b,c]=tA;
   const put=(L,k,y,gy,is)=>{for(const [cx,cz,Q] of L||[]){const B=tlvCell(cx,cz).b;for(const R of Q){const r=R.map(ring),T=THREE.ShapeUtils.triangulateShape(r[0],r.slice(1)),pt=r.length>1?[].concat(...r):r[0];
-      for(const t of T){const [a,b,c]=t.map(i=>[cx+pt[i].x,y,cz+pt[i].y]);tlvTriUp(B[k],a,b,c);if(k!=='road'&&!gy)continue;const q=triNew(a[0],a[2],b[0],b[2],c[0],c[2]);if(k==='road'){for(let j=0;j<15;j++)B.roadL.push(0);q.k='j';triCells(q,TLVR.rq,16);}
+      for(const t of T){for(let i=0;i<3;i++){const p=pt[t[i]],w=tA[i];w[0]=cx+p.x;w[1]=y;w[2]=cz+p.y;}tlvTriUp(B[k],a,b,c);if(k!=='road'&&!gy)continue;const q=triNew(a[0],a[2],b[0],b[2],c[0],c[2]);if(k==='road'){for(let j=0;j<15;j++)B.roadL.push(0);q.k='j';triCells(q,TLVR.rq,16);}
         if(gy){q.y=gy;q.is=is;triCells(q,TLVR.gy,8);}}}}};
   for(const [x,z,ux,uz,lo,hi,W] of D.zq||[]){const B=tlvCell(x,z).b.zebra,v=(s,o)=>[x+ux*s-uz*o,0.022,z+uz*s+ux*o],n=Math.floor(hi-lo-0.4+0.5),o0=(lo+hi)/2-(n-0.5)/2;
     for(let i=0;i<n;i++)tlvQuadUp(B,v(-W/2,o0+i),v(W/2,o0+i),v(W/2,o0+i+0.5),v(-W/2,o0+i+0.5));}
@@ -4990,7 +5001,7 @@ let WATN=null;
 function waterNormals(){if(WATN){const t=WATN.clone();t.needsUpdate=true;return t;}
   const N=256,cv=document.createElement('canvas');cv.width=cv.height=N;const x=cv.getContext('2d'),img=x.createImageData(N,N),r=rng(9);
   const waves=[];for(let k=0;k<14;k++)waves.push([Math.floor(r()*7)-3||1,Math.floor(r()*7)-3,r()*6.28,0.4+r()]);
-  const h=(i,j)=>{let v=0;for(const [a,b,p,w] of waves)v+=Math.sin((a*i+b*j)/N*6.2832+p)*w;return v;};
+  const h=(i,j)=>{let v=0;for(let k=0;k<14;k++){const q=waves[k];v+=Math.sin((q[0]*i+q[1]*j)/N*6.2832+q[2])*q[3];}return v;};
   for(let j=0;j<N;j++)for(let i=0;i<N;i++){const dx=h(i+1,j)-h(i-1,j),dz=h(i,j+1)-h(i,j-1),L=Math.hypot(dx,dz,6);
     const o=(j*N+i)*4;img.data[o]=128-dx/L*127;img.data[o+1]=128-dz/L*127;img.data[o+2]=6/L*127+128;img.data[o+3]=255;}
   x.putImageData(img,0,0);
@@ -8787,6 +8798,7 @@ function mpSetMode(mode){
   mpUpdatePlay();
 }
 // the name (kept on this device only), the room choice and the chat line
+{const b=$('gfx');let ok=MOBILE;try{localStorage.getItem('sb-full');}catch(e){ok=false;}if(ok){b.hidden=false;b.textContent=LITE?'גרפיקה: קלה (להחליף למלאה)':'גרפיקה: מלאה (להחליף לקלה)';b.onclick=()=>{try{if(LITE)localStorage.setItem('sb-full','1');else localStorage.removeItem('sb-full');}catch(e){}location.reload();};}}
 {const n=$('mpName');try{n.value=localStorage.getItem('sb-name')||'';}catch(e){}
   n.addEventListener('input',()=>{const v=n.value.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,20);MP.name=v.trim();try{localStorage.setItem('sb-name',MP.name);}catch(e){}});
   n.addEventListener('keydown',e=>{e.stopPropagation();if(e.code==='Enter'&&!$('play').disabled)startGame();});
