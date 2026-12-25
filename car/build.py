@@ -50,6 +50,10 @@ def wheelbase(d, sy=''):
     x = {k: f(v) if k in ('a', 'b') and not isinstance(v, str) else v for k, v in d['x'].items()}; return dict(d, pivot=None if d['pivot'] is None else f(d['pivot']), x=x, geo=[(m, (f(v), n, t)) for m, (v, n, t) in d['geo']])
 
 
+# on a ladder frame truck.py brings the frame, the front arms, the rack, the tank and the spare; of the unit body's the floor and the bay stay
+FRAME_HAS = dict(chassis=tuple('chassis/' + k for k in ('front_rail', 'rear_rail', 'jack_point', 'crossmember', 'bumper_beam_front', 'engine_mount', 'heat_shield', 'undertray', 'fuel_tank', 'fuel_pump', 'spare_wheel', 'strut_tower', 'filler_neck', 'fuel_cap', 'charcoal', 'brake_line_R', 'brake_line_F', 'fuel_line', 'line_clip', 'drain_plug')), suspension=('strut_', 'upright_', 'lower_arm_', 'stabilizer', 'suspension/', 'rear_', 'steering/rack', 'steering/boot', 'steering/tie', 'steering/intermediate', 'steering/u_joint_lower', 'spring_', 'damper_'))
+
+
 def settle(N):
     """Another car's parts: each system set into place, without the parts this car has not got."""
     import fit; R = {}; drop = tuple(SP.get('drop', ())); r = {}
@@ -59,7 +63,7 @@ def settle(N):
         while d['parent'] in r: d = r[d['parent']]
         return d['name']
     for s, D in N.items():
-        D = [dict(d, root=root(d)) for d in D if not (drop and d['name'].startswith(drop))]
+        no = drop + (FRAME_HAS.get(s, ()) if SP['frame'] == 'ladder' else ()); D = [dict(d, root=root(d)) for d in D if not (no and d['name'].startswith(no))]
         for d in (D if s.split('.')[0] in BODY else fit.place(D)): R[d['name']] = d
     for n, m in dict({'chassis/bumper_beam_front': 'steel_black'}, **SP.get('mats', {})).items():
         if n in R: R[n] = dict(R[n], geo=[(m, q) for _, q in R[n]['geo']])

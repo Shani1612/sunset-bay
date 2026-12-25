@@ -31,3 +31,19 @@ The hatchback (its own history: `CAR_LOG.md`) and eight more cars made the same 
 - 605 parts, 2,490,010 triangles.
 - Put right after looking at the pictures: a red strip under the windscreen, a step at the bonnet's rear corner, ragged lower edge of the head lamps, saw-tooth edge of the open doors, hinges and struts showing through the skin.
 - Left: the drawn line of the back door's lower edge from behind and the bonnet's front edge are further than 3 cm from the cut (not windows or pillars).
+
+## 2. Family sedan
+- Drawing: dimensions.com, element/toyota-corolla-e210. Length 4.640, width 1.780, height 1.440, wheelbase 2.700, tyre 205/55 R16.
+- Differs from the hatchback: a boot lid on goose necks with the rear window fixed, a small fixed window behind the rear door, tail lamps split between body and lid, fin aerial, a wide slatted mouth.
+- Silhouette: side 98.78%, front 98.79%, rear 98.63%, top 99.31%; worst point 18.0 mm. Windows and pillars: 98% within 6 mm. Sizes: 4.641 x 1.792 x 1.440, clearance 16.7 cm, tyre to arch 39 mm.
+- 618 parts, 2,715,576 triangles.
+- Put right after looking at the pictures: a saw-tooth seam of the lid under the lamp, the bonnet's inner panel showing inside the head lamp, the bumper's corners too narrow from above, painted flaps hanging under the bumper, the floor 2 cm too high.
+- Left: the bonnet's front corner by the lamp and the lid's upper corner are further than 3 cm from the drawn line (not windows or pillars).
+
+## 3. Family estate, and the taxi
+- Drawing: dimensions.com, element/toyota-corolla-touring-e210. Length 4.650, width 1.790, height 1.460, wheelbase 2.700, tyre 205/55 R16.
+- Differs from the sedan: a long roof with rails, a long rear side window, a large back door on gas struts, a flat load floor with a cover, its own bumpers.
+- Taxi: the same car with a yellow sign on the roof and a meter on the dashboard (parts `taxi/*`, hidden until the button in the viewer is pressed). The sign says "taxi" in Hebrew and English and belongs to no company.
+- Silhouette: side 98.74%, front 98.28%, rear 98.27%, top 99.32%; worst point 19.0 mm. Windows and pillars: 98% within 6 mm. Sizes: 4.650 x 1.802 x 1.473, clearance 17 cm, tyre to arch 35 mm.
+- 642 parts, 2,821,200 triangles.
+- Put right after looking at the pictures: struts of the back door outside the skin, wavy roof rails, the aerial across the back door's gap, ragged paint underneath, 47 mm between tyre and arch.

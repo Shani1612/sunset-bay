@@ -45,8 +45,8 @@ def boot(c):
     if not BOOT: return
     A = c.add; xa, xb, z0 = BOOT[:3]; zt = BOOT[3] if len(BOOT) > 3 else BELT - .02
     def tub(P):
-        x, y, z = P.T; tl = H.tail(np.clip(z, H.gl[1] + .3, HIGH * .8)) + .10; f = smax(smax(np.maximum(H.sides(P) + .085, F_(P) + .05), np.maximum(np.maximum(xb, tl) - x, x - xa), .04), z0 - z, .035); return smax(f, -H.wheelwell(P, .035), .03)
-    g = lining_(tub, (min(xb, XT) , -.004, z0 - .02), (xa + .03, W2, zt + .02), .0120, lambda v, n: [v[:, 2] - zt, v[:, 0] - xa + .012, -v[:, 1]], .003, .3); g = tuck_in(g, .02); A('trim/boot_tub', g + g.flip(), 'felt_mat', 'car', S_, (-.35, 0, .25)); A('trim/boot_floor', ext(outline([(xa - .02, .44, .03), (xa - .02, -.44, .03), (xb + .06, -.44, .05), (xb + .06, .44, .05)]), .008, .003).at(0, 0, z0 + .006), 'carpet', 'car', S_, (-.35, 0, .30)); A('trim/boot_floor', box(.05, .10, .004, .001, (xb + .12, 0, z0 + .0165)), 'plastic_sm')
+        x, y, z = P.T; tl = H.tail(np.clip(z, H.gl[1] + .3, HIGH * .8)) + .10; f = smax(smax(np.maximum(H.sides(P) + .085, F_(P) + .05), np.maximum(np.maximum(xb, tl) - x, x - xa), .04), z0 - z, .035); return smax(f, -H.wheelwell(P, CB.get('boot_well', .035)), .03)
+    g = lining_(tub, (min(xb, XT) , -.004, z0 - .02), (xa + .03, W2, zt + .02), .0120, lambda v, n: [v[:, 2] - (zt if BACK != 'lid' else np.interp(v[:, 0], [xb + .10, xb + .26], [min(zt, piece('gate')[0][:, 2].min() + .02), zt])), v[:, 0] - xa + .012, -v[:, 1]], .003, .3); g = tuck_in(g, .02); A('trim/boot_tub', g + g.flip(), 'felt_mat', 'car', S_, (-.35, 0, .25)); A('trim/boot_floor', ext(outline([(xa - .02, .44, .03), (xa - .02, -.44, .03), (xb + .06, -.44, .05), (xb + .06, .44, .05)]), .008, .003).at(0, 0, z0 + .006), 'carpet', 'car', S_, (-.35, 0, .30)); A('trim/boot_floor', box(.05, .10, .004, .001, (xb + .12, 0, z0 + .0165)), 'plastic_sm')
     if CB.get('shelf'):
         x1, z = CB['shelf']; x = np.linspace(xa - .02, x1, 14); P = np.column_stack([x, 0 * x + W2, 0 * x + z]); w = side(np.column_stack([x, 0 * x + z]))[:, 1] - .10; w = np.minimum(w, W2 * .84) * np.interp(x, [x1, x1 + .12], [.84, 1]); q = np.vstack([np.column_stack([x, w]), np.column_stack([x, -w])[::-1]]); A('trim/parcel_shelf', ext(q, .014, .005).at(0, 0, z), 'felt_mat', 'car', S_, (-.20, 0, .45))
     if BACK == 'hatch':
@@ -87,6 +87,14 @@ def extras(c):
         for x in np.linspace(xb + .25, xa - .15, 6):
             z = np.linspace(z0 + (.42 if abs(x - XR) < .45 else .02), HIGH - .16, 20); p = side(np.column_stack([0 * z + x, z]), 0); ribs.append(sweep(p - [0, .045, 0], rrect(.07, .030, .006), up=(1, 0, 0)))
         ribs and c.both('trim/cargo_ribs_#', join(ribs), 'paint_in', 'car', S_, (0, .2, .3)); wl = lathe([(H.arch[1][2] + .035, W2 - .31), (H.arch[1][2] + .035, W2 - .08)], 40, 'y', -2, 182).at(XR, 0, RW) + lathe([(.02, W2 - .31), (H.arch[1][2] + .035, W2 - .31)], 40, 'y', -2, 182).at(XR, 0, RW); c.both('trim/cargo_wheelhouse_#', wl + Geo.of([(v, t[:, ::-1], None) for v, t, n in wl.p]), 'paint_in', 'car', S_, (0, .1, .3))
+
+    if CB.get('taxi'):
+        from fit import fit
+        x, y = CB['taxi']; z = float(over([[x, y]])[0][2]); N = 'taxi/sign'; f = lambda P: smax(smax(np.abs(P[:, 0] - x) - .055 + (P[:, 2] - z - .02) * .16, np.abs(P[:, 1] - y) - .215 + (P[:, 2] - z) * .10, .022), np.maximum(P[:, 2] - z - .135, z + .012 - P[:, 2]), .016)
+        c.add(N, solid(f, (x - .09, y - .25, z - .01), (x + .09, y + .25, z + .16), .006, .3), 'taxi', 'body/roof', 'body', (0, 0, 1.25), pivot=(x, y, z + .075)); c.add(N, box(.105, .34, .018, .006, (x, y, z + .009)), 'plastic_sm')
+        for k, n in ((1, 'front'), (-1, 'rear')):
+            g = ext(rrect(.330, .078, .010), .002, .0005); q = g._map([[0, 0, k], [-k, 0, 0], [0, 1, 0]] if 0 else [[0, 0, k], [k, 0, 0], [0, 1, 0]]).rot('y', -k * 9.1).at(x + k * .0465, y, z + .074); c.add('taxi/sign_' + n, q, 'taxi_' + n, N, 'body', (k * .1, 0, 1.25), pivot=(x + k * .0465, y, z + .074))
+        o = fit(np.array(CB.get('meter', (.60, -.225, 1.000)), float)); T2 = lambda g, b=0.: g._map([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]).rot('y', 14).at(*(o + np.array([-1, 0, .25]) * b)); c.add('taxi/meter', T2(ext(rrect(.150, .056, .007), .040, .003), -.022), 'plastic_sm', 'dash/top', 'interior', (-.5, 0, .95), pivot=tuple(o)); c.add('taxi/meter', box(.05, .06, .05, .006, (o[0] + .035, o[1], o[2] - .045)), 'plastic_sm'); c.add('taxi/meter_display', T2(ext(rrect(.128, .040, .003), .001, .0002), .0195), 'taxi_meter', 'taxi/meter', 'interior', (-.55, 0, .96), pivot=tuple(o))
 
 
 def build(c, what=None): seats(c); lining(c); boot(c); belts(c); cards(c); extras(c)

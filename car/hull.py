@@ -28,6 +28,9 @@ def drawing():
             w = [Point(*c).buffer(r * 1.02, 64) for c in (a, b)]; q = p.difference(unary_union(w)); q = clean(q); y = np.array(q.exterior.coords); cut = []
             for c in (a, b): s = y[np.abs(np.hypot(*(y - c).T) - r * 1.02) < .3]; e0, e1 = s[s[:, 0] < c[0]], s[s[:, 0] > c[0]]; i0, i1 = e0[e0[:, 1].argmax()], e1[e1[:, 1].argmax()]; cut.append(Polygon([(i0[0], c[1] - r), (i0[0] - 1, i0[1] - .05), (i0[0], i0[1]), (i1[0], i1[1]), (i1[0] + 1, i1[1] - .05), (i1[0], c[1] - r)]))
             p = unary_union([q] + [k_.buffer(.1) for k_ in cut]).buffer(1).buffer(-1)
+        if v in getattr(M, 'CUT', {}): g_ = p.bounds; p = p.intersection(box(g_[0], g_[1], g_[2], g_[1] + (HIGH - M.CUT[v]) / m))            # a face that runs on into the wheels, cut at the car's floor
+        if v == 'side' and v in getattr(M, 'CLOSE', {}): g_ = p.bounds; p = p.union(p.intersection(box(g_[0], g_[1], g_[2], g_[1] + M.CLOSE[v] / m)).convex_hull)            # the roof's line over the feet of its rails
+        elif v in getattr(M, 'CLOSE', {}): u_ = M.CLOSE[v] / m; g_ = p.bounds; p = p.union(p.buffer(u_).buffer(-u_).intersection(box(g_[0], g_[1], g_[2], g_[1] + getattr(M, 'CLOSE_TO', .22) * (g_[3] - g_[1]))))
         U[v] = clean(clean(p).buffer(-.02))
     B = {v: np.array(U[v].exterior.coords)[:-1] for v in U}; s = B['side']; kz = HIGH / ((zero - s[:, 1].min()) * m); k = (LEN - WB) / ((np.ptp(s[:, 0]) - (b[0] - a[0])) * m); t = B['top']; ky = WID / (np.ptp(t[:, 1]) * m); y0 = (t[:, 1].min() + t[:, 1].max()) / 2; off = mid + (t[:, 0].max() - s[:, 0].max() + t[:, 0].min() - s[:, 0].min()) / 2
     X = lambda u, q: (lambda e: np.where(np.abs(e) > WB / 2, np.sign(e) * (WB / 2 + (np.abs(e) - WB / 2) * k), e))((u - q) * m); T = dict(side=lambda q: np.column_stack([X(q[:, 0], mid), (zero - q[:, 1]) * m * kz]), top=lambda q: np.column_stack([X(q[:, 0], off), (y0 - q[:, 1]) * m * ky]))
@@ -38,10 +41,11 @@ def drawing():
         for n, ids in M.FACES[v].items():
             if n == 'not_body': continue
             p = unary_union([G[v][i].buffer(.03) for i in ids]).buffer(-.03); cells[n] = [T[v](np.array(q.exterior.coords)[:-1]) for q in (p.geoms if p.geom_type != 'Polygon' else [p]) if q.area > .5]
+            for i, bb in getattr(M, 'PART', {}).get((v, n), []): p = unary_union([Polygon(z).buffer(.0006) for z in cells[n]] + [Polygon(T[v](np.array(G[v][i].exterior.coords)[:-1])).buffer(0).intersection(box(*bb) if np.ndim(bb) == 1 else Polygon(bb)).buffer(.0006)]).buffer(-.0006); cells[n] = [np.array(q.exterior.coords)[:-1] for q in (p.geoms if p.geom_type != 'Polygon' else [p]) if q.area > 1e-5]            # a piece of a cell the drawing doesn't divide
             if (v, n) in getattr(M, 'CLIP', {}):
                 b = M.CLIP[(v, n)]; bx = box(*b) if v == 'side' else unary_union([box(*b), box(-b[2], b[1], -b[0], b[3])] if v != 'top' else [box(*b), box(b[0], -b[3], b[2], -b[1])]); w = [Polygon(z).buffer(0).intersection(bx) for z in cells[n]]; cells[n] = [np.array(k_.exterior.coords)[:-1] for q in w for k_ in (q.geoms if q.geom_type != 'Polygon' else [q]) if k_.geom_type == 'Polygon' and k_.area > 1e-5]
         ln = sorted({l for q in getattr(M, 'PAIRS', []) for w, l in ((q[0], q[1]), (q[2], q[3])) if w == v and l is not None} | ({q[0] for q in getattr(M, 'CREASE', [])} if v == 'side' else set()) | set(getattr(M, 'KEEP', {}).get(v, [])))
-        full = unary_union([q.buffer(.03) for i, q in enumerate(G[v]) if i not in getattr(M, 'IGNORE', {}).get(v, [])]).buffer(-.03); full = [T[v](np.array(q.exterior.coords)[:-1]) for q in (full.geoms if full.geom_type != 'Polygon' else [full]) if q.area > 2]            # everything drawn, wheels and mirrors too: for the comparison
+        full = unary_union([q.buffer(.03) for i, q in enumerate(G[v]) if i not in getattr(M, 'IGNORE', {}).get(v, [])]).buffer(-.03); g_ = full.bounds; full = full.union(full.buffer(.05 / m).buffer(-.05 / m).intersection(box(g_[0], g_[1], g_[2], g_[1] + getattr(M, 'CLOSE_TO', .22) * (g_[3] - g_[1])))) if v in getattr(M, 'CLOSE', {}) and v != 'side' else full; full = [T[v](np.array(q.exterior.coords)[:-1]) for q in (full.geoms if full.geom_type != 'Polygon' else [full]) if q.area > 2]            # everything drawn, wheels and mirrors too: for the comparison
         O[v] = dict(full=full, body=T[v](B[v]), cells=cells, lines={i: T[v](R[i]) for i in ln})
     print('stretched: overhangs %.2f%%, height %.2f%%, width %.2f%%; wheel %.4f' % ((k - 1) * 100, (kz - 1) * 100, (ky - 1) * 100, r * m * kz)); w = float(r * m * kz); rd = lambda p, e=.0004: BL.simplify(p, e)
     json.dump(dict(size=dict(length=LEN, width=WID, height=HIGH, wheelbase=WB), wheel=round(w, 4), views={v: dict(outline=rd(np.vstack([q['body'], q['body'][:1]])), full=[rd(np.vstack([z, z[:1]])) for z in q['full']], cells={n: [rd(np.vstack([z, z[:1]])) for z in p] for n, p in q['cells'].items()}, lines={str(i): rd(z) for i, z in q['lines'].items()}) for v, q in O.items()}), open(J, 'w'), separators=(',', ':')); return O, w
@@ -158,7 +162,7 @@ class Hull:
             for q in np.linspace(zz.min(), zz.max(), 5): E.add(np.column_stack([y, 0 * y + q]), np.minimum(dr, .6), .6 * (dr < .35))
             p = P[k]
             if len(p): v = (prof(p[:, 2]) - p[:, 0]) * sg; m = (v > -.02) & (v < .75); g_ = np.ones(len(v)) if sg < 0 else sstep(*s.xn, p[:, 0]); m &= g_ > .3; v = v / np.maximum(g_, .3); E.add(p[m][:, 1:], v[m], g_[m] * 1.2 / (1 + (v[m] / .25) ** 2))
-            E.solve(getattr(M, 'STIFF', 6.) * .45, 0); E.v = np.maximum(E.v - E.v[:1], -.004); s.corner(E, plan, edge, zz); E.done(); setattr(s, k, E); ends.append((k, prof, plan, sg, E))
+            E.solve(getattr(M, 'STIFF', 6.) * .45, 0); E.v = np.maximum(E.v - E.v[:1], -.004); s.corner(E, plan, edge, zz); E.done(); setattr(s, k, E); ends.append((k, prof, plan, sg, E)); s.zends = getattr(s, 'zends', ()) + (float(zz.mean()),)
         # the flank
         Y = s.Y = Sheet((s.x0 - .05, .05), (s.x1 + .05, H + .06)); x = np.linspace(s.x0 + .02, s.x1 - .02, 260); w = s.wide(x); f = s.fw; zw = s.zwide; full = (x > XR - .15) & (x < XF + .15)
         for q in np.linspace(zw - .05, zw + .05, 4): Y.add(np.column_stack([x, 0 * x + q]), w, .5)
@@ -166,11 +170,14 @@ class Hull:
         for q, o_ in s.outer: Y.add(q[:, [0, 2]], q[:, 1] + o_, .4)
         p = P['Y']; Y.add(p[:, [0, 2]], p[:, 1], getattr(M, 'TRUST', .35)); Y.solve(getattr(M, 'STIFF', 6.))
         for it in range(4):                             # the outlines from the front and from above, exactly
-            Z = Y.axis(1); X_ = Y.axis(0); in_ = (X_ > s.x0 + .03) & (X_ < s.x1 - .03); ins = np.array([[(s.under(a) - .01 < b < s.top_(a) - .0) for b in Z] for a in X_]) if it == 0 else ins; v = np.where(ins, Y.v, -9); dz = f(np.clip(Z, .15, H - .015)) - v.max(0); dz[(Z < .16) | (Z > H - .06)] = 0; dz = np.where(np.abs(dz) > .2, 0, dz); Y.v += nd.gaussian_filter1d(dz, 1.0)[None]
-            v = np.where(ins, Y.v, -9); k = np.abs(Z - zw); dx = s.wide(X_) - v.max(1); dx[~in_ | (np.abs(dx) > .2)] = 0; g = np.exp(-(np.maximum(k - .12, 0) / .16) ** 2); Y.v += nd.gaussian_filter1d(dx, 1.0)[:, None] * g[None]
+            Z = Y.axis(1); X_ = Y.axis(0); in_ = (X_ > s.x0 + .03) & (X_ < s.x1 - .03); ins = np.array([[(s.under(a) - .01 < b < s.top_(a) - .0) for b in Z] for a in X_]) if it == 0 else ins; v = np.where(ins, Y.v, -9); dz = f(np.clip(Z, .15, H - .015)) - v.max(0); dz = dz if not hasattr(M, 'CABIN') else dz + (v.max(0) - v[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])].max(0)) * sstep(*M.CABIN[2:], Z); dz[(Z < .16) | (Z > H - .06)] = 0; dz = np.where(np.abs(dz) > .2, 0, dz); Y.v += nd.gaussian_filter1d(dz, 1.0)[None]
+            v = np.where(ins, Y.v, -9); k = np.abs(Z - zw); dx = s.wide(X_) - v.max(1);
+            if hasattr(M, 'WRAP'): zc = zw + (s.zends[0] - zw) * sstep(s.x1 - M.WRAP, s.x1 - M.WRAP * .4, X_) + (s.zends[1] - zw) * sstep(s.x0 + M.WRAP, s.x0 + M.WRAP * .4, X_); k = np.abs(Z[None] - zc[:, None]); dx = s.wide(X_) - np.where(k < .10, v, -9).max(1)      # towards the ends it is the bumper that is widest from above
+            else: k = k[None]
+            dx[~in_ | (np.abs(dx) > .2)] = 0; g = np.exp(-(np.maximum(k - .12, 0) / .16) ** 2); Y.v += nd.gaussian_filter1d(dx, 1.0)[:, None] * g
         Y.done(); s.relief()
         # the roof, windscreen and bonnet: what is left to fall after the ends' bend
-        R = s.R = Sheet((s.x0 - .05, 0), (s.x1 + .05, W + .05)); R.add(np.column_stack([x, 0 * x]), 0, .5); y = np.linspace(0, W - .02, 60); zr = np.array([s.ftop(q) for q in y]); xr = xs_ = np.linspace(s.x0, s.x1, 400); xm = xr[np.argmax(s.top_(xr))]; ed = y[np.abs(np.gradient(zr, y)) < .6]; ed = ed.max() if len(ed) else .5; m = y < ed; crown = HIGH - zr
+        R = s.R = Sheet((s.x0 - .05, 0), (s.x1 + .05, W + .05)); R.add(np.column_stack([x, 0 * x]), 0, .5); y = np.linspace(0, W - .02, 60); zr = np.array([s.ftop(q) for q in y]); xr = xs_ = np.linspace(s.x0, s.x1, 400); xm = xr[np.argmax(s.top_(xr))]; ed = y[np.abs(np.gradient(zr, y)) < getattr(M, 'CROWN', .6)]; ed = ed.max() if len(ed) else .5; ed = min(ed, y[np.argmax(np.abs(np.gradient(zr, y)) >= M.CROWN)]) if hasattr(M, 'CROWN') else ed; m = y < ed; crown = HIGH - zr
         for q in np.linspace(xm - .25, xm + .25, 9): R.add(np.column_stack([0 * y[m] + q, y[m]]), crown[m], .5)
         for q in np.linspace(s.x0 + .05, s.x1 - .05, 60): R.add(np.column_stack([0 * y + q, y]), crown[np.minimum(np.arange(60), m.sum() - 1)] * 1.0 + np.maximum(y - ed, 0) * .5, .02)
         p = P['R']

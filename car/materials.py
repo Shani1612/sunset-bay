@@ -68,6 +68,10 @@ M = {
     'glass_clear': dict(c='#0c0e10', m=0, r=.03, op=.10, glass=1),
     # drawn faces (car_rig.js): the picture's size is ts, its middle the part's pivot
     'screen':      dict(c='#ffffff', m=0, r=.10, em='#ffffff', lamp='screen', face='screen', tex='-', ts=.26),
+    'taxi':        dict(c='#ffd21a', m=0, r=.35, em='#ffb400', lamp='taxi'),
+    'taxi_front':  dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='taxi', face='taxi_front', tex='-', ts=.36),
+    'taxi_rear':   dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='taxi', face='taxi_rear', tex='-', ts=.36),
+    'taxi_meter':  dict(c='#ffffff', m=0, r=.20, em='#ffffff', lamp='screen', face='taxi_meter', tex='-', ts=.14),
     'trip':        dict(c='#ffffff', m=0, r=.20, em='#ffffff', lamp='screen', face='trip', tex='-', ts=.08),
     'dial_speed':  dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='gauge', face='dial_speed', tex='-', ts=.104),
     'dial_rpm':    dict(c='#ffffff', m=0, r=.35, em='#ffffff', lamp='gauge', face='dial_rpm', tex='-', ts=.104),
