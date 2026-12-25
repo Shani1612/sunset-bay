@@ -5,7 +5,7 @@ import sys, os, json, struct, pickle, time, subprocess
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import numpy as np
 SYSTEMS = ['chassis', 'suspension', 'wheels', 'brakes', 'engine', 'drivetrain', 'exhaust', 'body', 'doors.F', 'doors.R', 'doors.S', 'glass', 'interior.D', 'interior.S', 'interior.L', 'interior.C', 'lights']
-CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
+BODY = ('body', 'doors', 'glass', 'interior', 'lights'); CACHE = os.path.join(HERE, '.cache'); OUT = os.path.join(HERE, '..', 'city', 'assets', 'car')
 
 
 def key(s):
@@ -22,12 +22,18 @@ def one(name):
     pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); open(os.path.join(CACHE, name + '.key'), 'w').write(key(name)); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
 
 
+def wheelbase(d):
+    """The chassis was built with the axles at +-1.325 and the body with the drawing's +-1.320: everything out from x = +-1 moves 5 mm in, what is between comes with it."""
+    f = lambda p: np.asarray(p, float) - np.asarray(np.clip(np.asarray(p, float)[..., :1], -1, 1) * .005) * [1, 0, 0]
+    x = {k: f(v) if k in ('a', 'b') and not isinstance(v, str) else v for k, v in d['x'].items()}; return dict(d, pivot=None if d['pivot'] is None else f(d['pivot']), x=x, geo=[(m, (f(v), n, t)) for m, (v, n, t) in d['geo']])
+
+
 def load():
     N = {}
     for s in SYSTEMS:
         p = os.path.join(CACHE, s + '.pkl')
         if os.path.exists(p):
-            for d in pickle.load(open(p, 'rb')): N[d['name']] = d
+            for d in pickle.load(open(p, 'rb')): N[d['name']] = d if s.split('.')[0] in BODY else wheelbase(d)
     return N
 
 

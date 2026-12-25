@@ -1,12 +1,13 @@
 """The four doors on their hinges, with inner shells, seals, handles and mirrors, and the body side they shut against."""
 from skin import *
-D_ = {'F': (S.FD, S.GF, (.800, .848, .62)), 'R': (outline([(-.190, .285, .05), (-.205, .60, .3), (-.190, .97, .4), (-.160, 1.377, .01)] + S.RDP), S.GR, (-.265, .852, .62))}
+from lines import L as L_
+D_ = {'F': (S.FD, S.GF, (.800, .838, .62)), 'R': (S.RD, S.GR, (-.290, .838, .62))}
 
 
 def build(c, what='FRS'):
     A = c.add; S_ = 'body'
     for w in what.replace('S', ''):
-        Q, GL, hp = D_[w]; pn = w + 'D'; lo = (Q[:, 0].min() - .02, .50, .255); hi = (Q[:, 0].max() + .02, .94, 1.42); 
+        Q, GL, hp = D_[w]; pn = w + 'D'; lo = (Q[:, 0].min() - .02, .50, .225); hi = (Q[:, 0].max() + .02, .94, 1.40); 
         def shell(P):
             D = -S.sides(P); x, y, z = P.T; u = poly_sd(Q, P[:, [0, 2]]); Dt = -S.body(P, False); core = smax(u + .040 + .012 * sstep(.95, 1.0, z), np.abs(D - .043) - .029 + .012 * sstep(.97, 1.03, z), .010); fl = np.maximum(u + .0045, np.abs(D - .0125) - .0085); d = smin(core, fl, .006)
             d = smax(d, -(poly_sd(GL, P[:, [0, 2]]) - .004), .004); d = smax(d, -np.maximum(np.hypot((x - Q[:, 0].mean()) / 1.0, z - .52) - .13, .05 - D), .01); return np.maximum(d, .0025 - Dt)
@@ -25,13 +26,14 @@ def build(c, what='FRS'):
     if 'S' in what: frames(c)
     if 'F' not in what: return
     # mirrors
-    C = np.array([.700, .972, 1.045]); E = np.array([.074, .112, .070])
-    def mir(P): X, Y, Z = ((P - C) / E).T; e = (np.abs(X + .10 * Y) ** 2.3 + np.abs(Y) ** 2.9 + np.abs(Z - .12 * X + .06 * Y) ** 2.7 + 1e-9) ** (1 / 2.55) - 1; return smax(e * .066, C[0] - .040 + .16 * (P[:, 1] - C[1]) - P[:, 0], .008)
-    F = lambda P: smax(mir(P), -np.maximum(mir(P) + .006, P[:, 0] - (C[0] - .020 + .16 * (P[:, 1] - C[1]))), .002); v, t = surf.mesh(F, C - E * 1.25, C + E * 1.25, .0038, 3); v, t, _, m = surf.split(v, t, np.zeros(len(t), int), np.maximum(C[2] - .020 + .25 * (v[:, 0] - C[0]) - v[:, 2], C[0] - .034 + .16 * (v[:, 1] - C[1]) - v[:, 0])); m = m < 0
+    MS, MT, MF = L_('side', 'mirror')[:-1], L_('top', 'mirror')[:-1], L_('front', 'mirror'); MF = MF[MF[:, 1] > .905]; MF = MF[np.argsort(np.arctan2(MF[:, 1] - .99, MF[:, 0] - .91))]; C = np.array([MS[:, 0].mean(), .925, MS[:, 1].mean()]); a_, b_ = np.array([.591, .833]), np.array([.509, .996]); t_ = (b_ - a_) / np.linalg.norm(b_ - a_); nb = np.array([-t_[1], t_[0]]); nb = nb if nb[0] < 0 else -nb      # the housing is what the three drawings of it have in common; nb: where its glass looks
+    bk_ = lambda P: (P[:, 0] - a_[0]) * nb[0] + (P[:, 1] - a_[1]) * nb[1]
+    def mir(P): return smax(smax(poly_sd(MS, P[:, [0, 2]]), poly_sd(MT, P[:, :2]), .034), poly_sd(MF, P[:, 1:]), .034)
+    F = lambda P: smax(mir(P), -np.maximum(mir(P) + .007, -.016 - bk_(P)), .002); lo, hi = np.array([.49, .81, .88]), np.array([.73, 1.03, 1.08]); v, t = surf.mesh(F, lo, hi, .0038, 3); v, t, _, m = surf.split(v, t, np.zeros(len(t), int), np.maximum(.984 - .18 * (v[:, 0] - .6) - v[:, 2], bk_(v) + .010)); m = m < 0
     def cutm(k_): a, b, _ = surf.compact(v, t[k_]); return thin(a, b, F, .4)
-    a = np.linspace(0, 2 * np.pi, 64, endpoint=False); g = np.column_stack([.094 * np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .72, .054 * np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .75]); gl = ext(g, .003, .0008)._map([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]).rot('z', 9).at(C[0] - .030, C[1], C[2])
-    arm = solid(lambda P: smin(dbox(turn(P, 'x', 10, (.695, .890, .990)), (.692, .885, .987), (.030, .050, .010), .008), smin(dbox(P, (.715, .836, .984), (.052, .024, .018), .010), dcap(P, (.70, .934, 1.000), (.70, .954, 1.017), .018), .015), .015), (.62, .79, .93), (.80, .985, 1.055), .0048, .4)
-    ys = np.linspace(C[1] - .045, C[1] + .092, 24); st, _ = surf.cast(mir, np.column_stack([np.full(24, 1.0), ys, np.full(24, C[2] - .012)]), np.array([-1., 0, 0]), .5, 200)
+    g = MF[np.argsort(np.arctan2(MF[:, 1] - .99, MF[:, 0] - .91))]; g = S.inset(g, .012); ax = np.array([nb[0], nb[1], 0]); w_ = g[:, 0] - a_[1]; V_ = np.column_stack([a_[0] + t_[0] * w_ / t_[1], a_[1] + w_, g[:, 1]]) - ax * .011; cc = V_.mean(0); V_ = np.vstack([V_, cc]); k_ = np.arange(len(g)); tr = np.column_stack([k_, np.roll(k_, -1), 0 * k_ + len(g)]); e_ = np.cross(V_[tr[0, 1]] - V_[tr[0, 0]], V_[tr[0, 2]] - V_[tr[0, 0]]) @ ax; gl = Geo(V_, tr if e_ > 0 else tr[:, ::-1])
+    arm = solid(lambda P: smin(dcap(P, (.690, .845, .868), (.665, .872, .935), .020), smin(dbox(P, (.688, .848, .870), (.034, .022, .020), .012), dcap(P, (.665, .872, .935), (.650, .885, .955), .024), .015), .015), (.60, .80, .83), (.76, .93, 1.0), .0048, .4)
+    ys = np.linspace(.90, .998, 24); st = surf.cast(mir, np.column_stack([np.full(24, 1.0), ys, np.full(24, .972)]), np.array([-1., 0, 0]), .6, 200)[0]
     for s, k in (('L', 1), ('R', -1)):
         f = (lambda g: g) if s == 'L' else (lambda g: g.flip()); n = 'door_F' + s; pr = n + '/skin'; o = lambda a: (0, k * a, .05); M = n + '/mirror_'; A(M + 'arm', f(arm), 'gloss_black', pr, S_, o(1.15)); A(M + 'housing', f(cutm(m)), 'paint', pr, S_, o(1.28)); A(M + 'housing', f(cutm(~m)), 'gloss_black'); A(M + 'glass', f(gl), 'mirror', M + 'housing', S_, (-.12, k * 1.28, .05)); A(M + 'indicator', f(sweep(st, rrect(.0035, .0075, .0015, 2), up=(0, 0, 1))), 'L_ind' + s, M + 'housing', 'lights', (.12, k * 1.28, .05))
 
@@ -42,6 +44,6 @@ def frames(c):
     Q1, Q2 = S.FD, D_['R'][0]
     def frame(P):
         D = -S.body(P, False); Ds = -S.sides(P); x, y, z = P.T; U = P[:, [0, 2]]; u = np.minimum(poly_sd(Q1, U), poly_sd(Q2, U)) + .052; d = smax(smax(-u, Ds - .088, .012), .024 - np.minimum(D, Ds), .008); d = np.maximum(d, np.minimum(np.maximum(-(np.minimum(poly_sd(Q1, U), poly_sd(Q2, U)) + .030), 9 * 0 + Ds - .088), 9) if False else d); r = np.hypot(x - XR, z - S.AZ)
-        return np.maximum(np.maximum(d, .378 - r), np.maximum(np.maximum(x - .905, -1.40 - x), .245 - z))
-    c.both('body/side_frame_#', solid(frame, (-1.42, .48, .235), (.93, .90, 1.44), .0095, .28), 'paint_in', 'car', S_, (0, .32, .20))
+        return np.maximum(np.maximum(d, .378 - r), np.maximum(np.maximum(x - .905, -1.40 - x), .225 - z))
+    c.both('body/side_frame_#', solid(frame, (-1.42, .46, .215), (.93, .90, 1.42), .0095, .28), 'paint_in', 'car', S_, (0, .32, .20))
     for w in 'FR': c.both('body/aperture_seal_%s_#' % w, tube(side(ring(D_[w][0], 190, .050), .050), .0075, 8, True), 'seal', 'body/side_frame_#', S_, (0, .44, .22))

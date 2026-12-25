@@ -1,12 +1,11 @@
 """Cuts the outer surface into panels: gaps of 3.5 mm with rolled edges, holes for glass, lamps and grilles.
 get() -> {(panel, feature): (v, n, t, edge)} for the left half (y >= 0), kept in car/.cache until the shape changes.
-panel: shell roof hood fender FD RD gate fbump rbump sill fuel; feature: '' or one of FEATURES."""
+panel: shell roof hood fender FD RD gate spoiler fbump rbump sill fuel; feature: '' or one of FEATURES."""
 import os, pickle, hashlib, numpy as np
 import surf, shape as S
 from surf import poly_sd, split, weld, compact, normals, rolled, _chunks
 HERE = os.path.dirname(os.path.abspath(__file__)); CACHE = os.path.join(HERE, '.cache')
 G2 = .00175                                             # half the gap
-FRIT = .034                                             # the black band round the front and rear glass
 RI = .0014                                              # the edge's radius
 ROLL = [(0, 0), (.0007, .0002), (.0012, .0007), (.0014, .0015), (.0014, .014)]
 ij = lambda Q, i, j: (lambda P: poly_sd(Q, P[:, [i, j]]))
@@ -16,45 +15,46 @@ def arch(P): return np.maximum(np.minimum(np.hypot(P[:, 0] - S.XF, P[:, 2] - S.A
 
 
 # name, phi, where(P, n), half gap; the first one that holds a point wins
-_F = surf.fair([(.0, .84), (.285, .825), (.60, .868), (.900, .882), (.970, .895), (1.000, .96), (1.04, 1.10), (1.2, 1.6)], .02)
+_F = surf.fair([(.0, .81), (.285, .775), (.60, .825), (.850, .810), (.920, .79), (.945, .86), (.994, .911), (1.038, .944), (1.06, 1.0), (1.2, 1.6)], .008)                   # the wing's rear edge, hidden behind the door, and its tip at the pillar
+_seam = lambda Q, z: Q[0, 0] + (z - Q[0, 1]) * (Q[1, 0] - Q[0, 0]) / (Q[1, 1] - Q[0, 1])           # the bumpers' seams, as drawn
 PANELS = [
-    ('under', lambda P: P[:, 2] - (.172 + .030 * surf.sstep(1.7, 2.1, P[:, 0]) + .055 * surf.sstep(-1.7, -2.1, P[:, 0])), lambda P, n: P[:, 2] < .32, 0),
+    ('under', lambda P: P[:, 2] - S.under(P[:, 0]) - .010, lambda P, n: P[:, 2] < .36, 0),
     ('arch', arch, lambda P, n: P[:, 1] > .5, 0),
     ('hood', lambda P: np.maximum(ij(S.HOOD, 0, 1)(P), .60 - P[:, 2]), lambda P, n: (P[:, 0] > .8) & (P[:, 2] > .6), G2),
-    ('FD', ij(S.FD, 0, 2), lambda P, n: (P[:, 1] > .45) & (np.abs(P[:, 0] - .36) < .62), G2),
-    ('RD', ij(S.RD, 0, 2), lambda P, n: (P[:, 1] > .45) & (np.abs(P[:, 0] + .71) < .69), G2),
-    ('fuel', ij(S.FUEL, 0, 2), lambda P, n: (P[:, 1] > .5) & (np.abs(P[:, 0] + 1.32) < .15), .0013),
-    ('gate', S.gate, lambda P, n: P[:, 0] < -1.5, G2),
-    ('fbump', lambda P: np.maximum(np.minimum(P[:, 2] - .640, 1.915 - P[:, 0]), 1.33 - P[:, 0]), lambda P, n: P[:, 0] > 1.25, .0014),
-    ('rbump', lambda P: np.maximum(np.minimum(P[:, 2] - .650, np.maximum(P[:, 0] + 1.965, P[:, 2] - .72)), P[:, 0] + 1.33), lambda P, n: P[:, 0] < -1.25, .0014),
-    ('sill', lambda P: np.maximum(P[:, 2] - .238, np.abs(P[:, 0]) - 1.2), lambda P, n: P[:, 2] < .30, .0010),
+    ('FD', ij(S.FD, 0, 2), lambda P, n: (P[:, 1] > .45) & (np.abs(P[:, 0] - .264) < .66), G2),
+    ('RD', ij(S.RD, 0, 2), lambda P, n: (P[:, 1] > .45) & (np.abs(P[:, 0] + .73) < .56), G2),
+    ('fuel', ij(S.FUEL, 0, 2), lambda P, n: (P[:, 1] > .5) & (np.abs(P[:, 0] + 1.352) < .15), .0013),
+    ('spoiler', S.spoiler, lambda P, n: (P[:, 0] < -1.2) & (P[:, 2] > 1.15), .0012),
+    ('gate', S.gate, lambda P, n: P[:, 0] < -1.2, G2),
+    ('fbump', lambda P: np.maximum(_seam(S.FENDER, P[:, 2]) - P[:, 0], P[:, 2] - .85), lambda P, n: P[:, 0] > 1.25, .0014),
+    ('rbump', lambda P: np.maximum(P[:, 0] - _seam(S.QUARTER, P[:, 2]), P[:, 2] - .90), lambda P, n: P[:, 0] < -1.25, .0014),
+    ('sill', lambda P: np.maximum(P[:, 2] - .257 + .0295 * P[:, 0], np.abs(P[:, 0]) - 1.2), lambda P, n: P[:, 2] < .33, .0010),
     ('fender', lambda P: _F(P[:, 2]) - P[:, 0], lambda P, n: P[:, 0] > .6, G2),
     ('roof', lambda P: np.maximum(ij(S.ROOF, 0, 1)(P), 1.20 - P[:, 2]), lambda P, n: (P[:, 2] > 1.20) & (n[:, 2] > .3), .0045)]
-side = lambda P, n: (P[:, 1] > .45) & (P[:, 2] > .955)
+side = lambda P, n: (P[:, 1] > .45) & (P[:, 2] > .88)
 FEATURES = [
     ('wglass', lambda P: ij(S.WIND, 1, 2)(P), lambda P, n: (P[:, 0] > .25) & (P[:, 2] > .95) & (n[:, 0] > .2), .0014),
-    ('rglass', S.rear_glass, lambda P, n: (P[:, 0] < -1.5) & (P[:, 2] > 1.0), .0014),
-    ('blade', ij(S.BLADE, 0, 2), lambda P, n: (P[:, 0] < -1.45) & (P[:, 2] > .97), .0007),
-    ('GF', ij(S.GF, 0, 2), side, .0008), ('GR', ij(S.GR, 0, 2), side, .0008), 
+    ('rglass', S.rear_glass, lambda P, n: (P[:, 0] < -1.25) & (P[:, 2] > .98), .0014),
+    ('GF', ij(S.GF, 0, 2), side, .0008), ('GR', ij(S.GR, 0, 2), side, .0008), ('GQ', ij(S.GQ, 0, 2), side, .0008),
     ('trim', ij(S.DLO, 0, 2), side, .0006),
-    ('head', lambda P: poly_sd(S.HEAD, np.column_stack([P @ S.HU, P[:, 2]])), lambda P, n: (P[:, 0] > 1.55) & (n @ S.HD > .1), .0012),
-    ('tail', lambda P: poly_sd(S.TAIL, np.column_stack([P @ S.TU, P[:, 2]])), lambda P, n: (P[:, 0] < -1.5) & (n @ S.TD > .1), .0012),
+    ('head', lambda P: poly_sd(S.HEAD, np.column_stack([P @ S.HU, P[:, 2]])), lambda P, n: (P[:, 0] > 1.50) & (n @ S.HD > -.1), .0012),
+    ('tail', lambda P: poly_sd(S.TAIL, np.column_stack([P @ S.TU, P[:, 2]])), lambda P, n: (P[:, 0] < -1.45) & (P[:, 2] > .7) & (n @ S.TD > -.1), .0012),
     ('ugrille', ij(S.UGR, 1, 2), lambda P, n: P[:, 0] > 1.8, 0), ('mouth', ij(S.MOUTH, 1, 2), lambda P, n: P[:, 0] > 1.8, 0),
     ('fog', ij(S.FOG, 1, 2), lambda P, n: P[:, 0] > 1.6, 0),
-    ('valance', lambda P: P[:, 2] - np.where(P[:, 0] > 0, .226 + .02 * surf.sstep(.55, .75, P[:, 1]), .345 + .05 * np.exp(-(P[:, 1] / .42) ** 6)), lambda P, n: (np.abs(P[:, 0]) > 1.6) & (P[:, 2] < .5), .0006),
-    ('cowl', lambda P: np.maximum(ij(S.COWL, 0, 1)(P), -ij(S.HOOD, 0, 1)(P)), lambda P, n: (P[:, 0] > .6) & (P[:, 0] < 1.35) & (P[:, 2] > .85), 0)]
-WHOLE = ('head', 'wglass', 'ugrille', 'mouth', 'fog', 'cowl')                       # features that the panels' cuts don't cross
+    ('valance', lambda P: np.where(P[:, 0] > 0, P[:, 2] - .226 - .02 * surf.sstep(.55, .75, P[:, 1]), poly_sd(S.VALANCE, P[:, 1:])), lambda P, n: (np.abs(P[:, 0]) > 1.6) & (P[:, 2] < .62), .0006),
+    ('cowl', lambda P: np.maximum(ij(S.COWL, 0, 1)(P), -ij(S.HOOD, 0, 1)(P)), lambda P, n: (P[:, 0] > .6) & (P[:, 0] < 1.40) & (P[:, 2] > .85), 0)]
+WHOLE = ('head', 'wglass', 'ugrille', 'mouth', 'fog', 'cowl', 'GQ')                       # features that the panels' cuts don't cross
 
 
 def nm(F, v): g = np.column_stack([_chunks(F, v + d, 40000) - _chunks(F, v - d, 40000) for d in np.eye(3) * .0012]); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
 
 
 def cut(h=.0085):
-    F = S.body; v, t = surf.mesh(F, (-2.17, -.03, .10), (2.25, .95, 1.50), h); tag = np.zeros(len(t), int); v[np.abs(v[:, 1]) < 2e-4, 1] = 0
+    F = S.body; v, t = surf.mesh(F, (-2.18, -.03, .10), (2.29, .95, 1.50), h); tag = np.zeros(len(t), int); v[np.abs(v[:, 1]) < 2e-4, 1] = 0
     v, t, tag, s = split(v, t, tag, v[:, 1] + 0.); t = t[s > 0]; v, t, _ = compact(v, t); v[:, 1] = np.maximum(v[:, 1], 0); tag = np.zeros(len(t), int)
     n = nm(F, v)                                        # (normals only for the points each cut adds)
     for name, phi, where, g in PANELS + FEATURES:
-        for l in ([0., RI] if g == 0 else [-g - RI, -g, g, g + RI] + ([-FRIT] if name in ('wglass', 'rglass') else [])):
+        for l in ([0., RI] if g == 0 else [-g - RI, -g, g, g + RI] + []):
             if len(n) < len(v): n = np.vstack([n, nm(F, v[len(n):])])
             w = where(v, n); ph = np.full(len(v), 9.); ph[w] = _chunks(phi, v[w], 20000) - l; ph[np.abs(ph) < 2e-6] = 2e-6; v, t, tag, _ = split(v, t, tag, ph, w[t].all(1))
     v, t, tag = weld(v, t, tag, eps=2e-6); n = nm(F, v); c = v[t].mean(1); nc = n[t].mean(1); res = {}
@@ -90,7 +90,7 @@ def take(v, n, t, keep=.36):
 
 
 def get():
-    k = hashlib.md5(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('shape.py', 'panels.py', 'surf.py', 'lines.py'))).hexdigest(); p = os.path.join(CACHE, 'panels.pkl')
+    k = hashlib.md5(b''.join(open(os.path.join(HERE, f), 'rb').read() for f in ('shape.py', 'panels.py', 'surf.py', 'lines.py', 'blueprint_lines.json'))).hexdigest(); p = os.path.join(CACHE, 'panels.pkl')
     if os.path.exists(p):
         d = pickle.load(open(p, 'rb'))
         if d['k'] == k: return d['r']

@@ -4,7 +4,7 @@
      rig.state.steer = .3; rig.state.travel = [FL, FR, RL, RR]; rig.state.spin = angle; rig.state.open.hood = 1; rig.update(); */
 (function (root) {
 'use strict';
-const L = 2.65, TRACK = 1.55, RATIO = 15.2;                    // wheelbase, track, steering ratio
+const L = 2.64, TRACK = 1.55, RATIO = 15.2;                    // wheelbase, track, steering ratio
 class CarRig {
   constructor(scene, THREE, opt) {
     this.T = THREE; this.opt = opt || {}; this.root = scene; this.nodes = {}; this.parts = []; this.aims = []; this.spins = []; this.hinges = [];
