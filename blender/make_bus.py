@@ -1,7 +1,5 @@
-"""Tel Aviv's city buses for the game's traffic, after photographs of 2019-2026: 'bus', the dark blue electric one (black glazing
-from the belt to the roof's edge, tall white battery and air-conditioning housings, a light blue cable along the skirt with a plug and a
-battery), and 'busw', the white and blue diesel one (a low housing, the engine's grille at the back). No operator's or maker's names or marks:
-only plain words (what the bus is, where it goes). Both are built for the cars' pipeline (blender/make_cars.py) and exported to city/assets/bus.glb.
+"""A city bus for the game's Tel Aviv traffic: an original 12 m low-floor single-decker (no operator's colours, names
+or marks), built for the cars' pipeline (blender/make_cars.py) and exported to city/assets/bus.glb.
 
     tools/test/bvenv/bin/python blender/make_bus.py [--renders DIR] [--quick]
 
@@ -67,44 +65,38 @@ WHEEL_N = Vector((-math.cos(math.radians(15)), 0.0, math.sin(math.radians(15))))
 WHEEL_RAD = 0.205
 DRV_FLOOR = H.z - 0.262
 # doors (x ranges): three double doors on the right, the driver's on the left
-DOORS_R = [(4.60, 5.74), (-0.30, 0.90), (-4.65, -3.45)]
+DOORS_R = [(4.60, 5.74), (-0.60, 0.60), (-4.65, -3.45)]
 DDOOR = (4.00, 4.85)
 HINGE = Vector((DDOOR[1], HW0, 0.0))
 # window panes (pillar to pillar; True: an opening top light)
 PANES_L = [(4.85, 5.80, False), (4.00, 4.85, False), (2.70, 4.00, True), (1.35, 2.70, False), (0.00, 1.35, True),
            (-1.35, 0.00, False), (-2.70, -1.35, True), (-3.90, -2.70, False), (-4.75, -3.90, True)]
-PANES_R = [(3.30, 4.60, True), (1.95, 3.30, False), (0.90, 1.95, True), (-2.00, -0.30, False), (-3.45, -2.00, True),
+PANES_R = [(3.30, 4.60, True), (1.95, 3.30, False), (0.60, 1.95, True), (-2.00, -0.60, False), (-3.45, -2.00, True),
            (-5.80, -4.65, False)]
 ENGINE_X = -4.75                                                 # the left-rear engine tower (no window)
 
 # ---------------------------------------------------------------- materials (the cars' names, the bus's own cells)
 DMATS = ['Paint', 'Glass', 'Trim', 'GlossBlack', 'Chrome', 'Lens', 'Reflector', 'DRL', 'Tail', 'Brake', 'IndL', 'IndR',
          'Reverse', 'Plate', 'Rubber', 'Interior', 'Seat', 'Dash', 'Screen', 'Carpet', 'Headliner', 'Well', 'Rim', 'DarkMetal',
-         'Caliper', 'Rim2', 'MirrorGlass', 'Grille', 'Band', 'Band2', 'Pole', 'Sign', 'Cyan', 'White', 'Red', 'Fold']
+         'Caliper', 'Rim2', 'MirrorGlass', 'Grille', 'Band', 'Band2', 'Pole']
 MI = {n: i for i, n in enumerate(DMATS)}
 ATLAS = ['Trim', 'GlossBlack', 'Chrome', 'Rubber', 'Interior', 'Seat', 'Dash', 'Screen', 'Carpet', 'Headliner', 'Well', 'Rim',
-         'DarkMetal', 'Caliper', 'Rim2', 'MirrorGlass', 'Grille', 'Band', 'Band2', 'Pole', 'Cyan', 'White', 'Red', 'Fold']
-LAMP_CELLS = ['DRL', 'Tail', 'Brake', 'IndL', 'IndR', 'Reverse', 'Sign', 'Reflector']
+         'DarkMetal', 'Caliper', 'Rim2', 'MirrorGlass', 'Grille', 'Band', 'Band2', 'Pole']
+LAMP_CELLS = ['DRL', 'Tail', 'Brake', 'IndL', 'IndR', 'Reverse', 'Lens', 'Reflector']
 GAME_MATS = ['Paint', 'Glass', 'Trim', 'Lamps', 'Plate']
 LOOK = {   # name: (colour, roughness, metallic)
     'Paint': ('#ecebe6', 0.3, 0.0), 'Glass': ('#0d1316', 0.05, 0.0), 'Trim': ('#26282b', 0.6, 0.0),
     'GlossBlack': ('#08090a', 0.15, 0.0), 'Chrome': ('#c9ccd0', 0.2, 1.0), 'Rubber': ('#141415', 0.9, 0.0),
-    'Interior': ('#a9acaf', 0.6, 0.0), 'Seat': ('#24345c', 0.9, 0.0), 'Dash': ('#232528', 0.6, 0.0),
+    'Interior': ('#a9acaf', 0.6, 0.0), 'Seat': ('#2d5c66', 0.9, 0.0), 'Dash': ('#232528', 0.6, 0.0),
     'Screen': ('#050607', 0.25, 0.0), 'Carpet': ('#4b4f55', 0.9, 0.0), 'Headliner': ('#d6d5d0', 0.8, 0.0),
     'Well': ('#0f1012', 0.9, 0.0), 'Rim': ('#b9bdc1', 0.35, 0.7), 'DarkMetal': ('#3a3c40', 0.45, 0.7),
     'Caliper': ('#2a2b2e', 0.5, 0.3), 'Rim2': ('#2b2d31', 0.3, 0.6), 'MirrorGlass': ('#a9b3bd', 0.05, 1.0),
-    'Grille': ('#0b0c0d', 0.45, 0.0), 'Band': ('#1c3f86', 0.3, 0.0), 'Band2': ('#3b4046', 0.45, 0.0),
+    'Grille': ('#0b0c0d', 0.45, 0.0), 'Band': ('#0c4f57', 0.3, 0.0), 'Band2': ('#3b4046', 0.45, 0.0),
     'Pole': ('#e1b32a', 0.3, 0.2), 'Plate': ('#f2c200', 0.4, 0.0),
     'DRL': ('#f4f7ff', 0.1, 0.0), 'Tail': ('#6e0806', 0.08, 0.0), 'Brake': ('#a3120c', 0.08, 0.0),
     'IndL': ('#d8771b', 0.1, 0.0), 'IndR': ('#d8771b', 0.1, 0.0), 'Reverse': ('#e3e6ea', 0.05, 0.2),
-    'Sign': ('#d9821c', 0.3, 0.0), 'Cyan': ('#3aa9dc', 0.35, 0.0), 'White': ('#e4e6e6', 0.4, 0.0), 'Red': ('#a8201a', 0.4, 0.0), 'Fold': ('#85898c', 0.85, 0.0), 'Reflector': ('#aeb6c0', 0.12, 1.0),
+    'Lens': ('#4a5058', 0.05, 0.85), 'Reflector': ('#aeb6c0', 0.12, 1.0),
 }
-
-
-LIV = 'e'                                                        # (the bus being built: 'e' the electric one, 'w' the white one)
-PRE = {'e': 'bus', 'w': 'busw', 'a': 'busa', 'b': 'busb'}              # ('a' and 'b': the 18 m electric one's front and back halves)
-CUT_A, JOINT_A, CUT_B, JOINT_B = -3.75, XR_AX - 1.70, 0.95, 1.60      # (where each half ends, and the middle of the folding part between them)
-skirt = lambda: 'Paint' if LIV != 'w' else 'Band'
 
 
 def game_mat(name):
@@ -362,8 +354,8 @@ def stations(lvl):
 
 def rows(lvl):
     if lvl == 2:
-        return [0.30, 0.56, 0.76, 0.95, 1.13, 1.60, 2.45, 2.66, Z_RB, Z_TOP]
-    base = [0.30, 0.42, 0.50, 0.56, 0.62, 0.72, 0.76, 0.88, 0.95, 1.00, 1.13, 1.20, 1.60, 1.90, 2.38, 2.45, 2.50, 2.66, Z_RB]
+        return [0.30, 0.56, 0.76, 0.95, 1.13, 2.45, Z_RB, Z_TOP]
+    base = [0.30, 0.42, 0.50, 0.56, 0.62, 0.72, 0.76, 0.88, 0.95, 1.00, 1.13, 1.20, 1.90, 2.38, 2.45, 2.50, Z_RB]
     if lvl == 0:
         base += [2.02, 2.07]
     nr = (4, 2, 1)[lvl]
@@ -396,14 +388,16 @@ def cls_side(sgn, x, z, lvl):
         d = in_door_r(x)
         if d and z < 2.45:
             return cls_door(d[0], d[1], x, z, lvl)
-    if z < 0.76:
-        return skirt()
-    if z < 1.13:
+    if z < 0.42:
+        return 'Band2'
+    if z < 0.95:
         return 'Paint'
+    if z < 1.13:
+        return 'Band'
     if z < 2.45:
         if lvl == 2:
             return 'GlossBlack'
-        if sgn > 0 and x < ENGINE_X and LIV == 'w':
+        if sgn > 0 and x < ENGINE_X:
             return 'Grille' if (lvl == 0 and -5.6 < x < -4.9 and 1.20 < z < 1.90) else 'Paint'
         for (a, b, hop) in (PANES_L if sgn > 0 else PANES_R):
             if a < x < b:
@@ -411,21 +405,27 @@ def cls_side(sgn, x, z, lvl):
                     return 'GlossBlack' if (hop and lvl == 0 and 2.02 < z < 2.07) else 'Glass'
                 return 'GlossBlack'
         return 'GlossBlack'
-    return 'GlossBlack' if z < 2.66 else 'Paint'
+    if z < 2.50:
+        return 'Band'
+    return 'Paint'
 
 
 def cls_front(y, z, lvl):
     ay = abs(y)
     if lvl < 2 and ay > 0.72 and 0.50 < z < 0.76:
         return 'GlossBlack'                        # (the lamps' black housing: the lamps themselves in lamps())
+    if z < 0.50:
+        return 'Trim'
     if z < 0.56:
-        return ('IndL' if y > 0 else 'IndR') if ay > 0.72 and lvl == 2 and z > 0.50 else skirt()
+        return ('IndL' if y > 0 else 'IndR') if ay > 0.72 else 'Paint'
     if z < 0.72:
-        return 'DRL' if ay > 0.72 else skirt() if z < 0.62 else 'Paint'
-    if z < (0.95 if lvl < 2 or LIV == 'w' else 0.88):
+        return 'Lens' if ay > 0.72 else ('Grille' if ay < 0.40 and lvl < 2 else 'Paint')
+    if z < 0.76:
+        return 'DRL' if ay > 0.72 else 'Paint'
+    if z < (0.95 if lvl < 2 else 0.88):
         return 'Paint'
     if z < 1.00:
-        return 'GlossBlack' if LIV == 'w' else 'Paint'
+        return 'Band'
     if z < 2.38:
         return 'Glass' if (ay < 0.95 and lvl < 2) else 'GlossBlack'
     if z < 2.50:
@@ -440,32 +440,64 @@ def cls_rear(y, z, lvl):
     if lvl < 2 and ay > 0.80 and 0.50 < z < 1.13:
         return 'GlossBlack'
     if z < 0.50:
-        return skirt()
+        return 'Trim'
     if ay > 0.80:
-        if lvl == 2 and z < 1.13:
-            return 'Reverse' if z < 0.62 else ('IndL' if y > 0 else 'IndR') if z < 0.76 else 'Brake' if z < 0.95 else 'Tail'
-        return 'Paint' if z < 1.60 or z > 2.66 else 'GlossBlack'
-    if z < 0.62:
-        return skirt()
-    if z < (0.95 if lvl < 2 else 1.00) and LIV == 'w':
-        return 'Grille' if ay < 0.60 else 'Paint'
-    if z < 1.60:
+        if z < 0.62:
+            return 'Reverse'
+        if z < 0.76:
+            return 'IndL' if y > 0 else 'IndR'
+        if z < 0.95:
+            return 'Brake'
+        if z < 1.13:
+            return 'Tail'
+        if z < 1.90:
+            return 'Paint'
+        if z < Z_RB:
+            return 'GlossBlack'
         return 'Paint'
-    if 1.90 < z < 2.38 and lvl < 2:
-        return 'Glass'
-    if 2.50 < z < Z_RB and ay < 0.55:
-        return 'Screen'
-    return 'GlossBlack' if z < Z_RB else 'Paint'
+    if z < 0.62:
+        return 'Paint'
+    if z < (0.95 if lvl < 2 else 1.00):
+        return 'Grille' if ay < 0.60 else 'Paint'
+    if z < 1.13:
+        return 'Band'
+    if z < 1.90:
+        return 'Paint'
+    if z < 2.38:
+        return 'Glass' if lvl < 2 else 'GlossBlack'
+    if z < 2.50:
+        return 'GlossBlack'
+    if z < Z_RB:
+        return 'Screen' if ay < 0.55 else 'GlossBlack'
+    return 'Paint'
 
 
 def cls_corner(k, z, lvl=2):
     sy = 1 if k[1] == 'L' else -1
-    if z < 0.62:
-        return skirt()
+    if lvl < 2 and 0.50 < z < 1.13:
+        return 'Paint' if z < 0.95 else 'Band'
+    if z < 0.50:
+        return 'Trim'
     if k[0] == 'F':
-        return 'Paint' if z < 1.13 or z >= Z_RB else 'GlossBlack'
-    if lvl == 2 and z < 1.13:
-        return ('IndL' if sy > 0 else 'IndR') if z < 0.76 else 'Tail'
+        if z < 0.56:
+            return 'IndL' if sy > 0 else 'IndR'
+        if z < 0.88:
+            return 'Paint'
+        if z < 1.13:
+            return 'Band'
+        if z < Z_RB:
+            return 'GlossBlack'
+        return 'Paint'
+    if z < 0.62:
+        return 'Paint'
+    if z < 0.76:
+        return 'IndL' if sy > 0 else 'IndR'
+    if z < 1.13:
+        return 'Tail'
+    if z < 2.45:
+        return 'Paint'
+    if z < 2.50:
+        return 'Band'
     return 'Paint'
 
 
@@ -611,101 +643,32 @@ GLYPHS = [glyph_cells() for _ in range(16)]
 
 def sign(bm, front, lvl):
     """The destination display's lit blocks: a route number (three glyphs) and made-up words."""
-    num, to = {'e': ('18', 'כיכר דיזנגוף'), 'w': ('25', 'שדרות רוטשילד')}.get(LIV, ('4', 'רחוב אלנבי'))
+    sgx = 1 if front else -1
+    xat = (lambda z: xf_at(z) + 0.004) if front else (lambda z: xr_at(z) - 0.004)
+    cell, z0 = 0.028, 2.57
     if front:
-        text(bm, num, 'F', -0.66, 2.50, 0.21, 'Sign', lvl); text(bm, to, 'F', 0.18, 2.51, 0.17, 'Sign', lvl, fit=1.12)
+        groups = [(0, 3), (3, 9)]; y_start = -0.90
     else:
-        text(bm, num, 'B', 0.0, 2.52, 0.20, 'Sign', lvl)
-    if front and lvl == 0:
-        text(bm, num, 'R', 4.42, 2.50, 0.13, 'Sign', lvl)
-
-
-_TXT = {}
-
-
-def on_skin(side, u, z, off=0.006):
-    """A point of the body's skin: side L, R, F or B; u along it, to the viewer's right."""
-    if side in 'LR':
-        s_ = 1 if side == 'L' else -1
-        return Vector((-s_ * u, s_ * (hw_at(z) + off), z))
-    s_ = 1 if side == 'F' else -1
-    return Vector(((xf_at(z) + off) if s_ > 0 else (xr_at(z) - off), s_ * u, z))
-
-
-OUT = {'L': (0, 1, 0), 'R': (0, -1, 0), 'F': (1, 0, 0), 'B': (-1, 0, 0)}
-
-
-def text(bm, t, side, at, z0, h, mat, lvl=0, fit=None, off=0.006):
-    """Words on the skin, middle at `at` (x on the sides, y on the ends), h the letters' height."""
-    key = (t, lvl)
-    if key not in _TXT:
-        c = bpy.data.curves.new('t', 'FONT'); c.body = t[::-1] if any('א' <= q <= 'ת' for q in t) else t
-        c.font = bpy.data.fonts.load('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', check_existing=True); c.resolution_u = 2 if lvl == 0 else 1
-        o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
-        me = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); me.calc_loop_triangles()
-        P = [v.co.copy() for v in me.vertices]; x0, x1 = min(p.x for p in P), max(p.x for p in P); y1 = max(p.y for p in P)
-        _TXT[key] = ([((p.x - (x0 + x1) / 2) / y1, p.y / y1) for p in P], [tuple(q.vertices) for q in me.loop_triangles], (x1 - x0) / y1)
-        o.to_mesh_clear(); bpy.data.objects.remove(o)
-    P, T, w = _TXT[key]; kx = min(h, fit / w) if fit else h; c0 = -at if side == 'L' else at if side in 'RF' else -at
-    vs = [bm.verts.new(on_skin(side, c0 + x * kx, z0 + y * h, off)) for x, y in P]
-    for q in T:
-        f = bm.faces.new([vs[i] for i in q]); f.material_index = MI[mat]; f.normal_update()
-        if f.normal.dot(Vector(OUT[side])) < 0:
-            f.normal_flip()
-
-
-def patch(bm, side, pts, mat, off=0.005):
-    face(bm, [on_skin(side, u, z, off) for u, z in pts], mat, OUT[side])
-
-
-def livery(bm, lvl):
-    """What is stuck on the paint: the light blue cable, plug and battery, the words, the round signs by the doors, the warning stripes behind."""
-    if LIV != 'w':
-        clear = lambda a, b, sd: not any(a < xa + ARCH_R + 0.05 and b > xa - ARCH_R - 0.05 for xa in AXLES) and not (sd == 'R' and any(a < q + 0.02 and b > p - 0.02 for p, q in DOORS_R))
-        for sd, sg, x1 in (('L', -1, 1.86), ('R', 1, 4.52)):
-            stops = sorted({-5.45, x1} | {xa + k * (ARCH_R + 0.05) for xa in AXLES for k in (1, -1)} | ({v for p, q in DOORS_R for v in (p - 0.02, q + 0.02)} if sd == 'R' else set()))
-            for a, b in zip(stops[:-1], stops[1:]):
-                if b <= x1 and clear(a + 0.01, b - 0.01, sd):
-                    patch(bm, sd, [(sg * a, 0.79), (sg * b, 0.79), (sg * b, 0.87), (sg * a, 0.87)], 'Cyan')
-        px, u = 1.82, -1.82                                    # (the plug, on the left behind the front wheel: the cable goes up to it)
-        Q = lambda *P, off=0.007: patch(bm, 'L', [(u + a, z) for a, z in P], 'Cyan', off)
-        Q((-0.04, 0.87), (0.04, 0.87), (0.04, 1.32), (-0.04, 1.32))
-        Q((-0.04, 1.32), (0.04, 1.32), (0.13, 1.46), (0.13, 1.68), (0.17, 1.68), (0.17, 1.74), (-0.17, 1.74), (-0.17, 1.68), (-0.13, 1.68), (-0.13, 1.46))
-        for s_ in (1, -1):
-            Q((s_ * 0.045, 1.74), (s_ * 0.095, 1.74), (s_ * 0.095, 1.98), (s_ * 0.045, 1.98))
-            if lvl == 0:
-                for dx, dz, k in ((0.30, 1.93, 1.0), (0.31, 1.42, 1.0), (0.29, 1.66, 0.45)):
-                    Q(*[(s_ * (dx + a * k), dz + b * k) for a, b in ((0.05, 0.15), (-0.05, -0.01), (0.0, -0.01), (-0.05, -0.15), (0.06, 0.03), (0.01, 0.03))])
-        for sd, ux in (('L', 5.62), ('R', -5.62)):             # (the battery at the back)
-            for a, b, c, d in ((-0.09, 0.09, 0.62, 1.04), (-0.045, 0.045, 1.04, 1.075)):
-                patch(bm, sd, [(ux + a, c), (ux + b, c), (ux + b, d), (ux + a, d)], 'Cyan')
-            if lvl == 0:
-                for k in range(4):
-                    patch(bm, sd, [(ux - 0.06, 0.66 + k * 0.095), (ux + 0.06, 0.66 + k * 0.095), (ux + 0.06, 0.72 + k * 0.095), (ux - 0.06, 0.72 + k * 0.095)], 'Band', 0.009)
-        text(bm, 'אוטובוס חשמלי', 'L', -0.70, 0.945, 0.115, 'White', lvl); text(bm, 'אוטובוס חשמלי', 'R', -1.30, 0.945, 0.105, 'White', lvl)
-        text(bm, 'אוטובוס חשמלי', 'B', 0.0, 1.36, 0.125, 'White', lvl)
-        # in front: the dark panel between the lamps, wider above, its light rim, the words on it
-        patch(bm, 'F', [(-0.40, 0.555), (0.40, 0.555), (0.70, 0.93), (-0.70, 0.93)], 'Chrome', 0.004); patch(bm, 'F', [(-0.393, 0.565), (0.393, 0.565), (0.685, 0.920), (-0.685, 0.920)], 'GlossBlack', 0.008)
-        text(bm, 'אוטובוס חשמלי', 'F', 0.10, 0.79, 0.085, 'White', lvl, off=0.013)
-        for s_ in (1, -1):                                     # (the lamps' black corners run in toward the middle)
-            patch(bm, 'F', [(s_ * 0.52, 0.505), (s_ * 0.73, 0.505), (s_ * 0.73, 0.755)], 'GlossBlack', 0.006)
-    if lvl == 0:
-        for sd, at in (('R', 4.52), ('L', 5.45), ('F', -1.0)):
-            for k in range(3 if sd == 'R' else 1 if sd == 'L' else 0):                                       # (round blue signs by the front door: a wheelchair, a pram, on foot, as plain shapes)
-                c0, zc = (at if sd == 'R' else -at), 1.03 - k * 0.0; c0 += (-0.02 - k * 0.0) if sd == 'R' else 0; zc = 1.045 if k == 0 else 0.98
-                if k:
-                    continue
-                patch(bm, sd, [(c0 + 0.065 * math.cos(a * math.pi / 8), zc + 0.065 * math.sin(a * math.pi / 8)) for a in range(16)], 'Cyan')
-                patch(bm, sd, [(c0 - 0.012 + 0.03 * math.cos(a * math.pi / 5), zc - 0.018 + 0.03 * math.sin(a * math.pi / 5)) for a in range(10)], 'White', 0.008)
-                patch(bm, sd, [(c0 - 0.022, zc - 0.01), (c0 - 0.004, zc - 0.01), (c0 - 0.004, zc + 0.045), (c0 - 0.022, zc + 0.045)], 'White', 0.009)
-        num = {'e': '2417', 'w': '1086'}.get(LIV, '3052')
-        text(bm, num, 'L', 5.15, 0.96, 0.07, 'White' if LIV != 'w' else 'Band', 1); text(bm, num, 'F', -0.43 if LIV != 'w' else 0.62, 0.81 if LIV != 'w' else 0.955, 0.05 if LIV != 'w' else 0.035, 'White', 1, off=0.013)
-    # behind: the red and yellow warning stripes over the bumper
-    for s_ in (1, -1):
-        n = 6 if lvl < 2 else 0
-        for k in range(n):
-            a = 0.24 + k * 0.09; q = [(a, 0.515), (a + 0.09, 0.515), (a + 0.13, 0.605), (a + 0.04, 0.605)]
-            patch(bm, 'B', [(s_ * u, z) for u, z in q], 'Red' if k % 2 else 'Pole')
+        groups = [(0, 3), (9, 12)]; y_start = -0.48
+    y = y_start * sgx                      # (from the viewer's left: the bus's right in front, its left at the back)
+    step = sgx                             # (toward the viewer's right)
+    for gi, (a, b) in enumerate(groups):
+        if lvl >= 1:
+            w = (b - a) * 4 * cell
+            ys = sorted([y, y + step * (w - cell)])
+            q = [(xat(z0), ys[0], z0), (xat(z0), ys[1], z0), (xat(z0 + 5 * cell), ys[1], z0 + 5 * cell), (xat(z0 + 5 * cell), ys[0], z0 + 5 * cell)]
+            face(bm, q, 'DRL', (sgx, 0, 0))
+            y += step * (w + 3 * cell)
+            continue
+        for g in range(a, b):
+            for (r, c0, c1) in GLYPHS[g]:
+                zt = z0 + (5 - r) * cell; zb = zt - cell * 0.92
+                ya = y + step * c0 * cell; yb = y + step * (c1 * cell - 0.08 * cell)
+                ys = sorted([ya, yb])
+                q = [(xat(zb), ys[0], zb), (xat(zb), ys[1], zb), (xat(zt), ys[1], zt), (xat(zt), ys[0], zt)]
+                face(bm, q, 'DRL', (sgx, 0, 0))
+            y += step * 4 * cell
+        y += step * 3 * cell
 
 
 def mirrors(bm, lvl):
@@ -719,39 +682,24 @@ def mirrors(bm, lvl):
         box(bm, (6.28, s * 1.42 - 0.12, 1.98), (6.36, s * 1.42 + 0.12, 2.42), {'*': 'GlossBlack', '-x': 'MirrorGlass'})
 
 
-def pod(bm, x0, x1, w, z1, f, b, mat='White', bulge=0.0):
-    """A housing on the roof: its nose sloping up over f metres, its back over b, the edges rounded."""
-    z0 = Z_TOP - 0.02; h = z1 - z0
-    ring_loft(bm, [rrect(x0 + b * t, x1 - f * t, -w + i, w - i, 0.10, z0 + h * k) for t, i, k in ((0, 0, 0), (0.55, 0.02, 0.62), (0.80, 0.07, 0.88), (1.0, 0.17, 1.0))], mat)
-
-
 def ac_pod(bm, lvl):
-    if LIV != 'w':                                              # (the batteries under one tall white housing, the air conditioning behind it)
-        if LIV == 'b':
-            pod(bm, -2.70, 0.85, 1.00, 3.30, 0.45, 0.35); pod(bm, -5.45, -2.80, 0.96, 3.14, 0.20, 0.30)
-            return
-        pod(bm, -1.25, 4.05, 1.02, 3.36, 0.95, 0.35); pod(bm, -3.70, -1.35, 0.96, 3.16, 0.20, 0.30); pod(bm, -5.35, -4.05, 0.90, 3.10, 0.20, 0.30)
-        if lvl == 0 and LIV == 'e':
-            for x in (2.35, 0.55):                              # (the joints of the housing, its louvres, the fans)
-                for s in (1, -1):
-                    box(bm, (x - 0.006, min(s * 0.98, s * 1.012), 2.93), (x + 0.006, max(s * 0.98, s * 1.012), 3.20), 'Rubber')
-            for xc in (-2.05, -3.05):
-                cyl(bm, (xc, 0, 3.158), (xc, 0, 3.168), 0.30, 16, 'Grille', caps=True)
-            box(bm, (-5.05, -0.5, 3.098), (-4.4, 0.5, 3.106), 'Grille')
-    else:
-        pod(bm, -0.40, 3.70, 0.98, 3.12, 1.05, 0.70, 'White')
-        if lvl == 0:
-            for k in range(4):                                  # (the slots in its side)
-                for s in (1, -1):
-                    x = 2.35 - k * 0.27
-                    face(bm, [(x, s * 0.99, 2.955), (x - 0.21, s * 0.99, 2.955), (x - 0.23, s * 0.972, 3.03), (x - 0.02, s * 0.972, 3.03)], 'Grille', (0, s, 0.2))
-            for xc in (-2.2, -4.2):                             # roof hatches
-                ring_loft(bm, [rrect(xc - 0.35, xc + 0.35, -0.35, 0.35, 0.05, Z_TOP - 0.01), rrect(xc - 0.33, xc + 0.33, -0.33, 0.33, 0.05, Z_TOP + 0.045)], 'White')
+    x0, x1, w = -0.70, 2.30, 0.95
+    ring_loft(bm, [rrect(x0, x1, -w, w, 0.10, Z_TOP - 0.01), rrect(x0, x1, -w, w, 0.10, 3.04),
+                   rrect(x0 + 0.06, x1 - 0.06, -w + 0.06, w - 0.06, 0.10, 3.10)], 'Paint')
+    if lvl == 0:
+        for xc in (0.10, 1.50):
+            for yc in (-0.45, 0.45):
+                cyl(bm, (xc, yc, 3.10), (xc, yc, 3.106), 0.26, 16, 'Grille', caps=True)
+        for xc in (-2.2, -4.2, 3.6):                        # roof hatches
+            ring_loft(bm, [rrect(xc - 0.35, xc + 0.35, -0.35, 0.35, 0.05, Z_TOP - 0.01),
+                           rrect(xc - 0.33, xc + 0.33, -0.33, 0.33, 0.05, Z_TOP + 0.045)], 'Trim')
+        ring_loft(bm, [rrect(-5.75, -4.95, -0.80, 0.80, 0.06, Z_TOP - 0.01),          # (the engine's cooling vent)
+                       rrect(-5.72, -4.98, -0.77, 0.77, 0.06, Z_TOP + 0.05)], 'Grille')
 
 
 def bumpers(bm, lvl):
-    box(bm, (LENGTH / 2 - 0.02, -1.16, 0.30), (LENGTH / 2 + 0.05, 1.16, 0.50), skirt())
-    box(bm, (-LENGTH / 2 - 0.05, -1.16, 0.30), (-LENGTH / 2 + 0.02, 1.16, 0.50), skirt())
+    box(bm, (LENGTH / 2 - 0.02, -1.16, 0.30), (LENGTH / 2 + 0.05, 1.16, 0.50), 'Trim')
+    box(bm, (-LENGTH / 2 - 0.05, -1.16, 0.30), (-LENGTH / 2 + 0.02, 1.16, 0.50), 'Trim')
     face(bm, [(LENGTH / 2 + 0.054, -0.26, 0.34), (LENGTH / 2 + 0.054, 0.26, 0.34), (LENGTH / 2 + 0.054, 0.26, 0.46),
               (LENGTH / 2 + 0.054, -0.26, 0.46)], 'Plate', (1, 0, 0))
     face(bm, [(-LENGTH / 2 - 0.054, -0.26, 0.34), (-LENGTH / 2 - 0.054, 0.26, 0.34), (-LENGTH / 2 - 0.054, 0.26, 0.46),
@@ -808,11 +756,7 @@ def lamps(bm, lvl):
             bars(bm, xf, 1, y0, y1, 0.503, 0.757, 0.010, 0.026, 'GlossBlack')
             bars(bm, xr, -1, y0r, y1r, 0.545, 1.125, 0.012, 0.026, 'GlossBlack')
             q0, q1 = Y(0.85, 1.03); box(bm, (xr - 0.056, q0, 0.39), (xr - 0.048, q1, 0.43), 'Tail')       # (the reflector in the bumper)
-            if LIV == 'w':
-                cup(bm, xf + 0.05, s * 0.93, 0.40, 0.045, 1, 'Reflector', 0)                               # (a fog lamp in the bumper)
-            else:
-                for k in range(5):                                                                         # (the day lights: a row of five)
-                    q0, q1 = Y(0.66 + k * 0.075, 0.70 + k * 0.075); box(bm, (xf + 0.045, q0, 0.395), (xf + 0.058, q1, 0.435), 'DRL')
+            cup(bm, xf + 0.05, s * 0.93, 0.40, 0.045, 1, 'Reflector', 0)                                   # (a fog lamp in the bumper)
     if lvl == 0:
         box(bm, (xr - 0.012, -0.22, 2.462), (xr + 0.004, 0.22, 2.490), 'Brake')                            # (the high brake light)
 
@@ -830,7 +774,7 @@ def seams(bm):
     clear = lambda x: all(abs(x - xa) > ARCH_R + 0.08 for xa in AXLES)
     for sg in (1, -1):
         doors = DOORS_R if sg < 0 else [DDOOR]
-        xs = [x for x in (4.40, 2.45, 1.30, 0.15, -1.00, -1.95, -3.42, -4.55, -5.55) if clear(x) and not any(a - 0.05 < x < b + 0.05 for a, b in doors)]
+        xs = [x for x in (5.55, 4.40, 2.45, 1.30, 0.15, -1.00, -1.95, -3.42, -4.55, -5.55) if clear(x) and not any(a - 0.05 < x < b + 0.05 for a, b in doors)]
         for x in xs:
             vline(x, sg, 0.43, 0.93)
         # (between the joints: the flaps' lower edge)
@@ -859,20 +803,15 @@ def seams(bm):
     for yc in (-0.5, 0.5):
         box(bm, (xr - 0.014, yc - 0.06, z1 - 0.012), (xr + 0.002, yc + 0.06, z1 + 0.03), 'DarkMetal')
     box(bm, (xr - 0.012, -0.09, 1.20), (xr + 0.002, 0.09, 1.235), 'GlossBlack')
-    for k in range(7 if LIV == 'w' else 0):               # (louvres: slats leaning out and down)
+    for k in range(7):                                    # (louvres: slats leaning out and down)
         z = 0.640 + k * 0.045
         face(bm, [(xr + 0.0, -0.59, z + 0.032), (xr + 0.0, 0.59, z + 0.032), (xr - 0.020, 0.59, z), (xr - 0.020, -0.59, z)], 'Band2', (-1, 0, 0.6))
         face(bm, [(xr - 0.020, -0.59, z), (xr - 0.020, 0.59, z), (xr - 0.001, 0.59, z - 0.004), (xr - 0.001, -0.59, z - 0.004)], 'Grille', (0, 0, -1))
     # in front: the grille's slats, the joint of the front panel
-    for k in range(0):
+    for k in range(4):
         z = 0.578 + k * 0.038
         box(bm, (xf - 0.002, -0.385, z), (xf + 0.014, 0.385, z + 0.014), 'Trim')
-    if LIV == 'w':
-        box(bm, (xf - 0.002, -1.05, 0.62 - w), (xf + d, 1.05, 0.62 + w), 'Rubber', skip=('-x',))
-    for sg in ((1, -1) if LIV != 'w' else (1,)):               # (the grilles in the skirt by the back wheel)
-        for x0, x1 in ((-4.45, -3.85), (-5.30, -4.75)) if sg > 0 else ((-5.30, -4.80),):
-            for k in range(6):
-                y = hw_at(0.5); lo, hi = sorted((sg * (y - 0.002), sg * (y + 0.004))); box(bm, (x0, lo, 0.52 + k * 0.035), (x1, hi, 0.54 + k * 0.035), 'Grille')
+    box(bm, (xf - 0.002, -1.05, 0.80 - w), (xf + d, 1.05, 0.80 + w), 'Rubber', skip=('-x',))
 
 
 def interior(bm, lvl):
@@ -1100,84 +1039,49 @@ def to_object(bm, name, offset=Vector()):
     return ob
 
 
-def halve(bm, lvl):
-    """The 18 m bus: each half is the 12 m one cut across, and the grey folding part's own half put on the cut (the back half's with a round
-    drum at the joint, so that no gap opens on a bend)."""
-    if LIV not in 'ab':
-        return
-    x = CUT_A if LIV == 'a' else CUT_B; sg = 1 if LIV == 'a' else -1
-    bmesh.ops.bisect_plane(bm, geom=list(bm.verts) + list(bm.edges) + list(bm.faces), plane_co=(x, 0, 0), plane_no=(1, 0, 0), clear_inner=sg > 0, clear_outer=sg < 0)
-    if bm.verts and lvl is not None:
-        j = JOINT_A if LIV == 'a' else JOINT_B; n = (8, 4, 1)[lvl]
-        def ring(px, i):
-            w, z0, z1, c = 1.225 - i, 0.42 + i, 2.84 - i, 0.16
-            return [(px, w, z0 + c), (px, w, z1 - c), (px, w - c, z1), (px, -w + c, z1), (px, -w, z1 - c), (px, -w, z0 + c), (px, -w + c, z0), (px, w - c, z0)]
-        R_ = [ring(x + (j - x) * k / (2 * n), 0.055 if k % 2 else 0.0) for k in range(2 * n + 1)]
-        for a, b in zip(R_[:-1], R_[1:]):
-            for k in range(8):
-                k1 = (k + 1) % 8; m = sum((Vector(q) for q in (a[k], a[k1], b[k], b[k1])), Vector()) / 4
-                face(bm, [a[k], a[k1], b[k1], b[k]], 'Fold', (0, m.y, m.z - 1.63))
-        if LIV == 'b':
-            m = (48, 24, 12)[lvl]; P = [(j + (1.16 - (0.05 if k % 2 and lvl < 2 else 0)) * math.cos(2 * math.pi * k / m), (1.16 - (0.05 if k % 2 and lvl < 2 else 0)) * math.sin(2 * math.pi * k / m)) for k in range(m)]
-            for k in range(m):
-                (ax, ay), (bx, by) = P[k], P[(k + 1) % m]; face(bm, [(ax, ay, 0.46), (bx, by, 0.46), (bx, by, 2.80), (ax, ay, 2.80)], 'Fold', ((ax + bx) / 2 - j, (ay + by) / 2, 0))
-            face(bm, [(a, b, 2.80) for a, b in P], 'Fold', (0, 0, 1))
-
-
-ALL_DOORS, ALL_PANES = list(DOORS_R), list(PANES_R)
-
-
-def build(liv):
-    global LIV, AXLES, DOORS_R, PANES_R
-    LIV = liv; N_ = PRE[liv]
-    AXLES = (XR_AX,) if liv == 'b' else (XF_AX, XR_AX)
-    DOORS_R = ALL_DOORS[:2] if liv == 'a' else ALL_DOORS; PANES_R = ALL_PANES + ([(-4.75, -3.45, False)] if liv == 'a' else [])
+def build():
     # the near model
     door_bm = bmesh.new()
     body = shell(0, door_bm)
     sign(body, True, 0); sign(body, False, 0)
-    mirrors(body, 0); ac_pod(body, 0); bumpers(body, 0); lamps(body, 0); seams(body); interior(body, 0); livery(body, 0)
+    mirrors(body, 0); ac_pod(body, 0); bumpers(body, 0); lamps(body, 0); seams(body); interior(body, 0)
     # the driver's door: its inside (a lining below the window), its edges
     yi = HW0 - 0.04
     x0, x1 = DDOOR
     face(door_bm, [(x0, yi, 0.42), (x1, yi, 0.42), (x1, yi, 1.13), (x0, yi, 1.13)], 'Interior', (0, -1, 0))
     for (p, q) in (((x0, 0.42), (x1, 0.42)), ((x1, 0.42), (x1, 2.45)), ((x1, 2.45), (x0, 2.45)), ((x0, 2.45), (x0, 0.42))):
         face(door_bm, [(p[0], hw_at(p[1]), p[1]), (q[0], hw_at(q[1]), q[1]), (q[0], yi, q[1]), (p[0], yi, p[1])], 'GlossBlack')
+    box(door_bm, (x0 + 0.12, HW0 - 0.002, 1.00), (x0 + 0.30, HW0 + 0.025, 1.05), 'DarkMetal', skip=('-y',))   # the handle
     for f in door_bm.faces:
         if f.material_index == MI['GlossBlack'] and abs(f.normal.y) < 0.5:
             c = f.calc_center_median(); f.normal_update()
             if f.normal.dot(Vector((c.x - (x0 + x1) / 2, 0, c.z - 1.4))) < 0:
                 f.normal_flip()
-    if liv == 'b':
-        door_bm.clear(); box(door_bm, (-4.0, -0.02, 0.6), (-3.98, 0.0, 0.62), 'Interior')          # (no driver's door on it: a crumb inside)
-    halve(body, 0)
     objs = {}
-    objs['body'] = to_object(body, N_ + '_body')
-    objs['door'] = to_object(door_bm, N_ + '_door', offset=HINGE)
-    objs['wheel'] = to_object(wheel_bm(0), N_ + '_wheel')
-    objs['steer'] = to_object(steering_bm(), N_ + '_steer', offset=WHEEL_C)
+    objs['body'] = to_object(body, 'bus_body')
+    objs['door'] = to_object(door_bm, 'bus_door', offset=HINGE)
+    objs['wheel'] = to_object(wheel_bm(0), 'bus_wheel')
+    objs['steer'] = to_object(steering_bm(), 'bus_steer', offset=WHEEL_C)
     # the far models: lod1 (lighter shell and cabin, the four wheels), lod2 (no cabin, the glass dark)
     b1 = shell(1)
-    sign(b1, True, 1); sign(b1, False, 1); mirrors(b1, 1); ac_pod(b1, 1); bumpers(b1, 1); lamps(b1, 1); interior(b1, 1); livery(b1, 1)
-    halve(b1, 1); lod_wheels(b1, 1)
-    objs['lod1'] = to_object(b1, N_ + '_lod1')
+    sign(b1, True, 1); sign(b1, False, 1); mirrors(b1, 1); ac_pod(b1, 1); bumpers(b1, 1); lamps(b1, 1); interior(b1, 1)
+    lod_wheels(b1, 1)
+    objs['lod1'] = to_object(b1, 'bus_lod1')
     b2 = shell(2)
     for s in (1, -1):
         box(b2, (6.28, s * 1.42 - 0.10, 2.0), (6.36, s * 1.42 + 0.10, 2.40), 'GlossBlack')
-    ac_pod(b2, 2); livery(b2, 2)
+    ring_loft(b2, [rrect(-0.70, 2.30, -0.95, 0.95, 0.10, Z_TOP - 0.01), rrect(-0.64, 2.24, -0.89, 0.89, 0.10, 3.10)], 'Paint')
     face(b2, [(LENGTH / 2 + 0.004, -0.26, 0.34), (LENGTH / 2 + 0.004, 0.26, 0.34), (LENGTH / 2 + 0.004, 0.26, 0.46),
               (LENGTH / 2 + 0.004, -0.26, 0.46)], 'Plate', (1, 0, 0))
     face(b2, [(-LENGTH / 2 - 0.004, -0.26, 0.34), (-LENGTH / 2 - 0.004, 0.26, 0.34), (-LENGTH / 2 - 0.004, 0.26, 0.46),
               (-LENGTH / 2 - 0.004, -0.26, 0.46)], 'Plate', (-1, 0, 0))
-    halve(b2, 2); lod_wheels(b2, 2)
-    objs['lod2'] = to_object(b2, N_ + '_lod2')
+    lod_wheels(b2, 2)
+    objs['lod2'] = to_object(b2, 'bus_lod2')
     b = objs['body']
     n = WHEEL_N.normalized()
     b['steer_c'] = [round(WHEEL_C.y, 4), round(WHEEL_C.z, 4), round(WHEEL_C.x, 4)]
     b['steer_n'] = [round(n.y, 4), round(n.z, 4), round(n.x, 4)]
-    if liv in 'ab':                                            # (the joint, and the part of the 12 m each half fills: its middle and length)
-        b['hitch'] = JOINT_A if liv == 'a' else JOINT_B; lo, hi = (JOINT_A, LENGTH / 2) if liv == 'a' else (-LENGTH / 2, JOINT_B); b['mid'] = (lo + hi) / 2; b['part'] = hi - lo
-    b['wheels_front'] = round(XF_AX if liv != 'b' else XR_AX, 4); b['wheels_rear'] = round(XR_AX, 4)
+    b['wheels_front'] = round(XF_AX, 4); b['wheels_rear'] = round(XR_AX, 4)
     b['track'] = round(TRACK / 2, 4); b['wheel_r'] = round(R, 4)
     b['half_width'] = HW0; b['length'] = LENGTH
     b['seat'] = [round(H.y, 4), round(H.z, 4), round(H.x, 4)]
@@ -1224,11 +1128,11 @@ def checks(objs):
                 fails.append('tyre outside the arch at lock %.2f' % a)
     if w[:, 1].max() + TRACK / 2 > HW0:
         fails.append('tyre beyond the body: %.3f' % (w[:, 1].max() + TRACK / 2))
-    for k, lim in ((objs['lod1'].name, 5200), (objs['lod2'].name, 1500)):
+    for k, lim in (('bus_lod1', 2500), ('bus_lod2', 600)):
         if out[k]['triangles'] > lim:
             fails.append('%s: %d triangles (%d)' % (k, out[k]['triangles'], lim))
-    near = sum(out[k]['triangles'] for k in (objs['body'].name, objs['door'].name, objs['wheel'].name))
-    if near > 20000:
+    near = sum(out[k]['triangles'] for k in ('bus_body', 'bus_door', 'bus_wheel'))
+    if near > 12000:
         fails.append('near model %d triangles' % near)
     out['near_triangles'] = near
     out['fails'] = fails
@@ -1312,34 +1216,19 @@ def renders(objs):
 
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    both = {}; out = {}
-    for liv in ('e', 'w', 'a', 'b'):
-        objs = both[liv] = build(liv)
-        rep = checks(objs)
-        log(json.dumps({k: v for k, v in rep.items() if isinstance(v, dict)}, indent=None))
-        log(liv, 'near', rep['near_triangles'], 'FAILS' if rep['fails'] else 'ok', rep['fails'])
-        rep['extras'] = {k: objs['body'][k] if not hasattr(objs['body'][k], 'to_list') else objs['body'][k].to_list() for k in objs['body'].keys()}
-        out[PRE[liv]] = rep
+    objs = build()
+    rep = checks(objs)
+    log(json.dumps({k: v for k, v in rep.items() if isinstance(v, dict)}, indent=None))
+    log('near', rep['near_triangles'], 'FAILS' if rep['fails'] else 'ok', rep['fails'])
+    os.makedirs(OUTDIR, exist_ok=True)
     path = os.path.join(OUTDIR, 'bus.glb')
-    export([o for v in both.values() for o in v.values()], path)
-    json.dump(out, open(os.path.join(OUTDIR, 'bus_report.json'), 'w'), indent=1, ensure_ascii=False)
+    export(list(objs.values()), path)
+    rep['extras'] = {k: objs['body'][k] if not hasattr(objs['body'][k], 'to_list') else objs['body'][k].to_list()
+                     for k in objs['body'].keys()}
+    json.dump(rep, open(os.path.join(OUTDIR, 'bus_report.json'), 'w'), indent=1, ensure_ascii=False)
     log('wrote', path, '%.0f KB' % (os.path.getsize(path) / 1e3))
     if RENDERS:
-        liv = os.environ.get('BUS_LIV', 'e')
-        for k, v in both.items():
-            for o in v.values():
-                o.hide_render = k != liv
-        game_materials()[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = srgb('#1d3f8e' if liv != 'w' else '#e6e7e6') + (1,)
-        if liv == 'a':                                         # (the whole 18 m bus on a bend, by its middle models)
-            for o in both['a'].values():
-                o.hide_render = True
-            for k in 'ab':
-                both[k]['body'].hide_render = False
-            cam = studio(); t = math.radians(-28); o = both['b']['body']; o.rotation_euler = (0, 0, t); o.location = Vector((JOINT_A, 0, 0)) - Vector((math.cos(t), math.sin(t), 0)) * JOINT_B
-            os.makedirs(RENDERS, exist_ok=True)
-            shoot(cam, 'bus_bend1', (13.0, -17.0, 5.5), (-3.5, 0, 1.2), 32); shoot(cam, 'bus_bend2', (-3.0, 20.0, 5.5), (-3.5, 0, 1.2), 32)
-            return
-        renders(both[liv])
+        renders(objs)
 
 
 if not os.environ.get('BUS_NOMAIN'):
