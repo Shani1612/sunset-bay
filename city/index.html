@@ -1430,6 +1430,7 @@ function cubeLater(size,near,far,x,y,z,done,hide,dead){const rt=new THREE.WebGLC
   cc.position.set(x,y,z);cc.updateMatrixWorld(true);CUBES.push({rt,cc,done,hide,dead,i:0});}
 function cubeStep(){const J=CUBES[0];if(!J||WARM.q.length&&!J.i&&(J.w=(J.w||0)+1)<240)return;
   if(J.dead&&J.dead()){CUBES.shift();J.done(J.rt);return;}
+  if(J.half&&(J.h=!J.h))return;      // (every other frame)
   const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,T=J.rt.texture;sm.autoUpdate=false;sm.needsUpdate=false;if(J.hide)J.hide(true);
   T.generateMipmaps=J.i===5;renderer.setRenderTarget(J.rt,J.i);renderer.render(scene,J.cc.children[J.i]);renderer.setRenderTarget(null);if(J.hide)J.hide(false);
   sm.autoUpdate=au;sm.needsUpdate=nu;if(++J.i===6){CUBES.shift();J.done(J.rt);}}
@@ -1462,8 +1463,8 @@ function streetTick(dt){const S=STREET,U=S.U;if(!S.on)return;const dead=QI>=3||B
   if(dead||S.busy||CUBES.length||U.sK.value<1&&S.n1)return;const c=player.car,x=c?c.x:player.x,z=c?c.z:player.z,v=c?Math.abs(c.v):0;
   if(S.n1&&Math.hypot(x-S.at.x,z-S.at.z)<Math.max(8,v*1.1)&&Math.abs(NIGHT.n-S.n)<0.08)return;
   S.busy=true;S.n=NIGHT.n;const g=c?c.y:player.y||0;S.at=new THREE.Vector4(x,g+1.1,z,g);const rt=S.R[S.i]||(S.R[S.i]=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,encoding:THREE.sRGBEncoding}));
-  const cc=new THREE.CubeCamera(0.4,160,rt);cc.position.set(x,g+1.1,z);cc.updateMatrixWorld(true);
-  CUBES.push({rt,cc,i:0,hide:streetHide,done:()=>{S.busy=false;S.i^=1;U.sA.value=S.n1?U.sB.value:rt.texture;U.sPA.value.copy(U.sPB.value);U.sB.value=rt.texture;U.sPB.value.copy(S.at);U.sK.value=S.n1?0:1;S.n1=1;}});}
+  const cc=new THREE.CubeCamera(0.4,110,rt);cc.position.set(x,g+1.1,z);cc.updateMatrixWorld(true);
+  CUBES.push({rt,cc,i:0,half:1,hide:streetHide,done:()=>{S.busy=false;S.i^=1;U.sA.value=S.n1?U.sB.value:rt.texture;U.sPA.value.copy(U.sPB.value);U.sB.value=rt.texture;U.sPB.value.copy(S.at);U.sK.value=S.n1?0:1;S.n1=1;}});}
 const CARS={},PROPS={};
 // (how many of each there are in the street: small ones and crossovers the most, white taxis, a few vans, pickups and coupes)
 const CAR_MIX=[].concat(...[['hatch',5],['city',6],['sedan',5],['wagon',2],['cross',6],['suv',2],['pickup',1],['van',2],['coupe',1],['taxi',3]].map(([k,n])=>Array(n).fill(k)));
@@ -6435,7 +6436,7 @@ const CAR_POOL=MOBILE?7:15,VPOOL={};
 // roof box, a bicycle or a surfboard, the near cars' a mesh on the body, the far ones' instanced)
 function carLooks(c){const r=Math.random;
   c.tint=r()<0.5?0:r()<0.7?0.5:1;
-  const q=r();c.rimI=q<0.55?0:q<0.75?1:q<0.87?2:q<0.94?3:4;c.rimC=c.rimI?lc(['','#141518','#3c3f44','#d9d9d6','#7a5a2e'][c.rimI]):null;
+  const q=r();c.rimI=q<0.55?0:q<0.75?1:q<0.87?2:q<0.94?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#141518','#3c3f44','#d9d9d6','#7a5a2e'][c.rimI]):null;
   c.two=r()<0.13&&!/pickup|van/.test(c.kind)&&c.hex!=='#121316'&&c.hex!=='#4a4e54';
   if(r()<0.18&&!/pickup|van|coupe/.test(c.kind)){const t=r();c.rack=t<0.5?1:t<0.75?2:3;
     const P=[['#1b1c1f','#2a2c30','#d8d8d4','#3b3f45'],['#c0392b','#1f6fb2','#2e2e2e','#e2c21c','#2a8a4a'],['#f2efe6','#3fb3c9','#f08a24','#e8d44d','#e5e1d6']][c.rack-1];c.rackI=Math.floor(r()*P.length);c.rackC=lc(P[c.rackI]);}
