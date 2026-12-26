@@ -103,5 +103,8 @@ What was wrong, and what was done:
   lines (their dust was lighter than the paint). Silver, white and the taxis are darker. Rims are metal, not chalk.
 - Rear windows: the heater's copper threads were thinner than a pixel and drew broken white dashes: not drawn.
 - The middle models (`car/lods.py`): closed wheel wells, no chips of the lining through the doors, no sliver across the wheels, plates in front of the bumper, the pickup's bed open and its bumper whole.
-  Up to 8 whole cars nearby at the two best qualities (5 before).
+  Up to 6 whole cars nearby at the two best qualities (5 before).
 - The bus (`blender/make_bus.py`): round lamps with bowls and lenses in black housings (they were flat coloured squares), louvres and an engine door, flaps with joints and catches, rubber lips round the wheels, marker lamps.
+- Night: the deep paint is let go of after dark (it was black under the street lamps); the bus's red lamps burn red, not orange.
+- Phone memory (`mem_phone.js`): at shop 109 GPU 259 + JS 166 + backing 215 MB. Further on, once the tour has crossed to the other side of the city, it rises to about 345 + 170 + 270 and stays there:
+  above the 680 MB aim. Not the cars (their phone models are the same size as before); open.

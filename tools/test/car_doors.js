@@ -1,5 +1,5 @@
 /* every door, boot and bonnet of the cars: opens, holds, shuts; beside another car and beside a wall it stops short.
-   In the open game (live.js): (echo 'window.KS="hatch city"'; cat tools/test/car_doors.js) | curl -s --data-binary @- 127.0.0.1:9099/eval */
+   In the open game (live.js): (echo 'window.KS="hatch city";'; cat tools/test/car_doors.js) | curl -s --data-binary @- 127.0.0.1:9099/eval */
 (async()=>{const out={},D=g.dev,S0=[g.player.x+3,g.player.z],wait=ms=>new Promise(r=>setTimeout(r,ms));
 for(const k of (window.KS||'hatch city sedan wagon cross suv pickup van coupe taxi').split(' ')){
   const c=g.prof.makeCar(k,'#59636b');c.mode='parked';c.x=S0[0];c.z=S0[1];c.y=g.groundY(c.x,c.z);c.a=c.prevA=0.6;window.C=c;const hid=[];

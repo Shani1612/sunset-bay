@@ -292,7 +292,8 @@ const LAMPF={N:256,S:320,k:{value:0},o:{value:new THREE.Vector4(0,0,1/320,0)},t:
   Object.defineProperty(THREE.Material.prototype,'onBeforeCompile',{configurable:true,get(){let w=this._obW;if(!w){const M=this,ob=this._ob;w=this._obW=function(sh,r){sh.uniforms.lampT=LAMPF.t;sh.uniforms.lampO=LAMPF.o;sh.uniforms.lampK=LAMPF.k;if(ob)ob.call(M,sh,r);};w.toString=()=>ob?ob.toString():'';}return w;},
     set(f){this._ob=f;this._obW=null;}});})();
 // fills the picture round (x,z): each lamp a round pool, each open shop a sheet of light before its glass (and its room)
-function tlvLampField(force){const F=LAMPF,n=NIGHT.n*(BM.on?1+0.9*smoothS(500,2400,BM.d):1);F.k.value=n>0.02?n*(1+0.9*WX.wet):0;if(n<=0.02)return;      // (a wet street throws the lamps' light about: without it the darker wet asphalt was black)
+function tlvLampField(force){const F=LAMPF,n=NIGHT.n*(BM.on?1+0.9*smoothS(500,2400,BM.d):1);CARLK.value.x=0.5+0.4*Math.max(0,NIGHT.n);F.k.value=n>0.02?n*(1+0.9*WX.wet):0;      // (at night the deep paint would be black)
+ if(n<=0.02)return;      // (a wet street throws the lamps' light about: without it the darker wet asphalt was black)
   const px=BM.on?BM.x:player.x,pz=BM.on?BM.z:player.z;
   const key=TLVST.shops.map(S=>S.dark?1:0).join('');if(!force&&key===F.key&&Math.hypot(px-F.x,pz-F.z)<45)return;F.key=key;F.x=Math.round(px);F.z=Math.round(pz);
   const N=F.N,m=F.S/N,D=F.T.image.data,A=F.A||(F.A=new Float32Array(N*N*3));A.fill(0);const x0=F.x-F.S/2,z0=F.z-F.S/2;
@@ -6465,13 +6466,14 @@ vec3 lampGlow(vec3 m,float hi){float w=min(m.r,min(m.g,m.b));m-=w;vec3 g;
 `;
 // (the tail lamps' cover is dark red, as on the whole car: on the light models' picture it is black)
 const TAIL_RED='if(vLP.z<0.0)diffuseColor.rgb+=vec3(0.085,0.007,0.011)*(1.0-smoothstep(0.12,0.5,dot(diffuseColor.rgb,vec3(0.333))));';
+const LAMP_KEEP='if(lgE.r>0.2)gl_FragColor.gb=mix(gl_FragColor.gb,min(gl_FragColor.gb,gl_FragColor.r*max(lgE.gb/lgE.r*1.4,vec2(0.05,0.035))),smoothstep(0.2,0.8,lgE.r));';
 function lampLook(m,U,full){
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U,{uLampK:LAMPK,uFNn:LAMPNN});
     sh.vertexShader=(full?'attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying vec4 vM;':'')+'varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;'+(full?'vC=_col;vM=_mr;':''));
     let f=sh.fragmentShader;if(full)f=f.replace('#include <color_fragment>','diffuseColor.rgb=vM.rgb*vM.rgb;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.a;');else f=f.replace('#include <color_fragment>','#include <color_fragment>\n'+TAIL_RED);
     sh.fragmentShader=LAMP_GLSL+'uniform float uFNn;\n'+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a)*(vLP.z>0.0?1.3+3.0*uFNn:3.4+1.6*uFNn);vec3 lgE=totalEmissiveRadiance;':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0)*(1.0+1.2*uFNn);vec3 lgE=totalEmissiveRadiance;')
       // (a strong red or amber stays its colour: the film curve alone turns it white)
-      .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(lgE.r>0.2)gl_FragColor.gb=mix(gl_FragColor.gb,min(gl_FragColor.gb,gl_FragColor.r*max(lgE.gb/lgE.r*1.4,vec2(0.05,0.035))),smoothstep(0.2,0.8,lgE.r));');};
+      .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\n'+LAMP_KEEP);};
   m.customProgramCacheKey=()=>'lamp'+(full?'F':'');return m;}
 function lampMat(T){
   if(T.k2){const U={uRun:{value:new THREE.Vector4()},uSig:{value:new THREE.Vector4()}},m=T.body.parts.find(p=>p.name==='Lamps').mat.clone();m.emissive=new THREE.Color(1,1,1);
@@ -6481,6 +6483,9 @@ function lampMat(T){
   tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;
   const m=(base?base.mat:new THREE.MeshStandardMaterial({color:0x888888})).clone();
   m.emissiveMap=tex;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=2.4;
+  // (the bus: its red stays red too, as in lampLook)
+  m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\nvec3 lgE=totalEmissiveRadiance;lgE.gb*=lgE.gb/max(lgE.r,0.001);')
+    .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\n'+LAMP_KEEP);};m.customProgramCacheKey=()=>'lampB';
   return {mat:m,tex,data,key:''};
 }
 function setLamps(c,on){   // on: {drl,low,high,tail,brake,indL,indR,reverse} in 0..1
@@ -6618,7 +6623,7 @@ function fullOpen(v,c){const F=v.full;if(!F||!F.on)return;let any=false;
   const hood=!!(c.jt&&c.jt.hood&&c.jt.hood.a>0.002),cut=any?hood?2:1:0;if(cut===F.cut)return;F.cut=cut;
   for(const m of F.one)m.visible=!any;for(const m of F.split)m.visible=any;for(const m of F.bay)m.visible=hood;}
 function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?2:0)+(QI>=2?14:22)||c===player.car))N.push(c);
-  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:QI>=2?FULLC.n:FULLC.n&&FULLC.n+5);
+  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:QI>=2?FULLC.n:FULLC.n&&FULLC.n+3);
   for(const c of ALLCARS)if(c.vis&&c.vis.full&&c.vis.full.on&&!W.includes(c))fullShow(c.vis,false);
   let one=0;for(const c of W){if(!c.vis.full){if(!FULLC.k[c.kind==='taxi'?'wagon':c.kind]){fullLoad(c.kind);continue;}if(one++)continue;if(!fullIn(c.vis))continue;}
     const F=c.vis.full;F.tint.value=c.tint||0;if(F.J){if(WARM.q.includes(F.J))continue;F.J=null;}fullShow(c.vis,true);}}
