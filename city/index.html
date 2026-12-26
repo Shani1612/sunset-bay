@@ -5787,7 +5787,7 @@ const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#
 // silvers, few blacks and few whites
 const PLAINCOL=new Set(['#0e0f11','#8a1216','#a9a9a3']);   // (plain paints; the rest have flakes under the lacquer)
 const CARCOLS=[].concat(...[['#8a1216',3],['#6e1219',1.5],['#1a4585',3],['#17376b',1.5],['#22658a',1.5],['#195b61',1.5],['#1f5c3d',2],['#5a6636',1],['#9a3f0d',2],['#c0941c',0.5],
-  ['#8b7650',1],['#5d6166',2.5],['#7b8085',2.5],['#2e3135',2],['#0e0f11',1.5],['#a9a9a3',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
+  ['#8b7650',1],['#6a6f74',2.5],['#8b9095',2.5],['#2e3135',2],['#0e0f11',1.5],['#a9a9a3',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
   const amp=Math.min(1,speed/2.2)*(speed>3.5?0.7:0.45),s=Math.sin(p.phase)*amp;
@@ -6463,10 +6463,12 @@ vec3 lampGlow(vec3 m,float hi){float w=min(m.r,min(m.g,m.b));m-=w;vec3 g;
   else g=vec3(1.0,0.012,0.004)*(m.r*(uRun.w+1.5*uSig.x)+m.g*1.7*uSig.x)+vec3(1.0,0.98,0.95)*w*uSig.w;
   return (g+vec3(1.0,0.2,0.005)*m.b*1.5*(vLP.x>-0.3?uSig.y:uSig.z))*uLampK;}
 `;
+// (the tail lamps' cover is dark red, as on the whole car: on the light models' picture it is black)
+const TAIL_RED='if(vLP.z<0.0)diffuseColor.rgb+=vec3(0.085,0.007,0.011)*(1.0-smoothstep(0.12,0.5,dot(diffuseColor.rgb,vec3(0.333))));';
 function lampLook(m,U,full){
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U,{uLampK:LAMPK,uFNn:LAMPNN});
     sh.vertexShader=(full?'attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying vec4 vM;':'')+'varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;'+(full?'vC=_col;vM=_mr;':''));
-    let f=sh.fragmentShader;if(full)f=f.replace('#include <color_fragment>','diffuseColor.rgb=vM.rgb*vM.rgb;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.a;');
+    let f=sh.fragmentShader;if(full)f=f.replace('#include <color_fragment>','diffuseColor.rgb=vM.rgb*vM.rgb;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.a;');else f=f.replace('#include <color_fragment>','#include <color_fragment>\n'+TAIL_RED);
     sh.fragmentShader=LAMP_GLSL+'uniform float uFNn;\n'+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a)*(vLP.z>0.0?1.3+3.0*uFNn:3.4+1.6*uFNn);vec3 lgE=totalEmissiveRadiance;':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0)*(1.0+1.2*uFNn);vec3 lgE=totalEmissiveRadiance;')
       // (a strong red or amber stays its colour: the film curve alone turns it white)
       .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(lgE.r>0.2)gl_FragColor.gb=mix(gl_FragColor.gb,min(gl_FragColor.gb,gl_FragColor.r*max(lgE.gb/lgE.r*1.4,vec2(0.05,0.035))),smoothstep(0.2,0.8,lgE.r));');};
@@ -8658,7 +8660,7 @@ function farCarMat(T){const WH={value:new THREE.Vector4(T.x.wheels_front,T.x.whe
 #ifdef USE_COLOR
   fC=mix(fC,vColor,step(0.5,vC.a));
 #endif
-  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;if(vC.a>0.5){`+CAR_TONE+`}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
+  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;if(vM.z>0.5){${TAIL_RED}}if(vC.a>0.5){`+CAR_TONE+`}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
   if(vC.a>0.5){metalnessFactor=0.2;roughnessFactor=0.5;}      // (as the near cars' paints)
   else if(vM.x>0.6&&vM.z<0.5){metalnessFactor*=${MOBILE?0.45:0.7};diffuseColor.rgb*=${MOBILE?1.7:1.2};}`)      // (the rims, too)
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vM.z>0.5?lampGlow(texture2D(emissiveMap,vUv).rgb,0.0):vec3(0.0);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat*=step(0.5,vC.a);\nif(vC.a>0.5)material.specularColor*=0.35;\n#endif');

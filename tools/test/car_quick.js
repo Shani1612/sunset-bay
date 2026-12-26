@@ -1,6 +1,6 @@
 /* One car close up from several sides with few frames, in the open game (live.js), an expression: window.KD = kind, window.HX = paint, window.VW = views. */
 (async()=>{const W=()=>new Promise(r=>setTimeout(r,15)),S=window.__at||(window.__at={x:361.46,z:13.56,y:0,a:-.6}),s=Math.sin(S.a),q=Math.cos(S.a),out=[],k=window.KD||'sedan';
-const COL={hatch:'#8a1216',city:'#1a4585',sedan:'#6b7075',wagon:'#1f5c3d',cross:'#195b61',suv:'#5a6636',pickup:'#9a3f0d',van:'#5d6166',coupe:'#17376b',taxi:'#a9a9a3',bus:'#1d5c66'};
+const COL={hatch:'#8a1216',city:'#1a4585',sedan:'#8b9095',wagon:'#1f5c3d',cross:'#195b61',suv:'#5a6636',pickup:'#9a3f0d',van:'#6a6f74',coupe:'#17376b',taxi:'#a9a9a3',bus:'#1d5c66'};
 for(const c of g.cars)if(c.__t)c.hidden=true;const c=g.prof.makeCar(k,window.HX||COL[k]);c.__t=1;c.two=false;c.rimI=0;c.rimC=null;c.tint=.5;c.mode='parked';c.x=S.x;c.z=S.z;c.y=S.y;c.a=c.prevA=S.a;c.v=0;
 g.player.x=S.x+q*7;g.player.z=S.z-s*7;const L=c.len/2,H=c.hw,w=(f,l,h)=>[S.x+s*f+q*l,S.y+h,S.z+q*f-s*l];
 const X=g.dev(`JSON.stringify(CARS['${k}'].x)`),x=JSON.parse(X);
