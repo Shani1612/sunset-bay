@@ -12,19 +12,24 @@ vec3 busIn(vec3 p,vec3 n){float side=step(.6,abs(n.x)),z=side>.5?p.z:p.x+7.;floa
  c=mix(c,vec3(.014,.030,.085),seat*side*.85);float q=abs(fract(z/1.56+.2)-.5)*1.56;c=mix(c,vec3(.30,.19,.02),(1.-smoothstep(.014,.026,q))*side*.8);
  return c*mix(.45,1.,side);}
 `;
+/* the bellows between the two halves: every ring turns with its place between them, on a curve through the joint */
+const BEND = 'uniform float uBend;uniform vec2 uBel;';
+const bend = m => { const b = m.onBeforeCompile, U = m.userData.uB = { uBend: { value: 0 }, uBel: { value: null } }; m.onBeforeCompile = function (sh, r) { if (b) b.call(this, sh, r); Object.assign(sh.uniforms, U);
+  sh.vertexShader = BEND + '\n' + sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nfloat bt=clamp((position.z-uBel.x)/(uBel.y-uBel.x),0.,1.),ba=uBend*bt,bc=cos(ba),bs=sin(ba);objectNormal=vec3(objectNormal.x*bc+objectNormal.z*bs,objectNormal.y,objectNormal.z*bc-objectNormal.x*bs);')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec2 e=uBel.y*vec2(sin(uBend),cos(uBend))*bt*bt+vec2(0.,uBel.x)*(1.-bt)*(1.-bt);transformed=vec3(e.x+position.x*bc,position.y,e.y-position.x*bs);}'); }; const k = m.customProgramCacheKey; m.customProgramCacheKey = function () { return 'bend' + (k ? k.call(this) : ''); }; return m; };
 class BusRig extends CarRig {
   constructor(scene, THREE, opt) {
     super(scene, THREE, opt); const p = this.meta.prefix + '_', V = a => new THREE.Vector3().fromArray(a); this.pre = p; this.steers = []; this.wheels = []; this.wipes = [];
     Object.assign(this.state, { kneel: 0, bend: 0, spin: 0, travel: 0, roll: 0, wipe: 0 });
     for (const n in this.nodes) { const o = this.nodes[n], x = o.userData; if (x.steer) this.steers.push({ o, k: x.steer, x: x.P.x, z: x.P.z }); if (x.wheel) this.wheels.push({ o, r: x.wheel }); if (x.wipe) this.wipes.push({ o, axis: V(x.axis).normalize(), k: x.wipe }); }
-    this.back = 1e9; for (const n in this.nodes) if (/axle_(rear|drive)$/.test(n)) this.back = Math.min(this.back, this.nodes[n].userData.P.z); this.setLine('', '', ''); this.update();
+    this.back = 1e9; for (const n in this.nodes) if ((this.meta.artic ? /axle_middle$/ : /axle_(rear|drive)$/).test(n)) this.back = Math.min(this.back, this.nodes[n].userData.P.z); const be = this.nodes[p + 'bellows']; if (be) { this.bel = new THREE.Vector2().fromArray(be.userData.bellow); this.root.traverse(o => { if (o.isMesh && /^[bB]ellows/.test(o.material.name)) o.receiveShadow = false; }); } this.setLine('', '', ''); this.update();
   }
   update() {
     if (!this.steers) return; const T = this.T, S = this.state, N = this.nodes, q = this._q || (this._q = new T.Quaternion()), body = N[this.pre + 'chassis'], art = N[this.pre + 'rear_section'];
     for (const n in N) { const o = N[n], x = o.userData; if (x.pos0) { o.position.copy(x.pos0); o.quaternion.copy(x.q0); } }
     // the bus stands on its air: it bobs, leans, and kneels toward the kerb (its right, -x)
     if (body) { const k = S.kneel || 0; body.position.y += (S.travel || 0) - .045 * k; body.rotation.z = (S.roll || 0) + .032 * k; body.rotation.x = S.pitch || 0; }
-    if (art) art.rotation.y = S.bend || 0;
+    if (art) { const rb = N[this.pre + 'rear_chassis'], k = S.kneel || 0; art.rotation.y = S.bend || 0; if (rb) { rb.position.y += (S.travel || 0) - .045 * k; rb.rotation.z = (S.rollR === undefined ? S.roll || 0 : S.rollR) + .032 * k; } for (const m of this.bell || []) { m.uBend.value = S.bend || 0; m.uBel.value = this.bel; } }
     for (const s of this.steers) { const st = S.steer, l = s.z - this.back, a = Math.abs(st) < 1e-4 ? 0 : Math.atan(l / (this.meta.L / Math.tan(st) - s.x)); s.o.rotation.y = a * (s.k > 0 ? 1 : 1); }
     for (const w of this.wheels) w.o.rotation.x = typeof S.spin === 'number' ? S.spin : 0;
     for (const s of this.spins) if (s.k === 'steer') s.o.quaternion.setFromAxisAngle(s.axis, S.steer * this.meta.ratio * -1);
@@ -36,12 +41,12 @@ class BusRig extends CarRig {
     if (!this.inn) this.inn = ['liner', 'liner_dark', 'ceiling', 'vinyl', 'seat_cloth', 'seat_cloth2', 'seat_shell', 'pole', 'strap', 'dash', 'step_edge', 'body_in', 'leather'].map(n => this.mats[n]).filter(m => m).map(m => { m.emissive = m.color.clone(); m.emissiveIntensity = 0; return m; });   // the inside, lit by its own lamps
     if (!this.ownInside) for (const m of this.inn) m.emissiveIntensity = (S.lamps.dome || 0) * (m.name === 'ceiling' ? .55 : m.name === 'pole' ? .30 : .40);
     if (this.U) { const L = S.lamps; ['drl', 'low', 'high', 'tail', 'brake', 'indL', 'indR', 'reverse', 'dome', 'door', 'sign', 'gauge'].forEach((k, i) => this.U.uL.value[i] = L[k] || 0); this.U.uDome.value = L.dome || 0; this.U.uSign.value = (L.sign || 0) * 1.3; }
-    const shut = N[this.pre + 'doors_shut']; if (shut) { let any = 0; for (const h of this.hinges) if (S.open[h.key] > .001) any = 1; shut.visible = !any; for (const h of this.hinges) if (h.key !== 'ramp') h.o.visible = !!any; }
+    for (const sn of ['doors_shut', 'rear_doors_shut']) { const shut = N[this.pre + sn]; if (!shut) continue; let any = 0; for (const h of this.hinges) if (S.open[h.key] > .001) any = 1; shut.visible = !any; for (const h of this.hinges) if (h.key !== 'ramp') h.o.visible = !!any; }
     for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6) * (m.userData.k || 1); }
   }
   /* the game's levels (bus/lods.py): colour, metalness and lamps on the points, one material for each way of drawing */
   material(src) {
-    const n = src.name, T = this.T; if (!/^(Solid|Glass|Lamps|LampsG|Signs)$/.test(n)) return super.material(src); if (this.mats[n]) return this.mats[n];
+    const n = src.name, T = this.T; if (!/^(Solid|Glass|Lamps|LampsG|Signs|Bellows)$/.test(n)) { const had = this.mats[n], m = super.material(src); if (/^bellows/.test(n) && !had) { bend(m); (this.bell = this.bell || []).push(m.userData.uB); } return m; } if (this.mats[n]) return this.mats[n];
     const U = this.U || (this.U = { uL: { value: new Float32Array(12) }, uDome: { value: 0 }, uSign: { value: 0 } }), glass = n === 'Glass' || n === 'LampsG', lamp = n[0] === 'L', sign = n === 'Signs', m = new (glass || lamp ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ roughness: sign ? .4 : .5, metalness: 0, transparent: glass, depthWrite: !glass }); m.name = n; if (sign) m.map = m.emissiveMap = this.atlas(), m.emissive.set(0xffffff);
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U); sh.vertexShader = (sign ? '' : 'attribute vec4 _col;varying vec4 vC;') + 'attribute vec4 _mr;varying vec4 vM;varying vec3 vP;varying vec3 vQ;' + (lamp ? 'uniform float uL[12];varying float vL;' : '') + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=_mr;vP=position;vQ=normal;' + (sign ? '' : 'vC=_col;') + (lamp ? 'int li=int(_col.a*16.0);vL=0.0;for(int i=0;i<12;i++)if(i==li)vL=uL[i];' : ''));
@@ -50,7 +55,7 @@ class BusRig extends CarRig {
       else if (sign) f = f.replace('#include <map_fragment>', '#include <map_fragment>\nif(vM.x>.5)diffuseColor.rgb*=.12;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=step(.5,vM.x)*uSign;');
       else f = f.replace('#include <color_fragment>', 'float win=step(.9,vM.z);diffuseColor=vec4(vC.rgb*vC.rgb,' + (glass ? 'vC.a' : '1.') + ');diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.15,.125),vM.w*.5);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vM.y,.95,vM.w);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM.x*(1.-vM.w*.9);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=mix(diffuseColor.rgb*vM.z*1.7,busIn(vP,vQ),win)*uDome;').replace('#include <aomap_fragment>', glass ? '' : 'reflectedLight.indirectDiffuse*=vC.a;reflectedLight.indirectSpecular*=vC.a;');
       sh.fragmentShader = f; };
-    m.customProgramCacheKey = () => 'bus' + n; return this.mats[n] = m;
+    m.customProgramCacheKey = () => 'bus' + n; if (n === 'Bellows') { bend(m); (this.bell = this.bell || []).push(m.userData.uB); } return this.mats[n] = m;
   }
   /* every sign and plate of a bus in one picture (the places: CELL in lods.py) */
   atlas() {

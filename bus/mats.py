@@ -50,7 +50,7 @@ M.update({
     'cover_indL': dict(c='#c9670f', m=0, r=.04, op=.62, cc=1, glass=1, em='#ff8a18', k=0.5, lamp='indL'),
     'cover_indR': dict(c='#c9670f', m=0, r=.04, op=.62, cc=1, glass=1, em='#ff8a18', k=0.5, lamp='indR'),
     'net':       dict(c='#101112', m=.1, r=.6),
-    'bellows':   dict(c='#8b8f92', m=0, r=.85, tex='fabric', ts=.08),
+    'bellows':   dict(c='#a9adaf', m=0, r=.62),
     'bellows_dk': dict(c='#2a2c2e', m=0, r=.9),
     'orange_hv': dict(c='#e8650a', m=0, r=.5),
     'air_bag':   dict(c='#131313', m=0, r=.8, dirt=.4),

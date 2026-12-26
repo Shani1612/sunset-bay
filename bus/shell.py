@@ -106,7 +106,7 @@ def shell(b):
         arch = [K.view(k, archp(x, *S['arch']), .04) for x in S['axles']]; holes += doors + arch; cut = unary_union(doors + arch)
         for i, a in enumerate(arch):
             lip = a.buffer(.032, join_style=1).difference(a).intersection(sbox(-99, vs, 99, vt)); b.add('wheel_arch_%s_%d' % (sg, i + 1), K.panel(lip.difference(unary_union(doors)), .05, .010, .004, 0), 'plastic', 'body', 'body', np.array(out[k]) * 1.2)
-            v = K.edge(a.intersection(sbox(-99, vs, 99, vt)), .002, S['inside']['wheel_boxes'][min(i, len(S['inside']['wheel_boxes']) - 1)][2] + .06, flip=True); v = only_above(v, 0); b.add('wheel_arch_%s_%d' % (sg, i + 1), v + two(v), 'undertray', 'body', 'body')
+            v = K.edge(a.intersection(sbox(-99, vs, 99, vt)), .002, S['inside']['wheel_boxes'][min(i, len(S['inside']['wheel_boxes']) - 1)][2] + .06, flip=True); v = open_below(v); b.add('wheel_arch_%s_%d' % (sg, i + 1), v + two(v), 'undertray', 'body', 'body')
         band = []
         for w in S['panes'][k]:
             q = K.view(k, poly_of(w)).intersection(f); band.append(q); n = 'window_%s_%s' % (sg, w['n']); holes.append(q.buffer(-.045)); cz = w.get('clear', None)
@@ -131,6 +131,12 @@ def shell(b):
     q = sbox(ur, vs + .1, W2 - ur, K.vmax).difference(unary_union([*b.holes, b.sill.buffer(.012)])); m = K.mesh(q, -.022); b.add('body_frame', Geo(m[0], m[2], m[1]) + Geo(m[0] - m[1] * .02, m[2][:, ::-1], -m[1]), 'body_in', 'body', 'body')
 
 
+def open_below(g):
+    """Without the flat strip along its lowest edge."""
+    def f(v, t, n): c = v[t][:, :, 2]; return (v, t[c.max(1) > v[t.ravel()][:, 2].min() + .004], n)
+    return Geo.of([f(*q) for q in g.p])
+
+
 def archp(x, hw, zt, zc, n=22):
     a = np.linspace(0, np.pi, n); return np.vstack([[x + hw, -.2], np.column_stack([x + hw * np.cos(a), zc + (zt - zc) * np.sin(a)]), [x - hw, -.2]])
 
@@ -141,9 +147,9 @@ def only_above(g, z):
     return join(r)
 
 
-def hood(b, n, lo, hi, mat, parent='body', sys='interior', out=None, r=.03):
+def hood(b, n, lo, hi, mat, parent='body', sys='interior', out=None, r=.03, open_y=0):
     """A box without a bottom: lined on the outside, sprayed black within, so that what it covers is seen from underneath."""
-    lo, hi = np.array(lo, float), np.array(hi, float); g = box(*(hi - lo), r).at(*((lo + hi) / 2)); v, t, _ = g.p[0]; c = v[t][:, :, 2].max(1) < lo[2] + .03; g = Geo(v, t[~c]); m = (lo + hi) / 2; b.add(n, g, mat, parent, sys, out); i = Geo((v - m) * (1 - .012 / (hi - lo) * 2) + m, t[~c][:, ::-1]); b.add(n, i, 'undertray', parent, sys)
+    lo, hi = np.array(lo, float), np.array(hi, float); g = box(*(hi - lo), r).at(*((lo + hi) / 2)); v, t, _ = g.p[0]; c = v[t][:, :, 2].max(1) < lo[2] + .03; e = hi[1] if open_y > 0 else lo[1]; c = c | (np.abs(v[t][:, :, 1] - e).max(1) < .02 + r if open_y else False); g = Geo(v, t[~c]); m = (lo + hi) / 2; b.add(n, g, mat, parent, sys, out); i = Geo((v - m) * (1 - .012 / (hi - lo) * 2) + m, t[~c][:, ::-1]); b.add(n, i, 'undertray', parent, sys)
 
 
 def two(g): return Geo.of([(v, t[:, ::-1], None if n is None else -n) for v, t, n in g.p])

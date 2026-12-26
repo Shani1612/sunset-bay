@@ -44,6 +44,16 @@ def bus12e():
     return dict(size=dict(length=11.98, width=2.55, height=2.85, wheelbase=5.90, wheel=.478, mid=-.35), hide=['mirror', 'wiper', 'aerial', 'air_conditioner', 'battery_case', 'roof_junction', 'plate', 'inner_tyre', 'inner_rim'], views=dict(side=S, front=F, rear=R, top=plan(5.641, -6.341, 1.275, .34, .14, .07, .015)))
 
 
+def bus18():
+    f = 'citaro-g-eurovi-c628254.png'; s = 11.835 / 6066.5; ox, oz = 6427.25, 1602.5; X = lambda p: (p - ox) * s; Z = lambda p: (oz - p) * s     # the middle of the front and the middle axle; both read from the wheels (columns 7927, 4927.5 and 1860.5)
+    S = view(f, (40, 5, 9620, 1610), s, s, ox, oz, no=[(9150, 270, 9620, 580), (9330, 900, 9460, 1100), (3530, 1482, 4420, 1520)]); S['lines'] = {n: rect(X(a), Z(d), X(c), Z(b)) for n, (a, b, c, d) in dict(door_front=(8403, 412, 9108, 1452), door_middle=(5383, 412, 6093, 1452), door_third=(2309, 412, 3022, 1452), door_rear=(668, 412, 1378, 1452), bellows=(3575, 130, 4406, 1500), window_1=(7490, 200, 8400, 1015), window_2=(6720, 200, 7490, 1015), window_3=(6110, 200, 6720, 1015), window_4=(4420, 200, 5380, 1015)).items()}
+    s2 = 2.55 / 1267; F = view(f, (9777, 5, 11047, 1602), s2, s, 10411.5, 1601, thr=200, no=[(9640, 230, 9783, 620), (11037, 380, 11206, 660), (9640, 1590, 11206, 1602)], fill=[(9803, 1430, 9950, 1601), (10873, 1430, 11020, 1601)]); Y = lambda p: (p - 10411.5) * s2; ZF = lambda p: (1601 - p) * s
+    F['lines'] = dict(sign_glass=rect(Y(9908), ZF(357), Y(10917), ZF(190)), screen=rect(Y(9851), ZF(1100), Y(10972), ZF(115)))
+    R = view(f, (9775, 1780, 11017, 3331), 2.55 / 1240, s, 10396, 3323, thr=200, flip=-1, no=[(9640, 2130, 9782, 2400), (11008, 1990, 11206, 2300), (9640, 3319, 11206, 3331)], fill=[(9785, 3130, 9927, 3322), (9943, 3130, 10087, 3322), (10703, 3130, 10849, 3322), (10863, 3130, 11006, 3322)])
+    S['hide'] = F['hide'] = ['inner_tyre', 'inner_rim']; R['hide'] = ['air_conditioner']                        # (the drawing's rear view leaves the roof's units out)
+    return dict(size=dict(length=18.13, width=2.55, height=2.99, wheelbase=5.845, wheel=.478, mid=-3.33), hide=["mirror", "wiper", "aerial", "joint_arm", "joint_bearing", "plate"], views=dict(side=S, front=F, rear=R, top=plan(5.728, -12.386, 1.275, .32, .14, .08, .02)))
+
+
 def plan(xf, xr, w, rf, rr, cf=.09, cr=.02):
     """Where no plan is drawn: from the drawn length and width, and the corners as photographs show them."""
     a = np.radians(np.linspace(0, 90, 12)); y = np.linspace(-(w - rf), w - rf, 21); r = []

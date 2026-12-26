@@ -8,7 +8,7 @@ from doors import doors
 from cabin import cabin
 from under import wheels, under
 from buses import ALL
-import kit, build as car
+import kit, joint, build as car
 from materials import M
 
 OUT = os.path.join(HERE, '..', 'city', 'assets', 'bus'); CACHE = os.path.join(HERE, '.cache')
@@ -26,6 +26,7 @@ def parts(name, quiet=0):
         d = dict(b.c.nodes[n]); G = {}
         for m, g in d['geo']: G.setdefault(m, []).append(g)
         d['geo'] = [(m, kit.corners(kit.join(g))) for m, g in G.items()]; d['x'] = {k: (v.tolist() if hasattr(v, 'tolist') else v) for k, v in d['x'].items() if v is not None}; d['out'] = None if d.get('out') is None else np.array(d['out'], float); N[n] = d
+    if S.get('joint'): N = joint.split(S, N)
     return S, N
 
 

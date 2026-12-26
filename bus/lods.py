@@ -11,7 +11,7 @@ from materials import M
 from build import frames, qmat, quat_mul, conj, dust
 import importlib.util as iu; _s = iu.spec_from_file_location("car_lods", os.path.join(HERE, "..", "car", "lods.py")); _m = iu.module_from_spec(_s); _s.loader.exec_module(_m); thin = _m.thin      # (the cars' file of the same name)
 
-ORDER = ['Solid', 'Glass', 'Lamps', 'LampsG', 'Signs']
+ORDER = ['Solid', 'Glass', 'Lamps', 'LampsG', 'Signs', 'Bellows']
 LAMPS = ['drl', 'low', 'high', 'tail', 'brake', 'indL', 'indR', 'reverse', 'dome', 'door', 'sign', 'gauge']
 ATLAS = (1024, 640); CELL = dict(sign_front=(0, 0, 1024, 170), sign_side=(0, 176, 768, 160), sign_rear=(776, 176, 240, 120), plate=(0, 344, 416, 88), hazard=(424, 344, 352, 88), sign_next=(784, 304, 240, 135), bus_dials=(0, 440, 420, 200), validator=(430, 440, 137, 190))
 SIZE = dict(plate=(.52, .11), hazard=(.50, .125), bus_dials=(.42, .20 * np.cos(np.radians(38))), validator=(.13, .18)); FLIP = {'sign_rear', 'sign_next', 'plate_b', 'validator_b', 'bus_dials'}
@@ -33,14 +33,14 @@ def keep(n, d, lv, ext):
     if any(k in n for k in ('fog_lamp', 'tail_top')) and lv == 2: return n.startswith('fog') is False
     if any(k in n for k in ('_valve', '_nut_', 'inner_rim', 'aerial', 'plate_lamp')): return False
     if lv == 2 and (n.startswith('tail_cluster') or re.search('^door_[a-z]+_frame$', n)): return True
-    if lv == 2: return ext > .16 and not re.search('seal|rail|_button|sill|_lamp$|post_tube|vent|frame$|inner_tyre|ramp|^door_\\w+_engine$|wiper|fan|grille_\\d|hub_cap|marker', n)
+    if lv == 2: return ext > .16 and not re.search('seal|(?<!cant)rail|_button|sill|_lamp$|post_tube|vent|frame$|inner_tyre|ramp|^door_\\w+_engine$|wiper|fan|grille_\\d|hub_cap|marker', n)
     return ext > .05 and not re.search('ramp|^door_\\w+_engine$|nozzle', n)
 
 
 def slack(n, d, lv):
     if lv == 0: return .0006 if 'tyre' in n else .0012 if d['sys'] in ('chassis', 'axles') else .0009 if d['sys'] == 'interior' else .0004
     if lv == 1: return .022 if d['sys'] == 'interior' else .006 if 'tyre' in n else .003
-    return .022 if 'tyre' in n or 'rim' in n else .008
+    return .022 if 'tyre' in n or 'rim' in n else .003 if re.search('cantrail|roof_skin|bellows_frame', n) else .008
 
 
 def tyre(V, o, k):
@@ -52,7 +52,7 @@ def tyre(V, o, k):
 
 
 def build(name, lv, S, N):
-    p = S['prefix'] + '_'; F = frames(N); mov = [n for n in N if any(k in N[n]['x'] for k in MOVE)] if lv < 2 else []; base = [p + 'chassis', p + 'body'] + [n for n in N if re.search(r'axle_\w+$', n) and N[n]['parent'] == 'car'] + ([p + 'rear_section'] if p + 'rear_section' in N else [])
+    p = S['prefix'] + '_'; F = frames(N); mov = [n for n in N if any(k in N[n]['x'] for k in MOVE)] if lv < 2 else []; base = [p + 'chassis', p + 'body'] + [n for n in N if re.search(r'axle_\w+$', n) and N[n]['parent'] in ('car', p + 'rear_section')] + [p + q for q in ('rear_section', 'rear_chassis', 'rear_body', 'bellows') if p + q in N]
     if lv == 1: mov = [n for n in mov if 'steering_wheel' not in n and 'wiper' not in n and 'ramp' not in n]
     nodes = [n for n in N if n in mov or n in base]; near = {}
     def up(n):
@@ -64,12 +64,15 @@ def build(name, lv, S, N):
     G = {}; tris = 0; glass = np.vstack([v @ AX.T for n in N if N[n]['sys'] == 'glass' and 'mirror' not in n and 'wiper' not in n for m, (v, _, t) in N[n]['geo']]); edge = dict(sign_side=glass[:, 0].min() - .006, sign_rear=glass[:, 2].min() - .006)
     for n, d in N.items():
         home = up(n)
-        for m, (v, nn, t) in d['geo']:
+        gs = d['geo']
+        if n == p + 'bellows' and lv:                    # the folds, fewer of them
+            import joint, kit; e = joint.bellows(S['joint'], 10 if lv == 1 else 6, 4 if lv == 1 else 3, 2); gs = [(m, kit.corners(z)) for m, z in list(zip(('bellows', 'bellows_dk'), e))[:3 - lv]]
+        for m, (v, nn, t) in gs:
             q = M[m]; V, NN = v @ AX.T, nn @ AX.T; ext = np.ptp(V, 0).max()
             if not keep(n[len(p):], d, lv, ext): continue
             k = np.unique(np.column_stack([np.round(V * 2e4), np.round(NN * 30)]).astype(np.int64), axis=0, return_index=True, return_inverse=True); i, j = k[1], k[2].ravel(); V, NN = V[i], NN[i]; t = j[t]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
             if lv and n.endswith('_tyre'): V, NN, t = tyre(V, F[n][0], 32 if lv == 1 else 18)
-            elif len(t) > 12: t = thin(t, V, NN, 0, slack(n, d, lv) / max(ext, 1e-3), .02 if lv == 0 else .008 if lv == 1 else .001, 0)
+            elif len(t) > 12 and 'bellows' not in m: t = thin(t, V, NN, 0, slack(n, d, lv) / max(ext, 1e-3), .02 if lv == 0 else .008 if lv == 1 else .001, 0)
             if not len(t): continue
             if lv and m in ('sign_side', 'sign_rear'): V = V.copy(); k = 0 if m == 'sign_side' else 2; V[:, k] += edge[m] - V[:, k].min()     # (out to the dark glass, which would hide it)
             u, j = np.unique(t.ravel(), return_inverse=True); V, NN, t = V[u], NN[u], j.reshape(-1, 3); o, r = F[n]; R = qmat(r); one = np.ones((len(V), 1)); a = {}; tris += len(t); TOP[(lv, re.sub(r'\d+', '#', n[len(p):]))] = TOP.get((lv, re.sub(r'\d+', '#', n[len(p):])), 0) + len(t); fc = q.get('face'); lm = q.get('lamp')
@@ -87,13 +90,18 @@ def build(name, lv, S, N):
                 if 'dirt' in d['x']: md['dirt'] = d['x']['dirt']
                 b, r_, me = ('#0b0f10', .06, 0) if dark else (q['c'], q['r'], q['m']); inside = .55 if m == 'ceiling' else .30 if m == 'pole' else .40 if d['sys'] == 'interior' else 0
                 a['_COL'] = np.column_stack([np.tile(np.sqrt(lin(b)), (len(V), 1)), one * (q['op'] if kind == 'Glass' else q.get('ao', 1))]); a['_MR'] = np.column_stack([one * me, one * r_, one * (1. if dark else inside), dust(V, NN, md)[:, None]])     # (z 1: a dark window, lit from within at night)
+            if 'bellows' in m: kind = 'Bellows'
             G.setdefault(home, {}).setdefault(kind, []).append((V, NN, t, a))
     # every leaf where it stands shut, once more in one piece
     if lv < 2:
-        S_ = {}
-        for h in [h for h in G if N[h]['x'].get('hinge') and N[h]['x']['hinge'] != 'ramp']:
-            for k, L in G[h].items(): S_.setdefault(k, []).extend(L)
-        G[p + 'doors_shut'] = S_
+        def rear(n):
+            while n != 'car' and n != p + 'rear_section': n = N[n]['parent']
+            return n != 'car'
+        for part in (0, 1):
+            S_ = {}
+            for h in [h for h in G if h in N and N[h]['x'].get('hinge') and N[h]['x']['hinge'] != 'ramp' and rear(h) == bool(part)]:
+                for k, L in G[h].items(): S_.setdefault(k, []).extend(L)
+            if S_: G[p + ('rear_doors_shut' if part else 'doors_shut')] = S_
     path = os.path.join(CACHE, '%s_lod%d.glb' % (name, lv)); draws = save(path, G, S, N, F, nodes, p); squeeze(path, os.path.join(OUT, '%s_lod%d.glb.gz' % (name, lv))); print('%s level %d: %d triangles, %d draws with the doors shut' % (name, lv, tris, draws))
 
 
@@ -121,7 +129,8 @@ def save(path, G, S, N, F, nodes, p):
         q = N[n]['parent']
         while q != 'car' and q not in nodes: q = N[q]['parent']
         o, r = F[n]; po, pr = F[q]; nd = dict(name=n, translation=[float(z) for z in qmat(pr).T @ (o - po)], rotation=[float(z) for z in quat_mul(conj(pr), r)]); x = {k: (GA(v) if k in ('a', 'b', 'axis', 'king', 'slide') and not isinstance(v, str) else v) for k, v in N[n]['x'].items() if k[0] != '_' and k != 'dirt'}; x['sys'] = N[n]['sys']; x['p'] = [float(z) for z in o]; nd['extras'] = x; nd.update(mesh(n, o, qmat(r))); out.append(nd); par[n] = q
-    if p + 'doors_shut' in G: o, r = F[p + 'body']; out.append(dict(name=p + 'doors_shut', extras=dict(sys='doors', p=[float(z) for z in o]), **mesh(p + 'doors_shut', o, qmat(r)))); out[ids[p + 'body']].setdefault('children', []).append(len(out) - 1)
+    for sh, bd in ((p + 'doors_shut', p + 'body'), (p + 'rear_doors_shut', p + 'rear_body')):
+        if sh in G: o, r = F[bd]; out.append(dict(name=sh, extras=dict(sys='doors', p=[float(z) for z in o]), **mesh(sh, o, qmat(r)))); out[ids[bd]].setdefault('children', []).append(len(out) - 1)
     for n in nodes: out[0 if par[n] == 'car' else ids[par[n]]].setdefault('children', []).append(ids[n])
     while len(buf) % 4: buf.append(0)
     J = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=[0])], nodes=out, meshes=meshes, materials=[dict(name=k, pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.5), **(dict(alphaMode='BLEND') if k in ('Glass', 'LampsG') else {})) for k in ORDER], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))]); j = json.dumps(J, default=float).encode(); j += b' ' * (-len(j) % 4)

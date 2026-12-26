@@ -15,7 +15,7 @@ def cabin(b):
     for g in polys(Q): b.add('floor', ext(np.array(g.exterior.coords)[:-1], .05, .002, holes=[np.array(h.coords)[:-1] for h in g.interiors]).at(0, 0, fl - .05), 'vinyl', 'body', 'interior', (0, 0, -.25)); b.add('floor_plate', ext(np.array(g.exterior.coords)[:-1], .008, 0, holes=[np.array(h.coords)[:-1] for h in g.interiors]).at(0, 0, fl - .062), 'steel_body', 'chassis', 'chassis', (0, 0, -.35))
     i = 0
     for x, h, wd, zb in I['wheel_boxes']:
-        for sg in (1, -1): i += 1; hood(b, 'wheel_box_%d' % i, (x - h, min(sg * W, sg * (W - wd)), fl - .05), (x + h, max(sg * W, sg * (W - wd)), zb), 'liner_dark', out=(0, .2 * sg, .1), r=.05); b.add('wheel_box_%d' % i, box(2 * h - .04, .03, .006, .002).at(x, sg * (W - wd + .03), zb + .003), 'step_edge', 'body', 'interior')
+        for sg in (1, -1): i += 1; hood(b, 'wheel_box_%d' % i, (x - h, min(sg * W, sg * (W - wd)), fl - .05), (x + h, max(sg * W, sg * (W - wd)), zb), 'liner_dark', out=(0, .2 * sg, .1), r=.05, open_y=sg); b.add('wheel_box_%d' % i, box(2 * h - .04, .03, .006, .002).at(x, sg * (W - wd + .03), zb + .003), 'step_edge', 'body', 'interior')
     for j, (a, y0, c, y1, z) in enumerate(I['podiums']): hood(b, 'podium_%d' % (j + 1), (a, y0, fl - .05), (c, y1, z), 'vinyl', out=(0, 0, -.1), r=.02); b.add('podium_%d' % (j + 1), box(c - a - .02, .03, .005, .001).at((a + c) / 2, y0 + .02 if y1 > 0 else y1 - .02, z + .008), 'step_edge', 'body', 'interior')
     # the walls under the windows, the posts between them, and the strip over them
     for k, sg, sd in (('L', 1, 'left'), ('R', -1, 'right')):
