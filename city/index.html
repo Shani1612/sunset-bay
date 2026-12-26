@@ -1433,6 +1433,37 @@ function cubeStep(){const J=CUBES[0];if(!J||WARM.q.length&&!J.i&&(J.w=(J.w||0)+1
   const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,T=J.rt.texture;sm.autoUpdate=false;sm.needsUpdate=false;if(J.hide)J.hide(true);
   T.generateMipmaps=J.i===5;renderer.setRenderTarget(J.rt,J.i);renderer.render(scene,J.cc.children[J.i]);renderer.setRenderTarget(null);if(J.hide)J.hide(false);
   sm.autoUpdate=au;sm.needsUpdate=nu;if(++J.i===6){CUBES.shift();J.done(J.rt);}}
+// ---- the street in the cars' paint, glass and chrome (a computer): a picture round the player from the bumpers' height,
+// taken again as they move on, the old one fading into the new. Only what stands there: where the sky is it stays empty, and
+// the sky's own, brighter picture shows (car materials: carEnv)
+const STREET={on:!MOBILE&&lookN('street',1),R:[],i:0,busy:false,t:-9,U:{sA:{value:null},sB:{value:null},sK:{value:0},sOn:{value:0},sPA:{value:new THREE.Vector4()},sPB:{value:new THREE.Vector4()}},n:-1};
+const STREET_GLSL=`uniform samplerCube sA;uniform samplerCube sB;uniform float sK;uniform float sOn;uniform vec4 sPA;uniform vec4 sPB;
+vec4 street1(samplerCube T,vec4 P,vec3 w,vec3 r,float l){vec3 o=w-P.xyz;float k=length(o);o*=min(1.0,9.0/max(k,0.01));
+  float t=r.y<-0.02?min(12.0,max(w.y-P.w,0.05)/-r.y):12.0;return textureLod(T,o+r*t,l);}      // (the ground is near, the houses across the street)
+vec3 street(vec3 env,vec3 r,float ro,vec3 w){if(sOn<0.01)return env;float l=ro*6.5;vec4 q=sK>0.999?street1(sB,sPB,w,r,l):mix(street1(sA,sPA,w,r,l),street1(sB,sPB,w,r,l),sK);
+  float a=clamp(q.a,0.0,1.0)*sOn;vec3 c=pow(clamp(q.rgb/max(q.a,0.02),0.0,1.0),vec3(2.2));c=c*0.75/(1.06-0.8*c);return mix(env,c,a);}
+`;
+function carEnv(m){if(!STREET.on)return m;const f0=m.onBeforeCompile,k0=m.customProgramCacheKey;
+  m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);
+    sh.fragmentShader=STREET_GLSL+sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+  {vec3 sW=cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz;
+  radiance=street(radiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.normal),viewMatrix),material.specularRoughness,sW);
+  #ifdef CLEARCOAT
+  clearcoatRadiance=street(clearcoatRadiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.clearcoatNormal),viewMatrix),material.clearcoatRoughness,sW);
+  #endif
+  }
+#endif`);};
+  m.customProgramCacheKey=()=>(k0?k0.call(m):'')+'St';return m;}
+function streetHide(h){if(h){STREET.cc=renderer.getClearColor(new THREE.Color());STREET.ca=renderer.getClearAlpha();renderer.setClearColor(0,0);STREET.H=[];
+    const off=o=>{if(o&&o.visible){o.visible=false;STREET.H.push(o);}};off(sky);off(player.model);const P=STREET.at;for(const c of ALLCARS)if(c.vis&&Math.hypot(c.x-P.x,c.z-P.z)<4)off(c.vis.g);}
+  else{renderer.setClearColor(STREET.cc,STREET.ca);for(const o of STREET.H)o.visible=true;}}
+function streetTick(dt){const S=STREET,U=S.U;if(!S.on)return;const dead=QI>=3||BM.on||CTR.inB||CTR.hull;U.sOn.value=clamp(U.sOn.value+(dead||!S.n1?-dt:dt)*2,0,1);if(U.sK.value<1)U.sK.value=Math.min(1,U.sK.value+dt*2.5);
+  if(dead||S.busy||CUBES.length||U.sK.value<1&&S.n1)return;const c=player.car,x=c?c.x:player.x,z=c?c.z:player.z,v=c?Math.abs(c.v):0;
+  if(S.n1&&Math.hypot(x-S.at.x,z-S.at.z)<Math.max(8,v*1.1)&&Math.abs(NIGHT.n-S.n)<0.08)return;
+  S.busy=true;S.n=NIGHT.n;const g=c?c.y:player.y||0;S.at=new THREE.Vector4(x,g+1.1,z,g);const rt=S.R[S.i]||(S.R[S.i]=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,encoding:THREE.sRGBEncoding}));
+  const cc=new THREE.CubeCamera(0.4,160,rt);cc.position.set(x,g+1.1,z);cc.updateMatrixWorld(true);
+  CUBES.push({rt,cc,i:0,hide:streetHide,done:()=>{S.busy=false;S.i^=1;U.sA.value=S.n1?U.sB.value:rt.texture;U.sPA.value.copy(U.sPB.value);U.sB.value=rt.texture;U.sPB.value.copy(S.at);U.sK.value=S.n1?0:1;S.n1=1;}});}
 const CARS={},PROPS={};
 // (how many of each there are in the street: small ones and crossovers the most, white taxis, a few vans, pickups and coupes)
 const CAR_MIX=[].concat(...[['hatch',5],['city',6],['sedan',5],['wagon',2],['cross',6],['suv',2],['pickup',1],['van',2],['coupe',1],['taxi',3]].map(([k,n])=>Array(n).fill(k)));
@@ -6424,8 +6455,8 @@ function rimMat(T,kind){
     sh.vertexShader='varying vec3 vWL;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWL=position;');
     sh.fragmentShader='uniform float uRimOn;uniform vec3 uRimC;uniform float uRimR;varying vec3 vWL;\n'+sh.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
   float rimL=dot(diffuseColor.rgb,vec3(0.333)),rimK=uRimOn*step(length(vWL.yz),uRimR+0.004)*smoothstep(0.4,0.7,metalnessFactor)*smoothstep(0.1,0.25,rimL);
-  diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.45+0.9*rimL),rimK);`);};
-  m.customProgramCacheKey=()=>'carRim';return {mat:m,on,col};}
+  diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.75+1.1*rimL),rimK);if(length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+0.7*step(0.4,metalnessFactor))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));metalnessFactor*=1.0-0.55*step(length(vWL.yz),uRimR+0.004);`);};
+  m.customProgramCacheKey=()=>'carRim';return {mat:carEnv(m),on,col};}
 // the loads, with their bars and feet (the roof's top at 0, forward +z); white is the load's own colour
 const RACK={geos:null,far:null};
 function rackGeos(){if(RACK.geos)return RACK.geos;
@@ -6472,12 +6503,12 @@ function drawFarRacks(list){
 function makeVis(kind){
   const T=CARS[kind],X=T.x,g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const paint=MOBILE?new THREE.MeshStandardMaterial({roughness:0.35,metalness:0.4}):
-    carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06})),lamp=lampMat(T);
+    carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.045})),lamp=lampMat(T);if(!MOBILE)carEnv(paint);
   const gl0=T.body.parts.find(p=>p.name==='Glass'),glass=gl0?gl0.mat.clone():null,rim=rimMat(T,kind);
-  if(glass){glass.onBeforeCompile=gl0.mat.onBeforeCompile;glass.customProgramCacheKey=gl0.mat.customProgramCacheKey;}
+  if(glass){glass.onBeforeCompile=gl0.mat.onBeforeCompile;glass.customProgramCacheKey=gl0.mat.customProgramCacheKey;carEnv(glass);}
   if(paint.userData.roofY)paint.userData.roofY.value=carRoof(kind).glassTop;
-  const doorPaint=paint.userData.U?carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06}),paint.userData.U,
-    new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2])):paint;
+  const doorPaint=paint.userData.U?carEnv(carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.045}),paint.userData.U,
+    new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]))):paint;
   const add=(parts,parent,pt)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
     const m=new THREE.Mesh(q.geo,q.name==='Paint'?(pt||paint):q.name==='Lamps'?lamp.mat:q.name==='Glass'?glass:q.mat);m.userData.body=q.name==='Paint';m.userData.noSh=q.name==='Lamps';m.castShadow=!q.mat.transparent&&q.name!=='Lamps';m.receiveShadow=true;parent.add(m);}};
   const near=new THREE.Group(),far=new THREE.Group();bodyG.add(near,far);
@@ -6519,16 +6550,16 @@ function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStan
   m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3},uNi:NIGHT.U});if(!glass)sh.uniforms.uSkin={value:SKINT};
     sh.vertexShader=FULL_SOLID+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vWL=position;vNL=normal;');
     let f=sh.fragmentShader.replace('#include <color_fragment>',glass?'diffuseColor=vec4(vC.rgb*vC.rgb,min(0.9,vC.a+uRimOn*0.4*step(0.1,vC.a)));':
-      `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.5+0.7*vC.g),rimK);
+      `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.8+0.9*vC.g),rimK);if(uRimR>0.0&&length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+0.7*step(0.4,vM.x))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));
   float skL=floor(vM.z*16.0+0.5);vec4 skP=skL>0.5&&skL<8.5?skinAt(skL,vWL,vNL,skL==5.0&&uRimR>0.0?1.0:0.0):vec4(0.0);
   float sN=wfbm((abs(vNL.y)>0.6?vWL.xz:vWL.zy+vWL.x)*9.0),sDu=clamp(vM.w*(0.35+0.9*uDirt)*(0.5+0.9*sN),0.0,1.0);
   if(skL>0.5)diffuseColor.rgb*=1.0+skP.w*(skL==3.0||skL==4.0?1.3:0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.17,0.15,0.125),sDu*0.55);`);
-    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0?0.35:0.8)*faceDirection);')
+    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=0.45;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0?0.35:0.8)*faceDirection);')
       .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
     sh.fragmentShader=(glass?'':'uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
-  m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return m;}
+  m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return carEnv(m);}
 // (uNi: at night a metal has nothing to mirror, so it takes some of the lamps' light as a painted face does; the lamps shine through their dark lens)
 // what opens on a car (each about its hinge in the body's `joints`). Shut, the whole body is one mesh a material; with
 // something open the same buffers are drawn piece by piece, each piece its own stretch of the one index
@@ -6563,7 +6594,7 @@ function fullOpen(v,c){const F=v.full;if(!F||!F.on)return;let any=false;
     if(g.slide){const u=Math.min(1,k/0.18),w=Math.max(0,(k-0.12)/0.88);g.g.position.set(g.p0.x+g.slide[0]*u,g.p0.y,g.p0.z+g.slide[2]*w);}else g.g.quaternion.setFromAxisAngle(g.ax,k*g.open);}   // (a sliding door: out first, then along the side)
   const hood=!!(c.jt&&c.jt.hood&&c.jt.hood.a>0.002),cut=any?hood?2:1:0;if(cut===F.cut)return;F.cut=cut;
   for(const m of F.one)m.visible=!any;for(const m of F.split)m.visible=any;for(const m of F.bay)m.visible=hood;}
-function fullCars(){if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?16:14)||c===player.car))N.push(c);
+function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?16:14)||c===player.car))N.push(c);
   N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=QI>=3?N.slice(0,1):N.slice(0,FULLC.n);
   for(const c of ALLCARS)if(c.vis&&c.vis.full&&c.vis.full.on&&!W.includes(c))fullShow(c.vis,false);
   let one=0;for(const c of W){if(!c.vis.full){if(!FULLC.k[c.kind==='taxi'?'wagon':c.kind]){fullLoad(c.kind);continue;}if(one++)continue;if(!fullIn(c.vis))continue;}

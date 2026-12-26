@@ -57,3 +57,9 @@ Tests: `tools/test/car_doors.js` (every door of every car, also beside a standin
 - **Phones:** `car/phone.py` makes `<car>_m.glb`: about 17,000 triangles for the body instead of 50,000, no whole cars, no textures. Half the download.
 - **The page:** all light cars in one text file and the phones' in another (`tools/test/pub.sh`), because the page may hold 512 files. The export must keep each
   vertex attribute apart (`--vertex-layout separate`): mixed, the far cars could not be merged and the page failed.
+
+## 5. The street in the paint (computers)
+- A picture of the street round the player (`STREET`, `carEnv` in `city/index.html`): six views, one a frame, taken again after 8 m on foot or about a second's
+  drive, the old fading into the new. It shows in the lacquer, the glass and the chrome of the near cars; where the sky is, the sky's own brighter picture stays.
+- Alloy rims are painted metal, not a mirror (they were nearly black by day), and dark in the depth behind the spokes.
+- White paints a shade darker: they burnt out in the sun and lost their shape.
