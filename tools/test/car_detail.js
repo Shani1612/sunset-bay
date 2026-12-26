@@ -2,7 +2,7 @@
    (echo 'window.KS="hatch city";window.VS="front,rear";'; cat tools/test/car_detail.js) | curl -s --data-binary @- 127.0.0.1:9099/eval
    Views: front rear side roof wheel lamp tail mirror cabin doors boot bonnet and by distance d15 d40 d60 d100 d150. NIGHT is as the game's clock is. */
 (async()=>{const T=g.prof.TLVT,pl=g.player,D=g.dev,wait=()=>new Promise(r=>setTimeout(r,25)),out=[];
-const COL={hatch:'#a51d1f',city:'#d9a400',sedan:'#59636b',wagon:'#27406b',cross:'#4d5b45',suv:'#b08d57',pickup:'#7c1518',van:'#c6c6c3',coupe:'#1d4f8f',taxi:'#c6c6c3'};
+const COL={hatch:'#a51d1f',city:'#d9a400',sedan:'#59636b',wagon:'#27406b',cross:'#4d5b45',suv:'#b08d57',pickup:'#7c1518',van:'#a9aaa8',coupe:'#1d4f8f',taxi:'#a9aaa8'};
 if(!window.__at){const P=[330,48];pl.x=P[0];pl.z=P[1];pl.y=.2;g.freeCam([P[0],3,P[1]],[P[0]+5,2,P[1]],50,true);const t0=performance.now();
   for(let i=0;i<300&&performance.now()-t0<60000;i++){g.tick(2,1/30);if(i%6===0)g.step(1,1/60);await wait();if(i>90&&!g.warm())break;}
   let sun;g.scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow)sun=o;});const d=sun.position.clone().sub(sun.target.position).normalize(),L=[],S=[];
@@ -22,5 +22,5 @@ for(const k of (window.KS||'hatch').split(' ')){const c=g.prof.makeCar(k,window.
   const cam=v=>{turn=/^d\d/.test(v)?-.75:0;if(/^d\d/.test(v)&&window.CP){const m=+v.slice(1);g.freeCam([S.x+s*m,S.y+1.7+m*.02,S.z+q*m],w(...V[v][1]),V[v][2],true);}else g.freeCam(w(...V[v][0]),w(...V[v][1]),V[v][2],true);};clear();pl.x=S.x+q*9;pl.z=S.z-s*9;cam('front');const t1=performance.now();
   for(let n=0;n<900&&performance.now()-t1<70000;n++){clear();g.tick(1,1/60);if(n%5===0)g.step(1,1/60);await wait();if(c.vis&&c.vis.full&&c.vis.full.on&&n>20&&(n>70||!g.warm()))break;}
   const J=n=>{window.C=c;const F=c.vis&&c.vis.full;if(!F)return;for(const m in F.G){const o=n==='doors'?/^door/.test(m):n==='boot'?/boot|gate|tail|barn/i.test(m):n==='bonnet'?/bonnet|hood/i.test(m):false;if(m==='doorFL')c.door.a=o?c.door.open:0;c.jt=c.jt||{};D(`jointSet(window.C,'${m}',${o})`);}for(let i=0;i<150;i++)D('carDoors(window.C,1/60)');};
-  for(const v of (window.VS||'front,rear,side,roof,wheel,lamp,tail,mirror,cabin').split(',')){if(/doors|boot|bonnet/.test(v))J(v);else if(c.jt)J('');cam(v);clear();for(let i=0;i<(/^d\d/.test(v)?6:0);i++){clear();g.step(1,1/600);if(i>1&&!g.warm())break;await wait();}clear();g.step(1,1/600);out.push([k+' '+v,g.renderer.domElement.toDataURL('image/jpeg',.9),c.vis?(c.vis.full&&c.vis.full.on?'full':'near'):'far'+c.farI]);}
+  for(const v of (window.VS||'front,rear,side,roof,wheel,lamp,tail,mirror,cabin').split(',')){if(/doors|boot|bonnet/.test(v))J(v);else if(c.jt)J('');cam(v);clear();for(let i=0;i<(/^d\d/.test(v)?2:0);i++){clear();g.step(1,1/600);if(i>1&&!g.warm())break;await wait();}clear();g.step(1,1/600);out.push([k+' '+v,g.renderer.domElement.toDataURL('image/jpeg',.9),c.vis?(c.vis.full&&c.vis.full.on?'full':'near'):'far'+c.farI]);}
 }return out;})()

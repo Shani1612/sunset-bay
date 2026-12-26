@@ -63,3 +63,16 @@ Tests: `tools/test/car_doors.js` (every door of every car, also beside a standin
   drive, the old fading into the new. It shows in the lacquer, the glass and the chrome of the near cars; where the sky is, the sky's own brighter picture stays.
 - Alloy rims are painted metal, not a mirror (they were nearly black by day), and dark in the depth behind the spokes.
 - White paints a shade darker: they burnt out in the sun and lost their shape.
+
+## 6. Steady, far, and a second look (computers)
+What was wrong, and what was done:
+- **The graphics went off and on.** The automatic quality jumped at every hitch, and climbed back. Now a level is found once and kept (`pcQuality`), the
+  effects stay on at every level but the very last, and the next visit starts at the level found. Test: `tools/test/quality_test.js`.
+- **The reflections went missing.** Their picture waited until nothing was loading, and on a drive something always is; and two quality levels turned it off. Neither now.
+- **Plain cars from afar.** The good model to 46 m whatever the quality (it was 25 to 36), then a new middle model (`_lod0`, about 20,000 triangles, one draw a kind) to 160 m
+  with the street in its paint, its plates, bright rims and the same paint as the near one; the old two only beyond.
+- **Ripples in the reflections** on doors and bumpers: the surface's directions were stored in steps of half a degree; now a tenth (`pack.py`, `glb_round.py`). A hard
+  horizon drew zigzags on nearly flat panels: the lacquer's picture is a little softer.
+- Sparks of sun inside the seams; a leather grain like a lizard's; the passenger's grab handle hanging in front of the windscreen (seven cars); whites that burnt out in the sun.
+- People sit beside the driver in about a third of the cars near by.
+- Pictures of every side: `tools/test/car_detail.js`.

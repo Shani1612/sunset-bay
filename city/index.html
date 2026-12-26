@@ -5730,8 +5730,8 @@ const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
 // (v54) the cars' paints, as many times as they are common: white, silver and greys most, then dark blues, reds and
 // greens, metallic blues and a bronze; a few bright ones (yellow, orange, lime, purple, teal), rare
-const PLAINCOL=new Set(['#c6c6c3','#cbc9c2','#121316','#a8381c','#e0b31c','#d8661e','#8cbf2a','#d6d2c4']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#c6c6c3',5],['#cbc9c2',3],['#b9bcc0',4],['#8c9096',3],['#4a4e54',3],['#121316',3],['#5a5f66',2],['#d6d2c4',2],
+const PLAINCOL=new Set(['#a9aaa8','#aeaca5','#121316','#a8381c','#e0b31c','#d8661e','#8cbf2a','#b8b3a3']);   // (plain paints; the rest have flakes under the lacquer)
+const CARCOLS=[].concat(...[['#a9aaa8',5],['#aeaca5',3],['#b9bcc0',4],['#8c9096',3],['#4a4e54',3],['#121316',3],['#5a5f66',2],['#b8b3a3',2],
   ['#1f3f6e',2],['#2d5d8f',2],['#3b6f9e',1],['#a8381c',2],['#6e1f2a',2],['#23493a',1],['#c9b27a',1],['#6b5640',1],['#7fb0cf',1],
   ['#e0b31c',0.5],['#d8661e',0.5],['#8cbf2a',0.5],['#4b2c6b',0.5],['#1d6f73',0.5]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
@@ -6650,7 +6650,7 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1]+0.08,z:X.seat[2]+0.015}};      // (people at 1.75 m: up on the cushion, eyes over the sill, hands on the wheel)
-  if(kind==='taxi'){c.hex='#c6c6c3';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
+  if(kind==='taxi'){c.hex='#a9aaa8';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
@@ -8560,12 +8560,12 @@ function setQuality(i){
 }
 const QSAVE='sbQuality';let QI0=0;if(!MOBILE)try{QI0=clamp(parseInt(localStorage.getItem(QSAVE),10)||0,0,QL.length-2);}catch(e){}
 setQuality(MOBILE?2:QI0);
-// a computer: the level is found once and kept, so the picture doesn't go back and forth. Half-second samples over the last five seconds:
+// a computer: the level is found once and kept, so the picture doesn't go back and forth. Half-second samples over the last eight seconds (four when it crawls):
 // the middle one below 36 frames a second is a level down (two when below 20); hitches don't count, nor the first seconds of play, nor after a
 // pause or another tab. Up again once at most, after half a minute at a full rate. The level found is where the next visit starts
 const PCQ={L:[],skip:12,ups:0,downs:0,fine:0};
 function pcQuality(avg){const Q=PCQ;if(Q.skip>0){Q.skip--;Q.L.length=0;return;}
-  Q.L.push(avg);if(Q.L.length>10)Q.L.shift();if(Q.L.length<10)return;const mid=1000/Q.L.slice().sort((a,b)=>a-b)[5],keep=()=>{Q.L.length=0;Q.skip=4;Q.fine=0;try{localStorage.setItem(QSAVE,QI);}catch(e){}};
+  Q.L.push(avg);if(Q.L.length>16)Q.L.shift();const n=Q.L.length;if(n<8)return;const mid=1000/Q.L.slice().sort((a,b)=>a-b)[n>>1];if(n<16&&mid>=20)return;const keep=()=>{Q.L.length=0;Q.skip=4;Q.fine=0;try{localStorage.setItem(QSAVE,QI);}catch(e){}};
   if(mid<36){const last=QL.length-1,to=Math.min(last,QI+(mid<20?2:1));if(QI<last&&(to<last||mid<20)){setQuality(to);Q.downs++;keep();}Q.fine=0;}
   else if(mid>55){if(++Q.fine>=60&&!Q.ups&&!Q.downs&&QI>0){Q.ups++;setQuality(QI-1);keep();}}else Q.fine=0;}
 const FT={ban:[],banN:[],ivals:[],refresh:0,n:0,sum:0,work:0,t0:0,bad:0,good:0,cool:0,block:0,raised:-1e9,fps:0,calls:0,frame:0,quick:0};
@@ -8635,7 +8635,9 @@ function farCarMat(T){const L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBIL
 #ifdef USE_COLOR
   fC=mix(fC,vColor,step(0.5,vC.a));
 #endif
-  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x;')
+  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
+  if(vC.a>0.5){float pS=max(fC.r,max(fC.g,fC.b)),pD=pS-min(fC.r,min(fC.g,fC.b));metalnessFactor=pS>0.3&&pD<0.12?0.0:0.55;roughnessFactor=pS>0.3&&pD<0.12?0.42:0.33;}      // (as the near cars' paints)
+  else if(vM.x>0.6&&vM.z<0.5){metalnessFactor*=0.45;diffuseColor.rgb*=1.7;}`)      // (the rims, too)
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vM.z>0.5?lampGlow(texture2D(emissiveMap,vUv).rgb,0.0):vec3(0.0);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat*=step(0.5,vC.a);\n#endif');
     sh.fragmentShader=f;};
   m.customProgramCacheKey=()=>'carFar';return carEnv(m);}

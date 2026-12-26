@@ -194,7 +194,7 @@ def main():
     for (name, mat), L_ in by.items():
         if name.endswith('plate_rear_holder') or name.endswith('plate_front_holder') or mat in ('lens', 'lens_red', 'bulb', 'white_pl', 'glass_clear', 'plate_blue', 'ink', 'bolt', 'thread') or name.startswith(('glass/', 'engine', 'chassis')) or any(c.startswith(('wheel_', 'engine')) for c in L_[0]['chain']): continue
         if mat == 'plate' and 'plate' in name:
-            q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; add('_body', 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))); continue
+            q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_ in ('_body', '_lod0', '_lod1')]; continue
         b = next((b for k, b in KEEP if k in name), 0)
         if isinstance(b, dict): b = next(x for k, x in b.items() if name.endswith(k))
         if not b: continue
@@ -222,7 +222,7 @@ def main():
         T[nn] = sum(len(q[2]) for q in g.values())
     def png(a): f = io.BytesIO(); Image.fromarray(a).save(f, 'PNG'); return f.getvalue()
     from materials import M as MT
-    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#0c0d0e', 0, .7), window=('#0a0d0f', 0, .08), refl=('#8f1114', 0, .3))
+    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#131517', 0, .7), window=('#1d2224', 0, .08), refl=('#8f1114', 0, .3))
     for i, m in enumerate(cells):
         h, me, ro = own.get(m) or ((MT[m]['c'], MT[m]['m'], MT[m]['r']) if m in MT else own['mesh']); h = '#0b1216' if m == 'screen' else h; r, c = i // 8 * 8, i % 8 * 8; col[r:r + 8, c:c + 8] = [int(h[q:q + 2], 16) for q in (1, 3, 5)]; mr[r:r + 8, c:c + 8] = (255, round(255 * max(ro, .06)), round(255 * me))
     for nn in ('_lod0', '_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
