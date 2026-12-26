@@ -6,7 +6,7 @@ const { chromium } = require('playwright'), http = require('http'), { open } = r
   const { page, errors } = await open(b, +(process.env.W || 768), +(process.env.H || 432));
   // (the game's own scope opened for the tests, in this page only: g.dev('...'))
   await page.route(u => /\/(city\/|index\.html)?(\?.*)?$/.test(u.pathname + u.search), async r => { const a = await r.fetch(), t = await a.text(); r.fulfill({ response: a, body: t.replace('window.__city={', 'window.__city={dev:s=>eval(s),') }); });
-  await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + (process.env.PORT === '8766' ? '/?city=tlv' : '/city/?city=tlv'), { waitUntil: 'load' });
+  await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + (process.env.PORT === '8766' ? '/?city=tlv' : '/city/?city=tlv' + (process.env.Q ? '&' + process.env.Q : '')), { waitUntil: 'load' });
   await page.waitForFunction(() => document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 300000 });
   await page.evaluate(() => { const g = window.__city; g.start(); g.setQuality(0, false); document.getElementById('help').hidden = true; });
   http.createServer((q, r) => { let s = ''; q.on('data', d => s += d); q.on('end', async () => { let o;

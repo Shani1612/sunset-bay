@@ -1,5 +1,5 @@
 """The game's three levels of a car: CAR=city python car/lods.py -> city/assets/car/<car>.glb, the nodes the game knows: <car>_body (the near level:
-the body with its cabin), _door (the driver's), _wheel (the left front one), _steer, _lod1 and _lod2 (the whole car, wheels too).
+the body with its cabin), _door (the driver's), _wheel (the left front one), _steer, _lod0, _lod1 and _lod2 (the whole car, wheels too: a computer's middle distance, and two farther ones).
 The outside is the same surface the real panels are cut from, on a coarse net, cut again along the same lines of the drawing: no cracks, and windows and lamps
 stay where they are drawn. The cabin, mirrors, lamps' insides are the real parts with fewer triangles; the wheels are made simple, to the car's own sizes. What nothing sees (engine, floor, suspension) is left out. Then car/phone.py, for the phone's."""
 import os, sys, json, struct, io, numpy as np, pyfqmr
@@ -186,7 +186,7 @@ def main():
                 X = f3(x) - mid; N0 = f3(k)
                 if m == 'well': X[:, 0] -= .17
                 X[:, 0] *= side; N0[:, 0] *= side; g = f if side > 0 else f[:, ::-1]; dn = d == 'd' and side > 0; lampskin(node, X[g].reshape(-1, 3), N0[g].reshape(-1, 3), side) if m == 'lamp' else add('_door' if dn else node, 'L_indR' if side < 0 and m == 'L_indL' else m, pack_(X[g].reshape(-1, 3), N0[g].reshape(-1, 3)), hinge if dn else 0.)
-    outside(.013, True, 14000, '_body', True); outside(.015, False, 4200, '_lod1', False); outside(.022, False, 1300, '_lod2', False)
+    outside(.013, True, 14000, '_body', True); outside(.013, True, 8200, '_lod0', False); outside(.015, False, 4200, '_lod1', False); outside(.022, False, 1300, '_lod2', False)
     if not HATCH: slats(add, cell, mid)
     else: slats(add, cell, mid)
     # the parts
@@ -203,20 +203,20 @@ def main():
             if os.environ.get('SAY'): print(name, mat, len(p['t']), b)
             X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .012; add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
         if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'step' in name) and mat not in GLASS:
-            for lv, k in (('_lod1', .28), ('_lod2', .09)): [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
-    for lv, seg, l in (('_wheel', 26, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
+            for lv, k in (('_lod0', .6), ('_lod1', .28), ('_lod2', .09)): lv == '_lod0' and 'taxi' in name or [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
+    for lv, seg, l in (('_wheel', 26, 0), ('_lod0', 20, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
         for m, v, n, t in wheel(seg, l):
             if lv == '_wheel': add(lv, m, (v, n, t)); continue
             for x in (1, -1):
                 for z in (wc[2], pos('wheel_RL')[2]): add(lv, m, (v * [x, 1, 1] + [x * wc[0], wc[1], z], n * [x, 1, 1], t if x > 0 else t[:, ::-1]))
-    for lv, k in (('_lod1', 14), ('_lod2', 9)):                 # the wheel wells
+    for lv, k in (('_lod0', 18), ('_lod1', 14), ('_lod2', 9)):                 # the wheel wells
         for z in (wc[2], pos('wheel_RL')[2]):
             r = SP['tyre']['r'] + .085; a = np.linspace(-.35, np.pi + .35, k); x0, x1 = WI / 2 - .055, wc[0] - SP['tyre']['half'] - .05; e = np.column_stack([0 * a, wc[1] + r * np.sin(a), z + r * np.cos(a)]); V = np.vstack([e + [x0, 0, 0], e + [x1, 0, 0], [[x1, wc[1], z]]]); j = np.arange(k - 1)
             F = np.vstack([np.column_stack([j, j + 1, j + k]), np.column_stack([j + 1, j + k + 1, j + k]), np.column_stack([j + k, j + k + 1, 0 * j + 2 * k])])
             for x in (1, -1): add(lv, 'well', (V * [x, 1, 1], np.tile([float(x), 0, 0], (len(V), 1)), F if x > 0 else F[:, ::-1]))
     if os.environ.get('SAY'): print({(n, k): [len(q[2]) for q in L_] for n, g in G.items() for k, L_ in g.items()})
     R = {}; T = {}
-    for nn in ('_body', '_door', '_wheel', '_steer', '_lod1', '_lod2') + (('_taxi', '_taxi1') if CAR == 'wagon' and not HATCH else ()):
+    for nn in ('_body', '_door', '_wheel', '_steer', '_lod0', '_lod1', '_lod2') + (('_taxi', '_taxi1') if CAR == 'wagon' and not HATCH else ()):
         g = R[KN + nn] = {}
         for k, L_ in G[KN + nn].items(): o = np.cumsum([0] + [len(q[0]) for q in L_]); g[k] = [np.vstack([q[0] for q in L_]), np.vstack([q[1] for q in L_]), np.vstack([q[2] + a for q, a in zip(L_, o)]), np.vstack([q[3] for q in L_])]
         T[nn] = sum(len(q[2]) for q in g.values())
@@ -225,7 +225,7 @@ def main():
     assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#0c0d0e', 0, .7), window=('#0a0d0f', 0, .08), refl=('#8f1114', 0, .3))
     for i, m in enumerate(cells):
         h, me, ro = own.get(m) or ((MT[m]['c'], MT[m]['m'], MT[m]['r']) if m in MT else own['mesh']); h = '#0b1216' if m == 'screen' else h; r, c = i // 8 * 8, i % 8 * 8; col[r:r + 8, c:c + 8] = [int(h[q:q + 2], 16) for q in (1, 3, 5)]; mr[r:r + 8, c:c + 8] = (255, round(255 * max(ro, .06)), round(255 * me))
-    for nn in ('_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
+    for nn in ('_lod0', '_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
         if KN + nn not in R: continue
         g = R[KN + nn]; V = []; o = 0
         for k, (v, n, t, uv) in g.items():
@@ -237,7 +237,7 @@ def main():
             V.append((v, n, t + o, uv if k == 'lamps' else np.tile(LP.CELLUV(6), (N, 1)), C, Q)); o += N
         R[KN + nn] = dict(far=[np.vstack([q[i] for q in V]) for i in range(6)])
     X = extras(P, at, mid, L, WI, HI, hinge, sc); write(R, X, [png(col), png(mr), LS[0], LS[1]]); near = T['_body'] + T['_door'] + 4 * T['_wheel'] + T['_steer']
-    print('%s: near %d (body %d, door %d, 4 wheels %d, steering %d), middle %d, far %d triangles; meshes near %d, middle %d, far %d; %.2f MB' % (KN, near, T['_body'], T['_door'], 4 * T['_wheel'], T['_steer'], T['_lod1'], T['_lod2'], sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2']), os.path.getsize(PLAIN) / 1e6)); json.dump(dict(near=near, middle=T['_lod1'], far=T['_lod2'], meshes=[sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2'])]), open(os.path.join(os.path.dirname(RAW), 'lods.json'), 'w'))
+    print('%s: near %d (body %d, door %d, 4 wheels %d, steering %d), middle %d and %d, far %d triangles; meshes near %d, middle %d, far %d; %.2f MB' % (KN, near, T['_body'], T['_door'], 4 * T['_wheel'], T['_steer'], T['_lod0'], T['_lod1'], T['_lod2'], sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2']), os.path.getsize(PLAIN) / 1e6)); json.dump(dict(near=near, middle=T['_lod1'], far=T['_lod2'], meshes=[sum(len(R[KN + s]) * (4 if s == '_wheel' else 1) for s in ('_body', '_door', '_wheel', '_steer')), len(R[KN + '_lod1']), len(R[KN + '_lod2'])]), open(os.path.join(os.path.dirname(RAW), 'lods.json'), 'w'))
 
 
 def slats(add, cell, mid):

@@ -15,6 +15,11 @@ def small(k):
         while len(buf) % 4: buf.append(0)
         views.append(dict(buffer=0, byteOffset=len(buf), byteLength=len(q), **e)); buf.extend(q); return len(views) - 1
     def put(a, ct, ty, target, **e): acc.append(dict(bufferView=raw(a.tobytes(), target=target), componentType=ct, count=len(a), type=ty, **e)); return len(acc) - 1
+    drop = [i for i, m in enumerate(J['meshes']) if m['name'].endswith('_lod0')]            # (the computers' own level)
+    for i in drop[::-1]:
+        q = [j for j, d in enumerate(J['nodes']) if d.get('mesh') == i][0]; del J['nodes'][q], J['meshes'][i]
+        for d in J['nodes']: d['mesh'] -= d['mesh'] > i
+        J['scenes'][0]['nodes'] = list(range(len(J['nodes'])))
     for m in J['meshes']:
         name = m['name'].replace(k, '', 1); P = [({a: get(i) for a, i in p['attributes'].items()}, get(p['indices']).reshape(-1, 3).astype(int)) for p in m['primitives']]; o = np.cumsum([0] + [len(a['POSITION']) for a, _ in P])
         f = np.vstack([t + q for (_, t), q in zip(P, o)]); was = len(f)
