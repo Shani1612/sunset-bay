@@ -1,0 +1,84 @@
+"""The car as a computer sees it close by: CAR=city python car/full.py -> city/assets/car/<car>_full.glb. The real parts of <car>_parts.glb, each thinned by no more than a
+fraction of a millimetre outside (more where little shows), and put together by how they are drawn, so that a car of 600 parts takes about 15 draws:
+Paint, Solid (every plain material: its colour, metalness and roughness on the points), Glass, Lamps, Dials. Nodes: <car>_body, _door (the driver's), _steer, _wheel
+(the left front one), _hub (what turns with it but does not spin), _taxi. The engine and what else is under the closed bonnet are left out."""
+import os, sys, json, struct, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path[:0] = [HERE]
+from spec import CAR, HATCH
+from build import RAW
+from materials import M as MT
+from lods import read, thin, extras
+import pack
+NAME = 'hatch' if HATCH else CAR; OUT = os.path.join(HERE, '..', 'city', 'assets', 'car', NAME + '_full.glb')
+LAMP = {'L_drl': (1, 0, 0, 0), 'L_low': (0, 1, 0, 0), 'L_high': (0, 1, 0, 1), 'L_tail': (1, 0, 0, 0), 'L_brake': (0, 1, 0, 0), 'L_indL': (0, 0, 1, 0), 'L_indR': (0, 0, 1, 0), 'L_rev': (1, 1, 1, 0), 'reflector_low': (0, .10, 0, 0), 'reflector_high': (0, .10, 0, 1)}   # what shines when: day light or tail, beam or brake, indicator (all: reverse); the last: the high beam only
+FACE = {'dial_speed': (0, 0), 'dial_rpm': (1, 0), 'trip': (0, 1), 'screen': (1, 1)}
+GRAIN = dict(grain=.35, leather=.45, fabric=.8, carpet=1.)
+UNDER = ('chassis', 'suspension', 'exhaust', 'drivetrain', 'rear_axle', 'rear_links', 'upper_arm', 'lower_arm', 'strut', 'spring', 'damper', 'stabilizer', 'rear_lower', 'rear_knuckle', 'upright', 'frame')
+INSIDE = ('trim', 'dash', 'console', 'seat', 'rear_seat', 'third_seat', 'pedals', 'steering', 'belts')
+lin = lambda h: np.array([((int(h[i:i + 2], 16) / 255 + .055) / 1.055) ** 2.4 if int(h[i:i + 2], 16) > 10 else int(h[i:i + 2], 16) / 255 / 12.92 for i in (1, 3, 5)])
+
+
+def slack(name, chain):
+    """How far a thinned surface may stray, m."""
+    top = name.split('/')[0]
+    if top.startswith('wheel_'): return .0005 if 'tyre' not in name and 'tire' not in name else .0009
+    if top.startswith(UNDER) or top.startswith('brake_hose'): return .003
+    if name.endswith('/housing') or 'speaker' in name: return .0035
+    if any(k in name for k in ('side_frame', 'tailgate_inner', 'liner', 'spring', 'gate_seal', 'heater', 'bond', 'door_seal')): return .0025
+    if 'brake_disc' in name or '_frit' in name: return .0012
+    if name.startswith('door_') and any(k in name for k in ('inner', 'latch', 'regulator', 'beam', 'hinge')): return .0016
+    if name.startswith(('body/', 'glass/', 'headlamp', 'taillamp', 'foglamp')) or '/outer' in name or '/handle' in name or 'mirror' in name: return .00045 if 'inner' not in name and 'liner' not in name else .0015
+    return .0010
+
+
+def main():
+    P, at, _ = read(RAW, True); body = np.vstack([p['v'] for p in P if p['name'].startswith('body/') and not any(k in p['name'] for k in ('antenna', 'plate'))]); z0, z1 = body[:, 2].min(), body[:, 2].max(); mid = np.array([0, 0, (z0 + z1) / 2])
+    pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0
+    for p in P:
+        name, mat, ch = p['name'], p['mat'], p['chain']; m = MT[mat] if mat in MT else {}
+        if 'engine' in ch or name.startswith(('engine', 'handbrake_cable')) or any(k in name for k in ('/engine', 'bonnet_strut', 'hood_inner', 'body/bay', 'spare_wheel', 'plate/', 'plate_')) and 'exhaust' not in name or mat in ('plate', 'plate_blue', 'ink'): continue
+        if any(c in ('wheel_FR', 'wheel_RL', 'wheel_RR', 'upright_FR') for c in ch) and any(c.startswith('wheel_') for c in ch): continue
+        if name.startswith('taxi') and (HATCH or CAR != 'wagon'): continue
+        v, n, t, ad, uv = p['v'] - mid, p['n'], p['t'], p['ad'], p['uv']; ext = np.ptp(v, 0).max()
+        if np.linalg.norm(np.ptp(v, 0)) < (.010 if name.startswith(('body', 'door', 'head', 'tail', 'dash', 'glass')) else .022): continue
+        before += len(t); node, off = ('_wheel', wc) if 'wheel_FL' in ch else ('_hub', wc) if 'upright_FL' in ch and not name.startswith(('lower_arm', 'upper_arm', 'strut')) else (None, 0) if 'upright_FR' in ch and not name.startswith(('lower_arm', 'upper_arm', 'strut')) else ('_steer', sc) if any(c.startswith('steering/wheel') for c in ch) else ('_door', hinge) if 'door_FL_hinge' in ch else ('_taxi', 0) if name.startswith('taxi') else ('_body', 0)
+        if node is None: continue
+        q = np.unique(np.column_stack([np.round(v * 5e4), np.round(n * 40)]).astype(np.int64), axis=0, return_index=True, return_inverse=True); i, j = q[1], q[2].ravel(); v, n = v[i], n[i]; ad = ad[i]; uv = None if uv is None else uv[i]; t = j[t]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
+        if mat not in FACE and len(t) > 24:
+            e = slack(name, ch) / max(ext, 1e-3); t = thin(t, v, n, 0, e, .04 if mat in ('paint', 'gloss_black', 'glass', 'glass_tint', 'glass_dark') else .02, 0)
+        if not len(t): continue
+        u, k = np.unique(t.ravel(), return_inverse=True); t = k.reshape(-1, 3); v, n, ad = v[u], n[u], ad[u]; after += len(t); B[name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat] = B.get(name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat, 0) + len(t); N = len(v); one = np.ones((N, 1))
+        kind = 'Paint' if mat == 'paint' else 'Glass' if m.get('glass') else 'Dials' if mat in FACE or m.get('face') else 'Lamps' if mat in LAMP else 'Solid'; a = {}
+        if kind == 'Dials' and mat not in FACE: kind = 'Solid'; m = MT['taxi']
+        if kind == 'Dials': c, r = FACE[mat]; w = uv[u] + .5; a['TEXCOORD_0'] = np.column_stack([(c + w[:, 0]) / 2, (r + w[:, 1]) / 2])        # flipY off in the game, as every glTF picture
+        elif kind == 'Lamps': a['_COL'] = np.tile(np.array(LAMP[mat], float), (N, 1)); a['_MR'] = np.tile(np.r_[np.sqrt(lin(m['c'])), m['m']], (N, 1))
+        elif kind == 'Paint': a['_COL'] = np.column_stack([0 * one, 0 * one, 0 * one, ad[:, :1]])
+        else: a['_COL'] = np.column_stack([np.tile(np.sqrt(lin(m['c'])), (N, 1)), ad[:, :1] if kind == 'Solid' else one * m['op']]); a['_MR'] = np.column_stack([one * m['m'], one * m['r'], one * GRAIN.get(m.get('tex'), 0), ad[:, 1:2] if kind == 'Solid' else 0 * one]); a['_COL'][:, :3] = -1 if mat == 'paint_in' else a['_COL'][:, :3]
+        if mat == 'paint_in': kind = 'Paint'; a = {'_COL': np.column_stack([0 * one, 0 * one, 0 * one, ad[:, :1] * .8])}
+        G.setdefault(NAME + node, {}).setdefault(kind, []).append((v - off, n, t, a))
+    L = z1 - z0; X = extras(P, at, mid, L, np.ptp(body[:, 0]), body[:, 1].max(), hinge, sc); raw = RAW.replace('.glb', '_full.glb'); T = save(raw, G, X); pack.pack(raw, OUT)
+    if os.environ.get('SAY'): print(sorted(((v, k) for k, v in B.items()), reverse=True)[:int(os.environ['SAY'])])
+    print('%s: %d triangles of %d; %s; draws %s' % (NAME, after, before, T, {k: len(g) for k, g in G.items()}))
+
+
+def save(path, G, X):
+    buf = bytearray(); views, acc, meshes, nodes = [], [], [], []; order = ['Paint', 'Solid', 'Glass', 'Lamps', 'Dials']; T = {}
+    def put(a, ct, ty, target, **k):
+        while len(buf) % 4: buf.append(0)
+        views.append(dict(buffer=0, byteOffset=len(buf), byteLength=a.nbytes, target=target)); buf.extend(a.tobytes()); acc.append(dict(bufferView=len(views) - 1, componentType=ct, count=len(a), type=ty, **k)); return len(acc) - 1
+    for name, g in G.items():
+        pr = []
+        for kind in order:
+            if kind not in g: continue
+            L = g[kind]; o = np.cumsum([0] + [len(q[0]) for q in L]); v = np.vstack([q[0] for q in L]).astype(np.float32); n = np.vstack([q[1] for q in L]); n = (n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)).astype(np.float32); t = np.vstack([q[2] + a for q, a in zip(L, o)]); T[name + ' ' + kind] = len(t)
+            A = dict(POSITION=put(v, 5126, 'VEC3', 34962, min=v.min(0).tolist(), max=v.max(0).tolist()), NORMAL=put(n, 5126, 'VEC3', 34962))
+            for k in L[0][3]:
+                w = np.vstack([q[3][k] for q in L]); A[k] = put(w.astype(np.float32), 5126, 'VEC2', 34962) if k[0] == 'T' else put(np.round(np.clip(w, 0, 1) * 255).astype(np.uint8), 5121, 'VEC4', 34962, normalized=True)
+            pr.append(dict(attributes=A, indices=put(t.astype(np.uint32), 5125, 'SCALAR', 34963)[()] if False else put(t.astype(np.uint32).reshape(-1), 5125, 'SCALAR', 34963), material=order.index(kind)))
+        meshes.append(dict(name=name, primitives=pr)); nodes.append(dict(name=name, mesh=len(meshes) - 1, **(dict(extras=X) if name.endswith('_body') else {})))
+    while len(buf) % 4: buf.append(0)
+    J = dict(asset=dict(version='2.0'), scene=0, scenes=[dict(nodes=list(range(len(nodes))))], nodes=nodes, meshes=meshes, materials=[dict(name=k, pbrMetallicRoughness=dict(metallicFactor=0, roughnessFactor=.5)) for k in order], accessors=acc, bufferViews=views, buffers=[dict(byteLength=len(buf))]); j = json.dumps(J).encode(); j += b' ' * (-len(j) % 4)
+    open(path, 'wb').write(struct.pack('<4sII', b'glTF', 2, 28 + len(j) + len(buf)) + struct.pack('<II', len(j), 0x4E4F534A) + j + struct.pack('<II', len(buf), 0x004E4942) + buf); return T
+
+
+if __name__ == '__main__': main()
