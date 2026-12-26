@@ -4256,10 +4256,16 @@ function tlvStreetPlace(X){
 function tlvNearA(E,x,z){if(!TLVSX.eg){const G=TLVSX.eg=new Map();for(const e of E){const P=e.P;if(!P)continue;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<=L;s+=12){const k=Math.floor((a[0]+(b[0]-a[0])*s/(L||1))/24)+'|'+Math.floor((a[1]+(b[1]-a[1])*s/(L||1))/24);(G.get(k)||G.set(k,[]).get(k)).push([a,b,L]);}}}}
   let best=null,bd=20;for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(const [a,b,L] of TLVSX.eg.get((Math.floor(x/24)+i)+'|'+(Math.floor(z/24)+j))||[]){if(L<0.5)continue;const t=clamp(((x-a[0])*(b[0]-a[0])+(z-a[1])*(b[1]-a[1]))/(L*L),0,1),d=Math.hypot(a[0]+(b[0]-a[0])*t-x,a[1]+(b[1]-a[1])*t-z);if(d<bd){bd=d;best=Math.atan2(b[0]-a[0],b[1]-a[1]);}}return best;}
 // (what is in reach, written into the instanced meshes again every 12 m)
-function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;const cx=camera.position.x,cz=camera.position.z;if(X.at&&Math.hypot(cx-X.at[0],cz-X.at[1])<12)return;X.at=[cx,cz];
+// (the bus shelter's back panes: baked white with the rest of it, cut out and drawn as glass one sees through)
+function shelterGlass(K){const g=K.BusStop&&K.BusStop.geo;if(!g||K.BusGlass)return;const P=g.attributes.position,I=g.index?Array.from(g.index.array):[...Array(P.count).keys()],keep=[],cut=[];
+  for(let i=0;i<I.length;i+=3){const t=[I[i],I[i+1],I[i+2]];(t.every(k=>Math.abs(Math.abs(P.getZ(k))-0.575)<0.0125&&P.getY(k)>0.4&&P.getY(k)<2.3&&Math.abs(P.getX(k))<1.8)?cut:keep).push(...t);}
+  if(!cut.length)return;const z=P.getZ(cut[0]),v=[],n=[];for(const x of [-1.2,0,1.2]){const a=x-0.57,b=x+0.57;v.push(a,0.42,z,b,0.42,z,b,2.27,z,a,0.42,z,b,2.27,z,a,2.27,z);for(let k=0;k<6;k++)n.push(0,0,1);}
+  g.setIndex(keep);const q=new THREE.BufferGeometry();q.setAttribute('position',new THREE.Float32BufferAttribute(v,3));q.setAttribute('normal',new THREE.Float32BufferAttribute(n,3));
+  K.BusGlass={geo:q,mat:new THREE.MeshStandardMaterial({color:0x9fb4b2,roughness:0.08,metalness:0,transparent:true,opacity:0.2,side:THREE.DoubleSide,depthWrite:false})};}
+function tlvStreetDraw(){const X=TLVSX;if(!X.K)return;if(!X.sg){X.sg=1;shelterGlass(X.K);}const cx=camera.position.x,cz=camera.position.z;if(X.at&&Math.hypot(cx-X.at[0],cz-X.at[1])<12)return;X.at=[cx,cz];
   const ph=MOBILE||QI>=3?0:1,by={},c0=Math.floor(cx/48),c1=Math.floor(cz/48),n0=ph?6:4;
   for(let i=-n0;i<=n0;i++)for(let j=-n0;j<=n0;j++){const l=X.cells.get((c0+i)+'|'+(c1+j));if(l)for(const q of l){const R=(ST_FAR[q[0]]||[30,55])[ph],dx=q[1]-cx,dz=q[3]-cz;if(dx*dx+dz*dz<R*R)(by[q[0]]||(by[q[0]]=[])).push(q);}}
-  const col=new THREE.Color();
+  const col=new THREE.Color();if(X.K.BusGlass)by.BusGlass=(by.BusStop||[]).map(q=>{const p=q.slice();p[6]=0xffffff;return p;});
   for(const n in X.K){const L=by[n]||[];let im=X.im[n];if(!L.length){if(im)im.visible=false;continue;}
     if(!im||im.instanceMatrix.count<L.length){if(im){scene.remove(im);im.dispose();}im=X.im[n]=new THREE.InstancedMesh(X.K[n].geo,X.K[n].mat,Math.max(8,Math.ceil(L.length*1.35)));im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(im.instanceMatrix.count*3).fill(1),3);
       im.castShadow=!MOBILE&&/^(Kiosk|BusStop|Hoard|AdPillar|Cafe|Moto|BinBig|PoleWood|Cabinet)$/.test(n);im.receiveShadow=true;im.frustumCulled=false;scene.add(im);}
@@ -4454,7 +4460,7 @@ function busVisual(c,dt){const V=c.bv,B=c.bus||{},D=BUSD[c.kind],d=c.dc,ride=BUS
   const blink=(clock*1.5)%1<0.5?1:0,n=NIGHT.n,beam=smoothS(0.05,0.3,Math.max(n,0.5*WX.rain)),L=S.lamps,hz=c.bump>0;L.drl=0.9;L.low=beam;L.high=0;L.tail=0.12+0.5*Math.max(n,0.6*WX.rain);L.brake=c.braking||o>0?1:0;L.indL=(c.ind>0||hz)&&blink?1:0;L.indR=(c.ind<0||hz)&&blink?1:0;L.reverse=0;
   L.dome=smoothS(0.03,0.4,n);L.door=o>0?1:0;L.sign=1;L.gauge=beam;if(n>0.02||WX.wet>0.05)NIGHT.bq.push([c.x,c.y||0,c.z,c.a,0,D.f,c.braking?1:0.3]);
   R.update();
-  if(lv<2&&d<45&&clock>V.lt){V.lt=clock+(V.lang?5:4);if(c.bus&&!B.out)busLang(V,V.lang?0:1);}else if(lv===2&&V.lang)busLang(V,0);}
+  if(lv<2&&d<45&&clock>V.lt){V.lt=clock+(V.lang?5:4);if(c.bus&&!B.out)busLang(V,V.lang?0:1);}else if((lv===2||d>=45)&&V.lang)busLang(V,0);}
 const BUSDOORS=['front','middle','third','rear'];let BUSRIDE=null;
 // ---- the back part of the 18 m bus: its axle rolls after the joint, so that it cuts the corners
 function busTrail(){for(const c of ALLCARS){if(c.kind==='bus18'&&!c.tr&&!c.hidden){const q=c.tr=makeCar('bus18b','#2f6db5');q.lead=c;q.mode='trail';q.hidden=true;}
