@@ -1050,7 +1050,7 @@ const MOB_STATS={n:0,mb:0};
 function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.height)return;if(LITE)cap=Math.min(cap,cap>=1024?512:256);const s=Math.max(im.width,im.height);if(s<=cap&&!release)return;
   const k=Math.min(1,cap/s),c=document.createElement('canvas');c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);if(im.close)im.close();if(im.tagName==='IMG')setTimeout(()=>im.removeAttribute('src'),0);t.image=c;t.needsUpdate=true;MOB_STATS.n++;MOB_STATS.mb+=c.width*c.height*5.3e-6;
-  if(release)t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};}
+  if(release){const keep=MPK.keep;if(keep)MPK.T.push(t);t.onUpdate=()=>{t.onUpdate=null;if(!keep||t.packed){c.width=c.height=1;return;}c.toBlob(b=>{t.packed=b;c.width=c.height=1;},'image/webp',0.93);};}}
 function mobScene(root){const seen=new Set();root.traverse(o=>{if(!o.material)return;
   // (v50: the colour maps at 512 px but the people's, at 1024: the phone's page died of its memory)
   for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,k==='map'&&!o.isSkinnedMesh?512:MOB_TEX[k],true);}}});}
@@ -1071,22 +1071,25 @@ function weldGeo(g){if(!MOBILE||g.index)return;const K=Object.keys(g.attributes)
   g.setIndex(new THREE.BufferAttribute(m<65536?new Uint16Array(at):at,1));}
 function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes){const a=g.attributes[k];(a.isInterleavedBufferAttribute?a.data:a).onUpload(_relArr);}   // (the published page's models: interleaved)
   if(g.index)g.index.onUpload(_relArr);}
-// (a phone: the Center's inside, 50 MB of points, put away once one is 260 m from it and back again on the way in. its arrays wait in a blob, which the browser
-// keeps outside the page's own memory; the textures stay)
-const MPK={box:null,blob:null,L:[],G:[],out:false,busy:false,t:0,w:0,back:null,
+// (a phone: the Center's inside, 50 MB of points, put away once one is 300 m from it and back again on the way in. its arrays wait in a blob, which the browser
+// keeps outside the page's own memory; so do its textures, as small pictures)
+const MPK={keep:false,T:[],box:null,blob:null,L:[],G:[],out:false,busy:false,t:0,w:0,back:null,
   arrs(g){const S=new Set();for(const k in g.attributes){const a=g.attributes[k];S.add(a.isInterleavedBufferAttribute?a.data:a);}if(g.index)S.add(g.index);return [...S].filter(a=>!a.isInstancedBufferAttribute&&a.usage!==THREE.DynamicDrawUsage);},
   up(g){if(!MOBILE)return;packNormals(g);for(const a of MPK.arrs(g))a.onUpload(function(){if(this.kept)this.array=null;else this.up=true;});},
   things(){return scene.children.filter(o=>DZG&&o===DZG.scene||/^(DZI_|DZ_|DZ3|DZO_|CTR_ware|CTR_doll)/.test(o.name));},
   save(){const L=MPK.things(),G=new Set(),P=[];let n=0;for(const o of L)o.traverse(m=>{if(m.geometry&&!m.isSkinnedMesh&&!Object.keys(m.geometry.morphAttributes).length)G.add(m.geometry);});
     MPK.G=[];for(const g of G){if(!g.boundingSphere)g.computeBoundingSphere();const A=MPK.arrs(g).filter(a=>a.array&&!a.kept);for(const a of A){const q=a.array;a.kept={K:q.constructor,o:n,n:q.length};P.push(new Uint8Array(q.buffer,q.byteOffset,q.byteLength));n+=q.byteLength;const z=-n&7;if(z){P.push(new Uint8Array(z));n+=z;}}MPK.G.push(g);}
     MPK.blob=new Blob(P);for(const g of G)for(const a of MPK.arrs(g))if(a.kept){if(a.up)a.array=null;else a.onUpload(_relArr);}},
+  async pics(){const L=MPK.T.filter(t=>t.gone);while(L.length)await Promise.all(L.splice(0,16).map(async t=>{const i=await createImageBitmap(t.packed),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);i.close();
+      t.image=c;t.needsUpdate=true;t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};t.gone=false;}));},
   tick(dt){if(!MOBILE||!MPK.box||MPK.busy)return;
     if(MPK.back){let n=0;while(MPK.back.length&&n<2e6){const o=MPK.back.pop();o.traverse(m=>{if(m.geometry)for(const a of MPK.arrs(m.geometry))n+=a.array?a.array.byteLength:0;});scene.add(o);}if(!MPK.back.length)MPK.back=null;return;}
     if((MPK.t-=dt)>0)return;MPK.t=0.7;
     if(!MPK.blob){if(DZG&&DZ3G&&CTR.in&&(!TLVD.dzo.win||CTRW.g)&&scene.children.some(o=>/^DZO_/.test(o.name))&&!WARM.q.length&&(MPK.w+=0.7)>4)MPK.save();return;}
     const b=MPK.box,d=Math.hypot(Math.max(b[0]-player.x,0,player.x-b[1]),Math.max(b[2]-player.z,0,player.z-b[3]));
-    if(!MPK.out&&d>260&&!WARM.q.length){MPK.out=true;MPK.L=MPK.things();for(const o of MPK.L)scene.remove(o);for(const g of MPK.G){g.dispose();for(const a of MPK.arrs(g))if(a.kept)a.array=null;}}
-    else if(MPK.out&&d<200){MPK.busy=true;MPK.blob.arrayBuffer().then(B=>{for(const g of MPK.G)for(const a of MPK.arrs(g))if(a.kept){const k=a.kept;a.array=new k.K(B.slice(k.o,k.o+k.n*k.K.BYTES_PER_ELEMENT));a.onUpload(_relArr);}
+    if(!MPK.out&&d>300&&!WARM.q.length){MPK.out=true;MPK.L=MPK.things();for(const o of MPK.L)scene.remove(o);for(const g of MPK.G){g.dispose();for(const a of MPK.arrs(g))if(a.kept)a.array=null;}
+      const S=new Set();scene.traverse(m=>{for(const M of [].concat(m.material||[]))for(const k in M)if(M[k]&&M[k].isTexture)S.add(M[k]);});for(const t of MPK.T)if(t.packed&&!S.has(t)){t.dispose();t.gone=true;}}
+    else if(MPK.out&&d<240){MPK.busy=true;MPK.pics().then(()=>MPK.blob.arrayBuffer()).then(B=>{for(const g of MPK.G)for(const a of MPK.arrs(g))if(a.kept){const k=a.kept;a.array=new k.K(B.slice(k.o,k.o+k.n*k.K.BYTES_PER_ELEMENT));a.onUpload(_relArr);}
       MPK.back=MPK.L;MPK.L=[];MPK.out=MPK.busy=false;}).catch(e=>{console.warn('mall',e);MPK.busy=false;MPK.t=5;});}}};
 let BITSG=null,SIGG=null,CARSG=null,BEACHG=null,loadFailed=false;
 function fail(e){
@@ -1382,7 +1385,7 @@ function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if
     const inside=()=>{if(MOBILE&&H)MPK.box=[x0,x1,z0,z1];get('assets/dzin.glb',g=>{try{ctrIn(g.scene);}catch(e){console.warn('center',e);}},0);if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);};
     const H=TLVD.dzo&&TLVD.dzo.gates;if(!MOBILE||!H){inside();return;}let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const {x,z} of H){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
     const t=setInterval(()=>{if(state!=='play'||Math.hypot(Math.max(x0-player.x,0,player.x-x1),Math.max(z0-player.z,0,player.z-z1))>(LITE?30:90))return;clearInterval(t);inside();},700);},0);}
-function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
+function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;MPK.keep=/(dzin|ctrware|dizengoff|dz_shops3)\.glb/.test(url);if(MOBILE)mobScene(g.scene);MPK.keep=false;ok(g);},undefined,bad);}
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
