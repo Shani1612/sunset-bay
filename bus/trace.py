@@ -1,0 +1,47 @@
+"""From a drawing to its outline in metres.   python bus/trace.py bus12
+The drawings themselves (bus/.cache/drawings) stay out of the repository; the outline goes to bus/<bus>/blueprint_lines.json, for the
+viewer and for tools/test/bus_check.py. One entry a view: the file, the part of it, metres a pixel, where 0 is, and what is not the body."""
+import sys, os, json
+import numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '.cache', 'drawings')
+
+
+def view(f, box, sx, sz, ox, oz, by='col', no=(), thr=235, flip=1, close=0, keep=None):
+    """box: x0, y0, x1, y1 of the view in the picture; ox: the pixel column of 0; oz: the row of the ground (or of the middle line, for a plan)."""
+    im = Image.open(os.path.join(D, f)).convert('RGBA'); b = Image.new('RGBA', im.size, 'white'); b.alpha_composite(im); a = np.array(b.convert('L')).astype(int)[box[1]:box[3], box[0]:box[2]]; m = a < thr
+    for x0, y0, x1, y1 in no: m[max(y0 - box[1], 0):max(y1 - box[1], 0), max(x0 - box[0], 0):max(x1 - box[0], 0)] = 0
+    if by == 'row': m = m.T
+    up, dn = [], []
+    for i in range(m.shape[1]):
+        q = np.flatnonzero(m[:, i])
+        if len(q): up += [(i, q[0]), (i + 1, q[0])]; dn += [(i, q[-1] + 1), (i + 1, q[-1] + 1)]
+    p = np.array(up + dn[::-1], float); p = p[:, ::-1] if by == 'row' else p
+    u = (p[:, 0] + box[0] - ox) * sx * flip; v = (oz - p[:, 1] - box[1]) * sz; q = np.column_stack([u, v]); k = np.ones(len(q), bool)
+    for i in range(1, len(q) - 1): a_, b_ = q[i] - q[i - 1], q[i + 1] - q[i]; k[i] = abs(a_[0] * b_[1] - a_[1] * b_[0]) > 1e-9
+    e = [(box[0] - ox) * sx * flip, (oz - box[3]) * sz, (box[2] - ox) * sx * flip, (oz - box[1]) * sz]
+    return dict(outline=np.round(q[k], 4).tolist(), lines={}, image=dict(file=f, box=[round(float(z), 4) for z in e], crop=list(box)))
+
+
+def rect(x0, z0, x1, z1): return [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]]
+
+
+def bus12():
+    f = 'man-lions-city-2005.gif'; sx, sz = 5.875 / 192.1, 2.88 / 85.7; S = view(f, (0, 0, 405, 92), sx, sz, 211.06, 90.7, no=[(393, 25, 405, 37), (0, 85, 98, 92), (133, 85, 293, 92), (325, 85, 405, 92)]); X = lambda p: (p - 211.06) * sx; Z = lambda p: (90.7 - p) * sz
+    S['lines'] = {n: rect(X(a), Z(d), X(c), Z(b)) for n, (a, b, c, d) in dict(window_1=(288, 18, 335, 53), window_2=(239, 18, 286, 53), window_3=(190, 18, 237, 53), window_4=(91, 18, 138, 46), window_5=(42, 18, 89, 46), window_6=(17, 18, 39, 35), band=(15, 8, 386.5, 55), door_front=(338, 23.5, 386, 84.5), door_middle=(140, 23.5, 187.5, 84.5), grille=(17, 58, 38, 77)).items()}
+    s2 = 2.5 / 79.8; F = view(f, (413, 0, 502, 91), s2, sz, 458, 90.7, thr=190, no=[(405, 18, 418, 37), (498, 18, 512, 37)]); Y = lambda p: (p - 458) * s2; F['lines'] = {n: rect(Y(a), Z(d), Y(c), Z(b)) for n, (a, b, c, d) in dict(sign_glass=(421, 9, 495, 23.5), screen=(421, 23.5, 495, 65), lamp_1=(420, 73, 430, 77.3), lamp_2=(486, 73, 496.5, 77.3)).items()}
+    B = view(f, (522, 0, 604, 91), s2, sz, 563, 90.7, thr=190, flip=-1, no=[]); s = B['image']['box']
+    return dict(size=dict(length=11.88, width=2.5, height=2.88, wheelbase=5.875, wheel=.478, mid=-.32), views=dict(side=S, front=F, rear=B, top=plan(5.625, -6.27, 1.25, .30, .13)))
+
+
+def plan(xf, xr, w, rf, rr, cf=.09, cr=.02):
+    """Where no plan is drawn: from the drawn length and width, and the corners as photographs show them."""
+    a = np.radians(np.linspace(0, 90, 12)); y = np.linspace(-(w - rf), w - rf, 21); r = []
+    r += [(xf - cf * (abs(q) / w) ** 2.2, q) for q in y]; x0 = r[-1][0]; r += [(x0 - rf + rf * np.cos(t), w - rf + rf * np.sin(t)) for t in a[1:]]; r += [(xr + rr - rr * np.sin(t), w - rr + rr * np.cos(t)) for t in a]; q = r[len(y):]; r += [(x, -y_) for x, y_ in q[::-1]]
+    return dict(outline=np.round(r, 4).tolist(), lines={}, derived=True)
+
+
+if __name__ == '__main__':
+    for n in sys.argv[1:]:
+        o = os.path.join(HERE, n); os.makedirs(o, exist_ok=True); j = globals()[n](); json.dump(j, open(os.path.join(o, 'blueprint_lines.json'), 'w'), separators=(',', ':'))
+        for v, q in j['views'].items(): p = np.array(q['outline']); print(n, v, p.min(0), p.max(0), len(p))
