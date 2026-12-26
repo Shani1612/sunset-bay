@@ -10,7 +10,7 @@ const { chromium } = require('playwright'), fs = require('fs'); const SP = proce
   await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + '/' + (process.env.DIR || 'city/') + (process.env.PAGE || '') + '?warm=2000' + (process.env.Q ? '&' + process.env.Q : ''), { waitUntil: 'commit' });
   await page.waitForFunction(() => window.__city && (document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden), null, { timeout: 200000 });
   await page.evaluate(() => { window.requestAnimationFrame = () => 0; const g = window.__city; g.start(); g.setQuality(0, false); });
-  const [P, spot] = process.argv[4].split('|'), kinds = process.argv.slice(5), COL = { hatch: '#a51d1f', city: '#d9a400', sedan: '#59636b', wagon: '#27406b', cross: '#4d5b45', suv: '#b08d57', pickup: '#7c1518', van: '#dfe2e3', coupe: '#1d4f8f', taxi: '#c6c6c3' }, fov = +(process.env.FOV || 38);
+  const [P, spot] = process.argv[4].split('|'), kinds = process.argv.slice(5), COL = { hatch: '#a51d1f', city: '#d9a400', sedan: '#59636b', wagon: '#27406b', cross: '#4d5b45', suv: '#b08d57', pickup: '#7c1518', van: '#c6c6c3', coupe: '#1d4f8f', taxi: '#c6c6c3' }, fov = +(process.env.FOV || 38);
   // the player near by, everything loaded; then a spot in the street's lane (an AI car's place) with the most room and light
   console.log(await page.evaluate(async ([P, spot]) => { const g = window.__city, pl = g.player, T = g.prof.TLVT, t0 = performance.now(); pl.x = P[0]; pl.z = P[1]; pl.y = .2; g.freeCam([P[0], 3, P[1]], [P[0] + 5, 2, P[1]], 50, true);
     for (let i = 0; i < 300 && performance.now() - t0 < 60000; i++) { g.tick(2, 1 / 30); if (i % 6 === 0) g.step(1, 1 / 60); await new Promise(r => setTimeout(r, 40)); if (i > 90 && !g.warm()) break; }
