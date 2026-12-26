@@ -1454,7 +1454,14 @@ vec3 street(vec3 env,vec3 r,float ro,vec3 w){if(sOn<0.01)return env;float l=ro*6
   float a=clamp(q.a,0.0,1.0)*sOn;vec3 c=pow(clamp(q.rgb/max(q.a,0.02),0.0,1.0),vec3(2.2));c=c*0.75/(1.06-0.8*c);return mix(env,c,a);}
 `;
 // (no mirror on the cars: of the sky only a soft sheen is left on paint and glass, a little more on bare metal; the sun's own glint stays)
-function carEnv(m){if(MOBILE)return m;const f0=m.onBeforeCompile,k0=m.customProgramCacheKey;
+// (the sun's shadow map has a point every 7 cm: a car's own panels, curved and at a glancing angle, shaded themselves in black jagged
+// patches; so a car looks its shade up a hand's breadth off its surface, and nearer the sun. Others' shadows fall on it as before)
+const CAR_SHADE=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <shadowmap_vertex>',THREE.ShaderChunk.shadowmap_vertex.replace('directionalLightShadows[ i ].shadowNormalBias','max(0.15,directionalLightShadows[ i ].shadowNormalBias)')+`
+#if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>0
+  vDirectionalShadowCoord[0].z-=0.0006;
+#endif
+`);};
+function carEnv(m){if(MOBILE)return m;const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);},k0=m.customProgramCacheKey;
   if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-0.10,0.12,y))*mix(1.7,0.75,smoothstep(0.08,0.8,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
@@ -5773,8 +5780,8 @@ const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
 // the cars' paints, as many times as they are common: mostly deep, lively colours (reds, blues, greens, orange), some greys and
 // silvers, few blacks and few whites
-const PLAINCOL=new Set(['#0e0f11','#a8171a','#d0d0cb']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#a8171a',3],['#6e1219',1.5],['#1c4f9e',3],['#17376b',1.5],['#22658a',1.5],['#1c6a70',1.5],['#1f5c3d',2],['#5a6636',1],['#ad450c',2],['#c0941c',0.5],
+const PLAINCOL=new Set(['#0e0f11','#8a1216','#d0d0cb']);   // (plain paints; the rest have flakes under the lacquer)
+const CARCOLS=[].concat(...[['#8a1216',3],['#6e1219',1.5],['#1a4585',3],['#17376b',1.5],['#22658a',1.5],['#195b61',1.5],['#1f5c3d',2],['#5a6636',1],['#9a3f0d',2],['#c0941c',0.5],
   ['#8b7650',1],['#5d6166',2.5],['#93989d',2.5],['#2e3135',2],['#0e0f11',1.5],['#d0d0cb',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
@@ -8682,7 +8689,7 @@ function placeCars(dt){if(BM.on&&!BM.draw)return;
     if(c.hidden)continue;
     if(c.vis){c.farI=c.vis.g.userData.wait?1:0;c.lod=0;   // (its near model's shaders still on their way: the far one is drawn meanwhile)
       castShadows(c.vis,c.g,c.dc<22?true:c.dc<70?'body':false);carVisuals(c,dt);continue;}
-    c.lod=1;if(c.v)c.wa=((c.wa||0)+c.v*dt/(c.R||0.33))%6.2832;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:900)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<220?1:c.dc<450?2:3);carVisuals(c,dt);
+    c.lod=1;if(c.v)c.wa=((c.wa||0)+c.v*dt/(c.R||0.33))%6.2832;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:900)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<140?1:c.dc<300?2:3);carVisuals(c,dt);
   }
   drawFarCars();fullCars();headLight();
   carContact();
