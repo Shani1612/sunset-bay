@@ -117,6 +117,13 @@ def smooth_nose(q):
     g = unary_union([p, f.buffer(1e-5)]); g = max(g.geoms, key=lambda k: k.area) if g.geom_type != 'Polygon' else g; return np.array(g.exterior.coords)[:-1]
 
 
+def flat_tail(q):
+    """The side view's tail with the profile lines.py gives (TAIL: x, z from below upwards): what the drawing shows of the back door's middle only (a handle's bar, a hollow for the plate) would run right across."""
+    if not hasattr(M, 'TAIL'): return q
+    from shapely.geometry import Polygon, box; from shapely.ops import unary_union
+    t = np.array(M.TAIL, float); x0, xm = q[:, 0].min() - .1, t[:, 0].max() + .20; p = Polygon(q).buffer(0).difference(box(x0, t[0, 1], xm, t[-1, 1])); p = unary_union([p, Polygon([*map(tuple, t), (xm + .001, t[-1, 1]), (xm + .001, t[0, 1])]).buffer(1e-5)]); p = max(p.geoms, key=lambda k: k.area) if p.geom_type != 'Polygon' else p; return np.array(p.exterior.coords)[:-1]
+
+
 class Curve:
     def __init__(s, u, v): m = np.isfinite(v); s.u, s.v = u[m], v[m]
     def __call__(s, x): return np.interp(x, s.u, s.v)
@@ -124,7 +131,7 @@ class Curve:
 
 class Hull:
     def __init__(s):
-        s.d, s.wheel = drawing(); d = s.d; s.side = s_ = smooth_nose(d['side']['body']); xs = np.linspace(s_[:, 0].min() + .001, s_[:, 0].max() - .001, 500); s.x0, s.x1 = s_[:, 0].min(), s_[:, 0].max()
+        s.d, s.wheel = drawing(); d = s.d; s.side = s_ = flat_tail(smooth_nose(d['side']['body'])); xs = np.linspace(s_[:, 0].min() + .001, s_[:, 0].max() - .001, 500); s.x0, s.x1 = s_[:, 0].min(), s_[:, 0].max()
         lo, hi = span([(s_, 1)], 0, xs); s.top_, s.under = Curve(xs, hi), Curve(xs, lo); k = xs > s.x1 - .09; s.under.v = np.where(k, np.minimum(s.under.v, np.interp(s.x1 - .09, xs, s.under.v)), s.under.v); zs = np.linspace(s_[:, 1].min() + .001, s_[:, 1].max() - .001, 500); a, b = span([(s_, 1)], 1, zs); s.nose, s.tail = Curve(zs, b), Curve(zs, a)
         t = d['top']['body']; a, b = span([(t, 1)], 0, xs); w = (b - a) / 2; k = s.notch('top', 0, xs); w[k] = np.nan; s.wide = Curve(xs, w); ys = np.linspace(0, WID / 2 - .0005, 400); a, b = span([(np.vstack([t]), 1)], 1, ys); a2, b2 = span([(t * [1, -1], 1)], 1, ys); s.tnose, s.ttail = Curve(ys, (b + b2) / 2), Curve(ys, (a + a2) / 2)
         def ends(v): q = d[v]['body']; a, b = span([(q, 1)], 1, zs); w = (b - a) / 2; w[s.notch(v, 1, zs)] = np.nan; return w
@@ -169,7 +176,7 @@ class Hull:
             for q in np.linspace(zz.min(), zz.max(), 5): E.add(np.column_stack([y, 0 * y + q]), np.minimum(dr, .6), .6 * (dr < .35))
             p = P[k]
             if len(p): v = (prof(p[:, 2]) - p[:, 0]) * sg; m = (v > -.02) & (v < .75); g_ = np.ones(len(v)) if sg < 0 else sstep(*s.xn, p[:, 0]); m &= g_ > .3; v = v / np.maximum(g_, .3); E.add(p[m][:, 1:], v[m], g_[m] * 1.2 / (1 + (v[m] / .25) ** 2))
-            E.solve(getattr(M, 'STIFF', 6.) * .45, 0); E.v = np.maximum(E.v - E.v[:1], -.004); s.corner(E, plan, edge, zz); E.done(); setattr(s, k, E); ends.append((k, prof, plan, sg, E)); s.zends = getattr(s, 'zends', ()) + (float(zz.mean()),)
+            E.solve(getattr(M, 'STIFF', 6.) * .45, 0); E.v = np.maximum(E.v - E.v[:1], -.004); s.corner(E, plan, edge, zz); k == 'T' and s.plan(E); E.done(); setattr(s, k, E); ends.append((k, prof, plan, sg, E)); s.zends = getattr(s, 'zends', ()) + (float(zz.mean()),)
         # the flank
         Y = s.Y = Sheet((s.x0 - .05, .05), (s.x1 + .05, H + .06)); x = np.linspace(s.x0 + .02, s.x1 - .02, 260); w = s.wide(x); f = s.fw; zw = s.zwide; full = (x > XR - .15) & (x < XF + .15)
         for q in np.linspace(zw - .05, zw + .05, 4): Y.add(np.column_stack([x, 0 * x + q]), w, .5)
@@ -183,6 +190,8 @@ class Hull:
             else: k = k[None]
             dx[~in_ | (np.abs(dx) > .2)] = 0; g = np.exp(-(np.maximum(k - .12, 0) / .16) ** 2); Y.v += nd.gaussian_filter1d(dx, 1.0)[:, None] * g
         if hasattr(M, 'HOLD'): Z = Y.axis(1); g_ = f(np.clip(Z, .15, H - .015)); v = np.where(ins, Y.v, -9); v = v[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])] if hasattr(M, 'HOLD_UP') else v; dz = np.clip(g_ + (0 if hasattr(M, 'HOLD_UP') else .004) - v.max(0), -9, M.HOLD_UP[0] * sstep(*M.HOLD_UP[1:], Z) if hasattr(M, 'HOLD_UP') else 0); dz[(Z > H - .06) | (dz < -.2)] = 0; dz = nd.gaussian_filter1d(dz, 2.6) * sstep(M.HOLD - .06, M.HOLD + .02, Z); Y.v += dz[None] * sstep(-.14, -.02, nd.gaussian_filter1d(Y.v, 3, axis=0) - g_[None])
+        if hasattr(M, 'CABIN_UP'): Z = Y.axis(1); X_ = Y.axis(0); a, z0, z1 = M.CABIN_UP; v = np.where(ins, Y.v, -9)[(X_ < M.CABIN[0]) & (X_ > M.CABIN[1])]; dz = np.clip(f(np.clip(Z, .15, H - .015)) - v.max(0), 0, a * sstep(z0, z1, Z)); dz[Z > H - .06] = 0; Y.v += nd.gaussian_filter1d(dz, 7)[None] * (sstep(M.CABIN[0] + .15, M.CABIN[0] - .15, X_) * sstep(M.CABIN[1] - .15, M.CABIN[1] + .15, X_))[:, None]          # only the cabin let out to the width the front view gives it
+        for x0, x1, gx, gz in getattr(M, 'CALM', ()): Y.v += (nd.gaussian_filter(Y.v, (gx, gz), mode='nearest') - Y.v) * sstep(x0, x1, Y.axis(0))[:, None]          # without waves, from x0 (none) to x1 (all) and beyond
         Y.done(); s.relief()
         # the roof, windscreen and bonnet: what is left to fall after the ends' bend
         R = s.R = Sheet((s.x0 - .05, 0), (s.x1 + .05, W + .05)); R.add(np.column_stack([x, 0 * x]), 0, .5); y = np.linspace(0, W - .02, 60); zr = np.array([s.ftop(q) for q in y]); xr = xs_ = np.linspace(s.x0, s.x1, 400); xm = xr[np.argmax(s.top_(xr))]; ed = y[np.abs(np.gradient(zr, y)) < getattr(M, 'CROWN', .6)]; ed = ed.max() if len(ed) else .5; ed = min(ed, y[np.argmax(np.abs(np.gradient(zr, y)) >= M.CROWN)]) if hasattr(M, 'CROWN') else ed; m = y < ed; crown = HIGH - zr
@@ -201,6 +210,14 @@ class Hull:
         y, z = E.axis(0), E.axis(1); m = (z >= zz.min()) & (z <= zz.max() + .004)
         if m.sum() < 2: return
         for _ in range(3): d = np.abs(plan(np.minimum(y, WID / 2 - .003)) - edge) - E.v[:, m].min(1) - (M.CORNER * sstep(WID / 2 - .42, WID / 2 - .20, y) if hasattr(M, 'CORNER') else .011 * sstep(WID / 2 - .20, WID / 2 - .05, y)); d = np.clip(nd.gaussian_filter1d(d, 2.6, mode='nearest'), -.08, .08) * sstep(WID * .17, WID * .30, y); E.v += d[:, None]
+    def plan(s, E):
+        """The back's plan as lines.py gives it (PLAN: how far it draws back at y): one curve above z0, drawn in with the cabin; 'low': the bumper's
+        own under z0."""
+        if not hasattr(M, 'PLAN'): return
+        from scipy.interpolate import PchipInterpolator
+        o = M.PLAN; y, z = E.axis(0), E.axis(1); c = np.array(o['at'], float); g = PchipInterpolator(c[:, 0], c[:, 1]); w = np.maximum(s.fw(z), .3); k = np.where(z > s.zwide, (w.max() / w) ** o.get('draw', .5), 1.); u = np.outer(y, k); e = (c[-1, 1] - c[-2, 1]) / (c[-1, 0] - c[-2, 0]); v = np.where(u < c[-1, 0], g(np.minimum(u, c[-1, 0])), c[-1, 1] + (u - c[-1, 0]) * e); z0 = o['z']; b = sstep(z0 - .012, z0 + .012, z)[None]; new = E.v + (v - E.v) * b
+        if 'low' in o: q = np.array(o['low'], float); E.v = E.v + (PchipInterpolator(q[:, 0], q[:, 1])(np.minimum(y, q[-1, 0]))[:, None] + np.maximum(y - q[-1, 0], 0)[:, None] * 2.5 - E.v) * (1 - b); new = E.v + (v - E.v) * b
+        E.v = new
     def relief(s):
         """Creases along the flank: smooth curves, kept as tables."""
         s.cre = []; s.dents = []
@@ -222,8 +239,12 @@ class Hull:
         x, y, z = P.T; ay = np.abs(y); f = sstep(*s.xn, x) * sstep(s.zn[0] + s.zn[1], s.zn[0], z); r = sstep(-.25, -.75, x) * sstep(s.zt[0] + s.zt[1], s.zt[0], z); return np.column_stack([x + f * s.N(ay, z) - r * s.T(ay, z), ay, z])
     def shell(s, P, bend=True):
         """The outline of the side view, bent: without the flanks."""
-        q = s.bent(P); g = [(q[:, 0] - s.gl[0]) / s.gh, (P[:, 2] + s.R(np.clip(P[:, 0], s.x0, s.x1), q[:, 1]) * sstep(.30, .62, P[:, 2]) - s.gl[1]) / s.gh]; mc = lambda c, o: nd.map_coordinates(c, g, order=o, prefilter=False, mode='nearest'); ymid = getattr(M, 'MIDDLE', (.26, .52)); d = mc(s.sd, 3); d = d + (mc(s.sf, 3) - d) * sstep(ymid[0] * WID, ymid[1] * WID, q[:, 1])
+        q = s.bent(P); g = [(q[:, 0] - s.gl[0]) / s.gh, (P[:, 2] + s.R(np.clip(P[:, 0], s.x0, s.x1), q[:, 1]) * s.fall(P) - s.gl[1]) / s.gh]; mc = lambda c, o: nd.map_coordinates(c, g, order=o, prefilter=False, mode='nearest'); ymid = getattr(M, 'MIDDLE', (.26, .52)); d = mc(s.sd, 3); d = d + (mc(s.sf, 3) - d) * sstep(ymid[0] * WID, ymid[1] * WID, q[:, 1])
         e = .02; ay = q[:, 1]; z = P[:, 2]; sl = np.where(P[:, 0] > 0, np.hypot(s.N(ay + e, z) - s.N(ay - e, z), s.N(ay, z + e) - s.N(ay, z - e)), np.hypot(s.T(ay + e, z) - s.T(ay - e, z), s.T(ay, z + e) - s.T(ay, z - e))) / (2 * e) * (np.abs(P[:, 0]) > .5); rr = (s.R(P[:, 0], ay + e) - s.R(P[:, 0], ay - e)) / (2 * e); return d / np.sqrt(1 + (mc(s.gx, 1) * sl) ** 2 + (mc(s.gz, 1) * rr) ** 2)
+    def fall(s, P):
+        """From which height the roof's fall to the sides counts; at the back (TAIL_FALL) only in the roof, or every level line of the back door comes out bowed."""
+        w = sstep(.30, .62, P[:, 2])
+        return w if not hasattr(M, 'TAIL_FALL') else w + (sstep(*M.TAIL_FALL, P[:, 2]) - w) * sstep(XR - .10, XR - .50, P[:, 0])
     def sides(s, P): 
         x, y, z = P.T; e = .012; g = np.hypot(s.Y(x + e, z) - s.Y(x - e, z), s.Y(x, z + e) - s.Y(x, z - e)) / (2 * e); return (np.abs(y) - s.flank(x, z)) / np.sqrt(1 + np.minimum(g, 6) ** 2)
     def F(s, P):

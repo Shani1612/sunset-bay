@@ -4,7 +4,7 @@ R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'); sys.pa
 import glb_read; CAR = os.environ.get('CAR', 'hatch')
 if CAR == 'hatch': import shape as S; body = lambda p: S.body(p, False); FILE = 'car_parts.glb'
 else: import hull; from spec import C; body = hull.get().F; FILE = CAR + '_parts.glb'
-OUT = ('mirror', 'wiper', 'antenna', 'plate', 'handle', 'badge', 'wheel_', 'upright', 'caliper', 'liner', 'grille', 'splitter', 'brake_lamp', 'reflector_', 'tow', 'glass/', 'spoiler', 'fuel_', 'diffuser', 'sensor', 'latch', 'fog', 'seal', 'window_trim') + (() if CAR == 'hatch' else ('mouth', 'step_', 'deflector', 'roof_rail', 'barn_', 'sports_bar', 'tail_bar', 'tail_pipe', 'exhaust/tip', 'taxi', 'cladding', 'slide_rail')); q = []
+OUT = ('mirror', 'body/back_', 'wiper', 'antenna', 'plate', 'handle', 'badge', 'wheel_', 'upright', 'caliper', 'liner', 'grille', 'splitter', 'brake_lamp', 'reflector_', 'tow', 'glass/', 'spoiler', 'fuel_', 'diffuser', 'sensor', 'latch', 'fog', 'seal', 'window_trim') + (() if CAR == 'hatch' else ('mouth', 'step_', 'deflector', 'roof_rail', 'barn_', 'sports_bar', 'tail_bar', 'tail_pipe', 'exhaust/tip', 'taxi', 'cladding', 'slide_rail')); q = []
 for n, p in glb_read.points(os.path.join(R, 'city', 'assets', 'car', FILE)).items():
     if any(o in n for o in OUT): continue
     p = p[p[:, 2] > .30]; p = p[::max(1, len(p) // 1500)]

@@ -26,9 +26,36 @@ TOP = .012                                               # the outline from the 
 CORNER = .008                                            # the corners of the ends built this much fuller
 WRAP = .75
 
+# the back, after photographs: one big door over the bumper's step, upright lamps at the corners
+TAIL = [(-2.556, .487), (-2.553, .70), (-2.549, .95)]
+PLAN = dict(z=.487, draw=.5, low=[(0, 0), (.60, .005), (.75, .026), (.82, .070), (.87, .135), (.92, .26)], at=[(0, 0), (.30, .004), (.60, .014), (.745, .034), (.82, .078), (.87, .135), (.92, .23)])
+TAIL_FALL = 1.55, 1.86
+CALM = [(-2.0, -2.3, 4, 6)]
+def _r(p, r): from shapely.geometry import Polygon; import numpy as np; q = Polygon(p).buffer(0); q = q.buffer(-r).buffer(2 * r).buffer(-r); return np.array(q.exterior.coords)[:-1]
+def _to_arch(L, x0, x1, z0, z1):
+    """The bumper goes on to the wheel's opening: that is built closer to the tyre than drawn."""
+    from shapely.geometry import Polygon, box; from shapely.ops import unary_union; import numpy as np
+    p = unary_union([Polygon(q).buffer(0) for q in L] + [box(x0, z0, x1, z1)]).buffer(.002).buffer(-.002); return [np.array(g.exterior.coords)[:-1] for g in (p.geoms if p.geom_type != 'Polygon' else [p])]
+import numpy as np
+def _slide(L):
+    """The sliding door's hinder edge: one easy curve."""
+    r = []
+    for q in L:
+        q = np.array(q); m = (q[:, 0] < q[:, 0].min() + .09) & (q[:, 1] > .32) & (q[:, 1] < 1.80)
+        if m.sum() > 5: q[m, 0] = np.polyval(np.polyfit(q[m, 1], q[m, 0], 2), q[m, 1])
+        r.append(q)
+    return r
+_G = [(.0, .492), *[(.680 + .063 * np.sin(k), .555 - .063 * np.cos(k)) for k in np.linspace(0, np.pi / 2, 10)], (.7455, .62), (.7450, 1.00), (.7385, 1.30), (.7250, 1.60), (.7080, 1.80), (.690, 1.862), (0, 1.866)]
+_T = [(.7475, .872), (.7470, 1.150), (.800, 1.203), (.862, 1.246), (.880, 1.240), (.892, 1.0), (.8915, .872)]
+REDRAW = {('rear', 'gate'): lambda qs: [_r(_G + [(-y, z) for y, z in _G[::-1]], .012)],
+          ('rear', 'tail'): lambda qs: [_r(_T, .012), _r([(-y, z) for y, z in _T], .012)], ('side', 'tail'): lambda qs: [_r([(-2.560, .872), (-2.560, 1.262), (-2.385, 1.262), (-2.362, .872)], .008)],
+          ('side', 'rbump'): lambda qs: [_r([(-2.64, .24), (-1.74, .24), (-1.74, .722), (-2.36, .860), (-2.64, .860)], .004)],
+          ('rear', 'rbump'): lambda qs: [np.array([(-1.0, .24), (1.0, .24), (1.0, .860), (-1.0, .860)])], ('side', 'RD'): _slide, ('side', 'fbump'): lambda qs: _to_arch(qs, 1.74, 2.10, .24, .700),
+          ('rear', 'plate'): lambda qs: [_r([(-.30, .73), (.30, .73), (.30, .87), (-.30, .87)], .02)], ('rear', 'handle'): lambda qs: [_r([(-.30, .905), (.30, .905), (.30, .945), (-.30, .945)], .008)]}
+
 # the front's openings, redrawn after photographs (what fills them: face.py)
 def _round(p, r):
     import numpy as np; from shapely.geometry import Polygon
     a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
 def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
-REDRAW = {('front', 'mouth'): lambda qs: [_round([(-.42, .462), (.42, .462), (.53, .436), (.605, .398), (.590, .348), (.45, .330), (-.45, .330), (-.590, .348), (-.605, .398), (-.53, .436)], .010)]}
+REDRAW |= {('front', 'mouth'): lambda qs: [_round([(-.42, .462), (.42, .462), (.53, .436), (.605, .398), (.590, .348), (.45, .330), (-.45, .330), (-.590, .348), (-.605, .398), (-.53, .436)], .010)]}

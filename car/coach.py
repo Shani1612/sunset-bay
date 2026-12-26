@@ -72,8 +72,8 @@ def low_edge(x):
     if not hasattr(low_edge, 't'):
         X = np.arange(XT - .02, XN + .02, .02); y = np.arange(W2 + .02, .1, -.005); x_, y_ = np.meshgrid(X, y, indexing='ij'); f = F_(np.column_stack([x_.ravel(), y_.ravel(), H.under(x_.ravel()) + .016])).reshape(x_.shape) < 0; low_edge.t = X, nd_g(np.where(f.any(1), y[f.argmax(1)], .1))
     return np.interp(x, *low_edge.t)
-PANELS = [('under', lambda P: P[:, 2] - H.under(P[:, 0]) - .010, lambda P, n: P[:, 2] < H.under(P[:, 0]) + .08, 0),
-          ('under', lambda P: np.abs(P[:, 1]) - low_edge(P[:, 0]) + .035, lambda P, n: (P[:, 2] < H.under(P[:, 0]) + .10) & (n[:, 2] < -.6), 0),      # and what looks down, but for a narrow lip
+PANELS = [('under', lambda P: np.maximum(P[:, 2] - H.under(P[:, 0]) - .010, XT + CO.get('tail_lip', -1) - P[:, 0]), lambda P, n: P[:, 2] < H.under(P[:, 0]) + .08, 0),
+          ('under', lambda P: np.maximum(np.abs(P[:, 1]) - low_edge(P[:, 0]) + .035, XT + CO.get('tail_lip', -1) - P[:, 0]), lambda P, n: (P[:, 2] < H.under(P[:, 0]) + .10) & (n[:, 2] < -.6), 0),      # and what looks down, but for a narrow lip
           ('arch', lambda P: H.wheelwell(P, .0005), lambda P, n: np.abs(P[:, 2]) < 2.6 * H.wheel, 0),
           ('hood', inter(cell('top', 'hood'), neg(cell('front', 'nothood'))) if has('front', 'nothood') else cell('top', 'hood'), lambda P, n: (P[:, 0] > CO.get('hood_x', .3)) & (n[:, 2] > .15), G2)]
 PANELS += [('FD', cell('side', 'FD'), lambda P, n: (P[:, 1] > .35) & (n[:, 1] > CO.get('door_n', .15)), G2)] + ([('RD', cell('side', 'RD'), lambda P, n: (P[:, 1] > .35) & (n[:, 1] > CO.get('door_n', .15)), G2)] if has('side', 'RD') else [])
@@ -171,7 +171,7 @@ def pieces():
     global R_
     if R_ is None:
         src = open(os.path.join(HERE, 'coach.py')).read(); src = src[:src.index('# ---- parts')]
-        k = hashlib.md5(src.encode() + b''.join(open(q, 'rb').read() for q in (os.path.join(HERE, 'hull.py'), os.path.join(HERE, CAR, 'lines.py'), os.path.join(HERE, 'surf.py'))) + repr(({k: CO.get(k) for k in ('back', 'hood_x', 'spoiler_z', 'roof_z', 'gate_x', 'sill_z', 'fender_tip', 'fender', 'sill') + tuple(k for k in ('step', 'clad_low', 'gate_top', 'cowl_x', 'front_x') if k in CO)}, SP['at'])).encode()).hexdigest(); f = os.path.join(CACHE, 'panels.pkl')
+        k = hashlib.md5(src.encode() + b''.join(open(q, 'rb').read() for q in (os.path.join(HERE, 'hull.py'), os.path.join(HERE, CAR, 'lines.py'), os.path.join(HERE, 'surf.py'))) + repr(({k: CO.get(k) for k in ('back', 'hood_x', 'spoiler_z', 'roof_z', 'gate_x', 'sill_z', 'fender_tip', 'fender', 'sill') + tuple(k for k in ('step', 'clad_low', 'gate_top', 'cowl_x', 'front_x', 'tail_lip') if k in CO)}, SP['at'])).encode()).hexdigest(); f = os.path.join(CACHE, 'panels.pkl')
         if os.path.exists(f):
             d = pickle.load(open(f, 'rb'))
             if d['k'] == k: R_ = d['r']; return R_
@@ -180,6 +180,7 @@ def pieces():
 
 
 # ---- parts
+LATER = []
 def piece(p, f=''): return pieces()[(p, f)]
 def got(p, f=''): return (p, f) in pieces()
 
@@ -345,6 +346,9 @@ def shell(c):
     for k in ('ugrille', 'mouth', 'fog'):
         if got('', k): opening(c, 'body/%s_frame' % k, k, FC.DEPTH.get(k, .055), F, mat='grille'); v_, _, t_ = piece('', k); A('body/%s_void' % k, whole(Geo(v_ - [FC.DEPTH.get(k, .055), 0, 0], t_)), 'void', F, S_, (.85, 0, 0))
     for n_, mat_, p_, o_ in FC.pieces(cl_): A('body/face_' + n_, face.plate(p_, fr_, **o_), mat_, F, S_, (1.0, 0, 0))
+    if hasattr(FC, 'back_pieces'):                         # and what lies on the back (parent: the bumper or the back door)
+        for n_, mat_, p_, o_, gate_ in FC.back_pieces():
+            g = face.plate(p_, lambda p: rear(p, 0.) * [-1, 1, 1], **o_); LATER.append(('body/back_' + n_, Geo.of([(v * [-1, 1, 1], t[:, ::-1], None) for v, t, _ in g.p]), mat_, 'body/tailgate' if gate_ else R))
     for y_, z_, r in FC.FOG:
         p = front([[y_, z_]], .016)[0]; d = np.array([1., .12, 0]); d /= np.linalg.norm(d); ai = lambda g: g.aim(p, p + d)
         two(c, 'foglamp_#/lens', ai(lathe([(r, 0), (r, .004), (r * .75, .008), (0, .0095)], 36)), 'lens', F, (.95, .15, -.05)); two(c, 'foglamp_#/reflector', ai(lathe([(0, -.020), (r * .5, -.016), (r * .95, .0), (r, .001)], 36) + lathe([(r, -.010), (r + .004, -.006), (r + .005, .004), (r + .001, .006), (r, .003)], 36)), 'reflector', 'foglamp_#/lens', (.85, .14, -.05)); two(c, 'foglamp_#/lamp', ai(cyl(.010, .004, .001, 20).at(0, 0, -.012)), 'L_drl', 'foglamp_#/lens', (.88, .14, -.05))
@@ -354,6 +358,7 @@ def shell(c):
     sen = lambda p, d: lathe([(0, .0025), (.007, .0025), (.0085, .0012), (.0088, -.004)], 18).aim(p, np.array(p) + d); zf, zr = CO.get('sensors', (.50, .52)); A('body/parking_sensors_rear', join([sen(rear([[y, zr]])[0], (-1, 0, 0)) for y in (-.60, -.22, .22, .60)]), 'gloss_black', R, S_, (-.95, 0, 0))
     if CO.get('fsensors', 1): A('body/parking_sensors_front', join([sen(front([[y, zf]])[0], (1, 0, 0)) for y in (-.60, .60)]), 'gloss_black', F, S_, (.95, 0, 0))
     {'hatch': gate_hatch, 'lid': gate_lid, 'barn': gate_barn, 'bed': gate_bed}[BACK](c, R)
+    for n_, g, mat_, par_ in LATER: A(n_, g, mat_, par_, S_, (-1.0, 0, .1))
     if got('fuel'):
         Q = big('side', 'fuel'); m = Q.mean(0); f0 = side([[Q[:, 0].max(), m[1]]])[0]; r = np.ptp(Q, 0).min() / 2; c.group('body/fuel_hinge', 'car', (Q[:, 0].max() - .004, -f0[1] + .012, m[1]), S_, hinge='fuel', axis=(0, 0, 1), open=1.9); A('body/fuel_door', skin(piece('fuel')).flip(), 'paint', 'body/fuel_hinge', S_, (0, -.85, .3)); A('body/fuel_door', back(piece('fuel'), .004).flip(), 'plastic_sm'); y_ = -side([m])[0][1]; A('body/fuel_pocket', lathe([(r + .001, .0), (r, .010), (r - .006, .045), (.034, .060), (.034, .064), (r, .050), (r + .004, .0)], 40, 'y').at(m[0], y_ + .006, m[1]) + cyl(.028, .022, .004, 30, 'y').at(m[0], y_ + .030, m[1]), 'plastic_sm', 'car', S_, (0, -.65, .3))
     top_things(c)

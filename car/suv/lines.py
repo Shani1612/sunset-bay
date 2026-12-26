@@ -30,11 +30,25 @@ CORNER = .024                                            # the corners of the en
 HOLD = 1.08                                              # above this no part of the side is wider than the view from the front says
 BODY = dict(side=[(35, .392)])                           # the mud flap covers a strip of the body: it goes on behind it, down to this height
 
+CABIN_UP = .035, 1.12, 1.50                               # and where all of the cabin is narrower, let out by up to this
+# the back, after photographs: an upright door over a step in the bumper, level lines, the corners drawn in tightly
+TAIL = [(-2.464, .650), (-2.486, .76), (-2.492, .88), (-2.490, 1.08), (-2.470, 1.285)]
+PLAN = dict(z=.650, draw=.35, at=[(0, 0), (.30, .010), (.50, .026), (.655, .055), (.74, .108), (.80, .178), (.84, .25), (.90, .40)])
+CALM = [(1.25, 1.0, 9, 1.5), (-1.55, -1.95, 4, 6)]            # hull.fit: the side behind the wheels without waves
+TAIL_FALL = 1.36, 1.74
+
 NOSE = .35; NOSE_FREE = .28   # hull.smooth_nose, hull.flank
+def _bk():
+    import numpy as np; q = [(0, .28), (1.05, .28), (1.05, .817), (.836, .817), (.836, .690), (.818, .672), (.680, .672), (.655, .695), (0, .695)]; return [np.array(q + [(-y, z) for y, z in q[::-1] if y])]
+def _bs(L):
+    import numpy as np; q = max(L, key=lambda z: np.ptp(z, 0).prod())
+    from shapely.geometry import Polygon, box; from shapely.ops import unary_union
+    p = Polygon(q).buffer(0); t = Polygon([(-2.62, .55), (-1.95, .55), (-1.94, .70), (-1.90, .817), (-2.215, .817), (-2.232, .800), (-2.232, .690), (-2.250, .672), (-2.62, .672)]); g = unary_union([p.intersection(box(-3, 0, 0, .60)), t]).buffer(.001).buffer(-.001); return [np.array((max(g.geoms, key=lambda z: z.area) if g.geom_type != 'Polygon' else g).exterior.coords)[:-1]]
+REDRAW = {('rear', 'rbump'): lambda qs: _bk(), ('side', 'rbump'): _bs}
 
 # the front's openings, redrawn after photographs (what fills them: face.py)
 def _round(p, r):
     import numpy as np; from shapely.geometry import Polygon
     a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
 def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
-REDRAW = {('front', 'mouth'): lambda qs: [_round([(-.395, .392), (.395, .392), (.395, .572), (-.395, .572)], .008)]}
+REDRAW |= {('front', 'mouth'): lambda qs: [_round([(-.395, .392), (.395, .392), (.395, .572), (-.395, .572)], .008)]}

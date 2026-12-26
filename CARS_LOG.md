@@ -153,6 +153,20 @@ Why: the fronts looked worst of all. Beside photographs of the real cars: one sa
 | Coupe | two-part grille with upright fins, wide low mouth, triangular openings with fins at the sides, black lip |
 | Hatchback | fine black comb in the wide mouth, plain black band between the lamps |
 
+The band between the lamps (sedan, estate) lies at the height of the lamps' inner ends, slim, from lamp to lamp.
+
+## Backs of the off-roader and the van, built again
+Why: beside photographs the off-roader's back door and bumper were bowed and its sides swelled under the windows; the van's bumper flared out and hung in
+hooks at the corners, its door seams were hidden by hinges that stuck out. Causes, and what `car/<car>/lines.py` can say now (`car/hull.py`):
+- `TAIL`: the back door's own profile. What the drawing shows in the door's middle only (handle bar, hollow for the plate) ran right across the car.
+- `TAIL_FALL`: the roof's fall to the sides counted from 0.6 m up, so every level line of the back was bowed; now only in the roof.
+- `PLAN`: the back seen from above, flat with tight corners, the same at every height; `low`: the bumper's own.
+- `CALM`, `CABIN_UP`: the side without waves behind the wheels, and the cabin let out to the drawn width.
+- `tail_lip` (`spec.py`): the bumper keeps its lower edge right across (the cut for the car's underside had taken it away in the middle).
+- Off-roader: black bumper with a step, silver guard, handle bar, lamps of two red blocks. Van: one big door with a wiper instead of two (as in the photographs), the plate in the
+  middle, the bumper black up to the wheel openings.
+- Off the drawing on purpose, by up to 32 mm: the back door's profile over the plate's hollow, and the bumpers' corners from above (the checker says OUT for side and top there).
+
 ## Photographs looked at (commons.wikimedia.org, File:...)
 - city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG
 - sedan: Corolla_Steel_Wheel.jpg; 2019_Toyota_Corolla_Altis_(front).jpg; 2019_Toyota_Corolla_Altis_(rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Cockpit).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G.jpg; 2019_Toyota_Corolla_Altis_1.8_G_ZRE211R_(20220516).jpg; 2019_Toyota_Corolla_Altis_1.8_V_(front),_West_Surabaya.jpg; 2019_Toyota_Corolla_Altis_1.8_V_(rear),_West_Surabaya.jpg; 2020_Toyota_Corolla_Altis_1.6_engine_view_in_Brunei.jpg
