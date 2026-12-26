@@ -4467,7 +4467,9 @@ function tlvTraffic(){
   // (the Ayalon has a count of its own, and is seen from its bridges a long way: cars on it to 430 m on a computer, dense)
   const RM=BM.solo||MOBILE?R:Math.max(430,R),mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
   const near=[],nearM=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
-    const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){for(let i=0;i<e.L*tlvLanesN(e,e.lf?1:-1);i+=90)nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else{near.push(e);if(e.L>250)near.push(e,e);}}}
+    const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){for(let i=0;i<e.L*tlvLanesN(e,e.lf?1:-1);i+=90)nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else if(MOBILE){near.push(e);if(e.L>250)near.push(e,e);}
+      // (by the length of its lanes, the main streets the busiest)
+      else for(let i=Math.max(1,Math.round(e.L*((e.lf||0)+(e.lb||0))/90*(/^(trunk|primary|secondary)/.test(e.type)?3:/^tertiary/.test(e.type)?1.6:0.7)));i>0;i--)near.push(e);}}
   if(!MOBILE)NM=Math.min(NM,230);
   for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:2600;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
     const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<(MOBILE?220:R*0.8)&&seen(p.x,1,p.z,3,false))continue;let free=true;

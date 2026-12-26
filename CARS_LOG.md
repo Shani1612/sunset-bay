@@ -88,3 +88,11 @@ What was wrong, and what was done:
 - The street's picture in the paint is off (`?street=1` brings it back; `reflect_drive.js` needs it). Of the sky a soft sheen is left (`carSky` in `carEnv`: the sky's light alone, brightest low down, dark under the horizon, on the paint and the glass), and the sun's glint on the lacquer; the layer under
   the lacquer shines little, or a dark car looks milky.
 - The whole textured model for the five nearest cars, to 22 m (the three nearest, to 14 m, at the lower quality levels).
+- The traffic really steers (`tlvDrive`): the front wheels turn towards the way a little ahead, no faster than a hand turns a wheel, and the car goes where they point; it slows to
+  the turn's sharpness and signals. Before, a car took the direction of each straight bit of its way at once, and its wheels turned for one frame. `tools/test/traffic_turn.js`: 0 sudden turns
+  (most 1.4 rad/s), most 1.7 m off its lane in a turn. The far models' wheels roll and steer too (`FAR_WHEEL`, in the shader).
+- Night: the glow points sat at one fixed place for every car, beside its lamps. Now the lamps shine themselves, a faint glow sits on the lamp's own middle (`lampAt`), white light falls on the road ahead
+  and red behind, stronger when braking.
+- The black jagged patches on doors, roofs and windows were the car's shade on itself (the sun's map has a point every 7 cm): `CAR_SHADE` looks the shade up off the surface.
+- The estate and the crossover lost their roof rails, which looked as if they floated.
+- Computers: driving cars to 680 m (270 of them, the main streets the busiest) and parked ones to 460 m (330); before 380 m, 100, 200 m, 110. `cg_perf`: at most 599 calls, about 4 ms.
