@@ -6368,14 +6368,16 @@ const LAMP_COL=[[255,246,232],[255,24,10],[255,24,10],[255,138,18],[255,138,18],
 const LAMPK={value:1.5},LAMP_GLSL=`uniform vec4 uRun;uniform vec4 uSig;uniform float uLampK;varying vec3 vLP;
 vec3 lampGlow(vec3 m,float hi){float w=min(m.r,min(m.g,m.b));m-=w;vec3 g;
   if(vLP.z>0.0)g=vec3(1.0,0.96,0.88)*(m.r*uRun.x+m.g*2.2*mix(uRun.y,uRun.z,hi));
-  else g=vec3(1.0,0.012,0.004)*(m.r*uRun.w+m.g*1.7*uSig.x)+vec3(1.0,0.98,0.95)*w*uSig.w;
+  else g=vec3(1.0,0.012,0.004)*(m.r*(uRun.w+1.5*uSig.x)+m.g*1.7*uSig.x)+vec3(1.0,0.98,0.95)*w*uSig.w;
   return (g+vec3(1.0,0.2,0.005)*m.b*1.5*(vLP.x>-0.3?uSig.y:uSig.z))*uLampK;}
 `;
 function lampLook(m,U,full){
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U,{uLampK:LAMPK});
     sh.vertexShader=(full?'attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying vec4 vM;':'')+'varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;'+(full?'vC=_col;vM=_mr;':''));
     let f=sh.fragmentShader;if(full)f=f.replace('#include <color_fragment>','diffuseColor.rgb=vM.rgb*vM.rgb;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.a;');
-    sh.fragmentShader=LAMP_GLSL+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a);':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0);');};
+    sh.fragmentShader=LAMP_GLSL+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a)*(vLP.z>0.0?1.3:3.4);vec3 lgE=totalEmissiveRadiance;':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0);vec3 lgE=totalEmissiveRadiance;')
+      // (a strong red or amber stays its colour: the film curve alone turns it white)
+      .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(lgE.r>0.2)gl_FragColor.gb=mix(gl_FragColor.gb,min(gl_FragColor.gb,gl_FragColor.r*max(lgE.gb/lgE.r*1.4,vec2(0.05,0.035))),smoothstep(0.2,0.8,lgE.r));');};
   m.customProgramCacheKey=()=>'lamp'+(full?'F':'');return m;}
 function lampMat(T){
   if(T.k2){const U={uRun:{value:new THREE.Vector4()},uSig:{value:new THREE.Vector4()}},m=T.body.parts.find(p=>p.name==='Lamps').mat.clone();m.emissive=new THREE.Color(1,1,1);
@@ -6514,7 +6516,7 @@ const FULL_SOLID=`attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying
 `,FULL_FR=`varying vec4 vC;varying vec4 vM;varying vec3 vWL;varying vec3 vNL;uniform float uDirt;uniform float uRimOn;uniform vec3 uRimC;uniform float uRimR;
 `;
 function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:0.03,metalness:0,envMapIntensity:1.3}):new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
-  m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3}});if(!glass)sh.uniforms.uSkin={value:SKINT};
+  m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3},uNi:NIGHT.U});if(!glass)sh.uniforms.uSkin={value:SKINT};
     sh.vertexShader=FULL_SOLID+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vWL=position;vNL=normal;');
     let f=sh.fragmentShader.replace('#include <color_fragment>',glass?'diffuseColor=vec4(vC.rgb*vC.rgb,min(0.9,vC.a+uRimOn*0.4*step(0.1,vC.a)));':
       `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.5+0.7*vC.g),rimK);
@@ -6522,11 +6524,12 @@ function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStan
   float sN=wfbm((abs(vNL.y)>0.6?vWL.xz:vWL.zy+vWL.x)*9.0),sDu=clamp(vM.w*(0.35+0.9*uDirt)*(0.5+0.9*sN),0.0,1.0);
   if(skL>0.5)diffuseColor.rgb*=1.0+skP.w*(skL==3.0||skL==4.0?1.3:0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.17,0.15,0.125),sDu*0.55);`);
-    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0?0.35:0.8)*faceDirection);')
+    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0?0.35:0.8)*faceDirection);')
       .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
-    sh.fragmentShader=(glass?'':SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
+    sh.fragmentShader=(glass?'':'uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
   m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return m;}
+// (uNi: at night a metal has nothing to mirror, so it takes some of the lamps' light as a painted face does; the lamps shine through their dark lens)
 // what opens on a car (each about its hinge in the body's `joints`). Shut, the whole body is one mesh a material; with
 // something open the same buffers are drawn piece by piece, each piece its own stretch of the one index
 const JOINTS=['doorFL','doorFR','doorRL','doorRR','gate','hood'];

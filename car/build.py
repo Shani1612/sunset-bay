@@ -79,14 +79,18 @@ def settle(N):
 def clear(R):
     """Nothing else stands inside a lamp's housing."""
     import surf
-    for U, D, Q, f, depth in [d['x']['_keep'] for d in R.values() if '_keep' in d['x']]:
+    def lid(d):                                          # does it move with the back door?
+        while d['parent'] in R and 'tailgate' not in d['parent']: d = R[d['parent']]
+        return 'tailgate' in d['parent']
+    for (U, D, Q, f, depth), own in [(d['x']['_keep'], lid(d)) for d in R.values() if '_keep' in d['x']]:
         lo, hi = Q.min(0) - .004, Q.max(0) + .004
         for n, d in list(R.items()):
             if n.startswith(('headlamp', 'taillamp', 'body/', 'glass', 'trim', 'taxi')) and not n.endswith(('_inner', '_seal')): continue
-            G, cut = [], False
+            if n == 'body/tailgate_inner' and not own: continue      # (the body's lamp stays behind when the boot opens: no hole for it in the lid's lining)
+            G, cut, rim = [], False, -.012 if n == 'body/tailgate_inner' else .004      # (the lining goes on to the housing's own wall)
             for m, (v, nn, t) in d['geo']:
                 u, z = v @ U, v[:, 2]; k = (u > lo[0]) & (u < hi[0]) & (z > lo[1]) & (z < hi[1])
-                if k.any(): b = f.ev(u[k], z[k]) - v[k] @ D; k[k] = (b > -.02) & (b < depth + .008) & (surf.poly_sd(Q, np.column_stack([u[k], z[k]])) < .004)
+                if k.any(): b = f.ev(u[k], z[k]) - v[k] @ D; k[k] = (b > -.02) & (b < depth + .008) & (surf.poly_sd(Q, np.column_stack([u[k], z[k]])) < rim)
                 if k.any(): t = t[~k[t].any(1)]; cut = True
                 if len(t): G.append((m, (v, nn, t)))
             if cut: R[n] = dict(d, geo=G)

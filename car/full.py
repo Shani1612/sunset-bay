@@ -34,11 +34,14 @@ def slack(name, chain):
     return .0010
 
 
+def moves(a): return 'axis' in a[2] or bool(a[2].get('slide'))
+
+
 def joints(at, mid):
     """Every door, the boot and the bonnet: hinge, axis, how far it opens (a sliding door: which way and how far), game axes."""
     J = {}
     for n, node in JOINT.items():
-        if n not in at: continue
+        if n not in at or not moves(at[n]): continue   # (the van's left side is a fixed panel)
         o, _, x = at[n]; j = dict(p=[round(float(z), 4) for z in o - mid])
         if x.get('slide'): j['slide'] = [round(float(z), 4) for z in x['slide']]
         else: j.update(a=[round(float(z), 4) for z in x['axis']], open=round(float(x['open']), 3))
@@ -52,7 +55,7 @@ def main():
     for p in P:
         name, mat, ch = p['name'], p['mat'], p['chain']; m = MT[mat] if mat in MT else {}
         if name.startswith('handbrake_cable') or any(k in name for k in ('spare_wheel', 'plate/', 'plate_')) and 'exhaust' not in name and 'plate_lamp' not in name or mat in ('plate', 'plate_blue', 'ink'): continue
-        bay = ('engine' in ch or name.startswith('engine') or any(k in name for k in BAY)) and 'exhaust' not in name; jt = next((JOINT[c] for c in ch if c in JOINT), None)
+        bay = ('engine' in ch or name.startswith('engine') or any(k in name for k in BAY)) and 'exhaust' not in name; jt = next((JOINT[c] for c in ch if c in JOINT and moves(at[c])), None)
         if any(c in ('wheel_FR', 'wheel_RL', 'wheel_RR', 'upright_FR') for c in ch) and any(c.startswith('wheel_') for c in ch): continue
         if name.startswith('taxi') and (HATCH or CAR != 'wagon'): continue
         v, n, t, ad, uv = p['v'] - mid, p['n'], p['t'], p['ad'], p['uv']; ext = np.ptp(v, 0).max()

@@ -9,6 +9,8 @@ The order asked for: put every car right, then textures, then physics, and only 
 - Stray white dashes over the number plate: the plate's lamps now sit in a dark bar with their lenses beneath.
 - The tyre's lettering read mirrored on both sides (`wheels.side_word`).
 - `car/build.py` took a system's cache key after building it: a file changed in the middle left an old part marked as new. The key is taken first.
+- The lamps' housings had cut ragged holes in the back door's lining, seen with the boot open (`build.clear`).
+- At night (in the game): the tail and brake lamps hardly shone through their dark lens, and where they did the film curve turned the red white; the rims were pure black, having nothing to mirror.
 
 **One by one**
 | Car | Put right |
@@ -25,6 +27,8 @@ The order asked for: put every car right, then textures, then physics, and only 
 `car/skins.py` makes one picture for all the cars, `city/assets/car/skins.jpg`: eight squares of 512 (plastic grain, leather, cloth, carpet, brushed metal, cast metal, headliner, the paint's own skin).
 Leather and headliner: Poly Haven, `leather_white` and `scuba_suede`, CC0. The rest is drawn in the script. The game lays them on by the direction of each face, in metres, so no part needs a texture map of its own.
 Paint: flakes under the lacquer on the metallic colours, none on the plain ones; a very shallow orange peel in the lacquer. Dust: low on the doors and bumpers, in the arches and the seams, a different amount on each car. A phone keeps the plain materials.
+
+Not perfect: the reflections along the bumper's ledge (sedan, hatch, crossover) still waver a little up close, and the pickup has a 2 cm nub at the arch's lower end.
 
 ## 3. Driving, springs, doors
 Measured by `tools/test/car_physics.js` (in the open game, `live.js`):
@@ -45,3 +49,5 @@ The same at 20 frames a second as at 60. A sudden lock from side to side at 90 k
 Springs: each wheel climbs a curb over its own radius, the road's small bumps stay in the wheels, the body leans up to about 2.5 degrees and settles without bouncing.
 Doors: every door, the boot and the bonnet are parts of their own on the whole model (a computer, close by); they swing with weight, stop at a wall, a post or another car, and shut when the car drives off. `O` opens and shuts the one he stands by. He walks round to the driver's door, it opens, he sits down, it shuts. On a phone only the driver's door opens.
 In a game together, what is open on the host's standing cars is seen by all; a guest who opens a boot sees it alone.
+
+Tests: `tools/test/car_doors.js` (every door of every car, also beside a standing car), `car_physics.js`, `car_zebra.js`, with `car_dims.py`, `car_poke.py`, `car_blueprint.py`, `car_joints.js` as before.
