@@ -54,6 +54,14 @@ def bus18():
     return dict(size=dict(length=18.13, width=2.55, height=2.99, wheelbase=5.845, wheel=.478, mid=-3.33), hide=["mirror", "wiper", "aerial", "joint_arm", "joint_bearing", "plate"], views=dict(side=S, front=F, rear=R, top=plan(5.728, -12.386, 1.275, .32, .14, .08, .02)))
 
 
+def midi():
+    f = 'solaris-alpino-86.png'; s = 3.72 / 445; ox, oz = 766.5, 390.5; S = view(f, (208, 40, 1240, 390), s, s, ox, oz, no=[(1187, 84, 1240, 110)] + [(x, int(348 + (x - 208) * .125), x + 8, 392) for x in range(208, 296, 8)] + [(296, 357, 487, 392), (601, 357, 931, 392), (1047, 353, 1240, 392)], fill=[(502, 340, 588, 382), (946, 340, 1032, 382)])
+    X = lambda p: (p - ox) * s; Z = lambda p: (oz - p) * s; S['lines'] = {n: rect(X(a), Z(d), X(c), Z(b)) for n, (a, b, c, d) in dict(door_front=(1088, 122, 1187, 353), door_middle=(671, 110, 835, 357), window_1=(976, 110, 1078, 243), window_2=(840, 110, 973, 243), window_3=(529, 110, 667, 243), window_4=(425, 110, 528, 243), window_5=(309, 110, 423, 243), window_6=(261, 114, 298, 212)).items()}
+    s2 = 2.40 / 285; F = view(f, (1597, 50, 1884, 392), s2, s2, 1740.5, 391, thr=200, no=[(1560, 85, 1600, 160), (1882, 85, 1920, 165), (1635, 356, 1845, 392), (1490, 390, 1940, 396), (1560, 48, 1628, 58)], fill=[(1599, 300, 1630, 390), (1851, 300, 1882, 390)]); Y = lambda p: (p - 1740.5) * s2; ZF = lambda p: (391 - p) * s2; F['lines'] = dict(sign_glass=rect(Y(1630), ZF(115), Y(1850), ZF(66)), screen=rect(Y(1599), ZF(272), Y(1881), ZF(115)))
+    R = dict(outline=[[-a, c] for a, c in F['outline']], lines={}, derived=True)
+    return dict(size=dict(length=8.60, width=2.40, height=2.85, wheelbase=3.72, wheel=.478, mid=-.36), hide=['mirror', 'wiper', 'aerial', 'air_conditioner', 'plate', 'inner_tyre', 'inner_rim', 'axle', 'differential', 'knuckle', 'air_spring', 'damper', 'link_', 'mud_flap', 'beam', 'cross_member', 'track_rod', 'drag_link'], views=dict(side=S, front=F, rear=R, top=plan(3.940, -4.660, 1.20, .30, .13, .10, .02)))
+
+
 def plan(xf, xr, w, rf, rr, cf=.09, cr=.02):
     """Where no plan is drawn: from the drawn length and width, and the corners as photographs show them."""
     a = np.radians(np.linspace(0, 90, 12)); y = np.linspace(-(w - rf), w - rf, 21); r = []
