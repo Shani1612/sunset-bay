@@ -4371,7 +4371,7 @@ function tlvProps(){
 // the way), parked cars in the parking strips, people walking the sidewalks, round the corners and over the
 // crossings (at a signalled junction when the road's light is red; else when no car is coming). All near the
 // camera, kept from pools.
-const TLVT={cars:[],pool:[],t:0,init:false,park:new Map(),ppool:[],pc:null,peds:[],eg:new Map(),drive:null};
+const TLVT={pOK:new Map(),cars:[],pool:[],t:0,init:false,park:new Map(),ppool:[],pc:null,peds:[],eg:new Map(),drive:null};
 function tlvAt(e,S){const P=e.P;let acc=0;for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);
   if(acc+L>=S||i===P.length-1){const t=L?clamp((S-acc)/L,0,1):0,ux=(b[0]-a[0])/(L||1),uz=(b[1]-a[1])/(L||1);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,ux,uz];}acc+=L;}
   return [P[0][0],P[0][1],1,0];}
@@ -4391,7 +4391,9 @@ function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=
 function tlvTurnPath(c){const T=c.td,N=T.next,p0=tlvPos(T.e,T.dir,T.k,T.len),p1=tlvPos(N.e,N.dir,N.k,0);
   const u0=[Math.sin(p0.a),Math.cos(p0.a)],u1=[Math.sin(p1.a),Math.cos(p1.a)];let m=tlvMeet([p0.x,p0.z],u0,[p1.x,p1.z],u1);
   if(!m||(m[0]-p0.x)*u0[0]+(m[1]-p0.z)*u0[1]<0.5||(p1.x-m[0])*u1[0]+(p1.z-m[1])*u1[1]<0.5||Math.hypot(m[0]-p0.x,m[1]-p0.z)>30)m=[(p0.x+p1.x)/2,(p0.z+p1.z)/2];
-  const P=tlvBez([p0.x,p0.z],m,[p1.x,p1.z],14);let L=0;const S=[0];for(let i=1;i<P.length;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
+  // (straight on first, then round in about 5 m, as one drives: a curve all the way from line to line went over the corner's kerb)
+  const nr=(p)=>{const l=Math.hypot(m[0]-p.x,m[1]-p.z),t=clamp(1-5/Math.max(l,0.1),0,0.6);return [p.x+(m[0]-p.x)*t,p.z+(m[1]-p.z)*t];},b0=nr(p0),b1=nr(p1);
+  const P=[[p0.x,p0.z],...tlvBez(b0,m,b1,14),[p1.x,p1.z]].filter((q,i,A)=>!i||Math.hypot(q[0]-A[i-1][0],q[1]-A[i-1][1])>0.05);if(P.length<2)P.push([p0.x+u1[0]*0.1,p0.z+u1[1]*0.1]);let L=0;const S=[0];for(let i=1;i<P.length;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
   // (da: how much it turns, left positive; v: the speed for it, at about 3 m/s2 to the side)
   let k=0.01;for(let i=0;i+4<P.length;i++){const a=P[i],b=P[i+2],d=P[i+4];k=Math.max(k,Math.abs(wrapA(Math.atan2(d[0]-b[0],d[1]-b[1])-Math.atan2(b[0]-a[0],b[1]-a[1])))/Math.max(1.5,(S[i+4]-S[i])/2));}
   return {P,S,L:Math.max(L,0.1),s:0,da:wrapA(p1.a-p0.a),v:clamp(Math.sqrt(3.2/k),2.6,9)};}
@@ -4451,17 +4453,17 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   c.ind=!mw&&TP&&Math.abs(TP.da)>0.5&&(T.turn||T.len-T.s<28)?Math.sign(TP.da):0;}
 function tlvRetire(c){if(c.vis)detachVis(c);c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
-  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
+  const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:[680,620,540,460,380][QI]||380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[270,225,165,105,60][QI]||60;
   if(!BM.solo&&TLVT.at&&Math.hypot(TLVT.at[0]-cx,TLVT.at[1]-cz)>250)TLVT.init=false;TLVT.at=[cx,cz];   // (put down somewhere else: its streets fill at once)
   if(!TLVT.drive)TLVT.drive=TLVR.edges.filter(e=>e.T&&e.s1-e.s0>15&&e.type!=='service'&&(e.lf||e.lb));
   TLVT.cars=TLVT.cars.filter(c=>c.mode==='ai'&&c.td);
   // (the Ayalon has a count of its own, and is seen from its bridges a long way: cars on it to 430 m on a computer, dense)
-  const RM=BM.solo||MOBILE?R:430,mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
+  const RM=BM.solo||MOBILE?R:Math.max(430,R),mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
   const near=[],nearM=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
     const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){for(let i=0;i<e.L*tlvLanesN(e,e.lf?1:-1);i+=90)nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else{near.push(e);if(e.L>250)near.push(e,e);}}}
   if(!MOBILE)NM=Math.min(NM,230);
-  for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:1200;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
-    const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<220&&seen(p.x,1,p.z,3,false))continue;let free=true;
+  for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:2600;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,k=Math.floor(Math.random()*tlvLanesN(e,dir));
+    const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<(MOBILE?220:R*0.8)&&seen(p.x,1,p.z,3,false))continue;let free=true;
     // (11 m from any other car; on the Ayalon 13 m along its own lane, whatever drives in the next one)
     const ax=Math.sin(p.a),az=Math.cos(p.a),hit=o=>{if(!free||o.hidden)return;const dx=o.x-p.x,dz=o.z-p.z;if(mw?Math.abs(dx*ax+dz*az)<13&&Math.abs(dx*az-dz*ax)<2.2:Math.hypot(dx,dz)<11)free=false;};nearCars(p.x,p.z,hit);for(const o of TLVT.cars)hit(o);if(!free)continue;
     // (a few city buses, on the main streets: Dizengoff, Ibn Gabirol, King George...)
@@ -4474,14 +4476,15 @@ function tlvTraffic(){
 // filled from a pool as the camera moves
 function tlvParkedCars(){const cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;
   if(TLVT.pc&&Math.hypot(TLVT.pc[0]-cx,TLVT.pc[1]-cz)<40)return;TLVT.pc=[cx,cz];
-  const RP=MOBILE?130:200,MAX=MOBILE?60:110,sp=[];
+  const RP=MOBILE?130:[460,420,340,260,200][QI]||200,MAX=MOBILE?60:[330,280,220,150,110][QI]||110,sp=[];
   for(const e of TLVR.edges){if(!e.T||e.br||!(e.pl||e.pr))continue;const m=e.P[Math.floor(e.P.length/2)];if(Math.hypot(m[0]-cx,m[1]-cz)>RP+e.L/2)continue;
     for(const sg of [1,-1]){const pk=sg>0?e.pr:e.pl;if(!pk)continue;const h=sg>0?e.hr:e.hl,o=sg*(h-pk/2),hd=e.one?(e.lf?1:-1):sg;
       const cs=e.xs||[];   // (none within 6 m before a crossing or 4 m after, either way: the car's middle 8.5 m off it)
       for(let i=0,S=e.s0+8;S<e.s1-8;S+=6.2,i++){const key=e.k*4+(sg>0?1:0)+'|'+i,hsh=Math.abs(Math.sin(e.k*91.7+i*12.9+sg*3.1)*43758.5)%1;if(hsh>0.72||cs.some(x=>S>x.s0-8.5&&S<x.s1+8.5))continue;
         const q=tlvAt(e,S),x=q[0]-q[3]*o,z=q[1]+q[2]*o,d=Math.hypot(x-cx,z-cz);if(d>=RP)continue;
-        {const r=tlvRoadAt(x,z,2.6,e);if(r&&r.e!==e)continue;}
-        if(TLVD.dzo&&TLVD.dzo.nopark.some(p=>Math.hypot(p[0]-x,p[1]-z)<p[2]))continue;
+        let ok=TLVT.pOK.get(key);      // (a spot is looked at once: on another road, or where none may park)
+        if(ok===undefined){const r=tlvRoadAt(x,z,2.6,e);ok=!(r&&r.e!==e)&&!(TLVD.dzo&&TLVD.dzo.nopark.some(p=>Math.hypot(p[0]-x,p[1]-z)<p[2]));TLVT.pOK.set(key,ok);}
+        if(!ok)continue;
         sp.push({key,x,z,a:Math.atan2(q[2]*hd,q[3]*hd),d,h:hsh});}}}
   if(TLVD.az)(TLVD.az.bays||[]).forEach(([x,z,a],i)=>{const d=Math.hypot(x-cx,z-cz),h=Math.abs(Math.sin(i*12.9898+4.1)*43758.5)%1;if(d<RP&&h<0.7)sp.push({key:'az'+i,x,z,a:h<0.35?a:a+Math.PI,d,h});});
   sp.sort((a,b)=>a.d-b.d);const want=new Map(sp.slice(0,MAX).map(p=>[p.key,p]));
@@ -5771,7 +5774,7 @@ const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#
 // the cars' paints, as many times as they are common: mostly deep, lively colours (reds, blues, greens, orange), some greys and
 // silvers, few blacks and few whites
 const PLAINCOL=new Set(['#0e0f11','#a8171a','#d0d0cb']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#a8171a',3],['#6e1219',1.5],['#1c4f9e',3],['#17376b',1.5],['#2f7fa8',1.5],['#1c6a70',1.5],['#1f5c3d',2],['#5a6636',1],['#c2510f',2],['#c0941c',0.5],
+const CARCOLS=[].concat(...[['#a8171a',3],['#6e1219',1.5],['#1c4f9e',3],['#17376b',1.5],['#22658a',1.5],['#1c6a70',1.5],['#1f5c3d',2],['#5a6636',1],['#ad450c',2],['#c0941c',0.5],
   ['#8b7650',1],['#5d6166',2.5],['#93989d',2.5],['#2e3135',2],['#0e0f11',1.5],['#d0d0cb',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
@@ -8556,7 +8559,7 @@ function setQuality(i){
   if(sun.shadow.mapSize.x!==sh){sun.shadow.mapSize.set(sh,sh);if(sun.shadow.map){sun.shadow.map.dispose();sun.shadow.map=null;}}
   renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
   PSH.on=!MOBILE&&i<=2;
-  CAR_LOD=MOBILE?Math.min(25,QUAL.car):46;NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):Math.round(QUAL.near*1.25);
+  CAR_LOD=MOBILE?Math.min(25,QUAL.car):[70,62,54,46,46][QI]||46;NPC_LOD0=MOBILE?Math.min(12,QUAL.npc):QUAL.npc;NPC_NEAR=MOBILE?Math.min(20,QUAL.near):Math.round(QUAL.near*1.25);
 }
 const QSAVE='sbQuality';let QI0=0;if(!MOBILE)try{QI0=clamp(parseInt(localStorage.getItem(QSAVE),10)||0,0,QL.length-2);}catch(e){}
 setQuality(MOBILE?2:QI0);
@@ -8679,7 +8682,7 @@ function placeCars(dt){if(BM.on&&!BM.draw)return;
     if(c.hidden)continue;
     if(c.vis){c.farI=c.vis.g.userData.wait?1:0;c.lod=0;   // (its near model's shaders still on their way: the far one is drawn meanwhile)
       castShadows(c.vis,c.g,c.dc<22?true:c.dc<70?'body':false);carVisuals(c,dt);continue;}
-    c.lod=1;if(c.v)c.wa=((c.wa||0)+c.v*dt/(c.R||0.33))%6.2832;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:650)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<160?1:c.dc<330?2:3);carVisuals(c,dt);
+    c.lod=1;if(c.v)c.wa=((c.wa||0)+c.v*dt/(c.R||0.33))%6.2832;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:900)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<220?1:c.dc<450?2:3);carVisuals(c,dt);
   }
   drawFarCars();fullCars();headLight();
   carContact();
@@ -9322,7 +9325,7 @@ function update(dt){
   for(const c of ALLCARS){
     if(c.hidden)continue;
     if(c.mode==='ai'){let cd=dt;
-      if((c.x-_cx)*(c.x-_cx)+(c.z-_cz)*(c.z-_cz)>62500){c.dtAcc=(c.dtAcc||0)+dt;if(((c.nid||0)&3)!==_fr)continue;cd=c.dtAcc;}
+      if((c.x-_cx)*(c.x-_cx)+(c.z-_cz)*(c.z-_cz)>(MOBILE?62500:160000)){c.dtAcc=(c.dtAcc||0)+dt;if(((c.nid||0)&3)!==_fr)continue;cd=c.dtAcc;}
       c.dtAcc=0;if(c.mode==='ai')tlvDrive(c,cd);}else if(c.mode==='free')updateFree(c,dt);else if(c.mode==='parked'){c.v=c.vx=c.vz=0;c.braking=false;}
   }
   
