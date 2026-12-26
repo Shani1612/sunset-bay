@@ -5698,8 +5698,8 @@ const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
 // (v54) the cars' paints, as many times as they are common: white, silver and greys most, then dark blues, reds and
 // greens, metallic blues and a bronze; a few bright ones (yellow, orange, lime, purple, teal), rare
-const PLAINCOL=new Set(['#e9e8e4','#f2f0ea','#121316','#a8381c','#e0b31c','#d8661e','#8cbf2a','#d6d2c4']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#e9e8e4',5],['#f2f0ea',3],['#b9bcc0',4],['#8c9096',3],['#4a4e54',3],['#121316',3],['#5a5f66',2],['#d6d2c4',2],
+const PLAINCOL=new Set(['#c6c6c3','#cbc9c2','#121316','#a8381c','#e0b31c','#d8661e','#8cbf2a','#d6d2c4']);   // (plain paints; the rest have flakes under the lacquer)
+const CARCOLS=[].concat(...[['#c6c6c3',5],['#cbc9c2',3],['#b9bcc0',4],['#8c9096',3],['#4a4e54',3],['#121316',3],['#5a5f66',2],['#d6d2c4',2],
   ['#1f3f6e',2],['#2d5d8f',2],['#3b6f9e',1],['#a8381c',2],['#6e1f2a',2],['#23493a',1],['#c9b27a',1],['#6b5640',1],['#7fb0cf',1],
   ['#e0b31c',0.5],['#d8661e',0.5],['#8cbf2a',0.5],['#4b2c6b',0.5],['#1d6f73',0.5]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
@@ -6617,7 +6617,7 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1]+0.08,z:X.seat[2]+0.015}};      // (people at 1.75 m: up on the cushion, eyes over the sill, hands on the wheel)
-  if(kind==='taxi'){c.hex='#e9e8e4';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
+  if(kind==='taxi'){c.hex='#c6c6c3';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
