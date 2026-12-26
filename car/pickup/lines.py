@@ -41,10 +41,22 @@ def _nose(qs):
     import numpy as np
     for q in qs: y = np.abs(q[:, 1]); k = (y < .472) & (q[:, 0] > 2.3); q[k, 0] = np.maximum(q[k, 0], 2.475 - .087 * (y[k] / .472) ** 4)
     return qs
+def _lamp(qs):
+    """The lamp without the horn at its upper outer corner: its top edge runs on level."""
+    import numpy as np
+    out = []
+    for q in qs: q = np.array(q, float); q[:, 1] = np.minimum(q[:, 1], 1.092); out.append(q)
+    return out
+def _foot(qs):
+    """The bumper's lower rear corner: up to the arch's own foot, no tongue behind the tyre."""
+    import numpy as np
+    out = []
+    for q in qs: q = np.array(q, float); q[:, 1] = np.maximum(q[:, 1], np.interp(q[:, 0], [2.03, 2.25, 2.35], [.424, .392, .2])); out.append(q)
+    return out
 def _round(p, r):
     import numpy as np; from shapely.geometry import Polygon
     a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
-REDRAW = {('front', 'strip'): _strip, ('front', 'nothood'): _edge, ('front', 'fbump'): _edge,
+REDRAW = {**{(v, k): _lamp for v in ('front', 'side') for k in ('lamps', 'head')}, ('side', 'fbump'): _foot, ('front', 'strip'): _strip, ('front', 'nothood'): _edge, ('front', 'fbump'): _edge,
           ('front', 'fog'): lambda qs: [_round([(.640, .552), (.832, .552), (.846, .640), (.838, .770), (.806, .770), (.776, .690), (.728, .655), (.640, .648)], .012)],
           ('front', 'mouth'): lambda qs: [_round([(-.405, .492), (.405, .492), (.438, .512), (.392, .612), (-.392, .612), (-.438, .512)], .012)],
           ('top', 'hood'): _nose}

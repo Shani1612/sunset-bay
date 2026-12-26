@@ -1,0 +1,14 @@
+// how each car drives, against what such cars do: run in the open game (live.js): curl --data-binary @tools/test/car_physics.js localhost:9099/eval
+// 0-100 km/h (s), top speed (km/h), 100-0 (m), the turning circle (m), the bend it holds at 80 km/h (g), its lean there and nose-down when braking hard (degrees),
+// a slide after a sudden full lock at 90 (the most the body points off its way, degrees), a curb's drop (time until still, how far past rest), the same at 20 frames a second
+(() => { const D = s => g.dev(s), step = D('vehicleStep'), susp = D('suspension'), CARS = D('CARS'), out = {}; const G0 = window.__gy || (window.__gy = D('groundY'));
+  const run = (k, fps) => { const h = 1 / fps, X = CARS[k].x; D('groundY=()=>0'); const mk = v => { const c = D('makeCar')(k, '#888888'); ALL.pop(); Object.assign(c, { x: 60000, z: 60000, y: 0, a: 0, mode: 'free', gear: 1, yr: 0, vx: 0, vz: v || 0, v: v || 0, g: null, bodyG: { position: { y: 0 }, rotation: { set() {} } } }); if (v) c.gear = 5; return c; }, ALL = g.cars;
+    const go = (c, i, n, f) => { for (let j = 0; j < n; j++) { step(c, i, h); susp(c, h); if (f && f(j * h)) return j * h; } return n * h; }, dg = r => +(r * 57.3).toFixed(1), r = {};
+    let c = mk(0); r.s100 = +go(c, { up: 1, steer: 0 }, 40 * fps, () => c.v > 27.78).toFixed(1); go(c, { up: 1, steer: 0 }, 60 * fps); r.top = Math.round(c.v * 3.6);
+    c = mk(27.78); let z0 = c.z, p = 0; go(c, { down: 1, steer: 0 }, 8 * fps, () => (p = Math.max(p, c.susp.p), c.v < .3)); r.brake = +(c.z - z0).toFixed(1); r.dive = dg(p);
+    c = mk(3); let x0 = 1e9, x1 = -1e9; go(c, { up: .12, steer: 1 }, 25 * fps, t => { if (t > 6) { x0 = Math.min(x0, c.x); x1 = Math.max(x1, c.x); } }); r.circle = +(x1 - x0).toFixed(1);
+    c = mk(22.2); let ay = 0, ro = 0, n = 0; go(c, { up: .45, steer: 1 }, 4 * fps, t => { if (t > 1.5) { ay += Math.abs(c.ays); ro = Math.max(ro, Math.abs(c.susp.r)); n++; } }); r.bend = +(ay / n / 9.81).toFixed(2); r.lean = dg(ro);
+    c = mk(25); let be = 0; const beta = () => { be = Math.max(be, c.v > 4 ? Math.abs(Math.atan2(c.vx * Math.cos(c.a) - c.vz * Math.sin(c.a), c.v)) : 0); }; go(c, { up: 1, steer: 1 }, 1.2 * fps, beta); go(c, { up: 1, steer: -1 }, 1.5 * fps, beta); go(c, { up: 0, steer: 0 }, 2 * fps, beta); r.slide = dg(be); r.after = dg(Math.abs(c.yr));
+    D('groundY=(x,z)=>z<60010?.15:0'); c = mk(5.5); let mn = 0, still = 0; go(c, { up: 0, steer: 0 }, 5 * fps, t => { const y = c.y + c.susp.h; mn = Math.min(mn, y); if (Math.abs(c.susp.hv) > .02 || Math.abs(c.susp.pv) > .01) still = t; }); r.curb = [+still.toFixed(1), Math.round(mn * 1000)]; return r; };
+  try { for (const k of ['hatch', 'city', 'sedan', 'wagon', 'cross', 'suv', 'pickup', 'van', 'coupe']) { const a = run(k, 60), b = run(k, 20); a.at20 = [b.s100, b.brake, b.circle, b.bend, b.slide, b.lean]; out[k] = a; } } finally { window.__g0 = G0; D('groundY=window.__g0'); }
+  return out; })()

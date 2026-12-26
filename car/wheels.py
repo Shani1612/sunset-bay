@@ -37,6 +37,11 @@ def bent_text(s, size, r, up=1):
     return Geo(np.column_stack([q * np.cos(a), y - .0004 + v[:, 2] * .7, q * np.sin(a)]), t)
 
 
+def side_word(g, k):
+    """The lettering for the left (k 1) or right wheel: read from outside the car on both (forward is to the reader's left on the left side)."""
+    q = [Geo(v * [-1, 1, 1] if k > 0 else v, t if k > 0 else t[:, ::-1]) for v, t, *_ in g.p]; return join(q)
+
+
 NS = dict(five=5, twin=5, ten=10, six=6, mesh=9, steel=8)[C['rim']['style']]; NB = C['rim'].get('bolts', 5)       # spokes, bolts
 
 
@@ -76,7 +81,7 @@ def build(c):
         def P(n, g, m, o):
             g = g if n in ('tire', 'rim', 'hub') or RS == WS == 1 else g.scale(RS, WS, RS); g = g if k > 0 else g.flip(); c.add(W + '/' + n, g.at(x, y, RW), m, W, 'wheels', (0, k * o, 0))
         P('tire', tr, 'tread', 1.05); P('tire', sw, 'rubber', 0); 
-        wt = word if k > 0 else word._map(np.diag([-1, 1, 1])); P('tire', wt, 'tire_mark', 0)
+        P('tire', side_word(word, k), 'tire_mark', 0)
         mt = C['rim'].get('mat', 'alloy'); P('rim', fc, mt, .82); P('rim', bk + bar, C['rim'].get('inner', mt), 0)
         a = [2 * np.pi * (i + .5) / NB for i in range(NB)]
         for i, q in enumerate(a): P('bolt_%d' % (i + 1), (bolt(.0125, .013, False).at(0, 0, .0) + lathe([(.0075, -.030), (.0075, -.003), (.0118, .0), (.0118, .003), (.008, .004)], 16)).rot('x', -90).at(.056 * np.cos(q), .031, .056 * np.sin(q)), 'steel', 1.25)

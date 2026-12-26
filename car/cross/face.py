@@ -3,8 +3,8 @@ from face import *
 DEPTH = dict(ugrille=.075, mouth=.075, fog=.050); FOG = []
 def pieces(C):
     U, M, V = C('ugrille'), C('mouth'), C('fog')
-    return [('net', 'grille', net(U, .100, .036, .0105), dict(b=.011, th=.035, r=.003)),
-            ('surround', 'satin', frame(U.buffer(.017, join_style='mitre'), .017).difference(box_(-1, .782, 1, 1)), dict(b=-.005, th=.012, r=.005)),
+    return [('net', 'grille', net(U, .050, .030, .0065, 'box'), dict(b=.022, th=.02, r=.002)), ('bars', 'gloss_black', rows(U, .048, .017, bow=.012), dict(b=.004, th=.035, r=.005, slant=.3)),
+            ('surround', 'gloss_black', frame(U.buffer(.012, join_style='mitre'), .013), dict(b=-.003, th=.014, r=.005)),
             ('rim', 'gloss_black', frame(U, .007), dict(b=-.001, th=.03)),
             ('grid', 'grille', net(M, .062, .036, .009, 'box'), dict(b=.010, th=.03)), ('mouth_rim', 'plastic_sm', frame(M, .010), dict(b=-.002, th=.03)),
             ('skid', 'satin', poly((0, .243), (.575, .243), (.640, .262), (.672, .300), (.628, .432), (.600, .446), (.578, .440), (.612, .312), (.560, .292), (0, .292), r=.006), dict(b=-.0075, th=.030, r=.005, low=.262)),

@@ -25,12 +25,12 @@ def key(s):
 
 def one(name):
     import importlib, kit
-    t = time.time(); c = kit.Car(); m, _, a = name.partition('.'); importlib.import_module(m).build(*([c, a] if a else [c])); D = []
+    t = time.time(); k0 = key(name); c = kit.Car(); m, _, a = name.partition('.'); importlib.import_module(m).build(*([c, a] if a else [c])); D = []
     for n in c.order:
         d = c.nodes[n]; by = {}
         for m, g in d['geo']: by.setdefault(m, []).append(g)
         D.append(dict(d, geo=[(m, kit.corners(kit.join(g))) for m, g in by.items()]))
-    pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); open(os.path.join(CACHE, name + '.key'), 'w').write(key(name)); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
+    pickle.dump(D, open(os.path.join(CACHE, name + '.pkl'), 'wb')); open(os.path.join(CACHE, name + '.key'), 'w').write(k0); print('%-11s %3d parts %7d triangles %5.1f s' % (name, sum(1 for d in D if d['geo']), sum(len(q[1][2]) for d in D for q in d['geo']), time.time() - t), flush=True)
 
 
 def tuck(p):

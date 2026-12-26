@@ -46,16 +46,24 @@ FEATURES = [
 WHOLE = ('head', 'wglass', 'ugrille', 'mouth', 'fog', 'cowl', 'GQ')                       # features that the panels' cuts don't cross
 
 
-def nm(F, v): g = np.column_stack([_chunks(F, v + d, 40000) - _chunks(F, v - d, 40000) for d in np.eye(3) * .0012]); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+def nm0(F, v): g = np.column_stack([_chunks(F, v + d, 40000) - _chunks(F, v - d, 40000) for d in np.eye(3) * .0012]); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+
+
+_fair = []
+def nm(F, v):
+    """The skin's normals, evened out (fair.py)."""
+    if F is not S.body: return nm0(F, v)
+    if not _fair: import fair; _fair.append(fair.Fair(S.body, (-2.18, 0, .10), (2.29, .95, 1.50), os.path.join(CACHE, 'fair.pkl'), hashlib.md5(b''.join(open(os.path.join(HERE, q), 'rb').read() for q in ('shape.py', 'lines.py', 'fair.py'))).hexdigest()))
+    return _fair[0](v)
 
 
 def cut(h=.0085):
     F = S.body; v, t = surf.mesh(F, (-2.18, -.03, .10), (2.29, .95, 1.50), h); tag = np.zeros(len(t), int); v[np.abs(v[:, 1]) < 2e-4, 1] = 0
     v, t, tag, s = split(v, t, tag, v[:, 1] + 0.); t = t[s > 0]; v, t, _ = compact(v, t); v[:, 1] = np.maximum(v[:, 1], 0); tag = np.zeros(len(t), int)
-    n = nm(F, v)                                        # (normals only for the points each cut adds)
+    n = nm0(F, v)                                        # (normals only for the points each cut adds)
     for name, phi, where, g in PANELS + FEATURES:
         for l in ([0., RI] if g == 0 else [-g - RI, -g, g, g + RI] + []):
-            if len(n) < len(v): n = np.vstack([n, nm(F, v[len(n):])])
+            if len(n) < len(v): n = np.vstack([n, nm0(F, v[len(n):])])
             w = where(v, n); ph = np.full(len(v), 9.); ph[w] = _chunks(phi, v[w], 20000) - l; ph[np.abs(ph) < 2e-6] = 2e-6; v, t, tag, _ = split(v, t, tag, ph, w[t].all(1))
     v, t, tag = weld(v, t, tag, eps=2e-6); n = nm(F, v); c = v[t].mean(1); nc = n[t].mean(1); res = {}
     def label(L):

@@ -32,10 +32,16 @@ def cell(v, n):
     if not Q: return lambda P: np.full(len(P), 9.)
     def f(P): i, j = IJ[v]; U = np.column_stack([np.abs(P[:, i]) if i == 1 else P[:, i], np.abs(P[:, j]) if j == 1 else P[:, j]]); return np.minimum.reduce([poly_sd(q, U) for q in Q])
     return f
-def nm(P, F=F_): g = np.column_stack([_chunks(F, P + d, 40000) - _chunks(F, P - d, 40000) for d in np.eye(3) * .0012]); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+def nm0(P, F=F_): g = np.column_stack([_chunks(F, P + d, 40000) - _chunks(F, P - d, 40000) for d in np.eye(3) * .0012]); return g / np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9)
+_fair = []
+def nm(P, F=F_):
+    """The skin's normals, evened out (fair.py); any other surface's as they are."""
+    if F is not F_: return nm0(P, F)
+    if not _fair: import fair; _fair.append(fair.Fair(F_, (XT - .04, 0, .06), (XN + .04, W2 + .05, HIGH + .05), os.path.join(CACHE, 'fair.pkl'), hashlib.md5(b''.join(open(q, 'rb').read() for q in (os.path.join(HERE, 'hull.py'), os.path.join(HERE, 'fair.py'), os.path.join(HERE, CAR, 'lines.py')))).hexdigest()))
+    return _fair[0](P)
 def turn_w(P):
     """How much the surface looks along the car (1) rather than sideways (0) near a point."""
-    n = nm(P, H.F); a = np.abs(n[:, 0]) / np.maximum(np.abs(n[:, 0]) + np.abs(n[:, 1]), 1e-6); return sstep(.30, .62, a)
+    n = nm0(P, H.F); a = np.abs(n[:, 0]) / np.maximum(np.abs(n[:, 0]) + np.abs(n[:, 1]), 1e-6); return sstep(.30, .62, a)
 def both_(end, n, side=None):
     """A cell that runs round a corner: the end view's outline where the surface looks forward (or back), the side view's where it looks sideways."""
     a, b = cell(end, n), cell('side', side or n)
@@ -54,7 +60,7 @@ def true_(f):
     """A cell's distance measured along the skin, not across the view: where the skin turns away from the view a gap would come out wider."""
     def g(P):
         v = f(P); k = np.nonzero(np.abs(v) < .012)[0]
-        if len(k): p = P[k]; G = np.column_stack([f(p + d) - f(p - d) for d in np.eye(3) * .002]) / .004; n = nm(p); t = G - n * (G * n).sum(1)[:, None]; v = np.array(v, float); v[k] = v[k] / np.clip(np.linalg.norm(t, axis=1), .22, 1.)
+        if len(k): p = P[k]; G = np.column_stack([f(p + d) - f(p - d) for d in np.eye(3) * .002]) / .004; n = nm0(p); t = G - n * (G * n).sum(1)[:, None]; v = np.array(v, float); v[k] = v[k] / np.clip(np.linalg.norm(t, axis=1), .22, 1.)
         return v
     return g
 def lower_(end): return lambda P: P[:, 2]
@@ -123,13 +129,13 @@ WHOLE = ('head', 'wglass', 'ugrille', 'mouth', 'fog', 'cowl', 'strip', 'vent', '
 
 
 def cut(h=.0085):
-    F = F_; v, t = surf.mesh(F, (XT - .04, -.03, .06), (XN + .04, W2 + .05, HIGH + .05), h, 3); tag = np.zeros(len(t), int); v[np.abs(v[:, 1]) < 2e-4, 1] = 0; v, t, tag, s = split(v, t, tag, v[:, 1] + 0.); t = t[s > 0]; v, t, _ = compact(v, t); v[:, 1] = np.maximum(v[:, 1], 0); tag = np.zeros(len(t), int); n = nm(v, F)
+    F = F_; v, t = surf.mesh(F, (XT - .04, -.03, .06), (XN + .04, W2 + .05, HIGH + .05), h, 3); tag = np.zeros(len(t), int); v[np.abs(v[:, 1]) < 2e-4, 1] = 0; v, t, tag, s = split(v, t, tag, v[:, 1] + 0.); t = t[s > 0]; v, t, _ = compact(v, t); v[:, 1] = np.maximum(v[:, 1], 0); tag = np.zeros(len(t), int); n = nm0(v, F)
     for name, phi, where, g in PANELS + FEATURES:
         w = where(v, n) if len(n) == len(v) else None
-        if len(n) < len(v): n = np.vstack([n, nm(v[len(n):], F)]); w = where(v, n)
+        if len(n) < len(v): n = np.vstack([n, nm0(v[len(n):], F)]); w = where(v, n)
         val = np.full(len(v), 9.); val[w] = _chunks(phi, v[w], 20000)
         for l in ([0., RI] if g == 0 else [-g - RI, -g, g, g + RI]):
-            if len(val) < len(v): new = v[len(val):]; k = nm(new, F); n = np.vstack([n, k]); e = np.full(len(new), 9.); wn = where(new, k); wn.any() and e.__setitem__(wn, _chunks(phi, new[wn], 20000)); val = np.r_[val, e]
+            if len(val) < len(v): new = v[len(val):]; k = nm0(new, F); n = np.vstack([n, k]); e = np.full(len(new), 9.); wn = where(new, k); wn.any() and e.__setitem__(wn, _chunks(phi, new[wn], 20000)); val = np.r_[val, e]
             ph = val - l; ph[np.abs(ph) < 2e-6] = 2e-6; v, t, tag, _ = split(v, t, tag, ph, (val < 8)[t].all(1))
     v, t, tag = weld(v, t, tag, eps=2e-6); n = nm(v, F); c = v[t].mean(1); nc = n[t].mean(1); res = {}
     def label(L):
@@ -335,7 +341,7 @@ def shell(c):
         dn = lambda g: Geo.of([(np.column_stack([v[:, 0], v[:, 1], np.maximum(v[:, 2], H.under(v[:, 0]) + .004)]), t, None) for v, t, _ in g.p])
         if n == 'front': w_ = lambda g: g + Geo.of([(v, t[:, ::-1], None) for v, t, _ in g.p]); B('body/liner_front_#', dn(join([w_(lathe([(r, yi + .01), (r, yi - .085), (r - .012, yi - .092), (.60 * r, yi - .092)], 26, 'y', a, b).at(x, 0, z)) for a, b in ((160, 226), (314, 380))])), 'felt')
     # --- bumpers and what is let into them
-    F = 'body/bumper_front'; q = piece('fbump'); A(F, whole(skin(q)), CO.get('bumper', 'paint'), 'car', S_, (.75, 0, 0)); A(F, whole(back(q, .0025)), 'plastic_sm'); R = 'body/bumper_rear'; q = piece('rbump'); A(R, whole(skin(q)), CO.get('rbumper', CO.get('bumper', 'paint')), 'car', S_, (-.75, 0, 0)); A(R, whole(back(q, .0025)), 'plastic_sm')
+    F = 'body/bumper_front'; q = piece('fbump'); A(F, whole(skin(q)), CO.get('bumper', 'paint'), 'car', S_, (.75, 0, 0)); A(F, whole(back(q, .0025)), 'plastic_sm'); R = 'body/bumper_rear'; q = piece('rbump'); BS = CO.get('step_bumper'); A(R, whole(skin(q, off=.065 if BS else 0.)), 'plastic_sm' if BS else CO.get('rbumper', CO.get('bumper', 'paint')), 'car', S_, (-.75, 0, 0)); BS and step_bumper(A, R, BS, CO.get('rbumper', 'satin')); A(R, whole(back(q, .0025)), 'plastic_sm')
     if got('fbump', 'lipf'): A('body/splitter', whole(face.bigs(skin(piece('fbump', 'lipf'), CLAD, -.002))), CO.get('lip_mat', 'plastic'), F, S_, (.75, 0, -.18), dirt=.3)
     if got('rbump', 'valance'): A('body/diffuser', join([whole(tint(skin(near(piece(p, 'valance'), [((CO['flap_gap'][0] + CO['flap_gap'][1]) / 2, .43, .05, .12)], .010), CLAD, -.0015), GAPV)[0] if CO.get('flap_gap') else skin(piece(p, 'valance'), CLAD, -.0015)) for p in ('rbump', 'shell') if got(p, 'valance')]), 'plastic', R, S_, (-.75, 0, -.18), dirt=.3)
     if got('rbump', 'reflector'): A('reflectors', whole(skin(piece('rbump', 'reflector'), CLAD, -.0005)), 'reflex_red', R, 'lights', (-.95, 0, 0))
@@ -389,10 +395,27 @@ def lie(cast, z, y0=0.):
     e = np.array([(s * x[np.abs(w - q) < .004]).max() if (np.abs(w - q) < .004).any() else np.nan for q in np.linspace(-.055, .055, 7)]); q = np.linspace(-.055, .055, 7)[np.isfinite(e)]; e = e[np.isfinite(e)]; b = np.clip(np.polyfit(q, e, 1)[0], -.18, .18); return s * ((e - b * q).max() + .003), float(np.degrees(np.arctan(b)))
 
 
+def beam_x(o):
+    """The step bumper's line from above: x of its middle at y."""
+    y = np.linspace(0, W2 * .62, 24); x = rear(np.column_stack([y, 0 * y + o['z']]))[:, 0]; k = np.isfinite(x); f = np.polyfit(y[k] ** 2, x[k], 1); return lambda q: np.polyval(f, q ** 2) - o.get('out', .012)
+def step_bumper(A, R, o, mat):
+    """A pickup's rear bumper: a pressed steel beam with rounded ends, higher at the two corners, and black treads to stand on."""
+    X = beam_x(o); ye, r = o['half'], .10
+    a = np.linspace(0, np.pi / 2, 10); y0 = np.linspace(-(ye - r), ye - r, 41); xe = X(ye - r); arc = np.column_stack([xe + r * (1 - np.cos(a)), ye - r + r * np.sin(a)]); tail = np.array([[xe + r + q, ye] for q in (.05, .11, .17)]); half = np.vstack([arc[1:], tail])
+    P = np.vstack([(half * [1, -1])[::-1], np.column_stack([X(np.abs(y0)), y0]), half]); lo, hi, top = o['lo'], o['mid'], o['hi']
+    def beam(p, z0, z1, th=.040, r_=.014): return sweep(np.column_stack([p, np.full(len(p), (z0 + z1) / 2)]), rrect(th, z1 - z0, r_, 4), up=(0, 0, 1))
+    A(R, beam(P, lo, hi), mat)
+    for s in (1, -1): c_ = P[P[:, 1] * s > o['cut']]; A(R, beam(c_, hi - .012, top), mat); t_ = c_[(np.abs(c_[:, 1]) < ye - .035)]; A('body/bumper_tread', beam(t_ + [.045, 0], top - .010, top + .004, .100, .005), 'plastic', R, S_, (-.75, 0, .1), dirt=.3)
+    m = P[np.abs(P[:, 1]) < o['cut'] + .012]; A('body/bumper_tread', beam(m + [.045, 0], hi - .010, hi + .004, .105, .005), 'plastic', R, S_, (-.75, 0, .1), dirt=.3)
+    q = np.array([[X(0.) + .012, k] for k in np.linspace(-.30, .30, 9)]); A('body/bumper_low', beam(np.vstack([P[np.abs(P[:, 1]) < ye - .06] + [.030, 0]]), lo - .045, lo + .010, .030, .010), 'plastic', R, S_, (-.75, 0, -.1), dirt=.4)
+
+
 def rear_plate(c, R):
-    if has('rear', 'plate'): Q = big('rear', 'plate'); z = float(Q[:, 1].mean())
+    if CO.get('step_bumper'): z = CO['step_bumper']['plate']
+    elif has('rear', 'plate'): Q = big('rear', 'plate'); z = float(Q[:, 1].mean())
     else: z = CO.get('plate_r', .46)
-    y0 = CO.get('plate_y', 0.); e, tl = lie(rear, z, y0); par = ('body/tailgate' if BACK != 'barn' else 'body/tailgate_L') if CO.get('plate_on') == 'gate' and BACK in ('hatch', 'lid', 'bed', 'barn') else R; plate(c, 'body/plate_rear', (e, y0, z), -tl, par, (-.95, 0, .30)); (two(c, 'plate_lamp_#', box(.018, .034, .006, .002, (e - .004, .13, z + .072)), 'L_plate', par, (-1.0, .05, .30)) if not y0 else c.add('plate_lamp_L', join([box(.018, .034, .006, .002, (e - .004, y0 + q, z + .072)) for q in (.13, -.13)]), 'L_plate', par, 'lights', (-1.0, .05, .30)))
+    y0 = CO.get('plate_y', 0.); e, tl = lie(rear, z, y0); BS = CO.get('step_bumper'); e, tl = (float(beam_x(BS)(0.)) - .023, 0.) if BS else (e, tl); par = ('body/tailgate' if BACK != 'barn' else 'body/tailgate_L') if CO.get('plate_on') == 'gate' and BACK in ('hatch', 'lid', 'bed', 'barn') else R; plate(c, 'body/plate_rear', (e, y0, z), -tl, par, (-.95, 0, .30)); ys = (.13, -.13); up = z + .068
+    c.add('body/plate_lamp_bar', box(.022, .34, .013, .004, (e - .006, y0, up + .004)), 'plastic_sm', par, S_, (-.98, .0, .30)); c.add('plate_lamp_L', join([box(.012, .030, .003, .001, (e - .008, y0 + q, up - .0035)) for q in ys]), 'L_plate', par, 'lights', (-1.0, .05, .30))
 
 
 def gate_hatch(c, R):
@@ -475,7 +498,7 @@ def top_things(c):
     if CO.get('rails'):
         x0, x1 = CO['rails'][:2]; h = CO['rails'][2] if len(CO['rails']) > 2 else .035; d = c.roofline; x0 = max(x0, max(piece(p)[0][:, 0].max() for p in ('gate', 'spoiler') if got(p)) + .03); d = d[(d[:, 0] > x0) & (d[:, 0] < x1)][::-1]; d = over(np.column_stack([d[:, 0], np.polyval(np.polyfit(d[:, 0], d[:, 1], 2), d[:, 0]) - CO.get('rail_in', 0.)]));      # a long even curve, in from the roof's edge
         u = (d[:, 0] - x0) / (x1 - x0); lv = CO['rails'][3] if len(CO['rails']) > 3 else 0; rp = .06 / (x1 - x0) if lv else .07; up = (h if not lv else lv - .008 - d[:, 2]) * (sstep(0, rp, u) * sstep(1, 1 - rp, u)); hu = lambda q: float(up[np.argmin(np.abs(u - q))]); p = d + np.column_stack([0 * u, 0 * u + .012, up - .002]); c.both('body/roof_rail_#', sweep(smooth_path(p[::3] if not lv else p, 3), rrect(CO.get('rail_w', .026), .020, .008, 3), up=(0, 0, 1)), CO.get('rail_mat', 'satin'), 'body/roof', S_, (0, .12, .95)); g = [box(.05, .022, hu(q), .006, d[np.argmin(np.abs(u - q))] + (0, .012, hu(q) / 2 - .002)) for q in (.36, .66)]; c.both('body/roof_rail_#', join(g), 'gloss_black')
-    if has('side', 'deflector'):                       # the flap ahead of a front wheel
+    if has('side', 'deflector') and CO.get('deflector', 1):                       # the flap ahead of a front wheel
         y0, y1 = CO.get('deflector', (.62, .86)); q = one('side', 'deflector'); g = ext(q, (y1 - y0) / 2, .002)._map([[1, 0, 0], [0, 0, 1], [0, 1, 0]]).at(0, (y0 + y1) / 2, 0); c.both('body/deflector_#', Geo.of([(v, np.vstack([t, t[:, ::-1]]), None) for v, t, n in g.p]), 'plastic', 'car', S_, (.4, .1, -.4), dirt=.5)
     if CO.get('steps'): x0, x1, y, z = CO['steps']; za, zb = z if isinstance(z, tuple) else (z, z); c.both('body/step_#', sweep(smooth_path([(x0, y - .10, za + .02), (x0 + .06, y, za), ((x0 + x1) / 2, y, (za + zb) / 2), (x1 - .06, y, zb), (x1, y - .10, zb + .02)], 8), rrect(.11, CO.get('step_h', .045), .016, 4), up=(0, 0, 1)), 'plastic', 'car', S_, (0, .8, -.1), dirt=.5)
     if CO.get('rbar'):                                  # the sports bar behind a pickup's cab

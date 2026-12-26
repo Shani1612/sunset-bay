@@ -32,6 +32,6 @@ def _round(p, r):
     import numpy as np; from shapely.geometry import Polygon
     a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
 def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
-REDRAW = {('front', 'ugrille'): lambda qs: _both([(.024, .522), (.33, .516), (.385, .534), (.446, .580), (.460, .635), (.436, .676), (.36, .694), (.024, .692)], .018),
+REDRAW = {('front', 'ugrille'): lambda qs: [_round([(-.330, .560), (.330, .560), (.420, .588), (.468, .640), (.452, .662), (.300, .672), (-.300, .672), (-.452, .662), (-.468, .640), (-.420, .588)], .014)],      # one wide slim mouth
           ('front', 'mouth'): lambda qs: [_round([(-.362, .402), (.362, .402), (.396, .386), (.452, .262), (.430, .232), (-.430, .232), (-.452, .262), (-.396, .386)], .010)],
           ('front', 'vent'): lambda qs: [], ('front', 'fog'): lambda qs: _both([(.535, .222), (.560, .270), (.752, .500), (.782, .506), (.815, .470), (.822, .305), (.790, .262)], .010)}

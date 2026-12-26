@@ -73,13 +73,12 @@ def build(c):
                            ('comb', 'grille', face.net(Mo, .044, .0165, .0052), dict(b=.016, th=.022, r=.0016, slant=.02)), ('rim', 'grille', face.frame(Mo, .016), dict(b=.001, th=.035, r=.005))):
         A('body/face_' + n_, face.plate(p_, fr_, **o_), m_, F, S_, (1.0, 0, 0))
     sen = lambda p, d: lathe([(0, .0025), (.007, .0025), (.0085, .0012), (.0088, -.004)], 18).aim(p, np.array(p) + d); A('body/parking_sensors_front', join([sen(front([[yy_, .505 if abs(yy_) > .5 else .572]])[0], (1, .0, 0)) for yy_ in (-.68, -.40, .40, .68)]), 'gloss_black', F, S_, (.95, 0, 0)); A('body/parking_sensors_rear', join([sen(rear([[yy_, .60]])[0], (-1, 0, 0)) for yy_ in (-.66, -.24, .24, .66)]), 'gloss_black', B, S_, (-.95, 0, 0))
-    p = front([[.30, .580]])[0]; A('body/tow_cover', ext(rrect(.040, .040, .008), .002, .0008, axis='x').rot('z', 4).at(*p) , 'paint', F, S_, (.95, .05, 0))
+    
     q_ = front([[0, .399]])[0]; plate(c, 'body/plate_front', (q_[0] - .006, 0, .399), 1.5, F, (.95, 0, 0))
     # --- tailgate
     T = 'body/tailgate_hinge'; c.group(T, 'car', (-1.325, 0, 1.372), S_, hinge='tailgate', axis=(0, 1, 0), open=1.32); g = piece('gate'); A('body/tailgate', whole(skin(g)), 'paint', T, S_, OUT['gate'])
     dd = lambda v: .006 + .030 * sstep(.004, .040, np.minimum(-S.gate(v), S.rear_glass(v))) ; A('body/tailgate_inner', whole(back(g, dd)), 'dash_low', 'body/tailgate', S_, (-.55, 0, .30))
     A('body/spoiler', whole(skin(piece('spoiler'))), 'paint', 'body/tailgate', S_, (-.80, 0, .62)); A('body/spoiler', whole(back(piece('spoiler'), .0025)), 'plastic_sm'); A('body/tailgate_latch', box(.05, .07, .035, .004, (-1.972, 0, .690)), 'zinc', 'body/tailgate', S_, (-.5, 0, .2)); hb = np.linspace(-.055, .055, 12); A('body/tailgate_handle', sweep(rear(np.column_stack([hb, 0 * hb + .690]), .004), rrect(.018, .024, .006), up=(0, 0, 1)), 'gloss_black', 'body/tailgate', S_, (-.90, 0, .35))
-    A('body/badge', text('1.6', .042, .0022)._map([[0, 0, -1], [-1, 0, 0], [0, 1, 0]]).rot('y', 3).at(*(rear([[-.355, .735]])[0] + (.0015, 0, 0))), 'chrome', 'body/tailgate', S_, (-.90, 0, .30))
     for s, k in (('L', 1), ('R', -1)):
         a_, b_ = (-1.63, k * .590, .945), (-1.42, k * .535, 1.215); x = dict(a=a_, ap='car', b=b_, bp=T); A('body/gate_strut_' + s, cyl(.0095, .265, .003, 18).aim(a_, b_), 'steel_black', 'car', S_, (-.3, k * .2, .2), **x); x = dict(a=b_, ap=T, b=a_, bp='car'); A('body/gate_strut_rod_' + s, cyl(.0045, .27, .001, 12).aim(b_, a_), 'chrome', 'car', S_, (-.3, k * .2, .28), **x)
         A('body/gate_hinge_' + s, box(.07, .045, .005, .002, (-1.365, k * .36, 1.352)) + cyl(.008, .05, .002, 14, 'y').at(-1.325, k * .36 - .025, 1.362), 'steel_black', T, S_, (-.3, 0, .55))

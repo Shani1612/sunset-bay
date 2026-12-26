@@ -21,6 +21,8 @@ The script downloads these at build time (1K JPG, 2K for the herringbone floor a
 | Cotton Jersey | knitted garments (in the generated garment atlas) | https://polyhaven.com/a/cotton_jersey | colormass, Rico Cilliers | CC0 |
 | Denim Fabric | jeans (in the generated garment atlas) | https://polyhaven.com/a/denim_fabric | Rob Tuytel | CC0 |
 | Croissant (3D model) | pastries in the café's vitrine and on its tables (decimated) | https://polyhaven.com/a/croissant | Greg Zaal, Dario Barresi | CC0 |
+| Leather White | the grain of the cars' leather (car/skins.py) | https://polyhaven.com/a/leather_white | Rob Tuytel | CC0 |
+| Scuba Suede | the cars' headliners (car/skins.py) | https://polyhaven.com/a/scuba_suede | colormass, Rico Cilliers | CC0 |
 
 Made in the script, with no third-party source: the brushed metal, the small-items atlas (cups, packaging, plant pots, phone
 bodies and so on), the garment atlas's dyes and patterns, the screens' pictures, the menu board, and all the
