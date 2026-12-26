@@ -23,7 +23,7 @@ class CarRig {
       if (x.hinge && x.axis) this.hinges.push({ o, axis: V(x.axis).normalize(), max: x.open, key: x.hinge });
       if (x.out) this.parts.push(o);
     }
-    this.mats = {}; this.root.traverse(o => { if (o.isMesh) { const m = this.material(o.material); o.material = m; o.castShadow = !m.transparent; o.receiveShadow = true; if (m.transparent) o.renderOrder = 2; } });
+    this.mats = this.opt.share ? this.opt.share.mats : {}; this.root.traverse(o => { if (o.isMesh) { const m = this.material(o.material); o.material = m; o.castShadow = !m.transparent; o.receiveShadow = true; if (m.transparent) o.renderOrder = 2; } });
     // the kingpin: from the lower ball joint to the strut's top
     this.king = {}; for (const s of ['FL', 'FR']) { const u = this.nodes['upright_' + s], arm = this.nodes['lower_arm_' + s], rod = this.nodes['strut_' + s + '/rod']; if (!u || !arm || !(rod || arm.userData.king)) continue;
       const bj = V(arm.userData.b), top = V(arm.userData.king || rod.userData.a); this.king[s] = { u, arm, bj, axis: top.clone().sub(bj).normalize(), r: bj.clone().sub(arm.userData.P) }; }

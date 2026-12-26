@@ -166,9 +166,13 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
 - `tools/test/live.js` keeps one game page open for `curl` tests (`/eval`, `/shot`, `/def`, `/errors`, `/quit`); one
   instance only (10 GB).
 
-## City bus
-`blender/make_bus.py` → `city/assets/bus.glb` (12 × 2.55 m). `tlvTraffic` puts up to 5 buses (2 on a phone) on
-primary, secondary and tertiary streets.
+## Buses
+Five real ones, built part by part in `bus/` (`make.py`, `lods.py`; viewer `bus/bus_viewer.html`; story in `BUSES_LOG.md`) →
+`city/assets/bus/<bus>_lod{0,1,2}.glb.gz`. The lines and stops: `tools/tlv/bus_lines.py` (from OpenStreetMap) →
+`assets/tlv/bus.json.txt`. In the game: `BUSM`, `busTraffic` (a timetable by hour and day, `?day=0..6`), `busStep` (the stop:
+kneel, doors, people), `busVisual` (levels), `BUSW` (people waiting, pole signs, boards, riders), `BUSRIDE` (the player as
+a passenger), `busHail` (a shared taxi stops for a wave). The published page packs them (`tools/test/pub.sh`), and the map's
+squares into `assets/tlv/tiles.txt`.
 
 ## What works
 - Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,

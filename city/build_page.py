@@ -64,7 +64,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('streetbits', 'signals', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq', 'bus'):
+for m in ('streetbits', 'signals', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
@@ -81,6 +81,26 @@ s = s.replace(a, "carText('skins').then(t=>{i.src='data:image/jpeg;base64,'+t;})
 a = "'assets/car/dials.png'"
 assert s.count(a) == 1, a
 s = s.replace(a, "'data:image/png;base64,%s'" % base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'car', 'dials.png'), 'rb').read()).decode())
+# the cars' and the buses' rigs go into the page
+for n in ('car', 'bus'):
+    a = '<script src="../%s/%s_rig.js"></script>' % (n, n)
+    assert s.count(a) == 1, a
+    t = open(os.path.join(os.path.dirname(os.path.abspath(src)), '..', n, n + '_rig.js'), encoding='utf-8').read()
+    assert '</script' not in t
+    s = s.replace(a, '<script>\n' + t + '\n</script>')
+# the buses: every one's two light levels in one file, a line each; the whole ones a file each
+i = s.index("function busBytes(n){"); j = s.index("\n", i)
+s = s[:i] + """let busPack=null;
+function busBytes(n){const full=n.endsWith('_lod0'),get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+u);return r.text();});
+  if(!full)busPack=busPack||get('assets/bus/light.txt');
+  return (full?get('assets/bus/'+n+'.txt'):busPack.then(t=>{const i=t.indexOf('\\n'+n+' ');if(i<0)throw new Error('bus '+n);return t.slice(i+n.length+2,t.indexOf('\\n',i+1));})).then(t=>b64Bytes(t.trim()))
+    .then(b=>typeof DecompressionStream==='undefined'?gunz(b).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}""" + s[j:]
+# the map's squares (some 120 small files): one file, a line each
+a = "function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});"
+assert s.count(a) == 1
+s = s.replace(a, """let tilePack=null;
+function tlvTileJ(t){const get=f=>/^t_/.test(f)?(tilePack=tilePack||fetch('assets/tlv/tiles.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).catch(e=>{tilePack=null;throw e;})).then(q=>{const i=q.indexOf('\\n'+f+' ');if(i<0)throw new Error(f);return JSON.parse(q.slice(i+f.length+2,q.indexOf('\\n',i+1)));})
+    :fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});""")
 left = re.findall(r"gltfL\.load\([^,]*", s)
 assert not left, left   # (a model left out here would be missing from the page)
 # the street shops (TLVST): base64 too, each fetched when the player comes near, not through the manager
