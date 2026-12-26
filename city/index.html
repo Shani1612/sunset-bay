@@ -534,9 +534,11 @@ function nightFrame(dt){
     if(SKY.dirty||Math.abs(SKY.h-SKY.last)>0.004||Math.abs(n-NIGHT.n)>0.004||(n!==NIGHT.n&&(n===0||n===1))){SKY.dirty=false;SKY.last=SKY.h;applySky(n);}
     envUpdate();farShadow(false);
   }
-  const B=NIGHT.beams;if(B){B.count=0;if(NIGHT.n>0.02)for(const [x,y,z,a] of NIGHT.bq){if(B.count>=B.instanceMatrix.count)break;
-      _nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count++,_nbm);}
-    B.material.opacity=NIGHT.n*0.75;B.visible=B.count>0;B.instanceMatrix.needsUpdate=true;}
+  const B=NIGHT.beams;if(B){B.count=0;if(NIGHT.n>0.02)for(const [x,y,z,a,own,hl,br] of NIGHT.bq){if(B.count+2>B.instanceMatrix.count)break;
+      if(!own){_nbm.makeRotationY(a).setPosition(x+Math.sin(a)*8.6,y+0.06,z+Math.cos(a)*8.6);B.setMatrixAt(B.count,_nbm);B.setColorAt(B.count++,_nbc.setRGB(1,1,1));}
+      // (the tail lamps' red on the road behind, stronger when it brakes)
+      const d=hl+1.0;_nbm.makeRotationY(a+Math.PI).scale(_nbs.set(1.0,1,0.24)).setPosition(x-Math.sin(a)*d,y+0.06,z-Math.cos(a)*d);B.setMatrixAt(B.count,_nbm);B.setColorAt(B.count++,_nbc.setRGB(0.9*br,0.03*br,0.015*br));}
+    B.material.opacity=NIGHT.n*0.75;B.visible=B.count>0;B.instanceMatrix.needsUpdate=B.instanceColor.needsUpdate=true;}
   carGlow();wetRefl();NIGHT.bq.length=0;}
 // ---- (v41) the storm's lightning: a bolt now and then (a jagged stroke from the cloud base to the ground or the sea,
 // 600..1600 m off, with branches; a bright core and a faint wide halo, lit while the flash lasts) and its thunder
@@ -602,7 +604,7 @@ function wetRefl(){
     M.makeRotationY(Math.atan2(dx,dz)).scale(_wv.set(w,1,L)).setPosition(x+dx*t,gy+0.05,z+dz*t);im.setMatrixAt(n,M);
     const f=k*(1-d/95);im.setColorAt(n,C.setRGB(r*f,g*f,b*f));n++;};
   if(kl>=0.02)for(const q of NIGHT.refl){const dx=cp.x-q[0],dz=cp.z-q[2];if(dx*dx+dz*dz<9025)add(q[0],q[1],q[2],q[3],q[4],q[5],q[6],kl*0.9);}
-  for(const [x,y,z,a] of NIGHT.bq){const s=Math.sin(a),c=Math.cos(a);
+  for(const [x,y,z,a,own] of NIGHT.bq){if(own)continue;const s=Math.sin(a),c=Math.cos(a);
     for(const sd of [-0.72,0.72]){add(x+s*2.2+c*sd,y,z+c*2.2-s*sd,0.7,1,0.95,0.85,kc*0.8);add(x-s*2.3+c*sd,y,z-c*2.3-s*sd,0.85,1,0.12,0.06,kc*0.7);}}
   im.count=n;im.visible=n>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;
 }
@@ -777,7 +779,7 @@ function ppRender(sc,cam){
   PP.q.material=C;C.uniforms.tex.value=PP.rt.texture;renderer.setRenderTarget(null);renderer.render(PP.sc,PP.cam);PP.n++;
   return calls+PP.n;
 }
-const _nbm=new THREE.Matrix4();
+const _nbm=new THREE.Matrix4(),_nbs=new THREE.Vector3(),_nbc=new THREE.Color(1,1,1);
 // (the headlights' beams: a long soft patch on the road ahead of each near car, up to 16)
 function nightBeams(){const c=document.createElement('canvas');c.width=64;c.height=128;const x=c.getContext('2d'),d=x.createImageData(64,128);
   // (v41: soft to its every edge: brightest near the car, widening and fading ahead)
@@ -786,23 +788,30 @@ function nightBeams(){const c=document.createElement('canvas');c.width=64;c.heig
   x.putImageData(d,0,0);const t=new THREE.CanvasTexture(c);
   const geo=new THREE.PlaneGeometry(4.2,14).rotateX(-Math.PI/2);       // (its near end (the texture's bottom) toward the car: -z)
   const m=new THREE.MeshBasicMaterial({map:t,color:new THREE.Color(0.55,0.52,0.46),transparent:true,opacity:0,blending:THREE.AdditiveBlending,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4});
-  const im=new THREE.InstancedMesh(geo,m,16);im.count=0;im.frustumCulled=false;im.renderOrder=2;scene.add(im);NIGHT.beams=im;}
+  const im=new THREE.InstancedMesh(geo,m,36);im.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(36*3).fill(1),3);im.count=0;im.frustumCulled=false;im.renderOrder=2;scene.add(im);NIGHT.beams=im;}
 // a soft round spot (glows, light pools)
 function glowTex(){if(NIGHT.gt)return NIGHT.gt;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);
   g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(0.18,'rgba(255,255,255,0.7)');g.addColorStop(0.5,'rgba(255,255,255,0.18)');g.addColorStop(1,'rgba(255,255,255,0)');
   x.fillStyle=g;x.fillRect(0,0,64,64);return NIGHT.gt=new THREE.CanvasTexture(c);}
 // the night's lamps as glowing points (one draw call a set: [x, y, z, r, g, b] each; size in metres, never under
 // 2.5 pixels), and pools of light on the ground (an instanced disc each: [x, y, z, radius])
-// (the cars' lamps as one sees them at night from afar: white ahead, red behind; one set of points for all of them)
+// where a kind's lamps are: the middle of the model's own lamp faces, front and back (x to the side, y up, z along)
+const LAMPAT={};
+function lampAt(k){if(LAMPAT[k])return LAMPAT[k];const T=CARS[k],q=T&&T.body&&T.body.parts.find(p=>p.name==='Lamps'),o={f:[0.68,0.68,k==='bus'?6.1:2.2],b:[0.68,0.86,k==='bus'?-6.1:-2.2]};if(!q)return o;
+  const A=q.geo.attributes.position;for(const [n,g] of [['f',1],['b',-1]]){let m=-9,x=0,y=0,z=0,c=0;for(let i=0;i<A.count;i++)m=Math.max(m,A.getZ(i)*g);
+    for(let i=0;i<A.count;i++){const X=Math.abs(A.getX(i)),Y=A.getY(i),Z=A.getZ(i)*g;if(X<0.4||Y<0.5||Y>1.4||Z<m-0.45)continue;x+=X;y+=Y;z+=Z;c++;}if(c)o[n]=[x/c,y/c,(z/c+0.06)*g];}
+  return LAMPAT[k]=o;}
+// (the cars' lamps from afar, where the lamp itself is a pixel or less: white ahead, red behind, one set of points for all; near by
+// a faint soft glow round the lamp itself, which shines on its own)
 function carGlow(){let o=NIGHT.cg;if(NIGHT.n<0.05){if(o)o.visible=false;return;}
-  const N=MOBILE?240:600;if(!o){const g=new THREE.BufferGeometry(),m=new THREE.PointsMaterial({size:3.0,map:glowTex(),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
+  const N=MOBILE?240:600;if(!o){const g=new THREE.BufferGeometry(),m=new THREE.PointsMaterial({size:1.6,map:glowTex(),vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,toneMapped:false,fog:false});
     for(const k of ['position','color'])g.setAttribute(k,new THREE.BufferAttribute(new Float32Array(N*3),3).setUsage(THREE.DynamicDrawUsage));
     m.onBeforeCompile=s=>{s.vertexShader=s.vertexShader.replace('#include <fog_vertex>','gl_PointSize=clamp(gl_PointSize,2.2,60.0);\n#include <fog_vertex>');};
     o=NIGHT.cg=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=3;scene.add(o);}
   const P=o.geometry.attributes.position,C=o.geometry.attributes.color,p=P.array,q=C.array,cp=camera.position;let n=0;
-  for(const c of ALLCARS){if(c.hidden||c.mode!=='ai'&&c.mode!=='player'&&c.mode!=='remote'||n+2>N)continue;const dx=cp.x-c.x,dz=cp.z-c.z,d=Math.hypot(dx,dz);if(d>620||d<4)continue;
-    const s=Math.sin(c.a),k=Math.cos(c.a),f=(dx*s+dz*k)/d,w=NIGHT.n*Math.pow(Math.abs(f),1.5),h=c.kind==='bus'?6.1:2.3,F=f>0?1:-1;if(w<0.04)continue;
-    for(const e of [-0.68,0.68]){const i=n++*3;p[i]=c.x+s*h*F+k*e;p[i+1]=(c.y||0)+(F>0?0.68:0.86);p[i+2]=c.z+k*h*F-s*e;if(F>0){q[i]=w;q[i+1]=w*0.93;q[i+2]=w*0.80;}else{q[i]=w*0.75;q[i+1]=w*0.05;q[i+2]=w*0.03;}}}
+  for(const c of ALLCARS){if(c.hidden||c.mode!=='ai'&&c.mode!=='player'&&c.mode!=='remote'||n+2>N)continue;const dx=cp.x-c.x,dz=cp.z-c.z,d=Math.hypot(dx,dz);if(d>620)continue;
+    const s=Math.sin(c.a),k=Math.cos(c.a),f=(dx*s+dz*k)/d,w=NIGHT.n*Math.pow(Math.abs(f),1.5)*(0.42+0.58*smoothS(40,120,d)),F=f>0?1:-1,L=lampAt(c.kind)[F>0?'f':'b'],h=L[2];if(w<0.04)continue;
+    for(const e of [-L[0],L[0]]){const i=n++*3;p[i]=c.x+s*h+k*e;p[i+1]=(c.y||0)+L[1];p[i+2]=c.z+k*h-s*e;if(F>0){q[i]=w;q[i+1]=w*0.93;q[i+2]=w*0.80;}else{q[i]=w*0.75;q[i+1]=w*0.05;q[i+2]=w*0.03;}}}
   o.geometry.setDrawRange(0,n);P.needsUpdate=C.needsUpdate=true;o.visible=n>0;}
 function nightPoints(list,size,fade){if(!list.length)return;const P=new Float32Array(list.length*3),C=new Float32Array(list.length*3);
   list.forEach((q,i)=>{P.set([q[0],q[1],q[2]],i*3);C.set([q[3],q[4],q[5]],i*3);});
@@ -1446,11 +1455,13 @@ vec3 street(vec3 env,vec3 r,float ro,vec3 w){if(sOn<0.01)return env;float l=ro*6
 `;
 // (no mirror on the cars: of the sky only a soft sheen is left on paint and glass, a little more on bare metal; the sun's own glint stays)
 function carEnv(m){if(MOBILE)return m;const f0=m.onBeforeCompile,k0=m.customProgramCacheKey;
-  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-0.10,0.12,y))*mix(1.7,0.75,smoothstep(0.08,0.8,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
-  radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
+  // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
+  if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir);
+  else radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
   #ifdef CLEARCOAT
-  clearcoatRadiance=getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.26,maxMipLevel)*0.5;
+  clearcoatRadiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir);
   #endif
 #endif`);};m.customProgramCacheKey=()=>(k0?k0.call(m):'')+'Sh';return m;}
   m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);
@@ -4375,27 +4386,37 @@ function tlvNext(e,dir,k){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
     for(const o of C2){const d=o.a===ni?1:-1;for(let j=0;j<tlvLanesN(o,d);j++){const q=tlvPos(o,d,j,0);L.push([Math.hypot(q.x-p.x,q.z-p.z),o,d,j]);}}
     if(L.length){const m=Math.min(...L.map(q=>q[0])),q=pick(L.filter(q=>q[0]<m+0.8));return {e:q[1],dir:q[2],k:q[3]};}}
   const o=pick(C2),d2=o.a===ni?1:-1;return {e:o,dir:d2,k:Math.min(k,tlvLanesN(o,d2)-1)};}
-function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=null;T.next=tlvNext(e,dir,k);
+function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=T.tp=null;T.next=tlvNext(e,dir,k);
   T.main=/^(primary|secondary|tertiary)/.test(e.type);}
 function tlvTurnPath(c){const T=c.td,N=T.next,p0=tlvPos(T.e,T.dir,T.k,T.len),p1=tlvPos(N.e,N.dir,N.k,0);
   const u0=[Math.sin(p0.a),Math.cos(p0.a)],u1=[Math.sin(p1.a),Math.cos(p1.a)];let m=tlvMeet([p0.x,p0.z],u0,[p1.x,p1.z],u1);
   if(!m||(m[0]-p0.x)*u0[0]+(m[1]-p0.z)*u0[1]<0.5||(p1.x-m[0])*u1[0]+(p1.z-m[1])*u1[1]<0.5||Math.hypot(m[0]-p0.x,m[1]-p0.z)>30)m=[(p0.x+p1.x)/2,(p0.z+p1.z)/2];
-  const P=tlvBez([p0.x,p0.z],m,[p1.x,p1.z],8);let L=0;const S=[0];for(let i=1;i<P.length;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
-  return {P,S,L:Math.max(L,0.1),s:0};}
+  const P=tlvBez([p0.x,p0.z],m,[p1.x,p1.z],14);let L=0;const S=[0];for(let i=1;i<P.length;i++){L+=Math.hypot(P[i][0]-P[i-1][0],P[i][1]-P[i-1][1]);S.push(L);}
+  // (da: how much it turns, left positive; v: the speed for it, at about 3 m/s2 to the side)
+  let k=0.01;for(let i=0;i+4<P.length;i++){const a=P[i],b=P[i+2],d=P[i+4];k=Math.max(k,Math.abs(wrapA(Math.atan2(d[0]-b[0],d[1]-b[1])-Math.atan2(b[0]-a[0],b[1]-a[1])))/Math.max(1.5,(S[i+4]-S[i])/2));}
+  return {P,S,L:Math.max(L,0.1),s:0,da:wrapA(p1.a-p0.a),v:clamp(Math.sqrt(3.2/k),2.6,9)};}
+const tlvTurnOf=T=>T.turn||T.tp;
+function tlvOnTurn(R,s){let i=1;while(i<R.P.length-1&&R.S[i]<s)i++;const f=(s-R.S[i-1])/Math.max(1e-4,R.S[i]-R.S[i-1]),A=R.P[i-1],B=R.P[i];return {x:A[0]+(B[0]-A[0])*f,z:A[1]+(B[1]-A[1])*f,a:Math.atan2(B[0]-A[0],B[1]-A[1])};}
+// a car's way d metres ahead: the rest of its road, its turn, the road after
+function tlvAhead(c,d){const T=c.td;let q=d;
+  if(!T.turn){if(T.s+q<=T.len||!T.next)return tlvPos(T.e,T.dir,T.k,Math.min(T.len,T.s+q));q-=T.len-T.s;if(!T.tp)T.tp=tlvTurnPath(c);}
+  const R=tlvTurnOf(T);if(T.turn)q+=R.s;if(q<R.L)return tlvOnTurn(R,q);const N=T.next;return tlvPos(N.e,N.dir,N.k,Math.min(N.e.s1-N.e.s0,q-R.L));}
 function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   let target=T.main?c.cruise:Math.min(c.cruise,9);if(T.e.type==='service'||T.e.type==='living_street')target=Math.min(target,5);
   {const ms=parseFloat(T.e.maxspeed);target=Math.min(target,(ms>0?ms:50)/3.6);}   // the street's speed limit (the city's 50 km/h when untagged)
   const mw=/^motorway/.test(T.e.type)&&(!T.next||T.next.e===T.e||/^motorway/.test(T.next.e.type));if(mw)target=c.cruise*(T.e.type==='motorway'?1.75:1.15);   // (the Ayalon)
-  if(mw);else if(T.turn)target=Math.min(target,6.5);
+  if(!T.turn&&!T.tp&&T.next&&T.len-T.s<34)T.tp=tlvTurnPath(c);const TP=tlvTurnOf(T);
+  if(mw);else if(T.turn)target=Math.min(target,TP.v);
   else if(T.next){const end=T.dir>0?1:0,st=tlvLight(T.e,end),dist=T.len-3.6-c.len/2-T.s;
     if(st!=='green'&&dist>-0.5&&(st==='red'||dist>c.v*c.v/10+1))target=Math.min(target,Math.sqrt(Math.max(0,7*(dist-0.3))));
-    else if(T.next.e!==T.e&&T.len-T.s<25)target=Math.min(target,6.5+Math.max(0,T.len-T.s-8)*0.4);
+    else if(TP)target=Math.min(target,Math.sqrt(TP.v*TP.v+3.2*Math.max(0,T.len-T.s-1)));
     // (no lights: give way to a car already moving in the junction across this one's way)
     const nd=TLVR.nodes[T.dir>0?T.e.b:T.e.a];
     if(!nd.L&&nd.e.length>=3&&dist<10&&dist>-0.5){let wait=false;const cfx=Math.sin(c.a),cfz=Math.cos(c.a),R=nd.r+3;
       nearCars(nd.x,nd.z,o=>{if(wait||o===c||o.hidden||Math.abs(o.v)<0.5||Math.abs(o.y-c.y)>3||Math.hypot(o.x-nd.x,o.z-nd.z)>R)return;
         if(Math.abs(Math.sin(o.a)*cfx+Math.cos(o.a)*cfz)<0.6)wait=true;});
       if(wait)target=Math.min(target,Math.sqrt(Math.max(0,7*(dist-0.3))));}}
+  {const k=Math.abs(Math.tan(c.steer))/c.wb;if(k>0.02)target=Math.min(target,Math.max(2.4,Math.sqrt(4/k)));}      // (a sharp bend in the road itself)
   const fx=Math.sin(c.a),fz=Math.cos(c.a),lat=T.turn?1.6:1.25;let gap=99,lv=0;
   nearCars(c.x+fx*15,c.z+fz*15,o=>{if(o===c||o.hidden||Math.abs(o.y-c.y)>3)return;const dx=o.x-c.x,dz=o.z-c.z,along=dx*fx+dz*fz;
     if(along<=0||along>30||Math.abs(dx*fz-dz*fx)>lat)return;const g=along-(c.len+o.len)/2;if(g<gap){gap=g;lv=Math.max(0,o.v||0);}});
@@ -4410,14 +4431,24 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   let x,z,a;
   if(T.turn){const R=T.turn;R.s+=c.v*dt;
     if(R.s>=R.L){const N=T.next;tlvSetEdge(c,N.e,N.dir,N.k,R.s-R.L);}
-    else{let i=1;while(i<R.P.length-1&&R.S[i]<R.s)i++;const f=(R.s-R.S[i-1])/Math.max(1e-4,R.S[i]-R.S[i-1]),A=R.P[i-1],B=R.P[i];
-      x=A[0]+(B[0]-A[0])*f;z=A[1]+(B[1]-A[1])*f;a=Math.atan2(B[0]-A[0],B[1]-A[1]);}}
+    else{const p=tlvOnTurn(R,R.s);x=p.x;z=p.z;a=p.a;}}
   if(!T.turn){T.s+=c.v*dt;
-    if(T.s>=T.len){if(!T.next){tlvRetire(c);return;}const ex=T.s-T.len;T.s=T.len;T.turn=tlvTurnPath(c);T.turn.s=ex;return tlvDrive(c,0);}
+    if(T.s>=T.len){if(!T.next){tlvRetire(c);return;}const ex=T.s-T.len;T.s=T.len;T.turn=T.tp||tlvTurnPath(c);T.turn.s=ex;return tlvDrive(c,0);}
     const p=tlvPos(T.e,T.dir,T.k,T.s);x=p.x;z=p.z;a=p.a;}
   if(x===undefined)return;
   if(T.e.lo)c.y=T.turn?groundY(x,z,c.y):T.e.y(T.dir>0?T.e.s0+T.s:T.e.s1-T.s);else if(c.y<-0.3)c.y=groundY(x,z,c.y);
-  const da=wrapA(a-c.a);c.x=x;c.z=z;c.steer=clamp(da/Math.max(dt,1e-4)*c.wb/Math.max(c.v,1),-0.5,0.5);c.a=a;c.ind=0;}
+  // the car itself: its front wheels turn towards the way a little ahead of it, no faster than a hand turns a wheel, and it goes
+  // where they point (x, z here is where it should be: how far along is held to that, and it is drawn back if it strays)
+  const fc=Math.cos(c.a),fs=Math.sin(c.a),U=T.next&&T.next.e===T.e&&T.next.dir!==T.dir&&(T.turn||T.len-T.s<6);
+  if(Math.hypot(x-c.x,z-c.z)>6||BM.solo){c.x=x;c.z=z;c.a=a;c.steer=0;}
+  else if(dt>0){const D=clamp(c.v*0.55,U?2:3.2,9),p=tlvAhead(c,D),dx=p.x-c.x+fs*c.wb/2,dz=p.z-c.z+fc*c.wb/2,al=wrapA(Math.atan2(dx,dz)-c.a),mx=U?1.15:0.62;
+    const st=clamp(Math.atan2(2*c.wb*Math.sin(al),Math.hypot(dx,dz)),-mx,mx),r=(U?3:1.6)*dt*(c.v<0.3?0.3:1);if(c.v>0.05)c.steer+=clamp(st-c.steer,-r,r);
+    // (the rear axle goes where the car points, the car turns about it)
+    const hb=c.wb/2,rx=c.x-fs*hb+fs*c.v*dt,rz=c.z-fc*hb+fc*c.v*dt;c.a=wrapA(c.a+c.v*Math.tan(c.steer)/c.wb*dt);
+    c.x=rx+Math.sin(c.a)*hb;c.z=rz+Math.cos(c.a)*hb;
+    const ex=x-c.x,ez=z-c.z,al2=ex*Math.sin(c.a)+ez*Math.cos(c.a),la=ex*Math.cos(c.a)-ez*Math.sin(c.a),k1=1-Math.exp(-dt*2),k2=c.v>0.3?(1-Math.exp(-dt*0.9))*smoothS(0.35,1.6,Math.abs(la)):0;
+    c.x+=Math.sin(c.a)*al2*k1+Math.cos(c.a)*la*k2;c.z+=Math.cos(c.a)*al2*k1-Math.sin(c.a)*la*k2;}
+  c.ind=!mw&&TP&&Math.abs(TP.da)>0.5&&(T.turn||T.len-T.s<28)?Math.sign(TP.da):0;}
 function tlvRetire(c){if(c.vis)detachVis(c);c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
   const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[100,88,76,64,52][QI]||52;
@@ -4435,7 +4466,7 @@ function tlvTraffic(){
     const ax=Math.sin(p.a),az=Math.cos(p.a),hit=o=>{if(!free||o.hidden)return;const dx=o.x-p.x,dz=o.z-p.z;if(mw?Math.abs(dx*ax+dz*az)<13&&Math.abs(dx*az-dz*ax)<2.2:Math.hypot(dx,dz)<11)free=false;};nearCars(p.x,p.z,hit);for(const o of TLVT.cars)hit(o);if(!free)continue;
     // (a few city buses, on the main streets: Dizengoff, Ibn Gabirol, King George...)
     const bus=!!CARS.bus&&/^(primary|secondary|tertiary)$/.test(e.type)&&TLVT.cars.filter(o=>!o.hidden&&o.kind==='bus').length<(MOBILE?2:5);
-    let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_MIX),bus?'#14282f':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
+    let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_MIX),bus?'#1d5c66':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
     c.hidden=false;c.mode='ai';c.x=p.x;c.z=p.z;c.a=c.prevA=p.a;c.y=e.lo?e.y(dir>0?e.s0+s:e.s1-s):groundY(p.x,p.z);c.v=c.cruise*0.6;c.ghost=0;c.bump=0;c.stuck=0;
     tlvSetEdge(c,e,dir,k,s);if(mw)nm++;else n++;}
   TLVT.init=true;}
@@ -5737,11 +5768,11 @@ function updateSignals(){
 const linHex=c=>'#'+new THREE.Color(...c).convertLinearToSRGB().getHexString();
 const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b48a','#6b4a7a','#d9822b','#5f6b75','#e8d7c0','#b8c7d6'];
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
-// the cars' paints, as many times as they are common: dark and deep ones only (blacks, graphites, navies, wine reds, bottle
-// greens, browns); no white, silver or bright car in the city
-const PLAINCOL=new Set(['#0b0c0e','#3c0b0c']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#0b0c0e',4],['#141619',4],['#202226',4],['#2b2e32',3],['#36393d',2],['#0d172b',3],['#10233d',2],['#33090f',2],['#3c0b0c',2],['#0f211b',2],
-  ['#23271c',1],['#281d16',1],['#0c272c',1],['#1d1027',0.5],['#471c0a',0.5]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
+// the cars' paints, as many times as they are common: mostly deep, lively colours (reds, blues, greens, orange), some greys and
+// silvers, few blacks and few whites
+const PLAINCOL=new Set(['#0e0f11','#a8171a','#d0d0cb']);   // (plain paints; the rest have flakes under the lacquer)
+const CARCOLS=[].concat(...[['#a8171a',3],['#6e1219',1.5],['#1c4f9e',3],['#17376b',1.5],['#2f7fa8',1.5],['#1c6a70',1.5],['#1f5c3d',2],['#5a6636',1],['#c2510f',2],['#c0941c',0.5],
+  ['#8b7650',1],['#5d6166',2.5],['#93989d',2.5],['#2e3135',2],['#0e0f11',1.5],['#d0d0cb',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
   const amp=Math.min(1,speed/2.2)*(speed>3.5?0.7:0.45),s=Math.sin(p.phase)*amp;
@@ -6410,17 +6441,17 @@ const LAMP_CELL={drl:0,tail:1,brake:2,indL:3,indR:4,reverse:5};
 const LAMP_COL=[[255,246,232],[255,24,10],[255,24,10],[255,138,18],[255,138,18],[255,255,255]];
 // (the nine cars: their lamps' picture on the lamp's own face, and a second picture that says what shines when: red the day
 // light (at the back the tail lamp), green the beam (the brake), blue the indicators, all three the reverse lamp)
-const LAMPK={value:1.5},LAMP_GLSL=`uniform vec4 uRun;uniform vec4 uSig;uniform float uLampK;varying vec3 vLP;
+const LAMPK={value:1.5},LAMPNN={value:0},LAMP_GLSL=`uniform vec4 uRun;uniform vec4 uSig;uniform float uLampK;varying vec3 vLP;
 vec3 lampGlow(vec3 m,float hi){float w=min(m.r,min(m.g,m.b));m-=w;vec3 g;
   if(vLP.z>0.0)g=vec3(1.0,0.96,0.88)*(m.r*uRun.x+m.g*2.2*mix(uRun.y,uRun.z,hi));
   else g=vec3(1.0,0.012,0.004)*(m.r*(uRun.w+1.5*uSig.x)+m.g*1.7*uSig.x)+vec3(1.0,0.98,0.95)*w*uSig.w;
   return (g+vec3(1.0,0.2,0.005)*m.b*1.5*(vLP.x>-0.3?uSig.y:uSig.z))*uLampK;}
 `;
 function lampLook(m,U,full){
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U,{uLampK:LAMPK});
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,U,{uLampK:LAMPK,uFNn:LAMPNN});
     sh.vertexShader=(full?'attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying vec4 vM;':'')+'varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvLP=position;'+(full?'vC=_col;vM=_mr;':''));
     let f=sh.fragmentShader;if(full)f=f.replace('#include <color_fragment>','diffuseColor.rgb=vM.rgb*vM.rgb;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.a;');
-    sh.fragmentShader=LAMP_GLSL+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a)*(vLP.z>0.0?1.3:3.4);vec3 lgE=totalEmissiveRadiance;':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0);vec3 lgE=totalEmissiveRadiance;')
+    sh.fragmentShader=LAMP_GLSL+'uniform float uFNn;\n'+(full?'varying vec4 vC;varying vec4 vM;\n':'')+f.replace('#include <emissivemap_fragment>',full?'totalEmissiveRadiance=lampGlow(vC.rgb,vC.a)*(vLP.z>0.0?1.3+3.0*uFNn:3.4+1.6*uFNn);vec3 lgE=totalEmissiveRadiance;':'totalEmissiveRadiance=lampGlow(texture2D(emissiveMap,vUv).rgb,0.0)*(1.0+1.2*uFNn);vec3 lgE=totalEmissiveRadiance;')
       // (a strong red or amber stays its colour: the film curve alone turns it white)
       .replace('#include <tonemapping_fragment>','#include <tonemapping_fragment>\nif(lgE.r>0.2)gl_FragColor.gb=mix(gl_FragColor.gb,min(gl_FragColor.gb,gl_FragColor.r*max(lgE.gb/lgE.r*1.4,vec2(0.05,0.035))),smoothstep(0.2,0.8,lgE.r));');};
   m.customProgramCacheKey=()=>'lamp'+(full?'F':'');return m;}
@@ -6620,7 +6651,7 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1]+0.08,z:X.seat[2]+0.015}};      // (people at 1.75 m: up on the cushion, eyes over the sill, hands on the wheel)
-  if(kind==='taxi'){c.hex='#202226';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
+  if(kind==='taxi'){c.hex='#d0d0cb';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
@@ -6714,7 +6745,7 @@ function carVisuals(c,dt){
   // (v54) the alarm (both indicators and the running lights flashing at 2 Hz), the hazard lights, a headlight flash
   const blink=(clock*1.5)%1<0.5?1:0,occupied=c.mode==='ai'||c.mode==='player'||c.mode==='remote'||c.mode==='puppet'&&(!c.pk||!!c.drv);
   const al=c.alarm>0?((clock*2)%1<0.5?1:0):0,haz=c.haz||c.bump>0,hb=haz?blink:0;
-  if((occupied||c.flash>0)&&!(c===player.car&&HEADL.l)&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a]);
+  if((occupied||c.flash>0)&&(NIGHT.n>0.02||WX.wet>0.05))NIGHT.bq.push([c.x,c.y||0,c.z,c.a,c===player.car&&HEADL.l?1:0,c.len/2,c.braking?1:0.3]);
   // (day: only the day lights; from dusk or in the rain the low beam too; L, or a flash: the high beam)
   const beam=occupied?smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)):0,hi=c.flash>0||c.high&&occupied?1:0;c.beamOn=Math.max(beam,hi);
   setLamps(c,{low:Math.max(beam,c.kind==='bus'?0:hi*0.7),high:hi?1:beam*0.25,drl:c.flash>0?1:occupied?0.85+0.15*NIGHT.n:al,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):al*0.6,brake:occupied&&c.braking?1:0,
@@ -8578,8 +8609,8 @@ function farCarSets(){
   for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS){const T=CARS[k][FAR_L[L]]||CARS[k].lod1;
     if(T.parts[0].name==='Far'){const mat=T.parts.length>1?FARCAR.taxiM||(FARCAR.taxiM=farCarMat(CARS[k])):farCarMat(CARS[k]),geo=T.parts.length>1?mergeGeos(T.parts.map(q=>q.geo)):T.parts[0].geo;
       FARCAR[L][k]=[true,false].map(sh=>{const g=new THREE.BufferGeometry();for(const a in geo.attributes)g.setAttribute(a,geo.attributes[a]);g.setIndex(geo.index);g.boundingSphere=geo.boundingSphere;
-        const on=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);on.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',on);const im=new THREE.InstancedMesh(g,mat,n);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
-        im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);scene.add(im);return [{im,paint:true,on}];});continue;}
+        const on=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4);on.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aOn',on);const wh=new THREE.InstancedBufferAttribute(new Float32Array(n*2),2);wh.setUsage(THREE.DynamicDrawUsage);g.setAttribute('aWh',wh);const im=new THREE.InstancedMesh(g,mat,n);im.count=0;im.castShadow=sh;im.receiveShadow=true;im.frustumCulled=false;
+        im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);scene.add(im);return [{im,paint:true,on,wh}];});continue;}
     FARCAR[L][k]=[true,false].map(sh=>T.parts.filter(q=>q.name!=='Plate').map(q=>{
       const paint=q.name==='Paint',mat=paint?farPaint():q.name==='Lamps'?farLampMat(q.mat):q.mat;
       const im=new THREE.InstancedMesh(q.geo,mat,n);im.count=0;im.castShadow=sh&&!q.mat.transparent;im.receiveShadow=true;im.frustumCulled=false;
@@ -8596,9 +8627,13 @@ function farLampMat(src){const L=NIGHT.farLamps||(NIGHT.farLamps=new Map());if(L
   const m=src.clone();m.emissiveMap=tex;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=2.4*Math.max(0,NIGHT.n);L.set(src,m);return m;}
 // (the nine cars far off: everything in one mesh, so one draw a kind: its colours on its points, the paint as each one's own colour,
 // the lamps' picture on their faces, and which of them are lit as numbers of each one's own: on, brake, left, right)
-function farCarMat(T){const L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBILE?new THREE.MeshStandardMaterial({map:L.map,emissiveMap:L.emissiveMap}):new THREE.MeshPhysicalMaterial({map:L.map,emissiveMap:L.emissiveMap,clearcoat:1,clearcoatRoughness:0.09});
+// (its wheels: the points inside each wheel's circle, apart from the paint, roll and the front ones steer: aWh = steer, roll; uWh = front, rear, radius, track)
+const FAR_WHEEL=`vec3 farWheel(vec3 p,vec3 q,float pt){if(_col.a>0.5||abs(abs(p.x)-uWh.w)>0.15)return q;bool fr=abs(p.z-uWh.x)<uWh.z+0.02;vec3 c=vec3(sign(p.x)*uWh.w,uWh.z,fr?uWh.x:uWh.y);
+  if(length(p.yz-c.yz)>uWh.z+0.012)return q;q-=c*pt;float s=sin(aWh.y),k=cos(aWh.y);q=vec3(q.x,q.y*k-q.z*s,q.y*s+q.z*k);if(fr){s=sin(aWh.x);k=cos(aWh.x);q=vec3(q.x*k+q.z*s,q.y,q.z*k-q.x*s);}return q+c*pt;}
+`;
+function farCarMat(T){const WH={value:new THREE.Vector4(T.x.wheels_front,T.x.wheels_rear,T.x.wheel_r,T.x.track)},L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBILE?new THREE.MeshStandardMaterial({map:L.map,emissiveMap:L.emissiveMap}):new THREE.MeshPhysicalMaterial({map:L.map,emissiveMap:L.emissiveMap,clearcoat:1,clearcoatRoughness:0.09});
   m.emissive=new THREE.Color(1,1,1);m.side=THREE.DoubleSide;
-  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uLampK:LAMPK,uFN:LAMPN});sh.vertexShader='attribute vec4 _col;attribute vec4 _mr;attribute vec4 aOn;varying vec4 vC;varying vec4 vM;varying vec4 vOn;varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vOn=aOn;vLP=position;');
+  m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uLampK:LAMPK,uFN:LAMPN});sh.uniforms.uWh=WH;sh.vertexShader='attribute vec4 _col;attribute vec4 _mr;attribute vec4 aOn;attribute vec2 aWh;uniform vec4 uWh;varying vec4 vC;varying vec4 vM;varying vec4 vOn;varying vec3 vLP;\n'+FAR_WHEEL+sh.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\nobjectNormal=farWheel(position,objectNormal,0.0);').replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vOn=aOn;vLP=position;transformed=farWheel(position,transformed,1.0);');
     let f=LAMP_GLSL.replace('uniform vec4 uRun;uniform vec4 uSig;','uniform vec2 uFN;varying vec4 vC;varying vec4 vM;varying vec4 vOn;\n#define uRun vec4(vOn.x*(0.85+0.15*uFN.x),vOn.x*uFN.y,vOn.x*uFN.y*0.25,vOn.x*(0.12+0.45*uFN.x))\n#define uSig vec4(vOn.y,vOn.z,vOn.w,0.0)\n')+sh.fragmentShader;
     f=f.replace('#include <map_fragment>','vec4 lTex=mapTexelToLinear(texture2D(map,vUv));').replace('#include <color_fragment>',`vec3 fC=pow(vC.rgb,vec3(2.2));
 #ifdef USE_COLOR
@@ -8614,16 +8649,16 @@ const LAMPN={value:new THREE.Vector2()};
 const _ck=new THREE.Vector3(1,1,1);
 function drawFarCars(){
   if(!FARCAR[1].hatch)farCarSets();
-  const cnt={},blink=(clock*1.5)%1<0.5;LAMPN.value.set(NIGHT.n,smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)));LAMPK.value=1.15+1.9*Math.max(0,NIGHT.n);
+  const cnt={},blink=(clock*1.5)%1<0.5;LAMPNN.value=Math.max(0,NIGHT.n);LAMPN.value.set(NIGHT.n,smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)));LAMPK.value=1.15+1.9*Math.max(0,NIGHT.n);
 for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS)cnt[L+k]=[0,0];
   for(const c of ALLCARS){if(!c.farI)continue;
     const sh=Math.abs(c.x-sun.target.position.x)<78&&Math.abs(c.z-sun.target.position.z)<78?0:1;   // (in the shadow box: casting)
     if(sh&&!seen(c.x,0.8,c.z,2.8,false))continue;
     const S=FARCAR[c.farI][c.kind][sh],n=cnt[c.farI+c.kind],i=n[sh]++;if(i>=S[0].im.instanceMatrix.count){n[sh]--;continue;}
     _q.setFromAxisAngle(_up,c.a);_m4.compose(_v3.set(c.x,c.y,c.z),_q,BM.on?_ck.setScalar(clamp(c.dc/420,1,2.4)):_one);
-    for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);if(P.on){const oc=c.mode==='ai'||c.mode==='remote'||c.mode==='puppet'&&(!c.pk||!!c.drv),hz=c.haz||c.bump>0||c.alarm>0;P.on.setXYZW(i,oc?1:0,oc&&c.braking?1:0,(hz||c.ind>0)&&blink?1:0,(hz||c.ind<0)&&blink?1:0);}}}
+    for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);if(P.on){const oc=c.mode==='ai'||c.mode==='remote'||c.mode==='puppet'&&(!c.pk||!!c.drv),hz=c.haz||c.bump>0||c.alarm>0;P.wh.setXY(i,c.steer||0,c.wa||0);P.on.setXYZW(i,oc?1:0,oc&&c.braking?1:0,(hz||c.ind>0)&&blink?1:0,(hz||c.ind<0)&&blink?1:0);}}}
   for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
-    P.im.count=cnt[L+k][sh];P.im.visible=P.im.count>0;const u=P.im.instanceMatrix;u.updateRange.offset=0;u.updateRange.count=P.im.count*16;u.needsUpdate=true;if(P.on){P.on.updateRange.offset=0;P.on.updateRange.count=P.im.count*4;P.on.needsUpdate=true;}
+    P.im.count=cnt[L+k][sh];P.im.visible=P.im.count>0;const u=P.im.instanceMatrix;u.updateRange.offset=0;u.updateRange.count=P.im.count*16;u.needsUpdate=true;if(P.on){P.on.updateRange.offset=0;P.on.updateRange.count=P.im.count*4;P.on.needsUpdate=true;P.wh.updateRange.offset=0;P.wh.updateRange.count=P.im.count*2;P.wh.needsUpdate=true;}
     if(P.paint){const c=P.im.instanceColor;c.updateRange.offset=0;c.updateRange.count=P.im.count*3;c.needsUpdate=true;}}
 }
 // the nearest cars (the player's always) get the detailed models, the rest are instanced, none beyond 330 m
@@ -8644,7 +8679,7 @@ function placeCars(dt){if(BM.on&&!BM.draw)return;
     if(c.hidden)continue;
     if(c.vis){c.farI=c.vis.g.userData.wait?1:0;c.lod=0;   // (its near model's shaders still on their way: the far one is drawn meanwhile)
       castShadows(c.vis,c.g,c.dc<22?true:c.dc<70?'body':false);carVisuals(c,dt);continue;}
-    c.lod=1;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:650)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<160?1:c.dc<330?2:3);carVisuals(c,dt);
+    c.lod=1;if(c.v)c.wa=((c.wa||0)+c.v*dt/(c.R||0.33))%6.2832;c.farI=FORCE_FAR||(c.dc>(BM.on?6000:MOBILE?330:650)?0:MOBILE?(c.dc<far2?1:2):BM.on?3:c.dc<160?1:c.dc<330?2:3);carVisuals(c,dt);
   }
   drawFarCars();fullCars();headLight();
   carContact();
@@ -8657,7 +8692,7 @@ function contactTex(){
   for(let j=0;j<128;j++)for(let i=0;i<128;i++){
     // (a rounded rectangle: darkest inside the footprint (0.18 .. 0.82), fading to nothing at the edge)
     const u=Math.abs(i/127-0.5)*2,v=Math.abs(j/127-0.5)*2,d=Math.max(0,Math.hypot(Math.max(0,u-0.62),Math.max(0,v-0.7))/0.38);
-    const k=Math.round(255*(1-0.5*Math.pow(Math.max(0,1-Math.min(1,d)),1.6)*(1-0.25*Math.max(u,v)))),o=(j*128+i)*4;
+    const k=Math.round(255*(1-0.76*Math.pow(Math.max(0,1-Math.min(1,d)),1.5)*(1-0.12*Math.max(u,v)))),o=(j*128+i)*4;
     im.data[o]=im.data[o+1]=im.data[o+2]=k;im.data[o+3]=255;}
   x.putImageData(im,0,0);const t=new THREE.CanvasTexture(cv);return t;
 }

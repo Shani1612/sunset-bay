@@ -84,7 +84,7 @@ What was wrong, and what was done:
 
 ## 7. Dark paints, nothing on the roofs, no mirrors (the user's wish: as in the big city games)
 - Nothing is carried on a roof any more (box, bicycle, surfboard: their code is gone), and the 4x4 lost its high roof bars. The taxi keeps its sign.
-- Paints: only dark and deep ones (blacks, graphites, navies, wine reds, bottle greens, browns), the taxi and the bus too. No white, silver or bright car.
-- The street's picture in the paint is off (`?street=1` brings it back; `reflect_drive.js` needs it). Of the sky a soft sheen is left (`carEnv`), and the sun's glint on the lacquer; the layer under
+- Paints: first only dark ones, which was too dark; now mostly deep lively colours (reds, blues, greens, orange), greys and silvers, few blacks and whites; white taxis, teal buses.
+- The street's picture in the paint is off (`?street=1` brings it back; `reflect_drive.js` needs it). Of the sky a soft sheen is left (`carSky` in `carEnv`: the sky's light alone, brightest low down, dark under the horizon, on the paint and the glass), and the sun's glint on the lacquer; the layer under
   the lacquer shines little, or a dark car looks milky.
 - The whole textured model for the five nearest cars, to 22 m (the three nearest, to 14 m, at the lower quality levels).
