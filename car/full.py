@@ -49,9 +49,19 @@ def joints(at, mid):
     return J
 
 
+def in_gaps(P, mid):
+    """The skin's points that look across a shut line at another panel's edge: in the shade (the sun drew them as a pale dashed line between the doors)."""
+    from scipy.spatial import cKDTree
+    S_ = [p for p in P if p['mat'] in ('paint', 'gloss_black') and (p['name'].startswith('body/') or p['name'].startswith('door_')) and 'mirror' not in p['name'] and 'handle' not in p['name']]
+    V = np.vstack([p['v'] for p in S_]) - mid; N = np.vstack([p['n'] for p in S_]); K = cKDTree(V)
+    def shade(v, n):
+        d, i = K.query(v, 40, distance_upper_bound=.022); ok = np.isfinite(d); i = np.where(ok, i, 0); w = V[i] - v[:, None]; a = np.einsum('ijk,ik->ij', w, n); return (ok & (a > .0006) & (a < .0085) & (np.einsum('ijk,ik->ij', N[i], n) < -.3)).any(1) & (v[:, 1] < V[:, 1].max() - .11)      # (not on the roof: its joints are filled)
+    return shade
+
+
 def main():
     P, at, _ = read(RAW, True); body = np.vstack([p['v'] for p in P if p['name'].startswith('body/') and not any(k in p['name'] for k in ('antenna', 'plate'))]); z0, z1 = body[:, 2].min(), body[:, 2].max(); mid = np.array([0, 0, (z0 + z1) / 2])
-    pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0
+    pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0; gap = in_gaps(P, mid); dark = 0
     for p in P:
         name, mat, ch = p['name'], p['mat'], p['chain']; m = MT[mat] if mat in MT else {}
         if name.startswith('handbrake_cable') or any(k in name for k in ('spare_wheel', 'plate/', 'plate_')) and 'exhaust' not in name and 'plate_lamp' not in name or mat in ('plate', 'plate_blue', 'ink'): continue
@@ -71,12 +81,17 @@ def main():
         if kind == 'Dials' and mat not in FACE: kind = 'Solid'; m = MT['taxi']
         if kind == 'Dials': c, r = FACE[mat]; w = uv[u] + .5; a['TEXCOORD_0'] = np.column_stack([(c + w[:, 0]) / 2, (r + w[:, 1]) / 2])        # flipY off in the game, as every glTF picture
         elif kind == 'Lamps': a['_COL'] = np.tile(np.array(LAMP[mat], float), (N, 1)); a['_MR'] = np.tile(np.r_[np.sqrt(lin(m['c'])), m['m']], (N, 1))
-        elif kind == 'Paint': a['_COL'] = np.column_stack([ad[:, 1:2], 0 * one, 0 * one, ad[:, :1]])     # (road dust, -, -, shade)
-        else: a['_COL'] = np.column_stack([np.tile(np.sqrt(lin(m['c'])), (N, 1)), ad[:, :1] if kind == 'Solid' else one * m['op']]); a['_MR'] = np.column_stack([one * m['m'], one * m['r'], one * SKIN_OF.get(mat, SKIN.get(m.get('tex'), 0)) / 16., ad[:, 1:2] if kind == 'Solid' else 0 * one]); a['_COL'][:, :3] = -1 if mat == 'paint_in' else a['_COL'][:, :3]
+        elif kind == 'Paint': a['_COL'] = np.column_stack([ad[:, 1:2], 0 * one, 0 * one, ad[:, :1]]); q = gap(v, n); dark += int(q.sum())     # (road dust, -, -, shade)
+        else: a['_COL'] = np.column_stack([np.tile(np.sqrt(lin('#430508' if mat == 'reflex_red' else m['c'])), (N, 1)), ad[:, :1] if kind == 'Solid' else one * m['op']]); a['_MR'] = np.column_stack([one * m['m'], one * m['r'], one * SKIN_OF.get(mat, SKIN.get(m.get('tex'), 0)) / 16., ad[:, 1:2] if kind == 'Solid' else 0 * one]); a['_COL'][:, :3] = -1 if mat == 'paint_in' else a['_COL'][:, :3]
+        if kind == 'Solid' and name.startswith('chassis') and v[:, 1].mean() < .40: a['_COL'][:, 3] = np.minimum(a['_COL'][:, 3], .16)      # (the floor's own parts: no sun comes there; it drew a row of sparks under the sill)
+        if kind == 'Paint' and q.any():      # (a wide face that only touches the line keeps its light: its own copy of the point, or the shade ran out over it as a blot)
+            e = v[t]; ar = np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1); lo = np.max([np.linalg.norm(e[:, i] - e[:, i - 1], axis=1) for i in range(3)], 0); w = (ar / np.maximum(lo, 1e-9) > .005) & ~q[t].all(1)
+            nw = np.full(N, -1); o = np.unique(t[w][q[t[w]]]); nw[o] = N + np.arange(len(o)); t[w] = np.where(q[t[w]], nw[t[w]], t[w]); v, n = np.vstack([v, v[o]]), np.vstack([n, n[o]]); a['_COL'][:, 3] = np.where(q, np.minimum(a['_COL'][:, 3], .3), a['_COL'][:, 3]); a['_COL'] = np.vstack([a['_COL'], np.column_stack([a['_COL'][o, :3], np.ones(len(o))])])
         if mat == 'paint_in': kind = 'Paint'; a = {'_COL': np.column_stack([0 * one, 0 * one, 0 * one, ad[:, :1] * .8])}
         G.setdefault(NAME + node, {}).setdefault(kind, []).append((v - off, n, t, a))
     L = z1 - z0; X = extras(P, at, mid, L, np.ptp(body[:, 0]), body[:, 1].max(), hinge, sc); X['joints'] = joints(at, mid); raw = RAW.replace('.glb', '_full.glb'); T = save(raw, G, X); pack.pack(raw, OUT)
     if os.environ.get('SAY'): print(sorted(((v, k) for k, v in B.items()), reverse=True)[:int(os.environ['SAY'])])
+    print('%d points in the shut lines' % dark)
     print('%s: %d triangles of %d; %s; draws %s' % (NAME, after, before, T, {k: len(g) for k, g in G.items()}))
 
 

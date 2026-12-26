@@ -23,3 +23,6 @@ def _round(p, r):
     a = Polygon(p).buffer(-r).buffer(2 * r).buffer(-r); return np.array(a.exterior.coords)[:-1]
 def _both(p, r): a = _round(p, r); return [a, (a * [-1, 1])[::-1]]
 REDRAW = {('front', 'fog'): lambda qs: _both([(.672, .466), (.722, .488), (.731, .478), (.731, .290), (.722, .280), (.590, .274), (.600, .292), (.660, .300), (.670, .312)], .003), ('front', 'vent'): lambda qs: []}
+import numpy as np
+_aerial = lambda qs: [q[(np.abs(q[:, 1]) > .04) | (q[:, 0] < -1.34) | (q[:, 0] > -1.0)] for q in qs]      # (the aerial is drawn over the roof: its outline was cut out of the sheet)
+REDRAW |= {('top', 'roof'): _aerial, ('top', 'spoiler'): _aerial}

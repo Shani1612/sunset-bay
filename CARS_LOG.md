@@ -111,3 +111,10 @@ What was wrong, and what was done:
 - Middle models, second round (`car/lods.py`): a folded lip round every wheel opening (`lips`: the net's cut was a row of teeth), cast spokes with a round back, bolts, ribs on the tyre, deeper grille bars,
   the insides in the car's own colour (they were red in every van), dark reflectors. Their sheen has a softer horizon (a crisp one ran in scallops), and what faces the road gets no sun.
 - The jet ski and the motorboat (`blender/make_beach.py`) are sculpted now: they were boxes on a hull. Sizes, seat and bars stay where the rider needs them.
+
+## 9. The whole models round every side, and what was never seen close
+- Whole models (`car/full.py`): the panels' edges are dark inside the shut lines (a pale dashed line ran between the doors); the floor gets no sun; the bumper's reflectors are dark red glass.
+- Roofs of the city car and the estate (`car/coach.py`, `car/city/lines.py`): the drawing's aerial was cut out of the city car's roof as a hole, and the spoiler, taken from the rear view alone, also took
+  the estate's roof sides. The spoiler now starts where the top view starts it.
+- Parked mopeds, kick scooters, bicycles and their racks (`blender/make_tlvstreet.py`): rebuilt. One lamp unit with two lenses, a curved screen, digits on the plate, round spoked wheels, mudguards, chain, brakes, basket.
+  Their surface photos are CC0 (Poly Haven), as in the rest of the street kit.

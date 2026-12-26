@@ -136,6 +136,7 @@ class Build:
             r = min(bend, (b - a).length * 0.45, (c - b).length * 0.45)
             if d1.dot(d2) > 0.999:
                 path.append(b); continue
+            if r < 1e-6: path.append(b); continue      # (no bend: one ring, not six on top of each other)
             p0, p1 = b - d1 * r, b + d2 * r
             for k in range(6):
                 t = k / 5

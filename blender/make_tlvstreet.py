@@ -52,8 +52,9 @@ P('roll_a roll_e', 'floral_jacquard', 0.35, k=0.95, grime=0.08, bump=0.4); P('ro
 P('umb umb_g', 'linen', 0.40, k=0.7, grime=0.4, bump=0.3); P('fur_ginger fur_grey', 'curly_teddy_natural', 0.16, k=1.0, grime=0.1, bump=0.9, depth=0.004, pat=9.0); P('fur_white', 'curly_teddy_natural', 0.16, k=1.0, grime=0.12, bump=0.9, depth=0.004)
 P('root', 'japanese_camphor_bark', 0.7, mode='raw', grime=0.3, bump=0.9, depth=0.008); P('soil', 'brown_mud_leaves_01', 1.1, mode='raw', grime=0.2, bump=0.9, depth=0.01); P('marble', 'marble', 0.7, k=0.8, grime=0.1, bump=0.0)
 P('galv steel alu', 'metal', 0.5, k=0.7, rust=0.22, grime=0.35, bump=0.15); P('paper', 'linen', 0.5, k=0.3, grime=0.3, bump=0.1); P('bag_black', 'dirty_concrete', 0.4, k=0.4, grime=0.12, bump=0.35, depth=0.012); P('rattan', 'linen', 0.12, k=1.0, grime=0.3, bump=0.9)
-K.SPEC.update({'mpaint': ('#e8e8e5', 0.24, 0.0, 'worn'), 'st_dkgrey2': ('#5b5f64', 0.4, 0.0, 'plastic'), 'mplast': ('#26282a', 0.62, 0.0, 'plastic'), 'mtyre': ('#1b1b1c', 0.92, 0.0, 'rubber'), 'malloy': ('#9b9ea2', 0.38, 0.85, 'brushed'), 'blink': ('#e0822a', 0.18, 0.0, 'plain'), 'smoke': ('#3a444b', 0.10, 0.0, 'plain')})
+K.SPEC.update({'mpaint': ('#e8e8e5', 0.24, 0.0, 'worn'), 'st_dkgrey2': ('#5b5f64', 0.4, 0.0, 'plastic'), 'mplast': ('#26282a', 0.62, 0.0, 'plastic'), 'mtyre': ('#1b1b1c', 0.92, 0.0, 'rubber'), 'malloy': ('#9b9ea2', 0.38, 0.30, 'brushed'), 'blink': ('#e0822a', 0.18, 0.0, 'plain'), 'smoke': ('#3a444b', 0.10, 0.0, 'plain')})
 P('mpaint', 'green_metal_rust', 0.55, k=0.22, rust=0.10, grime=0.42, bump=0.04); P('mplast', 'leather', 0.30, k=0.45, grime=0.50, bump=0.18); P('mtyre', 'dirty_concrete', 0.35, k=0.7, grime=0.65, bump=0.35); P('malloy', 'metal', 0.35, k=0.8, rust=0.16, grime=0.45, bump=0.12); P('blink smoke', 'dirty_concrete', 0.6, k=0.12, grime=0.25, bump=0.0)
+K.SPEC.update({'bsteel': ('#aeb3b8', 0.32, 0.25, 'plastic'), 'bdark': ('#3a3d41', 0.45, 0.2, 'plastic'), 'mscreen': ('#2b3238', 0.10, 0.0, 'plain'), 'mlamp': ('#0f1113', 0.16, 0.0, 'plain'), 'scoot_c': ('#2aa56f', 0.38, 0.0, 'plastic')})      # (bright parts that aren't mirrors: a mirror had only the dark road to show)
 P('plate_y', 'dirty_concrete', 0.5, k=0.2, grime=0.35, bump=0.05)
 
 
@@ -142,25 +143,59 @@ def cabinet():
     return b.done()
 
 
-def _wheel(b, c, R, M, t=0.02, seg=20, spokes=8, rim='alu'):
-    P = lambda a, r: tuple(Vector(c) + M @ Vector((r * math.cos(a), 0, r * math.sin(a))))
-    b.tube([P(2 * math.pi * k / seg, R) for k in range(seg)], t, 'tyre', segs=6, closed=True, bend=0.0); b.tube([P(2 * math.pi * k / 16, R - t * 1.5) for k in range(16)], 0.007, rim, segs=4, closed=True, bend=0.0)
-    for k in range(spokes): a = math.pi * k / spokes; b.tube([P(a, R - 0.03), P(a + math.pi, R - 0.03)], 0.0022, 'steel', segs=3, caps=False)
-    b.cyl(0.022, 0.022, 0.08, 'alu', at=tuple(Vector(c) + M @ Vector((0, 0.04, 0))), rot=M @ RX(90), segs=8)
+def _wheel(b, c, R, M, t=0.02, seg=30, spokes=9, rim='bsteel'):
+    P = lambda a, r, y=0.0: tuple(Vector(c) + M @ Vector((r * math.cos(a), y, r * math.sin(a))))
+    _ring(b, c, R - t, t, 'tyre', M, seg, 8); _ring(b, c, R - t * 2.1, 0.010, rim, M, 24, 6)
+    for k in range(spokes * 2): a = math.pi * k / spokes; b.tube([P(a + (0.5 if k % 2 else -0.5), 0.02, 0.025 if k % 4 < 2 else -0.025), P(a, R - t * 2.1)], 0.0016, 'bsteel', segs=3, caps=False)
+    b.cyl(0.020, 0.020, 0.09, 'bsteel', at=tuple(Vector(c) + M @ Vector((0, 0.045, 0))), rot=M @ RX(90), segs=10)
+
+
+def _ring(b, c, R, r, key, M, seg=30, segs=8, flat=1.0):
+    """a tyre or a rim: a ring about the wheel's axle (M's y)"""
+    V = [[b.bm.verts.new(tuple(Vector(c) + M @ Vector(((R + r * math.cos(q)) * math.cos(a), r * flat * math.sin(q), (R + r * math.cos(q)) * math.sin(a))))) for q in [2 * math.pi * j / segs for j in range(segs)]] for a in [2 * math.pi * k / seg for k in range(seg)]]
+    b._set([b.bm.faces.new((V[k][j], V[k][(j + 1) % segs], V[(k + 1) % seg][(j + 1) % segs], V[(k + 1) % seg][j])) for k in range(seg) for j in range(segs)], key, True)
+
+
+def _guard(b, c, R, M, a0, a1, key, w=0.024):
+    """a wheel's mudguard, a curved strip from a0 to a1 degrees"""
+    n = 9; r = []
+    for k in range(n + 1):
+        a = math.radians(a0 + (a1 - a0) * k / n); r.append([b.bm.verts.new(tuple(Vector(c) + M @ Vector((q * math.cos(a), y, q * math.sin(a))))) for y, q in ((-w, R + 0.004), (-w * 0.6, R + 0.014), (0, R + 0.018), (w * 0.6, R + 0.014), (w, R + 0.004))])
+    F = [(r[j][i], r[j + 1][i], r[j + 1][i + 1], r[j][i + 1]) for j in range(n) for i in range(4)]; b._set([b.bm.faces.new(f) for f in F], key, True)
+    b._set([b.bm.faces.new([b.bm.verts.new(v.co - (v.co - Vector(c)).normalized() * 0.002) for v in f[::-1]]) for f in F], key, True)
 
 
 def _bike(b, at, rz, frame, lean=0.0, basket=False):
-    M = RZ(rz) @ RX(lean); T = lambda *p: tuple(Vector(at) + M @ Vector(p)); R = 0.335; wb = 0.52
+    M = RZ(rz) @ RX(lean); T = lambda *p: tuple(Vector(at) + M @ Vector(p)); R = 0.335; wb = 0.52; bk = 'bdark'
     for x in (-wb, wb): _wheel(b, T(x, 0, R), R, M)
-    bb, st, ht, hb = (-0.05, 0, 0.29), (-0.19, 0, 0.80), (0.37, 0, 0.88), (0.42, 0, 0.70)
-    for p, q, r in ((bb, st, 0.017), (st, ht, 0.015), (bb, hb, 0.02), (bb, (-wb, 0.03, R), 0.010), (bb, (-wb, -0.03, R), 0.010), (st, (-wb, 0.03, R), 0.009), (st, (-wb, -0.03, R), 0.009), (hb, ht, 0.019), (hb, (wb, 0.035, R), 0.011), (hb, (wb, -0.035, R), 0.011)): b.tube([T(*p), T(*q)], r, frame, segs=6)
-    b.tube([T(*ht), T(0.34, 0, 1.02)], 0.013, 'steel', segs=6); b.tube([T(0.26, -0.29, 1.05), T(0.34, -0.08, 1.02), T(0.34, 0.08, 1.02), T(0.26, 0.29, 1.05)], 0.011, 'steel', segs=6)
-    for s in (-1, 1): b.tube([T(0.26, s * 0.29, 1.05), T(0.21, s * 0.33, 1.05)], 0.016, 'tyre', segs=6); b.box((0.09, 0.05, 0.02), 'tyre', at=T(-0.05 + s * 0.11, s * 0.10, 0.27 + s * 0.10), rot=M)
-    b.tube([T(*st), T(-0.215, 0, 0.90)], 0.013, 'steel', segs=6); b.box((0.25, 0.14, 0.05), 'seat', at=T(-0.23, 0, 0.90), rot=M, bevel=0.022); b.cyl(0.085, 0.085, 0.008, 'st_black', at=T(-0.05, 0.05, 0.29), rot=M @ RX(90), segs=14)
-    b.tube([T(-0.05, 0.05, 0.37), T(-wb, 0.05, R + 0.03)], 0.005, 'st_black', segs=3, caps=False); b.tube([T(-0.05, 0.05, 0.21), T(-wb, 0.05, R - 0.03)], 0.005, 'st_black', segs=3, caps=False)
+    bb, st, ht, hb = (-0.05, 0, 0.29), (-0.19, 0, 0.80), (0.37, 0, 0.88), (0.415, 0, 0.72)
+    for p, q, r in ((bb, st, 0.017), (st, ht, 0.016), (bb, hb, 0.021), ((-0.09, 0.02, 0.30), (-wb, 0.055, R), 0.010), ((-0.09, -0.02, 0.30), (-wb, -0.055, R), 0.010), ((-0.185, 0.015, 0.78), (-wb, 0.055, R), 0.009), ((-0.185, -0.015, 0.78), (-wb, -0.055, R), 0.009), (hb, ht, 0.022)): b.tube([T(*p), T(*q)], r, frame, segs=8)
+    for y in (-0.05, 0.05): b.tube([T(0.418, y * 0.7, 0.715), T(0.455, y, 0.58), T(wb, y, R)], 0.012, frame, segs=6, bend=0.05)
+    b.box((0.05, 0.10, 0.03), frame, at=T(0.418, 0, 0.695), rot=M, bevel=0.01)
+    if basket: _guard(b, T(-wb, 0, R), R, M, 60, 200, frame); _guard(b, T(wb, 0, R), R, M, 20, 140, frame)
+    # the stem, the bars with their grips and brake levers, a bell, the cables
+    b.tube([T(*ht), T(0.352, 0, 0.98)], 0.013, 'bsteel', segs=8); b.tube([T(0.352, 0, 0.97), T(0.40, 0, 1.0)], 0.014, 'bdark', segs=8)
+    b.tube([T(0.22, -0.29, 1.05), T(0.36, -0.13, 1.04), T(0.40, -0.03, 1.0), T(0.40, 0.03, 1.0), T(0.36, 0.13, 1.04), T(0.22, 0.29, 1.05)], 0.011, 'bsteel', segs=8, bend=0.05)
+    for s in (-1, 1):
+        b.tube([T(0.265, s * 0.245, 1.05), T(0.185, s * 0.33, 1.05)], 0.016, 'tyre', segs=8); b.tube([T(0.315, s * 0.20, 1.035), T(0.285, s * 0.30, 1.02)], 0.005, 'bsteel', segs=4); b.tube([T(0.33, s * 0.18, 1.04), T(0.45, s * 0.07, 1.03), T(0.43, s * 0.02, 0.86)], 0.0035, bk, segs=4, bend=0.06)
+    b.ball(0.018, 'bsteel', T(0.375, 0.10, 1.055), sub=1); b.ball(0.026, 'bdark', T(0.47, 0, 0.90), sub=1, scale=(0.8, 1, 1)); b.ball(0.017, 'light_red', T(-0.225, 0, 0.80), sub=1)
+    # the saddle: wide behind, a nose in front, its springs
+    b.tube([T(*st), T(-0.215, 0, 0.90)], 0.013, 'bsteel', segs=8); secs = [(-0.35, 0.045, 0.012), (-0.33, 0.078, 0.022), (-0.26, 0.082, 0.027), (-0.18, 0.050, 0.024), (-0.09, 0.022, 0.018), (-0.06, 0.012, 0.010)]; rows = []
+    for x, w, h in secs: rows.append([b.bm.verts.new(T(x, w * math.cos(2 * math.pi * k / 12), 0.925 + h * math.sin(2 * math.pi * k / 12) + (0.014 if x < -0.3 else 0))) for k in range(12)])
+    F = [b.bm.faces.new((rows[j][i], rows[j][(i + 1) % 12], rows[j + 1][(i + 1) % 12], rows[j + 1][i])) for j in range(5) for i in range(12)] + [b.bm.faces.new(rows[0][::-1]), b.bm.faces.new(rows[-1])]
+    import bmesh as _bm
+    _bm.ops.recalc_face_normals(b.bm, faces=F); b._set(F, 'seat', True)
+    for s in (-1, 1): b.tube([T(-0.31, s * 0.045, 0.915), T(-0.29, s * 0.04, 0.885), T(-0.215, 0, 0.885)], 0.005, 'bsteel', segs=4)
+    # the chainring, the cranks, the pedals, the chain in its guard, the stand
+    b.cyl(0.088, 0.088, 0.006, 'bdark', at=T(-0.05, 0.052, 0.29), rot=M @ RX(90), segs=22); b.cyl(0.036, 0.036, 0.012, 'bdark', at=T(-wb, 0.050, R), rot=M @ RX(90), segs=14); b.cyl(0.022, 0.022, 0.10, 'bdark', at=T(-0.05, 0.05, 0.29), rot=M @ RX(90), segs=10)
+    for s in (-1, 1): b.tube([T(-0.05, s * 0.062, 0.29), T(-0.05 + s * 0.115, s * 0.075, 0.29 + s * 0.12)], 0.009, 'bsteel', segs=6); b.box((0.09, 0.075, 0.022), 'tyre', at=T(-0.05 + s * 0.115, s * 0.125, 0.279 + s * 0.12), rot=M, bevel=0.006)
+    for z0, z1 in ((0.375, R + 0.036), (0.205, R - 0.036)): b.tube([T(-0.05, 0.052, z0), T(-wb, 0.052, z1)], 0.0055, bk, segs=4, caps=False)
+    if basket: b.box((0.40, 0.012, 0.055), frame, at=T(-0.24, 0.066, 0.375), rot=M, bevel=0.005); b.tube([T(-0.36, 0.05, 0.32), T(-0.32, 0.17, 0.03), T(-0.36, 0.19, 0.02)], 0.008, 'bdark', segs=6, bend=0.03)
     if basket:
-        for z in (0.88, 1.06): q = 0.13 if z < 1 else 0.17; b.tube([T(0.42, -q, z), T(0.42 + 2 * q * 0.8, -q, z), T(0.42 + 2 * q * 0.8, q, z), T(0.42, q, z)], 0.006, 'st_black', segs=4, closed=True, bend=0.02)
-        for k in range(10): a = 2 * math.pi * k / 10; b.tube([T(0.53 + 0.11 * math.cos(a), 0.13 * math.sin(a), 0.88), T(0.55 + 0.14 * math.cos(a), 0.165 * math.sin(a), 1.06)], 0.004, 'st_black', segs=3, caps=False)
+        X = lambda u, z: (0.44 + 0.28 * u, 0.13 + 0.035 * (z - 0.86) / 0.2)
+        for z in (0.86, 0.93, 1.0, 1.07): x0, w = 0.44, 0.125 + 0.20 * (z - 0.86); x1 = 0.68 + 0.25 * (z - 0.86); b.tube([T(x0, -w, z), T(x1, -w, z), T(x1, w, z), T(x0, w, z)], 0.0055 if z > 1.05 else 0.003, bk, segs=4, closed=True, bend=0.02)
+        for u in range(5): x = 0.44 + 0.24 * u / 4; e = 0.0525 * u / 4; b.tube([T(x, -0.125, 0.86), T(x + e, -0.167, 1.07)], 0.003, bk, segs=3, caps=False); b.tube([T(x, 0.125, 0.86), T(x + e, 0.167, 1.07)], 0.003, bk, segs=3, caps=False); b.tube([T(x, -0.125, 0.86), T(x, 0.125, 0.86)], 0.003, bk, segs=3, caps=False)
+        for u in range(1, 5): y = -0.125 + 0.05 * u; b.tube([T(0.68, y, 0.86), T(0.7325, y * 1.33, 1.07)], 0.003, bk, segs=3, caps=False); b.tube([T(0.44, y, 0.86), T(0.44, y * 1.33, 1.07)], 0.003, bk, segs=3, caps=False)
 
 
 def rack():
@@ -183,13 +218,32 @@ def bike():
 
 
 def scooter():
-    """an electric kick scooter on its stand"""
-    b = Build('Scooter'); M = RX(9); T = lambda *p: tuple(M @ Vector(p))
-    b.box((0.60, 0.15, 0.055), 'st_black', at=T(-0.04, 0, 0.09), rot=M, bevel=0.018); b.box((0.52, 0.13, 0.006), 'tyre', at=T(-0.05, 0, 0.145), rot=M)
-    for x in (-0.44, 0.44): b.cyl(0.11, 0.11, 0.048, 'tyre', at=T(x, 0.024, 0.11), rot=M @ RX(90), segs=16); b.cyl(0.06, 0.06, 0.052, 'alu', at=T(x, 0.026, 0.11), rot=M @ RX(90), segs=12)
-    b.box((0.20, 0.09, 0.02), 'scoot', at=T(-0.42, 0, 0.225), rot=M, bevel=0.008); b.tube([T(0.44, 0, 0.12), T(0.35, 0, 0.24), T(0.27, 0, 1.08)], 0.028, 'scoot', segs=10, bend=0.06); b.tube([T(0.27, -0.24, 1.09), T(0.27, 0.24, 1.09)], 0.014, 'st_black', segs=6)
-    for s in (-1, 1): b.tube([T(0.27, s * 0.15, 1.09), T(0.27, s * 0.25, 1.09)], 0.019, 'tyre', segs=8)
-    b.box((0.09, 0.07, 0.035), 'screen_dark', at=T(0.27, 0, 1.10), rot=M, bevel=0.01); b.tube([T(-0.10, 0.06, 0.10), (-0.14, 0.17, 0.0)], 0.008, 'steel', segs=5); return b.done()
+    """an electric kick scooter on its stand: a grippy deck with rounded sides, mudguards over both wheels, a lit stem with its clamp, bars with a dash, a brake lever and a bell"""
+    b = Build('Scooter'); M = RX(9); T = lambda *p: tuple(M @ Vector(p)); I = Vector((0, 0, 0)); c = 'scoot_c'; bk = 'mplast'
+    def L(secs, key, seg=16, p=3.4):      # (a shell along x, leaning with the rest)
+        rows = []; e = 2 / p
+        for x, y0, z0, hw, hh in secs: rows.append([b.bm.verts.new(T(x, y0 + hw * math.copysign(abs(math.cos(a)) ** e, math.cos(a)), z0 + hh * math.copysign(abs(math.sin(a)) ** e, math.sin(a)))) for a in [2 * math.pi * k / seg for k in range(seg)]])
+        F = [b.bm.faces.new((rows[j][i], rows[j][(i + 1) % seg], rows[j + 1][(i + 1) % seg], rows[j + 1][i])) for j in range(len(rows) - 1) for i in range(seg)] + [b.bm.faces.new(rows[0][::-1]), b.bm.faces.new(rows[-1])]
+        import bmesh as _bm
+        _bm.ops.recalc_face_normals(b.bm, faces=F); b._set(F, key, True)
+    L([(-0.40, 0, 0.135, 0.045, 0.025), (-0.33, 0, 0.125, 0.078, 0.036), (-0.26, 0, 0.115, 0.086, 0.040), (0.20, 0, 0.115, 0.086, 0.040), (0.27, 0, 0.125, 0.070, 0.040), (0.33, 0, 0.165, 0.045, 0.040)], bk, 18, 4)
+    b.box((0.50, 0.145, 0.004), 'mtyre', at=T(-0.03, 0, 0.154), rot=M, bevel=0.001)
+    for k in range(8): b.box((0.012, 0.125, 0.003), bk, at=T(-0.24 + k * 0.06, 0, 0.1575), rot=M)
+    for s in (-1, 1): b.box((0.46, 0.004, 0.022), c, at=T(-0.03, s * 0.0865, 0.105), rot=M)
+    for x in (-0.455, 0.455):
+        P = lambda a, r, y=0.0: T(x + r * math.cos(a), y, 0.115 + r * math.sin(a))
+        _ring(b, T(x, 0, 0.115), 0.092, 0.023, 'tyre', M, 26, 10); b.cyl(0.074, 0.074, 0.030, 'bdark', at=T(x, 0.015, 0.115), rot=M @ RX(90), segs=20, bevel=0.004); b.cyl(0.040 if x > 0 else 0.022, 0.030, 0.052, 'bsteel', at=T(x, 0.026, 0.115), rot=M @ RX(90), segs=16, bevel=0.004)
+        for k in range(5): a = 1.2566 * k; b.cyl(0.010, 0.010, 0.034, 'mlamp', at=P(a, 0.055, 0.017), rot=M @ RX(90), segs=8)
+        _guard(b, T(x, 0, 0.115), 0.118, M, *((50, 175) if x < 0 else (15, 140)), bk, 0.032)
+        for y in (-0.036, 0.036): b.tube([T(x, y, 0.115), T(x + (0.10 if x < 0 else -0.075), y, 0.165 if x < 0 else 0.25)], 0.010, bk if x < 0 else c, segs=6)
+    b.box((0.03, 0.045, 0.022), 'light_red', at=T(-0.575, 0, 0.135), rot=M, bevel=0.005)
+    # the neck, the stem with a strip of light, the clamp, the bars
+    b.tube([T(0.30, 0, 0.165), T(0.365, 0, 0.235), T(0.375, 0, 0.27)], 0.026, bk, segs=12, bend=0.04); b.cyl(0.034, 0.034, 0.10, bk, at=T(0.378, 0, 0.235), rot=M @ RY(-7), segs=14, bevel=0.008); b.cyl(0.027, 0.025, 0.76, c, at=T(0.367, 0, 0.32), rot=M @ RY(-7), segs=14); b.cyl(0.033, 0.033, 0.055, bk, at=T(0.357, 0, 0.42), rot=M @ RY(-7), segs=14, bevel=0.006)
+    b.box((0.022, 0.018, 0.075), 'bsteel', at=T(0.392, 0.012, 0.405), rot=M @ RY(-7), bevel=0.005); b.box((0.005, 0.012, 0.42), 'light_clear', at=T(0.376, 0, 0.55), rot=M @ RY(-7), bevel=0.001); b.ball(0.026, 'light_clear', T(0.305, 0, 1.0), sub=2, scale=(0.7, 1, 0.8))
+    b.box((0.085, 0.075, 0.04), bk, at=T(0.268, 0, 1.065), rot=M @ RY(-7), bevel=0.014); b.box((0.055, 0.05, 0.004), 'screen_dark', at=T(0.258, 0, 1.105), rot=M @ RY(-14)); b.tube([T(0.262, -0.24, 1.085), T(0.262, 0.24, 1.085)], 0.0125, bk, segs=8)
+    for s in (-1, 1): b.tube([T(0.262, s * 0.135, 1.085), T(0.262, s * 0.25, 1.085)], 0.0185, 'tyre', segs=10); b.cyl(0.021, 0.021, 0.008, bk, at=T(0.262, s * 0.250 + 0.004, 1.085), rot=M @ RX(90), segs=10)
+    b.tube([T(0.285, 0.10, 1.08), T(0.305, 0.13, 1.07), T(0.30, 0.215, 1.065)], 0.006, 'bsteel', segs=5, bend=0.02); b.ball(0.017, 'bsteel', T(0.265, -0.105, 1.112), sub=1)
+    b.tube([T(0.29, 0.09, 1.08), T(0.36, 0.05, 1.04), T(0.345, 0.03, 0.62), T(0.40, 0.035, 0.24)], 0.0045, bk, segs=5, bend=0.06); b.tube([T(-0.12, 0.07, 0.095), (-0.16, 0.18, 0.004)], 0.008, 'bsteel', segs=6); b.box((0.05, 0.03, 0.006), bk, at=(-0.16, 0.185, 0.0)); return b.done()
 
 
 def loft(b, secs, key, seg=22, p=2.6, ax='x', caps=True):
@@ -223,46 +277,62 @@ def moto():
         r = 0.262; spin(b, [(r - 0.075, -w * 0.8), (r - 0.03, -w), (r - 0.008, -w * 0.72), (r - 0.001, -w * 0.36), (r - 0.007, -w * 0.30), (r - 0.007, -w * 0.22), (r, -w * 0.16), (r, w * 0.16), (r - 0.007, w * 0.22), (r - 0.007, w * 0.30), (r - 0.001, w * 0.36), (r - 0.008, w * 0.72), (r - 0.03, w), (r - 0.075, w * 0.8)], (x, 0, r), 'mtyre', 32)
         spin(b, [(r - 0.074, -w * 0.82), (r - 0.066, -w * 0.82), (r - 0.066, w * 0.82), (r - 0.074, w * 0.82), (r - 0.092, w * 0.35), (r - 0.092, -w * 0.35)], (x, 0, r), 'malloy', 28); b.cyl(0.045, 0.045, w * 1.7, 'malloy', at=(x, w * 0.85, r), rot=RX(90), segs=12, bevel=0.006)
         for k in range(5): a = 2 * math.pi * k / 5 + 0.3; b.box((0.15, 0.026, 0.034), 'malloy', at=(x + 0.105 * math.cos(a), 0, r + 0.105 * math.sin(a) - 0.0), rot=RY(-math.degrees(a)), bevel=0.006)
-        spin(b, [(0.115, -w - 0.006), (0.115, -w - 0.011), (0.062, -w - 0.011), (0.062, -w - 0.006)], (x, 0, r), 'steel', 26); b.box((0.05, 0.035, 0.085), 'st_black', at=(x - 0.10, -w - 0.01, r + 0.02), rot=RY(20), bevel=0.008)
+        spin(b, [(0.115, -w - 0.006), (0.115, -w - 0.011), (0.062, -w - 0.011), (0.062, -w - 0.006)], (x, 0, r), 'bsteel', 26); b.box((0.05, 0.035, 0.085), 'st_black', at=(x - 0.10, -w - 0.01, r + 0.02), rot=RY(20), bevel=0.008)
     # the front: its mudguard over the wheel, the fork, the shield with the lamps in it
     n = 11; A = [math.radians(18 + 140 * k / (n - 1)) for k in range(n)]; rows = []
     for a in A: rows.append([b.bm.verts.new((0.70 + q * math.cos(a), y, 0.262 + q * math.sin(a))) for y, q in ((-0.082, 0.262), (-0.078, 0.292), (-0.045, 0.314), (0, 0.320), (0.045, 0.314), (0.078, 0.292), (0.082, 0.262))])
     b._set([b.bm.faces.new((rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i], rows[j][i])) for j in range(n - 1) for i in range(6)], c, True); b._set([b.bm.faces.new([b.bm.verts.new(v.co + Vector((0.70 - v.co.x, 0, 0.262 - v.co.z)) * 0.02) for v in (rows[j][i], rows[j + 1][i], rows[j + 1][i + 1], rows[j][i + 1])]) for j in range(n - 1) for i in range(6)], bl, True)
-    for q in (-1, 1): b.tube([(0.70, q * 0.088, 0.262), (0.52, q * 0.088, 0.70)], 0.019, 'steel', segs=9)
+    for q in (-1, 1): b.tube([(0.70, q * 0.088, 0.262), (0.52, q * 0.088, 0.70)], 0.019, 'bsteel', segs=9)
     loft(b, [(0.36, 0, 0.385, 0.13, 0.05), (0.44, 0, 0.42, 0.185, 0.075), (0.56, 0, 0.455, 0.215, 0.095), (0.68, 0, 0.475, 0.225, 0.115), (0.80, 0, 0.475, 0.215, 0.125), (0.90, 0, 0.455, 0.19, 0.115), (0.99, 0, 0.425, 0.15, 0.085), (1.05, 0, 0.40, 0.10, 0.05)], c, 26, 2.8, 'z')
     loft(b, [(0.30, 0, 0.335, 0.20, 0.035), (0.42, 0, 0.325, 0.235, 0.045), (0.62, 0, 0.345, 0.245, 0.05), (0.84, 0, 0.355, 0.235, 0.05), (0.96, 0, 0.36, 0.20, 0.045)], bl, 20, 3.4, 'z')
+    loft(b, [(0.52, 0, 0.785, 0.150, 0.058), (0.590, 0, 0.785, 0.146, 0.054), (0.606, 0, 0.785, 0.128, 0.046), (0.611, 0, 0.785, 0.110, 0.040)], 'mlamp', 28, 3.0)      # (one lamp across the front: two lenses and a strip of daylight behind one dark cover)
     for q in (-1, 1):
-        loft(b, [(0.545, q * 0.115, 0.755, 0.050, 0.028), (0.585, q * 0.112, 0.78, 0.066, 0.045), (0.602, q * 0.108, 0.79, 0.058, 0.038)], 'light_clear', 14, 2.3); loft(b, [(0.53, q * 0.185, 0.835, 0.030, 0.014), (0.562, q * 0.170, 0.845, 0.034, 0.015)], 'blink', 10, 2.3)
+        b.cyl(0.030, 0.034, 0.012, 'light_clear', at=(0.607, q * 0.062, 0.785), rot=RZ(q * 5) @ RY(86), segs=18, bevel=0.003)
+        b.tube([(0.612, 0, 0.832), (0.611, q * 0.07, 0.836), (0.594, q * 0.135, 0.822)], 0.0045, 'light_clear', segs=5, bend=0.02); loft(b, [(0.53, q * 0.185, 0.835, 0.030, 0.014), (0.562, q * 0.170, 0.845, 0.034, 0.015)], 'blink', 10, 2.3)
         b.box((0.20, 0.012, 0.018), bl, at=(0.47, q * 0.222, 0.62), rot=RY(-60), bevel=0.004)
     b.prism([(0.585, 0.56), (0.600, 0.56), (0.600, 0.66), (0.590, 0.68), (0.578, 0.66)], 0.20, bl, axis='y', bevel=0.004)
-    S = [[b.bm.verts.new((0.51 - 0.155 * t - 0.10 * abs(y) ** 1.6 / 0.10 * 0.55, y * (1 - 0.28 * t), 0.98 + 0.40 * t)) for y in (-0.19, -0.13, -0.065, 0, 0.065, 0.13, 0.19)] for t in (0, 0.33, 0.66, 1)]
-    F = [(S[j][i], S[j][i + 1], S[j + 1][i + 1], S[j + 1][i]) for j in range(3) for i in range(6)]; b._set([b.bm.faces.new(f) for f in F] , 'smoke', True); b._set([b.bm.faces.new([b.bm.verts.new(v.co - Vector((0.006, 0, 0))) for v in f[::-1]]) for f in F], 'smoke', True)
+    Y_ = [-1, -0.75, -0.5, -0.25, 0, 0.25, 0.5, 0.75, 1]      # (the screen: curved round, its top an arc, its edge rubbed white by the years)
+    S = [[b.bm.verts.new((0.515 - 0.17 * t - 0.055 * y * y, y * (0.165 - 0.035 * t) * (1 - 0.32 * max(0, t - 0.7) / 0.3 * abs(y) ** 3), 0.97 + 0.31 * t * (1 - 0.16 * t * y * y))) for y in Y_] for t in (0, 0.2, 0.4, 0.6, 0.8, 0.92, 1)]
+    F = [(S[j][i], S[j][i + 1], S[j + 1][i + 1], S[j + 1][i]) for j in range(6) for i in range(8)]; b._set([b.bm.faces.new(f) for f in F], 'mscreen', True); b._set([b.bm.faces.new([b.bm.verts.new(v.co - Vector((0.005, 0, 0))) for v in f[::-1]]) for f in F], 'mscreen', True)
+    b.tube([tuple(v.co - Vector((0.002, 0, 0))) for v in [r[0] for r in S] + S[-1][1:-1] + [r[-1] for r in S[::-1]]], 0.0035, 'st_dkgrey2', segs=5, bend=0.0)
+    for q in (-1, 1): b.ball(0.009, 'bsteel', (0.497, q * 0.10, 1.0), sub=1)
     # (the fairing's panel joints and the dark stripe along its sides and the tail's)
     for q in (-1, 1): b.tube([(0.556, q * 0.05, 0.93), (0.592, q * 0.055, 0.83), (0.606, q * 0.04, 0.72)], 0.0035, bl, segs=4); b.tube([(-0.30, q * 0.178, 0.60), (-0.52, q * 0.193, 0.655), (-0.76, q * 0.176, 0.70), (-0.95, q * 0.125, 0.745)], 0.008, 'st_dkgrey2', segs=5, bend=0.02); b.tube([(-0.28, q * 0.168, 0.52), (-0.50, q * 0.188, 0.56), (-0.76, q * 0.168, 0.635)], 0.0035, bl, segs=4, bend=0.02)
     # the bars, the dials, the mirrors
     loft(b, [(0.27, 0, 1.035, 0.09, 0.028), (0.33, 0, 1.055, 0.13, 0.042), (0.42, 0, 1.055, 0.12, 0.042), (0.47, 0, 1.03, 0.08, 0.025)], bl, 16, 2.6); b.box((0.075, 0.15, 0.012), 'screen_dark', at=(0.325, 0, 1.094), rot=RY(-14), bevel=0.004)
     for q in (-1, 1):
-        b.tube([(0.36, q * 0.10, 1.05), (0.34, q * 0.24, 1.065), (0.29, q * 0.375, 1.055)], 0.013, 'steel', segs=8); b.tube([(0.325, q * 0.255, 1.063), (0.288, q * 0.38, 1.055)], 0.019, 'mtyre', segs=10); b.box((0.05, 0.05, 0.045), bl, at=(0.345, q * 0.215, 1.04), bevel=0.01); b.tube([(0.385, q * 0.215, 1.06), (0.375, q * 0.35, 1.045)], 0.006, 'steel', segs=6)
+        b.tube([(0.36, q * 0.10, 1.05), (0.34, q * 0.24, 1.065), (0.29, q * 0.375, 1.055)], 0.013, 'bsteel', segs=8); b.tube([(0.325, q * 0.255, 1.063), (0.288, q * 0.38, 1.055)], 0.019, 'mtyre', segs=10); b.box((0.05, 0.05, 0.045), bl, at=(0.345, q * 0.215, 1.04), bevel=0.01); b.tube([(0.385, q * 0.215, 1.06), (0.375, q * 0.35, 1.045)], 0.006, 'bsteel', segs=6)
         b.tube([(0.36, q * 0.20, 1.08), (0.40, q * 0.27, 1.20), (0.40, q * 0.32, 1.255)], 0.007, 'st_black', segs=6); loft(b, [(0.385, q * 0.335, 1.29, 0.062, 0.038), (0.41, q * 0.335, 1.29, 0.060, 0.036), (0.43, q * 0.33, 1.288, 0.035, 0.02)], bl, 14, 2.6); b.box((0.004, 0.106, 0.060), 'screen_dark', at=(0.383, q * 0.335, 1.26), bevel=0.0)
     # the tunnel and the boards for the feet, the rear body, the seat
     loft(b, [(-0.30, 0, 0.40, 0.115, 0.13), (-0.10, 0, 0.375, 0.10, 0.115), (0.12, 0, 0.36, 0.095, 0.105), (0.32, 0, 0.38, 0.11, 0.13)], c, 18, 3.0); loft(b, [(-0.26, 0, 0.255, 0.20, 0.035), (-0.16, 0, 0.25, 0.235, 0.032), (0.18, 0, 0.255, 0.235, 0.032), (0.36, 0, 0.31, 0.20, 0.05)], bl, 20, 4.0)
     for q in (-1, 1): b.box((0.34, 0.10, 0.008), 'mtyre', at=(0.02, q * 0.165, 0.285), bevel=0.002)
     loft(b, [(-0.20, 0, 0.54, 0.125, 0.13), (-0.32, 0, 0.555, 0.175, 0.145), (-0.52, 0, 0.60, 0.19, 0.125), (-0.74, 0, 0.665, 0.175, 0.10), (-0.92, 0, 0.72, 0.135, 0.072), (-1.03, 0, 0.75, 0.085, 0.04)], c, 26, 2.7); loft(b, [(-0.24, 0, 0.42, 0.13, 0.07), (-0.44, 0, 0.45, 0.165, 0.07), (-0.68, 0, 0.545, 0.15, 0.055), (-0.86, 0, 0.625, 0.11, 0.035)], bl, 18, 3.0)
     loft(b, [(-0.13, 0, 0.705, 0.075, 0.022), (-0.20, 0, 0.725, 0.125, 0.045), (-0.34, 0, 0.735, 0.165, 0.052), (-0.48, 0, 0.748, 0.172, 0.055), (-0.54, 0, 0.785, 0.165, 0.062), (-0.60, 0, 0.805, 0.160, 0.058), (-0.78, 0, 0.822, 0.140, 0.050), (-0.90, 0, 0.822, 0.095, 0.028)], 'seat', 24, 3.0)
-    for q in (-1, 1): b.tube([(-0.62, q * 0.172, 0.765), (-0.80, q * 0.178, 0.80), (-1.00, q * 0.13, 0.835), (-1.06, 0, 0.84)], 0.012, 'steel', segs=8, bend=0.05); b.box((0.16, 0.010, 0.016), 'steel', at=(-0.62, q * 0.193, 0.60), rot=RY(16), bevel=0.003)
+    for q in (-1, 1): b.tube([(-0.62, q * 0.172, 0.765), (-0.80, q * 0.178, 0.80), (-1.00, q * 0.13, 0.835), (-1.06, 0, 0.84)], 0.012, 'bsteel', segs=8, bend=0.05); b.box((0.16, 0.010, 0.016), 'bsteel', at=(-0.62, q * 0.193, 0.60), rot=RY(16), bevel=0.003)
     loft(b, [(-1.055, 0, 0.745, 0.082, 0.030), (-1.03, 0, 0.745, 0.100, 0.038)], 'light_red', 16, 2.8); 
     for q in (-1, 1): loft(b, [(-1.025, q * 0.125, 0.735, 0.022, 0.016), (-0.985, q * 0.135, 0.735, 0.026, 0.02)], 'blink', 10, 2.3)
     b.prism([(-0.90, 0.63), (-0.86, 0.63), (-1.00, 0.36), (-1.04, 0.36)], 0.17, bl, axis='y', bevel=0.006); b.box((0.008, 0.185, 0.155), 'plate_y', at=(-1.028, 0, 0.375), rot=RY(27)); 
-    for k in range(6): b.box((0.004, 0.012, 0.045), 'mtyre', at=(-1.033 + 0.0, -0.068 + k * 0.027, 0.445), rot=RY(27))
+    SEG = {0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd'}; ca, sa = math.cos(math.radians(27)), math.sin(math.radians(27))
+    def bar(y, h, w, t):      # (a stroke of a digit, on the plate's own face)
+        o = Vector((-1.028 - 0.0052 * ca + h * sa, y, 0.375 + 0.0052 * sa + h * ca)); U = Vector((sa, 0, ca)); Y = Vector((0, 1, 0)); f = b.bm.faces.new([b.bm.verts.new(o + Y * a * w / 2 + U * c_ * t / 2) for a, c_ in ((1, -1), (-1, -1), (-1, 1), (1, 1))]); f.normal_update()
+        if f.normal.x > 0: f.normal_flip()
+        b._set([f], 'mtyre', False)
+    for row, (h0, D) in enumerate(((0.086, (6, 1, 4)), (0.022, (2, 7, 5, 8)))):      # (its number, two rows)
+        n = len(D); w, h, t = 0.022, 0.044, 0.0065
+        for i_, d in enumerate(D):
+            y = -((i_ - (n - 1) / 2) * 0.038)
+            for c_ in SEG[d]:
+                if c_ in 'agd': bar(y, h0 + {'a': h, 'g': h / 2, 'd': 0}[c_], w, t)
+                else: bar(y - (w / 2 if c_ in 'bc' else -w / 2), h0 + (0.75 * h if c_ in 'bf' else 0.25 * h), t, h / 2 + t)
     # the engine's case on the left, the exhaust on the right, the shock absorbers, the stand
     loft(b, [(-0.72, 0.155, 0.27, 0.030, 0.075), (-0.64, 0.155, 0.28, 0.040, 0.100), (-0.40, 0.16, 0.30, 0.040, 0.085), (-0.24, 0.155, 0.31, 0.036, 0.090), (-0.18, 0.15, 0.31, 0.022, 0.060)], 'malloy', 18, 3.2); b.cyl(0.055, 0.055, 0.02, bl, at=(-0.27, 0.215, 0.31), rot=RX(90), segs=16, bevel=0.005); b.box((0.30, 0.06, 0.10), bl, at=(-0.60, 0.15, 0.39), bevel=0.02)
-    b.tube([(-0.12, -0.10, 0.27), (-0.26, -0.15, 0.22), (-0.42, -0.165, 0.25)], 0.020, 'steel', segs=8, bend=0.05); loft(b, [(-0.40, -0.175, 0.255, 0.034, 0.040), (-0.46, -0.178, 0.268, 0.050, 0.062), (-0.80, -0.185, 0.345, 0.052, 0.066), (-0.86, -0.185, 0.358, 0.036, 0.046)], 'st_black', 18, 2.5); b.prism([(-0.48, 0.255), (-0.78, 0.325), (-0.79, 0.395), (-0.49, 0.325)], 0.008, 'steel', axis='y', at=(0, -0.240, 0), bevel=0.002); b.cyl(0.018, 0.018, 0.03, 'mtyre', at=(-0.855, -0.185, 0.358), rot=RY(-90), segs=10)
+    b.tube([(-0.12, -0.10, 0.27), (-0.26, -0.15, 0.22), (-0.42, -0.165, 0.25)], 0.020, 'bsteel', segs=8, bend=0.05); loft(b, [(-0.40, -0.175, 0.255, 0.034, 0.040), (-0.46, -0.178, 0.268, 0.050, 0.062), (-0.80, -0.185, 0.345, 0.052, 0.066), (-0.86, -0.185, 0.358, 0.036, 0.046)], 'st_black', 18, 2.5); b.prism([(-0.48, 0.255), (-0.78, 0.325), (-0.79, 0.395), (-0.49, 0.325)], 0.008, 'bsteel', axis='y', at=(0, -0.240, 0), bevel=0.002); b.cyl(0.018, 0.018, 0.03, 'mtyre', at=(-0.855, -0.185, 0.358), rot=RY(-90), segs=10)
     for q in (-1, 1):
-        b.tube([(-0.66, q * 0.115, 0.30), (-0.60, q * 0.125, 0.56)], 0.013, 'steel', segs=7)
+        b.tube([(-0.66, q * 0.115, 0.30), (-0.60, q * 0.125, 0.56)], 0.013, 'bsteel', segs=7)
         for k in range(7): t = k / 6; b.cyl(0.028, 0.028, 0.012, bl, at=(-0.655 + 0.05 * t, q * (0.116 + 0.008 * t), 0.34 + 0.17 * t), rot=RY(13), segs=10)
     b.tube([(-0.10, 0.12, 0.23), (-0.16, 0.24, 0.012), (-0.22, 0.25, 0.012)], 0.012, 'st_black', segs=7, bend=0.03)
     # the top case on its rack
-    loft(b, [(0.865, 0, -0.93, 0.165, 0.135), (0.885, 0, -0.93, 0.195, 0.165), (0.985, 0, -0.935, 0.215, 0.185)], bl, 24, 3.6, 'z'); loft(b, [(0.988, 0, -0.935, 0.219, 0.189), (1.05, 0, -0.93, 0.215, 0.182), (1.125, 0, -0.92, 0.185, 0.150), (1.155, 0, -0.915, 0.12, 0.095)], c, 24, 3.4, 'z'); b.box((0.012, 0.26, 0.035), 'light_red', at=(-1.122, 0, 1.0), bevel=0.004); b.box((0.02, 0.06, 0.03), 'steel', at=(-1.118, 0, 0.955), bevel=0.004)
+    loft(b, [(0.865, 0, -0.93, 0.165, 0.135), (0.885, 0, -0.93, 0.195, 0.165), (0.985, 0, -0.935, 0.215, 0.185)], bl, 24, 3.6, 'z'); loft(b, [(0.988, 0, -0.935, 0.219, 0.189), (1.05, 0, -0.93, 0.215, 0.182), (1.125, 0, -0.92, 0.185, 0.150), (1.155, 0, -0.915, 0.12, 0.095)], c, 24, 3.4, 'z'); b.box((0.012, 0.26, 0.035), 'light_red', at=(-1.122, 0, 1.0), bevel=0.004); b.box((0.02, 0.06, 0.03), 'bsteel', at=(-1.118, 0, 0.955), bevel=0.004)
     return b.done()
 
 
@@ -484,4 +554,4 @@ def main():
     sc.render.filepath = os.path.join(RENDERS, 'tlvstreet.jpg'); sc.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == '__main__': main()

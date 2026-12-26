@@ -1468,7 +1468,7 @@ const CARLK={value:new THREE.Vector4(0.5,1.15,0.05,0.75)},CAR_TONE=MOBILE?'':`
 function carEnv(m,full){if(MOBILE)return m;      // (full: the whole model. The middle ones have fewer points: a crisp line of the horizon ran in scallops over them)
   const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);
   // (what faces the road gets no sun: the low edge of a sill glowed gold)
-  sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\nreflectedLight.directSpecular*=mix(0.08,1.0,smoothstep(-0.35,0.05,inverseTransformDirection(geometry.normal,viewMatrix).y));');},k0=m.customProgramCacheKey;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\nreflectedLight.directSpecular*=mix(0.08,1.0,smoothstep(-0.35,0.05,inverseTransformDirection(geometry.normal,viewMatrix).y));'+(full?'':'\n{float gS=max(reflectedLight.directSpecular.r,max(reflectedLight.directSpecular.g,reflectedLight.directSpecular.b));reflectedLight.directSpecular/=1.0+gS*1.4;}'));},k0=m.customProgramCacheKey;
   if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.uniforms.uCarLk=CARLK;sh.fragmentShader='uniform vec4 uCarLk;\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v,float h){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-h,h,y))*mix(1.35,0.8,smoothstep(0.05,0.7,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
@@ -6450,7 +6450,7 @@ function carPaintLook(m,U,off){
       // (the flakes: under the lacquer, each turned its own way; gone where one is smaller than a pixel)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {float fk=uFlake*(1.0-smoothstep(0.7,2.2,(fwidth(vCarL.x)+fwidth(vCarL.y)+fwidth(vCarL.z))*900.0));if(fk>0.01){vec3 fi=floor(vCarL*900.0);vec2 fj=fi.xy+fi.z*vec2(17.0,31.0);normal=normalize(normal+(vec3(wh(fj),wh(fj+3.7),wh(fj+8.1))-0.5)*0.24*fk);}}`)
-      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vPC.y;reflectedLight.indirectSpecular*=mix(vPC.y*vPC.y,1.0,0.15);reflectedLight.directDiffuse*=mix(vPC.y,1.0,0.45);reflectedLight.directSpecular*=smoothstep(0.35,0.95,vPC.y);')      // (no sparks of sun down in the seams)
+      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vPC.y;reflectedLight.indirectSpecular*=mix(vPC.y*vPC.y,1.0,0.15);reflectedLight.directDiffuse*=smoothstep(0.25,0.75,vPC.y);reflectedLight.directSpecular*=smoothstep(0.35,0.95,vPC.y);')      // (no sparks of sun down in the seams)
       .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=(1.0-clamp(cDust*1.1,0.0,0.9))*(1.0-cScr);material.clearcoatRoughness=mix(material.clearcoatRoughness,0.5,clamp(cDust*1.2,0.0,1.0));');
   };
   m.customProgramCacheKey=()=>'carPaint';return m;
@@ -6581,7 +6581,7 @@ function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStan
   if(skL>0.5)diffuseColor.rgb*=1.0+skP.w*(skL==3.0||skL==4.0?1.3:0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.17,0.15,0.125),sDu*0.55);`);
     if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=uRimT.y;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0||skL==2.0?0.35:0.8)*faceDirection);')
-      .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
+      .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);float cSu=smoothstep(0.17,0.2,cAo);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45)*cSu;reflectedLight.directSpecular*=cSu;');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
     sh.fragmentShader=(glass?'':'uniform vec2 uRimT;uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
   m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return carEnv(m,true);}

@@ -63,47 +63,47 @@
   "texel": 1.2
  },
  "Rack": {
-  "triangles": 6974,
+  "triangles": 9654,
   "size": [
    1.66,
-   1.816,
-   1.11
+   1.776,
+   1.095
   ],
   "texel": 0.5
  },
  "RackShare": {
-  "triangles": 10084,
+  "triangles": 16170,
   "size": [
    3.0,
-   1.75,
-   1.083
+   1.727,
+   1.076
   ],
   "texel": 0.42
  },
  "Bike": {
-  "triangles": 3442,
+  "triangles": 5194,
   "size": [
-   1.745,
-   0.673,
-   1.125
+   1.727,
+   0.725,
+   1.108
   ],
   "texel": 0.6
  },
  "Scooter": {
-  "triangles": 792,
+  "triangles": 4528,
   "size": [
-   1.1,
-   0.596,
-   1.14
+   1.177,
+   0.624,
+   1.134
   ],
   "texel": 1.0
  },
  "Moto": {
-  "triangles": 12128,
+  "triangles": 13130,
   "size": [
    2.132,
    0.794,
-   1.38
+   1.327
   ],
   "texel": 1.35
  },
