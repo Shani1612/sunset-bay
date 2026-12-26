@@ -60,4 +60,4 @@ const HOOK=()=>{const S=window.__mem={tex:0,buf:0,rb:0,T:new Map(),peak:0,big:[]
  for(const s of shops){await go('to '+s[0],s[1],s[2]);await go(' in '+s[0],s[3],s[4]);if(process.argv[3]==='quick'&&s[0]>=103)break;}
  await go('back',0,0);
  console.log(await page.evaluate(()=>[__mem.by(),__mem.top(14)]));
- console.log('errors',errors.filter(e=>!/GPU stall|404/.test(e)).slice(0,5));await b.close();})().catch(e=>{console.log('FAIL',e.message.slice(0,400));process.exit(1)});
+ console.log('errors',errors.filter(e=>!/GPU stall|404/.test(e)).slice(0,5));await b.close();})().catch(e=>{console.log('FAIL',(e.stack||e.message).slice(0,900));process.exit(1)});

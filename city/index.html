@@ -1077,15 +1077,16 @@ const MPK={keep:false,T:[],box:null,blob:null,L:[],G:[],out:false,busy:false,t:0
   arrs(g){const S=new Set();for(const k in g.attributes){const a=g.attributes[k];S.add(a.isInterleavedBufferAttribute?a.data:a);}if(g.index)S.add(g.index);return [...S].filter(a=>!a.isInstancedBufferAttribute&&a.usage!==THREE.DynamicDrawUsage);},
   up(g){if(!MOBILE)return;packNormals(g);for(const a of MPK.arrs(g))a.onUpload(function(){if(this.kept)this.array=null;else this.up=true;});},
   things(){return scene.children.filter(o=>DZG&&o===DZG.scene||/^(DZI_|DZ_|DZ3|DZO_|CTR_ware|CTR_doll)/.test(o.name));},
-  save(){const L=MPK.things(),G=new Set(),P=[];let n=0;for(const o of L)o.traverse(m=>{if(m.geometry&&!m.isSkinnedMesh&&!Object.keys(m.geometry.morphAttributes).length)G.add(m.geometry);});
-    MPK.G=[];for(const g of G){if(!g.boundingSphere)g.computeBoundingSphere();const A=MPK.arrs(g).filter(a=>a.array&&!a.kept);for(const a of A){const q=a.array;a.kept={K:q.constructor,o:n,n:q.length};P.push(new Uint8Array(q.buffer,q.byteOffset,q.byteLength));n+=q.byteLength;const z=-n&7;if(z){P.push(new Uint8Array(z));n+=z;}}MPK.G.push(g);}
+  save(){for(const T of TILLS.list)if(T.S.mall&&T.S.root&&T.cleared===undefined)tillClear(T);      // (its shops' old tills taken out of their meshes while the arrays are here)
+    const L=MPK.things(),G=new Set(),P=[];let n=0;for(const o of L)o.traverse(m=>{if(m.geometry&&!m.isSkinnedMesh&&!Object.keys(m.geometry.morphAttributes).length)G.add(m.geometry);});
+    MPK.G=[];for(const g of G){if(!g.boundingSphere)g.computeBoundingSphere();if(!g.boundingBox)g.computeBoundingBox();const A=MPK.arrs(g).filter(a=>a.array&&!a.kept);for(const a of A){const q=a.array;a.kept={K:q.constructor,o:n,n:q.length};P.push(new Uint8Array(q.buffer,q.byteOffset,q.byteLength));n+=q.byteLength;const z=-n&7;if(z){P.push(new Uint8Array(z));n+=z;}}MPK.G.push(g);}
     MPK.blob=new Blob(P);for(const g of G)for(const a of MPK.arrs(g))if(a.kept){if(a.up)a.array=null;else a.onUpload(_relArr);}},
   async pics(){const L=MPK.T.filter(t=>t.gone);while(L.length)await Promise.all(L.splice(0,16).map(async t=>{const i=await createImageBitmap(t.packed),c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);i.close();
       t.image=c;t.needsUpdate=true;t.onUpdate=()=>{t.onUpdate=null;c.width=c.height=1;};t.gone=false;}));},
   tick(dt){if(!MOBILE||!MPK.box||MPK.busy)return;
     if(MPK.back){let n=0;while(MPK.back.length&&n<2e6){const o=MPK.back.pop();o.traverse(m=>{if(m.geometry)for(const a of MPK.arrs(m.geometry))n+=a.array?a.array.byteLength:0;});scene.add(o);}if(!MPK.back.length)MPK.back=null;return;}
     if((MPK.t-=dt)>0)return;MPK.t=0.7;
-    if(!MPK.blob){if(DZG&&DZ3G&&CTR.in&&(!TLVD.dzo.win||CTRW.g)&&scene.children.some(o=>/^DZO_/.test(o.name))&&!WARM.q.length&&(MPK.w+=0.7)>4)MPK.save();return;}
+    if(!MPK.blob){if(DZG&&DZ3G&&TILLS.list&&CTR.in&&(!TLVD.dzo.win||CTRW.g)&&scene.children.some(o=>/^DZO_/.test(o.name))&&!WARM.q.length&&(MPK.w+=0.7)>4)MPK.save();return;}
     const b=MPK.box,d=Math.hypot(Math.max(b[0]-player.x,0,player.x-b[1]),Math.max(b[2]-player.z,0,player.z-b[3]));
     if(!MPK.out&&d>300&&!WARM.q.length){MPK.out=true;MPK.L=MPK.things();for(const o of MPK.L)scene.remove(o);for(const g of MPK.G){g.dispose();for(const a of MPK.arrs(g))if(a.kept)a.array=null;}
       const S=new Set();scene.traverse(m=>{for(const M of [].concat(m.material||[]))for(const k in M)if(M[k]&&M[k].isTexture)S.add(M[k]);});for(const t of MPK.T)if(t.packed&&!S.has(t)){t.dispose();t.gone=true;}}
@@ -2712,7 +2713,7 @@ function tillSetup(){                                  // (the shops known: a ti
     S.till=T;TILLS.list.push(T);}}
 // what stood at the till's place in the shop's own mesh: its triangles taken out
 function tillClear(T){if(T.S.tp){if(T.S.tp.clr!==undefined){T.cleared=T.S.tp.clr;return;}}const o=T.S.o,c=T.D.clr,y0=T.y-0.003,y1=T.y+0.62;let n=0;T.S.root.updateWorldMatrix(true,true);
-  T.S.root.traverse(m=>{if(!m.isMesh||!m.geometry.index)return;if(T.S.mall){let p=m,k=0;while(p){const r=/^S3_(\d+)/.exec(p.name||'');if(r){k=+r[1];break;}p=p.parent;}if(k!==T.n)return;}
+  T.S.root.traverse(m=>{if(!m.isMesh||!m.geometry.index||!m.geometry.attributes.position.array)return;if(T.S.mall){let p=m,k=0;while(p){const r=/^S3_(\d+)/.exec(p.name||'');if(r){k=+r[1];break;}p=p.parent;}if(k!==T.n)return;}
     const g=m.geometry,A=g.attributes.position,I=g.index,N=A.count,inn=new Uint8Array(N),sc=A.normalized?(A.array instanceof Int16Array?1/32767:A.array instanceof Uint16Array?1/65535:A.array instanceof Int8Array?1/127:1/255):1;let any=0;
     for(let i=0;i<N;i++){_tV.set(A.getX(i)*sc,A.getY(i)*sc,A.getZ(i)*sc).applyMatrix4(m.matrixWorld);if(_tV.y<y0||_tV.y>y1)continue;const uv=stUV(o,_tV.x,_tV.z);if(uv[0]>c[0]&&uv[0]<c[1]&&uv[1]>c[2]&&uv[1]<c[3]){inn[i]=1;any=1;}}
     if(!any)return;const I2=I.clone(),a=I2.array;let ch=0;for(let i=0;i<a.length;i+=3)if(inn[a[i]]&&inn[a[i+1]]&&inn[a[i+2]]){a[i+1]=a[i+2]=a[i];ch++;}
@@ -3102,7 +3103,7 @@ function tillFrame(dt){if(!TILLS.list){if(!TLVST.shops.length&&!(TLVS.s3||[]).le
   const cx=camera.position.x,cz=camera.position.z;let n1=null,n2=null;
   for(const T of TILLS.list){const S=T.S;T.dd=Math.hypot(T.x-cx,T.z-cz);
     if(!S.root){if(T.cleared!==undefined){T.cleared=undefined;if(T.g)T.g.visible=false;}continue;}
-    if(T.cleared===undefined){if(T.dd>60)continue;tillClear(T);if(!T.g)tillBuild(T);}
+    if(T.cleared===undefined||!T.g){if(T.dd>60)continue;if(T.cleared===undefined)tillClear(T);if(!T.g)tillBuild(T);}
     T.g.visible=T.dd<42;if(T.dd<13){if(!n1||T.dd<n1.dd){n2=n1;n1=T;}else if(!n2||T.dd<n2.dd)n2=T;}}
   for(const T of TILLS.list){if(!T.g)continue;const q=T.S.seller&&T.S.pp&&T.S.pp.includes(T.S.seller)?T.S.seller:null,was=T.near;T.near=(T===n1||T===n2)&&!!T.S.root;
     if(q&&(!T.a||T.a.q!==q)){q.trig=null;q.till=T;T.a=tillRig(q,T,1);T.idleAt=clock+rand(0.5,2);if(T.Q)tillDone(T);}
