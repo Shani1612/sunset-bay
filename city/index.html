@@ -6535,15 +6535,15 @@ function makeVis(kind){
   const cv=document.createElement('canvas');cv.width=256;cv.height=56;
   const pt=new THREE.CanvasTexture(cv);pt.encoding=THREE.sRGBEncoding;pt.anisotropy=4;
   const pm=new THREE.MeshStandardMaterial({map:pt,roughness:0.4});
-  for(const P of T.plates||[]){
+  let backPl=null;for(const P of T.plates||[]){
     const m=new THREE.Mesh(new THREE.PlaneGeometry(P.w*1.02,P.h*1.02),pm);
-    m.position.set(P.c.x,P.c.y,P.z+P.sg*0.006);if(P.sg<0)m.rotation.y=Math.PI;bodyG.add(m);
+    m.position.set(P.c.x,P.c.y,P.z+P.sg*0.006);if(P.sg<0){m.rotation.y=Math.PI;backPl=m;}bodyG.add(m);
   }
   g.visible=false;g.userData.first=true;scene.add(g);
   const sn=X.steer_n?new THREE.Vector3(X.steer_n[0],X.steer_n[1],X.steer_n[2]).normalize():new THREE.Vector3(0,0,-1);
   const rack=new THREE.Mesh(rackGeos()[0],new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45,metalness:0.15}));
   rack.castShadow=true;rack.visible=false;const R=carRoof(kind);rack.position.set(0,R.y,R.z);bodyG.add(rack);
-  const v={T,X,kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,doorPaint,glass,glassOp:glass?glass.opacity:0,rim,rack,plate:{cv,tex:pt,num:''},car:null,shadow:undefined};
+  const v={T,X,kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,doorPaint,glass,glassOp:glass?glass.opacity:0,rim,rack,plate:{cv,tex:pt,num:''},backPl,car:null,shadow:undefined};
   
   return v;
 }
@@ -6594,7 +6594,13 @@ function fullIn(v){const F=FULLC.k[v.kind==='taxi'?'wagon':v.kind];if(!F||v.full
   const nb=L.length;put(F.bay,v.near);const bay=L.slice(nb);if(v.steerG)put(F.steer,v.steerG);if(v.kind==='taxi')put(F.taxi,v.near);
   for(const w of v.wheels){put(F.wheel,w.spin,1);const h=new THREE.Group();h.scale.x=w.spin.scale.x;w.piv.add(h);put(F.hub,h);}
   v.full={L,old,tint:tint.on,M,on:false,J:null,G,one,split,bay,cut:null};v.shadow=undefined;if(WARM.on)WARM.q.unshift(v.full.J={o:v.g,H:[],L:null,t0:performance.now()});return true;}   // (shown once its shaders are ready)
-function fullShow(v,on){const F=v.full;if(!F||F.on===on)return;F.on=on;for(const m of F.L)m.visible=on;for(const m of F.old)m.visible=!on;F.cut=null;if(on)fullOpen(v,v.car);}
+// (the back plate goes with the boot's lid where it is on it, and stays where it is on the bumper: what is right in front of it says which)
+function plateOnGate(v,F0){if(F0.pg!==undefined)return F0.pg;F0.pg=false;const P=(v.T.plates||[]).find(q=>q.sg<0);if(!P||!v.full.G.gate)return false;
+  const r=new THREE.Raycaster(),m=new THREE.Mesh(undefined,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));let bd=0.3;
+  for(const dx of [-0.17,0,0.17]){r.set(new THREE.Vector3(P.c.x+dx,P.c.y,P.z-0.02),new THREE.Vector3(0,0,1));
+    for(const k in F0.P)if(k==='Paint'||k==='Solid')for(const [n,h] of F0.P[k].part){m.geometry=h;for(const t of r.intersectObject(m))if(t.distance<bd){bd=t.distance;F0.pg=n==='gate';}}}
+  return F0.pg;}
+function fullShow(v,on){const F=v.full;if(!F||F.on===on)return;F.on=on;if(v.backPl){const K=FULLC.k[v.kind==='taxi'?'wagon':v.kind];(on&&K&&plateOnGate(v,K)?F.G.gate.q:v.bodyG).add(v.backPl);}for(const m of F.L)m.visible=on;for(const m of F.old)m.visible=!on;F.cut=null;if(on)fullOpen(v,v.car);}
 // what is open on it, posed; all shut: back to the one mesh
 function fullOpen(v,c){const F=v.full;if(!F||!F.on)return;let any=false;
   for(const n in F.G){const g=F.G[n],k=n==='doorFL'?c.door.a/c.door.open:c.jt&&c.jt[n]?c.jt[n].a:0;if(k>0.002)any=true;

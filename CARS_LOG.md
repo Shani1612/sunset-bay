@@ -76,3 +76,8 @@ What was wrong, and what was done:
 - Sparks of sun inside the seams; a leather grain like a lizard's; the passenger's grab handle hanging in front of the windscreen (seven cars); whites that burnt out in the sun.
 - People sit beside the driver in about a third of the cars near by.
 - Pictures of every side: `tools/test/car_detail.js`.
+- The passengers stopped the game (no look of their own to ask for a seat's height) and some of them, and some drivers, were policemen: found by `cg_perf.js` and by eye. Both fixed;
+  each person's seat is now set to their height, so no head is at the roof or behind the wheel.
+- The number plate stayed hanging in the air when the boot opened: it goes with the lid where it is on it (sedan, estate, crossover, 4x4, van, coupe).
+- The street's picture was read while it was drawn (the browser then dropped the draw), and could wait behind other pictures for 90 m: at most 28 m now. Test: `tools/test/reflect_drive.js`.
+- Speed after it all: 543 draws and 3.6 ms at the most (`cg_perf.js`).
