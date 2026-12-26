@@ -1465,16 +1465,19 @@ const CAR_SHADE=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <shadowma
 // (the paint under the lacquer: deep, so that the lacquer's sheen tells its shape, as on a real car; white and silver keep their lightness)
 const CARLK={value:new THREE.Vector4(0.5,1.15,0.05,0.75)},CAR_TONE=MOBILE?'':`
   diffuseColor.rgb*=mix(uCarLk.x,1.0,smoothstep(0.12,0.75,dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722))));`;
-function carEnv(m){if(MOBILE)return m;const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);},k0=m.customProgramCacheKey;
+function carEnv(m,full){if(MOBILE)return m;      // (full: the whole model. The middle ones have fewer points: a crisp line of the horizon ran in scallops over them)
+  const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);
+  // (what faces the road gets no sun: the low edge of a sill glowed gold)
+  sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\nreflectedLight.directSpecular*=mix(0.08,1.0,smoothstep(-0.35,0.05,inverseTransformDirection(geometry.normal,viewMatrix).y));');},k0=m.customProgramCacheKey;
   if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.uniforms.uCarLk=CARLK;sh.fragmentShader='uniform vec4 uCarLk;\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v,float h){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-h,h,y))*mix(1.35,0.8,smoothstep(0.05,0.7,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
   if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir,0.1);
   else radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
   #ifdef CLEARCOAT
-  clearcoatRadiance=uCarLk.y*carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir,uCarLk.z);
+  clearcoatRadiance=uCarLk.y*carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir,${full?'uCarLk.z':'0.2'});
   #endif
-#endif`);};m.customProgramCacheKey=()=>(k0?k0.call(m):'')+'Sh';return m;}
+#endif`);};m.customProgramCacheKey=()=>(k0?k0.call(m):'')+(full?'ShF':'Sh');return m;}
   m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);sh.uniforms.uCarLk=CARLK;
     sh.fragmentShader='uniform vec4 uCarLk;\n'+STREET_GLSL+sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
@@ -6581,7 +6584,7 @@ function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStan
       .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
     sh.fragmentShader=(glass?'':'uniform vec2 uRimT;uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
-  m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return carEnv(m);}
+  m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return carEnv(m,true);}
 // (uNi: at night a metal has nothing to mirror, so it takes some of the lamps' light as a painted face does; the lamps shine through their dark lens)
 // what opens on a car (each about its hinge in the body's `joints`). Shut, the whole body is one mesh a material; with
 // something open the same buffers are drawn piece by piece, each piece its own stretch of the one index

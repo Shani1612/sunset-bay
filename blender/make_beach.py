@@ -280,29 +280,95 @@ def sailboat():
     return ob
 
 
+def loft(b, secs, key, seg=24, p=2.6):
+    """a sculpted shell through sections along y: (y, middle x, middle z, half width, half height[, squareness])"""
+    import bmesh
+    rows = []
+    for q in secs:
+        y, x0, z0, hw, hh = q[:5]; e = 2 / (q[5] if len(q) > 5 else p); row = []
+        for k in range(seg):
+            a = 2 * math.pi * k / seg; u, v = math.cos(a), math.sin(a)
+            row.append(b.bm.verts.new((x0 + hw * math.copysign(abs(u) ** e, u), y, z0 + hh * math.copysign(abs(v) ** e, v))))
+        rows.append(row)
+    F = [b.bm.faces.new((rows[j][i], rows[j][(i + 1) % seg], rows[j + 1][(i + 1) % seg], rows[j + 1][i])) for j in range(len(rows) - 1) for i in range(seg)]
+    F += [b.bm.faces.new(rows[0][::-1]), b.bm.faces.new(rows[-1])]
+    bmesh.ops.recalc_face_normals(b.bm, faces=F); b._set(F, key, True)
+
+
+def shell(b, st, key):
+    """an open skin through rows of points"""
+    import bmesh
+    R = [[b.bm.verts.new(p) for p in r] for r in st]; F = [b.bm.faces.new((A_[k], A_[k + 1], B_[k + 1], B_[k])) for A_, B_ in zip(R[:-1], R[1:]) for k in range(len(A_) - 1)]
+    bmesh.ops.recalc_face_normals(b.bm, faces=F); b._set(F, key, True); return R
+
+
 def motorboat():
-    b = Build('Motorboat')
-    hull(b, 6.0, 2.2, 0.85, 'hull_blue', 'plastic_white', keel=0.1, sheer=0.2)
-    b.box((0.8, 0.6, 0.85), 'plastic_white', at=(0, 0.3, 0.0), bevel=0.08)           # the console
-    b.box((0.85, 0.05, 0.4), 'glass_dark', at=(0, 0.62, 0.8), bevel=0.02, rot=RX(25))
-    b.cyl(0.18, 0.18, 0.04, 'plastic_black', at=(0, 0.1, 0.75), segs=16, rot=RX(60))   # the wheel
-    b.box((1.6, 0.7, 0.45), 'plastic_white', at=(0, -1.6, 0.0), bevel=0.08)          # the seat at the stern
-    b.box((0.5, 0.45, 0.85), 'plastic_black', at=(0, -3.15, -0.35), bevel=0.08)      # the outboard
-    b.box((0.12, 0.25, 0.6), 'plastic_grey', at=(0, -3.2, -0.95), bevel=0.03)
-    ob = turned(b.done(sharp=50))
-    ob['len'] = 6.0
-    return ob
+    """a 6 m open boat: a coaming round the cockpit with a rubbing strake, a moulded console with a framed screen, a cushioned bench, a bow rail, an outboard"""
+    b = Build('Motorboat'); L, B = 6.0, 2.2
+    def edge(t): return (B / 2 * (1 - max(0, (t - 0.38) / 0.62) ** 2.3) + 0.14 * min(1, max(0, t - 0.8) / 0.2)) * (0.90 + 0.10 * min(1, t * 3)), -L / 2 + L * t, 0.24 * max(0, t - 0.25) ** 1.5
+    T_ = [k / 28 for k in range(29)]; E = [edge(t) for t in T_]; rows = []; dk = []
+    for t, (x, y, z) in zip(T_, E):                                                  # the V hull with its chine, a bow that rakes up; the floor
+        up = max(0, (t - 0.5) / 0.5) ** 2; kz = -0.74 + (0.70 + z) * up; h = [(x, z), (x * 0.96, z - 0.24 * (1 - 0.7 * up)), (x * 0.86, z - 0.46 * (1 - 0.8 * up)), (x * 0.45, z * 0.4 + kz * 0.6 - 0.12 * (1 - up)), (0, kz)]; rows.append([(u, y, q) for u, q in h] + [(-u, y, q) for u, q in h[-2::-1]]); dk.append([(-x + 0.05, y, z * 0.9), (0, y, z * 0.9), (x - 0.05, y, z * 0.9)])
+    shell(b, rows, 'hull_blue'); shell(b, dk, 'plastic_white'); b.bm.faces.new([b.bm.verts.new(p) for p in rows[0]]).material_index = b._mi('hull_blue')
+    for s in (-1, 1):                                                                # the sides: outside, a rounded top, inside
+        shell(b, [[(s * x, y, z - 0.02), (s * (x + 0.03), y, z + 0.16), (s * (x + 0.02), y, z + 0.30), (s * (x - 0.02), y, z + 0.335), (s * (x - 0.08), y, z + 0.335), (s * (x - 0.12), y, z + 0.30), (s * (x - 0.13), y, z - 0.02)] for x, y, z in E], 'plastic_white')
+        b.tube([(s * (x + 0.035), y, z + 0.15) for x, y, z in E], 0.028, 'rubber', segs=8, bend=0); b.tube([(s * (x - 0.05), y, z + 0.34 + 0.24 * min(1, k / 3)) for k, (x, y, z) in enumerate(E[17:27])], 0.014, 'chrome', segs=8, bend=0)
+        for k in (20, 23): x, y, z = E[k]; b.tube([(s * (x - 0.05), y, z + 0.33), (s * (x - 0.05), y, z + 0.58)], 0.011, 'chrome', segs=6)
+        for k in (2, 15): x, y, z = E[k]; b.tube([(s * (x - 0.05), y - 0.09, z + 0.375), (s * (x - 0.05), y + 0.09, z + 0.375)], 0.012, 'chrome', segs=6); b.box((0.03, 0.05, 0.04), 'chrome', at=(s * (x - 0.05), y, z + 0.335), bevel=0.006)
+    x, y, z = E[26]; b.tube([(-(x - 0.05), y, z + 0.58), (-0.16, y + 0.42, z + 0.60), (0.16, y + 0.42, z + 0.60), (x - 0.05, y, z + 0.58)], 0.014, 'chrome', segs=8, bend=0.10); b.tube([(0, y + 0.42, z + 0.60), (0, y + 0.34, z + 0.33)], 0.011, 'chrome', segs=6)
+    q = [E[k] for k in range(23, 29)]; shell(b, [[(-u + 0.06, v, w + 0.325), (0, v, w + 0.345), (u - 0.06, v, w + 0.325)] for u, v, w in q], 'plastic_white'); u, v, w = q[0]; shell(b, [[(-u + 0.12, v, w), (u - 0.12, v, w)], [(-u + 0.06, v, w + 0.325), (u - 0.06, v, w + 0.325)]], 'plastic_white')      # the foredeck
+    u, v, w = E[-1]; shell(b, [[(-u - 0.03, v + 0.005, w - 0.03), (-u - 0.03, v + 0.005, w + 0.16), (-u + 0.04, v + 0.005, w + 0.33)], [(0, v + 0.09, w - 0.02), (0, v + 0.11, w + 0.16), (0, v + 0.05, w + 0.34)], [(u + 0.03, v + 0.005, w - 0.03), (u + 0.03, v + 0.005, w + 0.16), (u - 0.04, v + 0.005, w + 0.33)]], 'plastic_white')
+    b.box((1.86, 0.10, 0.36), 'plastic_white', at=(0, -L / 2 + 0.06, -0.03), bevel=0.03)
+    for k in range(9): b.box((0.17, 3.3, 0.016), 'teak', at=(-0.72 + 0.18 * k, -0.95, 0.012), bevel=0.004)       # the cockpit's floor
+    loft(b, [(-0.02, 0, 0.42, 0.36, 0.40), (0.10, 0, 0.45, 0.42, 0.45), (0.42, 0, 0.44, 0.42, 0.44), (0.60, 0, 0.36, 0.36, 0.36)], 'plastic_white', 26, 5)      # the console
+    b.box((0.66, 0.02, 0.24), 'plastic_black', at=(0, 0.03, 0.66), bevel=0.008, rot=RX(28)); b.box((0.24, 0.012, 0.15), 'glass_dark', at=(0.13, 0.015, 0.70), rot=RX(28))
+    shell(b, [[(0.44 * math.sin(a), 0.36 + 0.20 * math.cos(a) - 0.12 * t, 0.86 + 0.36 * t) for a in [math.radians(-80 + 16 * k) for k in range(11)]] for t in (0, 0.5, 1)], 'glass_dark')
+    b.tube([(0.44 * math.sin(a), 0.24 + 0.20 * math.cos(a), 1.225) for a in [math.radians(-80 + 16 * k) for k in range(11)]], 0.013, 'chrome', segs=8, bend=0)
+    w = [(-0.17 + 0.17 * math.cos(q), -0.08 + 0.05 * math.sin(q), 0.72 + 0.16 * math.sin(q)) for q in [2 * math.pi * k / 20 for k in range(20)]]; b.tube(w, 0.014, 'rubber', segs=8, closed=True, bend=0)
+    for q in (90, 210, 330): a = math.radians(q); b.tube([(-0.17, -0.06, 0.72), (-0.17 + 0.165 * math.cos(a), -0.08 + 0.05 * math.sin(a), 0.72 + 0.158 * math.sin(a))], 0.009, 'chrome', segs=6)
+    b.tube([(0.30, 0.0, 0.74), (0.31, -0.07, 0.84)], 0.014, 'plastic_black', segs=8)
+    for y0, w_ in ((-1.55, 1.5), (-0.62, 0.62)):                                              # the bench and the helm's seat
+        b.box((w_, 0.52, 0.34), 'plastic_white', at=(0, y0, 0.0), bevel=0.05); loft(b, [(y0 - 0.27, 0, 0.40, w_ / 2 - 0.05, 0.05), (y0 - 0.22, 0, 0.41, w_ / 2, 0.075), (y0 + 0.24, 0, 0.41, w_ / 2, 0.075), (y0 + 0.29, 0, 0.40, w_ / 2 - 0.05, 0.05)], 'hull_white', 22, 4.5)
+        loft(b, [(y0 - 0.36, 0, 0.66, w_ / 2 - 0.05, 0.17), (y0 - 0.33, 0, 0.66, w_ / 2, 0.20), (y0 - 0.27, 0, 0.66, w_ / 2, 0.20), (y0 - 0.24, 0, 0.66, w_ / 2 - 0.05, 0.17)], 'hull_white', 22, 5)
+    y = -3.12                                                                          # the outboard: its cowl, a light band, the leg, the fin and the propeller
+    loft(b, [(y - 0.34, 0, 0.50, 0.12, 0.13), (y - 0.28, 0, 0.51, 0.18, 0.21), (y, 0, 0.53, 0.205, 0.245), (y + 0.22, 0, 0.53, 0.17, 0.22), (y + 0.30, 0, 0.52, 0.10, 0.14)], 'plastic_black', 24, 3.0)
+    for s in (-1, 1): b.box((0.006, 0.34, 0.035), 'plastic_white', at=(s * 0.203, y - 0.02, 0.50), bevel=0.002)
+    loft(b, [(y - 0.20, 0, 0.0, 0.06, 0.40), (y, 0, 0.0, 0.085, 0.46), (y + 0.15, 0, 0.0, 0.05, 0.40)], 'plastic_grey', 16, 3.0); loft(b, [(y - 0.24, 0, -0.62, 0.012, 0.22), (y - 0.05, 0, -0.60, 0.035, 0.34), (y + 0.12, 0, -0.55, 0.012, 0.28)], 'plastic_grey', 12, 2.4)
+    loft(b, [(y - 0.36, 0, -0.78, 0.03, 0.03), (y - 0.15, 0, -0.78, 0.065, 0.065), (y + 0.14, 0, -0.78, 0.055, 0.055), (y + 0.24, 0, -0.78, 0.012, 0.012)], 'plastic_grey', 14, 2.0); b.box((0.26, 0.38, 0.014), 'plastic_grey', at=(0, y - 0.05, -0.46), bevel=0.004)
+    for q in (0, 120, 240): b.box((0.10, 0.012, 0.16), 'steel', at=(0.10 * math.sin(math.radians(q)), y - 0.31, -0.78 + 0.10 * math.cos(math.radians(q)) - 0.08), bevel=0.004, rot=RY(q) @ RZ(24))
+    ob = turned(b.done(sharp=50)); ob['len'] = 6.0; return ob
 
 
 def jetski():
-    b = Build('JetSki')
-    hull(b, 3.0, 1.15, 0.5, 'plastic_teal', 'plastic_black', keel=0.05, sheer=0.15)
-    b.box((0.42, 1.1, 0.3), 'plastic_black', at=(0, -0.5, 0.0), bevel=0.12)         # the seat
-    b.box((0.7, 0.6, 0.35), 'plastic_teal', at=(0, 0.6, 0.0), bevel=0.15)            # the hood
-    b.tube([(-0.35, 0.45, 0.5), (0.35, 0.45, 0.5)], 0.02, 'plastic_black', segs=8)   # the bars
-    ob = turned(b.done(sharp=50))
-    ob['len'] = 3.0
-    return ob
+    """a sit-on watercraft, 3 m: a V hull with chines, a rubber strake, a sculpted bonnet, a stepped seat, foot wells with mats, bars with a dash and mirrors, a jet at the stern
+    (the rider's seat at 0.3 m and the bars at 0.45, 0.50 as the game's rider sits)"""
+    b = Build('JetSki'); n = 26; E = []
+    for k in range(n + 1):
+        t = k / n; w = 0.555 * (1 - max(0, (t - 0.45) / 0.55) ** 2.3) + 0.02; z = 0.02 + 0.17 * max(0, (t - 0.4) / 0.6) ** 1.6; E.append((w * (0.93 + 0.07 * min(1, t * 5)), -1.46 + 2.96 * t, z, t))
+    rows = []
+    for w, y, z, t in E:                                                              # (deck's edge, chine, strake, keel and back up the other side)
+        up = max(0, (t - 0.55) / 0.45) ** 2; kz = -0.44 + 0.50 * up; kz = min(kz, z - 0.05); h = [(w, z), (w * 0.97, z - 0.10 * (1 - 0.8 * up)), (w * 0.84, z - 0.20 * (1 - 0.8 * up)), (w * 0.46, (kz + z) * 0.5 - 0.10 * (1 - up)), (0, kz)]; rows.append([(x, y, q) for x, q in h] + [(-x, y, q) for x, q in h[-2::-1]])
+    shell(b, rows, 'plastic_black'); b.bm.faces.new([b.bm.verts.new(p) for p in rows[0]]).material_index = b._mi('plastic_black')
+    b.tube([(w + 0.008, y, z) for w, y, z, t in E] + [(-w - 0.008, y, z) for w, y, z, t in E[::-1]], 0.026, 'rubber', segs=8, bend=0)
+    deck = []
+    for w, y, z, t in E:                                                              # the deck: side rails, foot wells, the middle raised toward the bow
+        g = min(1, max(0, (0.60 - t) / 0.08)) * min(1, max(0, (t - 0.08) / 0.05)); m = z + 0.10 + 0.05 * math.sin(math.pi * t); f = m * (1 - g) + (z + 0.015) * g; r = [(w, z), (w * 0.95, z + 0.085), (w * 0.86, z + 0.115), (w * 0.78, z + 0.10 * (1 - g) + 0.03 * g + 0.01), (w * 0.52, f), (w * 0.38, m), (0, m + 0.03)]; deck.append([(x, y, q) for x, q in r] + [(-x, y, q) for x, q in r[-2::-1]])
+    shell(b, deck, 'plastic_teal'); b.bm.faces.new([b.bm.verts.new(p) for p in deck[0]]).material_index = b._mi('plastic_teal'); w, y, z, t = E[-1]; shell(b, [[(-w, y, z - 0.05), (-w, y, z), (-w * 0.8, y, z + 0.11)], [(0, y + 0.03, z - 0.05), (0, y + 0.03, z), (0, y, z + 0.12)], [(w, y, z - 0.05), (w, y, z), (w * 0.8, y, z + 0.11)]], 'plastic_teal')
+    for s in (-1, 1): b.box((0.13, 1.25, 0.012), 'rubber', at=(s * 0.355, -0.42, 0.045), bevel=0.004)
+    b.box((0.80, 0.26, 0.014), 'rubber', at=(0, -1.31, 0.135), bevel=0.004)
+    loft(b, [(-1.18, 0, 0.12, 0.13, 0.08), (-1.05, 0, 0.13, 0.19, 0.12), (-0.40, 0, 0.13, 0.20, 0.12), (0.20, 0, 0.13, 0.19, 0.12), (0.42, 0, 0.16, 0.17, 0.12)], 'plastic_teal', 24, 3.2)
+    loft(b, [(-1.16, 0, 0.27, 0.10, 0.05), (-1.08, 0, 0.29, 0.155, 0.085), (-0.70, 0, 0.29, 0.175, 0.085), (-0.52, 0, 0.27, 0.175, 0.08), (-0.44, 0, 0.235, 0.17, 0.075), (0.02, 0, 0.225, 0.155, 0.075), (0.22, 0, 0.245, 0.12, 0.07), (0.30, 0, 0.26, 0.07, 0.05)], 'plastic_black', 24, 3.0)      # the seat, two levels
+    for y0 in (-0.92, -0.74, -0.30, -0.12): b.tube([(-0.165, y0, 0.27), (-0.10, y0 + 0.02, 0.365 if y0 < -0.5 else 0.292), (0.10, y0 + 0.02, 0.365 if y0 < -0.5 else 0.292), (0.165, y0, 0.27)], 0.005, 'plastic_grey', segs=5, bend=0.03)
+    loft(b, [(0.26, 0, 0.27, 0.13, 0.10), (0.38, 0, 0.30, 0.20, 0.14), (0.62, 0, 0.29, 0.25, 0.15), (0.90, 0, 0.25, 0.235, 0.12), (1.14, 0, 0.22, 0.17, 0.075), (1.30, 0, 0.21, 0.08, 0.03)], 'plastic_teal', 26, 2.8)       # the bonnet
+    loft(b, [(0.50, 0, 0.425, 0.10, 0.02), (0.60, 0, 0.43, 0.15, 0.03), (0.86, 0, 0.375, 0.13, 0.03), (1.02, 0, 0.32, 0.07, 0.015)], 'plastic_black', 18, 2.6)
+    for s in (-1, 1):
+        loft(b, [(0.55, s * 0.235, 0.27, 0.02, 0.05), (0.70, s * 0.245, 0.27, 0.022, 0.045), (1.00, s * 0.205, 0.235, 0.018, 0.02)], 'plastic_white', 12, 2.4); b.tube([(s * 0.52, -1.2, 0.07), (s * 0.545, -0.3, 0.075), (s * 0.52, 0.5, 0.12), (s * 0.36, 1.05, 0.19)], 0.010, 'plastic_white', segs=6, bend=0.05)
+        b.tube([(s * 0.20, 0.60, 0.42), (s * 0.29, 0.55, 0.50)], 0.012, 'plastic_black', segs=6); loft(b, [(0.52, s * 0.31, 0.52, 0.065, 0.035), (0.56, s * 0.31, 0.52, 0.07, 0.04), (0.60, s * 0.31, 0.518, 0.04, 0.02)], 'plastic_black', 14, 2.6); b.box((0.11, 0.004, 0.055), 'glass_dark', at=(s * 0.31, 0.517, 0.493))
+        b.tube([(s * 0.23, 0.44, 0.505), (s * 0.35, 0.42, 0.50)], 0.021, 'rubber', segs=10); b.tube([(s * 0.21, 0.49, 0.505), (s * 0.32, 0.485, 0.50)], 0.007, 'steel', segs=6)
+    loft(b, [(0.36, 0, 0.43, 0.07, 0.05), (0.42, 0, 0.47, 0.10, 0.06), (0.52, 0, 0.47, 0.10, 0.055), (0.58, 0, 0.44, 0.06, 0.03)], 'plastic_black', 18, 2.8); b.tube([(-0.35, 0.42, 0.50), (-0.12, 0.45, 0.51), (0.12, 0.45, 0.51), (0.35, 0.42, 0.50)], 0.014, 'steel', segs=8, bend=0.05); b.box((0.13, 0.07, 0.008), 'glass_dark', at=(0, 0.45, 0.533), rot=RX(18), bevel=0.003)
+    b.tube([(-0.12, -1.17, 0.24), (-0.10, -1.27, 0.27), (0.10, -1.27, 0.27), (0.12, -1.17, 0.24)], 0.014, 'steel', segs=8, bend=0.04); b.cyl(0.10, 0.085, 0.16, 'plastic_grey', at=(0, -1.44, -0.24), segs=18, rot=RX(90)); b.cyl(0.07, 0.07, 0.03, 'rubber', at=(0, -1.585, -0.24), segs=16, rot=RX(90))
+    for s in (-1, 1): b.box((0.16, 0.05, 0.03), 'plastic_black', at=(s * 0.45, -1.47, -0.16), bevel=0.008); b.tube([(s * 0.12, -1.47, 0.02), (s * 0.12, -1.50, 0.02), (s * 0.12, -1.50, -0.05), (s * 0.12, -1.47, -0.05)], 0.008, 'steel', segs=6)
+    ob = turned(b.done(sharp=50)); ob['len'] = 3.0; return ob
 
 
 def kayak():
@@ -348,6 +414,19 @@ def ship():
     return ob
 
 
+def craft(obs, sc):
+    """Pictures of the boat and the jet ski, alone"""
+    cam = sc.camera
+    for name, d in (('JetSki', 3.6), ('Motorboat', 7.6)):
+        for o in obs: o.hide_render = o.name != name
+        for i, (x, y, z) in enumerate(((0.75, -0.75, 0.42), (-0.8, 0.75, 0.5))):
+            cam.location = (x * d, y * d, z * d); cam.data.lens = 38; cam.rotation_euler = (Vector((0, 0, 0.15)) - cam.location).to_track_quat('-Z', 'Y').to_euler(); [setattr(g, 'location', (0, 0, -0.9)) for g in sc.objects if g.name == 'g']
+            sc.render.filepath = os.path.join(RENDERS, '%s_%d.jpg' % (name.lower(), i)); sc.render.image_settings.file_format = 'JPEG'; bpy.ops.render.render(write_still=True)
+    for o in obs: o.hide_render = False
+    for g in sc.objects:
+        if g.name == 'g': g.location = (0, 0, 0)
+
+
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     obs = [lounger(), umbrella(0, 'canvas_stripe_blue'), umbrella(1, 'canvas_stripe_red'), umbrella(2, 'canvas_stripe_orange'),
@@ -370,6 +449,7 @@ def main():
         gmat = bpy.data.materials.new('G'); gmat.use_nodes = True
         gmat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (0.75, 0.66, 0.5, 1); g.data.materials.append(gmat)
         cam = bpy.data.objects.new('C', bpy.data.cameras.new('C')); sc.collection.objects.link(cam); sc.camera = cam
+        craft(obs, sc)
         small = [o for o in obs if o.name in ('Lounger', 'Umbrella0', 'Umbrella1', 'Umbrella2', 'DeckChair', 'Shower', 'Buoy', 'Marker')]
         x = 0.0
         for o in small:
@@ -397,4 +477,4 @@ def main():
         bpy.ops.render.render(write_still=True)
 
 
-main()
+if __name__ == "__main__": main()

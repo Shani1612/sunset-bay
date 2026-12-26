@@ -108,3 +108,6 @@ What was wrong, and what was done:
 - Night: the deep paint is let go of after dark (it was black under the street lamps); the bus's red lamps burn red, not orange.
 - Phone memory (`mem_phone.js`): at shop 109 GPU 259 + JS 166 + backing 215 MB. Further on, once the tour has crossed to the other side of the city, it rises to about 345 + 170 + 270 and stays there:
   above the 680 MB aim. Not the cars (their phone models are the same size as before); open.
+- Middle models, second round (`car/lods.py`): a folded lip round every wheel opening (`lips`: the net's cut was a row of teeth), cast spokes with a round back, bolts, ribs on the tyre, deeper grille bars,
+  the insides in the car's own colour (they were red in every van), dark reflectors. Their sheen has a softer horizon (a crisp one ran in scallops), and what faces the road gets no sun.
+- The jet ski and the motorboat (`blender/make_beach.py`) are sculpted now: they were boxes on a hull. Sizes, seat and bars stay where the rider needs them.

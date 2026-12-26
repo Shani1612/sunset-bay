@@ -122,17 +122,26 @@ def wheel(seg, level):
     if level == 0: lathe([(w * .84, r), (w * .98, r + .012), (w, mm), (w * .93, R - .014), (w * .74, R - .001), (w * .02, R), (-w * .74, R - .001), (-w * .93, R - .014), (-w, mm), (-w * .84, r)][::1], 'rubber', False); lathe([(-w * .8, r * .90), (w * .30, r * .90), (w * .74, r * .945), (w * .86, r * 1.0), (w * .88, r * 1.045)], rm, False); lathe([(-.012, 0), (-.012, r * .9)], 'steel_black'); lathe([(.004, .0), (.004, min(SP['brake']['front'][0], r * .86))], 'disc_face')
     elif level == 1: lathe([(w * .86, r), (w, mm), (w * .84, R - .004), (-w * .84, R - .004)], 'rubber'); lathe([(w * .84, r * 1.03), (w * .55, r * .90)], rm); lathe([(w * .30, r * .92), (w * .30, 0)], 'steel_black')
     else: lathe([(w * .9, r * .97), (w * .95, R - .003), (-w * .8, R - .003)], 'rubber'); lathe([(w * .85, r), (w * .60, 0)], rm); return out
-    n = dict(five=5, twin=10, ten=10, six=6, mesh=16, steel=0)[st]; q = []; pair = st == 'twin'
+    spk = []; n = dict(five=5, twin=10, ten=10, six=6, mesh=16, steel=0)[st]; q = []; pair = st == 'twin'
     if n == 0: lathe([(w * .60, 0), (w * .60, r * .34), (w * .25, r * .62), (w * .40, r * .80), (w * .55, r * .92)], rm, False)
     for i in range(n):
         c = (i // 2) * 2 * np.pi / 5 + (.17 if i % 2 else -.17) if pair else i * 2 * np.pi / n; wa, wb = {5: (.030, .044), 6: (.028, .038), 10: (.013, .018), 16: (.009, .010)}[n]; wa, wb = wa * r / .2032, wb * r / .2032; ra, rm_, rb = r * .16, r * .60, r * .965; xs = [w * .50, w * .66, w * .80]; ws = [wa, (wa + wb) / 2, wb]; rr = [ra, rm_, rb]
         k = range(2) if level == 0 else [0, 1]; e = np.array([np.cos(c), np.sin(c)]); s = np.array([-np.sin(c), np.cos(c)]); f = lambda j, side, x: np.r_[x, e * rr[j] + s * ws[j] * side]
         for j in k:
             q += [f(j, -1, xs[j]), f(j + 1, -1, xs[j + 1]), f(j + 1, 1, xs[j + 1]), f(j, -1, xs[j]), f(j + 1, 1, xs[j + 1]), f(j, 1, xs[j])]
-            if level == 0:
+            if level == 0:                                       # (rounded, as cast ones are; q holds the sides only)
+                q = q[:-6]; u = np.array([-1, -.72, -.3, .3, .72, 1]); hx = np.array([-.012, -.003, .001, .001, -.003, -.012]) * r / .2; ang = np.array([-1.1, -.6, -.15, .15, .6, 1.1]); pt = lambda jj, z: np.r_[xs[jj] + hx[z], e * rr[jj] + s * ws[jj] * u[z]]; nr = lambda z: np.r_[np.cos(ang[z]), s * np.sin(ang[z])]
+                for z in range(5): X_ = np.array([pt(j, z), pt(j + 1, z), pt(j + 1, z + 1), pt(j, z), pt(j + 1, z + 1), pt(j, z + 1)]); NN = np.array([nr(z), nr(z), nr(z + 1), nr(z), nr(z + 1), nr(z + 1)]); X_, NN = (X_, NN) if np.cross(X_[1] - X_[0], X_[2] - X_[0])[0] > 0 else (X_[[0, 2, 1, 3, 5, 4]], NN[[0, 2, 1, 3, 5, 4]]); spk.append((X_, NN))
                 for sd in (1, -1): p = [f(j, sd, xs[j]), f(j + 1, sd, xs[j + 1]), f(j + 1, sd, xs[j + 1] - .03), f(j, sd, xs[j] - .03)]; p = p if sd > 0 else p[::-1]; q += [p[0], p[2], p[1], p[0], p[3], p[2]][:: 1]
     if q:
         T_ = np.array(q).reshape(-1, 3, 3); g = np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]); g /= np.maximum(np.linalg.norm(g, axis=1, keepdims=True), 1e-9); fr = np.abs(g[:, 0]) > .6; fl = fr & (g[:, 0] < 0); T_[fl] = T_[fl][:, ::-1]; g[fl] *= -1; out.append((rm,) + pack_(T_.reshape(-1, 3), np.repeat(g, 3, 0)))
+    if spk: out.append((rm,) + pack_(np.vstack([x for x, _ in spk]), np.vstack([x for _, x in spk])))
+    if level == 0:                                                          # the bolts in their ring, and the valve's side of the tyre: two fine ribs that catch the light
+        for i in range(5):
+            c = (i + .5) * 2 * np.pi / 5; o = np.array([np.cos(c), np.sin(c)]) * r * .26; k6 = np.arange(6) * np.pi / 3; ring = np.column_stack([np.full(6, w * .62), o[0] + .0085 * np.cos(k6), o[1] + .0085 * np.sin(k6)]); back = ring - [.03, 0, 0]; T_ = []; N_ = []
+            for j in range(6): b = (j + 1) % 6; z = np.r_[0, np.cos(k6[j] + .52), np.sin(k6[j] + .52)]; T_ += [ring[j], ring[b], [w * .62, *o], ring[j], back[j], back[b], ring[j], back[b], ring[b]]; N_ += [[1, 0, 0]] * 3 + [z] * 6
+            T_ = np.array(T_, float).reshape(-1, 3, 3); N_ = np.array(N_, float).reshape(-1, 3, 3); fl = (np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]) * N_[:, 0]).sum(1) < 0; T_[fl] = T_[fl][:, ::-1]; out.append(('steel', ) + pack_(T_.reshape(-1, 3), N_.reshape(-1, 3)))
+        for q0 in (.30, .72): z = r + (R - r) * q0; lathe([(w * (.985 if q0 < .5 else .965), z - .0035), (w * 1.02, z - .001), (w * 1.02, z + .001), (w * (.985 if q0 < .5 else .965), z + .0035)], 'rubber')
     s0 = seg; seg = 12; a = np.linspace(0, 2 * np.pi, seg, endpoint=False); lathe([(w * .62, 0), (w * .58, r * .13), (w * .44, r * .20)], 'gloss_black' if level == 0 else rm, False)
     return out
 
@@ -147,7 +156,7 @@ def main():
     def add(node, mat, m, off=0.):
         """A piece of mesh in a node, by the colour it has; (points, normals, triangles) in the file's axes."""
         if m is None or not len(m[2]): return
-        v, n, t = m
+        v, n, t = m; mat = 'paint' if mat == 'paint_in' else mat          # (the bare insides wear the car's own colour: they were red in every van)
         if open_ and node in ('_body', '_lod0', '_lod1', '_lod2'):          # (nothing crosses the wheels' openings: a sliver of the thinned skin did)
             q = np.einsum('kj,tjc->tkc', BC, v[t]); c = np.zeros(len(t), bool)
             for w in (wc, pos('wheel_RL')): c |= ((np.abs(q[..., 0]) > wc[0] - .02) & (np.hypot(q[..., 1] - w[1], q[..., 2] - w[2]) < SP['tyre']['r'] * .93)).any(1)
@@ -182,8 +191,28 @@ def main():
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
     CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray', fbump=CO.get('bumper', 'paint'), rbump=CO.get('rbumper', CO.get('bumper', 'paint')))
     if not HATCH: F_DARK['trim'] = K.PAINT_TRIM
+    def lips(q, cm, mat, node, k):
+        """The folded edge round each wheel's opening: a clean curve over the net's cut, which is a row of small teeth."""
+        for z in (wc[2], pos('wheel_RL')[2]):
+            c = np.array([z + mid[2], wc[1] + mid[1]]); d = q[:, [0, 2]] - c; r = np.hypot(*d.T); a = np.arctan2(d[:, 1], d[:, 0]); g = (r < SP['tyre']['r'] + .16) & (r > SP['tyre']['r'] * .9) & (a > -.5) & (q[:, 1] > .5)
+            if g.sum() < 12: continue
+            r, a = r[g], a[g]; w = np.ones(len(r))
+            for _ in range(4): P_ = np.polyfit(a, r, 6, w=w); w = 1 / (1 + (np.abs(np.polyval(P_, a) - r) / .006) ** 2)
+            A_ = np.linspace(np.quantile(a, .01), np.quantile(a, .99), k); r0 = np.polyval(P_, A_)
+            def on(rr):
+                x, y = c[0] + rr * np.cos(A_), c[1] + rr * np.sin(A_); Y = np.linspace(BOX[1][1], .5, 90); D = np.array([_chunks(F_, np.column_stack([x, 0 * x + u, y]), 40000) for u in Y]); j = (D < 0).argmax(0); ok = (D < 0).any(0) & (j > 0); j = np.maximum(j, 1); m = np.arange(k); d0, d1 = D[j - 1, m], D[j, m]
+                return np.column_stack([x, np.where(ok, Y[j - 1] + (Y[j] - Y[j - 1]) * d0 / np.maximum(d0 - d1, 1e-9), np.nan), y])
+            a0, a1 = on(r0 + .020), on(r0 + .010); a2 = a1.copy(); a2[:, [0, 2]] = c + (r0 - .006)[:, None] * np.column_stack([np.cos(A_), np.sin(A_)]); a2[:, 1] += np.clip((a1 - a0)[:, 1], -.006, .006); a3 = a2 - [0, .035, 0]
+            n0 = nm(np.nan_to_num(a0)); n1 = nm(np.nan_to_num(a1)); n0, n1 = [x / np.linalg.norm(x, axis=1, keepdims=True) for x in (n0, n1)]; a0 = a0 + n0 * .0008; a1 = a1 + n1 * .003; a2 = a2 + n1 * .002; nf = -np.column_stack([np.cos(A_), 0 * A_, np.sin(A_)]); n2 = n1 + nf * .8; n2 /= np.linalg.norm(n2, axis=1, keepdims=True)
+            for j in range(k - 1):
+                if not np.isfinite(np.vstack([a0, a1])[[j, j + 1, k + j, k + j + 1]]).all(): continue
+                m = mat[np.linalg.norm(cm - (a0[j] + a0[j + 1]) / 2, axis=1).argmin()]; m = 'seal' if m in ('lamp', 'well') else m
+                for u, w_, nu, nw in ((a0, a1, n0, n1), (a1, a2, n1, n2), (a2, a3, nf, nf)):
+                    X = np.array([u[j], u[j + 1], w_[j + 1], u[j], w_[j + 1], w_[j]]); N_ = np.array([nu[j], nu[j + 1], nw[j + 1], nu[j], nw[j + 1], nw[j]]); T_ = np.arange(6).reshape(2, 3); T_ = T_[:, ::-1] if (np.cross(X[1] - X[0], X[2] - X[0]) * N_.mean(0)).sum() < 0 else T_
+                    for sd in (1, -1): lip.append((node, m, np.column_stack([X[:, 1] * sd, X[:, 2], X[:, 0]]) - mid * [1, 1, 1], np.column_stack([N_[:, 1] * sd, N_[:, 2], N_[:, 0]]), T_ if sd > 0 else T_[:, ::-1]))
+    lip = []
     def outside(h, gaps, target, node, near):
-        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); keep &= (pan != 'bedtop') if node != '_lod2' else True; keep &= (pan != 'rbump') if CO.get('step_bumper') and node != '_lod2' else True; dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
+        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); w0 = pan == 'arch'; rim_ = v[np.intersect1d(t[w0], t[~w0])]; f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); keep &= (pan != 'bedtop') if node != '_lod2' else True; keep &= (pan != 'rbump') if CO.get('step_bumper') and node != '_lod2' else True; dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
         well = (pan == 'arch') & ~np.isin(lab, F_WIN); mat[well] = 'well'
         for f in set(lab):
             s = (lab == f) & ~well
@@ -192,6 +221,7 @@ def main():
             elif f in F_WIN: mat[s] = 'glass' if near else 'window'
             elif f in ('head', 'tail'): mat[s] = 'lamp'
             else: mat[s] = CO.get('clad_mat', F_DARK.get(f, 'plastic')) if f == 'clad' else F_DARK.get(f, 'plastic')
+        if node in ('_body', '_lod0'): lips(rim_, v[t].mean(1), mat, node, 34 if near else 22)
         door = pan == 'FD' if near else np.zeros(len(t), bool); half = slim(v, n, t, np.array(['%s|%s' % ('d' if d else 'b', m) for d, m in zip(door, mat)]), target)
         for key, (x, k, f) in half.items():
             d, m = key.split('|')
@@ -217,6 +247,7 @@ def main():
         if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'body/bumper_rear' in name or 'step' in name) and mat not in GLASS:
             for lv, k in (('_lod0', .6), ('_lod1', .28), ('_lod2', .09)): lv == '_lod0' and 'taxi' in name or [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
     open_.clear()
+    for key in sorted({q[:2] for q in lip}): q = [x for x in lip if x[:2] == key]; o = np.arange(len(q)) * 6; add(*key, pack_(*[np.vstack([x[i][np.asarray(x[4]).ravel()] for x in q]) for i in (2, 3)]))
     for L_ in plates:                                      # (last: in front of whatever stands there)
         q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; Hu = hull(); h = Hu[(np.abs(Hu[:, :2] - (a[:2] + b[:2]) / 2) < (b[:2] - a[:2]) / 2 + .01).all(1) & (Hu[:, 2] * sg > 0) & (np.abs(Hu[:, 2] - z) < .05)][:, 2]; z = sg * max(z * sg, (h * sg).max() if len(h) else -9); [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_ in ('_body', '_lod0', '_lod1')]
     for lv, seg, l in (('_wheel', 26, 0), ('_lod0', 20, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
@@ -237,7 +268,7 @@ def main():
         T[nn] = sum(len(q[2]) for q in g.values())
     def png(a): f = io.BytesIO(); Image.fromarray(a).save(f, 'PNG'); return f.getvalue()
     from materials import M as MT
-    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#131517', 0, .7), window=('#1d2224', 0, .08), refl=('#8f1114', 0, .3))
+    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#131517', 0, .7), window=('#1d2224', 0, .08), refl=('#560a0d', 0, .2))
     for i, m in enumerate(cells):
         h, me, ro = own.get(m) or ((MT[m]['c'], MT[m]['m'], MT[m]['r']) if m in MT else own['mesh']); h = '#0b1216' if m == 'screen' else h; r, c = i // 8 * 8, i % 8 * 8; col[r:r + 8, c:c + 8] = [int(h[q:q + 2], 16) for q in (1, 3, 5)]; mr[r:r + 8, c:c + 8] = (255, round(255 * max(ro, .06)), round(255 * me))
     for nn in ('_lod0', '_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
@@ -271,7 +302,7 @@ def slats(add, cell, mid):
             for a, b in e:
                 if b - a < 6: continue
                 i = np.unique(np.linspace(a, b - 1, 11).astype(int)); c = p[i]; v = []; t = []
-                for r, (dx, dz) in enumerate(((-.004, .0045), (.007, .0015), (.007, -.0015), (-.004, -.0045))): v.append(np.column_stack([c[:, 1], c[:, 2] + dz, c[:, 0] + dx]) - mid)
+                for r, (dx, dz) in enumerate(((-.012, .0075), (.007, .0040), (.007, -.0040), (-.012, -.0075))): v.append(np.column_stack([c[:, 1], c[:, 2] + dz, c[:, 0] + dx]) - mid)
                 n = len(i); V = np.vstack(v); N = np.vstack([np.tile(u, (n, 1)) for u in ((0, .9, .44), (0, .3, .95), (0, -.3, .95), (0, -.9, .44))])
                 for r in range(3): j = np.arange(n - 1); t += [np.column_stack([r * n + j, (r + 1) * n + j, (r + 1) * n + j + 1]), np.column_stack([r * n + j, (r + 1) * n + j + 1, r * n + j + 1])]
                 add('_body', 'plastic_sm', (V, N, np.vstack(t)))

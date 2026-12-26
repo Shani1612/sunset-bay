@@ -4,7 +4,7 @@ import os, json, pickle, subprocess, io, numpy as np
 from PIL import Image, ImageFilter
 HERE = os.path.dirname(os.path.abspath(__file__)); W, H = 512, 400
 BOX = {'headlamp_L/': (0, 0, 512, 192), 'taillamp_L/': (0, 192, 256, 192), 'taillamp_gate_L/': (256, 192, 256, 192)}
-CELL = [('#f1f3f4', (255, 0, 0)), ('#7d0f12', (255, 0, 0)), ('#6d0b0e', (0, 255, 0)), ('#c9721c', (0, 0, 255)), ('#c9721c', (0, 0, 255)), ('#dfe3e6', (255, 255, 255)), ('#cfd8de', (0, 0, 0)), ('#8f1114', (0, 0, 0))]
+CELL = [('#f1f3f4', (255, 0, 0)), ('#7d0f12', (255, 0, 0)), ('#6d0b0e', (0, 255, 0)), ('#c9721c', (0, 0, 255)), ('#c9721c', (0, 0, 255)), ('#dfe3e6', (255, 255, 255)), ('#cfd8de', (0, 0, 0)), ('#1c0405', (0, 0, 0))]
 
 
 def sheets(car, cache, hatch):
