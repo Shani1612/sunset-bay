@@ -7,10 +7,11 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); D = os.path.join(HERE, '.cache', 'drawings')
 
 
-def view(f, box, sx, sz, ox, oz, by='col', no=(), thr=235, flip=1, close=0, keep=None):
+def view(f, box, sx, sz, ox, oz, by='col', no=(), thr=235, flip=1, fill=()):
     """box: x0, y0, x1, y1 of the view in the picture; ox: the pixel column of 0; oz: the row of the ground (or of the middle line, for a plan)."""
     im = Image.open(os.path.join(D, f)).convert('RGBA'); b = Image.new('RGBA', im.size, 'white'); b.alpha_composite(im); a = np.array(b.convert('L')).astype(int)[box[1]:box[3], box[0]:box[2]]; m = a < thr
     for x0, y0, x1, y1 in no: m[max(y0 - box[1], 0):max(y1 - box[1], 0), max(x0 - box[0], 0):max(x1 - box[0], 0)] = 0
+    for x0, y0, x1, y1 in fill: m[y0 - box[1]:y1 - box[1], x0 - box[0]:x1 - box[0]] = 1
     if by == 'row': m = m.T
     up, dn = [], []
     for i in range(m.shape[1]):
@@ -32,6 +33,15 @@ def bus12():
     s2 = 2.5 / 79.8; F = view(f, (413, 0, 502, 91), s2, sz, 458, 90.7, thr=190, no=[(405, 18, 418, 37), (498, 18, 512, 37)]); Y = lambda p: (p - 458) * s2; F['lines'] = {n: rect(Y(a), Z(d), Y(c), Z(b)) for n, (a, b, c, d) in dict(sign_glass=(421, 9, 495, 23.5), screen=(421, 23.5, 495, 65), lamp_1=(420, 73, 430, 77.3), lamp_2=(486, 73, 496.5, 77.3)).items()}
     B = view(f, (522, 0, 604, 91), s2, sz, 563, 90.7, thr=190, flip=-1, no=[]); s = B['image']['box']
     return dict(size=dict(length=11.88, width=2.5, height=2.88, wheelbase=5.875, wheel=.478, mid=-.32), views=dict(side=S, front=F, rear=B, top=plan(5.625, -6.27, 1.25, .30, .13)))
+
+
+def bus12e():
+    f = 'solaris-urbino-12-cng.png'; s = 5.90 / 712.5; ox, oz = 893.75, 458; S = view(f, (127, 116, 1577, 457), s, s, ox, oz, no=[(1556, 150, 1577, 174), (243, 423, 481, 470), (592, 423, 1192, 470), (1307, 423, 1577, 470)] + [(x, int(403 + (x - 100) * .1257 + 2.5), x + 8, 470) for x in range(120, 243, 8)])      # (not the mirror's arm, the lines of the approach angles, the ground)
+    X = lambda p: (p + 100 - ox) * s; Z = lambda p: (oz - p) * s; S['lines'] = {n: rect(X(a), Z(d), X(c), Z(b)) for n, (a, b, c, d) in dict(door_front=(1260, 178, 1423, 418), door_middle=(634, 184, 800, 418), door_rear=(146, 178, 310, 418), window_1=(1078, 173, 1256, 308), window_2=(943, 173, 1076, 308), window_3=(807, 173, 940, 308), window_4=(452, 173, 631, 308), window_5=(316, 173, 449, 308), window_6=(50, 173, 142, 308)).items()}
+    s2 = 2.55 / 306; F = view(f, (1905, 115, 2216, 456), s2, s2, 2060.7, 456.5, thr=200, no=[(1880, 110, 1918, 120), (1880, 146, 1907, 222), (2213, 146, 2240, 232)], fill=[(1917, 418, 1951, 456), (2171, 418, 2206, 456)]); Y = lambda p: (p - 2060.7) * s2; ZF = lambda p: (456.5 - p) * s2
+    F['lines'] = dict(sign_glass=rect(Y(1940), ZF(178), Y(2181), ZF(129)), screen=rect(Y(1908), ZF(312), Y(2213), ZF(178)))
+    R = dict(outline=[[-a, c] for a, c in F['outline']], lines={}, derived=True)
+    return dict(size=dict(length=11.98, width=2.55, height=2.85, wheelbase=5.90, wheel=.478, mid=-.35), hide=['mirror', 'wiper', 'aerial', 'air_conditioner', 'battery_case', 'roof_junction', 'plate', 'inner_tyre', 'inner_rim'], views=dict(side=S, front=F, rear=R, top=plan(5.641, -6.341, 1.275, .34, .14, .07, .015)))
 
 
 def plan(xf, xr, w, rf, rr, cf=.09, cr=.02):

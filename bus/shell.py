@@ -92,10 +92,11 @@ def lamp_round(b, name, k, c, r, mats, D, parent, out, sys='lights', cover='lens
 
 
 def shell(b):
-    S, K = b.S, b.k; vt = float(K.v_of(S['band_top'])); vs = K.zs; F = S['front']; R_ = S['rear']
+    S, K = b.S, b.k; vt = float(K.v_of(S['band_top'])); vF = float(K.v_of(S.get('front_top', S['band_top'])));     # (the ends' glass may go higher than the flanks')
+    vs = K.zs; F = S['front']; R_ = S['rear']
     uf = float(K.side([[S['x_front'], 1.5]])[0, 0]); ur = float(K.side([[S['x_rear'], 1.5]])[0, 0]); W2 = 2 * K.S
     us = np.linspace(-uf - .5, W2 + .5, 260); xs = K._at(np.where(us > K.S, us - W2, us), np.full(260, S['sill'](0)))[:, 0]; SILL = Polygon(np.vstack([[us[0], -1], np.column_stack([us, S['sill'](xs)]), [us[-1], -1]])); b.sill = SILL.union(sbox(-W2, -1, 0, 0)); import shapely.affinity as sa; b.sill = SILL.union(sa.translate(SILL, -W2, 0)); sill = lambda k, *a: b.sill
-    faces = {'F': sbox(-uf, vs, uf, vt), 'L': sbox(uf, vs, ur, vt), 'R': sbox(-ur, vs, -uf, vt), 'B': sbox(ur, vs, W2 - ur, vt)}
+    faces = {'F': sbox(-uf, vs, uf, vF), 'L': sbox(uf, vs, ur, vt), 'R': sbox(-ur, vs, -uf, vt), 'B': sbox(ur, vs, W2 - ur, vF)}
     holes = []                                              # what the frame behind must leave open
     b.group('chassis', 'car', (0, 0, 0), 'chassis'); b.group('body', 'chassis', (0, 0, 0), 'body')
     out = {'L': (0, .9, 0), 'R': (0, -.9, 0), 'F': (1.1, 0, 0), 'B': (-1.1, 0, 0)}
@@ -122,7 +123,7 @@ def shell(b):
         panel(b, 'panel_%s_rest' % sg, k, rest.buffer(-.01).buffer(.01), 'body', out[k])
         for i, (x, z) in enumerate(S['markers'][k]): marker(b, 'side_marker_%s_%d' % (sg, i + 1), k, (x, z), np.array(out[k]) * 1.3)
     # the roof's edge, all the way round, and the roof
-    for n, a, c, o in (('left', uf, ur, (0, .7, .4)), ('right', -ur, -uf, (0, -.7, .4)), ('front', -uf, uf, (.8, 0, .4)), ('rear', ur, W2 - ur, (-.8, 0, .4))): panel(b, 'cantrail_' + n, n[0].upper() if n != 'rear' else 'B', sbox(a, vt, c, K.vmax + .008), 'body', o, t=.02, mat='body_a')
+    for n, a, c, o in (('left', uf, ur, (0, .7, .4)), ('right', -ur, -uf, (0, -.7, .4)), ('front', -uf, uf, (.8, 0, .4)), ('rear', ur, W2 - ur, (-.8, 0, .4))): panel(b, 'cantrail_' + n, n[0].upper() if n != 'rear' else 'B', sbox(a, vt if n in ('left', 'right') else vF, c, K.vmax + .008), 'body', o, t=.02, mat='body_a')
     b.add('roof_skin', K.roof(), 'body_a', 'body', 'roof', (0, 0, .9))
     b.faces, b.holes, b.uf, b.ur, b.vt = faces, holes, uf, ur, vt
     front(b, faces['F'], out['F']); rear(b, faces['B'], out['B'])
