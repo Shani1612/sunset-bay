@@ -4,6 +4,14 @@
 (function (root) {
 'use strict';
 const CarRig = root.CarRig || require('../car/car_rig.js');
+/* what a dark window shows at night: a bright ceiling, backs of seats, poles; the windscreen, before a driver's dark place, less */
+const BUS_IN = `
+vec3 busIn(vec3 p,vec3 n){float side=step(.6,abs(n.x)),z=side>.5?p.z:p.x+7.;float h=clamp((p.y-1.05)/1.35,0.,1.);
+ vec3 c=mix(vec3(.050,.047,.042),vec3(.24,.225,.19),smoothstep(.1,.95,h));
+ float s=fract(z/.78),id=floor(z/.78);float seat=smoothstep(.10,.16,s)*(1.-smoothstep(.66,.74,s))*(1.-smoothstep(.24,.30,h-.05*fract(id*.37)));
+ c=mix(c,vec3(.014,.030,.085),seat*side*.85);float q=abs(fract(z/1.56+.2)-.5)*1.56;c=mix(c,vec3(.30,.19,.02),(1.-smoothstep(.014,.026,q))*side*.8);
+ return c*mix(.45,1.,side);}
+`;
 class BusRig extends CarRig {
   constructor(scene, THREE, opt) {
     super(scene, THREE, opt); const p = this.meta.prefix + '_', V = a => new THREE.Vector3().fromArray(a); this.pre = p; this.steers = []; this.wheels = []; this.wipes = [];
@@ -27,7 +35,27 @@ class BusRig extends CarRig {
     if (this.exploded) for (const o of this.parts) o.position.add(this._v.copy(o.userData.offL).multiplyScalar(this.exploded));
     if (!this.inn) this.inn = ['liner', 'liner_dark', 'ceiling', 'vinyl', 'seat_cloth', 'seat_cloth2', 'seat_shell', 'pole', 'strap', 'dash', 'step_edge', 'body_in', 'leather'].map(n => this.mats[n]).filter(m => m).map(m => { m.emissive = m.color.clone(); m.emissiveIntensity = 0; return m; });   // the inside, lit by its own lamps
     if (!this.ownInside) for (const m of this.inn) m.emissiveIntensity = (S.lamps.dome || 0) * (m.name === 'ceiling' ? .55 : m.name === 'pole' ? .30 : .40);
+    if (this.U) { const L = S.lamps; ['drl', 'low', 'high', 'tail', 'brake', 'indL', 'indR', 'reverse', 'dome', 'door', 'sign', 'gauge'].forEach((k, i) => this.U.uL.value[i] = L[k] || 0); this.U.uDome.value = L.dome || 0; this.U.uSign.value = (L.sign || 0) * 1.3; }
+    const shut = N[this.pre + 'doors_shut']; if (shut) { let any = 0; for (const h of this.hinges) if (S.open[h.key] > .001) any = 1; shut.visible = !any; for (const h of this.hinges) if (h.key !== 'ramp') h.o.visible = !!any; }
     for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6) * (m.userData.k || 1); }
+  }
+  /* the game's levels (bus/lods.py): colour, metalness and lamps on the points, one material for each way of drawing */
+  material(src) {
+    const n = src.name, T = this.T; if (!/^(Solid|Glass|Lamps|LampsG|Signs)$/.test(n)) return super.material(src); if (this.mats[n]) return this.mats[n];
+    const U = this.U || (this.U = { uL: { value: new Float32Array(12) }, uDome: { value: 0 }, uSign: { value: 0 } }), glass = n === 'Glass' || n === 'LampsG', lamp = n[0] === 'L', sign = n === 'Signs', m = new (glass || lamp ? T.MeshPhysicalMaterial : T.MeshStandardMaterial)({ roughness: sign ? .4 : .5, metalness: 0, transparent: glass, depthWrite: !glass }); m.name = n; if (sign) m.map = m.emissiveMap = this.atlas(), m.emissive.set(0xffffff);
+    m.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, U); sh.vertexShader = (sign ? '' : 'attribute vec4 _col;varying vec4 vC;') + 'attribute vec4 _mr;varying vec4 vM;varying vec3 vP;varying vec3 vQ;' + (lamp ? 'uniform float uL[12];varying float vL;' : '') + '\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvM=_mr;vP=position;vQ=normal;' + (sign ? '' : 'vC=_col;') + (lamp ? 'int li=int(_col.a*16.0);vL=0.0;for(int i=0;i<12;i++)if(i==li)vL=uL[i];' : ''));
+      let f = (sign ? '' : 'varying vec4 vC;') + 'varying vec4 vM;varying vec3 vP;varying vec3 vQ;uniform float uDome;uniform float uSign;' + (lamp ? 'varying float vL;' : '') + BUS_IN + '\n' + sh.fragmentShader;
+      if (lamp) f = f.replace('#include <color_fragment>', 'diffuseColor=vec4(vC.rgb*vC.rgb,' + (glass ? '.62' : '1.') + ');').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vM.rgb*vM.rgb*vL*vM.a*' + (this.opt.glow || 2.6).toFixed(2) + ';').replace('float roughnessFactor = roughness;', '').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=.2;');
+      else if (sign) f = f.replace('#include <map_fragment>', '#include <map_fragment>\nif(vM.x>.5)diffuseColor.rgb*=.12;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=step(.5,vM.x)*uSign;');
+      else f = f.replace('#include <color_fragment>', 'float win=step(.9,vM.z);diffuseColor=vec4(vC.rgb*vC.rgb,' + (glass ? 'vC.a' : '1.') + ');diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.17,.15,.125),vM.w*.5);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(vM.y,.95,vM.w);').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vM.x*(1.-vM.w*.9);').replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=mix(diffuseColor.rgb*vM.z*1.7,busIn(vP,vQ),win)*uDome;').replace('#include <aomap_fragment>', glass ? '' : 'reflectedLight.indirectDiffuse*=vC.a;reflectedLight.indirectSpecular*=vC.a;');
+      sh.fragmentShader = f; };
+    m.customProgramCacheKey = () => 'bus' + n; return this.mats[n] = m;
+  }
+  /* every sign and plate of a bus in one picture (the places: CELL in lods.py) */
+  atlas() {
+    if (this._at1) return this._at1; const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const t = this._at1 = new this.T.CanvasTexture(c); t.encoding = this.T.sRGBEncoding; t.anisotropy = 8; const g = c.getContext('2d'); g.fillStyle = '#050505'; g.fillRect(0, 0, 1024, 640);
+    for (const [k, x, y, w, h] of [['plate', 0, 344, 416, 88], ['hazard', 424, 344, 352, 88], ['bus_dials', 0, 440, 420, 200], ['validator', 430, 440, 137, 190]]) { const f = CarRig.face(this.T, k); if (f) g.drawImage(f.image, x, y, w, h); } return t;
   }
   _inv(p, o) { const L = []; while (o && o !== this.car) { L.push(o); o = o.parent; } for (let i = L.length; i--;) p.sub(L[i].position).applyQuaternion(this._q.copy(L[i].quaternion).invert()); return p; }
   explode(k) { if (!this._ex) super.explode(0); this.exploded = k; this.update(); }
@@ -35,9 +63,10 @@ class BusRig extends CarRig {
   setLine(num, he, en, next) {
     const T = this.T; if (typeof document === 'undefined') return; this.line = [num, he, en, next]; this.lang = 0; if (!this.sg) { this.sg = {}; for (const n of ['sign_front', 'sign_side', 'sign_rear', 'sign_next']) { const m = this.mats[n]; if (!m) continue; let o = null; this.root.traverse(q => { if (q.isMesh && q.material === m) o = q; }); let h = o; while (h && !(h.userData && h.userData.face)) h = h.parent; if (!h) continue; const f = h.userData.face, c = document.createElement('canvas'); c.height = n === 'sign_next' ? 256 : 160; c.width = Math.round(c.height * f[0] / f[1]);
       const t = new T.CanvasTexture(c); t.encoding = T.sRGBEncoding; t.anisotropy = 8; t.wrapS = t.wrapT = T.RepeatWrapping; t.offset.set(.5, .5); t.repeat.set((n === 'sign_front' || n === 'sign_side' ? 1 : -1) / f[0], 1 / f[1]); if (n === 'sign_front') t.repeat.x *= 1; m.map = m.emissiveMap = t; m.color.setScalar(.35); m.needsUpdate = true; this.sg[n] = { c, t }; } }
+    if (this._at1) for (const [n, x, y, w, h] of [['sign_front', 0, 0, 1024, 170], ['sign_side', 0, 176, 768, 160], ['sign_rear', 776, 176, 240, 120], ['sign_next', 784, 304, 240, 135]]) { const c = document.createElement('canvas'); c.width = w; c.height = h; this.sg[n] = { c, t: { set needsUpdate(v) {} }, x, y }; }
     this.showLang(0);
   }
-  showLang(l) { this.lang = l; const [num, he, en, next] = this.line || []; for (const n in this.sg || {}) { const { c, t } = this.sg[n]; BusRig.sign(c, n, num, l ? en : he, l, next); t.needsUpdate = true; } }
+  showLang(l) { this.lang = l; const [num, he, en, next] = this.line || []; for (const n in this.sg || {}) { const { c, t } = this.sg[n]; BusRig.sign(c, n, num, l ? en : he, l, next); t.needsUpdate = true; if (this.sg[n].x !== undefined) { this._at1.image.getContext('2d').drawImage(c, this.sg[n].x, this.sg[n].y); this._at1.needsUpdate = true; } } }
   /* amber LEDs: the words are written small and every pixel becomes a round lamp */
   static sign(c, kind, num, dest, ltr, next) {
     const g = c.getContext('2d'), w = c.width, h = c.height; g.fillStyle = '#050505'; g.fillRect(0, 0, w, h); if (kind === 'sign_next') { g.fillStyle = '#0c2a55'; g.fillRect(0, 0, w, h); g.fillStyle = '#e9eef5'; g.fillRect(0, h * .30, w, h * .70); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ffffff'; g.font = '700 ' + h * .17 + 'px Arial,sans-serif'; g.fillText(ltr ? 'Next stop' : 'התחנה הבאה', w / 2, h * .16); g.fillStyle = '#0c2a55'; let s = h * .27; do { g.font = '800 ' + s + 'px Arial,sans-serif'; s -= 2; } while (g.measureText(next || dest || '').width > w * .92 && s > 12); g.fillText(next || dest || '', w / 2, h * .54); g.font = '600 ' + h * .13 + 'px Arial,sans-serif'; g.fillStyle = '#1b7f93'; g.fillText((ltr ? 'Line ' : 'קו ') + (num || ''), w / 2, h * .85); return; }
