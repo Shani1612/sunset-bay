@@ -48,13 +48,21 @@ async function b64Bytes(t){const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWit
   for(let i=0;i<n;i+=S){const c=t.slice(i,i+S);if(Uint8Array.fromBase64){const p=Uint8Array.fromBase64(c);b.set(p,o);o+=p.length;}else{const d=atob(c);for(let k=0;k<d.length;k++)b[o++]=d.charCodeAt(k);}
     if(i+S<n)await new Promise(r=>setTimeout(r,0));}
   return b;}
+// (a model packed by tools/test/glb_shuf.py, a 3 in its header: its bytes put back in their order)
+function unshuf(B){const h=new Uint8Array(B);if(h[0]!==103||h[4]!==3)return B;h[4]=2;const n=new DataView(B).getUint32(12,true),j=JSON.parse(new TextDecoder().decode(h.subarray(20,20+n))),K={},
+  CS={5120:1,5121:1,5122:2,5123:2,5125:4,5126:4},NC={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT2:4,MAT3:9,MAT4:16};
+  for(const a of j.accessors)if(a.bufferView!==undefined)K[a.bufferView]=[CS[a.componentType],NC[a.type]];
+  j.bufferViews.forEach((v,i)=>{if(!K[i]||v.extensions)return;const [c,w]=K[i],s=v.byteStride||c*w,m=Math.floor(v.byteLength/s);if(m<2)return;const at=28+n+(v.byteOffset||0),x=h.slice(at,at+m*s);
+    for(let k=0;k<s;k++)for(let q=0,p=k*m,o=at+k;q<m;q++,p++,o+=s)h[o]=x[p];
+    if(w===1&&c>1&&s===c){const d=new DataView(B,at,m*s);let t=0;if(c===2)for(let q=0;q<m;q++){t=t+d.getUint16(q*2,true)&65535;d.setUint16(q*2,t,true);}else for(let q=0;q<m;q++){t=t+d.getUint32(q*4,true)>>>0;d.setUint32(q*4,t,true);}}});
+  return B;}
 // (the nine cars' light models come together in one file, a line each: the page may hold 512 files)
 let carPack=null;   // (a phone's own file: the lighter models)
 function carText(k){carPack=carPack||fetch(MOBILE?'assets/car/phone.txt':'assets/car/light.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' cars');return r.text();});
   return carPack.then(t=>{const i=t.indexOf('\\n'+k+' ');if(i<0)throw new Error('car '+k);const e=t.indexOf('\\n',i+1);return t.slice(i+k.length+2,e);});}
 function b64File(url){const car=/^assets\\/car\\/([a-z]+)(?:_m)?\\.glb$/.exec(url);return (car?carText(car[1]):fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();})).then(t=>{
   return b64Bytes(t.trim());}).then(b=>{if(b[0]!==31||b[1]!==139)return b.buffer;
-  if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});}
+  if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}).then(unshuf);}
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
 function loadB64(url,onLoad,onProgress,onError){
   manager.itemStart(url);
@@ -94,7 +102,7 @@ s = s[:i] + """let busPack=null;
 function busBytes(n){const full=n.endsWith('_lod0'),get=u=>fetch(u).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+u);return r.text();});
   if(!full)busPack=busPack||get('assets/bus/light.txt');
   return (full?get('assets/bus/'+n+'.txt'):busPack.then(t=>{const i=t.indexOf('\\n'+n+' ');if(i<0)throw new Error('bus '+n);return t.slice(i+n.length+2,t.indexOf('\\n',i+1));})).then(t=>b64Bytes(t.trim()))
-    .then(b=>typeof DecompressionStream==='undefined'?gunz(b).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());}""" + s[j:]
+    .then(b=>typeof DecompressionStream==='undefined'?gunz(b).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).then(unshuf);}""" + s[j:]
 # the map's squares (some 120 small files): one file, a line each
 a = "function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});"
 assert s.count(a) == 1

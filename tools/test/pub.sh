@@ -16,7 +16,9 @@ for w in light: phone:_m; do { echo; for k in $KINDS; do printf '%s ' $k; cat "$
 for k in $KINDS; do rm -f "$PUB/assets/car/$k.glb.txt" "$PUB/assets/car/${k}_m.glb.txt"; done
 # the buses: the light levels in one file (a line each), the whole ones a file each; the map's squares in one file
 rm -f "$PUB"/assets/bus.glb.txt "$PUB"/assets/bus_report.json "$PUB"/assets/tlv/t_*; mkdir -p "$PUB/assets/bus"
-{ echo; for f in city/assets/bus/*_lod[12].glb.gz; do printf '%s ' "$(basename "$f" .glb.gz)"; base64 -w0 "$f"; echo; done; } >"$PUB/assets/bus/light.txt"
-for f in city/assets/bus/*_lod0.glb.gz; do base64 -w0 "$f" >"$PUB/assets/bus/$(basename "$f" .glb.gz).txt"; done
+{ echo; for f in city/assets/bus/*_lod[12].glb.gz; do printf '%s ' "$(basename "$f" .glb.gz)"; "${PY:-python3}" tools/test/glb_shuf.py <"$f"; echo; done; } >"$PUB/assets/bus/light.txt"
+for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.py <"$f" >"$PUB/assets/bus/$(basename "$f" .glb.gz).txt"; done
 { echo; for f in city/assets/tlv/t_*.json.txt; do printf '%s ' "$(basename "$f" .json.txt)"; tr -d '\n' <"$f"; echo; done; } >"$PUB/assets/tlv/tiles.txt"
+# the full cars and the Azrieli towers: packed smaller (a version holds 256 MB), once each
+for f in "$PUB"/assets/car/*_full.glb.txt "$PUB/assets/azn.glb.txt"; do base64 -d "$f" | "${PY:-python3}" tools/test/glb_shuf.py >"$f.n"; mv "$f.n" "$f"; done
 rmdir "$PUB/.t"; find "$PUB" -type f | wc -l
