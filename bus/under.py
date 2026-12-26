@@ -23,19 +23,20 @@ def wheel_shapes(R=.478, w=.275, rim=.286):
 
 
 def wheels(b):
-    S = b.S; tr, wo, wi, face, back, hole, nut = wheel_shapes(*S['wheel']); hb = .1405
+    S = b.S; k = S['wheel'][0] / .478 if S.get('van') else 1; tr, wo, wi, face, back, hole, nut = wheel_shapes(*(q / k for q in S['wheel'])); hb = .1405
     for ax in S['axle']:
         x, R, n = ax['x'], S['wheel'][0], ax['n']; front = ax['steer']; b.group('axle_' + n, 'car', (x, 0, ax.get('z', R)), 'axles', axle=1)
         for sd, sg in (('left', 1), ('right', -1)):
-            yw = ax['y']; hn = 'hub_%s_%s' % (n, sd); b.group(hn, 'axle_' + n, (x, sg * (yw - (0 if front else .16)), R), 'axles', **({'steer': 1 if x > 0 else -1} if front else {}))
-            W = 'wheel_%s_%s' % (n, sd); b.group(W, hn, (x, sg * yw, R), 'wheels', wheel=round(R, 4)); P = lambda g: (g if sg > 0 else g.flip()).at(x, sg * yw, R); o = lambda d: (0, sg * d, 0); put = lambda nm, g, m, d, par=W: b.add(nm, P(g), m, par, 'wheels', o(d))
+            yw = ax['y']; hn = 'hub_%s_%s' % (n, sd); b.group(hn, 'axle_' + n, (x, sg * (yw - (0 if front else .16 * k)), R), 'axles', **({'steer': 1 if x > 0 else -1} if front else {}))
+            W = 'wheel_%s_%s' % (n, sd); b.group(W, hn, (x, sg * yw, R), 'wheels', wheel=round(R, 4)); P = lambda g: (g if sg > 0 else g.flip()).scale(k).at(x, sg * yw, R); o = lambda d: (0, sg * d, 0); put = lambda nm, g, m, d, par=W: b.add(nm, P(g), m, par, 'wheels', o(d))
             dz = 0 if front else -(.120 + .062)                 # the rear wheels' discs sit deep: outer face to face with the inner one
             put(W + '_tyre', tr, 'tread', 1.1); put(W + '_tyre', wo, 'rubber', 0); put(W + '_tyre', wi, 'rubber', 0)
-            f = face if front else rear_disc(S['wheel']); put(W + '_rim', f, ax.get('rim', 'satin'), .85); put(W + '_rim', back, 'satin_dark', 0); z = .120 if front else -.046; put(W + '_rim', hole.at(0, z - .004, 0), 'void', 0)
-            for i in range(10): q = 2 * np.pi * i / 10; put('%s_nut_%d' % (W, i + 1), nut.at(.1675 * np.cos(q), z, .1675 * np.sin(q)), 'zinc', 1.4)
+            f = face if front else rear_disc([q / k for q in S['wheel']]); put(W + '_rim', f, ax.get('rim', 'satin'), .85); put(W + '_rim', back, 'satin_dark', 0); z = .120 if front else -.046; put(W + '_rim', hole.at(0, z - .004, 0), 'void', 0)
+            nn = 6 if S.get('van') else 10
+            for i in range(nn): q = 2 * np.pi * i / nn; put('%s_nut_%d' % (W, i + 1), nut.at(.1675 * np.cos(q), z, .1675 * np.sin(q)), 'zinc', 1.4)
             cap = lathe([(0, z + .075), (.06, z + .074), (.095, z + .062), (.108, z + .03), (.112, z), (.139, z), (.139, z - .03)][::-1], 40, 'y') if front else lathe([(0, z + .16), (.085, z + .158), (.105, z + .145), (.110, z + .05), (.122, z + .045), (.125, z), (.139, z), (.139, z - .03)][::-1], 40, 'y'); put(W + '_hub_cap', cap, 'steel', 1.25)
             if not front:
-                put(W + '_hub_cap', join([cyl(.009, .012, .002, 8, 'y').at(.092 * np.cos(q), z + .150, .092 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 8, endpoint=False)]), 'zinc', 0); W2 = 'wheel_%s_%s_inner' % (n, sd); g_ = lambda g: g.at(0, -.325, 0); put(W2 + '_tyre', g_(tr), 'tread', .45, W); put(W2 + '_tyre', g_(wo), 'rubber', 0, W); put(W2 + '_tyre', g_(wi), 'rubber', 0, W); put(W2 + '_rim', g_(rear_disc(S['wheel']).flip()), 'satin_dark', .30, W); put(W2 + '_rim', g_(back), 'satin_dark', 0, W)
+                put(W + '_hub_cap', join([cyl(.009, .012, .002, 8, 'y').at(.092 * np.cos(q), z + .150, .092 * np.sin(q)) for q in np.linspace(0, 2 * np.pi, 8, endpoint=False)]), 'zinc', 0); W2 = 'wheel_%s_%s_inner' % (n, sd); g_ = lambda g: g.at(0, -.325, 0); put(W2 + '_tyre', g_(tr), 'tread', .45, W); put(W2 + '_tyre', g_(wo), 'rubber', 0, W); put(W2 + '_tyre', g_(wi), 'rubber', 0, W); put(W2 + '_rim', g_(rear_disc([q / k for q in S['wheel']]).flip()), 'satin_dark', .30, W); put(W2 + '_rim', g_(back), 'satin_dark', 0, W)
             put(W + '_valve', tube(smooth_path([(.225, z - .03, 0), (.240, z + .02, 0), (.246, z + .05, 0)], 5), .005, 8), 'brass', 1.3)
             # the brake: a disc and its caliper, on the hub
             yi = .015 if front else -.36; bk = lambda g: P(g.at(0, yi, 0)); b.add(hn + '_brake_disc', bk(lathe([(.10, -.022), (.215, -.022), (.215, -.004), (.19, -.002), (.19, .002), (.215, .004), (.215, .022), (.10, .022)], 48, 'y')), 'disc_face', W, 'axles', o(.12)); b.add(hn + '_caliper', bk(box(.16, .15, .22, .03).at(-.19, 0, .03) + cyl(.075, .13, .01, 20, 'y').at(-.19, -.20, .06)), 'cast_iron', hn, 'axles', (-.4, sg * .05, .1))

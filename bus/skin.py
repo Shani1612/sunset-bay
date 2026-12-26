@@ -17,8 +17,9 @@ def bez(a, b, c, d, n):
 
 
 class Skin:
-    def __init__(s, xf, xr, w, zsill, ztop, front, rear, side, R=.14, rf=.30, cf=.10, rr=.12, cr=.03, tol=6., crown=.03):
+    def __init__(s, xf, xr, w, zsill, ztop, front, rear, side, R=.14, rf=.30, cf=.10, rr=.12, cr=.03, tol=6., crown=.03, slope=0):
         """front, rear, side: (z, inset) points; cf, cr: how far the nose and tail bulge; rf, rr: their corners' radii; R: the roof edge's."""
+        s.slope = slope      # (how far back a sloping front draws the flanks with it; 0: half a metre)
         s.W, s.xf, s.xr, s.R, s.zc, s.zs, s.crown, s.tol = w, xf, xr, R, ztop - R, zsill, crown, tol
         def end(x, c, r, sg):
             y = np.linspace(0, w - r, 60); P = np.column_stack([x - sg * c * (y / w) ** 2.2, y]); t = P[-1] - P[-2]; t /= np.linalg.norm(t); e = np.array([P[-1, 0] - sg * r, w])
@@ -40,7 +41,9 @@ class Skin:
         return PI(a, b)(np.clip(z, a[0], a[-1])) if len(a) > 1 else np.full(len(z), b[0])
     def ins(s, k, v): return np.interp(v, s.tab[k][:, 0], s.tab[k][:, 1])
     def _e(s, v): a = np.clip((v - s.zc) / s.R, 0, None); return s.R * (1 - np.cos(a)), np.where(v > s.zc, s.zc + s.R * np.sin(a), v)
-    def _w(s, x): return sstep(s.xa - .5, s.xa, x), sstep(s.xb + .5, s.xb, x)
+    def _w(s, x):
+        if s.slope: return np.clip((x - s.xa + s.slope) / s.slope, 0, 1), sstep(s.xb + .5, s.xb, x)
+        return sstep(s.xa - .5, s.xa, x), sstep(s.xb + .5, s.xb, x)
     def at(s, u, v, off=0.):
         u, v = np.asarray(u, float), np.asarray(v, float); p = s._at(u, v)
         return p if np.all(off == 0) else p + s.normal(u, v) * np.reshape(off, (-1, 1) if np.ndim(off) else ())
@@ -53,7 +56,7 @@ class Skin:
     def v_of(s, z): z = np.asarray(z, float); return np.where(z <= s.zc, z, s.zc + s.R * np.arcsin(np.clip((z - s.zc) / s.R, 0, np.sin(np.radians(82)))))
     def side(s, q, sg=1):
         q = np.asarray(q, float); v = s.v_of(q[:, 1]); e = s._e(v)[0]; x0 = q[:, 0].copy()
-        for _ in range(12): f, r = s._w(x0); x0 = np.clip(q[:, 0] + f * (s.ins('f', v) + e) - r * (s.ins('r', v) + e), s.P[-1, 0], s.P[0, 0])
+        for _ in range(60 if s.slope else 12): f, r = s._w(x0); x0 = np.clip(q[:, 0] + f * (s.ins('f', v) + e) - r * (s.ins('r', v) + e), s.P[-1, 0], s.P[0, 0])
         i = np.argsort(s.P[:, 0], kind='stable'); return np.column_stack([sg * np.interp(x0, s.P[i, 0], s.d[i]), v])
     def end(s, q, rear=False):
         q = np.asarray(q, float); v = s.v_of(q[:, 1]); e = s._e(v)[0]; y = np.abs(q[:, 0]) / (1 - (s.ins('s', v) + e) / s.W); n = s.nf if not rear else s.nb

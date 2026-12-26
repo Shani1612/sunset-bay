@@ -123,7 +123,7 @@ def shell(b):
         panel(b, 'panel_%s_rest' % sg, k, rest.buffer(-.01).buffer(.01), 'body', out[k])
         for i, (x, z) in enumerate(S['markers'][k]): marker(b, 'side_marker_%s_%d' % (sg, i + 1), k, (x, z), np.array(out[k]) * 1.3)
     # the roof's edge, all the way round, and the roof
-    for n, a, c, o in (('left', uf, ur, (0, .7, .4)), ('right', -ur, -uf, (0, -.7, .4)), ('front', -uf, uf, (.8, 0, .4)), ('rear', ur, W2 - ur, (-.8, 0, .4))): panel(b, 'cantrail_' + n, n[0].upper() if n != 'rear' else 'B', sbox(a, vt if n in ('left', 'right') else vF, c, K.vmax + .008), 'body', o, t=.02, mat='body_a')
+    for n, a, c, o in (('left', uf, ur, (0, .7, .4)), ('right', -ur, -uf, (0, -.7, .4)), ('front', -uf, uf, (.8, 0, .4)), ('rear', ur, W2 - ur, (-.8, 0, .4))): panel(b, 'cantrail_' + n, n[0].upper() if n != 'rear' else 'B', sbox(a, vt if n in ('left', 'right') else vF, c, K.vmax + .008).difference(unary_union(b.door_q if n in ('left', 'right') else [])), 'body', o, t=.02, mat='body_a')
     b.add('roof_skin', K.roof(), 'body_a', 'body', 'roof', (0, 0, .9))
     b.faces, b.holes, b.uf, b.ur, b.vt = faces, holes, uf, ur, vt
     front(b, faces['F'], out['F']); rear(b, faces['B'], out['B'])
@@ -198,7 +198,7 @@ def front(b, f, out):
     used = []
     ws = V(F['screen']); used.append(ws); b.holes.append(ws.buffer(-.04)); ins = ws.buffer(-F.get('frit', .05), join_style=1).intersection(V(rr(-9 if 0 else -K.W, F['screen_low'], K.W, 9 if 0 else F['screen_top'] - .04, .06)))
     pane(b, 'windscreen', 'F', ws, ins, 'pane_front', np.array(out) * 1.3)
-    q = ins.intersection(V(rr(-K.W, F['screen_top'] - .28, K.W, F['screen_top'], .0))); m = K.mesh(q, -.009); b.add('windscreen', Geo(m[0], m[2], m[1]), 'pane_band', 'body', 'glass')
+    q = ins.intersection(V(rr(-K.W, F['screen_top'] - F.get('tint', .28), K.W, F['screen_top'], .0))); m = K.mesh(q, -.009); b.add('windscreen', Geo(m[0], m[2], m[1]), 'pane_band', 'body', 'glass')
     if F.get('split'): sq = V(rr(-.012, F['screen_low'] - .1, .012, F['screen_top'], 0)).intersection(ws); m = K.mesh(sq, .003); b.add('windscreen_seal', Geo(m[0], m[2], m[1]) + rim(K, sq, .008, .003), 'rubber', 'body', 'glass', np.array(out) * 1.35)
     if F.get('sign_glass') is not None:
         g = V(F['sign_glass']); used.append(g); pane(b, 'sign_glass_front', 'F', g, V(rr(*F['sign'], .02)).buffer(.03), 'pane_front', np.array(out) * 1.3); b.holes.append(g.buffer(-.04))
@@ -222,6 +222,7 @@ def front(b, f, out):
     rest = rest.buffer(-.004).buffer(.004)
     for s, n in ((sbox(0, 0, 99, 99), 'left'), (sbox(-99, 0, 0, 99), 'right')): panel(b, 'front_corner_' + n, 'F', rest.intersection(s), 'body', out)
     for i, (y, z) in enumerate(F.get('top_lamps', ())): lp = K.lift(K.end([[y, z]]))[0]; b.add('front_top_marker_%d' % (i + 1), lathe([(0, .012), (.016, .010), (.022, 0)][::-1], 16).aim(lp - [.001, 0, 0], lp + [1, 0, 0]), 'L_markw', 'body', 'lights', np.array(out) * 1.4)
+    if F.get('grille'): from van import grille_front; grille_front(b)
     # the plate, the wipers, the mirrors
     y, z = F['plate']; p = K.lift(K.end([[y, z]]))[0]; g = box(.52, .012, .11, .004); m_ = lambda g, d=0: g.rot('z', 90).at(p[0] + .008 + d, y, z); b.add('plate_front', m_(box(.55, .012, .14, .004)), 'plastic_sm', 'body', 'lights', np.array(out) * 1.5, pivot=(p[0], y, z)); b.add('plate_front', quad_yz(p[0] + .0162, y, z, .52, .11), 'plate_f', 'body', 'lights')
     for i, w in enumerate(F['wipers']): wiper(b, 'wiper_%s' % ('left' if i == 0 else 'right'), w, np.array(out) * 1.5)

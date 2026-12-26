@@ -20,7 +20,7 @@ MOVE = ('hinge', 'steer', 'wheel', 'wipe', 'spin', 'bend')
 SHOWN = ('floor', 'ceiling', 'wall_', 'engine_tower', 'rear_wall', 'driver_partition', 'dashboard', 'seat_')     # what level 1 keeps of the inside: seen through an open door
 
 
-TOP = {}
+TOP = {}; VAN = []
 
 
 def keep(n, d, lv, ext):
@@ -28,19 +28,19 @@ def keep(n, d, lv, ext):
     if s == 'engine': return False                       # behind closed lids
     if lv == 0: return ext > .02
     if s in ('chassis',) or s == 'axles': return 'brake_disc' not in n and 'mud_flap' in n and lv == 1
-    if lv == 2 and n in ('floor', 'ceiling'): return True
+    if lv == 2 and (n in ('floor', 'ceiling') or n.startswith('wheel_box')): return True
     if s == 'interior': return lv == 1 and n.startswith(SHOWN) and 'seat_leg' not in n and not re.search('hatch|floor_plate', n)
-    if any(k in n for k in ('fog_lamp', 'tail_top')) and lv == 2: return n.startswith('fog') is False
+    if any(k in n for k in ('fog_lamp', 'tail_top')) and lv == 2 and not VAN: return n.startswith('fog') is False
     if any(k in n for k in ('_valve', '_nut_', 'inner_rim', 'aerial', 'plate_lamp')): return False
     if lv == 2 and (n.startswith('tail_cluster') or re.search('^door_[a-z]+_frame$', n)): return True
-    if lv == 2: return ext > .16 and not re.search('seal|(?<!cant)rail|_button|sill|_lamp$|post_tube|vent|frame$|inner_tyre|ramp|^door_\\w+_engine$|wiper|fan|grille_\\d|hub_cap|marker', n)
+    if lv == 2: return ext > .16 and not re.search('seal|(?<!cant)rail|_button|sill|_lamp$|post_tube|vent|frame$|inner_tyre|ramp|^door_\\w+_engine$|wiper|fan|grille_\\d|marker', n)
     return ext > .05 and not re.search('ramp|^door_\\w+_engine$|nozzle', n)
 
 
 def slack(n, d, lv):
     if lv == 0: return .0006 if 'tyre' in n else .0012 if d['sys'] in ('chassis', 'axles') else .0009 if d['sys'] == 'interior' else .0004
     if lv == 1: return .022 if d['sys'] == 'interior' else .006 if 'tyre' in n else .003
-    return .022 if 'tyre' in n or 'rim' in n else .003 if re.search('cantrail|roof_skin|bellows_frame', n) else .008
+    return .022 if 'tyre' in n or 'rim' in n or 'hub_cap' in n else .004 if 'wheel_arch' in n else .003 if re.search('cantrail|roof_skin|bellows_frame', n) else .008
 
 
 def tyre(V, o, k):
@@ -52,7 +52,7 @@ def tyre(V, o, k):
 
 
 def build(name, lv, S, N):
-    p = S['prefix'] + '_'; F = frames(N); mov = [n for n in N if any(k in N[n]['x'] for k in MOVE)] if lv < 2 else []; base = [p + 'chassis', p + 'body'] + [n for n in N if re.search(r'axle_\w+$', n) and N[n]['parent'] in ('car', p + 'rear_section')] + [p + q for q in ('rear_section', 'rear_chassis', 'rear_body', 'bellows') if p + q in N]
+    VAN[:] = [1] if S.get('van') else []; p = S['prefix'] + '_'; F = frames(N); mov = [n for n in N if any(k in N[n]['x'] for k in MOVE)] if lv < 2 else []; base = [p + 'chassis', p + 'body'] + [n for n in N if re.search(r'axle_\w+$', n) and N[n]['parent'] in ('car', p + 'rear_section')] + [p + q for q in ('rear_section', 'rear_chassis', 'rear_body', 'bellows') if p + q in N]
     if lv == 1: mov = [n for n in mov if 'steering_wheel' not in n and 'wiper' not in n and 'ramp' not in n]
     nodes = [n for n in N if n in mov or n in base]; near = {}
     def up(n):
@@ -75,6 +75,8 @@ def build(name, lv, S, N):
             elif len(t) > 12 and 'bellows' not in m: t = thin(t, V, NN, 0, slack(n, d, lv) / max(ext, 1e-3), .02 if lv == 0 else .008 if lv == 1 else .001, 0)
             if not len(t): continue
             if lv and m in ('sign_side', 'sign_rear'): V = V.copy(); k = 0 if m == 'sign_side' else 2; V[:, k] += edge[m] - V[:, k].min()     # (out to the dark glass, which would hide it)
+            if lv and VAN and m == 'sign_front':             # (laid on the raked glass, bent as it is)
+                from scipy.interpolate import griddata; g = np.vstack([v_ @ AX.T for m_, (v_, _, _) in N[p + 'windscreen']['geo']]); lo, hi = V.min(0), V.max(0); X, Y = [z.ravel() for z in np.meshgrid(np.linspace(lo[0], hi[0], 13), np.linspace(lo[1], hi[1], 3))]; V = np.column_stack([X, Y, griddata(g[:, :2], g[:, 2], (X, Y)) + .014]); NN = np.tile([0, 0, 1.], (39, 1)); t = np.array([q_ for r_ in range(2) for c_ in range(12) for a_ in [r_ * 13 + c_] for q_ in ((a_, a_ + 1, a_ + 14), (a_, a_ + 14, a_ + 13))])
             u, j = np.unique(t.ravel(), return_inverse=True); V, NN, t = V[u], NN[u], j.reshape(-1, 3); o, r = F[n]; R = qmat(r); one = np.ones((len(V), 1)); a = {}; tris += len(t); TOP[(lv, re.sub(r'\d+', '#', n[len(p):]))] = TOP.get((lv, re.sub(r'\d+', '#', n[len(p):])), 0) + len(t); fc = q.get('face'); lm = q.get('lamp')
             if fc:
                 k0 = fc.replace('_b', '') if fc not in ('bus_dials',) else fc; w, h = SIZE.get(k0) or face(n); L = (V - o) @ R; LN = NN @ R; x = np.argmax(np.abs(LN), 1); uv = np.where((x == 0)[:, None], L[:, [2, 1]], np.where((x == 1)[:, None], L[:, [0, 2]], L[:, [0, 1]])); uv = .5 + uv * np.array([-1 if fc in FLIP else 1, 1]) / (w, h); c = CELL[k0]; uv = np.clip(uv, 0, 1)
@@ -84,6 +86,7 @@ def build(name, lv, S, N):
             else:
                 g = q.get('glass'); dark = g and lv and d['sys'] in ('glass', 'doors') and 'sign' not in n; kind = 'Glass' if g and not dark else 'Solid'
                 if g and lv and not dark: kind = 'Solid' if 'sign' in n else kind
+                if lv and VAN and 'sign_front' in n: continue
                 if g and lv and 'sign' in n: continue     # (the sign's own picture stands behind it)
                 if g and lv and d['sys'] == 'lights': continue
                 md = dict(q); 

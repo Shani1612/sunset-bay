@@ -8,7 +8,7 @@ from doors import doors
 from cabin import cabin
 from under import wheels, under
 from buses import ALL
-import kit, joint, build as car
+import kit, joint, van, build as car
 from materials import M
 
 OUT = os.path.join(HERE, '..', 'city', 'assets', 'bus'); CACHE = os.path.join(HERE, '.cache')
@@ -19,7 +19,8 @@ def parts(name, quiet=0):
     for k in BASE: M[k]['c'] = S.get('paint', {}).get(k, BASE[k])            # (the livery's colours, each bus its own)
     b = B(S)
     for f in (shell, signs, roof_units, doors, cabin, wheels, under):
-        t = time.time(); f(b)
+        t = time.time(); (van.van_under if f is under and S.get('van') else f)(b)
+        if f is cabin and S.get('van'): van.lean(b)
         if not quiet: print('  %-10s %.1fs' % (f.__name__, time.time() - t), flush=True)
     N = {}
     for n in b.c.order:

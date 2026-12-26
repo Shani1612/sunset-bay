@@ -62,6 +62,14 @@ def midi():
     return dict(size=dict(length=8.60, width=2.40, height=2.85, wheelbase=3.72, wheel=.478, mid=-.36), hide=['mirror', 'wiper', 'aerial', 'air_conditioner', 'plate', 'inner_tyre', 'inner_rim', 'axle', 'differential', 'knuckle', 'air_spring', 'damper', 'link_', 'mud_flap', 'beam', 'cross_member', 'track_rod', 'drag_link'], views=dict(side=S, front=F, rear=R, top=plan(3.940, -4.660, 1.20, .30, .13, .10, .02)))
 
 
+def sherut():
+    f = 'MercedesBenz_Sprinter_City_2016.gif'; s = 4.325 / 1374; ox, oz = 1232.5, 892; S = view(f, (30, 0, 2255, 892), s, s, ox, oz, thr=215, no=[(662, 800, 1800, 892), (30, 800, 430, 892), (2042, 800, 2255, 892)], fill=[(470, 650, 620, 800), (1840, 650, 2000, 800)]); X = lambda p: (p - ox) * s; Z = lambda p: (oz - p) * s
+    S['lines'] = {n: rect(X(a), Z(d), X(c), Z(b)) for n, (a, b, c, d) in dict(door=(1125, 127, 1570, 784), windows=(135, 210, 1117, 453)).items()}
+    F = view(f, (3286, 20, 3932, 892), s, s, 3609, oz, thr=215, no=[(3200, 360, 3289, 500), (3929, 360, 4000, 500), (3286, 889, 3932, 895)], fill=[(3295, 700, 3370, 889), (3848, 700, 3923, 889)]); Y = lambda p: (p - 3609) * s; F['lines'] = dict(screen=[[Y(a), Z(c)] for a, c in ((3347, 225), (3871, 225), (3892, 442), (3326, 442), (3347, 225))])
+    R = view(f, (4343, 20, 4982, 892), s, s, 4662.5, oz, thr=215, flip=-1, no=[(4200, 360, 4350, 500), (4978, 360, 5070, 500), (4343, 889, 4982, 895)], fill=[(4352, 700, 4500, 889), (4826, 700, 4974, 889)])
+    return dict(size=dict(length=6.96, width=2.01, height=2.72, wheelbase=4.325, wheel=.36, mid=-.295), hide=['mirror', 'wiper', 'aerial', 'plate'], views=dict(side=S, front=F, rear=R, top=plan(3.185, -3.776, 1.005, .46, .16, .15, .03)))
+
+
 def plan(xf, xr, w, rf, rr, cf=.09, cr=.02):
     """Where no plan is drawn: from the drawn length and width, and the corners as photographs show them."""
     a = np.radians(np.linspace(0, 90, 12)); y = np.linspace(-(w - rf), w - rf, 21); r = []
