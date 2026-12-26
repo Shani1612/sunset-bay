@@ -2,7 +2,7 @@
    (echo 'window.KS="hatch city";window.VS="front,rear";'; cat tools/test/car_detail.js) | curl -s --data-binary @- 127.0.0.1:9099/eval
    Views: front rear side roof wheel lamp tail mirror cabin doors boot bonnet and by distance d15 d40 d60 d100 d150. NIGHT is as the game's clock is. */
 (async()=>{const T=g.prof.TLVT,pl=g.player,D=g.dev,wait=()=>new Promise(r=>setTimeout(r,25)),out=[];
-const COL={hatch:'#a51d1f',city:'#d9a400',sedan:'#59636b',wagon:'#27406b',cross:'#4d5b45',suv:'#b08d57',pickup:'#7c1518',van:'#a9aaa8',coupe:'#1d4f8f',taxi:'#a9aaa8'};
+const COL={hatch:'#3c0b0c',city:'#10233d',sedan:'#202226',wagon:'#0d172b',cross:'#0f211b',suv:'#23271c',pickup:'#33090f',van:'#141619',coupe:'#0b0c0e',taxi:'#141619'};
 if(!window.__at){const P=[330,48];pl.x=P[0];pl.z=P[1];pl.y=.2;g.freeCam([P[0],3,P[1]],[P[0]+5,2,P[1]],50,true);const t0=performance.now();
   for(let i=0;i<300&&performance.now()-t0<60000;i++){g.tick(2,1/30);if(i%6===0)g.step(1,1/60);await wait();if(i>90&&!g.warm())break;}
   let sun;g.scene.traverse(o=>{if(o.isDirectionalLight&&o.castShadow)sun=o;});const d=sun.position.clone().sub(sun.target.position).normalize(),L=[],S=[];
@@ -11,7 +11,7 @@ if(!window.__at){const P=[330,48];pl.x=P[0];pl.z=P[1];pl.y=.2;g.freeCam([P[0],3,
   for(const o of L){o.ok=0;if(o.side>.1)for(const f of [-2,0,2]){R.set(new THREE.Vector3(o.x+Math.sin(o.a)*f,o.y+2.6,o.z+Math.cos(o.a)*f),d);R.far=80;try{if(!R.intersectObjects(S,false).length)o.ok++;}catch(e){}}}
   L.sort((a,b)=>b.ok-a.ok||b.side-a.side);window.__at=L[0];}
 const S=window.__at,s=Math.sin(S.a),q=Math.cos(S.a);
-for(const k of (window.KS||'hatch').split(' ')){const c=g.prof.makeCar(k,window.HEX||COL[k]);if(!/pickup|van|taxi/.test(k))Object.assign(c,{tint:window.TINT===undefined?.5:TINT,two:false,rack:window.RACK||0,rimI:0,rimC:null});if(window.__last)window.__last.hidden=true;window.__last=c;c.dirt=.25;
+for(const k of (window.KS||'hatch').split(' ')){const c=g.prof.makeCar(k,window.HEX||COL[k]);if(!/pickup|van|taxi/.test(k))Object.assign(c,{tint:window.TINT===undefined?.5:TINT,two:false,rimI:0,rimC:null});if(window.__last)window.__last.hidden=true;window.__last=c;c.dirt=.25;
   const X=c.vis?c.vis.T.x:D(`CARS['${k==='taxi'?'taxi':k}']`).x,hl=c.len/2,hw=c.hw;
   let turn=0;const clear=()=>{c.hidden=false;c.mode='parked';c.x=S.x;c.z=S.z;c.y=S.y;c.a=c.prevA=S.a+(turn||0);c.v=c.vx=c.vz=0;for(const o of g.cars)if(o!==c&&Math.hypot(o.x-c.x,o.z-c.z)<(window.CLR||13)&&T.cars.includes(o))o.hidden=true;for(const p of g.peds)if(p.g&&Math.hypot((p.x||0)-c.x,(p.z||0)-c.z)<6)p.g.visible=false;};
   // (f forward, l to its left, h up, all from the car's middle on the ground)

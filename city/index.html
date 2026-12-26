@@ -1437,14 +1437,22 @@ function cubeStep(){const J=CUBES[0];if(!J||WARM.q.length&&!J.i&&(J.w=(J.w||0)+1
 // ---- the street in the cars' paint, glass and chrome (a computer): a picture round the player from the bumpers' height,
 // taken again as they move on, the old one fading into the new. Only what stands there: where the sky is it stays empty, and
 // the sky's own, brighter picture shows (car materials: carEnv)
-const STREET={on:!MOBILE&&lookN('street',1),R:[],i:0,busy:false,t:-9,U:{sA:{value:null},sB:{value:null},sK:{value:0},sOn:{value:0},sPA:{value:new THREE.Vector4()},sPB:{value:new THREE.Vector4()}},n:-1};
+const STREET={on:!MOBILE&&lookN('street',0),R:[],i:0,busy:false,t:-9,U:{sA:{value:null},sB:{value:null},sK:{value:0},sOn:{value:0},sPA:{value:new THREE.Vector4()},sPB:{value:new THREE.Vector4()}},n:-1};
 const STREET_GLSL=`uniform samplerCube sA;uniform samplerCube sB;uniform float sK;uniform float sOn;uniform vec4 sPA;uniform vec4 sPB;
 vec4 street1(samplerCube T,vec4 P,vec3 w,vec3 r,float l){vec3 o=w-P.xyz;float k=length(o);o*=min(1.0,9.0/max(k,0.01));
   float t=r.y<-0.02?min(12.0,max(w.y-P.w,0.05)/-r.y):12.0;return textureLod(T,o+r*t,l);}      // (the ground is near, the houses across the street)
 vec3 street(vec3 env,vec3 r,float ro,vec3 w){if(sOn<0.01)return env;float l=ro*6.5;vec4 q=sK>0.999?street1(sB,sPB,w,r,l):mix(street1(sA,sPA,w,r,l),street1(sB,sPB,w,r,l),sK);
   float a=clamp(q.a,0.0,1.0)*sOn;vec3 c=pow(clamp(q.rgb/max(q.a,0.02),0.0,1.0),vec3(2.2));c=c*0.75/(1.06-0.8*c);return mix(env,c,a);}
 `;
-function carEnv(m){if(!STREET.on)return m;const f0=m.onBeforeCompile,k0=m.customProgramCacheKey;
+// (no mirror on the cars: of the sky only a soft sheen is left on paint and glass, a little more on bare metal; the sun's own glint stays)
+function carEnv(m){if(MOBILE)return m;const f0=m.onBeforeCompile,k0=m.customProgramCacheKey;
+  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+#if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+  radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
+  #ifdef CLEARCOAT
+  clearcoatRadiance=getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.26,maxMipLevel)*0.5;
+  #endif
+#endif`);};m.customProgramCacheKey=()=>(k0?k0.call(m):'')+'Sh';return m;}
   m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);
     sh.fragmentShader=STREET_GLSL+sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
@@ -4427,7 +4435,7 @@ function tlvTraffic(){
     const ax=Math.sin(p.a),az=Math.cos(p.a),hit=o=>{if(!free||o.hidden)return;const dx=o.x-p.x,dz=o.z-p.z;if(mw?Math.abs(dx*ax+dz*az)<13&&Math.abs(dx*az-dz*ax)<2.2:Math.hypot(dx,dz)<11)free=false;};nearCars(p.x,p.z,hit);for(const o of TLVT.cars)hit(o);if(!free)continue;
     // (a few city buses, on the main streets: Dizengoff, Ibn Gabirol, King George...)
     const bus=!!CARS.bus&&/^(primary|secondary|tertiary)$/.test(e.type)&&TLVT.cars.filter(o=>!o.hidden&&o.kind==='bus').length<(MOBILE?2:5);
-    let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_MIX),bus?'#ecebe6':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
+    let c=TLVT.cars.find(o=>o.hidden&&(o.kind==='bus')===bus);if(!c){c=makeCar(bus?'bus':pick(CAR_MIX),bus?'#14282f':pick(CARCOLS));if(bus)c.cruise=rand(9.5,11.5);c.td={};TLVT.cars.push(c);}
     c.hidden=false;c.mode='ai';c.x=p.x;c.z=p.z;c.a=c.prevA=p.a;c.y=e.lo?e.y(dir>0?e.s0+s:e.s1-s):groundY(p.x,p.z);c.v=c.cruise*0.6;c.ghost=0;c.bump=0;c.stuck=0;
     tlvSetEdge(c,e,dir,k,s);if(mw)nm++;else n++;}
   TLVT.init=true;}
@@ -5729,12 +5737,11 @@ function updateSignals(){
 const linHex=c=>'#'+new THREE.Color(...c).convertLinearToSRGB().getHexString();
 const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b48a','#6b4a7a','#d9822b','#5f6b75','#e8d7c0','#b8c7d6'];
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
-// (v54) the cars' paints, as many times as they are common: white, silver and greys most, then dark blues, reds and
-// greens, metallic blues and a bronze; a few bright ones (yellow, orange, lime, purple, teal), rare
-const PLAINCOL=new Set(['#a9aaa8','#aeaca5','#121316','#a8381c','#e0b31c','#d8661e','#8cbf2a','#b8b3a3']);   // (plain paints; the rest have flakes under the lacquer)
-const CARCOLS=[].concat(...[['#a9aaa8',5],['#aeaca5',3],['#b9bcc0',4],['#8c9096',3],['#4a4e54',3],['#121316',3],['#5a5f66',2],['#b8b3a3',2],
-  ['#1f3f6e',2],['#2d5d8f',2],['#3b6f9e',1],['#a8381c',2],['#6e1f2a',2],['#23493a',1],['#c9b27a',1],['#6b5640',1],['#7fb0cf',1],
-  ['#e0b31c',0.5],['#d8661e',0.5],['#8cbf2a',0.5],['#4b2c6b',0.5],['#1d6f73',0.5]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
+// the cars' paints, as many times as they are common: dark and deep ones only (blacks, graphites, navies, wine reds, bottle
+// greens, browns); no white, silver or bright car in the city
+const PLAINCOL=new Set(['#0b0c0e','#3c0b0c']);   // (plain paints; the rest have flakes under the lacquer)
+const CARCOLS=[].concat(...[['#0b0c0e',4],['#141619',4],['#202226',4],['#2b2e32',3],['#36393d',2],['#0d172b',3],['#10233d',2],['#33090f',2],['#3c0b0c',2],['#0f211b',2],
+  ['#23271c',1],['#281d16',1],['#0c272c',1],['#1d1027',0.5],['#471c0a',0.5]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
   const amp=Math.min(1,speed/2.2)*(speed>3.5?0.7:0.45),s=Math.sin(p.phase)*amp;
@@ -6438,14 +6445,11 @@ let CAR_LOD=MOBILE?25:35;         // metres: nearer cars get a detailed model (c
 // A car is its state; the nearest ones borrow a detailed model from a pool (per kind: its paint, plates and lamps
 // set for the car it is lent to), the others are drawn instanced (placeCars)
 const CAR_POOL=MOBILE?7:15,VPOOL={};
-// ---- (v54) each car its own looks: glass tint, rims' colour, a black roof (some), a load on roof bars (some: a
-// roof box, a bicycle or a surfboard, the near cars' a mesh on the body, the far ones' instanced)
+// ---- (v54) each car its own looks: glass tint, rims' colour, a black roof (some); nothing is carried on the roofs
 function carLooks(c){const r=Math.random;
   c.tint=r()<0.5?0:r()<0.7?0.5:1;
-  const q=r();c.rimI=q<0.55?0:q<0.75?1:q<0.87?2:q<0.94?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#141518','#3c3f44','#d9d9d6','#7a5a2e'][c.rimI]):null;
-  c.two=r()<0.13&&!/pickup|van/.test(c.kind)&&c.hex!=='#121316'&&c.hex!=='#4a4e54';
-  if(r()<0.18&&!/pickup|van|coupe/.test(c.kind)){const t=r();c.rack=t<0.5?1:t<0.75?2:3;
-    const P=[['#1b1c1f','#2a2c30','#d8d8d4','#3b3f45'],['#c0392b','#1f6fb2','#2e2e2e','#e2c21c','#2a8a4a'],['#f2efe6','#3fb3c9','#f08a24','#e8d44d','#e5e1d6']][c.rack-1];c.rackI=Math.floor(r()*P.length);c.rackC=lc(P[c.rackI]);}
+  const q=r();c.rimI=q<0.55?0:q<0.75?1:q<0.87?2:q<0.94?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#141518','#3c3f44','#64676b','#4a3a24'][c.rimI]):null;
+  c.two=r()<0.13&&!/pickup|van/.test(c.kind);
 }
 // a model's roof (its paint's top, where along it, and the glass's top: a black roof is the paint above that)
 const ROOFC={};
@@ -6464,57 +6468,14 @@ function rimMat(T,kind){
   float rimL=dot(diffuseColor.rgb,vec3(0.333)),rimK=uRimOn*step(length(vWL.yz),uRimR+0.004)*smoothstep(0.4,0.7,metalnessFactor)*smoothstep(0.1,0.25,rimL);
   diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.75+1.1*rimL),rimK);if(length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+0.7*step(0.4,metalnessFactor))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));metalnessFactor*=1.0-0.55*step(length(vWL.yz),uRimR+0.004);`);};
   m.customProgramCacheKey=()=>'carRim';return {mat:carEnv(m),on,col};}
-// the loads, with their bars and feet (the roof's top at 0, forward +z); white is the load's own colour
-const RACK={geos:null,far:null};
-function rackGeos(){if(RACK.geos)return RACK.geos;
-  const parts=[],K=[0.008,0.008,0.008],W=[1,1,1];
-  const put=(g,c)=>{g=g.index?g.toNonIndexed():g;g.deleteAttribute('uv');const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)a.set(c,i*3);g.setAttribute('color',new THREE.BufferAttribute(a,3));parts.push(g);};
-  const box=(w,h,d,x,y,z,c)=>put(new THREE.BoxGeometry(w,h,d).translate(x,y,z),c);
-  const tube=(a,b,r,c)=>{const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),L=A.distanceTo(B),g=new THREE.CylinderGeometry(r,r,L,6,1,true);
-    g.applyMatrix4(new THREE.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5),new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),B.clone().sub(A).normalize()),new THREE.Vector3(1,1,1)));put(g,c);};
-  const bars=()=>{for(const z of [-0.42,0.42]){box(1.18,0.03,0.06,0,0.075,z,K);for(const x of [-0.56,0.56])box(0.06,0.075,0.09,x,0.0375,z,K);}};
-  const out=[];
-  // a roof box: its side's outline (a long nose, rounded) drawn out across the car
-  bars();{const S=new THREE.Shape();S.moveTo(-0.82,0);S.lineTo(0.7,0);S.quadraticCurveTo(0.95,0.02,0.92,0.16);S.quadraticCurveTo(0.84,0.34,0.5,0.36);
-    S.lineTo(-0.66,0.36);S.quadraticCurveTo(-0.84,0.35,-0.86,0.18);S.quadraticCurveTo(-0.87,0.03,-0.82,0);
-    const g=new THREE.ExtrudeGeometry(S,{depth:0.7,bevelEnabled:true,bevelSize:0.04,bevelThickness:0.04,bevelSegments:2,curveSegments:5});
-    g.rotateY(-Math.PI/2);g.translate(0.35,0.12,0);put(g,W);box(0.02,0.012,1.45,0.39,0.3,0,K);box(0.02,0.012,1.45,-0.39,0.3,0,K);}
-  out.push(parts.splice(0));
-  // a bicycle on its carrier, on the right: wheels, frame, fork, saddle, bars
-  bars();{const x=0.3,y=0.46,F=[x,y,0.53],R=[x,y,-0.53],B=[x,0.43,-0.04],S=[x,0.94,-0.2],H=[x,0.93,0.36],Hb=[x,0.8,0.41];
-    box(0.07,0.03,1.55,x,0.105,0,K);
-    for(const c of [F,R]){const t=new THREE.TorusGeometry(0.33,0.022,5,22);t.rotateY(Math.PI/2);t.translate(...c);put(t,K);tube([x,c[1]-0.3,c[2]],[x,c[1]+0.3,c[2]],0.006,[0.5,0.5,0.5]);}
-    tube(S,B,0.018,W);tube(S,H,0.017,W);tube(Hb,B,0.02,W);tube(R,B,0.012,W);tube(R,S,0.011,W);tube(H,Hb,0.02,W);tube(Hb,F,0.013,[0.18,0.18,0.18]);
-    tube(S,[x,1.0,-0.23],0.012,[0.2,0.2,0.2]);box(0.07,0.035,0.24,x,1.02,-0.22,K);tube([x,0.93,0.36],[x,1.0,0.33],0.012,[0.2,0.2,0.2]);box(0.48,0.024,0.024,x,1.0,0.33,K);
-    box(0.03,0.42,0.03,x,0.3,0.1,K);}
-  out.push(parts.splice(0));
-  // a surfboard: its outline from above (a pointed nose forward), thin, with its fin under it
-  bars();{const S=new THREE.Shape();S.moveTo(0,-1.12);S.bezierCurveTo(0.2,-0.85,0.29,-0.3,0.28,0.2);S.bezierCurveTo(0.27,0.7,0.16,0.95,0.07,1.0);
-    S.lineTo(-0.07,1.0);S.bezierCurveTo(-0.16,0.95,-0.27,0.7,-0.28,0.2);S.bezierCurveTo(-0.29,-0.3,-0.2,-0.85,0,-1.12);
-    const g=new THREE.ExtrudeGeometry(S,{depth:0.03,bevelEnabled:true,bevelSize:0.02,bevelThickness:0.018,bevelSegments:2,curveSegments:8});
-    g.rotateX(-Math.PI/2);g.translate(0,0.11,0.05);put(g,W);box(0.012,0.1,0.13,0,0.07,-0.82,K);box(0.6,0.012,0.03,0,0.16,-0.42,K);box(0.6,0.012,0.03,0,0.16,0.42,K);}
-  out.push(parts.splice(0));
-  return RACK.geos=out.map(L=>{const g=new THREE.BufferGeometry();
-    for(const k of ['position','normal','color']){let n=0;for(const q of L)n+=q.attributes[k].array.length;const a=new Float32Array(n);let o=0;for(const q of L){a.set(q.attributes[k].array,o);o+=q.attributes[k].array.length;}g.setAttribute(k,new THREE.BufferAttribute(a,3));}
-    g.computeBoundingSphere();return g;});
-}
-// the far cars' loads: one instanced mesh a kind of load, within 160 m
-function drawFarRacks(list){
-  if(!RACK.far){const n=420;RACK.far=rackGeos().map(g=>{const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45,metalness:0.15}),n);
-    im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);im.frustumCulled=false;im.count=0;scene.add(im);return im;});}
-  const cnt=[0,0,0];
-  for(const c of list){const k=c.rack-1,im=RACK.far[k];if(cnt[k]>=420)continue;const R=carRoof(c.kind),s=Math.sin(c.a),co=Math.cos(c.a);
-    _q.setFromAxisAngle(_up,c.a);_m4.compose(_v3.set(c.x+s*R.z,c.y+R.y,c.z+co*R.z),_q,_one);im.setMatrixAt(cnt[k],_m4);im.setColorAt(cnt[k],c.rackC);cnt[k]++;}
-  for(let k=0;k<3;k++){const im=RACK.far[k];im.count=cnt[k];im.visible=cnt[k]>0;if(cnt[k]){im.instanceMatrix.needsUpdate=true;im.instanceColor.needsUpdate=true;}}
-}
 function makeVis(kind){
   const T=CARS[kind],X=T.x,g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
   const paint=MOBILE?new THREE.MeshStandardMaterial({roughness:0.35,metalness:0.4}):
-    carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.045})),lamp=lampMat(T);if(!MOBILE)carEnv(paint);
+    carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.09})),lamp=lampMat(T);if(!MOBILE)carEnv(paint);
   const gl0=T.body.parts.find(p=>p.name==='Glass'),glass=gl0?gl0.mat.clone():null,rim=rimMat(T,kind);
   if(glass){glass.onBeforeCompile=gl0.mat.onBeforeCompile;glass.customProgramCacheKey=gl0.mat.customProgramCacheKey;carEnv(glass);}
   if(paint.userData.roofY)paint.userData.roofY.value=carRoof(kind).glassTop;
-  const doorPaint=paint.userData.U?carEnv(carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.045}),paint.userData.U,
+  const doorPaint=paint.userData.U?carEnv(carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.09}),paint.userData.U,
     new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]))):paint;
   const add=(parts,parent,pt)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
     const m=new THREE.Mesh(q.geo,q.name==='Paint'?(pt||paint):q.name==='Lamps'?lamp.mat:q.name==='Glass'?glass:q.mat);m.userData.body=q.name==='Paint';m.userData.noSh=q.name==='Lamps';m.castShadow=!q.mat.transparent&&q.name!=='Lamps';m.receiveShadow=true;parent.add(m);}};
@@ -6541,9 +6502,7 @@ function makeVis(kind){
   }
   g.visible=false;g.userData.first=true;scene.add(g);
   const sn=X.steer_n?new THREE.Vector3(X.steer_n[0],X.steer_n[1],X.steer_n[2]).normalize():new THREE.Vector3(0,0,-1);
-  const rack=new THREE.Mesh(rackGeos()[0],new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.45,metalness:0.15}));
-  rack.castShadow=true;rack.visible=false;const R=carRoof(kind);rack.position.set(0,R.y,R.z);bodyG.add(rack);
-  const v={T,X,kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,doorPaint,glass,glassOp:glass?glass.opacity:0,rim,rack,plate:{cv,tex:pt,num:''},backPl,car:null,shadow:undefined};
+  const v={T,X,kind,g,bodyG,near,far,doorG,steerG,steerAxis:sn,wheels,lamp,paint,doorPaint,glass,glassOp:glass?glass.opacity:0,rim,plate:{cv,tex:pt,num:''},backPl,car:null,shadow:undefined};
   
   return v;
 }
@@ -6607,8 +6566,8 @@ function fullOpen(v,c){const F=v.full;if(!F||!F.on)return;let any=false;
     if(g.slide){const u=Math.min(1,k/0.18),w=Math.max(0,(k-0.12)/0.88);g.g.position.set(g.p0.x+g.slide[0]*u,g.p0.y,g.p0.z+g.slide[2]*w);}else g.g.quaternion.setFromAxisAngle(g.ax,k*g.open);}   // (a sliding door: out first, then along the side)
   const hood=!!(c.jt&&c.jt.hood&&c.jt.hood.a>0.002),cut=any?hood?2:1:0;if(cut===F.cut)return;F.cut=cut;
   for(const m of F.one)m.visible=!any;for(const m of F.split)m.visible=any;for(const m of F.bay)m.visible=hood;}
-function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?16:14)||c===player.car))N.push(c);
-  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:FULLC.n);
+function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?2:0)+(QI>=2?14:22)||c===player.car))N.push(c);
+  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:QI>=2?FULLC.n:FULLC.n+2);
   for(const c of ALLCARS)if(c.vis&&c.vis.full&&c.vis.full.on&&!W.includes(c))fullShow(c.vis,false);
   let one=0;for(const c of W){if(!c.vis.full){if(!FULLC.k[c.kind==='taxi'?'wagon':c.kind]){fullLoad(c.kind);continue;}if(one++)continue;if(!fullIn(c.vis))continue;}
     const F=c.vis.full;F.tint.value=c.tint||0;if(F.J){if(WARM.q.includes(F.J))continue;F.J=null;}fullShow(c.vis,true);}}
@@ -6638,11 +6597,10 @@ function attachVis(c){
   if(!v){if(VPOOL[c.kind].length>=CAR_POOL+2)return false;v=makeVis(c.kind);VPOOL[c.kind].push(v);}
   v.car=c;c.vis=v;c.g=v.g;c.bodyG=v.bodyG;c.near=v.near;c.far=v.far;c.wheels=v.wheels;c.lamp=v.lamp;c.door.g=v.doorG;
   v.paint.color.copy(c.col);v.doorPaint.color.copy(c.col);dentsTo(c,v);if(v.paint.userData.dirt){if(c.dirt===undefined)c.dirt=0.1+0.9*Math.pow(Math.random(),1.6);v.paint.userData.dirt.value=c.dirt;}
-  if(v.paint.userData.flake){const pl=PLAINCOL.has(c.hex)||c.kind==='taxi';v.paint.userData.flake.value=pl?0:1;for(const m of [v.paint,v.doorPaint]){m.metalness=pl?0.0:0.55;m.roughness=pl?0.42:0.33;}}drawPlate(v.plate,c.plate);v.lamp.key='';
+  if(v.paint.userData.flake){const pl=PLAINCOL.has(c.hex);v.paint.userData.flake.value=pl?0:1;for(const m of [v.paint,v.doorPaint]){m.metalness=pl?0.0:0.2;m.roughness=0.5;m.reflectivity=0.12;}}drawPlate(v.plate,c.plate);v.lamp.key='';
   if(v.paint.userData.roof)v.paint.userData.roof.value=c.two?1:0;
   if(v.glass)v.glass.opacity=Math.min(0.92,v.glassOp+(c.tint||0)*0.42);
   v.rim.on.value=c.rimC?1:0;if(c.rimC)v.rim.col.value.copy(c.rimC);
-  v.rack.visible=!!c.rack;if(c.rack){v.rack.geometry=rackGeos()[c.rack-1];v.rack.material.color.copy(c.rackC);}
   v.doorG.rotation.y=-c.door.a;v.g.visible=true;v.g.position.set(c.x,c.y,c.z);v.g.rotation.y=c.a;
   
   return true;
@@ -6662,7 +6620,7 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1]+0.08,z:X.seat[2]+0.015}};      // (people at 1.75 m: up on the cushion, eyes over the sill, hands on the wheel)
-  if(kind==='taxi'){c.hex='#a9aaa8';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
+  if(kind==='taxi'){c.hex='#202226';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
@@ -6761,7 +6719,6 @@ function carVisuals(c,dt){
   const beam=occupied?smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)):0,hi=c.flash>0||c.high&&occupied?1:0;c.beamOn=Math.max(beam,hi);
   setLamps(c,{low:Math.max(beam,c.kind==='bus'?0:hi*0.7),high:hi?1:beam*0.25,drl:c.flash>0?1:occupied?0.85+0.15*NIGHT.n:al,tail:occupied?0.12+0.45*Math.max(NIGHT.n,0.6*WX.rain):al*0.6,brake:occupied&&c.braking?1:0,
     indL:Math.max(c.ind>0?blink:0,hb,al),indR:Math.max(c.ind<0?blink:0,hb,al),reverse:c.mode==='player'&&c.v<-0.3?0.9:0});
-  if(c.rack)c.vis.rack.visible=!(c===player.car&&camDist(c)<11);           // (v54) the player's own load: not in the way of the chase view
   if(c===player.car){const on=!!((c.ind||haz)&&blink);if(on!==!!c.tick){c.tick=on;if(AC)tone(on?1900:1500,0.025,'square',0.02);}}
 }
 
@@ -8617,7 +8574,7 @@ function farCarSets(){
   const n=Math.max(MOBILE?320:640,ALLCARS.length+16);
   // (the paint as the near cars': on computers with its clear coat, which shows the sky on it, or a dark colour looks black)
   const farPaint=()=>MOBILE?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0.4}):
-    new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.06});
+    new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.09});
   for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS){const T=CARS[k][FAR_L[L]]||CARS[k].lod1;
     if(T.parts[0].name==='Far'){const mat=T.parts.length>1?FARCAR.taxiM||(FARCAR.taxiM=farCarMat(CARS[k])):farCarMat(CARS[k]),geo=T.parts.length>1?mergeGeos(T.parts.map(q=>q.geo)):T.parts[0].geo;
       FARCAR[L][k]=[true,false].map(sh=>{const g=new THREE.BufferGeometry();for(const a in geo.attributes)g.setAttribute(a,geo.attributes[a]);g.setIndex(geo.index);g.boundingSphere=geo.boundingSphere;
@@ -8639,7 +8596,7 @@ function farLampMat(src){const L=NIGHT.farLamps||(NIGHT.farLamps=new Map());if(L
   const m=src.clone();m.emissiveMap=tex;m.emissive=new THREE.Color(1,1,1);m.emissiveIntensity=2.4*Math.max(0,NIGHT.n);L.set(src,m);return m;}
 // (the nine cars far off: everything in one mesh, so one draw a kind: its colours on its points, the paint as each one's own colour,
 // the lamps' picture on their faces, and which of them are lit as numbers of each one's own: on, brake, left, right)
-function farCarMat(T){const L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBILE?new THREE.MeshStandardMaterial({map:L.map,emissiveMap:L.emissiveMap}):new THREE.MeshPhysicalMaterial({map:L.map,emissiveMap:L.emissiveMap,clearcoat:1,clearcoatRoughness:0.06});
+function farCarMat(T){const L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBILE?new THREE.MeshStandardMaterial({map:L.map,emissiveMap:L.emissiveMap}):new THREE.MeshPhysicalMaterial({map:L.map,emissiveMap:L.emissiveMap,clearcoat:1,clearcoatRoughness:0.09});
   m.emissive=new THREE.Color(1,1,1);m.side=THREE.DoubleSide;
   m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uLampK:LAMPK,uFN:LAMPN});sh.vertexShader='attribute vec4 _col;attribute vec4 _mr;attribute vec4 aOn;varying vec4 vC;varying vec4 vM;varying vec4 vOn;varying vec3 vLP;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vOn=aOn;vLP=position;');
     let f=LAMP_GLSL.replace('uniform vec4 uRun;uniform vec4 uSig;','uniform vec2 uFN;varying vec4 vC;varying vec4 vM;varying vec4 vOn;\n#define uRun vec4(vOn.x*(0.85+0.15*uFN.x),vOn.x*uFN.y,vOn.x*uFN.y*0.25,vOn.x*(0.12+0.45*uFN.x))\n#define uSig vec4(vOn.y,vOn.z,vOn.w,0.0)\n')+sh.fragmentShader;
@@ -8648,25 +8605,23 @@ function farCarMat(T){const L=T.body.parts.find(p=>p.name==='Lamps').mat,m=MOBIL
   fC=mix(fC,vColor,step(0.5,vC.a));
 #endif
   diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
-  if(vC.a>0.5){float pS=max(fC.r,max(fC.g,fC.b)),pD=pS-min(fC.r,min(fC.g,fC.b));metalnessFactor=pS>0.3&&pD<0.12?0.0:0.55;roughnessFactor=pS>0.3&&pD<0.12?0.42:0.33;}      // (as the near cars' paints)
+  if(vC.a>0.5){metalnessFactor=0.2;roughnessFactor=0.5;}      // (as the near cars' paints)
   else if(vM.x>0.6&&vM.z<0.5){metalnessFactor*=0.45;diffuseColor.rgb*=1.7;}`)      // (the rims, too)
-      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vM.z>0.5?lampGlow(texture2D(emissiveMap,vUv).rgb,0.0):vec3(0.0);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat*=step(0.5,vC.a);\n#endif');
+      .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vM.z>0.5?lampGlow(texture2D(emissiveMap,vUv).rgb,0.0):vec3(0.0);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat*=step(0.5,vC.a);\nif(vC.a>0.5)material.specularColor*=0.35;\n#endif');
     sh.fragmentShader=f;};
   m.customProgramCacheKey=()=>'carFar';return carEnv(m);}
 const LAMPN={value:new THREE.Vector2()};
 const _ck=new THREE.Vector3(1,1,1);
 function drawFarCars(){
   if(!FARCAR[1].hatch)farCarSets();
-  const cnt={},racks=[],blink=(clock*1.5)%1<0.5;LAMPN.value.set(NIGHT.n,smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)));LAMPK.value=1.15+1.9*Math.max(0,NIGHT.n);
+  const cnt={},blink=(clock*1.5)%1<0.5;LAMPN.value.set(NIGHT.n,smoothS(0.05,0.3,Math.max(NIGHT.n,0.5*WX.rain)));LAMPK.value=1.15+1.9*Math.max(0,NIGHT.n);
 for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS)cnt[L+k]=[0,0];
   for(const c of ALLCARS){if(!c.farI)continue;
     const sh=Math.abs(c.x-sun.target.position.x)<78&&Math.abs(c.z-sun.target.position.z)<78?0:1;   // (in the shadow box: casting)
     if(sh&&!seen(c.x,0.8,c.z,2.8,false))continue;
     const S=FARCAR[c.farI][c.kind][sh],n=cnt[c.farI+c.kind],i=n[sh]++;if(i>=S[0].im.instanceMatrix.count){n[sh]--;continue;}
     _q.setFromAxisAngle(_up,c.a);_m4.compose(_v3.set(c.x,c.y,c.z),_q,BM.on?_ck.setScalar(clamp(c.dc/420,1,2.4)):_one);
-    for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);if(P.on){const oc=c.mode==='ai'||c.mode==='remote'||c.mode==='puppet'&&(!c.pk||!!c.drv),hz=c.haz||c.bump>0||c.alarm>0;P.on.setXYZW(i,oc?1:0,oc&&c.braking?1:0,(hz||c.ind>0)&&blink?1:0,(hz||c.ind<0)&&blink?1:0);}}
-    if(c.rack&&c.dc<160)racks.push(c);}
-  drawFarRacks(racks);
+    for(const P of S){P.im.setMatrixAt(i,_m4);if(P.paint)P.im.setColorAt(i,c.col);if(P.on){const oc=c.mode==='ai'||c.mode==='remote'||c.mode==='puppet'&&(!c.pk||!!c.drv),hz=c.haz||c.bump>0||c.alarm>0;P.on.setXYZW(i,oc?1:0,oc&&c.braking?1:0,(hz||c.ind>0)&&blink?1:0,(hz||c.ind<0)&&blink?1:0);}}}
   for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS)for(const sh of [0,1])for(const P of FARCAR[L][k][sh]){
     P.im.count=cnt[L+k][sh];P.im.visible=P.im.count>0;const u=P.im.instanceMatrix;u.updateRange.offset=0;u.updateRange.count=P.im.count*16;u.needsUpdate=true;if(P.on){P.on.updateRange.offset=0;P.on.updateRange.count=P.im.count*4;P.on.needsUpdate=true;}
     if(P.paint){const c=P.im.instanceColor;c.updateRange.offset=0;c.updateRange.count=P.im.count*3;c.needsUpdate=true;}}
@@ -8813,8 +8768,7 @@ const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,h
   stats:{tx:0,max:0,chunks:0,rx:0,applied:0},planes:[],claimLost:0,status:''};
 const MP_DELAY=0.2,MP_PDELAY=0.3,MP_MAXB64=3300;
 const MP_KINDS=['hatch','sedan','suv','police','bus','city','wagon','cross','pickup','van','coupe','taxi'];
-const MP_RACKC=[['#1b1c1f','#2a2c30','#d8d8d4','#3b3f45'],['#c0392b','#1f6fb2','#2e2e2e','#e2c21c','#2a8a4a'],['#f2efe6','#3fb3c9','#f08a24','#e8d44d','#e5e1d6']];
-const MP_RIMC=[null,'#141518','#3c3f44','#d9d9d6','#7a5a2e'];
+const MP_RIMC=[null,'#141518','#3c3f44','#64676b','#4a3a24'];
 const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));for(const n in ACT)if(!MP_NAMES.includes(n))MP_NAMES.push(n);
 const MP_KN=['','fall','lie','up'];
 const mpActN=a=>a?Math.max(0,MP_NAMES.indexOf(a.n))|(a.mir?128:0):0,mpBlow=i=>{const n=MP_NAMES[i&127];return ACT[n]&&ACT[n].blow?n:'Jab';};
@@ -8844,17 +8798,16 @@ function mpR(s){let bin;try{bin=atob(s);}catch(e){return null;}const u=new Uint8
     i24(){if(!R.need(3))return 0;let x=v.getUint8(o)<<16|v.getUint16(o+1);o+=3;if(x>=8388608)x-=16777216;return x;},get left(){return n-o;}};
   return R;}
 
-// ---- a car's look, in 8 bytes: its kind, paint, tint, wheels, two-tone, roof load and its colour, the plate's seed
+// ---- a car's look, in 8 bytes: its kind, paint, tint, wheels, two-tone, a spare byte, the plate's seed
 function plateFrom(seed){const r=rng(seed*7919+13),d=()=>Math.floor(r()*10);
   return r()<0.6?d()+''+d()+d()+'-'+d()+d()+'-'+d()+d()+d():d()+''+d()+'-'+d()+d()+d()+'-'+d()+d();}
 function mpDesc(W,c){W.u8(Math.max(0,MP_KINDS.indexOf(c.kind)));
   if(c.rgb===undefined){const h=String(c.hex||'#888888').replace('#','');c.rgb=parseInt(h.length===3?h.replace(/./g,'$&$&'):h.slice(0,6),16)||0;}
   W.u8(c.rgb>>16&255);W.u8(c.rgb>>8&255);W.u8(c.rgb&255);const rim=c.rimC?(c.rimI||1):0;
-  W.u8((c.tint===0.5?1:c.tint===1?2:0)|(rim<<2)|(c.two?32:0)|((c.rack||0)<<6));W.u8(c.rackI||0);W.u16(c.ps||0);}
+  W.u8((c.tint===0.5?1:c.tint===1?2:0)|(rim<<2)|(c.two?32:0));W.u8(0);W.u16(c.ps||0);}
 function mpDescRead(R){const k=MP_KINDS[R.u8()]||'sedan',r=R.u8(),g=R.u8(),b=R.u8(),L=R.u8(),ri=R.u8(),ps=R.u16();
   return {kind:k,hex:'#'+[r,g,b].map(x=>x.toString(16).padStart(2,'0')).join(''),L,ri,ps};}
 function mpLooks(c,d){c.tint=[0,0.5,1][d.L&3]||0;const rim=d.L>>2&7;c.rimC=rim&&MP_RIMC[rim]?lc(MP_RIMC[rim]):null;c.two=!!(d.L&32);
-  c.rack=d.L>>6&3;c.rackI=d.ri;if(c.rack){const P=MP_RACKC[c.rack-1];c.rackC=lc(P[d.ri%P.length]);}else c.rackC=null;
   c.ps=d.ps;c.plate=plateFrom(d.ps);c.dirt=0.15+0.85*Math.pow((d.ps%997)/997,1.3);}
 function mpCarMake(d){if(!CARS[d.kind])d.kind=CARS.sedan?'sedan':CAR_KINDS[0];
   const c=makeCar(d.kind,d.hex);mpLooks(c,d);c.puppet=true;c.mode='puppet';c.pk=true;c.smp=[];c.v=0;c.vx=c.vz=0;return c;}

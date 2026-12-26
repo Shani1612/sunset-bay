@@ -81,3 +81,10 @@ What was wrong, and what was done:
 - The number plate stayed hanging in the air when the boot opened: it goes with the lid where it is on it (sedan, estate, crossover, 4x4, van, coupe).
 - The street's picture was read while it was drawn (the browser then dropped the draw), and could wait behind other pictures for 90 m: at most 28 m now. Test: `tools/test/reflect_drive.js`.
 - Speed after it all: 543 draws and 3.6 ms at the most (`cg_perf.js`).
+
+## 7. Dark paints, nothing on the roofs, no mirrors (the user's wish: as in the big city games)
+- Nothing is carried on a roof any more (box, bicycle, surfboard: their code is gone), and the 4x4 lost its high roof bars. The taxi keeps its sign.
+- Paints: only dark and deep ones (blacks, graphites, navies, wine reds, bottle greens, browns), the taxi and the bus too. No white, silver or bright car.
+- The street's picture in the paint is off (`?street=1` brings it back; `reflect_drive.js` needs it). Of the sky a soft sheen is left (`carEnv`), and the sun's glint on the lacquer; the layer under
+  the lacquer shines little, or a dark car looks milky.
+- The whole textured model for the five nearest cars, to 22 m (the three nearest, to 14 m, at the lower quality levels).
