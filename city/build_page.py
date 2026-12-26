@@ -11,7 +11,7 @@ which). The page may not fetch the Draco decoder from a CDN either, so the model
 (the people, assets/npc and assets/people, have none: base64 as they are), plus the .json.txt, .jpg and .png files
 as they are. The people's list (city/assets/npc/npcs.json) is put into the page.
 """
-import sys, re, os, json
+import base64, sys, re, os, json
 src, out = sys.argv[1], sys.argv[2]
 s = open(src, encoding='utf-8').read()
 for pat in (r'<!doctype html>\s*', r'<html[^>]*>\s*', r'<head>\s*', r'<meta charset="utf-8">\s*', r'<meta name="viewport"[^>]*>\s*',
@@ -48,7 +48,11 @@ async function b64Bytes(t){const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWit
   for(let i=0;i<n;i+=S){const c=t.slice(i,i+S);if(Uint8Array.fromBase64){const p=Uint8Array.fromBase64(c);b.set(p,o);o+=p.length;}else{const d=atob(c);for(let k=0;k<d.length;k++)b[o++]=d.charCodeAt(k);}
     if(i+S<n)await new Promise(r=>setTimeout(r,0));}
   return b;}
-function b64File(url){return fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();}).then(t=>{
+// (the nine cars' light models come together in one file, a line each: the page may hold 512 files)
+let carPack=null;
+function carText(k){carPack=carPack||fetch('assets/car/light.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' cars');return r.text();});
+  return carPack.then(t=>{const i=t.indexOf('\\n'+k+' ');if(i<0)throw new Error('car '+k);const e=t.indexOf('\\n',i+1);return t.slice(i+k.length+2,e);});}
+function b64File(url){const car=/^assets\\/car\\/([a-z]+)\\.glb$/.exec(url);return (car?carText(car[1]):fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();})).then(t=>{
   return b64Bytes(t.trim());}).then(b=>{if(b[0]!==31||b[1]!==139)return b.buffer;
   if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});}
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
@@ -60,7 +64,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('streetbits', 'signals', 'cars', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq', 'bus'):
+for m in ('streetbits', 'signals', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq', 'bus'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
@@ -68,6 +72,12 @@ for m in ('streetbits', 'signals', 'cars', 'beach', 'player', 'tlvkit', 'tlvlm',
 for a, b in (("gltfL.load('assets/tlvtrees.glb',", "loadB64('assets/tlvtrees.glb',"), ("gltfL.load('assets/'+n+'.glb',", "loadB64('assets/'+n+'.glb',")):
     assert s.count(a) == 1, a
     s = s.replace(a, b)
+a = "gltfL.load('assets/car/'+k+'.glb',"
+assert s.count(a) == 1, a
+s = s.replace(a, "loadB64('assets/car/'+k+'.glb',")
+a = "'assets/car/dials.png'"
+assert s.count(a) == 1, a
+s = s.replace(a, "'data:image/png;base64,%s'" % base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'car', 'dials.png'), 'rb').read()).decode())
 left = re.findall(r"gltfL\.load\([^,]*", s)
 assert not left, left   # (a model left out here would be missing from the page)
 # the street shops (TLVST): base64 too, each fetched when the player comes near, not through the manager
