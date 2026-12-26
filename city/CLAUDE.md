@@ -167,8 +167,10 @@ OpenStreetMap. The game is all in `city/index.html` (three.js r128).
   instance only (10 GB).
 
 ## City bus
-`blender/make_bus.py` → `city/assets/bus.glb` (12 × 2.55 m). `tlvTraffic` puts up to 5 buses (2 on a phone) on
-primary, secondary and tertiary streets.
+`blender/make_bus.py` → `city/assets/bus.glb`: three buses as seen in the city (sources in `CARS_LOG.md` §10): `bus` (12 m electric, dark blue),
+`busw` (12 m diesel, white over blue) and, on a computer, the 18 m electric one in two halves, `busa` and `busb`. `tlvTraffic` puts up to 6
+(2 on a phone) on primary, secondary and tertiary streets. The back half is a car of its own (mode `trail`, `c.lead` its front, `c.tr` the
+other way), pulled by the joint in `trailTick`; it is never sent in multiplayer, each side makes its own.
 
 ## What works
 - Buildings styled from their data: plaster and stone, deep windows with rooms behind and night lights, balconies,

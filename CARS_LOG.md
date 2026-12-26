@@ -122,3 +122,12 @@ What was wrong, and what was done:
   and the lamp bowls are as dark as the whole model's, the amber glass is amber, the plates no longer sink into the bumper, the mirrors keep more of their shape. Window frames are satin, not glossy (a pale ragged line).
 - Phone memory: the Center's inside (50 MB of points on the card) stayed for good once one had passed it. It is now put away from 300 m and brought back under 240 m, its textures too (as small pictures, 2 MB) (`MPK`, `tools/test/mall_park.js`: the same
   pictures before and after); its normals take a byte each; the far cars', far shops' and signs' arrays are freed once uploaded. Who holds memory: `mem_phone.js` with `OWN=1` or `SNAP=FILE`, then `heap_who.py FILE`.
+
+## 10. The city's buses, after photographs
+`blender/make_bus.py` was written again after photographs of buses in Tel Aviv, all on Wikimedia Commons (looked at only, none is in the game):
+[an electric bus](https://commons.wikimedia.org/wiki/File:חשמלי_ב"ב.jpg), [a bus on King George Street, 2019](https://commons.wikimedia.org/wiki/File:Dan_10456,_King_George_Street,_Tel_Aviv-Yafo,_2019_(01).jpg),
+and the galleries [Buses in Tel Aviv-Yafo](https://commons.wikimedia.org/wiki/Category:Buses_in_Tel_Aviv-Yafo) and [Dan buses](https://commons.wikimedia.org/wiki/Category:Dan_buses).
+- Three buses: dark blue electric (white battery housings on the roof, the cyan plug and cable), white over blue diesel, and the 18 m electric one that bends (a computer only).
+- Not copied: the companies' names and signs. The words on them are plain ones ("electric bus", a street's name).
+- The 18 m bus's back half follows its joint: its axle rolls after it, so it cuts the corners; up to 52 degrees. It is as solid as the front.
+- The destination shines amber; after dark the inside is lit.
