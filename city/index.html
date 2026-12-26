@@ -3161,8 +3161,11 @@ function tlvTiles(){
 }
 // (a tile's data: its own file; the Azrieli side's small ones, az_I_J, are together in one, kept as text and read afresh each time)
 let AZT=null;
-function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});if(!/^az_/.test(t.f))return get(t.f);
-  if(!AZT){AZT=get('azt');AZT.catch(()=>{AZT=null;});}return AZT.then(A=>{if(!A[t.f])throw new Error('not in azt');return JSON.parse(A[t.f]);});}
+function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});if(!/^az_/.test(t.f))return get(t.f).then(tlvOrient);
+  if(!AZT){AZT=get('azt');AZT.catch(()=>{AZT=null;});}return AZT.then(A=>{if(!A[t.f])throw new Error('not in azt');return tlvOrient(JSON.parse(A[t.f]));});}
+// (every outline round the same way, its holes the other: a fifth of the city's houses came from the municipality the other way round, so their walls faced
+// inwards and from the street one saw through them into their back walls, their windows hanging in the air)
+function tlvOrient(J){for(const b of J.buildings||[]){if(b.o&&tlvArea(b.o)<0)b.o.reverse();for(const h of b.holes||[])if(tlvArea(h)>0)h.reverse();}return J;}
 function tlvInPolyXZ(x,z,P){let c=false;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;}
 function tlvInside(B,x,z){if(x<B.x0||x>B.x1||z<B.z0||z>B.z1||!tlvInPolyXZ(x,z,B.rings[0]))return false;for(let k=1;k<B.rings.length;k++)if(tlvInPolyXZ(x,z,B.rings[k]))return false;return true;}
 // ---- (the buildings' look) each building styled from its data alone (kind, height, floors) after Tel Aviv's streets:
@@ -3944,7 +3947,7 @@ function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
       for(const y of [-0.31,0.31])for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+Math.PI/8;for(const [r0,r1] of [[0.185,0.235]])tlvQuadUp(Z,pt(-0.55+Math.sin(a)*r0,y+Math.cos(a)*r0),pt(-0.55+Math.sin(a)*r1,y+Math.cos(a)*r1),pt(-0.55+Math.sin(b)*r1,y+Math.cos(b)*r1),pt(-0.55+Math.sin(b)*r0,y+Math.cos(b)*r0));}
       bar([-0.55,-0.31],[-0.55,-0.02]);bar([-0.55,-0.31],[-0.24,-0.12]);bar([-0.55,-0.02],[-0.20,-0.15]);bar([-0.55,-0.02],[-0.26,0.20]);bar([-0.24,-0.12],[-0.26,0.20]);bar([-0.55,0.31],[-0.16,0.17]);bar([-0.19,-0.23],[-0.19,-0.07],0.04);bar([-0.16,0.17],[-0.14,0.30]);
       bar([0.05,0],[0.55,0],0.05);tlvTriUp(Z,pt(0.5,-0.2),pt(1.0,0),pt(0.5,0.2));}}
-  put(D.road,'road',0,0);put(D.walk,'walk',0.15,0.15);put(D.isw,'walk',0.15,0.15,1);put(D.grass,'park',0.15,0.15,1);put(D.gard,'park',0.17,0.17);put(D.flush,'walk',0.05,0);
+  put(D.road,'road',0,0);put(D.walk,'walk',0.15,0.15);put(D.isw,'walk',0.15,0.15,1);put(D.grass,'park',0.15,0.15,1);put(D.gard,'park',0.17,0.17);put(D.flush,'walk',0.024,0);
   const poly=(c,i0)=>{const P=[];let x=0,z=0,s=0;for(let i=i0;i<c.length;i+=2){const px=x,pz=z;x+=c[i];z+=c[i+1];if(i>i0)s+=Math.hypot(x-px,z-pz)/100;P.push([x/100,z/100,s]);}return P;};
   for(const c of D.kerb){const P=poly(c,1),N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b,rw=c[0]==='rw';tlvFace(rw?B.crw:B.curb,P,N,0,y0,-1);
     for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],w=0.18;tlvQuadUp(rw?B.crw:B.stone,[a[0],0.152,a[1],a[2],0],[b[0],0.152,b[1],b[2],0],[b[0]+nb[0]*w,0.152,b[1]+nb[1]*w,b[2],0.18],[a[0]+na[0]*w,0.152,a[1]+na[1]*w,a[2],0.18]);}}
@@ -7984,7 +7987,7 @@ function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
 let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0,FREECAM=null,STUDIO=null;   // (FREECAM: a test hook, the camera put where asked)
-const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
+let camOk=1;const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
 let CAMLOOK=0;
 function updateCamera(dt){
   if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=!!FREECAM.show;
@@ -8044,6 +8047,11 @@ function updateCamera(dt){
   const M=want.y>2.2&&want.y<4.5?1.9:0.4,steps=Math.ceil(dist/0.25);let ok=1;
   for(let k=1;k<=steps;k++){const t=k/steps,x=lerp(camTarget.x,want.x,t),z=lerp(camTarget.z,want.z,t);
     if(SOLIDS.some(s=>!s.open&&!s.thin&&x>s.x0-M&&x<s.x1+M&&z>s.z0-M&&z<s.z1+M)){ok=(k-1)/steps;break;}}
+  // (and out of the city's houses, by their outlines: from inside one its walls aren't drawn and its windows hang in the air. what the player stands in doesn't count)
+  {const at=(x,y,z,f)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));if(l)for(const B of l)if(!B.off&&y<B.h&&y>=B.y0&&x>B.x0&&x<B.x1&&z>B.z0&&z<B.z1&&tlvInside(B,x,z)&&f(B))return true;return false;},own=[];
+    at(camTarget.x,camTarget.y,camTarget.z,B=>{own.push(B);return false;});const n=Math.ceil(dist*ok/0.2),dx=want.x-camTarget.x,dy=want.y-camTarget.y,dz=want.z-camTarget.z,e=0.3/dist;
+    for(let k=1;k<=n;k++){const t=k/n*ok+e;if(at(camTarget.x+dx*t,camTarget.y+dy*t,camTarget.z+dz*t,B=>!own.includes(B))){ok=(k-1)/n*ok;break;}}
+    camOk=ok=Math.min(ok,camOk+dt*1.6);}
   want.lerpVectors(camTarget,want,Math.max(0.15,ok));
   camPos.copy(want);camera.position.copy(camPos);
   if(c){const sk=0.018*clamp(Math.abs(c.v)/40,0,1);camera.position.x+=sk*Math.sin(clock*31.7);camera.position.y+=sk*Math.sin(clock*23.3+1.3);camera.position.z+=sk*Math.sin(clock*27.1+2.1);}

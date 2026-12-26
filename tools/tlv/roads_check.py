@@ -233,6 +233,14 @@ for zi, z in enumerate(ZR):
             miss += not on
         if miss > 1: bad('crossing not joined to a pavement', f(.5, 0).x, f(.5, 0).y)
         if isl_ is not None: ZI[zi].add(isl_); GN[isl_] += 1; ZE.append((isl_, f(.5, 0)))
+# ---- a kerb turned round: its stone lies over the asphalt and its face looks into the pavement, so the pavement seems to float (the pavement is on each kerb's right)
+import numpy as np, shapely
+KA_, KB2_ = [], []
+for c in AZR['kerb']:
+    q = np.cumsum(np.array(c[1:]).reshape(-1, 2), 0) / 100; KA_.append(q[:-1]); KB2_.append(q[1:])
+KA_, KB2_ = np.concatenate(KA_), np.concatenate(KB2_); kl_ = np.hypot(*(KB2_ - KA_).T); ok_ = kl_ > .3; KA_, KB2_, kl_ = KA_[ok_], KB2_[ok_], kl_[ok_]; u_ = (KB2_ - KA_) / kl_[:, None]; r_ = np.stack([-u_[:, 1], u_[:, 0]], 1) * .06; WQ_ = STRtree(WK_ + IW_); m_ = (KA_ + KB2_) / 2
+on2_ = lambda P: np.isin(np.arange(len(P)), WQ_.query(shapely.points(P), predicate='intersects')[0]); wrong_ = on2_(m_ - r_) & ~on2_(m_ + r_)
+for i in np.nonzero(wrong_)[0]: bad('kerb turned round', float(m_[i][0]), float(m_[i][1]), '%.1f m' % kl_[i])
 class AS_:
     def at_(l): return unary_union([ROAD[i].buffer(.02) for i in RT.query(l, predicate='intersects')])
 IWT_ = STRtree(IW_)

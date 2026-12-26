@@ -813,8 +813,10 @@ def inside(g, M):
 jt = STRtree(jn3); et = STRtree([e['q'] for e in flat]); kerb = []; face = BU(unary_union([ALL, PS, rest]), .07); inI = I.buffer(.05); LK = LOT.buffer(1); RG = []
 for g in polys(W) + polys(I):
     for rg, hole in [(g.exterior, False)] + [(h, True) for h in g.interiors]:
-        c = list(rg.coords); c = c[::-1] if rg.is_ccw != hole else c; RG.append(shapely.get_coordinates(LineString(c).segmentize(6)))      # (clockwise outside, the other way round a hole: the inside on one hand)
+        c = list(rg.coords); c = c[::-1] if rg.is_ccw == hole else c; RG.append(shapely.get_coordinates(LineString(c).segmentize(6)))      # (seen from above, z to the south: the pavement on the line's right all the way, tlvNorms's side. The other way round the stone hangs over the asphalt and its face looks into the pavement)
 M_ = shapely.points(np.concatenate([(c[:-1] + c[1:]) / 2 for c in RG])); on_, is_, lk_ = (inside(g, M_) for g in (face, inI, LK)); ne_ = et.nearest(M_); jd_ = shapely.distance(M_, np.array(jn3)[jt.nearest(M_)]); k0 = 0; say('kerb pieces', len(M_))
+D__ = np.concatenate([c[1:] - c[:-1] for c in RG]); D__ = D__ / np.maximum(1e-9, np.hypot(*D__.T))[:, None] * .04; RT__ = np.stack([-D__[:, 1], D__[:, 0]], 1); XY__ = shapely.get_coordinates(M_); WI__ = STRtree(polys(W) + polys(I))
+on__ = lambda P: np.isin(np.arange(len(P)), WI__.query(shapely.points(P), predicate='intersects')[0]); on_ &= on__(XY__ + RT__) & ~on__(XY__ - RT__)      # (a kerb has the pavement behind it and none before it)
 KP = lambda e: 'k' if e['type'] in MAIN or 'קפלן' in e['name'] or 'מוזס' in e['name'] else 'rw' if e['type'] == 'tertiary' else 'j' if e['c'] != 'service' else 'k'
 KK = [KP(e) for e in flat]
 for c in RG:
