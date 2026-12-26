@@ -241,6 +241,19 @@ for c in AZR['kerb']:
 KA_, KB2_ = np.concatenate(KA_), np.concatenate(KB2_); kl_ = np.hypot(*(KB2_ - KA_).T); ok_ = kl_ > .3; KA_, KB2_, kl_ = KA_[ok_], KB2_[ok_], kl_[ok_]; u_ = (KB2_ - KA_) / kl_[:, None]; r_ = np.stack([-u_[:, 1], u_[:, 0]], 1) * .06; WQ_ = STRtree(WK_ + IW_); m_ = (KA_ + KB2_) / 2
 on2_ = lambda P: np.isin(np.arange(len(P)), WQ_.query(shapely.points(P), predicate='intersects')[0]); wrong_ = on2_(m_ - r_) & ~on2_(m_ + r_)
 for i in np.nonzero(wrong_)[0]: bad('kerb turned round', float(m_[i][0]), float(m_[i][1]), '%.1f m' % kl_[i])
+# ---- a floating floor: a pavement whose outer edge stands 15 cm over the ground, with nothing raised behind it, no kerb and no wall under it
+def rings2_(v):
+    for cx, cz, L in v:
+        for q in L:
+            for r in q: yield np.cumsum(np.frombuffer(base64.b64decode(r), '<i2').reshape(-1, 2).astype(int), 0) / 100 + (cx, cz)
+_a, _b = [], []
+for r in rings2_(AZR['walk'] + AZR['isw']): _a.append(r); _b.append(np.roll(r, -1, 0))
+_a, _b = np.concatenate(_a), np.concatenate(_b); _l = np.hypot(*(_b - _a).T); _k = _l > .8; _a, _b, _l = _a[_k], _b[_k], _l[_k]; _m = (_a + _b) / 2; _d = (_b - _a) / _l[:, None]; _n = np.stack([-_d[:, 1], _d[:, 0]], 1) * .3
+UP_ = [Polygon(r) for k in ('walk', 'isw', 'grass', 'gard', 'fill') for r in rings2_(AZR.get(k, [])) if len(r) > 2]; _u = STRtree(UP_)
+hi_ = lambda P: np.isin(np.arange(len(P)), _u.query(shapely.points(P), predicate='dwithin', distance=.12)[0])
+_c = [LineString(np.cumsum(np.array(c[k:]).reshape(-1, 2), 0) / 100) for k, L in ((1, AZR['kerb']), (0, AZR.get('edge', []))) for c in L] + [Polygon(np.array(q).reshape(-1, 2)) for q in AZR['ramp']]; _t = STRtree(_c)
+_o = np.nonzero(~(hi_(_m + _n) & hi_(_m - _n)))[0]; _o = _o[~np.isin(np.arange(len(_o)), _t.query(shapely.points(_m[_o]), predicate='dwithin', distance=.6)[0])]
+for i in _o: bad('floating pavement edge', float(_m[i][0]), float(_m[i][1]), '%.1f m' % _l[i])
 class AS_:
     def at_(l): return unary_union([ROAD[i].buffer(.02) for i in RT.query(l, predicate='intersects')])
 IWT_ = STRtree(IW_)

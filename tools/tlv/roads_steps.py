@@ -843,6 +843,14 @@ with Pool(4) as p_: Jc = [q for o in p_.map(jarea, range(-11, 22), 1) for q in o
 Jc = [(i_, Polygon(q.exterior, [h for h in q.interiors if Polygon(h).area > .15])) for i_, q in Jc]      # (no cracks between the pieces)
 LAY = None; say('junction asphalt', len(Jc))
 # @step marks
+# ---- the public transport lanes, by OpenStreetMap's tags (osm_psv.json): bl the right lane of a street of three (busway, lanes:psv), pt the whole of one
+# direction (1 forward, 2 back: lanes:psv:forward, psv:backward=designated)
+PSV_ = json.load(open(D + '/osm_psv.json')); WAY_ = {int(k): v['way'] for k, v in json.load(__import__('gzip').open(D + '/osm_edges.json.gz', 'rt')).items()}
+for e in E.values():
+    t = PSV_.get(WAY_.get(e['k']), {})
+    if e['one'] and e['lf'] >= 3 and (t.get('busway') or t.get('lanes:psv')): e['bl'] = e['src']['bl'] = 1
+    e['pt'] = 0 if e['one'] else 1 if e['lf'] == 1 and t.get('lanes:psv:forward') else 2 if e['lb'] == 1 and t.get('psv:backward') == 'designated' else 0
+    if e['pt']: e['src']['pt'] = e['pt']
 # ---- each crossing's stop lines, then those at the stop and give-way signs
 ZT = STRtree(ZX); prepare(R)
 # ---- the stop lines before the surveyed crossings with lights: square to each street, 1.5 m back, across the lanes coming to it
@@ -993,7 +1001,7 @@ for e0 in MKE:
             if kk is not None: lay(kk, o, u, v)
     oc = H - nf * lw; two = nf and nb and not e['one'] and not e['src'].get('sh')      # (sh: one lane for both ways, no line in it)
     if two and nf + nb >= 2 and 2 * H >= 5:
-        if nf >= 2 or nb >= 2: zones(2, oc, [], [])
+        if nf >= 2 or nb >= 2 or e.get('pt'): zones(2, oc, [], [])
         elif c == 'local': zones(0, oc, [(1, 15)] if fa else [], [(1, 15)] if fb else [])
         else: zones(0, oc, [(2, 20), (3, 25)] if fa else [], [(2, 20), (3, 25)] if fb else [])
     if e['mp']: sg = -1 if f else 1; m_ = e['ml'] if f else e['ml']; zones(4, sg * (e['hl'] + e['ml'] - .15), [], [])      # (no island between the two directions: each paints its half of a double white line)
@@ -1056,7 +1064,7 @@ def moves(e, ni, f, nL):
 for e in MKE:
     for end, ni in ((1, e['b']), (0, e['a'])):
         nL = e['lf'] if end else e['lb']
-        if not nL or ni not in JOF or e['c'] == 'service' or not (N[ni].get('sig') or nL > 1): continue
+        if not nL or e.get('pt') == (1 if end else 2) or ni not in JOF or e['c'] == 'service' or not (N[ni].get('sig') or nL > 1): continue
         S = e['s1'] if end else e['s0']; t = [e['q'].project(Point(v)) for i in ZT.query(e['q']) if ZX[int(i)].intersects(e['q']) for v in getattr(ZX[int(i)].intersection(e['q']), 'coords', [])]; t = [v for v in t if abs(v - S) < 16]
         if t: S = (min(t) - 1.9) if end else (max(t) + 1.9)
         a, b = side_pt(e['q'], S, 0), side_pt(e['q'], S + (1 if end else -1), 0) if 1 < S < e['L'] - 1 else None
@@ -1069,7 +1077,17 @@ for e in MKE:
             for k in range(nL):
                 o = (e['LW'] / 2 - (k + .5) * e['lw']) * (1 if end else -1); c = side_pt(e['q'], s, o); a, b = side_pt(e['q'], s - .5, 0), side_pt(e['q'], s + .5, 0); u = (b[0] - a[0], b[1] - a[1]) if end else (a[0] - b[0], a[1] - b[1]); r = rect(c, u, .7, 3)
                 if mv[k] and not any(CLR[i].intersects(r) for i in CT.query(r)) and RI_.area(r) > .98 * r.area: AR.append([round(c[0], 2), round(c[1], 2), round(u[0], 3), round(u[1], 3), 1 if e['lw'] >= 3.2 else .75, mv[k]])
-say('arrows', len(AR))
+say('arrows', len(AR)); nw_ = len(AR)
+for e in MKE:                                    # (a public transport lane: a yellow arrow and a diamond after it, from its start and every 45 m)
+    way = 1 if e.get('bl') and e['one'] else {1: 1, 2: -1}.get(e.get('pt'))
+    if not way: continue
+    L_ = e['s1'] - e['s0']; s = 9.
+    while s < L_ - (54 if e.get('bl') else 13):
+        for ds, m in ((0, 'ys'), (6.5, 'yd')):
+            S = e['s0'] + s + ds if way > 0 else e['s1'] - s - ds; a, b = side_pt(e['q'], S - .5, 0), side_pt(e['q'], S + .5, 0); u = ((b[0] - a[0]) * way, (b[1] - a[1]) * way); c = side_pt(e['q'], S, (e['LW'] / 2 - .5 * e['lw']) * way); r_ = rect(c, u, .7, 3)
+            if not any(CLR[i].intersects(r_) for i in CT.query(r_)) and RI_.area(r_) > .98 * r_.area: AR.append([round(c[0], 2), round(c[1], 2), round(u[0], 3), round(u[1], 3), 1 if e['lw'] >= 3.2 else .75, m])
+        s += 45
+say('marks of the public transport lanes', len(AR) - nw_)
 # ---- the surveyed crossings' own lines, stop lines and arrows
 def bits_(h, A): h = h.difference(A); return [q for q in getattr(h, 'geoms', [h]) if q.geom_type == 'LineString' and q.length > .3]
 BK = []
@@ -1121,6 +1139,37 @@ for a in json.load(open(OUT + '/index.json.txt'))['park']:
     if c.area < 3: O['park'].append(a); continue
     npk += 1; O['park'] += [dict(a, o=d10(q.exterior), h=[d10(h) for h in q.interiors if Polygon(h).area > 1]) for q in polys(BU(k.difference(c.buffer(.1)), -.3, .3).simplify(.05)) if q.area > 4]
 PKR = [q for q in O['park']]; say('parks cut by streets', npk, 'pieces', len(PKR))
+# (the ground behind the pavements, raised to their height: without it a pavement was a plate 15 cm over the ground, with nothing under its outer
+# edge. 'fill': every spot within 60 m of a pavement that is no street, car park, lawn, beach, trench or the mall; 'edge': the lines where the
+# raised ground ends with no kerb, closed down to the ground by a low wall)
+_dz = json.load(open(OUT + '/dzout.json.txt')); _az = json.load(open(OUT + '/az.json.txt')); _ix = json.load(open(OUT + '/index.json.txt')); _B = 125
+_land = unary_union([Polygon(q[0], q[1:]).buffer(0) for q in _az['land']] + [box(-9e3, -9e3, 1160, 9e3), box(2600, -9e3, 9e3, 9e3), box(1159, -9e3, 2601, -950), box(1159, 1720, 2601, 9e3)])
+_pk = lambda L: [q for a in L if len(a['o']) > 2 for q in polys(Polygon(m10(a['o']), [m10(h) for h in a.get('h', []) if len(h) > 2]).buffer(0))]
+def _cut(L):                                       # (big shapes in squares)
+    D_c = {}
+    for q in L:
+        x0, z0, x1, z1 = q.bounds
+        for i in range(math.floor(x0 / _B), math.floor(x1 / _B) + 1):
+            c0 = clip(q, i * _B - 1, z0 - 1, i * _B + _B + 1, z1 + 1) if x1 - x0 > _B else q
+            if c0.is_empty: continue
+            for j in range(math.floor(z0 / _B), math.floor(z1 / _B) + 1): D_c.setdefault((i, j), []).extend(g for g in polys(clip(c0, i * _B - 1, j * _B - 1, i * _B + _B + 1, j * _B + _B + 1)) if g.area > .001)
+    return D_c
+_ua = lambda L, **k: (lambda r: Polygon() if r is None or r.is_empty else r)(shapely.union_all(L, **k) if L else None)
+_hard = _cut([q for g in (R, PS, opened, LOT, DRV) for q in polys(g)] + _pk(O['park']) + _pk(_ix['beach']) + _pk(_ix['water']) + [q for k in ('hullA', 'hullB') for q in polys(Polygon(_dz[k]).buffer(0))] + [LineString(e['P']).buffer(12) for e in low] + [LineString(b['p']).buffer(b.get('w', 8) / 2 + 1) for b in _az['tn']])
+_up = _cut([q for g in (W, GR, GD, IP) for q in polys(g)]); _wn = STRtree([q for v in _cut(polys(W)).values() for q in v])
+_kl = [LineString(c) for k, c in kerb]; _kt = STRtree(_kl); _rl = [Polygon(q).buffer(.05) for q in ramps]; _rt = STRtree(_rl)
+def _fill(k):
+    b = box(k[0] * _B, k[1] * _B, k[0] * _B + _B, k[1] * _B + _B); b1 = b.buffer(1, join_style=2); n = _ua([_wn.geometries[i].buffer(60, quad_segs=3) for i in _wn.query(b.buffer(60))]).intersection(b1).intersection(_land)
+    up = _ua([q.buffer(.01) for q in _up.get(k, [])], grid_size=.01); hard = _ua([q.buffer(0) for q in _hard.get(k, [])], grid_size=.01)
+    f = n.difference(_ua([hard, up.buffer(-.4, join_style=2)]), grid_size=.01) if not n.is_empty else n
+    f = _ua([q for q in polys(f.simplify(.15).difference(hard, grid_size=.01).buffer(-.1, join_style=2).buffer(.1, join_style=2)) if q.area > .4 and q.difference(up).area > .15])
+    u = _ua([up, f.buffer(.03, join_style=2)]); e = u.buffer(.03, join_style=2).buffer(-.06, join_style=2).boundary.intersection(b)
+    e = e.difference(_ua([_kl[i].buffer(.3) for i in _kt.query(b1)] + [_rl[i] for i in _rt.query(b1)]))
+    e = shapely.line_merge(e) if e.geom_type == 'MultiLineString' else e
+    return k, f.intersection(b), [list(l.simplify(.03).coords) for l in getattr(e, 'geoms', [e]) if l.geom_type == 'LineString' and l.length > .25]
+with Pool(4) as p_: _F = p_.map(_fill, sorted(set(_up) | {(i + a, j + b) for i, j in _up for a in (-1, 0, 1) for b in (-1, 0, 1)}), 4)
+O['fill'] = rings_([(k, q) for k, g, _ in _F for q in polys(g)]); O['edge'] = [cm(l) for _, _, L in _F for l in L]
+say('ground raised to the pavements: m2', round(sum(g.area for _, g, _ in _F)), 'edges closed, m', round(sum(LineString(l).length for _, _, L in _F for l in L)))
 json.dump(O, open(OUT + '/azr.json.txt', 'w'), ensure_ascii=False, separators=(',', ':')); say({k: (len(v), len(json.dumps(v, separators=(',', ':'))) >> 10) for k, v in O.items() if k != 'attribution'})
 tpe = lambda e: sum(b for n, b in ((e['a'], 1), (e['b'], 2)) if n in TN and any(o['e'] is e for o in TN[n][1:3]))      # (which of its ends lie in a taper: 1 the start, 2 the end)
 # ---- a house that still reaches over the asphalt: its corner cut back to the kerb; a street that goes through one goes under it
@@ -1165,6 +1214,9 @@ for k, e in enumerate(J0['edges']):
         e['sf'] = 1; e['s0'], e['s1'] = round(o['s0'], 2), round(o['s1'], 2)
         if o['inJ']: e['j'] = 1
         if tpe(o): e['tp'] = tpe(o)
+    for a in ('bl', 'pt'):                         # (the public transport lanes)
+        if o and o.get(a): e[a] = o[a]
+        elif a == 'pt': e.pop(a, None)
     e.pop('tw', None)
     if k in TW: e['tw'] = TW[k]
 J0['crossings'] = []                               # (where they are laid, on every street they go over)
