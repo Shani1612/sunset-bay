@@ -1451,7 +1451,7 @@ function carEnv(m){if(!STREET.on)return m;const f0=m.onBeforeCompile,k0=m.custom
   {vec3 sW=cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz;
   radiance=street(radiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.normal),viewMatrix),material.specularRoughness,sW);
   #ifdef CLEARCOAT
-  clearcoatRadiance=street(clearcoatRadiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.clearcoatNormal),viewMatrix),material.clearcoatRoughness,sW);
+  clearcoatRadiance=street(clearcoatRadiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.clearcoatNormal),viewMatrix),material.clearcoatRoughness+0.17,sW);   // (a little soft, as lacquer is: a hard horizon drew zigzags where a panel is nearly flat)
   #endif
   }
 #endif`);};
@@ -6386,7 +6386,7 @@ function carPaintLook(m,U,off){
       // (the flakes: under the lacquer, each turned its own way; gone where one is smaller than a pixel)
       .replace('#include <normal_fragment_maps>',`#include <normal_fragment_maps>
   {float fk=uFlake*(1.0-smoothstep(0.7,2.2,(fwidth(vCarL.x)+fwidth(vCarL.y)+fwidth(vCarL.z))*900.0));if(fk>0.01){vec3 fi=floor(vCarL*900.0);vec2 fj=fi.xy+fi.z*vec2(17.0,31.0);normal=normalize(normal+(vec3(wh(fj),wh(fj+3.7),wh(fj+8.1))-0.5)*0.24*fk);}}`)
-      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vPC.y;reflectedLight.indirectSpecular*=mix(vPC.y*vPC.y,1.0,0.15);reflectedLight.directDiffuse*=mix(vPC.y,1.0,0.45);')
+      .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=vPC.y;reflectedLight.indirectSpecular*=mix(vPC.y*vPC.y,1.0,0.15);reflectedLight.directDiffuse*=mix(vPC.y,1.0,0.45);reflectedLight.directSpecular*=smoothstep(0.35,0.95,vPC.y);')      // (no sparks of sun down in the seams)
       .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.clearcoat*=(1.0-clamp(cDust*1.1,0.0,0.9))*(1.0-cScr);material.clearcoatRoughness=mix(material.clearcoatRoughness,0.5,clamp(cDust*1.2,0.0,1.0));');
   };
   m.customProgramCacheKey=()=>'carPaint';return m;
@@ -6556,7 +6556,7 @@ function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStan
   float sN=wfbm((abs(vNL.y)>0.6?vWL.xz:vWL.zy+vWL.x)*9.0),sDu=clamp(vM.w*(0.35+0.9*uDirt)*(0.5+0.9*sN),0.0,1.0);
   if(skL>0.5)diffuseColor.rgb*=1.0+skP.w*(skL==3.0||skL==4.0?1.3:0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.17,0.15,0.125),sDu*0.55);`);
-    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=0.45;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0?0.35:0.8)*faceDirection);')
+    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=0.45;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0||skL==2.0?0.35:0.8)*faceDirection);')
       .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
     sh.fragmentShader=(glass?'':'uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
@@ -6637,6 +6637,7 @@ function attachVis(c){
 }
 function detachVis(c){
   const v=c.vis;if(!v)return;
+  for(const r of RIDERS)if(r.car===c){c.rider=null;r.car=null;unseat(r.p);r.p.g.visible=false;}
   for(const d of DRIVERS)if(d.car===c){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
   v.car=null;v.g.visible=false;c.vis=null;c.g=c.bodyG=c.near=c.far=c.wheels=c.lamp=null;c.door.g=null;
 }
@@ -6793,6 +6794,18 @@ function updateDrivers(){
   for(const d of DRIVERS)if(d.car&&(!near.includes(d.car)||!hasDriver(d.car))){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
   for(const c of near)if(!c.driver){const d=DRIVERS.find(d=>!d.car);if(!d)break;d.car=c;c.driver=d;seatPerson(d.p,c);}
   for(const d of DRIVERS)if(d.car&&d.p.npc)npcLOD(d.p,Math.hypot(d.car.x-camera.position.x,d.car.z-camera.position.z));
+}
+// passengers (a computer): in about every third car near by someone sits beside the driver, the people of the street sitting as on a bench
+const RIDERS=[];
+function updateRiders(){
+  if(MOBILE||!NPC_T.length||DRIVERS.length<CAR_POOL)return;
+  if(RIDERS.length<5){const p=makePed();p.g.visible=false;RIDERS.push({p,car:null});return;}
+  const want=ALLCARS.filter(c=>c.driver&&c.vis&&c.dc<34&&(c.duo===undefined?(c.duo=Math.random()<0.36):c.duo)).sort((a,b)=>a.dc-b.dc).slice(0,RIDERS.length);
+  for(const r of RIDERS)if(r.car&&!want.includes(r.car)){r.car.rider=null;r.car=null;unseat(r.p);r.p.g.visible=false;}
+  for(const c of want)if(!c.rider){const r=RIDERS.find(r=>!r.car&&r.p.npc&&r.p.A.Sit);if(!r)break;const p=r.p,i=seatInfo(p);r.car=c;c.rider=r;
+    p.g.rotation.set(0,0,0);p.g.position.set(-c.seat.x,c.seat.y-0.06-i.h,c.seat.z+i.y);c.bodyG.add(p.g);p.g.visible=true;
+    for(const n in p.A){p.w[n]=n==='Sit'?1:0;p.A[n].setEffectiveWeight(p.w[n]);}npcLOD(p,c.dc);setPress(p);p.mixer.update(0);}
+  for(const r of RIDERS)if(r.car)npcLOD(r.p,r.car.dc);
 }
 // at the wheel: the hands turn it with the car's steering (Drive, DriveL, DriveR blended: export_player.py turns
 // them with the rim by DRIVE_TURN, as the car's wheel turns), the head into the turn and now and then to a side
@@ -9325,7 +9338,7 @@ function update(dt){
   _hitCar=null;
   
   updateCamera(dt);fightCam();
-  drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();}
+  drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();updateRiders();}
   placeCars(dt);animDrivers(dt);
   assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);
   updateChunks();

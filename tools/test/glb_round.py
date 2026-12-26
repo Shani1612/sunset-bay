@@ -1,8 +1,8 @@
-"""A plain .glb (no Draco) made to pack well: positions rounded to 2^-13 m (0.12 mm), normals to 1/256, uv to 1/4096; the numbers stay floats, so nothing
+"""A plain .glb (no Draco) made to pack well: positions rounded to 2^-13 m (0.12 mm), normals to 1/1024 (coarser ones ripple the street in the paint), uv to 1/4096; the numbers stay floats, so nothing
 that reads them changes. glb_round.py IN OUT"""
 import json, struct, sys
 import numpy as np
-STEP = {'POSITION': 13, 'NORMAL': 7, 'TEXCOORD_0': 12}
+STEP = {'POSITION': 13, 'NORMAL': 10, 'TEXCOORD_0': 12}
 b = bytearray(open(sys.argv[1], 'rb').read()); n = struct.unpack_from('<I', b, 12)[0]; j = json.loads(bytes(b[20:20 + n])); at = 28 + n; done = set()
 for m in j['meshes']:
     for p in m['primitives']:
