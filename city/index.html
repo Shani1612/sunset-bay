@@ -1460,11 +1460,12 @@ function streetHide(h){if(h){STREET.cc=renderer.getClearColor(new THREE.Color())
     const off=o=>{if(o&&o.visible){o.visible=false;STREET.H.push(o);}};off(sky);off(player.model);const P=STREET.at;for(const c of ALLCARS)if(c.vis&&Math.hypot(c.x-P.x,c.z-P.z)<4)off(c.vis.g);}
   else{renderer.setClearColor(STREET.cc,STREET.ca);for(const o of STREET.H)o.visible=true;}}
 function streetTick(dt){const S=STREET,U=S.U;if(!S.on)return;S.tm=(S.tm||0)+dt;const dead=BM.on||CTR.inB||CTR.hull;U.sOn.value=clamp(U.sOn.value+(dead||!S.n1?-dt:dt)*2,0,1);if(U.sK.value<1)U.sK.value=Math.min(1,U.sK.value+dt*2.5);
-  if(dead||S.busy||CUBES.length||U.sK.value<1&&S.n1)return;const c=player.car,x=c?c.x:player.x,z=c?c.z:player.z,v=c?Math.abs(c.v):0;
+  if(dead||S.busy||CUBES.length&&CUBES[0].i||U.sK.value<1&&S.n1)return;const c=player.car,x=c?c.x:player.x,z=c?c.z:player.z,v=c?Math.abs(c.v):0;
   if(S.n1&&Math.hypot(x-S.at.x,z-S.at.z)<Math.max(QI>=3?16:8,v*(QI>=3?2:1.1))&&Math.abs(NIGHT.n-S.n)<0.08&&!(S.part&&S.tm>3))return;      // (again a little later when the houses were still coming)
   S.busy=true;S.tm=0;S.part=WARM.q.length>0;S.n=NIGHT.n;const g=c?c.y:player.y||0;S.at=new THREE.Vector4(x,g+1.1,z,g);const rt=S.R[S.i]||(S.R[S.i]=new THREE.WebGLCubeRenderTarget(256,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,encoding:THREE.sRGBEncoding}));
   const cc=new THREE.CubeCamera(0.4,110,rt);cc.position.set(x,g+1.1,z);cc.updateMatrixWorld(true);
-  CUBES.push({rt,cc,i:0,half:1,hide:streetHide,done:()=>{S.busy=false;S.i^=1;U.sA.value=S.n1?U.sB.value:rt.texture;U.sPA.value.copy(U.sPB.value);U.sB.value=rt.texture;U.sPB.value.copy(S.at);U.sK.value=S.n1?0:1;S.n1=1;}});}
+  if(S.n1){U.sA.value=U.sB.value;U.sPA.value.copy(U.sPB.value);}      // (the old one let go of before it is drawn into again: a picture can't be read while it is taken)
+  CUBES.unshift({rt,cc,i:0,half:1,hide:streetHide,done:()=>{S.busy=false;S.i^=1;U.sA.value=S.n1?U.sB.value:rt.texture;U.sPA.value.copy(U.sPB.value);U.sB.value=rt.texture;U.sPB.value.copy(S.at);U.sK.value=S.n1?0:1;S.n1=1;}});}
 const CARS={},PROPS={};
 // (how many of each there are in the street: small ones and crossovers the most, white taxis, a few vans, pickups and coupes)
 const CAR_MIX=[].concat(...[['hatch',5],['city',6],['sedan',5],['wagon',2],['cross',6],['suv',2],['pickup',1],['van',2],['coupe',1],['taxi',3]].map(([k,n])=>Array(n).fill(k)));
