@@ -22,6 +22,7 @@ def sheets(car, cache, hatch):
     for k in L:
         x, y, bw, bh = BOX[k]; n = k.replace('/', ''); a, b = [Image.open(os.path.join(tmp, n + e + '.png')).convert('RGB') for e in ('_col', '_lit')]
         if k[0] == 't': a = a.point(lambda q: min(255, int(q * 1.35)))
+        else: a = a.point(lambda q: int(q * .60))          # (chrome bowls are dark metal by day; as a plain colour they shone white from afar)
         A.paste(a, (x, y)); B.paste(b.filter(ImageFilter.GaussianBlur(.6)), (x, y))
     for i, (h, m) in enumerate(CELL): A.paste(h, (i * 64, 384, i * 64 + 64, 400)); B.paste(m, (i * 64, 384, i * 64 + 64, 400))
     A.save(os.path.join(tmp, 'col.png')); B.save(os.path.join(tmp, 'lit.png')); f, g = io.BytesIO(), io.BytesIO(); A.save(f, 'JPEG', quality=88); B.quantize(128).save(g, 'PNG'); return f.getvalue(), g.getvalue(), {k: L[k] + M[k] + (BOX[k],) for k in L}

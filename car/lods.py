@@ -19,7 +19,7 @@ KEEP = [*((k, 0) for k in ('face_net', 'face_grid', 'face_comb', 'face_ribs', 'f
         ('steering/wheel/rim', 460), ('steering/wheel/hub', 170), ('steering/wheel/airbag', 90), ('steering/wheel/', 60), ('steering/column_shroud', 70), ('steering/stalk', 24), ('steering/', 0), ('belts/webbing', 16), ('belts/', 0),
         ('door_FL/inner', 520), ('door_FL/card_cloth', 60), ('door_FL/card_lever', 50), ('door_FL/card_speaker', 110), ('door_FL/card_pull', 60), ('door_FL/card_switches', 40), ('door_FL/card', 420), ('door_FR/card', 170), ('door_RL/card', 170), ('door_RR/card', 170), ('body/side_frame_L', 420), ('body/aperture_seal_F_L', 260),
         ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 0), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed_side', 170), ('body/bed_inner', 620), ('body/bed_hooks', 0), ('body/bed_stay', 0), ('body/bed', 220), ('body/bumper_tread', 160), ('body/bumper_low', 70), ('body/bumper_rear', 4200 if SP.get('coach', {}).get('step_bumper') else 0), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0)]
-GLASS = ('glass', 'glass_tint', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='gloss_black', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
+GLASS = ('glass', 'glass_tint', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='plastic_sm', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
 
 
 def read(path, more=False):
@@ -187,10 +187,13 @@ def main():
         # (what still comes through, a chip on a door, goes)
         f = _chunks(F_, np.einsum('kj,tjc->tkc', BC, X[T]).reshape(-1, 3), 40000).reshape(len(T), -1).max(1); bad.append(f > -.003)
         return np.column_stack([X[:, 1], X[:, 2], X[:, 0]]) - mid
+    BRIGHT = ('satin', 'satin_dark', 'chrome'); br = [(np.einsum('kj,tjc->tkc', BC, p['v'][p['t']]).reshape(-1, 3) - mid, p['mat']) for p in P if p['name'].startswith(('body/face_', 'body/back_')) and p['mat'] in BRIGHT]
+    from scipy.spatial import cKDTree
+    brt = cKDTree(np.vstack([q for q, _ in br])) if br else None; brm = np.concatenate([[m] * len(q) for q, m in br]) if br else None
     by = {}
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
     CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray', fbump=CO.get('bumper', 'paint'), rbump=CO.get('rbumper', CO.get('bumper', 'paint')))
-    if not HATCH: F_DARK['trim'] = K.PAINT_TRIM
+    if not HATCH: F_DARK['trim'] = 'plastic_sm' if K.PAINT_TRIM == 'gloss_black' else K.PAINT_TRIM
     def lips(q, cm, mat, node, k):
         """The folded edge round each wheel's opening: a clean curve over the net's cut, which is a row of small teeth."""
         for z in (wc[2], pos('wheel_RL')[2]):
@@ -222,6 +225,8 @@ def main():
             elif f in ('head', 'tail'): mat[s] = 'lamp'
             else: mat[s] = CO.get('clad_mat', F_DARK.get(f, 'plastic')) if f == 'clad' else F_DARK.get(f, 'plastic')
         if node in ('_body', '_lod0'): lips(rim_, v[t].mean(1), mat, node, 34 if near else 22)
+        if brt is not None and node != '_lod2':          # (the bright frames and bars of the nose and the tail: the skin itself wears their metal. as parts they lay under it, and came out only when the whole model did)
+            d, i = brt.query(c, distance_upper_bound=.011); k = np.isfinite(d) & np.isin(mat, ('gloss_black', 'plastic', 'plastic_sm', 'paint', 'undertray')); mat[k] = brm[i[k]]
         door = pan == 'FD' if near else np.zeros(len(t), bool); half = slim(v, n, t, np.array(['%s|%s' % ('d' if d else 'b', m) for d, m in zip(door, mat)]), target)
         for key, (x, k, f) in half.items():
             d, m = key.split('|')
@@ -241,15 +246,16 @@ def main():
         if isinstance(b, dict): b = next(x for k, x in b.items() if name.endswith(k))
         if not b: continue
         allt = sum(len(p['t']) for (n2, _), q in by.items() if n2 == name for p in q); node = '_steer' if 'steering/wheel' in L_[0]['chain'] else '_door' if 'door_FL_hinge' in L_[0]['chain'] else '_taxi' if name.startswith('taxi') else '_body'; off = sc if node == '_steer' else hinge if node == '_door' else 0.
+        if name.startswith(('body/face_', 'body/back_')) and mat in BRIGHT: continue
         for p in L_:
             if os.environ.get('SAY'): print(name, mat, len(p['t']), b)
             X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .012 or any(k in name for k in ('/inner', 'side_frame', '/card', 'aperture_seal')); o = o and not ('body/bumper_' in name and CO.get('step_bumper')); add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
         if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'body/bumper_rear' in name or 'step' in name) and mat not in GLASS:
-            for lv, k in (('_lod0', .6), ('_lod1', .28), ('_lod2', .09)): lv == '_lod0' and 'taxi' in name or [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
+            for lv, k in (('_lod0', 1.), ('_lod1', .5), ('_lod2', .09)): lv == '_lod0' and 'taxi' in name or [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
     open_.clear()
     for key in sorted({q[:2] for q in lip}): q = [x for x in lip if x[:2] == key]; o = np.arange(len(q)) * 6; add(*key, pack_(*[np.vstack([x[i][np.asarray(x[4]).ravel()] for x in q]) for i in (2, 3)]))
     for L_ in plates:                                      # (last: in front of whatever stands there)
-        q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; Hu = hull(); h = Hu[(np.abs(Hu[:, :2] - (a[:2] + b[:2]) / 2) < (b[:2] - a[:2]) / 2 + .01).all(1) & (Hu[:, 2] * sg > 0) & (np.abs(Hu[:, 2] - z) < .05)][:, 2]; z = sg * max(z * sg, (h * sg).max() if len(h) else -9); [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_ in ('_body', '_lod0', '_lod1')]
+        q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; Hu = hull(); h = Hu[(np.abs(Hu[:, :2] - (a[:2] + b[:2]) / 2) < (b[:2] - a[:2]) / 2 + .01).all(1) & (Hu[:, 2] * sg > 0) & (np.abs(Hu[:, 2] - z) < .05)][:, 2]; z = sg * max(z * sg, (h * sg).max() if len(h) else -9); [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]) + [0, 0, sg * off_], np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_, off_ in (('_body', 0), ('_lod0', .014), ('_lod1', .020))]
     for lv, seg, l in (('_wheel', 26, 0), ('_lod0', 20, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
         for m, v, n, t in wheel(seg, l):
             if lv == '_wheel': add(lv, m, (v, n, t)); continue
@@ -268,7 +274,7 @@ def main():
         T[nn] = sum(len(q[2]) for q in g.values())
     def png(a): f = io.BytesIO(); Image.fromarray(a).save(f, 'PNG'); return f.getvalue()
     from materials import M as MT
-    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#131517', 0, .7), window=('#1d2224', 0, .08), refl=('#560a0d', 0, .2))
+    assert len(cells) <= 64; col = np.zeros((64, 64, 3), np.uint8); mr = np.zeros((64, 64, 3), np.uint8); own = dict(well=('#050505', 0, .95), mesh=('#070808', 0, .9), window=('#1d2224', 0, .08), refl=('#560a0d', 0, .2))
     for i, m in enumerate(cells):
         h, me, ro = own.get(m) or ((MT[m]['c'], MT[m]['m'], MT[m]['r']) if m in MT else own['mesh']); h = '#0b1216' if m == 'screen' else h; r, c = i // 8 * 8, i % 8 * 8; col[r:r + 8, c:c + 8] = [int(h[q:q + 2], 16) for q in (1, 3, 5)]; mr[r:r + 8, c:c + 8] = (255, round(255 * max(ro, .06)), round(255 * me))
     for nn in ('_lod0', '_lod1', '_lod2', '_taxi1'):                          # one draw: every part in one mesh, its colour on its points (sRGB; the paint: white, w 1), metalness, roughness and what it is (1: a lamp)
@@ -305,7 +311,7 @@ def slats(add, cell, mid):
                 for r, (dx, dz) in enumerate(((-.012, .0075), (.007, .0040), (.007, -.0040), (-.012, -.0075))): v.append(np.column_stack([c[:, 1], c[:, 2] + dz, c[:, 0] + dx]) - mid)
                 n = len(i); V = np.vstack(v); N = np.vstack([np.tile(u, (n, 1)) for u in ((0, .9, .44), (0, .3, .95), (0, -.3, .95), (0, -.9, .44))])
                 for r in range(3): j = np.arange(n - 1); t += [np.column_stack([r * n + j, (r + 1) * n + j, (r + 1) * n + j + 1]), np.column_stack([r * n + j, (r + 1) * n + j + 1, r * n + j + 1])]
-                add('_body', 'plastic_sm', (V, N, np.vstack(t)))
+                add('_body', 'grille', (V, N, np.vstack(t)))
 
 
 def extras(P, at, mid, L, WI, HI, hinge, sc):

@@ -118,3 +118,7 @@ What was wrong, and what was done:
   the estate's roof sides. The spoiler now starts where the top view starts it.
 - Parked mopeds, kick scooters, bicycles and their racks (`blender/make_tlvstreet.py`): rebuilt. One lamp unit with two lenses, a curved screen, digits on the plate, round spoked wheels, mudguards, chain, brakes, basket.
   Their surface photos are CC0 (Poly Haven), as in the rest of the street kit.
+- The change of model as a car comes near (pictures at 22, 25, 67 and 73 m): the lighter models differed. Their bright metal is now worn by the skin itself (`BRIGHT`, separate strips came out crumpled), the grille
+  and the lamp bowls are as dark as the whole model's, the amber glass is amber, the plates no longer sink into the bumper, the mirrors keep more of their shape. Window frames are satin, not glossy (a pale ragged line).
+- Phone memory: the Center's inside (50 MB of points on the card) stayed for good once one had passed it. It is now put away from 260 m and brought back under 200 m (`MPK`, `tools/test/mall_park.js`: the same
+  pictures before and after); its normals take a byte each; the far cars', far shops' and signs' arrays are freed once uploaded. Who holds memory: `mem_phone.js` with `OWN=1` or `SNAP=FILE`, then `heap_who.py FILE`.

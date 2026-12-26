@@ -63,7 +63,7 @@ def main():
     P, at, _ = read(RAW, True); body = np.vstack([p['v'] for p in P if p['name'].startswith('body/') and not any(k in p['name'] for k in ('antenna', 'plate'))]); z0, z1 = body[:, 2].min(), body[:, 2].max(); mid = np.array([0, 0, (z0 + z1) / 2])
     pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0; gap = in_gaps(P, mid); dark = 0
     for p in P:
-        name, mat, ch = p['name'], p['mat'], p['chain']; m = MT[mat] if mat in MT else {}
+        name, mat, ch = p['name'], p['mat'], p['chain']; mat = 'plastic_sm' if mat == 'gloss_black' and 'window_trim' in name else mat; m = MT[mat] if mat in MT else {}      # (the windows' frames are satin black: glossy ones drew the sky as a pale ragged line seen along the car)
         if name.startswith('handbrake_cable') or any(k in name for k in ('spare_wheel', 'plate/', 'plate_')) and 'exhaust' not in name and 'plate_lamp' not in name or mat in ('plate', 'plate_blue', 'ink'): continue
         bay = ('engine' in ch or name.startswith('engine') or any(k in name for k in BAY)) and 'exhaust' not in name; jt = next((JOINT[c] for c in ch if c in JOINT and moves(at[c])), None)
         if any(c in ('wheel_FR', 'wheel_RL', 'wheel_RR', 'upright_FR') for c in ch) and any(c.startswith('wheel_') for c in ch): continue

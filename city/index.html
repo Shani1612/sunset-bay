@@ -1071,6 +1071,23 @@ function weldGeo(g){if(!MOBILE||g.index)return;const K=Object.keys(g.attributes)
   g.setIndex(new THREE.BufferAttribute(m<65536?new Uint16Array(at):at,1));}
 function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes){const a=g.attributes[k];(a.isInterleavedBufferAttribute?a.data:a).onUpload(_relArr);}   // (the published page's models: interleaved)
   if(g.index)g.index.onUpload(_relArr);}
+// (a phone: the Center's inside, 50 MB of points, put away once one is 260 m from it and back again on the way in. its arrays wait in a blob, which the browser
+// keeps outside the page's own memory; the textures stay)
+const MPK={box:null,blob:null,L:[],G:[],out:false,busy:false,t:0,w:0,back:null,
+  arrs(g){const S=new Set();for(const k in g.attributes){const a=g.attributes[k];S.add(a.isInterleavedBufferAttribute?a.data:a);}if(g.index)S.add(g.index);return [...S].filter(a=>!a.isInstancedBufferAttribute&&a.usage!==THREE.DynamicDrawUsage);},
+  up(g){if(!MOBILE)return;packNormals(g);for(const a of MPK.arrs(g))a.onUpload(function(){if(this.kept)this.array=null;else this.up=true;});},
+  things(){return scene.children.filter(o=>DZG&&o===DZG.scene||/^(DZI_|DZ_|DZ3|DZO_|CTR_ware|CTR_doll)/.test(o.name));},
+  save(){const L=MPK.things(),G=new Set(),P=[];let n=0;for(const o of L)o.traverse(m=>{if(m.geometry&&!m.isSkinnedMesh&&!Object.keys(m.geometry.morphAttributes).length)G.add(m.geometry);});
+    MPK.G=[];for(const g of G){if(!g.boundingSphere)g.computeBoundingSphere();const A=MPK.arrs(g).filter(a=>a.array&&!a.kept);for(const a of A){const q=a.array;a.kept={K:q.constructor,o:n,n:q.length};P.push(new Uint8Array(q.buffer,q.byteOffset,q.byteLength));n+=q.byteLength;const z=-n&7;if(z){P.push(new Uint8Array(z));n+=z;}}MPK.G.push(g);}
+    MPK.blob=new Blob(P);for(const g of G)for(const a of MPK.arrs(g))if(a.kept){if(a.up)a.array=null;else a.onUpload(_relArr);}},
+  tick(dt){if(!MOBILE||!MPK.box||MPK.busy)return;
+    if(MPK.back){let n=0;while(MPK.back.length&&n<2e6){const o=MPK.back.pop();o.traverse(m=>{if(m.geometry)for(const a of MPK.arrs(m.geometry))n+=a.array?a.array.byteLength:0;});scene.add(o);}if(!MPK.back.length)MPK.back=null;return;}
+    if((MPK.t-=dt)>0)return;MPK.t=0.7;
+    if(!MPK.blob){if(DZG&&DZ3G&&CTR.in&&(!TLVD.dzo.win||CTRW.g)&&scene.children.some(o=>/^DZO_/.test(o.name))&&!WARM.q.length&&(MPK.w+=0.7)>4)MPK.save();return;}
+    const b=MPK.box,d=Math.hypot(Math.max(b[0]-player.x,0,player.x-b[1]),Math.max(b[2]-player.z,0,player.z-b[3]));
+    if(!MPK.out&&d>260&&!WARM.q.length){MPK.out=true;MPK.L=MPK.things();for(const o of MPK.L)scene.remove(o);for(const g of MPK.G){g.dispose();for(const a of MPK.arrs(g))if(a.kept)a.array=null;}}
+    else if(MPK.out&&d<200){MPK.busy=true;MPK.blob.arrayBuffer().then(B=>{for(const g of MPK.G)for(const a of MPK.arrs(g))if(a.kept){const k=a.kept;a.array=new k.K(B.slice(k.o,k.o+k.n*k.K.BYTES_PER_ELEMENT));a.onUpload(_relArr);}
+      MPK.back=MPK.L;MPK.L=[];MPK.out=MPK.busy=false;}).catch(e=>{console.warn('mall',e);MPK.busy=false;MPK.t=5;});}}};
 let BITSG=null,SIGG=null,CARSG=null,BEACHG=null,loadFailed=false;
 function fail(e){
   if(loadFailed)return;loadFailed=true;console.error(e);
@@ -1362,7 +1379,7 @@ function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if
   fetch('assets/tlv/sky.json.txt').then(r=>r.json()).then(skylineIn).catch(e=>console.warn('skyline',e));
   if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn(o.scene);}catch(e){console.warn('center',e);}if(MAPONLY)return;
     // (its inside and what stands in its windows: on a phone only when one comes near, its memory can't hold them all the time)
-    const inside=()=>{get('assets/dzin.glb',g=>{try{ctrIn(g.scene);}catch(e){console.warn('center',e);}},0);if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);};
+    const inside=()=>{if(MOBILE&&H)MPK.box=[x0,x1,z0,z1];get('assets/dzin.glb',g=>{try{ctrIn(g.scene);}catch(e){console.warn('center',e);}},0);if(TLVD.dzo&&TLVD.dzo.win)get('assets/ctrware.glb',w=>ctrWareIn(w),0);get('assets/dizengoff.glb',g=>{DZG=g;tlvMallIn();try{ctrInside();}catch(e){console.warn('center inside',e);}get('assets/dz_shops3.glb',q=>{DZ3G=q;tlvShops3In();},0);},0);};
     const H=TLVD.dzo&&TLVD.dzo.gates;if(!MOBILE||!H){inside();return;}let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const {x,z} of H){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
     const t=setInterval(()=>{if(state!=='play'||Math.hypot(Math.max(x0-player.x,0,player.x-x1),Math.max(z0-player.z,0,player.z-z1))>(LITE?30:90))return;clearInterval(t);inside();},700);},0);}
 function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parser=null;if(MOBILE)mobScene(g.scene);ok(g);},undefined,bad);}
@@ -1997,7 +2014,7 @@ function ctrIn(root){const O=TLVD.dzo;if(!O)return;const C=new THREE.Vector3(),Z
     if(/^(AN|BS)_low$/.test(z)&&!m.material.transparent)m.renderOrder=-10;                 // (drawn before the lids that keep the ground out of the ramps)
     m.geometry.computeBoundingBox();m.geometry.boundingBox.getCenter(C);
     if(leaf){let q=CTR.leaf.find(q=>q.n===+leaf[1]);if(!q){const G=O.gates.find(q=>q.n===+leaf[1]);CTR.leaf.push(q={n:+leaf[1],G,m:[],k:0,to:0});}q.m.push([m,leaf[2]==='L'?-1:1]);}
-    const R=(Z[z]||(Z[z]={m:[],x:C.x,z:C.z,low,det,inn,r:0}));R.m.push([m,/metal|glass|mesh|leaf/.test(n)]);R.r=Math.max(R.r,m.geometry.boundingSphere?m.geometry.boundingSphere.radius:(m.geometry.computeBoundingSphere(),m.geometry.boundingSphere.radius));freeOnUpload(m.geometry);scene.add(m);}
+    const R=(Z[z]||(Z[z]={m:[],x:C.x,z:C.z,low,det,inn,r:0}));R.m.push([m,/metal|glass|mesh|leaf/.test(n)]);R.r=Math.max(R.r,m.geometry.boundingSphere?m.geometry.boundingSphere.radius:(m.geometry.computeBoundingSphere(),m.geometry.boundingSphere.radius));(inn?MPK.up:freeOnUpload)(m.geometry);scene.add(m);}
   // (the lids: they write only depth, so the ground isn't drawn over the car ramps)
   const LM=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide});for(const r of O.trench){const G=new THREE.BufferGeometry(),y=0.19,v=i=>[r[i][0],y,r[i][1]];G.setAttribute('position',new THREE.Float32BufferAttribute([...v(0),...v(1),...v(2),...v(0),...v(2),...v(3)],3));const m=new THREE.Mesh(G,LM);m.renderOrder=-8;m.name='CTR_lid';scene.add(m);}
   if(DZG)ctrInside();}
@@ -2064,7 +2081,7 @@ function ctrWinTick(x,z){const O=TLVD.dzo,N=MOBILE?9:20,F=MOBILE?40:95,ND=MOBILE
 // (upstairs in either building, looking at a bridge's mouth or standing by it: what is past it shows, the street and the other building)
 function ctrBrg(c){const L=TLVD.dzo.brg;if(!L||c.y<4.6||c.y>14.6)return false;const e=camera.matrixWorld.elements,l=Math.hypot(e[8],e[10])||1,fx=-e[8]/l,fz=-e[10]/l;
   for(const [,a,b] of L){const ux=b[0]-a[0],uz=b[1]-a[1],L2=ux*ux+uz*uz,t=clamp(((c.x-a[0])*ux+(c.z-a[1])*uz)/L2,0,1),x=a[0]+ux*t-c.x,z=a[1]+uz*t-c.z,d=Math.hypot(x,z);if(d<13||d<52&&(x*fx+z*fz)/d>0.55)return true;}return false;}
-function ctrTick(dt){if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
+function ctrTick(dt){MPK.tick(dt||0.016);if(!CTR.g||!TLVD.dzo)return;const c=camera.position,H=TLVS.dzHull,hull=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));
   if((CTR.t-=dt)<=0){CTR.t=0.2;let gd=1e9,ga=1e9,gb=1e9;for(const G of TLVD.dzo.gates){const d=Math.hypot(G.x-c.x,G.z-c.z);gd=Math.min(gd,d);if(G.b==='A')ga=Math.min(ga,d);else gb=Math.min(gb,d);}for(const G of TLVD.dz.entrances)gd=Math.min(gd,Math.hypot(G.x-c.x,G.z-c.z));const inG=ctrIndoors(c.x,c.y,c.z),inB=ctrIndoors(c.x,c.y,c.z,true);CTR.inG=inG;CTR.inB=inB;CTR.inR=ctrRoom(c.x,c.y,c.z);const brg=CTR.brg=!!(CTR.inR&&CTR.inR[4])||(hull||inB)&&ctrBrg(c);CTR.hull=hull;
     // (A's hall from its long ways in: its other floors only once the hall is a few steps ahead, or right by)
     const e_=camera.matrixWorld.elements,hA=hull||brg||ga<14&&(c.y>4.6||!H||[[0,0],[-3*e_[8],-3*e_[10]],[-8*e_[8],-8*e_[10]],[4,0],[-4,0],[0,4],[0,-4]].some(([x,z])=>tlvInPolyXZ(c.x+x,c.z+z,H)));
@@ -2253,7 +2270,7 @@ function stFarBuild(){const L=TLVST.shops,C=new Map();
         let r=g.K[4*k],G=g.K[4*k+1],B=g.K[4*k+2];const a=g.K[4*k+3];if(b&&a>50&&a<200){const w=a<120?1:J.aw,e=(1-w)*0.8;r=255*Math.sqrt(b.r*w+e);G=255*Math.sqrt(b.g*w+e);B=255*Math.sqrt(b.b*w+e);}
         K[4*p]=r;K[4*p+1]=G;K[4*p+2]=B;K[4*p+3]=a;}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.setAttribute('fc',new THREE.BufferAttribute(K,4,true));g.setAttribute('sid',new THREE.BufferAttribute(I,1));g.computeBoundingSphere();
-    const m=new THREE.Mesh(g,mat);m.name='ST_far';m.receiveShadow=true;m.castShadow=false;scene.add(m);STFAR.G.push(m);}
+    freeOnUpload(g);const m=new THREE.Mesh(g,mat);m.name='ST_far';m.receiveShadow=true;m.castShadow=false;scene.add(m);STFAR.G.push(m);}
   stSignsFar();stFarNear();}
 // which of the three each shop is now
 function stFarNear(){if(!STFAR.G)return;const cx=camera.position.x,cz=camera.position.z,D=STFAR.T.image.data,R=MOBILE?55:110,MAX=MOBILE?4:9;let ch=false;
@@ -2282,7 +2299,7 @@ function stInk(c,far){const k=new THREE.Color(c).convertSRGBToLinear(),M=new THR
 function stSignsFar(){const by=new Map();for(const S of TLVST.shops){const o=S.o;if(!o.id)continue;let q=S.w0;try{q=stWord(o,false);}catch(e){console.warn('sign',o.name_he,e);continue;}
     const m=new THREE.BufferGeometry(),A=new Float32Array(q.length);for(let i=0;i<q.length;i+=3){const u=q[i],v=-q[i+2];A[i]=o.o[0]-o.f[1]*u+o.f[0]*v;A[i+1]=o.y+q[i+1];A[i+2]=o.o[1]+o.f[0]*u+o.f[1]*v;}
     if(!by.has(o.ink))by.set(o.ink,[]);by.get(o.ink).push(A);}
-  for(const [c,L] of by){const A=new Float32Array(L.reduce((s,a)=>s+a.length,0));let p=0;for(const a of L){A.set(a,p);p+=a.length;}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.computeBoundingSphere();const m=new THREE.Mesh(g,stInk(c,true));m.name='ST_names';m.castShadow=false;scene.add(m);}}
+  for(const [c,L] of by){const A=new Float32Array(L.reduce((s,a)=>s+a.length,0));let p=0;for(const a of L){A.set(a,p);p+=a.length;}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(A,3));g.computeBoundingSphere();freeOnUpload(g);const m=new THREE.Mesh(g,stInk(c,true));m.name='ST_names';m.castShadow=false;scene.add(m);}}
 // the shops' loader: a picture that several shops use (tex/<name>.jpg beside the .glb) is loaded once and kept (SHTEX)
 const SHTEX={};
 // (a phone: colours at 512 px, the printed goods at 1024, the rest at 256, and nothing of them kept in memory beside the
@@ -8647,6 +8664,7 @@ function farCarSets(){
       // as long as the count, which is 0 now, and every far car would be drawn black)
       if(paint){im.instanceColor=new THREE.BufferAttribute(new Float32Array(n*3).fill(1),3);im.instanceColor.setUsage(THREE.DynamicDrawUsage);}
       im.userData.first=true;scene.add(im);return {im,paint};}));}      // (ahead in the queue of what loads: streets without cars look dead)
+  if(MOBILE)for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS)for(const S of FARCAR[L][k])for(const {im} of S)for(const a of MPK.arrs(im.geometry))a.onUpload(_relArr);
 }
 // (v40: the far cars' lamps: their headlights and tail lights lit at night (the lamp map as the near cars', one texel
 // per lamp: the running lights white, the tail red); one material per model's own)
