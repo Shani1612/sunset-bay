@@ -51,3 +51,9 @@ Doors: every door, the boot and the bonnet are parts of their own on the whole m
 In a game together, what is open on the host's standing cars is seen by all; a guest who opens a boot sees it alone.
 
 Tests: `tools/test/car_doors.js` (every door of every car, also beside a standing car), `car_physics.js`, `car_zebra.js`, with `car_dims.py`, `car_poke.py`, `car_blueprint.py`, `car_joints.js` as before.
+
+## 4. Into the game
+- **Computers:** the whole cars (doors, textures) for the nearest three, the light ones for all others; every car in the city is one of the nine (and the taxi).
+- **Phones:** `car/phone.py` makes `<car>_m.glb`: about 17,000 triangles for the body instead of 50,000, no whole cars, no textures. Half the download.
+- **The page:** all light cars in one text file and the phones' in another (`tools/test/pub.sh`), because the page may hold 512 files. The export must keep each
+  vertex attribute apart (`--vertex-layout separate`): mixed, the far cars could not be merged and the page failed.

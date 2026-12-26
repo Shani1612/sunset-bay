@@ -1291,7 +1291,7 @@ gltfL.load('assets/streetbits.glb',g=>{BITSG=g;},undefined,fail);     // (the la
 gltfL.load('assets/signals.glb',g=>{SIGG=g;},undefined,fail);     // (the traffic lights, the pedestrians' and the lamp posts: blender/make_signals.py)
 // the cars (car/lods.py): nine kinds, each a file with its near model and its two far ones
 const CAR_KINDS=['hatch','city','sedan','wagon','cross','suv','pickup','van','coupe','taxi'];
-{const G={};let n=0;for(const k of CAR_KINDS)if(k!=='taxi')gltfL.load('assets/car/'+k+'.glb',g=>{G[k]=g;if(++n===CAR_KINDS.length-1)CARSG=G;},undefined,fail);}
+{const G={};let n=0;for(const k of CAR_KINDS)if(k!=='taxi')gltfL.load('assets/car/'+k+(MOBILE?'_m':'')+'.glb',g=>{G[k]=g;if(++n===CAR_KINDS.length-1)CARSG=G;},undefined,fail);}
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
 gltfL.load('assets/tlvtrees.glb',g=>{if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap'])if(o.material[k])stPhoneTex(o.material[k],512);});TLVTRG=g;},undefined,e=>{console.warn('tlvtrees',e);TLVTRG=false;});
 let BUSG=null;

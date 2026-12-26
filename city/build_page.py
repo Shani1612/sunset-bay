@@ -49,10 +49,10 @@ async function b64Bytes(t){const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWit
     if(i+S<n)await new Promise(r=>setTimeout(r,0));}
   return b;}
 // (the nine cars' light models come together in one file, a line each: the page may hold 512 files)
-let carPack=null;
-function carText(k){carPack=carPack||fetch('assets/car/light.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' cars');return r.text();});
+let carPack=null;   // (a phone's own file: the lighter models)
+function carText(k){carPack=carPack||fetch(MOBILE?'assets/car/phone.txt':'assets/car/light.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' cars');return r.text();});
   return carPack.then(t=>{const i=t.indexOf('\\n'+k+' ');if(i<0)throw new Error('car '+k);const e=t.indexOf('\\n',i+1);return t.slice(i+k.length+2,e);});}
-function b64File(url){const car=/^assets\\/car\\/([a-z]+)\\.glb$/.exec(url);return (car?carText(car[1]):fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();})).then(t=>{
+function b64File(url){const car=/^assets\\/car\\/([a-z]+)(?:_m)?\\.glb$/.exec(url);return (car?carText(car[1]):fetch(url+'.txt').then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.text();})).then(t=>{
   return b64Bytes(t.trim());}).then(b=>{if(b[0]!==31||b[1]!==139)return b.buffer;
   if(typeof DecompressionStream==='undefined')return gunz(b).buffer;return new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});}
 // (published page) the models come as base64 text: decode them and hand them to the glTF loader
@@ -72,9 +72,12 @@ for m in ('streetbits', 'signals', 'beach', 'player', 'tlvkit', 'tlvlm', 'tlvlmd
 for a, b in (("gltfL.load('assets/tlvtrees.glb',", "loadB64('assets/tlvtrees.glb',"), ("gltfL.load('assets/'+n+'.glb',", "loadB64('assets/'+n+'.glb',")):
     assert s.count(a) == 1, a
     s = s.replace(a, b)
-a = "gltfL.load('assets/car/'+k+'.glb',"
+a = "gltfL.load('assets/car/'+k+(MOBILE?'_m':'')+'.glb',"
 assert s.count(a) == 1, a
-s = s.replace(a, "loadB64('assets/car/'+k+'.glb',")
+s = s.replace(a, "loadB64('assets/car/'+k+(MOBILE?'_m':'')+'.glb',")
+a = "i.src='assets/car/skins.jpg';"
+assert s.count(a) == 1, a
+s = s.replace(a, "carText('skins').then(t=>{i.src='data:image/jpeg;base64,'+t;}).catch(e=>console.warn('skins',e));")
 a = "'assets/car/dials.png'"
 assert s.count(a) == 1, a
 s = s.replace(a, "'data:image/png;base64,%s'" % base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'car', 'dials.png'), 'rb').read()).decode())

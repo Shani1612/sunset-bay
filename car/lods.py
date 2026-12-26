@@ -1,7 +1,7 @@
 """The game's three levels of a car: CAR=city python car/lods.py -> city/assets/car/<car>.glb, the nodes the game knows: <car>_body (the near level:
 the body with its cabin), _door (the driver's), _wheel (the left front one), _steer, _lod1 and _lod2 (the whole car, wheels too).
 The outside is the same surface the real panels are cut from, on a coarse net, cut again along the same lines of the drawing: no cracks, and windows and lamps
-stay where they are drawn. The cabin, mirrors, lamps' insides are the real parts with fewer triangles; the wheels are made simple, to the car's own sizes. What nothing sees (engine, floor, suspension) is left out."""
+stay where they are drawn. The cabin, mirrors, lamps' insides are the real parts with fewer triangles; the wheels are made simple, to the car's own sizes. What nothing sees (engine, floor, suspension) is left out. Then car/phone.py, for the phone's."""
 import os, sys, json, struct, io, numpy as np, pyfqmr
 from scipy.spatial import cKDTree
 from PIL import Image
