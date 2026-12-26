@@ -1,0 +1,35 @@
+// each kind of car close by in a real street of the city, as a computer shows it: node car_street.js TOOLS OUTDIR 'px,pz|street spot number' kind ... (W, H, FOV)
+const { chromium } = require('playwright'), fs = require('fs'); const SP = process.argv[2], OUT = process.argv[3], T = SP + '/three/package/examples/js', mob = process.env.MOB === '1';
+(async () => { fs.mkdirSync(OUT, { recursive: true });
+  const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  const ctx = await b.newContext({ viewport: { width: +(process.env.W || 640), height: +(process.env.H || 360) }, deviceScaleFactor: 1, hasTouch: mob, isMobile: mob }), page = await ctx.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (/error|warning/.test(m.type()) && !/GL Driver|GPU stall|ERR_FAILED/.test(m.text())) errors.push(m.text().slice(0, 200)); });
+  for (const [re, f] of [['**/three.js/r128/three.min.js', SP + '/three.min.js'], ['**/loaders/GLTFLoader.js', T + '/loaders/GLTFLoader.js'], ['**/utils/SkeletonUtils.js', T + '/utils/SkeletonUtils.js'], ['**/loaders/DRACOLoader.js', T + '/loaders/DRACOLoader.js']]) await page.route(re, r => r.fulfill({ path: f, contentType: 'application/javascript' }));
+  await page.route('**/libs/draco/**', r => { const f = r.request().url().split('/').pop(); r.fulfill({ path: T + '/libs/draco/' + f, contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }); });
+  await page.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + '/' + (process.env.DIR || 'city/') + (process.env.PAGE || '') + '?warm=2000' + (process.env.Q ? '&' + process.env.Q : ''), { waitUntil: 'commit' });
+  await page.waitForFunction(() => window.__city && (document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden), null, { timeout: 200000 });
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; const g = window.__city; g.start(); g.setQuality(0, false); });
+  const [P, spot] = process.argv[4].split('|'), kinds = process.argv.slice(5), COL = { hatch: '#a51d1f', city: '#d9a400', sedan: '#59636b', wagon: '#27406b', cross: '#4d5b45', suv: '#b08d57', pickup: '#7c1518', van: '#dfe2e3', coupe: '#1d4f8f', taxi: '#e9e8e4' }, fov = +(process.env.FOV || 38);
+  // the player near by, everything loaded; then a spot in the street's lane (an AI car's place) with the most room and light
+  console.log(await page.evaluate(async ([P, spot]) => { const g = window.__city, pl = g.player, T = g.prof.TLVT, t0 = performance.now(); pl.x = P[0]; pl.z = P[1]; pl.y = .2; g.freeCam([P[0], 3, P[1]], [P[0] + 5, 2, P[1]], 50, true);
+    for (let i = 0; i < 300 && performance.now() - t0 < 60000; i++) { g.tick(2, 1 / 30); if (i % 6 === 0) g.step(1, 1 / 60); await new Promise(r => setTimeout(r, 40)); if (i > 90 && !g.warm()) break; }
+    let sun = null; g.scene.traverse(o => { if (o.isDirectionalLight && o.castShadow) sun = o; }); const d = sun.position.clone().sub(sun.target.position).normalize(); window.__sun = [d.x, d.y, d.z];
+    const L = []; for (const e of T.drive) if (/^(primary|secondary|tertiary)$/.test(e.type) && !e.lo) for (let u = 25; u < e.s1 - e.s0 - 25; u += 18) for (const D of [1, -1]) { const N = g.prof.tlvLanesN(e, D); if (!N) continue; const p = g.prof.tlvPos(e, D, N - 1, u);
+      if (Math.hypot(p.x - P[0], p.z - P[1]) < 130) L.push({ x: p.x, z: p.z, y: g.groundY(p.x, p.z), a: p.a, n: e.name, side: d.x * Math.cos(p.a) - d.z * Math.sin(p.a) }); }
+    // (in the sun, its left side to the sun, and nothing between it and the two cameras, on the road's side)
+    const R = new THREE.Raycaster(); R.camera = g.camera; const free = (p, v, far) => { R.set(new THREE.Vector3(...p), new THREE.Vector3(...v).normalize()); R.far = far; return !R.intersectObjects(window.__solid, false).length; }; window.__solid = []; g.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && o.geometry.attributes.position && o.geometry.attributes.position.isBufferAttribute) window.__solid.push(o); });
+    for (const o of L) { const s = Math.sin(o.a), q = Math.cos(o.a), ps = [-2, 0, 2].map(f => [o.x + s * f, o.y + 2.6, o.z + q * f]); o.ok = 0; try { if (o.side > .1) { for (const e of ps) if (free(e, window.__sun, 80)) o.ok++; for (const f of [4.5, -4.5]) { const w = [s * f + q * 4.5, .3, q * f - s * 4.5]; if (free([o.x + w[0] * .45, o.y + 1.2, o.z + w[2] * .45], w, 4)) o.ok++; } } } catch (e) { o.ok = -1; } }
+    L.sort((a, b) => b.ok - a.ok || b.side - a.side);
+    window.__spots = L; window.__at = L[spot % L.length]; return JSON.stringify([window.__sun.map(v => +v.toFixed(2)), L.length, L.slice(0, 6).map(o => [o.n, o.ok, +o.side.toFixed(2), Math.round(o.x), Math.round(o.z)])]); }, [P.split(',').map(Number), +(spot || 0)]));
+  for (const k of kinds) { const r = await page.evaluate(async ([k, fov, COL]) => { const g = window.__city, T = g.prof.TLVT, S = window.__at, pl = g.player, t0 = performance.now(), wait = () => new Promise(r => setTimeout(r, 40));
+      const c = g.prof.makeCar(k, COL[k]); if (!/pickup|van|taxi/.test(k)) Object.assign(c, { tint: .5, two: false, rack: 0, rimI: 0, rimC: null });
+      if (window.__last) { window.__last.hidden = true; } window.__last = c; const s = Math.sin(S.a), q = Math.cos(S.a), side = 1, H = c.len / 2, D = c.len * .5 + 3.9;
+      const clear = () => { c.hidden = false; c.mode = 'parked'; c.x = S.x; c.z = S.z; c.y = S.y; c.a = c.prevA = S.a; c.v = c.vx = c.vz = 0; for (const o of g.cars) if (o !== c && Math.hypot(o.x - c.x, o.z - c.z) < 13) { if (T.cars.includes(o)) o.hidden = true; } };
+      const cam = (f, l, h) => g.freeCam([S.x + s * f + q * side * l, S.y + h, S.z + q * f - s * side * l], [S.x + s * f * .06, S.y + .68, S.z + q * f * .06], fov, true); clear(); pl.x = S.x + q * side * 9; pl.z = S.z - s * side * 9; cam(D * .72, D * .74, 1.55);
+      let n = 0, full = false; for (; n < 900 && performance.now() - t0 < 80000; n++) { clear(); g.tick(1, 1 / 60); if (n % 5 === 0) g.step(1, 1 / 60); await wait(); full = !!(c.vis && c.vis.full && c.vis.full.on); if (full && n > 20 && !g.warm()) break; }
+      document.getElementById('msg').style.opacity = 0; for (const o of document.querySelectorAll('#msg')) o.style.display = 'none'; const out = [];
+      for (const v of [[D * .72, D * .74, 1.5], [-D * .74, D * .72, 1.6]]) { clear(); cam(...v); g.step(1, 1 / 600); clear(); g.step(1, 1 / 600); out.push(g.renderer.domElement.toDataURL('image/jpeg', .93)); }
+      return [out, full, n, g.renderer.info.render.calls, c.hex]; }, [k, fov, COL]);
+    if (!r) { console.log(k, 'none'); continue; } r[0].forEach((u, j) => fs.writeFileSync(OUT + '/' + k + '_' + j + '.jpg', Buffer.from(u.split(',')[1], 'base64'))); console.log(k, r.slice(1).join(' ')); }
+  console.log('errors', JSON.stringify(errors.slice(0, 8))); await b.close(); })();

@@ -167,7 +167,7 @@ def main():
         return np.column_stack([X[:, 1], X[:, 2], X[:, 0]]) - mid
     by = {}
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
-    CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray')
+    CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray', fbump=CO.get('bumper', 'paint'), rbump=CO.get('rbumper', CO.get('bumper', 'paint')))
     if not HATCH: F_DARK['trim'] = K.PAINT_TRIM
     def outside(h, gaps, target, node, near):
         only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)

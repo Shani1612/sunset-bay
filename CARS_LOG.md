@@ -167,6 +167,12 @@ hooks at the corners, its door seams were hidden by hinges that stuck out. Cause
   middle, the bumper black up to the wheel openings.
 - Off the drawing on purpose, by up to 32 mm: the back door's profile over the plate's hollow, and the bumpers' corners from above (the checker says OUT for side and top there).
 
+## In the game
+`city/index.html`: the nine cars and a taxi (the estate, white, with its sign) drive and park in the streets (`CAR_MIX`: how many of each). On a computer the nearest three within
+14 m, and the player's own, are the whole car (`<car>_full.glb`); the others and a phone show the light one (`<car>.glb`). Pictures of each in a real street: `tools/test/car_street.js`.
+Not done: the phone's version was left for later (its memory and speed with these cars not measured); the published page not rebuilt; `city/assets/cars.glb` (the old cars) is no
+longer used. The game's own road dust on the cars pales their paint (`c.dirt`), left as it was.
+
 ## Photographs looked at (commons.wikimedia.org, File:...)
 - city: 2024_Kia_Picanto_(JA)_Rutesheimer_Autoschau_2025_DSC_9198.jpg; '18-'20_Kia_Picanto.jpg; 2017_Kia_Picanto_1_1.0_Front.jpg; 2017_Kia_Picanto_1_1.0_Rear.jpg; 2017_Kia_Picanto_GT-Line_1.0.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg; 2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg; 2017-03-07_Geneva_Motor_Show_1024.JPG; 2017-03-07_Geneva_Motor_Show_1025.JPG; 2017-03-07_Geneva_Motor_Show_1026.JPG
 - sedan: Corolla_Steel_Wheel.jpg; 2019_Toyota_Corolla_Altis_(front).jpg; 2019_Toyota_Corolla_Altis_(rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Cockpit).jpg; 2019_Toyota_Corolla_Altis_1.6_G_(Rear).jpg; 2019_Toyota_Corolla_Altis_1.6_G.jpg; 2019_Toyota_Corolla_Altis_1.8_G_ZRE211R_(20220516).jpg; 2019_Toyota_Corolla_Altis_1.8_V_(front),_West_Surabaya.jpg; 2019_Toyota_Corolla_Altis_1.8_V_(rear),_West_Surabaya.jpg; 2020_Toyota_Corolla_Altis_1.6_engine_view_in_Brunei.jpg
