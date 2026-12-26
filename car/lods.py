@@ -18,7 +18,7 @@ KEEP = [*((k, 0) for k in ('face_net', 'face_grid', 'face_comb', 'face_ribs', 'f
         ('console/body', 340), ('console/selector_lever', 100), ('console/selector_gaiter', 80), ('console/armrest', 80), ('console/handbrake', 40), ('console/', 0), ('pedals/bracket', 0), ('pedals/', 60),
         ('steering/wheel/rim', 460), ('steering/wheel/hub', 170), ('steering/wheel/airbag', 90), ('steering/wheel/', 60), ('steering/column_shroud', 70), ('steering/stalk', 24), ('steering/', 0), ('belts/webbing', 16), ('belts/', 0),
         ('door_FL/inner', 520), ('door_FL/card_cloth', 60), ('door_FL/card_lever', 50), ('door_FL/card_speaker', 110), ('door_FL/card_pull', 60), ('door_FL/card_switches', 40), ('door_FL/card', 420), ('door_FR/card', 170), ('door_RL/card', 170), ('door_RR/card', 170), ('body/side_frame_L', 420), ('body/aperture_seal_F_L', 260),
-        ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 100), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed', 260), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0)]
+        ('mirror_housing', 280), ('mirror_glass', 20), ('mirror_indicator', 36), ('mirror_arm', 50), ('/handle', 90), ('door_', 0), ('body/wiper', 90), ('body/antenna', 30), ('taxi', 220), ('brake_lamp_high', 40), ('body/liner', 0), ('roof_rail', 90), ('step', 110), ('sports_bar', 160), ('body/bed_side', 170), ('body/bed_inner', 620), ('body/bed_hooks', 0), ('body/bed_stay', 0), ('body/bed', 220), ('body/bumper_tread', 160), ('body/bumper_low', 70), ('body/bumper_rear', 4200 if SP.get('coach', {}).get('step_bumper') else 0), ('barn_', 60), ('slide_rail', 24), ('body/diffuser', 90), ('body/tailgate_handle', 30), ('body/cladding', 0)]
 GLASS = ('glass', 'glass_tint', 'glass_clear', 'glass_dark', 'lens'); F_WIN = ('wglass', 'rglass', 'GF', 'GR', 'GX', 'GQ', 'GS'); F_DARK = dict(trim='gloss_black', sun='gloss_black', mouth='mesh', ugrille='mesh', fog='mesh', vent='mesh', strip='gloss_black', valance='plastic', lipf='plastic', clad='plastic', bar='gloss_black', cowl='plastic', reflector='refl')
 
 
@@ -34,13 +34,18 @@ def read(path, more=False):
     go(0, np.eye(3), np.zeros(3), ()); M = {m['name']: m for m in J['materials']}; return P, at, M
 
 
+bad = []; BC = np.array([(i, j, 6 - i - j) for i in range(7) for j in range(7 - i)]) / 6
+
+
 def lean(v, t, n0, target, tuck=None):
     """Fewer triangles for one part; each corner takes the normal of the surface it had there."""
     q = np.round(v / 2e-5).astype(np.int64); _, i, j = np.unique(q, axis=0, return_index=True, return_inverse=True); j = j.ravel(); W, F = v[i], j[t]; F = F[(F[:, 0] != F[:, 1]) & (F[:, 1] != F[:, 2]) & (F[:, 0] != F[:, 2])]
     for ag, bo in ((4, True), (7, True), (7, False)):
         if len(F) > target * 1.15: s = pyfqmr.Simplify(); s.setMesh(W, F.astype(np.int32)); s.simplify_mesh(target_count=int(target), aggressiveness=ag, preserve_border=bo, max_iterations=150, verbose=False); a, f, _ = s.getMesh(); W, F = np.asarray(a, float), np.asarray(f, int)
     if not len(F): return None
-    if tuck is not None: W = tuck(W, F)
+    if tuck is not None:
+        W = tuck(W, F); F = F[~bad.pop()]
+        if not len(F): return None
     return corners(W, F, v, n0)
 
 
@@ -134,7 +139,7 @@ def wheel(seg, level):
 
 def main():
     P, at, M = read(RAW); body = np.vstack([p['v'] for p in P if p['name'].startswith('body/') and not any(k in p['name'] for k in ('antenna', 'plate'))]); z0, z1 = body[:, 2].min(), body[:, 2].max(); mid = np.array([0, 0, (z0 + z1) / 2]); L = z1 - z0; HI = body[:, 1].max(); WI = np.ptp(body[:, 0]); AXI = np.array([[0, 1, 0], [0, 0, 1], [1, 0, 0]], float)          # the car's own axes to the file's
-    cells = []; G = {}; KN = CAR if not HATCH else 'hatch'; pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sw = [n for n in at if n.startswith('steering/wheel')][0]; sc = pos(sw); wc = pos('wheel_FL'); lampc = {'drl': 0, 'tail': 1, 'brake': 2, 'indL': 3, 'indR': 4, 'rev': 5}
+    open_ = [1]; cells = []; G = {}; KN = CAR if not HATCH else 'hatch'; pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sw = [n for n in at if n.startswith('steering/wheel')][0]; sc = pos(sw); wc = pos('wheel_FL'); lampc = {'drl': 0, 'tail': 1, 'brake': 2, 'indL': 3, 'indR': 4, 'rev': 5}
     def cell(m):
         if m not in cells: cells.append(m)
         return cells.index(m)
@@ -142,7 +147,13 @@ def main():
     def add(node, mat, m, off=0.):
         """A piece of mesh in a node, by the colour it has; (points, normals, triangles) in the file's axes."""
         if m is None or not len(m[2]): return
-        v, n, t = m; k, u = ('paint', (0, 0)) if mat == 'paint' else ('glass', (0, 0)) if mat in GLASS else ('plate', (0, 0)) if mat == 'plate' else ('lamps', LP.CELLUV(lampc.get(mat[2:], 6))) if mat[:2] == 'L_' and mat[2:] not in ('dome', 'plate') else ('lamps', LP.CELLUV(7)) if mat == 'refl' else ('trim', None)
+        v, n, t = m
+        if open_ and node in ('_body', '_lod0', '_lod1', '_lod2'):          # (nothing crosses the wheels' openings: a sliver of the thinned skin did)
+            q = np.einsum('kj,tjc->tkc', BC, v[t]); c = np.zeros(len(t), bool)
+            for w in (wc, pos('wheel_RL')): c |= ((np.abs(q[..., 0]) > wc[0] - .02) & (np.hypot(q[..., 1] - w[1], q[..., 2] - w[2]) < SP['tyre']['r'] * .93)).any(1)
+            t = t[~c]
+            if not len(t): return
+        k, u = ('paint', (0, 0)) if mat == 'paint' else ('glass', (0, 0)) if mat in GLASS else ('plate', (0, 0)) if mat == 'plate' else ('lamps', LP.CELLUV(lampc.get(mat[2:], 6))) if mat[:2] == 'L_' and mat[2:] not in ('dome', 'plate') else ('lamps', LP.CELLUV(7)) if mat == 'refl' else ('trim', None)
         if u is None: c = cell(same.get(mat, mat)); u = ((c % 8 + .5) / 8, (c // 8 + .5) / 8)
         G.setdefault(KN + node, {}).setdefault(k, []).append((v - off, n, t, np.tile(u, (len(v), 1))))
     LS = LP.sheets(KN, os.path.dirname(RAW), HATCH); lamps_ = [LS[2][k] for k in LS[2]]
@@ -164,13 +175,15 @@ def main():
             for c in range(3):
                 o = np.argsort(h); better = h[o] > 0; q = T[o, c]; up = np.zeros(len(X)); vec = np.zeros((len(X), 3)); up[q[better]] = h[o][better]; vec[q[better]] = d[o][better]; m = up > H; H[m] = up[m]; V[m] = vec[m]
             X -= V
+        # (what still comes through, a chip on a door, goes)
+        f = _chunks(F_, np.einsum('kj,tjc->tkc', BC, X[T]).reshape(-1, 3), 40000).reshape(len(T), -1).max(1); bad.append(f > -.003)
         return np.column_stack([X[:, 1], X[:, 2], X[:, 0]]) - mid
     by = {}
     for p in P: by.setdefault((p['name'], p['mat']), []).append(p)
     CO = SP.get('coach', {}); smat = dict(sill=CO.get('sill_mat', 'paint'), spoiler=CO.get('spoiler_mat', 'paint'), under='undertray', fbump=CO.get('bumper', 'paint'), rbump=CO.get('rbumper', CO.get('bumper', 'paint')))
     if not HATCH: F_DARK['trim'] = K.PAINT_TRIM
     def outside(h, gaps, target, node, near):
-        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
+        only = None if node != '_lod2' else F_WIN + ('mouth', 'ugrille', 'head', 'tail', 'trim', 'cowl', 'clad'); v, n, t, pan, lab = net(h, gaps, only); f3 = lambda p: np.column_stack([p[:, 1], p[:, 2], p[:, 0]]); keep = (pan != 'arch') if near else ((pan != 'under') | (n[t].mean(1)[:, 2] > -.7)) & (pan != 'arch'); keep |= np.isin(lab, F_WIN); keep &= (pan != 'bedtop') if node != '_lod2' else True; keep &= (pan != 'rbump') if CO.get('step_bumper') and node != '_lod2' else True; dark = np.array([]); v, n, t, pan, lab = v, n, t[keep], pan[keep], lab[keep]; c = f3(v[t].mean(1)) - mid; mat = np.array([smat.get(p, 'paint') if p not in ('RD', 'FD') or 1 else 'paint' for p in pan], object)
         well = (pan == 'arch') & ~np.isin(lab, F_WIN); mat[well] = 'well'
         for f in set(lab):
             s = (lab == f) & ~well
@@ -187,29 +200,31 @@ def main():
                 if m == 'well': X[:, 0] -= .17
                 X[:, 0] *= side; N0[:, 0] *= side; g = f if side > 0 else f[:, ::-1]; dn = d == 'd' and side > 0; lampskin(node, X[g].reshape(-1, 3), N0[g].reshape(-1, 3), side) if m == 'lamp' else add('_door' if dn else node, 'L_indR' if side < 0 and m == 'L_indL' else m, pack_(X[g].reshape(-1, 3), N0[g].reshape(-1, 3)), hinge if dn else 0.)
     outside(.013, True, 14000, '_body', True); outside(.013, True, 8200, '_lod0', False); outside(.015, False, 4200, '_lod1', False); outside(.022, False, 1300, '_lod2', False)
-    if not HATCH: slats(add, cell, mid)
-    else: slats(add, cell, mid)
+    slats(add, cell, mid); hull = lambda: np.vstack([np.einsum('kj,tjc->tkc', BC, q[0][q[2]]).reshape(-1, 3) for k in ('paint', 'trim') for q in G[KN + '_body'].get(k, [])])
     # the parts
-    used = set()
+    plates = []
     for (name, mat), L_ in by.items():
         if name.endswith('plate_rear_holder') or name.endswith('plate_front_holder') or mat in ('lens', 'lens_red', 'bulb', 'white_pl', 'glass_clear', 'plate_blue', 'ink', 'bolt', 'thread') or name.startswith(('glass/', 'engine', 'chassis')) or any(c.startswith(('wheel_', 'engine')) for c in L_[0]['chain']): continue
         if mat == 'plate' and 'plate' in name:
-            q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_ in ('_body', '_lod0', '_lod1')]; continue
+            plates.append(L_); continue
         b = next((b for k, b in KEEP if k in name), 0)
         if isinstance(b, dict): b = next(x for k, x in b.items() if name.endswith(k))
         if not b: continue
         allt = sum(len(p['t']) for (n2, _), q in by.items() if n2 == name for p in q); node = '_steer' if 'steering/wheel' in L_[0]['chain'] else '_door' if 'door_FL_hinge' in L_[0]['chain'] else '_taxi' if name.startswith('taxi') else '_body'; off = sc if node == '_steer' else hinge if node == '_door' else 0.
         for p in L_:
             if os.environ.get('SAY'): print(name, mat, len(p['t']), b)
-            X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .012; add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
-        if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'step' in name) and mat not in GLASS:
+            X = p['v'] - mid; o = _chunks(F_, np.column_stack([p['v'][:, 2], p['v'][:, 0], p['v'][:, 1]])[::max(1, len(X) // 400)], 40000).max() < .012 or any(k in name for k in ('/inner', 'side_frame', '/card', 'aperture_seal')); o = o and not ('body/bumper_' in name and CO.get('step_bumper')); add(node, 'L_indR' if mat == 'L_indR' else mat, lean(X, p['t'], p['n'], max(8, b * (len(p['t']) / allt) ** .8), tuck if o else None), off)
+        if ('mirror_housing' in name or 'roof_rail' in name or 'taxi' in name or 'sports_bar' in name or 'body/bed' in name or 'body/bumper_rear' in name or 'step' in name) and mat not in GLASS:
             for lv, k in (('_lod0', .6), ('_lod1', .28), ('_lod2', .09)): lv == '_lod0' and 'taxi' in name or [add(lv if 'taxi' not in name else '_taxi1', mat, lean(p['v'] - mid, p['t'], p['n'], max(8, b * k * len(p['t']) / allt))) for p in L_]
+    open_.clear()
+    for L_ in plates:                                      # (last: in front of whatever stands there)
+        q = np.vstack([p['v'] for p in L_]) - mid; a, b = q.min(0), q.max(0); sg = 1 if q[:, 2].mean() > 0 else -1; z = b[2] if sg > 0 else a[2]; Hu = hull(); h = Hu[(np.abs(Hu[:, :2] - (a[:2] + b[:2]) / 2) < (b[:2] - a[:2]) / 2 + .01).all(1) & (Hu[:, 2] * sg > 0) & (np.abs(Hu[:, 2] - z) < .05)][:, 2]; z = sg * max(z * sg, (h * sg).max() if len(h) else -9); [add(nn_, 'plate', (np.array([[a[0], a[1], z], [b[0], a[1], z], [b[0], b[1], z], [a[0], b[1], z]]), np.tile([0, 0, float(sg)], (4, 1)), np.array([[0, 1, 2], [0, 2, 3]] if sg > 0 else [[0, 2, 1], [0, 3, 2]]))) for nn_ in ('_body', '_lod0', '_lod1')]
     for lv, seg, l in (('_wheel', 26, 0), ('_lod0', 20, 0), ('_lod1', 14, 1), ('_lod2', 9, 2)):
         for m, v, n, t in wheel(seg, l):
             if lv == '_wheel': add(lv, m, (v, n, t)); continue
             for x in (1, -1):
                 for z in (wc[2], pos('wheel_RL')[2]): add(lv, m, (v * [x, 1, 1] + [x * wc[0], wc[1], z], n * [x, 1, 1], t if x > 0 else t[:, ::-1]))
-    for lv, k in (('_lod0', 18), ('_lod1', 14), ('_lod2', 9)):                 # the wheel wells
+    for lv, k in (('_body', 26), ('_lod0', 18), ('_lod1', 14), ('_lod2', 9)):                 # the wheel wells
         for z in (wc[2], pos('wheel_RL')[2]):
             r = SP['tyre']['r'] + .085; a = np.linspace(-.35, np.pi + .35, k); x0, x1 = WI / 2 - .055, wc[0] - SP['tyre']['half'] - .05; e = np.column_stack([0 * a, wc[1] + r * np.sin(a), z + r * np.cos(a)]); V = np.vstack([e + [x0, 0, 0], e + [x1, 0, 0], [[x1, wc[1], z]]]); j = np.arange(k - 1)
             F = np.vstack([np.column_stack([j, j + 1, j + k]), np.column_stack([j + 1, j + k + 1, j + k]), np.column_stack([j + k, j + k + 1, 0 * j + 2 * k])])

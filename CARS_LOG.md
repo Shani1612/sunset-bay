@@ -96,3 +96,12 @@ What was wrong, and what was done:
 - The black jagged patches on doors, roofs and windows were the car's shade on itself (the sun's map has a point every 7 cm): `CAR_SHADE` looks the shade up off the surface.
 - The estate and the crossover lost their roof rails, which looked as if they floated.
 - Computers: driving cars to 680 m (270 of them, the main streets the busiest) and parked ones to 460 m (330); before 380 m, 100, 200 m, 110. `cg_perf`: at most 599 calls, about 4 ms.
+
+## 8. Every car close up again
+`tools/test/car_quick.js`: one car from six sides in the open game (`window.NR=1`: the middle model, the one a car wears when it is not among the nearest).
+- Paint: it looked like matt plastic, as the colour was so light that it covered the lacquer. `CAR_TONE` deepens it, `carSky` lays a clean sheen of the sky on the lacquer (no picture of the street). Seams are dark
+  lines (their dust was lighter than the paint). Silver, white and the taxis are darker. Rims are metal, not chalk.
+- Rear windows: the heater's copper threads were thinner than a pixel and drew broken white dashes: not drawn.
+- The middle models (`car/lods.py`): closed wheel wells, no chips of the lining through the doors, no sliver across the wheels, plates in front of the bumper, the pickup's bed open and its bumper whole.
+  Up to 8 whole cars nearby at the two best qualities (5 before).
+- The bus (`blender/make_bus.py`): round lamps with bowls and lenses in black housings (they were flat coloured squares), louvres and an engine door, flaps with joints and catches, rubber lips round the wheels, marker lamps.

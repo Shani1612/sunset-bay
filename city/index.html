@@ -1461,18 +1461,21 @@ const CAR_SHADE=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <shadowma
   vDirectionalShadowCoord[0].z-=0.0006;
 #endif
 `);};
+// (the paint under the lacquer: deep, so that the lacquer's sheen tells its shape, as on a real car; white and silver keep their lightness)
+const CARLK={value:new THREE.Vector4(0.5,1.15,0.05,0.75)},CAR_TONE=MOBILE?'':`
+  diffuseColor.rgb*=mix(uCarLk.x,1.0,smoothstep(0.12,0.75,dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722))));`;
 function carEnv(m){if(MOBILE)return m;const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);},k0=m.customProgramCacheKey;
-  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-0.10,0.12,y))*mix(1.7,0.75,smoothstep(0.08,0.8,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.uniforms.uCarLk=CARLK;sh.fragmentShader='uniform vec4 uCarLk;\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v,float h){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-h,h,y))*mix(1.35,0.8,smoothstep(0.05,0.7,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
-  if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir);
+  if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir,0.1);
   else radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
   #ifdef CLEARCOAT
-  clearcoatRadiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir);
+  clearcoatRadiance=uCarLk.y*carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir,uCarLk.z);
   #endif
 #endif`);};m.customProgramCacheKey=()=>(k0?k0.call(m):'')+'Sh';return m;}
-  m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);
-    sh.fragmentShader=STREET_GLSL+sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+  m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);Object.assign(sh.uniforms,STREET.U);sh.uniforms.uCarLk=CARLK;
+    sh.fragmentShader='uniform vec4 uCarLk;\n'+STREET_GLSL+sh.fragmentShader.replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   {vec3 sW=cameraPosition+(vec4(-vViewPosition,0.0)*viewMatrix).xyz;
   radiance=street(radiance,inverseTransformDirection(reflect(-geometry.viewDir,geometry.normal),viewMatrix),material.specularRoughness,sW);
@@ -5782,9 +5785,9 @@ const TOPS=[linHex(CLOTH_MEAN.tee),'#1d1f24','#2f4f7f','#8a1f2b','#3d6b4a','#c9b
 const PANTS=[linHex(CLOTH_MEAN.jeans),'#2c4468','#3d5a80','#c2b08a','#2a2a2e','#4a4038','#5c5f66'];
 // the cars' paints, as many times as they are common: mostly deep, lively colours (reds, blues, greens, orange), some greys and
 // silvers, few blacks and few whites
-const PLAINCOL=new Set(['#0e0f11','#8a1216','#d0d0cb']);   // (plain paints; the rest have flakes under the lacquer)
+const PLAINCOL=new Set(['#0e0f11','#8a1216','#a9a9a3']);   // (plain paints; the rest have flakes under the lacquer)
 const CARCOLS=[].concat(...[['#8a1216',3],['#6e1219',1.5],['#1a4585',3],['#17376b',1.5],['#22658a',1.5],['#195b61',1.5],['#1f5c3d',2],['#5a6636',1],['#9a3f0d',2],['#c0941c',0.5],
-  ['#8b7650',1],['#5d6166',2.5],['#93989d',2.5],['#2e3135',2],['#0e0f11',1.5],['#d0d0cb',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
+  ['#8b7650',1],['#5d6166',2.5],['#7b8085',2.5],['#2e3135',2],['#0e0f11',1.5],['#a9a9a3',1]].map(([h,n])=>Array(Math.round(n*2)).fill(h)));
 function animPerson(p,speed,dt){
   p.phase+=dt*(1.7+speed*1.5);
   const amp=Math.min(1,speed/2.2)*(speed>3.5?0.7:0.45),s=Math.sin(p.phase)*amp;
@@ -6424,7 +6427,8 @@ function carPaintLook(m,U,off){
     transformed-=objectNormal*k*k*0.1*min(D.w,1.2)*cr;vDent=max(vDent,k*min(D.w,1.0));}`);
     sh.fragmentShader=(SKINT?SKIN_GLSL:'')+'varying vec2 vPC;uniform float uFlake;uniform float uDirt;uniform float uRoof;uniform float uRoofY;varying vec3 vCarL;varying float vDent;varying vec3 vCarN;\n'+WEAR_GLSL+WET_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
   float cScr=smoothstep(0.12,0.4,vDent)*smoothstep(0.35,0.6,wfbm(vec2(vCarL.z*2.5+vCarL.x*2.5,vCarL.y*55.0)));   // (scratches)
-  float cMet=cScr*smoothstep(0.62,0.85,vDent);
+  float cMet=cScr*smoothstep(0.62,0.85,vDent);`+CAR_TONE+(MOBILE?'':`
+  diffuseColor.rgb*=mix(1.0-uCarLk.w,1.0,smoothstep(0.35,0.85,vPC.y));   // (a seam is a dark line)`)+`
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.42,0.43,0.42),vec3(0.62,0.63,0.65),cMet),cScr*0.95);
   float cTop=uRoof*smoothstep(-0.004,0.004,vCarL.y-uRoofY);                                    // (v54) a black roof
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.012,0.012,0.014),cTop);
@@ -6432,9 +6436,9 @@ function carPaintLook(m,U,off){
   float cN=wfbm(cUV*5.0+uDirt*9.0);
   // (road dust: the lowest hand of the doors and bumpers, round the arches and in the seams; the paint above stays its own colour)
   float cHi=max(uDirt-0.6,0.0)*0.7;float cDust=uDirt*0.62*(1.0-smoothstep(0.20,0.50+cHi,vCarL.y+0.16*(cN-0.5)))*(0.45+0.55*cN);
-  cDust=max(cDust,uDirt*vPC.x*(0.35+0.5*cN));cDust=max(cDust,uDirt*0.05*smoothstep(0.55,0.8,cN));
+  float cSeam=uDirt*vPC.x*(0.35+0.5*cN);cDust=max(cDust,cSeam);cDust=max(cDust,uDirt*0.05*smoothstep(0.55,0.8,cN));
   cDust*=1.0-0.6*uWet;
-  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.30,0.27,0.23),clamp(cDust*0.75,0.0,0.6));
+  diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.17,0.15,0.125),vec3(0.035,0.032,0.028),clamp(cSeam/max(cDust,1e-3),0.0,1.0)),clamp(cDust*0.75,0.0,0.6));   // (in the seams the dust is in the shade: dark)
   float cFw=fwidth(cUV.x)+fwidth(cUV.y);vec2 cC=cUV*45.0,cI=floor(cC),cF=fract(cC)-0.5-(vec2(wh(cI),wh(cI+5.3))-0.5)*0.5;
   float cBead=step(wh(cI+11.7),0.55*uWet)*(1.0-smoothstep(0.14+0.12*wh(cI+2.1),0.3,length(cF)))*clamp(0.012/max(cFw,1e-5)-0.4,0.0,1.0)*(1.0-cDust);`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,clamp(cDust*1.2,0.0,1.0));roughnessFactor=mix(roughnessFactor,0.6,cScr);')
@@ -6509,7 +6513,7 @@ function rimMat(T,kind){
     sh.vertexShader='varying vec3 vWL;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvWL=position;');
     sh.fragmentShader='uniform float uRimOn;uniform vec3 uRimC;uniform float uRimR;varying vec3 vWL;\n'+sh.fragmentShader.replace('#include <metalnessmap_fragment>',`#include <metalnessmap_fragment>
   float rimL=dot(diffuseColor.rgb,vec3(0.333)),rimK=uRimOn*step(length(vWL.yz),uRimR+0.004)*smoothstep(0.4,0.7,metalnessFactor)*smoothstep(0.1,0.25,rimL);
-  diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.75+1.1*rimL),rimK);if(length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+0.7*step(0.4,metalnessFactor))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));metalnessFactor*=1.0-0.55*step(length(vWL.yz),uRimR+0.004);`);};
+  diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.75+1.1*rimL),rimK);if(length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+${MOBILE?0.7:0.2}*step(0.4,metalnessFactor))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));metalnessFactor*=1.0-${MOBILE?0.55:0.3}*step(length(vWL.yz),uRimR+0.004);`);};
   m.customProgramCacheKey=()=>'carRim';return {mat:carEnv(m),on,col};}
 function makeVis(kind){
   const T=CARS[kind],X=T.x,g=new THREE.Group(),bodyG=new THREE.Group();g.add(bodyG);
@@ -6555,19 +6559,21 @@ const FULLC={k:{},busy:0,dial:null,n:lookN('fullcars',MOBILE?0:3)};
 const FULL_SOLID=`attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying vec4 vM;varying vec3 vWL;varying vec3 vNL;
 `,FULL_FR=`varying vec4 vC;varying vec4 vM;varying vec3 vWL;varying vec3 vNL;uniform float uDirt;uniform float uRimOn;uniform vec3 uRimC;uniform float uRimR;
 `;
+const RIMT={value:new THREE.Vector2(0.2,0.7)};      // (the rims: how much lighter than the model's, how much of a metal)
 function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:0.03,metalness:0,envMapIntensity:1.3}):new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
-  m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3},uNi:NIGHT.U});if(!glass)sh.uniforms.uSkin={value:SKINT};
+  m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3},uNi:NIGHT.U,uRimT:RIMT});if(!glass)sh.uniforms.uSkin={value:SKINT};
     sh.vertexShader=FULL_SOLID+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vWL=position;vNL=normal;');
     let f=sh.fragmentShader.replace('#include <color_fragment>',glass?'diffuseColor=vec4(vC.rgb*vC.rgb,min(0.9,vC.a+uRimOn*0.4*step(0.1,vC.a)));':
-      `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.8+0.9*vC.g),rimK);if(uRimR>0.0&&length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+0.7*step(0.4,vM.x))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));
+      `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.8+0.9*vC.g),rimK);if(uRimR>0.0&&length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+uRimT.x*step(0.4,vM.x))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));
+  float coil=step(0.9,vM.x)*step(2.2*vC.b,vC.r);if(coil>0.5&&vWL.y>0.85&&uRimR<=0.0)discard;   // (the rear window's heater: thinner than a pixel, it drew broken white dashes)
   float skL=floor(vM.z*16.0+0.5);vec4 skP=skL>0.5&&skL<8.5?skinAt(skL,vWL,vNL,skL==5.0&&uRimR>0.0?1.0:0.0):vec4(0.0);
   float sN=wfbm((abs(vNL.y)>0.6?vWL.xz:vWL.zy+vWL.x)*9.0),sDu=clamp(vM.w*(0.35+0.9*uDirt)*(0.5+0.9*sN),0.0,1.0);
   if(skL>0.5)diffuseColor.rgb*=1.0+skP.w*(skL==3.0||skL==4.0?1.3:0.5);
   diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.17,0.15,0.125),sDu*0.55);`);
-    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=0.45;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0||skL==2.0?0.35:0.8)*faceDirection);')
+    if(!glass)f=f.replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(clamp(vM.y-skP.w*0.35,0.04,1.0),0.95,sDu);').replace('#include <metalnessmap_fragment>','float metalnessFactor=vM.x*(1.0-sDu*0.9)*(1.0-0.5*uNi);if(uRimR>0.0)metalnessFactor*=uRimT.y;').replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+skP.xyz*(skL==5.0||skL==2.0?0.35:0.8)*faceDirection);')
       .replace('#include <aomap_fragment>','float cAo=vC.a;reflectedLight.indirectDiffuse*=cAo;reflectedLight.indirectSpecular*=mix(cAo*cAo,1.0,0.15);reflectedLight.directDiffuse*=mix(cAo,1.0,0.45);');
     else f=f.replace('#include <tonemapping_fragment>',S3G_ALPHA.replace('#ifdef GLASSFX','').replace('#endif',''));
-    sh.fragmentShader=(glass?'':'uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
+    sh.fragmentShader=(glass?'':'uniform vec2 uRimT;uniform float uNi;\n'+SKIN_GLSL+WEAR_GLSL)+FULL_FR+f;};
   m.customProgramCacheKey=()=>'carFull'+(glass?'G':'S');return carEnv(m);}
 // (uNi: at night a metal has nothing to mirror, so it takes some of the lamps' light as a painted face does; the lamps shine through their dark lens)
 // what opens on a car (each about its hinge in the body's `joints`). Shut, the whole body is one mesh a material; with
@@ -6610,7 +6616,7 @@ function fullOpen(v,c){const F=v.full;if(!F||!F.on)return;let any=false;
   const hood=!!(c.jt&&c.jt.hood&&c.jt.hood.a>0.002),cut=any?hood?2:1:0;if(cut===F.cut)return;F.cut=cut;
   for(const m of F.one)m.visible=!any;for(const m of F.split)m.visible=any;for(const m of F.bay)m.visible=hood;}
 function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const N=[];for(const c of ALLCARS)if(c.vis&&!c.hidden&&c.vis.T.k2&&(c.dc<(c.vis.full&&c.vis.full.on?2:0)+(QI>=2?14:22)||c===player.car))N.push(c);
-  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:QI>=2?FULLC.n:FULLC.n+2);
+  N.sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc));const W=N.slice(0,QI>=3?2:QI>=2?FULLC.n:FULLC.n&&FULLC.n+5);
   for(const c of ALLCARS)if(c.vis&&c.vis.full&&c.vis.full.on&&!W.includes(c))fullShow(c.vis,false);
   let one=0;for(const c of W){if(!c.vis.full){if(!FULLC.k[c.kind==='taxi'?'wagon':c.kind]){fullLoad(c.kind);continue;}if(one++)continue;if(!fullIn(c.vis))continue;}
     const F=c.vis.full;F.tint.value=c.tint||0;if(F.J){if(WARM.q.includes(F.J))continue;F.J=null;}fullShow(c.vis,true);}}
@@ -6663,7 +6669,7 @@ function makeCar(kind,hex){
     door:{g:null,a:0,open:X.door_open,hold:0},gear:1,yr:0,spinA:0,
     susp:{h:0,hv:0,p:0,pv:0,r:0,rv:0,w:[{x:X.track,z:X.wheels_front},{x:-X.track,z:X.wheels_front},{x:X.track,z:X.wheels_rear},{x:-X.track,z:X.wheels_rear}].map(W=>Object.assign(W,{g:0,off:0}))},
     seat:{x:X.seat[0],y:X.seat[1]+0.08,z:X.seat[2]+0.015}};      // (people at 1.75 m: up on the cushion, eyes over the sill, hands on the wheel)
-  if(kind==='taxi'){c.hex='#d0d0cb';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
+  if(kind==='taxi'){c.hex='#a9a9a3';c.col=lc(c.hex);}else if(kind!=='bus')carLooks(c);
   c.nid=(++CAR_NID)&0xffff||(++CAR_NID);c.ps=1+Math.floor(Math.random()*65534);c.plate=plateFrom(c.ps);   // (v59: the plate from a seed, the others' copies alike)
   ALLCARS.push(c);return c;
 }
@@ -8617,7 +8623,8 @@ function farCarSets(){
   const n=Math.max(MOBILE?320:640,ALLCARS.length+16);
   // (the paint as the near cars': on computers with its clear coat, which shows the sky on it, or a dark colour looks black)
   const farPaint=()=>MOBILE?new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.35,metalness:0.4}):
-    new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.09});
+    carEnv(Object.assign(new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:0.5,metalness:0.2,clearcoat:1,clearcoatRoughness:0.09}),{customProgramCacheKey:()=>'farPaint',
+      onBeforeCompile:sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>'+CAR_TONE);}}));
   for(let L=1;L<=FAR_N;L++)for(const k of DRAW_KINDS){const T=CARS[k][FAR_L[L]]||CARS[k].lod1;
     if(T.parts[0].name==='Far'){const mat=T.parts.length>1?FARCAR.taxiM||(FARCAR.taxiM=farCarMat(CARS[k])):farCarMat(CARS[k]),geo=T.parts.length>1?mergeGeos(T.parts.map(q=>q.geo)):T.parts[0].geo;
       FARCAR[L][k]=[true,false].map(sh=>{const g=new THREE.BufferGeometry();for(const a in geo.attributes)g.setAttribute(a,geo.attributes[a]);g.setIndex(geo.index);g.boundingSphere=geo.boundingSphere;
@@ -8651,9 +8658,9 @@ function farCarMat(T){const WH={value:new THREE.Vector4(T.x.wheels_front,T.x.whe
 #ifdef USE_COLOR
   fC=mix(fC,vColor,step(0.5,vC.a));
 #endif
-  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
+  diffuseColor.rgb=vM.z>0.5?lTex.rgb:fC;if(vC.a>0.5){`+CAR_TONE+`}`).replace('#include <roughnessmap_fragment>','float roughnessFactor=vM.y;').replace('#include <metalnessmap_fragment>',`float metalnessFactor=vM.x;
   if(vC.a>0.5){metalnessFactor=0.2;roughnessFactor=0.5;}      // (as the near cars' paints)
-  else if(vM.x>0.6&&vM.z<0.5){metalnessFactor*=0.45;diffuseColor.rgb*=1.7;}`)      // (the rims, too)
+  else if(vM.x>0.6&&vM.z<0.5){metalnessFactor*=${MOBILE?0.45:0.7};diffuseColor.rgb*=${MOBILE?1.7:1.2};}`)      // (the rims, too)
       .replace('#include <emissivemap_fragment>','totalEmissiveRadiance=vM.z>0.5?lampGlow(texture2D(emissiveMap,vUv).rgb,0.0):vec3(0.0);').replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef CLEARCOAT\nmaterial.clearcoat*=step(0.5,vC.a);\nif(vC.a>0.5)material.specularColor*=0.35;\n#endif');
     sh.fragmentShader=f;};
   m.customProgramCacheKey=()=>'carFar';return carEnv(m);}

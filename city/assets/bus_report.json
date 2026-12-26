@@ -1,13 +1,13 @@
 {
  "bus_body": {
-  "triangles": 3271,
+  "triangles": 7305,
   "size": [
-   12.414,
+   12.416,
    3.08,
    2.806
   ],
   "min": [
-   -6.054,
+   -6.056,
    -1.54,
    0.3
   ],
@@ -90,7 +90,7 @@
   ]
  },
  "bus_lod1": {
-  "triangles": 2199,
+  "triangles": 2265,
   "size": [
    12.414,
    3.08,
@@ -138,7 +138,7 @@
    "Trim"
   ]
  },
- "near_triangles": 5433,
+ "near_triangles": 9467,
  "fails": [],
  "ok": true,
  "extras": {

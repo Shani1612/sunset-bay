@@ -91,7 +91,7 @@ LOOK = {   # name: (colour, roughness, metallic)
     'Screen': ('#050607', 0.25, 0.0), 'Carpet': ('#4b4f55', 0.9, 0.0), 'Headliner': ('#d6d5d0', 0.8, 0.0),
     'Well': ('#0f1012', 0.9, 0.0), 'Rim': ('#b9bdc1', 0.35, 0.7), 'DarkMetal': ('#3a3c40', 0.45, 0.7),
     'Caliper': ('#2a2b2e', 0.5, 0.3), 'Rim2': ('#2b2d31', 0.3, 0.6), 'MirrorGlass': ('#a9b3bd', 0.05, 1.0),
-    'Grille': ('#0b0c0d', 0.45, 0.0), 'Band': ('#12838a', 0.3, 0.0), 'Band2': ('#3b4046', 0.45, 0.0),
+    'Grille': ('#0b0c0d', 0.45, 0.0), 'Band': ('#0c4f57', 0.3, 0.0), 'Band2': ('#3b4046', 0.45, 0.0),
     'Pole': ('#e1b32a', 0.3, 0.2), 'Plate': ('#f2c200', 0.4, 0.0),
     'DRL': ('#f4f7ff', 0.1, 0.0), 'Tail': ('#6e0806', 0.08, 0.0), 'Brake': ('#a3120c', 0.08, 0.0),
     'IndL': ('#d8771b', 0.1, 0.0), 'IndR': ('#d8771b', 0.1, 0.0), 'Reverse': ('#e3e6ea', 0.05, 0.2),
@@ -412,6 +412,8 @@ def cls_side(sgn, x, z, lvl):
 
 def cls_front(y, z, lvl):
     ay = abs(y)
+    if lvl < 2 and ay > 0.72 and 0.50 < z < 0.76:
+        return 'GlossBlack'                        # (the lamps' black housing: the lamps themselves in lamps())
     if z < 0.50:
         return 'Trim'
     if z < 0.56:
@@ -420,7 +422,7 @@ def cls_front(y, z, lvl):
         return 'Lens' if ay > 0.72 else ('Grille' if ay < 0.40 and lvl < 2 else 'Paint')
     if z < 0.76:
         return 'DRL' if ay > 0.72 else 'Paint'
-    if z < 0.88:
+    if z < (0.95 if lvl < 2 else 0.88):
         return 'Paint'
     if z < 1.00:
         return 'Band'
@@ -435,6 +437,8 @@ def cls_front(y, z, lvl):
 
 def cls_rear(y, z, lvl):
     ay = abs(y)
+    if lvl < 2 and ay > 0.80 and 0.50 < z < 1.13:
+        return 'GlossBlack'
     if z < 0.50:
         return 'Trim'
     if ay > 0.80:
@@ -453,7 +457,7 @@ def cls_rear(y, z, lvl):
         return 'Paint'
     if z < 0.62:
         return 'Paint'
-    if z < 1.00:
+    if z < (0.95 if lvl < 2 else 1.00):
         return 'Grille' if ay < 0.60 else 'Paint'
     if z < 1.13:
         return 'Band'
@@ -468,8 +472,10 @@ def cls_rear(y, z, lvl):
     return 'Paint'
 
 
-def cls_corner(k, z):
+def cls_corner(k, z, lvl=2):
     sy = 1 if k[1] == 'L' else -1
+    if lvl < 2 and 0.50 < z < 1.13:
+        return 'Paint' if z < 0.95 else 'Band'
     if z < 0.50:
         return 'Trim'
     if k[0] == 'F':
@@ -503,7 +509,7 @@ def classify(st, mid, z, lvl):
         return cls_front(mid.y, z, lvl)
     if k == 'B':
         return cls_rear(mid.y, z, lvl)
-    return cls_corner(k, z)
+    return cls_corner(k, z, lvl)
 
 
 def merge(bm, faces):
@@ -705,6 +711,107 @@ def bumpers(bm, lvl):
         # door rubbers' handles (emergency release boxes) and step lights skipped; the tow eyes
         for s in (1, -1):
             box(bm, (LENGTH / 2 + 0.05, s * 0.55 - 0.05, 0.36), (LENGTH / 2 + 0.07, s * 0.55 + 0.05, 0.44), 'DarkMetal')
+
+
+def cup(bm, x, y, z, r, sg, dome, lvl, bowl='Reflector', inner=0.55, out=0.022):
+    """A round lamp on the front (sg 1) or the back (-1): a chrome rim standing out of the housing, the bowl sloping in, a domed lens."""
+    n = 20 if lvl == 0 else 8
+    P = lambda rr, d, k: (x + sg * d, y + rr * math.cos(2 * math.pi * k / n), z + rr * math.sin(2 * math.pi * k / n))
+    prof = [(r * 1.09, 0.0, 'Chrome'), (r * 1.09, out, 'Chrome'), (r, out + 0.002, bowl), (r * inner, 0.006, dome), (r * inner * 0.94, 0.016, dome),
+            (r * inner * 0.62, 0.025, dome)] if lvl == 0 else [(r, 0.006, dome)]
+    for (r0, d0, m), (r1, d1, _) in zip(prof[:-1], prof[1:]):
+        for k in range(n):
+            c = Vector((0, math.cos(2 * math.pi * (k + .5) / n), math.sin(2 * math.pi * (k + .5) / n)))
+            want = c if abs(r1 - r0) < 1e-6 else Vector((sg, 0, 0)) + c * ((d0 - d1) / (r1 - r0) if r1 != r0 else 0) * 1.0
+            face(bm, [P(r0, d0, k), P(r0, d0, k + 1), P(r1, d1, k + 1), P(r1, d1, k)], m, want if m != 'Chrome' or abs(r1 - r0) < 1e-6 else (sg, 0, 0))
+    r1, d1, m = prof[-1]
+    face(bm, [P(r1, d1, k) for k in range(n)], m, (sg, 0, 0))
+
+
+def bars(bm, x, sg, y0, y1, z0, z1, w, d, mat):
+    """A raised frame round a housing on the front or the back."""
+    a, b = sorted((x - sg * 0.004, x + sg * d))
+    for (ya, yb, za, zb) in ((y0, y1, z0, z0 + w), (y0, y1, z1 - w, z1), (y0, y0 + w, z0 + w, z1 - w), (y1 - w, y1, z0 + w, z1 - w)):
+        box(bm, (a, ya, za), (b, yb, zb), mat)
+
+
+def lamps(bm, lvl):
+    """The lamps, as real buses have them: in front two round ones a side with the day light's strip over them and the indicator under;
+    behind, a black column of four round ones (tail, brake, indicator, reverse) and a reflector."""
+    xf, xr = LENGTH / 2, -LENGTH / 2
+    for s in (1, -1):
+        ind = 'IndL' if s > 0 else 'IndR'
+        Y = lambda a, b: tuple(sorted((s * a, s * b)))
+        y0, y1 = Y(0.725, 1.07)
+        for yc, r in ((0.985, 0.070), (0.815, 0.062)):
+            cup(bm, xf, s * yc, 0.632, r, 1, 'DRL', lvl)
+        q0, q1 = Y(0.745, 1.05)
+        box(bm, (xf - 0.004, q0, 0.722), (xf + 0.018, q1, 0.740), 'DRL')
+        q0, q1 = Y(0.745, 1.05)
+        box(bm, (xf - 0.004, q0, 0.518), (xf + 0.016, q1, 0.545), ind)
+        y0r, y1r = Y(0.815, 1.065)
+        for zc, m in ((1.045, 'Tail'), (0.905, 'Brake'), (0.765, ind), (0.628, 'Reverse')):
+            cup(bm, xr, s * 0.94, zc, 0.056, -1, m, lvl, bowl=m, inner=0.72)
+        if lvl == 0:
+            bars(bm, xf, 1, y0, y1, 0.503, 0.757, 0.010, 0.026, 'GlossBlack')
+            bars(bm, xr, -1, y0r, y1r, 0.545, 1.125, 0.012, 0.026, 'GlossBlack')
+            q0, q1 = Y(0.85, 1.03); box(bm, (xr - 0.056, q0, 0.39), (xr - 0.048, q1, 0.43), 'Tail')       # (the reflector in the bumper)
+            cup(bm, xf + 0.05, s * 0.93, 0.40, 0.045, 1, 'Reflector', 0)                                   # (a fog lamp in the bumper)
+    if lvl == 0:
+        box(bm, (xr - 0.012, -0.22, 2.462), (xr + 0.004, 0.22, 2.490), 'Brake')                            # (the high brake light)
+
+
+def seams(bm):
+    """What makes sheet metal read as panels: the flaps' and skirts' dark joints, the engine door's louvres, lips round the arches, marker lamps."""
+    w, d = 0.005, 0.0022
+    xf, xr = LENGTH / 2, -LENGTH / 2
+
+    def vline(x, sg, z0, z1):
+        y = hw_at(z0); a, b = sorted((sg * (y - 0.002), sg * (y + d))); box(bm, (x - w, a, z0), (x + w, b, z1), 'Rubber', skip=('-y' if sg > 0 else '+y', '-z', '+z'))
+
+    def hline(x0, x1, sg, z):
+        y = hw_at(z); a, b = sorted((sg * (y - 0.002), sg * (y + d))); box(bm, (x0, a, z - w), (x1, b, z + w), 'Rubber', skip=('-y' if sg > 0 else '+y', '-x', '+x'))
+    clear = lambda x: all(abs(x - xa) > ARCH_R + 0.08 for xa in AXLES)
+    for sg in (1, -1):
+        doors = DOORS_R if sg < 0 else [DDOOR]
+        xs = [x for x in (5.55, 4.40, 2.45, 1.30, 0.15, -1.00, -1.95, -3.42, -4.55, -5.55) if clear(x) and not any(a - 0.05 < x < b + 0.05 for a, b in doors)]
+        for x in xs:
+            vline(x, sg, 0.43, 0.93)
+        # (between the joints: the flaps' lower edge)
+        for a, b in zip(xs[1:], xs[:-1]):
+            if b - a < 1.6 and clear((a + b) / 2) and not any(a < (p + q) / 2 < b for p, q in doors):
+                hline(a, b, sg, 0.905)
+                y = hw_at(0.8); lo, hi = sorted((sg * (y - 0.002), sg * (y + 0.010))); xm = (a + b) / 2
+                box(bm, (xm - 0.045, lo, 0.850), (xm + 0.045, hi, 0.872), 'DarkMetal')                      # (its catch)
+        for x in (5.0 if sg < 0 else 5.35, 2.1, 0.9 if sg < 0 else 0.5, -1.4, -4.9):                        # (the amber marker lamps)
+            if any(a < x < b for a, b in doors):
+                continue
+            y = hw_at(0.5); lo, hi = sorted((sg * (y - 0.002), sg * (y + 0.012)))
+            box(bm, (x - 0.05, lo, 0.50), (x + 0.05, hi, 0.535), 'Pole')
+        for xa in AXLES:                                                                                    # (a rubber lip round each arch)
+            pts = [(xa + ARCH_R, Z_BOT)] + [(xa + ARCH_R * math.cos(math.pi * i / 16), R + ARCH_R * math.sin(math.pi * i / 16)) for i in range(17)] + [(xa - ARCH_R, Z_BOT)]
+            for (x0, z0), (x1, z1) in zip(pts[:-1], pts[1:]):
+                o = lambda x, z: (xa + (x - xa) * 1.045, R + (z - R) * 1.045 if z > R else z)
+                (X0, Z0), (X1, Z1) = o(x0, z0), o(x1, z1); y = lambda z: sg * (hw_at(z) + 0.014)
+                face(bm, [(x0, y(z0), z0), (x1, y(z1), z1), (X1, y(Z1), Z1), (X0, y(Z0), Z0)], 'Rubber', (0, sg, 0))
+                mx, mz = (X0 + X1) / 2 - xa, max(0.0, (Z0 + Z1) / 2 - R)
+                face(bm, [(X0, y(Z0), Z0), (X1, y(Z1), Z1), (X1, sg * (hw_at(Z1) - 0.01), Z1), (X0, sg * (hw_at(Z0) - 0.01), Z0)], 'Rubber', (mx, 0, mz + 1e-6))
+    # behind: the engine door (its outline, hinges, catch) and its louvres
+    z0, z1, yy = 0.56, 1.86, 0.76
+    for (ya, yb, za, zb) in ((-yy, yy, z0 - w, z0 + w), (-yy, yy, z1 - w, z1 + w), (-yy - w, -yy + w, z0, z1), (yy - w, yy + w, z0, z1)):
+        box(bm, (xr - d, ya, za), (xr + 0.002, yb, zb), 'Rubber', skip=('+x',))
+    for yc in (-0.5, 0.5):
+        box(bm, (xr - 0.014, yc - 0.06, z1 - 0.012), (xr + 0.002, yc + 0.06, z1 + 0.03), 'DarkMetal')
+    box(bm, (xr - 0.012, -0.09, 1.20), (xr + 0.002, 0.09, 1.235), 'GlossBlack')
+    for k in range(7):                                    # (louvres: slats leaning out and down)
+        z = 0.640 + k * 0.045
+        face(bm, [(xr + 0.0, -0.59, z + 0.032), (xr + 0.0, 0.59, z + 0.032), (xr - 0.020, 0.59, z), (xr - 0.020, -0.59, z)], 'Band2', (-1, 0, 0.6))
+        face(bm, [(xr - 0.020, -0.59, z), (xr - 0.020, 0.59, z), (xr - 0.001, 0.59, z - 0.004), (xr - 0.001, -0.59, z - 0.004)], 'Grille', (0, 0, -1))
+    # in front: the grille's slats, the joint of the front panel
+    for k in range(4):
+        z = 0.578 + k * 0.038
+        box(bm, (xf - 0.002, -0.385, z), (xf + 0.014, 0.385, z + 0.014), 'Trim')
+    box(bm, (xf - 0.002, -1.05, 0.80 - w), (xf + d, 1.05, 0.80 + w), 'Rubber', skip=('-x',))
 
 
 def interior(bm, lvl):
@@ -937,7 +1044,7 @@ def build():
     door_bm = bmesh.new()
     body = shell(0, door_bm)
     sign(body, True, 0); sign(body, False, 0)
-    mirrors(body, 0); ac_pod(body, 0); bumpers(body, 0); interior(body, 0)
+    mirrors(body, 0); ac_pod(body, 0); bumpers(body, 0); lamps(body, 0); seams(body); interior(body, 0)
     # the driver's door: its inside (a lining below the window), its edges
     yi = HW0 - 0.04
     x0, x1 = DDOOR
@@ -957,7 +1064,7 @@ def build():
     objs['steer'] = to_object(steering_bm(), 'bus_steer', offset=WHEEL_C)
     # the far models: lod1 (lighter shell and cabin, the four wheels), lod2 (no cabin, the glass dark)
     b1 = shell(1)
-    sign(b1, True, 1); sign(b1, False, 1); mirrors(b1, 1); ac_pod(b1, 1); bumpers(b1, 1); interior(b1, 1)
+    sign(b1, True, 1); sign(b1, False, 1); mirrors(b1, 1); ac_pod(b1, 1); bumpers(b1, 1); lamps(b1, 1); interior(b1, 1)
     lod_wheels(b1, 1)
     objs['lod1'] = to_object(b1, 'bus_lod1')
     b2 = shell(2)
