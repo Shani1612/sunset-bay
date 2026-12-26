@@ -5840,10 +5840,15 @@ function animHero(h,dt,o){
     _hv.set(Math.sin(yaw),0,Math.cos(yaw)).applyQuaternion(_hq2);_hq.setFromAxisAngle(_hv,c.rr);c.b.quaternion.multiply(_hq);
   }
 }
+// the seat's height set to the person (as one does with its lever): the head a hand above the wheel's middle, moved by lo to hi at the most
+function seatHeight(p,car,lo,hi){
+  const h=p.headB===undefined?(p.headB=p.root.getObjectByName('head')||null):p.headB,X=car.vis&&car.vis.T&&car.vis.T.x;if(!h||!X||!X.steer_c||MOBILE)return;
+  car.bodyG.updateWorldMatrix(true,true);const v=car.bodyG.worldToLocal(h.getWorldPosition(new THREE.Vector3()));p.g.position.y+=clamp(X.steer_c[1]+0.13-v.y,lo,hi);
+}
 function seatPerson(p,car){ // sitting at the wheel: reclined at the hips, thighs forward, hands on the wheel
   if(p.hero||p.npc){p.g.rotation.set(0,0,0);p.g.position.set(car.seat.x,car.seat.y-p.hip,car.seat.z);car.bodyG.add(p.g);p.g.visible=true;
     for(const n in p.A){p.w[n]=n==='Drive'?1:0;p.A[n].setEffectiveWeight(p.w[n]);}
-    if(p.npc){npcLOD(p,Math.hypot(car.x-camera.position.x,car.z-camera.position.z));setPress(p);p.mixer.update(0);}   // (a pose held: no updates needed)
+    if(p.npc){npcLOD(p,Math.hypot(car.x-camera.position.x,car.z-camera.position.z));setPress(p);p.mixer.update(0);seatHeight(p,car,-0.03,0.06);}   // (a pose held: no updates needed)
     return;}
   const th=-0.3,h=p.hip;
   p.body.rotation.x=th;p.body.position.set(0,h-h*Math.cos(th),-h*Math.sin(th));
@@ -6788,7 +6793,7 @@ const DRIVERS=[];
 function hasDriver(c){return c.mode==='ai'||c.mode==='puppet'&&!c.pk&&!c.drv;}
 function updateDrivers(){
   if(!NPC_T.length)return;
-  if(DRIVERS.length<CAR_POOL){const p=makePed();p.g.visible=false;DRIVERS.push({p,car:null,look:{t:0,a:0,want:0}});}
+  if(DRIVERS.length<CAR_POOL&&NPC_T.some(T=>civIds().includes(T.id))){const C=civIds(),p=makePed({T:pick(NPC_T.filter(T=>C.includes(T.id)))});p.g.visible=false;DRIVERS.push({p,car:null,look:{t:0,a:0,want:0}});}
   const near=ALLCARS.filter(c=>hasDriver(c)&&c.vis).map(c=>({c,d:Math.hypot(c.x-camera.position.x,c.z-camera.position.z)}))
     .sort((a,b)=>a.d-b.d).slice(0,DRIVERS.length).map(e=>e.c);
   for(const d of DRIVERS)if(d.car&&(!near.includes(d.car)||!hasDriver(d.car))){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
@@ -6799,12 +6804,12 @@ function updateDrivers(){
 const RIDERS=[];
 function updateRiders(){
   if(MOBILE||!NPC_T.length||DRIVERS.length<CAR_POOL)return;
-  if(RIDERS.length<5){const p=makePed();p.g.visible=false;RIDERS.push({p,car:null});return;}
+  if(RIDERS.length<5&&NPC_T.some(T=>civIds().includes(T.id))){const C=civIds(),p=makePed({T:pick(NPC_T.filter(T=>C.includes(T.id)))});p.g.visible=false;RIDERS.push({p,car:null});return;}
   const want=ALLCARS.filter(c=>c.driver&&c.vis&&c.dc<34&&(c.duo===undefined?(c.duo=Math.random()<0.36):c.duo)).sort((a,b)=>a.dc-b.dc).slice(0,RIDERS.length);
   for(const r of RIDERS)if(r.car&&!want.includes(r.car)){r.car.rider=null;r.car=null;unseat(r.p);r.p.g.visible=false;}
   for(const c of want)if(!c.rider){const r=RIDERS.find(r=>!r.car&&r.p.npc&&r.p.A.Sit);if(!r)break;const p=r.p,i=seatInfo(p);r.car=c;c.rider=r;
     p.g.rotation.set(0,0,0);p.g.position.set(-c.seat.x,c.seat.y-0.06-i.h,c.seat.z+i.y);c.bodyG.add(p.g);p.g.visible=true;
-    for(const n in p.A){p.w[n]=n==='Sit'?1:0;p.A[n].setEffectiveWeight(p.w[n]);}npcLOD(p,c.dc);setPress(p);p.mixer.update(0);}
+    for(const n in p.A){p.w[n]=n==='Sit'?1:0;p.A[n].setEffectiveWeight(p.w[n]);}npcLOD(p,c.dc);setPress(p);p.mixer.update(0);seatHeight(p,c,-0.09,0.09);}
   for(const r of RIDERS)if(r.car)npcLOD(r.p,r.car.dc);
 }
 // at the wheel: the hands turn it with the car's steering (Drive, DriveL, DriveR blended: export_player.py turns
@@ -7111,7 +7116,7 @@ function knock(q,c,lie){
 // the shop windows, wait at the crossings on the phone; on the beach they lie on the loungers and swim. Walking, they
 // round the corners and step round the people in their way.
 // =====================================================================================================
-function typeInfo(q){if(!q.look.tid)return null;const T=NPC_T.find(T=>T.id===q.look.tid);return T?T.info:null;}
+function typeInfo(q){if(!q.look)return q.T?q.T.info:null;if(!q.look.tid)return null;const T=NPC_T.find(T=>T.id===q.look.tid);return T?T.info:null;}
 // where a person sits (export_player.py's seat_places, per body: the seat's contact behind the root, a lounger's
 // backrest's hinge behind it, the neck's height treading water)
 function seatInfo(q){const i=typeInfo(q),s=(i&&i.seat)||{};
