@@ -190,6 +190,7 @@ body.touch #mpLog{bottom:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
+<script src="graphics/gfx.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
 <script>
@@ -223,7 +224,7 @@ const SOFT_GL=(()=>{try{const gl=renderer.getContext(),e=gl.getExtension('WEBGL_
   return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(r||''));}catch(e){return false;}})();
 if(SOFT_GL&&!/[?&]soft=0/.test(location.search))document.getElementById('gpuw').hidden=false;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,MOBILE?1.25:1.5));
-renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.outputEncoding=THREE.sRGBEncoding;renderer.physicallyCorrectLights=true;      // (graphics/gfx.js: what it changes and what it doesn't)
 // (test parameters, for comparing looks: ?tone=agx|aces&exp=..&hemi=..&sun=..)
 const LOOKQ=new URLSearchParams(location.search),lookN=(k,d)=>LOOKQ.has(k)?+LOOKQ.get(k):d;
 const ROADS=LOOKQ.get('roads')==='1',MAPONLY=LOOKQ.get('map')==='1'||ROADS||!!window.SB_MAP;      // (the page of the map alone: no player, people or play; ?map=1)
@@ -325,11 +326,12 @@ f=min(f,0.62+0.33*(1.0-exp(-max(fogDepth-1000.0*k,0.0)/(3200.0*k))))${y};
 gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor*mix(vec3(1.0),vec3(1.30,1.16,1.05),smoothstep(700.0*k,2400.0*k,fogDepth)),f);}`;
 THREE.ShaderChunk.fog_fragment='#ifdef USE_FOG\n#ifdef FOG_EXP2\nfloat fogFactor=1.0-exp(-fogDensity*fogDensity*fogDepth*fogDepth);gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,fogFactor);\n#else\n'+FOG_F('')+'\n#endif\n#endif';
 const SKYU={sunDir:{value:new THREE.Vector3().copy(SUN)},moonDir:{value:new THREE.Vector3(0.3,0.8,-0.5).normalize()},time:{value:0},night:{value:0},
-  cover:{value:0},storm:{value:0},flash:{value:0},bow:{value:0},fogC:{value:scene.fog.color},fogK:{value:0}};
+  cloudT:{value:null},cloudOn:{value:0},cover:{value:0},storm:{value:0},flash:{value:0},bow:{value:0},fogC:{value:scene.fog.color},fogK:{value:0}};
 // (v41) the sky: blue by day; at a low sun a sunset round it (orange low down, the clouds lit from below, the pink
 // Belt of Venus opposite, a big reddened sun); cover (0 clear .. 1 overcast) thickens the clouds into a grey deck,
 // storm darkens it, flash is the lightning's; bow a rainbow round the point opposite the sun (39.6..42.2 degrees)
-const SKY_FS=`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;uniform float night;uniform float cover;uniform float storm;uniform float flash;uniform float bow;uniform vec3 fogC;uniform float fogK;varying vec3 vDir;
+SKYU.cloudT.value=GFX.tex('assets/graphics/clouds'+(MOBILE?'_s':'')+'.jpg',{minFilter:THREE.LinearFilter,generateMipmaps:false},()=>{SKYU.cloudOn.value=1;ENVS.key=null;});
+const SKY_FS=GFX.SKY+`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;uniform float night;uniform float cover;uniform float storm;uniform float flash;uniform float bow;uniform vec3 fogC;uniform float fogK;varying vec3 vDir;
     float h2(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y);}
     float fbm(vec2 p){float v=0.0,a=0.5;for(int i=0;i<5;i++){v+=a*n2(p);p=p*2.03+vec2(17.0,9.0);a*=0.5;}return v;}
@@ -337,20 +339,23 @@ const SKY_FS=`uniform vec3 sunDir;uniform vec3 moonDir;uniform float time;unifor
       float gold=1.0-smoothstep(0.03,0.42,e),up=smoothstep(-0.14,0.04,e);
       vec3 zen=mix(vec3(0.12,0.31,0.70),vec3(0.07,0.13,0.36),gold),hor=mix(vec3(0.62,0.75,0.88),mix(vec3(0.62,0.5,0.55),vec3(0.98,0.5,0.22),pow(0.5+0.5*dot(normalize(vec3(d.x,0.0,d.z)+1e-4),normalize(vec3(sunDir.x,0.0,sunDir.z)+1e-4)),2.0)),gold*0.9);
       vec3 c=mix(hor,zen,pow(clamp(h,0.0,1.0),mix(0.5,0.32,gold)));
-      if(h<0.0)c=mix(hor,vec3(0.5,0.58,0.66)*mix(1.0,0.75,gold),clamp(-h*5.0,0.0,1.0));
+      vec3 air=gfxAir(normalize(vec3(d.x,max(h,0.004),d.z)),normalize(vec3(sunDir.x,max(sunDir.y,0.02),sunDir.z)));c=mix(min(air,vec3(1.5)),c,gold*0.92);      // (the scattered light; a low sun's own colours over it, as they were tuned)
+      if(h<0.0)c=mix(c,vec3(0.5,0.58,0.66)*mix(1.0,0.75,gold),clamp(-h*5.0,0.0,1.0));vec3 sky0=c;
       float s=dot(d,sunDir),sp=max(s,0.0),low=exp(-max(h,0.0)*5.5),side=pow(0.5+0.5*s,5.0),opp=pow(0.5-0.5*s,3.0);
       c=mix(c,mix(vec3(1.0,0.3,0.06),vec3(0.95,0.55,0.2),smoothstep(0.0,0.3,h)),clamp(gold*low*side*1.2,0.0,0.95)*up);
       c=mix(c,vec3(0.78,0.48,0.56),gold*opp*exp(-max(h,0.0)*9.0)*0.5*up);
-      c+=mix(vec3(1.0,0.93,0.8),vec3(1.0,0.42,0.1),gold)*pow(sp,10.0)*(0.3-0.1*gold)*up*(1.0-0.8*cover);
+      c+=mix(vec3(1.0,0.93,0.8),vec3(1.0,0.42,0.1),gold)*pow(sp,10.0)*(0.3-0.2*gold)*up*(1.0-0.8*cover);
       float disc=smoothstep(0.9993-0.0005*gold,0.9997-0.0003*gold,s)*smoothstep(-0.012,0.006,h);
       c+=mix(vec3(1.0,0.96,0.88),vec3(1.0,0.36,0.08),gold)*disc*mix(30.0,1.5,gold)*(1.0-0.97*cover);
       float cl=0.0,lit=0.0;vec2 uv=d.xz/(max(h,0.0)+0.1)*1.5+vec2(time*0.006,time*0.002)*(1.0+storm*3.0);
       if(h>0.0){                                     // the clouds: fair weather; more, greyer, darker with cover and storm
-        cl=smoothstep(0.5-0.42*cover,0.78-0.3*cover,fbm(uv))*smoothstep(0.0,0.15,h);lit=smoothstep(0.55,0.9,fbm(uv*1.3+vec2(0.4,0.2)));
-        vec3 cc=mix(vec3(0.72,0.76,0.84),vec3(1.0),lit)*(1.0+pow(sp,5.0)*0.4);
+        vec4 ct=gfxCloud(d,sunDir,time);float deck=smoothstep(0.35,0.8,cover);
+        if(cloudOn>0.5){float some=smoothstep(0.30-0.5*cover,0.62-0.5*cover,0.6*n2(vec2(atan(d.x,d.z)*1.9+7.0,h*2.6+time*0.0006))+0.4*(1.0-smoothstep(0.3,0.85,h)));cl=max(ct.r*some,deck);lit=mix(smoothstep(0.22,0.80,ct.g),ct.b*1.15,deck);}
+        else{cl=smoothstep(0.5-0.42*cover,0.78-0.3*cover,fbm(uv))*smoothstep(0.0,0.15,h);lit=smoothstep(0.55,0.9,fbm(uv*1.3+vec2(0.4,0.2)));}
+        vec3 cc=mix(vec3(0.50,0.57,0.68),vec3(1.45,1.40,1.32),lit)*(1.0+pow(sp,5.0)*0.4);
         cc=mix(cc,mix(vec3(0.42,0.3,0.36),vec3(1.0,0.5,0.2),lit*0.4+0.6*pow(0.5+0.5*s,3.0))*(0.7+0.5*pow(0.5+0.5*s,4.0)),gold*0.9*up);
-        cc=mix(cc,mix(vec3(0.62,0.65,0.7),vec3(0.24,0.26,0.3),storm)*(0.78+0.22*lit)*mix(1.0,0.7,gold),cover);
-        c=mix(c,cc,cl*(0.9+0.1*cover));
+        cc=mix(cc,mix(vec3(0.62,0.65,0.7),vec3(0.24,0.26,0.3),storm)*mix(0.78+0.22*lit,0.45+0.80*lit,deck*cloudOn)*mix(1.0,0.7,gold),cover);
+        cc=mix(cc,sky0,(1.0-deck)*0.65*exp(-h*7.0));c=mix(c,cc,cl*(0.9+0.1*cover));
       }
       c=mix(c,mix(vec3(0.66,0.69,0.73),vec3(0.3,0.32,0.36),storm)*mix(1.0,0.72,gold),cover*0.6*smoothstep(-0.15,0.1,h));
       if(bow>0.0&&h>0.0){float a=acos(clamp(-s,-1.0,1.0)),r=(a-0.692)/0.044;
@@ -411,7 +416,10 @@ function envUpdate(){
   ENVS.key=k;ENVS.t=clock;const fl=u.flash.value;u.flash.value=0;
   const sm=renderer.shadowMap,nu=sm.needsUpdate;ENVS.cam.update(renderer,ENVS.scene);sm.needsUpdate=nu;u.flash.value=fl;
 }
-const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));scene.add(hemi);   // (v42: less sky, more sun: real shade)
+const hemi=new THREE.HemisphereLight(lc('#cfe0fa'),lc('#bba98e'),lookN('hemi',0.8));scene.add(hemi);
+// (graphics: the sky's light is not the same from all sides: warmer and stronger from the sun's, bluer from the other; a first-order light probe that
+// adds nothing on the whole, set in applySky)
+const SKYP=new THREE.LightProbe();scene.add(SKYP);   // (v42: less sky, more sun: real shade)
 const sun=new THREE.DirectionalLight(lc('#fff3df'),lookN('sun',3.2));
 sun.castShadow=true;sun.shadow.mapSize.set(MOBILE?1024:2048,MOBILE?1024:2048);
 const SH_EXT=MOBILE?52:75;   // (v56: a phone's near shadows over 104 m, not 150: half the casters, its 1024 map as sharp)
@@ -473,7 +481,7 @@ function sunAt(h,out){const H=(h-12.75)*Math.PI/12,L=32*Math.PI/180,D=15*Math.PI
 function nightOfSun(e){return 1-smoothS(-0.16,0.02,e);}
 function elevClamp(v,min,out){out.copy(v);if(out.y<min){const k=Math.sqrt((1-min*min)/Math.max(1e-6,out.x*out.x+out.z*out.z));out.set(out.x*k,min,out.z*k);}return out;}
 const SKY={h:-1,last:-99,dirty:true,sun:SKYU.sunDir.value,moon:SKYU.moonDir.value,L:new THREE.Vector3(),
-  C:{amber:lc('#ffb06a'),ember:lc('#ff7436'),peach:lc('#f2c2a4'),peachG:lc('#9b7a62'),grey:lc('#b9c0c8'),greyG:lc('#7d7a74'),duskH:lc('#7d6f9c'),
+  C:{probe:new THREE.Color(),probeW:new THREE.Color(1,0.93,0.82),amber:lc('#ffb06a'),ember:lc('#ff7436'),peach:lc('#f2c2a4'),peachG:lc('#9b7a62'),grey:lc('#b9c0c8'),greyG:lc('#7d7a74'),duskH:lc('#7d6f9c'),
     fogGold:lc('#c7a796'),fogGrey:lc('#a5acb4'),fogStorm:lc('#59616b'),fogDusk:lc('#4a4262'),flash:lc('#dfe6ff')}};
 // the weather (v41): its state's targets (cover, rain, storm) eased; wet follows the rain (dries slower)
 const WX={mode:'auto',st:'clear',T:0,cover:0,rain:0,storm:0,wet:0,bow:0,flash:0,wind:0,ch:true};
@@ -488,6 +496,9 @@ const ENV_NIGHT=(()=>{const cv=document.createElement('canvas');cv.width=512;cv.
   x.fillStyle=g;x.fillRect(0,0,512,256);
   for(let k=0;k<260;k++){x.fillStyle=r()<0.7?'rgba(255,200,130,0.8)':'rgba(220,230,255,0.7)';x.fillRect(r()*512,124+r()*12,1+r()*2,1);}
   const t=new THREE.CanvasTexture(cv);t.mapping=THREE.EquirectangularReflectionMapping;t.encoding=THREE.sRGBEncoding;return t;})();
+// (graphics: the city's lights are a layer over the sky in the reflections' cube, coming on with the night: no jump from one picture to the other)
+if(ENVS.ok){const t=new THREE.CanvasTexture(ENV_NIGHT.image);t.encoding=THREE.sRGBEncoding;const m=ENVS.city=new THREE.MeshBasicMaterial({map:t,side:THREE.BackSide,transparent:true,opacity:0,depthWrite:false,depthTest:false,fog:false,toneMapped:false});
+  const o=new THREE.Mesh(new THREE.SphereGeometry(1500,32,16),m);o.renderOrder=9;ENVS.scene.add(o);}
 function applySky(n){
   if(typeof STUDIO!=='undefined'&&STUDIO)return;
   const D=NIGHT.day,T=NIGHT.nt,C=SKY.C,W=WX,e=SKY.sun.y,tw=Math.sin(Math.PI*n);
@@ -502,14 +513,17 @@ function applySky(n){
   hemi.intensity=(D.hemi*(0.55+0.45*smoothS(-0.05,0.35,e))*(1-0.3*cov-0.3*stm))*(1-n)+T.hemi*(1-0.35*stm)*n+fl*2.6;
   hemi.color.copy(D.hc).lerp(C.peach,gold*0.45*(1-cov)).lerp(C.grey,cov*0.65).lerp(C.duskH,tw*0.5).lerp(T.hc,n).lerp(C.flash,Math.min(1,fl));
   hemi.groundColor.copy(D.hg).lerp(C.peachG,gold*0.4*(1-cov)).lerp(C.greyG,cov*0.5).lerp(T.hg,n);
+  {const c=SKYP.sh.coefficients,b=hemi.intensity*Math.PI*(1-n)*(1-cov)*lookN('probe',1),hx=SKY.sun.x,hz=SKY.sun.z,hl=Math.hypot(hx,hz)||1,s=0.24+0.30*gold,w=C.probe.copy(C.probeW).lerp(sun.color,0.6*gold);
+   for(let i=0;i<9;i++)c[i].set(0,0,0);const q=b*s/1.0233;c[3].set((w.r-0.12)*q*hx/hl,(w.g-0.30)*q*hx/hl,(w.b-0.50)*q*hx/hl);c[2].set((w.r-0.12)*q*hz/hl,(w.g-0.30)*q*hz/hl,(w.b-0.50)*q*hz/hl);}
   const lv=0.35+0.65*smoothS(-0.05,0.3,e);
   scene.fog.color.copy(D.fog).lerp(C.fogGold,gold*0.5*(1-cov)).lerp(C.fogGrey,cov*0.8).multiplyScalar(1-(1-lv)*cov*0.6).lerp(C.fogStorm,stm*0.7).lerp(C.fogDusk,tw*0.55).lerp(T.fog,n);
   scene.fog.near=D.fn+(Math.max(25,D.fn*0.15)-D.fn)*Math.max(W.rain*0.8,stm);scene.fog.far=D.ff+((stm>0.01?420:680)-D.ff)*Math.max(W.rain,stm*0.9)*0.92;
-  renderer.toneMappingExposure=(D.exp*(1+0.08*gold+0.04*cov))*(1-n)+T.exp*n;
+  renderer.toneMappingExposure=(D.exp*(0.94+0.14*gold+0.10*cov)*(1+0.10*tw))*(1-n)+T.exp*n;
   SKYU.fogK.value=Math.min(1,Math.max(W.rain*0.85,cov*0.35+stm*0.6));
-  if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);const q=1-n;WATER.color.setRGB((1-0.5*k)*(0.10+0.90*q),(1-0.45*k)*(0.13+0.87*q),(1-0.4*k)*(0.20+0.80*q));if(NIGHT.sand)NIGHT.sand.color.setRGB(0.8-0.36*n,0.72-0.24*n,0.58+0.02*n);      // (by night no turquoise, and the sand grey-beige: the eye loses the colours in the dark)
+  if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);const q=1-n;WATER.color.setRGB((1-0.5*k)*(0.10+0.90*q),(1-0.45*k)*(0.13+0.87*q),(1-0.4*k)*(0.20+0.80*q));GFX.U.day.value=q*(1-0.5*k);GFX.U.rough.value=stm;if(NIGHT.sand)NIGHT.sand.color.setRGB(0.37-0.08*n,0.295-0.03*n,0.20+0.02*n);      // (by night no turquoise, and the sand grey-beige: the eye loses the colours in the dark)
    WATER.roughness=0.06+0.16*stm;WATER.normalScale.set(0.35+0.5*stm,0.35+0.5*stm);}
-  scene.environment=n>0.5?ENV_NIGHT:(ENVS.ok?ENVS.rt.texture:ENV_DAY);
+  if(ENVS.city){ENVS.city.opacity=smoothS(0.2,1,n);ENVS.city.visible=n>0.01;}
+  scene.environment=ENVS.ok?ENVS.rt.texture:n>0.5?ENV_NIGHT:ENV_DAY;
   const gl=(sun.intensity*Math.max(0,SUN.y)+hemi.intensity*0.7)/(D.sun*0.77+D.hemi*0.7);
   ENVS.gk.value.setRGB(1,1,1).lerp(sun.color,0.35*(1-cov)).multiplyScalar(Math.min(1.1,gl));
   ppMood(n,gold,cov,stm);
@@ -524,7 +538,7 @@ function applySky(n){
 NIGHT.ptObj=[];NIGHT.refl=[];
 // (each frame: the shown hour follows the game's, running on fast after a jump; the sun and the moon on their paths,
 // the weather eased; the lights set again when they have moved; the near cars' headlight beams on the road ahead)
-function nightFrame(dt){
+function nightFrame(dt){GFX.U.t.value=clock%7200;
   if(!(typeof STUDIO!=='undefined'&&STUDIO)){
     const tg=gameHour();
     if(SKY.h<0)SKY.h=tg;else{const fd=((tg-SKY.h)%24+24)%24;SKY.h=fd<0.05||fd>23.9?tg:(SKY.h+Math.min(fd,dt*Math.max(3,fd*1.6)))%24;}
@@ -1178,7 +1192,7 @@ const PHYS_SKIN=(()=>{const a='reflectedLight.directDiffuse += ( 1.0 - clearcoat
   const s=THREE.ShaderChunk.lights_physical_pars_fragment;if(!s.includes(a))throw new Error('skin: three.js lights chunk changed');
   return s.replace(a,`{float ndl=dot(geometry.normal,directLight.direction);const vec3 W=vec3(0.6,0.25,0.15);
     vec3 irr=mix(vec3(saturate(ndl)),clamp((vec3(ndl)+W)/(1.0+W),0.0,1.0)/(1.0+W),0.15)*directLight.color;
-    #ifndef PHYSICALLY_CORRECT_LIGHTS
+    #if 1
       irr*=PI;
     #endif
     reflectedLight.directDiffuse+=(1.0-clearcoatDHR)*irr*BRDF_Diffuse_Lambert(material.diffuseColor);}`);})();
@@ -3436,6 +3450,7 @@ function tlvBuildings(t,J){
   const A=tlvG(),F=tlvG(),V=THREE.Vector2,first=!TLVS.inGrid.has(t.f);TLVS.inGrid.add(t.f);t.bs=[];
   const CT=TLVD.towers&&TLVD.towers.cut||{};
   for(let b of J.buildings){
+    if(b.h>4.2&&b.h<12&&b.o[0][0]/10<tlvShoreAt(b.o[0][1]/10)+tlvBeachW(b.o[0][1]/10)-4)b=Object.assign({},b,{h:3.6,lv:1});      // (a hut or a kiosk on the sand, whose height isn't known: one storey)
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     if(!(b.h>(b.roofOnly?b.h-0.3:b.base)))continue;
     if(TLVLMH&&TLVLMH.has(b.id)){if(first&&!(TLVDZH&&TLVDZH.has(b.id)))tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
@@ -3731,7 +3746,7 @@ function tlvBrAdd(ax,az,bx,bz,ha,hb,hw){const L=Math.hypot(bx-ax,bz-az);if(L<0.0
     const k=i+'|'+j;if(!TLVR.br.has(k))TLVR.br.set(k,[]);TLVR.br.get(k).push(S);}}
 // a cell's buckets of triangles, one a material
 function tlvCell(x,z){const k=Math.floor(x/500)+'|'+Math.floor(z/500);let c=TLVR.cells.get(k);
-  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],curb:[],paint:[],zebra:[],path:[],park:[],cbw:[],crw:[],bike:[],grn:[],yel:[],stone:[],roadL:[]},m:[]});return c;}
+  if(!c)TLVR.cells.set(k,c={x:(Math.floor(x/500)+0.5)*500,z:(Math.floor(z/500)+0.5)*500,b:{road:[],walk:[],ave:[],curb:[],paint:[],zebra:[],path:[],park:[],cbw:[],crw:[],bike:[],grn:[],yel:[],stone:[],roadL:[]},m:[]});return c;}
 function tlvTri(B,a,b,c){   // (a triangle, wound to face up or out as given; uv: the world's x, z or as given in [4])
   for(const p of [a,b,c])B.push(p[0],p[1],p[2],p[3]!==undefined?p[3]:p[0],p[4]!==undefined?p[4]:p[2]);}
 function tlvTriUp(B,a,b,c){if(((b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2]))>=0)tlvTri(B,a,b,c);else tlvTri(B,a,c,b);}
@@ -3963,7 +3978,7 @@ function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
       for(const y of [-0.31,0.31])for(let i=0;i<16;i++){const a=i*Math.PI/8,b=a+Math.PI/8;for(const [r0,r1] of [[0.185,0.235]])tlvQuadUp(Z,pt(-0.55+Math.sin(a)*r0,y+Math.cos(a)*r0),pt(-0.55+Math.sin(a)*r1,y+Math.cos(a)*r1),pt(-0.55+Math.sin(b)*r1,y+Math.cos(b)*r1),pt(-0.55+Math.sin(b)*r0,y+Math.cos(b)*r0));}
       bar([-0.55,-0.31],[-0.55,-0.02]);bar([-0.55,-0.31],[-0.24,-0.12]);bar([-0.55,-0.02],[-0.20,-0.15]);bar([-0.55,-0.02],[-0.26,0.20]);bar([-0.24,-0.12],[-0.26,0.20]);bar([-0.55,0.31],[-0.16,0.17]);bar([-0.19,-0.23],[-0.19,-0.07],0.04);bar([-0.16,0.17],[-0.14,0.30]);
       bar([0.05,0],[0.55,0],0.05);tlvTriUp(Z,pt(0.5,-0.2),pt(1.0,0),pt(0.5,0.2));}}
-  put(D.road,'road',0,0);put(D.walk,'walk',0.15,0.15);put(D.isw,'walk',0.15,0.15,1);put(D.grass,'park',0.15,0.15,1);put(D.gard,'park',0.17,0.17);put(D.flush,'walk',0.024,0);put(D.fill,'walk',0.14,0.15,1);      // (fill: the ground behind the pavements; a hair lower, so that a shop's own floor covers it)
+  put(D.road,'road',0,0);put(D.walk,'walk',0.15,0.15);put(D.isw,'walk',0.15,0.15,1);put(D.grass,'park',0.15,0.15,1);put(D.gard,'park',0.17,0.17);put(D.flush,'walk',0.024,0);put(D.fill,'walk',0.14,0.15,1);tlvAvePaths();      // (fill: the ground behind the pavements; a hair lower, so that a shop's own floor covers it)
   const poly=(c,i0)=>{const P=[];let x=0,z=0,s=0;for(let i=i0;i<c.length;i+=2){const px=x,pz=z;x+=c[i];z+=c[i+1];if(i>i0)s+=Math.hypot(x-px,z-pz)/100;P.push([x/100,z/100,s]);}return P;};
   for(const c of D.kerb){const P=poly(c,1),N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b,rw=c[0]==='rw';tlvFace(rw?B.crw:B.curb,P,N,0,y0,-1);
     for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],w=0.18;tlvQuadUp(rw?B.crw:B.stone,[a[0],0.152,a[1],a[2],0],[b[0],0.152,b[1],b[2],0],[b[0]+nb[0]*w,0.152,b[1]+nb[1]*w,b[2],0.18],[a[0]+na[0]*w,0.152,a[1]+na[1]*w,a[2],0.18]);}}
@@ -3997,12 +4012,11 @@ function tlvLawnMat(){const m=texMat('tlvgrass',0.95);m.polygonOffset=true;m.pol
   m.customProgramCacheKey=()=>'tlvlawn';return m;}
 function tlvGround(){
   const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=TLVD.az?3400:bb.x1+800,Z0=bb.z0-800,Z1=bb.z1+800,dz=10;
-  const land=[],sand=[],P=[],Cl=[],U=[],Ix=[];
-  const ds=[-260,-120,-50,-20,-8,0,0.25,0.5,0.75,1],dsea=[40,12,0,-14,-35,-70,-150,-350,-800,-4000],
-    cols=['#5fc9c4','#5fc9c4','#47b5c0','#2f97b5','#1f7aa8','#1a6497','#175284','#14466f','#123c60','#123c60'];
+  const land=[],sand=[],P=[],U=[],Ix=[],Sd=[];
+  const ds=[-260,-120,-50,-20,-8,0,0.25,0.5,0.75,1],dsea=[6,4,2,0,-2,...(MOBILE?[-8,-14,-20,-28,-36]:[-5,-8,-11,-14,-17,-20,-23,-26,-29,-32,-36,-41]),-48,-70,-150,-350,-800,-4000];      // (over the wet sand a hair above it, as far as a wave runs up; close columns where the waves break)
   let row=0;
-  for(let z=Z0-3000;z<Z1+3000;z+=dz*5){const sx=tlvShoreAt(z);
-    dsea.forEach((d,k)=>{const c=lc(cols[k]);P.push(sx+d,SEA_Y,z);Cl.push(c.r,c.g,c.b);U.push((sx+d)/14,z/14);});
+  for(let z=Z0-3000;z<Z1+3000;z+=z<Z0-20||z>Z1?dz*5:dz){const sx=tlvShoreAt(z);
+    const bw=tlvBeachW(z);dsea.forEach((d,k)=>{P.push(sx+d,Math.max(SEA_Y,d>0?tlvSandY(d,bw)+0.03:SEA_Y),z);Sd.push(d);U.push((sx+d)/14,z/14);});
     if(row){const a=(row-1)*dsea.length,b=row*dsea.length;for(let k=0;k<dsea.length-1;k++)Ix.push(a+k,a+k+1,b+k+1,a+k,b+k+1,b+k);}row++;}
   for(let z=Z0;z<Z1;z+=dz){const z2=z+dz,s1=tlvShoreAt(z),s2=tlvShoreAt(z2),w1=tlvBeachW(z),w2=tlvBeachW(z2);
     const xa=s1+w1,xb=s2+w2;if(TLVD.az&&z>=-950&&z<1720){tlvQuadUp(land,[xa,0,z],[1160,0,z],[1160,0,z2],[xb,0,z2]);tlvQuadUp(land,[2600,0,z],[X1,0,z],[X1,0,z2],[2600,0,z2]);}else tlvQuadUp(land,[xa,0,z],[X1,0,z],[X1,0,z2],[xb,0,z2]);
@@ -4018,12 +4032,14 @@ function tlvGround(){
   const groundM=streetAOMat(texMat('pavers',0.86),false);      // (one paving from the curb to the walls: blender/make_tlvground_tex.py)
   groundM.polygonOffset=true;groundM.polygonOffsetFactor=2;groundM.polygonOffsetUnits=60;      // (its triangles are kilometres long: without a push back it showed over the roads in places)
   mesh(land,groundM,6);TLVR.groundM=groundM;
-  const sandM=texMat('sand',0.95);sandM.color.setRGB(0.8,0.72,0.58);NIGHT.sand=sandM;SKY.dirty=true;mesh(sand,sandM,6);
-  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));sg.setAttribute('color',new THREE.Float32BufferAttribute(Cl,3));
-  sg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));sg.setIndex(Ix);sg.computeVertexNormals();
+  GFX.T.sandV=GFX.tex('assets/graphics/sand_v.jpg',{anisotropy:8});GFX.T.sandN=GFX.tex('assets/graphics/sand_n.jpg',{anisotropy:8});
+  const sandM=GFX.sand(texMat('sand',0.95),WETU.uWet);NIGHT.sand=sandM;SKY.dirty=true;
+  {const g=mesh(sand,sandM,6).geometry,a=g.attributes.position,s=new Float32Array(a.count);for(let i=0;i<a.count;i++)s[i]=a.getX(i)-tlvShoreAt(a.getZ(i));g.setAttribute('sd',new THREE.BufferAttribute(s,1));}
+  const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+  sg.setAttribute('uv',new THREE.Float32BufferAttribute(U,2));sg.setAttribute('sd',new THREE.Float32BufferAttribute(Sd,1));sg.setIndex(Ix);sg.computeVertexNormals();
   {const nn=sg.attributes.normal;let up=0;for(let i=0;i<nn.count;i++)up+=nn.getY(i);if(up<0){for(let i=0;i<Ix.length;i+=3){const t=Ix[i+1];Ix[i+1]=Ix[i+2];Ix[i+2]=t;}sg.setIndex(Ix);sg.computeVertexNormals();}}
-  WATER=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.06,metalness:0.1,normalMap:waterNormals(),transparent:true,opacity:0.9,envMapIntensity:1.1});
-  WATER.normalScale.set(0.35,0.35);WATER.defines.FOG_ALL='';const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
+  WATER=GFX.sea(new THREE.MeshStandardMaterial({roughness:0.06,metalness:0,normalMap:GFX.tex('assets/graphics/waves.jpg',{anisotropy:MOBILE?4:16}),transparent:true}));
+  const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
   // the parks' lawns
   const grassM=tlvLawnMat();
   for(const A of I.park||[]){if(sqLawn(A))continue;const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
@@ -4034,6 +4050,16 @@ function tlvGround(){
   {const Cc=TLVR.coast;for(let k=1;k<Cc.n;k++){const za=Cc.z0+(k-1)*Cc.dz,zb=Cc.z0+k*Cc.dz;addLine(Cc.xs[k-1]-6,za,Cc.xs[k]-6,zb,0.5,SEA_Y,-20,60);}}
   return grassM;
 }
+// (graphics: a boulevard's middle is a paved walk between two rows of ficus, as in Rothschild, Ben Gurion and Chen: each carriageway has its own half,
+// from the kerb: a strip of earth with the trees, then the paving up to the middle. md: that half's width)
+const tlvAve=(e,md)=>/^שדרות/.test(e.name||'')&&md>=3.4&&md<8&&!e.mp;
+function tlvAvePaths(){const isl=(x,z)=>{const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(q.is&&tlvInQuad(q.p,x,z))return true;return false;};
+  for(const e of TLVR.edges){if(!e.T||e.br||e.lo)continue;const P=e.P;
+    for(const sg of [1,-1]){const md=sg>0?e.mr:e.ml,h=sg>0?e.hr:e.hl;if(!tlvAve(e,md))continue;const a0=h+md*0.52,a1=h+md*1.12+0.25;let acc=0,last=null;
+      for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L<0.01)continue;const ux=(b[0]-a[0])/L,uz=(b[1]-a[1])/L,n=Math.ceil(L/1.5);
+        for(let k=i>1&&last?1:0;k<=n;k++){const s=acc+L*k/n,x=a[0]+ux*L*k/n,z=a[1]+uz*L*k/n,q=[a0,a1].map(o=>[x-uz*sg*o,z+ux*sg*o]),y=e.y(s)+0.165,
+            on=s>=e.s0&&s<=e.s1&&isl(q[0][0],q[0][1])&&isl(q[1][0]-(q[1][0]-q[0][0])*0.12,q[1][1]-(q[1][1]-q[0][1])*0.12),v=c=>[c[0],y,c[1]];
+          if(on&&last)tlvQuadUp(tlvCell(x,z).b.ave,v(last[0]),v(last[1]),v(q[1]),v(q[0]));last=on?q:null;}acc+=L;}}}}
 function tlvRoadMeshes(grassM){
   const asphalt=streetAOMat(texMat('asphalt_light',0.86),false,'tlv');asphalt.color.setRGB(0.47,0.47,0.49);asphalt.polygonOffset=true;asphalt.polygonOffsetFactor=-1;asphalt.polygonOffsetUnits=-2;
   const walkM=streetAOMat(texMat('pavers',0.86),false),curbM=texMat('curb',0.75);   // (the sidewalks: grey pavers 30 x 20 cm, the user's photo)
@@ -4051,11 +4077,12 @@ function tlvRoadMeshes(grassM){
   const zebra=new THREE.MeshStandardMaterial({color:lc('#ebe8de'),roughness:0.55,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the crossings and stop lines: clean)
   const yel=new THREE.MeshStandardMaterial({color:lc('#d9a520'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the bus lanes' and the motorway's right edge)
   const stoneM=texMat('curb',0.8);stoneM.polygonOffset=true;stoneM.polygonOffsetFactor=-1;stoneM.polygonOffsetUnits=-2;
-  TLVR.walkM=walkM;const MAT={road:[asphalt,6],walk:[walkM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6],grn:[grnM,3],yel:[yel,1],stone:[stoneM,2]};
+  const aveM=walkM.clone();aveM.onBeforeCompile=walkM.onBeforeCompile;aveM.customProgramCacheKey=walkM.customProgramCacheKey;aveM.polygonOffset=true;aveM.polygonOffsetFactor=-2;aveM.polygonOffsetUnits=-6;      // (over the lawn, which has an offset of its own)
+  TLVR.walkM=walkM;const MAT={road:[asphalt,6],walk:[walkM,6],ave:[aveM,6],curb:[curbM,2],paint:[paint,1],zebra:[zebra,1],path:[pathM,6],park:[grassM,6],cbw:[stripe('#2b5fb0'),2],crw:[stripe('#c23a30'),2],bike:[bikeM,6],grn:[grnM,3],yel:[yel,1],stone:[stoneM,2]};
   for(const M of [paint,zebra,yel])if(WEAR)M.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float n=wfbm(vWp.xz*0.9),px=max(length(fwidth(vWp.xz)),1e-4),g=mix(0.65*wn(vWp.xz*95.0)+0.35*wn(vWp.xz*41.0),0.5,smoothstep(0.004,0.02,px)),w=smoothstep(0.40,0.72,n);diffuseColor.rgb*=1.0-0.12*w-0.06*wn(vWp.xz*vec2(3.1,2.7));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.085,0.085,0.088),0.6*smoothstep(0.80-0.10*w,0.94-0.10*w,g));}');};      // (the paint covers to its edge; where it is worn the asphalt\'s stones show through as a fine grain, and from afar it is only a little greyer)
   for(const c of TLVR.cells.values())for(const k in c.b){const A=c.b[k];if(!A||!A.length||k==='roadL')continue;const n=A.length/5,pos=new Float32Array(n*3),uv=new Float32Array(n*2),[mat,T]=MAT[k];
-    const wU=k==='walk'||k==='path'||k==='park'||k==='grn';   // (the sidewalks: the pavers on the world's x, z everywhere, so bands, corners and ramps meet with no seam)
+    const wU=k==='walk'||k==='ave'||k==='path'||k==='park'||k==='grn';   // (the sidewalks: the pavers on the world's x, z everywhere, so bands, corners and ramps meet with no seam)
     for(let i=0;i<n;i++){pos[i*3]=A[i*5];pos[i*3+1]=A[i*5+1];pos[i*3+2]=A[i*5+2];uv[i*2]=(wU?A[i*5]:A[i*5+3])/T;uv[i*2+1]=(wU?A[i*5+2]:A[i*5+4])/T;}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));g.setAttribute('uv',new THREE.BufferAttribute(uv,2));
     if(k==='road'){const L=c.b.roadL;if(L.length!==n*5)console.warn('tlv lanes',L.length,n);const l4=new Float32Array(n*4),le=new Float32Array(n);
@@ -4336,7 +4363,11 @@ function tlvProps(){
     for(const sg of [1,-1]){const h=sg>0?e.hr:e.hl,sw=sg>0?e.sr:e.sl,gd=sg>0?e.gr:e.gl,md=sg>0?e.mr:e.ml;
       const pt=(s,o)=>{const q=at(e,s),r=[-q[3],q[2]];return {x:q[0]+r[0]*sg*o,z:q[1]+r[1]*sg*o,y:e.y(s)+0.15,in:Math.atan2(sg*q[3],-sg*q[2])};};
       const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return !q.is;return false;};
-      if(md){if(e.mp&&sg<0||zs)continue;       // (only paint there)
+      if(md){if(tlvAve(e,md)){      // (a boulevard's two rows of ficus, 7 m apart, and benches by the walk)
+          for(let s=S0+(sg>0?3:6.5);s<S1-3;s+=7*thin){const p=pt(s,h+md*0.27);if(!cs.some(c=>Math.abs(c-s)<3)&&ok(p.x,p.z,3.6,0.7)){TR.Ficus.push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,1.0+0.22*H(p.x,p.z,3)]);addPost(p.x,p.z,0.35);put(p.x,p.z);}}
+          for(let s=S0+(sg>0?10:22);s<S1-6;s+=28*thin){const p=pt(s,h+md*0.56);if(ok(p.x,p.z,1.6)){benches.push([p.x,p.y+0.01,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
+          continue;}
+        if(e.mp&&sg<0||zs)continue;       // (only paint there)
         for(let s=S0+(sg>0?8:19);s<S1-6;s+=24){if(!free(s))continue;const p=pt(s,h+0.6);if(!ok(p.x,p.z,2,0.3))continue;if(ctrUnder(p.x,p.z)||lampD.some(l=>Math.hypot(l[0]-p.x,l[2]-p.z)<15))continue;lampD.push([p.x,p.y,p.z,p.in]);addPost(p.x,p.z,0.2);put(p.x,p.z);}
         for(let s=S0+5;s<S1-5;s+=8*thin){if(!free(s))continue;
           if(md<2.6){const p=pt(s,h+md);if(ok(p.x,p.z,5)){const k=Math.floor(H(p.x,p.z,4)*3);palms[k].push([p.x,p.y,p.z,H(p.x,p.z,5)*6.28,k]);addPost(p.x,p.z,0.3);put(p.x,p.z);}}
@@ -6906,10 +6937,10 @@ function fullCars(dt){streetTick(dt||1/60);if(!FULLC.n||!gameReady)return;const 
     const F=c.vis.full;F.tint.value=c.tint||0;if(F.J){if(WARM.q.includes(F.J))continue;F.J=null;}fullShow(c.vis,true);}}
 // ---- the player's own headlamps: a real light on the road (a computer; elsewhere a soft patch of light on the ground)
 const HEADL={l:null};
-if(!MOBILE){const l=HEADL.l=new THREE.SpotLight(0xfff1dc,0,60,0.50,0.75,1.1);l.userData.noWait=1;scene.add(l);scene.add(l.target);}
+if(!MOBILE){const l=HEADL.l=new THREE.SpotLight(0xfff1dc,0,60,0.50,0.75,1);l.userData.noWait=1;scene.add(l);scene.add(l.target);}
 function headLight(){const l=HEADL.l;if(!l)return;const c=player.car,k=c&&c.beamOn||0;if(!c||k<0.02){l.intensity=0;return;}
   const s=Math.sin(c.a),q=Math.cos(c.a),h=c.high||c.flash>0,f=c.len/2+0.05,d=h?34:13;l.position.set(c.x+s*f,(c.y||0)+0.72,c.z+q*f);l.target.position.set(c.x+s*(f+d),(c.y||0)-0.05+(h?0.45:0),c.z+q*(f+d));l.target.updateMatrixWorld();
-  l.angle=h?0.42:0.55;l.distance=h?95:48;l.intensity=k*(h?9:5);}
+  l.angle=h?0.42:0.55;l.distance=h?95:48;l.intensity=k*(h?110:42);}      // (falling off with the distance; not its square: the lens throws more light far than near)
 function plateNumber(){
   const d=()=>Math.floor(Math.random()*10);
   return Math.random()<0.6?d()+''+d()+d()+'-'+d()+d()+'-'+d()+d()+d():d()+''+d()+'-'+d()+d()+d()+'-'+d()+d();

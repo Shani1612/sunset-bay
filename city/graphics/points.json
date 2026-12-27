@@ -1,0 +1,11 @@
+{"about":"The graphics task's fixed viewpoints: at = where the player stands (x,z), cam and to = the camera and what it looks at (x,y,z), fov. Axes: x east, y up, z south, metres from Dizengoff Square. tools/test/gfx_shots.js takes them",
+ "moods":{"day":{"hour":14.5,"wx":"clear"},"sunset":{"hour":18.9,"wx":"clear"},"night":{"hour":21.5,"wx":"clear"},"rain":{"hour":14.5,"wx":"rain"}},
+ "points":[
+  {"n":"beach","he":"חוף פרישמן","at":[-712, -388],"cam":[-715, 2.0, -380],"to":[-772, 2.6, -180],"fov":60},
+  {"n":"boulevard","he":"שדרות רוטשילד","at":[362, 1104],"cam":[364, 1.8, 1096],"to":[394, 4.2, 985],"fov":60},
+  {"n":"junction","he":"צומת עזריאלי","at":[1530,500],"cam":[1512,7,520],"to":[1600,9,455],"fov":60},
+  {"n":"bauhaus","he":"רחוב ביאליק","at":[-386, 745],"cam":[-384, 1.8, 738],"to":[-362, 6, 660],"fov":60},
+  {"n":"bridge","he":"גשר השלום","at":[1840,540],"cam":[1822,8.5,540],"to":[1950,8,590],"fov":60},
+  {"n":"highway","he":"נתיבי איילון","at":[1865,240],"cam":[1866,7,190],"to":[1815,2,330],"fov":60},
+  {"n":"marina","he":"המרינה","at":[-640,-1040],"cam":[-632,4.5,-1030],"to":[-720,3,-1110],"fov":60},
+  {"n":"overview","he":"מבט מלמעלה","at":[-60,150],"cam":[-60,95,190],"to":[-420,10,-160],"fov":60}]}

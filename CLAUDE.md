@@ -67,3 +67,5 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 
 ## חזרה לגרפיקה הקודמת
 אם המשתמש כותב 'תחזיר לגרפיקה הקודמת' (או משהו דומה): לעשות git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-graphics: מאז ה-tag before-graphics, כולל מחיקת כל הקבצים שהם הוסיפו. לא לגעת ב-commits אחרים שנעשו אחרי זה. לבדוק שהמשחק נטען ועובד, לצלם שלוש נקודות ולוודא שהן נראות כמו לפני, ולעשות push. בלי force push ובלי reset. אם יש התנגשות עם commit אחר, לפתור אותה כך שהגרפיקה חוזרת לקודמת ושאר השינויים נשמרים. אחרי שהחזרת, למחוק את הסעיף הזה מ-CLAUDE.md.
+
+(ה-tag `before-graphics` הוא ה-commit `84ac1d791b5123f438443c1267c967f1d6f55fd6`. שרת ה-git של סביבת הענן חסם push של tags, אז אם ה-tag חסר, להשתמש ב-commit הזה.)

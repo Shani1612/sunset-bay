@@ -96,6 +96,12 @@ s = s.replace(a, a + '''(()=>{const get=window.fetch.bind(window);window.fetch=(
   return p.then(r=>!r.ok?r:r.text().then(t=>{if(!t.startsWith('H4sI'))return new Response(t);return b64Bytes(t.trim()).then(b=>
     typeof DecompressionStream==='undefined'?new Response(gunz(b)):new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))));}));};})();
 ''')
+# the graphics' code goes into the page
+a = '<script src="graphics/gfx.js"></script>'
+assert s.count(a) == 1, a
+t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'graphics', 'gfx.js'), encoding='utf-8').read()
+assert '</script' not in t
+s = s.replace(a, '<script>\n' + t + '\n</script>')
 # the cars' and the buses' rigs go into the page
 for n in ('car', 'bus'):
     a = '<script src="../%s/%s_rig.js"></script>' % (n, n)
