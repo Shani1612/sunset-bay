@@ -68,8 +68,11 @@ def seats(b):
         for y in ys:
             i += 1; n = 'seat_%02d' % i; T = (lambda g: g.at(x, y, z)) if f > 0 else (lambda g: g.rot('z', 180).at(x, y, z)) if f < 0 else None; T = T or (lambda g: g.rot('z', -90 if y > 0 else 90).at(x, y, z)); o = (0, .1 * np.sign(y), .55); pv = (x, y, z)
             b.add(n, T(shell_), 'seat_shell', 'body', 'interior', o, pivot=pv); b.add(n + '_cushion', T(cu), 'seat_cloth', n, 'interior', (0, .1 * np.sign(y), .75), pivot=pv); b.add(n + '_back', T(bk), 'seat_cloth2' if s.get('pri') else 'seat_cloth', n, 'interior', (0, .1 * np.sign(y), .75), pivot=pv); b.add(n, T(top), 'pole', 'body', 'interior')
-        yc = np.mean(ys); w = max(ys) - min(ys) + .30; sd = np.sign(yc) or 1; yi = min(ys, key=abs); n = 'seat_leg_%02d' % i
-        g = tube([(x - .10, min(ys) - .15, z + .40), (x - .10, max(ys) + .15, z + .40)], .02, 8) + tube([(x + .10, min(ys) - .15, z + .40), (x + .10, max(ys) + .15, z + .40)], .02, 8) + tube(bend([(x, yi + sd * .10, z + .39), (x, yi + sd * .10, z + .05), (x, yi + sd * .10, z)], .02, 3), .022, 10) + cyl(.055, .008, .002, 16).at(x, yi + sd * .10, z); b.add(n, g, 'frame', 'body', 'interior', (0, 0, .35))
+        # (a frame under every bench of the row, none across the aisle)
+        q = sorted(ys); cut = [k for k in range(1, len(q)) if q[k] - q[k - 1] > .6]
+        for k, ys in enumerate([q[a:c] for a, c in zip([0] + cut, cut + [len(q)])]):
+            yc = np.mean(ys); w = max(ys) - min(ys) + .30; sd = np.sign(yc) or 1; yi = min(ys, key=abs); n = 'seat_leg_%02d%s' % (i, 'ab'[k] if k else '')
+            g = tube([(x - .10, min(ys) - .15, z + .40), (x - .10, max(ys) + .15, z + .40)], .02, 8) + tube([(x + .10, min(ys) - .15, z + .40), (x + .10, max(ys) + .15, z + .40)], .02, 8) + tube(bend([(x, yi + sd * .10, z + .39), (x, yi + sd * .10, z + .05), (x, yi + sd * .10, z)], .02, 3), .022, 10) + cyl(.055, .008, .002, 16).at(x, yi + sd * .10, z); b.add(n, g, 'frame', 'body', 'interior', (0, 0, .35))
 
 
 def poles(b):
