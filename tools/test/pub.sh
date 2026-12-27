@@ -20,5 +20,5 @@ rm -f "$PUB"/assets/bus.glb.txt "$PUB"/assets/bus_report.json "$PUB"/assets/tlv/
 for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.py <"$f" >"$PUB/assets/bus/$(basename "$f" .glb.gz).txt"; done
 { echo; for f in city/assets/tlv/t_*.json.txt; do printf '%s ' "$(basename "$f" .json.txt)"; tr -d '\n' <"$f"; echo; done; } >"$PUB/assets/tlv/tiles.txt"
 # the full cars and the Azrieli towers: packed smaller (a version holds 256 MB), once each
-for f in "$PUB"/assets/car/*_full.glb.txt "$PUB/assets/azn.glb.txt"; do base64 -d "$f" | "${PY:-python3}" tools/test/glb_shuf.py >"$f.n"; mv "$f.n" "$f"; done
+for f in "$PUB"/assets/car/*_full.glb.txt "$PUB/assets/azn.glb.txt" "$PUB/assets/dzout.glb.txt"; do base64 -d "$f" | "${PY:-python3}" tools/test/glb_shuf.py >"$f.n"; mv "$f.n" "$f"; done
 rmdir "$PUB/.t"; find "$PUB" -type f | wc -l
