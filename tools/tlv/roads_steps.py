@@ -643,7 +643,6 @@ for _ in range(8):                                 # (nothing more is laid now: 
     for n_ in sorted(kill, reverse=True): ZQ.pop(n_); q = LQ.pop(n_); ZX.remove(q[0]); nrm += 1
 for n_ in [n for n, z in enumerate(ZQ) if survey.inside(*z[:2]) or any(Polygon(s['clear']).contains(Point(z[:2])) for s in survey.ALL)][::-1]: ZQ.pop(n_); ZX.remove(LQ.pop(n_)[0])
 for s, (_, r_, *_) in zip(survey.ALL, SVS):
-    passg.append(Polygon(s['flush']))
     for c in s['cross']: z = [round(v, 3) for v in survey.crossing(c)]; me = rect(z[:2], z[2:4], (z[5] - z[4]) / 2, z[6]); ZQ.append(z); ZX.append(me); LQ.append((me, c['sig']))
 # ---- the crossing and its kerbs are square to each other (ROADS_RULES.md, 6): it is turned (and moved a little along its street) to the kerbs, and what is
 # still aslant in a kerb is made straight over the whole crossing, going back to the old line in a taper on either side
@@ -812,7 +811,8 @@ if core:
             r_ += [sorted(z[4] - 6 + l_.project(Point(v)) for v in (q_.coords[0], q_.coords[-1])) for q_ in getattr(l_.intersection(R), 'geoms', [l_.intersection(R)]) if q_.geom_type == 'LineString' and q_.distance(pm_) < .05]
         if len(r_) == 3: z[4], z[5] = max([a for a, _ in r_] + [z[4] - 5.9]), min([b for _, b in r_] + [z[5] + 5.9])
 IS_ = Cut(isl, 60)
-for z in ZQ:                                       # (their kerbs dropped, or a way through the island)
+bz_ = lambda g: (lambda l, w, u: [sum(p[0] for p in g) / 4, sum(p[1] for p in g) / 4, *u, -l / 2, l / 2, w])(math.dist(g[0], g[1]), math.dist(g[0], g[3]), ((g[3][0] - g[0][0]) / math.dist(g[0], g[3]), (g[3][1] - g[0][1]) / math.dist(g[0], g[3])))      # (a bike crossing as a crossing: its way over the island is as wide as its paint and in line with it)
+for z in ZQ + [bz_(g) for L_ in BIK.values() for g in L_]:      # (their kerbs dropped, or a way through the island)
     for sg, w, f in ends(z):
         md = Point(f(.9))
         if isl.contains(md):
@@ -1183,6 +1183,8 @@ for s, (A_, r_, *_) in zip(survey.ALL, SVS):
     for c in [c for i, c in enumerate(s['along']) if i not in pt_.get('instead', [])]:      # (instead: those read again, point by point, in the paint file)
         l = LineString([p for i, p in enumerate([p for k in c['of'] for p in E[k]['P']]) if i == 0 or 1]); l = LineString([p for i, p in enumerate(l.coords) if i == 0 or math.dist(p, l.coords[i - 1]) > .02])
         for o in c['off']: v = 'x' if 'x' in c else 'z'; b_ = box(c['x'][0], -9e3, c['x'][1], 9e3) if v == 'x' else box(-9e3, c['z'][0], 9e3, c['z'][1]); MK += [(c['kind'], c['of'][0], q) for q in bits_(fair(l.offset_curve(o) if o else l).intersection(b_).intersection(r_.buffer(-.12)), Polygon())]
+    if pt_.get('bus_end'):                         # (where a bus lane ends before the junction: from there its line is a white one)
+        b_ = box(*pt_['bus_end']); MK = [(kd if kd != 10 or i_ == 0 else 0, k, q) for kd, k, h in MK for i_, g in enumerate((h.difference(b_), h.intersection(b_)) if kd == 10 and h.intersects(b_) else (h,)) for q in getattr(g, 'geoms', [g]) if q.length > .3]; AR = [a for a in AR if a[5][0] != 'y' or not b_.contains(Point(a[:2]))]
     MK += [(c['kind'], -1, q) for c in s['line'] + pt_.get('line', []) for q in bits_(fair(LineString(c['p'])).intersection(r_.buffer(-.12)), Polygon())]
     ra_ = R.intersection(A_).buffer(-.2)
     for (x0, y0), (x1, y1) in [(g.coords[0], g.coords[-1]) for q in s['stop'] for g in bits_(LineString(q).intersection(ra_), Polygon()) if g.length > 1.5]: l = math.dist((x0, y0), (x1, y1)); n_ = ((y0 - y1) / l * .15, (x1 - x0) / l * .15); ZS.append([round(v, 2) for v in (x0 - n_[0], y0 - n_[1], x1 - n_[0], y1 - n_[1], x1 + n_[0], y1 + n_[1], x0 + n_[0], y0 + n_[1])])

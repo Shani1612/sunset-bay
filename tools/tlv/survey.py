@@ -26,7 +26,7 @@ def lines(J):
         for k, v in ex:
             e = E[k]; e['p'] = d10(v['p']); e['tag'] = 1; e['sv1'] = 1
             for a in ('pl', 'pr', 'cl', 'cr'): e.pop(a, None)
-            if 'lf' in v: e['lf'], e['lb'], e['lw'] = v['lf'], 0, v['lw']; e['w'] = round(v['lf'] * v['lw'], 2); e.pop('tl', None); e['bf'] = 1 if e.get('bl') and e['lf'] > 2 else 0; e['bb'] = 0; e['tf'] = e['tb'] = ''; e.pop('nm', None); e.pop('pk', None)
+            if 'lf' in v: e['lf'], e['lb'], e['lw'] = v['lf'], 0, v['lw']; e['w'] = round(v['lf'] * v['lw'], 2); e.pop('tl', None); e['bf'] = 1 if e.get('bl') and e['lf'] > 2 and k not in s.get('nobus', []) else 0; e['bb'] = 0; e['tf'] = e['tb'] = ''; e.pop('nm', None); e.pop('pk', None)
         if J.get('survey'):                        # (the street that stops at the pavement: what is left of its line; the ramp that ends where its legs begin)
             for k, at, end in ((s['drop']['edge'], s['drop']['at'], 'b'), (s['ramps']['of'], s['ramps']['at'], 'a')):
                 q = LineString([(x / 10, z / 10) for x, z in E[k]['p']]); t = q.project(Point(at)); q = substring(q, t, q.length) if end == 'b' else substring(q, 0, t); c = list(q.coords); c[0 if end == 'b' else -1] = tuple(at); E[k]['p'] = d10(c)

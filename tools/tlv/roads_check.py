@@ -430,6 +430,13 @@ for e in E.values():
     m = e['T'][len(e['T']) // 2]
     if (e.get('bf') or e.get('bb')) and not survey.inside(*m, 40) and not BUS8(e): bad('bus lane without a source', *m, 'edge %d %s' % (e['k'], e['name']))
     if e['hl'] + e['hr'] < (e['lf'] + e['lb']) * 2.7 - .05 and e['c'] != 'service': bad('more lanes than its width holds', *m, 'edge %d: %d lanes in %.1f m' % (e['k'], e['lf'] + e['lb'], e['hl'] + e['hr']))
+# (a bus lane keeps to its lane: its yellow line does not stop and go on from another lane's place)
+YE = [(q, (b[0] - a[0], b[1] - a[1]), sg) for m_ in J['mk'] if m_[0] == 3 and len(m_[3]) > 1 for q, a, b, sg in ((m_[3][0], m_[3][0], m_[3][1], 1), (m_[3][-1], m_[3][-2], m_[3][-1], -1))]
+def yon_(q, u, p, v): l_, m_ = math.hypot(*u), math.hypot(*v); return ((p[0] - q[0]) * u[0] + (p[1] - q[1]) * u[1]) / l_, abs((p[1] - q[1]) * u[0] - (p[0] - q[0]) * u[1]) / l_, l_ and m_ and (u[0] * v[0] + u[1] * v[1]) / l_ / m_ > .94
+YA, YB = [y for y in YE if y[2] < 0], [y for y in YE if y[2] > 0]; YP = [(i, j, *yon_(q, u, p, v)) for i, (q, u, _) in enumerate(YA) for j, (p, v, _) in enumerate(YB) if abs(q[0] - p[0]) < 32 and abs(q[1] - p[1]) < 32]
+YP = [y for y in YP if y[4] and -3 < y[2] < 30]; ga, gb = {y[0] for y in YP if y[3] < 1.8}, {y[1] for y in YP if y[3] < 1.8}      # (those that go straight on, or come from straight behind)
+for i, j, al, ac, _ in YP:
+    if 1.8 < ac < 11 and al < 12 and i not in ga and j not in gb: bad('bus lane that jumps to another lane', *YA[i][0], '%.1f m to the side, %.0f m on' % (ac, al))
 if SRC8: print('approaches with arrows, by their source:', dict(SRC8))
 # ---- two roads that lie over one another (each stands on its own ground: only where they part or join, 35 m from a shared node, 90 m for a slip road, may they touch)
 OV = [e for e in E.values() if not e['inJ'] and e['type'] != 'service' and not e.get('lo') and e['s1'] - e['s0'] > 20 and len(e['P']) > 1 and not survey.inside(*e['P'][len(e['P']) // 2])]; OQ = [LineString(e['P']) for e in OV]; OT = STRtree(OQ)
