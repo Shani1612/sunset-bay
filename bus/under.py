@@ -50,16 +50,19 @@ def under(b):
     S, K = b.S, b.k; R = S['wheel'][0]; fl = S['floor'] - .05; U = S['under']; w = K.W
     # two long beams low between the wheels, with cross members; a ladder up front and at the back
     L = lambda x0, x1, y, z, h=.12, t=.06: ext(rrect(h, t, .008, 3), x1 - x0, .002, holes=[rrect(h - .016, t - .016, .004, 2)], axis='x')._map([[1, 0, 0], [0, 0, 1], [0, 1, 0]]).at(x0, y, z)
+    # (the frame lies between the floor's plate and the body's lower edge, as deep as there is room, and where that edge climbs at the tail the beams end)
+    fz, sl = S['floor'] - .068, lambda x: float(S['sill'](x)); up = lambda x: sl(x) - sl(0) > .04
+    room = float(np.clip(fz - sl(0) + .02, .04, .12)); hc = min(room, .10); X0 = lambda x0, x1: min([x for x in np.linspace(x0, x1, 40) if not up(x)] or [x0])
     for i, (x0, x1, y, z) in enumerate(U['beams']):
-        for sd, sg in (('left', 1), ('right', -1)): b.add('beam_%d_%s' % (i + 1, sd), L(x0, x1, sg * y, z), 'steel_black', 'chassis', 'chassis', (0, .15 * sg, -.45))
-    for i, (x, y, z) in enumerate(U['cross']): b.add('cross_member_%02d' % (i + 1), ext(rrect(.05, .10, .006, 3), 2 * y, .002, axis='y').at(x, y, z), 'steel_black', 'chassis', 'chassis', (0, 0, -.5))
+        for sd, sg in (('left', 1), ('right', -1)): b.add('beam_%d_%s' % (i + 1, sd), L(X0(x0, x1), x1, sg * y, max(min(z, fz - room / 2), fz - room / 2 if room < .12 else 0), h=room), 'steel_black', 'chassis', 'chassis', (0, .15 * sg, -.45))
+    for i, (x, y, z) in enumerate(U['cross']): b.add('cross_member_%02d' % (i + 1), box(.05, 2 * y, hc, .006).at(x, 0, max(z, sl(x) + .075) if up(x) else fz - hc / 2), 'steel_black', 'chassis', 'chassis', (0, 0, -.5))
     n = {}
     for ax in S['axle']:
         x, a = ax['x'], ax['n']; A = 'axle_' + a; y = ax['y']; nb = 2 if ax['steer'] else 4
         if ax['steer']:
             P = bend([(x, y - .20, R), (x, y - .30, R - .02), (x, .50, R - .22), (x, -.50, R - .22), (x, -y + .30, R - .02), (x, -y + .20, R)], .12, 6); b.add(A + '_beam', sweep(P, rrect(.10, .12, .02, 4), up=(1, 0, 0)), 'cast_iron', A, 'axles', (0, 0, -.55))
             for sd, sg in (('left', 1), ('right', -1)): b.add('hub_%s_%s_knuckle' % (a, sd), (cyl(.045, .30, .006, 20).at(x, sg * (y - .19), R - .15) + cyl(.06, .14, .006, 20, 'y').at(x, sg * (y - .17) - .07, R) + box(.30, .05, .04, .01).at(x - .15, sg * (y - .22), R - .10)), 'cast_iron', 'hub_%s_%s' % (a, sd), 'axles', (0, .1 * sg, -.3))
-            b.add(A + '_track_rod', tube([(x - .28, y - .22, R - .10), (x - .28, -y + .22, R - .10)], .020, 12), 'steel', A, 'axles', (-.3, 0, -.45)); b.add('steering_box', box(.26, .22, .24, .03).at(x + .62, .62, .50) + cyl(.05, .16, .005, 18).at(x + .62, .62, .60), 'cast_iron', 'chassis', 'axles', (.3, 0, -.2)); b.add('drag_link', tube([(x + .58, .66, .40), (x + .06, y - .30, R - .06)], .018, 10), 'steel', 'chassis', 'axles', (.2, 0, -.3))
+            b.add(A + '_track_rod', tube([(x - .28, y - .22, R - .10), (x - .28, -y + .22, R - .10)], .020, 12), 'steel', A, 'axles', (-.3, 0, -.45)); b.add('steering_box', box(.26, .22, .24, .03).at(x + .45, .66, .50) + cyl(.05, .16, .005, 18).at(x + .45, .66, .60), 'cast_iron', 'chassis', 'axles', (.3, 0, -.2)); b.add('drag_link', tube([(x + .41, .70, .40), (x + .06, y - .30, R - .06)], .018, 10), 'steel', 'chassis', 'axles', (.2, 0, -.3))
         elif ax.get('drive', 1):
             # a portal axle: low in the middle, its differential to the left
             P = bend([(x, y - .33, R), (x, y - .42, R - .02), (x, .52, R - .25), (x, -.52, R - .25), (x, -y + .42, R - .02), (x, -y + .33, R)], .10, 6); b.add(A + '_beam', sweep(P, rrect(.17, .13, .035, 5), up=(1, 0, 0)), 'cast_iron', A, 'axles', (0, 0, -.55)); e = ax.get('diff', .42); b.add(A + '_differential', lathe([(0, -.20), (.10, -.19), (.18, -.10), (.20, 0), (.18, .10), (.10, .19), (0, .20)][::-1] if 0 else [(0, .20), (.10, .19), (.18, .10), (.20, 0), (.18, -.10), (.10, -.19), (0, -.20)][::-1], 30, 'y').at(x, e, R - .10) + cyl(.09, .28, .01, 22, 'x').at(x - .38, e, R - .10), 'cast_iron', A, 'axles', (0, .1, -.65))

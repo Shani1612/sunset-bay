@@ -12,17 +12,26 @@ def cabin(b):
     base = Polygon([(x0, -W), (I['x1'] - .35, -W), (x1, -W + .30), (x1, W - .30), (I['x1'] - .35, W), (x0, W)]); boxes = [Polygon(rr(x - h, sg * W - (wd if sg > 0 else 0), x + h, sg * W + (0 if sg > 0 else wd), 0)) for x, h, wd, zb in I['wheel_boxes'] for sg in (1, -1)]
     dr = unary_union([sbox(d['x0'] + .05, (-K.W + .09) if d['side'] == 'R' else W - .02, d['x1'] - .05, (-W + .02) if d['side'] == 'R' else K.W - .09) for d in S['doors']]); Q = base.union(dr).difference(unary_union(boxes))
     for h in I.get('floor_cut', ()): Q = Q.difference(sbox(*h))
+    # (behind the last axle the body's lower edge climbs: the floor ends at the last row's step, and a dark pan under the tail follows the edge. Without it the floor hung under the bumper)
+    tail = min(I['podiums'], key=lambda q: q[0]) if I['podiums'] and not S.get('van') else None; tail = tail if tail and tail[0] < x0 + .1 and S['kind'] != 'bus12' else None; low = lambda x: S['sill'](x) + .014
+    if tail:
+        Q = Q.difference(sbox(-99, -9, tail[2] - .03, 9)); cut = max([h[2] for h in I['floor_cut']])
+        for y0, y1, xe in ((-W, tail[3] + .02, tail[2]), (tail[3] + .02, W, cut)):
+            X = np.linspace(x0 - .06, xe, 9); v = np.array([(x, y, float(low(x))) for x in X for y in (y0, y1)]); f = np.array([q for i in range(8) for q in ((2 * i, 2 * i + 2, 2 * i + 1), (2 * i + 1, 2 * i + 2, 2 * i + 3))]); b.add('tail_pan', Geo(v, np.concatenate([f, f[:, ::-1]])), 'undertray', 'body', 'body', (0, 0, -.3))
     for g in polys(Q): b.add('floor', ext(np.array(g.exterior.coords)[:-1], .05, .002, holes=[np.array(h.coords)[:-1] for h in g.interiors]).at(0, 0, fl - .05), 'vinyl', 'body', 'interior', (0, 0, -.25)); b.add('floor_plate', ext(np.array(g.exterior.coords)[:-1], .008, 0, holes=[np.array(h.coords)[:-1] for h in g.interiors]).at(0, 0, fl - .062), 'steel_body', 'chassis', 'chassis', (0, 0, -.35))
     i = 0
     for x, h, wd, zb in I['wheel_boxes']:
         for sg in (1, -1): i += 1; hood(b, 'wheel_box_%d' % i, (x - h, min(sg * W, sg * (W - wd)), fl - .05), (x + h, max(sg * W, sg * (W - wd)), zb), 'liner_dark', out=(0, .2 * sg, .1), r=.05, open_y=sg); b.add('wheel_box_%d' % i, box(2 * h - .04, .03, .006, .002).at(x, sg * (W - wd + .03), zb + .003), 'step_edge', 'body', 'interior')
-    for j, (a, y0, c, y1, z) in enumerate(I['podiums']): hood(b, 'podium_%d' % (j + 1), (a, y0, fl - .05), (c, y1, z), 'vinyl', out=(0, 0, -.1), r=.02); b.add('podium_%d' % (j + 1), box(c - a - .02, .03, .005, .001).at((a + c) / 2, y0 + .02 if y1 > 0 else y1 - .02, z + .008), 'step_edge', 'body', 'interior')
+    for j, (a, y0, c, y1, z) in enumerate(I['podiums']):
+        hood(b, 'podium_%d' % (j + 1), (a, y0, fl - .05 if not tail or a > x0 + .1 else float(low(a)) + .01), (c, y1, z), 'vinyl', out=(0, 0, -.1), r=.02);
+        if tail and a <= x0 + .1: b.add('podium_%d' % (j + 1), box(.012, y1 - y0, .10, .002).at(c - .006, (y0 + y1) / 2, fl + .02), 'vinyl', 'body', 'interior')
+        b.add('podium_%d' % (j + 1), box(c - a - .02, .03, .005, .001).at((a + c) / 2, y0 + .02 if y1 > 0 else y1 - .02, z + .008), 'step_edge', 'body', 'interior')
     # the walls under the windows, the posts between them, and the strip over them
     for k, sg, sd in (('L', 1, 'left'), ('R', -1, 'right')):
         dz = [(d['x0'] - .0, d['x1'] + .0) for d in S['doors'] if d['side'] == k]; free = [(x0, I.get('walls_to', x1 - .30))]
         for a, c in dz: free = [q for f0, f1 in free for q in ((f0, min(f1, a)), (max(f0, c), f1)) if q[1] - q[0] > .02]
         for j, (a, c) in enumerate(free):
-            q = K.view(k, rr(a, fl - .02, c, S['waist'] + .02, 0)).difference(unary_union([K.view(k, archp(xa, S['arch'][0] + .02, S['arch'][1] + .02, S['arch'][2])) for xa in S['axles']])); m = K.mesh(q, -.075); b.add('wall_%s_%d' % (sd, j + 1), Geo(m[0], m[2][:, ::-1], -m[1]), 'liner', 'body', 'interior', (0, sg * .45, 0)); b.add('wall_%s_%d' % (sd, j + 1), box(c - a, .07, .02, .006).at((a + c) / 2, sg * (K.W - .045), S['waist'] + .025), 'liner_dark', 'body', 'interior')
+            xs_ = np.linspace(a, c, 24); q = K.view(k, np.array([(x, max(fl - .02, float(S['sill'](x)) + .025) if tail else fl - .02) for x in xs_] + [(c, S['waist'] + .02), (a, S['waist'] + .02)])).difference(unary_union([K.view(k, archp(xa, S['arch'][0] + .02, S['arch'][1] + .02, S['arch'][2])) for xa in S['axles']])); m = K.mesh(q, -.075); b.add('wall_%s_%d' % (sd, j + 1), Geo(m[0], m[2][:, ::-1], -m[1]), 'liner', 'body', 'interior', (0, sg * .45, 0)); b.add('wall_%s_%d' % (sd, j + 1), box(c - a, .07, .02, .006).at((a + c) / 2, sg * (K.W - .045), S['waist'] + .025), 'liner_dark', 'body', 'interior')
         ed = sorted({round(v, 3) for w in S['panes'][k] if not w.get('dark') and 'r' in w for v in (w['r'][0], w['r'][2])} | {round(v, 3) for d in dz for v in d})
         for j, x in enumerate(ed): b.add('post_%s_%d' % (sd, j + 1), box(.085, .06, S['band_top'] - S['waist'] - .12, .015).at(x, sg * (K.W - .050 - .01), (S['band_top'] + S['waist'] - .10) / 2), 'liner', 'body', 'interior', (0, sg * .40, 0))
         # the slanted panel over the windows with its air holes, as one length
