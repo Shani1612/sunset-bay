@@ -448,6 +448,23 @@ for m_ in J['mk']:
             if abs(RR.turn(a_, b_, c_)) > 20 and min(math.dist(a_, b_), math.dist(b_, c_)) > .3: bad('hook in a marking', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
             if abs(RR.turn(a_, b_, c_)) > RR.LINE_BEND + 3 and min(math.dist(a_, b_), math.dist(b_, c_)) > .1: bad('corner in a line', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
         if len(m_) < 5 and LineString(m_[3]).length < RR.LINE_MIN - .6: bad('crumb of a line', *m_[3][0], '%.1f m' % LineString(m_[3]).length)
+# ---- 8c a marking over a marking (ROADS_RULES.md, 5): lines that cross or run into one another, a sign on a line, two signs of one lane too near
+LO_ = {k for k, e in E.items() if e['lo']}; MM_ = [(m[0], LineString(m[3]), m[2], m[4] if len(m) > 4 else '') for m in J['mk'] if m[0] in (0, 2, 3, 4) and len(m[3]) > 1 and m[1] not in LO_]; MT_ = STRtree([m[1] for m in MM_])
+end_ = lambda p, l: min(p.distance(Point(l.coords[0])), p.distance(Point(l.coords[-1]))) < .45
+for i, (kd, l, w, s) in enumerate(MM_):
+    for j in MT_.query(l.buffer(9 if kd == 4 else .6)):
+        if j == i or kd != 4 and (MM_[j][0] == 4 or j < i) or kd == 4 == MM_[j][0] and j < i: continue
+        g = MM_[j][1]; k2 = MM_[j][0]; c = l.interpolate(.5, normalized=True)
+        if kd == 4 and k2 != 4:
+            if l.buffer(RR.SYM(s), cap_style=2).intersects(g): bad('sign on a line', c.x, c.y, '%s on a %s' % (s, KN[k2]))
+        elif kd == 4:
+            d = g.interpolate(.5, normalized=True); (x0, y0), (x1, y1) = l.coords[0], l.coords[-1]; n = l.length; u = ((x1 - x0) / n, (y1 - y0) / n); v = (d.x - c.x, d.y - c.y)
+            if abs(v[0] * u[0] + v[1] * u[1]) < RR.SYM_GAP - .5 and abs(v[0] * u[1] - v[1] * u[0]) < 1.5: bad('signs of a lane too near', c.x, c.y, '%s and %s' % (s, MM_[j][3]))
+        elif l.buffer(.3, cap_style=2).intersection(g).length > 1.2: p = l.buffer(.3, cap_style=2).intersection(g).centroid; bad('line over a line', p.x, p.y, '%s and %s side by side' % (KN[kd], KN[k2]))
+        elif l.crosses(g):
+            x_ = l.intersection(g)
+            for p in getattr(x_, 'geoms', [x_]):
+                if p.geom_type == 'Point' and not (end_(p, l) and end_(p, g)): bad('line over a line', p.x, p.y, '%s and %s' % (KN[kd], KN[k2])); break
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:

@@ -631,6 +631,25 @@ for l, q in lows:                                                    # (a concre
             F_ = [f(a, i0, y), f(b, i0, y), f(b, i1, y), f(a, i1, y)]; G_ = [f(a, i0, 0), f(b, i0, 0), f(b, i0, y), f(a, i0, y)]; U = [(s, 0), (s + L, 0), (s + L, .5), (s, .5)]
             poly('az_conc', F_ if sg > 0 else F_[::-1], U, (.75, .74, .71)); poly('az_conc', G_ if sg < 0 else G_[::-1], U, (.75, .74, .71))
         s = (s + L) % 60
+RL_ = [(LineString([p[:2] for p in q['p']]), q) for q in RP]          # (an underpass's open ramps: concrete between the ways down and out to the walls, at their height)
+for c_ in A['cut']:
+    g = Polygon(c_).buffer(.15, join_style=2); L_ = [(l, q) for l, q in RL_ if l.intersects(g)]
+    if not L_: continue
+    def low_(x, z):
+        l, q = min(L_, key=lambda v: v[0].distance(Point(x, z)) - v[1]['w'] / 2); s = l.project(Point(x, z)); P = q['p']; t = 0
+        for a, b in zip(P, P[1:]):
+            d = math.dist(a[:2], b[:2])
+            if t + d >= s: return min(-.09, a[2] + (b[2] - a[2]) * (s - t) / max(d, 1e-6) - .07)
+            t += d
+        return min(-.09, P[-1][2] - .07)
+    l0 = max(L_, key=lambda v: v[0].intersection(g).length)[0]; c0 = np.array(l0.coords[0]); d0 = np.array(l0.coords[-1]) - c0; d0 /= np.linalg.norm(d0); n0 = np.array((-d0[1], d0[0])); V_ = [((np.array(p) - c0) @ d0, (np.array(p) - c0) @ n0) for p in g.exterior.coords]
+    for i in range(int(min(v[0] for v in V_) // 4), int(max(v[0] for v in V_) // 4) + 1):
+        for j in range(int(min(v[1] for v in V_) // 1.6), int(max(v[1] for v in V_) // 1.6) + 1):
+            h = Polygon([tuple(c0 + d0 * u * 4 + n0 * v * 1.6) for u, v in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1))]).intersection(g)
+            for h in getattr(h, 'geoms', [h]):
+                if h.geom_type != 'Polygon' or h.area < .02: continue
+                near(0, h.centroid.y)
+                for t in shapely.constrained_delaunay_triangles(h).geoms: r = pos(t.exterior.coords[:-1])[::-1]; poly('az_conc', [(x, low_(x, z), z) for x, z in r], [((np.array(p) - c0) @ n0 / 4, (np.array(p) - c0) @ d0 / 4) for p in r], (.66, .655, .63))
 for t in A['tn']:                                                    # (the underpass: its walls, ceiling with a strip of lights)
     l = LineString(t['p']); w = t['w'] / 2 + .9; near(0, t['p'][0][1]); g = l.buffer(w, cap_style=2); r = pos(g.exterior.coords[:-1]); d = np.array(l.coords[-1]) - np.array(l.coords[0]); d /= np.linalg.norm(d)
     for a, b in zip(r, r[1:] + [r[0]]):

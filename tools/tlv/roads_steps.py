@@ -310,8 +310,10 @@ OLD = Polygon(); dk = unary_union([Polygon(d) for d in AZ['deck']]); opened = un
 MD = Cut(unary_union([side(e['q'], sg, (e['hr'] if sg > 0 else e['hl']) + m * 1.25 + 1.5) for e in flat for sg, m in ((1, e['mr']), (-1, e['ml'])) if m])); OP = Cut(opened)
 JB = unary_union([Point(XY[n]).buffer(1.5) for n in JN]); jn3 = [Point(XY[n]) for n in JN]; jt3 = STRtree(jn3); rest0 = []; isl = []; mid = []; say('strips'); BP = STRtree([g.representative_point() for g in polys(BL)])
 strip = BU(R, 1.7, -1.7).difference(BU(R, .01)); cand = [Polygon(h) for g in polys(R) for h in g.interiors]; ht = STRtree(cand); cand += [g for g in polys(strip) if g.area > 5 and not any(cand[i].contains(g.representative_point()) for i in ht.query(g))]; say('holes', len(cand))
+CR_ = STRtree([LineString(RJ['edges'][c['e']]['P0']).interpolate(c['s']) for c in RJ['crossings'] if c['e'] in E]); SG_ = [Polygon(i['p']) for i in json.load(open(D + '/paint/islands.json'))['islands']]
 for h in cand:
     ring_ = any(h.intersects(c) and h.intersection(c).area > .4 * h.area for c in RC)
+    if not ring_ and h.area < 70 and h.area > .5 * h.length ** 2 / 12.57 and len(jt3.query(h.buffer(22), predicate='intersects')) > 3 and not any(c.distance(h) < 14 for c in RC) and not len(CR_.query(h.buffer(5), predicate='intersects')) and not any(g.intersects(h) for g in SG_): mid.append(h.buffer(.05)); nsq_ = globals().get('nsq_', 0) + 1; print('   a crumb of an island in a junction taken out', [round(v) for v in h.centroid.coords[0]], round(h.area)) if '-v' in sys.argv else 0; continue      # (what the lines leave between them where the streets cross, and nobody walks over: asphalt)
     if not ring_ and h.area < 300 and h.area > .5 * h.length ** 2 / 12.57 and len(jt3.query(h.buffer(9), predicate='intersects')) > 2 and not (MD.area(h) > .8 * h.area and h.area > 60): mid.append(h.buffer(.05)); continue        # (the square in the middle of a junction)
     for h in ([h] if OP.area(h) < .01 * h.area else polys(h.difference(OP.at(h.buffer(1)).buffer(.25)))):
         md = MD.area(h) / h.area
@@ -1132,7 +1134,7 @@ for e in MKE:
         mv, src, XL = mv; e['xf' if end else 'xb'] = [v for k, m in XL.items() if m for v in (k, m)]
         if not src or src == 'shape' and (ni not in JOF or nL == 1 and (not N[ni].get('sig') or len(mv[0]) == 3) or e['nm']) or e['lw'] < 2.7: continue
         NA['approaches with arrows: ' + src] += 1; APP.append([e['k'], end, src, bm, mv]); L_ = e['s1'] - e['s0']
-        for d in (5, 15, 25, 35, 45) if RR.V[e['c']] > 30 else (5, 10, 15, 25):
+        for d in (5, 15, 25, 35, 45) if RR.V[e['c']] > 30 else (5, 15, 25):
             s = S - d - 1.2 if end else S + d + 1.2
             if d == 5: s = min(s, e['s1'] - 2) if end else max(s, e['s0'] + 2)      # (the one by the line always, however short the piece is)
             if d == 5 and not e['s0'] + 2 < s < e['s1'] - 2 and e['s1'] - e['s0'] > 5: s = (e['s0'] + e['s1']) / 2
@@ -1147,9 +1149,8 @@ for e in MKE:
                     s += -2 if end else 2
             for k in range(nL):
                 bus_ = bm >> k & 1; m = mv[k]
-                if d in (10, 15, 35) and (d != 15 or RR.V[e['c']] > 30):
-                    if not bus_ or RR.V[e['c']] <= 30 and d == 15: continue
-                    m = 'd'
+                if bus_ and d in (15, 35): m = 'd'      # (a bus lane: a diamond between its arrows)
+                elif d in (15, 35) and RR.V[e['c']] > 30: continue
                 if not m: continue
                 o = (e['LW'] / 2 - (k + .5) * e['lw']) * (1 if end else -1); c = side_pt(e['q'], s, o); a, b = side_pt(e['q'], s - .5, 0), side_pt(e['q'], s + .5, 0); u = (b[0] - a[0], b[1] - a[1]) if end else (a[0] - b[0], a[1] - b[1]); r = rect(c, u, .7, 3)
                 if not any(CLR[i].intersects(r) for i in CT.query(r)) and RI_.area(r) > .98 * r.area: AR.append([round(c[0], 2), round(c[1], 2), round(u[0], 3), round(u[1], 3), 1 if e['lw'] >= 2.95 else .85, ('y' if bus_ else '') + m])
@@ -1203,6 +1204,38 @@ def straight_(h):                                  # (a line that hooks aside wh
         c = c[::-1]
     return LineString(c)
 n0_ = len(MK); MK = [(kd, k, straight_(h) if k >= 0 and kd in (0, 1, 3, 4, 5, 10) and not survey.inside(*h.coords[0]) else h) for kd, k, h in MK]; ch_ = sum(m[2] is None for m in MK); MK = [m for m in MK if m[2] is not None]; say('hooked lines taken off', ch_)
+# ---- no marking over another (ROADS_RULES.md, 5): of two lines that meet the lesser stops short; an arrow stands in the middle of its lane, clear of the lines and of the next sign
+def clash(a, b):                                   # (two lines that cross or run into one another; not two that share an end: one line in two pieces, a corner)
+    if a.distance(b) > RR.LINE_OFF: return False
+    near = b.buffer(RR.LINE_OFF, cap_style=2).intersection(a).length
+    if near > 1.2: return True
+    if not a.crosses(b): return False
+    return not any(min(p.distance(Point(l.coords[i])) for i in (0, -1)) < .4 and min(p.distance(Point(m.coords[i])) for i in (0, -1)) < .4 for p in getattr(a.intersection(b), 'geoms', [a.intersection(b)]) if p.geom_type == 'Point' for l, m in ((a, b),))
+PRI_ = lambda m: (0 if m[0] in (5, 10) else 1, 0 if m[1] < 0 else 1, -m[2].length); n0_ = nc_ = 0
+MK.sort(key=PRI_); mt_ = STRtree([m[2] for m in MK]); done = {}
+for i, (kd, k, h) in enumerate(MK):
+    done[i] = [h]
+    if kd == 7 or k in E and E[k]['lo']: continue
+    for j in sorted(mt_.query(h.buffer(1))):
+        if j >= i or MK[j][0] == 7 or kd == 4 == MK[j][0] or MK[j][1] in E and E[MK[j][1]]['lo']: continue
+        for o in done[j]:
+            if any(clash(q, o) for q in done[i]):
+                nc_ += 1
+                if '-v' in sys.argv: c_ = o.interpolate(o.project(h.centroid)); print('   line over a line', kd, k, MK[j][:2], [round(v) for v in h.intersection(o.buffer(.4)).centroid.coords[0]])
+                done[i] = [r for q in done[i] for r in (bits_(q, o.buffer(.6)) if clash(q, o) else [q]) if r.length >= RR.LINE_MIN]
+MK = [(kd, k, q) for i, (kd, k, h) in enumerate(MK) for q in done[i]]
+LN2_ = [m[2] for m in MK if m[0] not in (7, 9)] + [LineString([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)]) for q in ZS]; LT2_ = STRtree(LN2_); edge2_ = R.boundary; prepare(edge2_); AR2_ = []; cnt_ = collections.Counter()
+def side2_(x, y, n, s):                            # (how far the lane's edge is on a side: a line's, else the kerb)
+    r = LineString([(x, y), (x + n[0] * s * 2.6, y + n[1] * s * 2.6)]); D = [LN2_[i].intersection(r).distance(Point(x, y)) for i in LT2_.query(r, predicate='intersects')]; return min(D) if D else None
+for a in sorted(AR, key=lambda a: ('d' in a[5], 'n' not in a[5] and a[5] == 'ys')):
+    x, y, ux, uy, f, m = a; n = (-uy, ux); L_, R_ = side2_(x, y, n, -1), side2_(x, y, n, 1); kb = lambda s: (lambda g: None if g.is_empty else g.distance(Point(x, y)))(edge2_.intersection(LineString([(x, y), (x + n[0] * s * 2.6, y + n[1] * s * 2.6)])))
+    L_ = kb(-1) if L_ is None else L_; R_ = kb(1) if R_ is None else R_
+    if L_ and R_ and 2.2 < L_ + R_ < 4.6 and abs(R_ - L_) > .16: d = (R_ - L_) / 2; x, y = round(x + n[0] * d, 2), round(y + n[1] * d, 2); cnt_['put in the middle'] += 1
+    b = rect((x, y), (ux, uy), RR.SYM(m) * f + .1, 1.35 * f)
+    if any(LN2_[i].intersects(b) for i in LT2_.query(b)) or any(abs((x - o[0]) * ux + (y - o[1]) * uy) < RR.SYM_GAP and abs((x - o[0]) * n[0] + (y - o[1]) * n[1]) < 1.6 for o in AR2_ if abs(x - o[0]) < 9 and abs(y - o[1]) < 9):
+        cnt_['on a line, left out' if any(LN2_[i].intersects(b) for i in LT2_.query(b)) else 'too near another, left out'] += 1; continue
+    AR2_.append([x, y, ux, uy, f, m])
+AR = AR2_; say('markings over markings: lines', nc_, 'signs', dict(cnt_))
 prepare(GR); palm = []; PG_ = {}
 for e in flat:
     if e['inJ'] or not (e['ml'] or e['mr']): continue
@@ -1330,6 +1363,6 @@ for e in E.values():
     s0, s1 = (min(rn(e['a']), e['L'] / 2), e['L'] - min(rn(e['b']), e['L'] / 2)) if e['lo'] else (e['s0'], e['s1']); yp = e['src'].get('yp') or [[0, N[e['a']].get('y') or 0], [e['L'], N[e['b']].get('y') or 0]]
     ED.append(dict(k=e['k'], a=e['a'], b=e['b'], P=r3(e['P']), y=[round(float(v), 3) for v in np.interp([min(e['L'], i * 3) for i in range(math.ceil(e['L'] / 3) + 1)], [q[0] for q in yp], [q[1] for q in yp])] if e['lo'] else 0, L=e['L'], s0=s0, s1=s1, hl=e['hl'], hr=e['hr'], sl=e['sl'], sr=e['sr'], lf=e['lf'], lb=e['lb'], lw=e['lw'], LW=e['LW'], sv=1 if e['src'].get('sv1') else 0, type=e['type'], name=e['name'], one=e['one'], lo=e['lo'], tn=1 if e['tn'] else 0, inJ=e['inJ'], az=0, tp=tpe(e), cl=e['cl'], cr=e['cr'], tw=TW.get(e['k'], 0), mp=e['mp'], bf=e['bf'], bb=e['bb'], rd=e['rd'], tag=1 if e['src'].get('tag') else 0, way=e['src'].get('way', 0)))
 mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in [(5 if m[0] == 10 else m[0], *m[1:]) for m in MK]] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
-mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)])] for a in AR]
+mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)]), a[5]] for a in AR]
 SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).difference(unary_union([rect(z[:2], z[2:4], (z[5] - z[4]) / 2 + 5, z[6] + 9) for z in ZQ if survey.inside(*z[:2])] + [Polygon(g).buffer(3) for g in s['bike']])).area, 1), sum(any(math.dist(z[:2], o_[:2]) < 3 and apart(z[:2], z[2:4], o_) < 1 for z in ZQ for o_ in [survey.crossing(c)]) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
 json.dump(dict(app=APP, ar=AR, sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))

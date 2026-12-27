@@ -5444,7 +5444,7 @@ function streetAOMat(m,wall,kind){
     let f=(bl?'varying vec3 vBld;\n':'')+(tl?'varying vec4 vLane;varying float vLaneE;\n':'')+AO_GLSL+WEAR_GLSL+(tl?TLV_ROAD_GLSL:'')+WET_GLSL+sh.fragmentShader;
     f=wetFrag(f,'vAoP','vAoN',kind==='road'||tl?0:0.05,kind==='wall');
     if(STREET_AO)f=f.replace('#include <aomap_fragment>',
-      `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao;reflectedLight.indirectSpecular*=sao;}`);
+      `#include <aomap_fragment>\n{float sao=streetAO(vAoP,vAoN,${wall?'true':'false'});reflectedLight.indirectDiffuse*=sao${tl?'*3.0':''};reflectedLight.indirectSpecular*=sao;}`);   // (the asphalt in a tower's shade: the sky lights it as it does the pavement beside it, a sixth of the sun's and not a twentieth)
     if(WEAR)f=f.replace('#include <map_fragment>',`#include <map_fragment>\n${tl?'{vec3 lo=mapTexelToLinear(texture2D(map,vUv,6.0)).rgb*diffuse;diffuseColor.rgb=mix(diffuseColor.rgb,lo,0.5);}':''}diffuseColor.rgb=${kind==='wall'?'wallWear(diffuseColor.rgb,vAoP,vAoN,vBld)':tl?'tlvRoadWear(diffuseColor.rgb,vAoP,vLane,vLaneE)':'walkWear(diffuseColor.rgb,vAoP)'};${tl?'diffuseColor.rgb*=1.0+3.2*lampK;':''}`);      // (tarmac under lamps shines toward the eye at a low angle: a plain dull surface stayed black)
     sh.fragmentShader=f;
   };

@@ -24,6 +24,8 @@ SLANT = .5                                         # a crossing goes over the st
 CROSS_APART = 10                                   # two crossings of one street stand at least this far apart, m
 CROSS_SEEN = 14                                    # a crossing stands within this of the painted one in the picture, m
 LINE_BEND = 6                 # (a painted line turns no more than this at any point, degrees: it bends in a curve)
+LINE_OFF, SYM_GAP = .35, 7   # (a painted line keeps this far from another one; two arrows or diamonds of one lane stand this far apart, middle to middle, m)
+SYM = lambda m: .62 if 'd' in m or 'n' in m else .3 if m.strip('y') == 's' else .5    # (half a sign's width on the lane, m)
 LINE_MIN = 3             # (no piece of a line shorter than this, m)
 TURN_R, TURN_A = 25, 30  # (no lines in a turn: a street that turns over 30 degrees on a radius under 25 m)
 CROSS_KERB = .2                                       # the kerb at a crossing's end is straight and square to it: at most this much over its whole width, m
