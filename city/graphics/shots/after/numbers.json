@@ -1,0 +1,162 @@
+{
+ "beach_day": {
+  "draws_all": 275,
+  "tris_all": 3672726,
+  "js": 2.2
+ },
+ "beach_sunset": {
+  "draws_all": 280,
+  "tris_all": 3679910,
+  "js": 2
+ },
+ "beach_night": {
+  "draws_all": 287,
+  "tris_all": 3684833,
+  "js": 2.2
+ },
+ "beach_rain": {
+  "draws_all": 276,
+  "tris_all": 3692508,
+  "js": 2.7
+ },
+ "marina_day": {
+  "draws_all": 245,
+  "tris_all": 2784589,
+  "js": 1.7
+ },
+ "marina_sunset": {
+  "draws_all": 254,
+  "tris_all": 2813717,
+  "js": 2.2
+ },
+ "marina_night": {
+  "draws_all": 260,
+  "tris_all": 2810375,
+  "js": 2
+ },
+ "marina_rain": {
+  "draws_all": 248,
+  "tris_all": 2807454,
+  "js": 3
+ },
+ "overview_day": {
+  "draws_all": 470,
+  "tris_all": 16559531,
+  "js": 3.2
+ },
+ "overview_sunset": {
+  "draws_all": 530,
+  "tris_all": 16700258,
+  "js": 2.9
+ },
+ "overview_night": {
+  "draws_all": 503,
+  "tris_all": 16661348,
+  "js": 3.6
+ },
+ "overview_rain": {
+  "draws_all": 473,
+  "tris_all": 16563056,
+  "js": 5
+ },
+ "boulevard_day": {
+  "draws_all": 874,
+  "tris_all": 21239950,
+  "js": 4
+ },
+ "boulevard_sunset": {
+  "draws_all": 876,
+  "tris_all": 21673111,
+  "js": 4.4
+ },
+ "boulevard_night": {
+  "draws_all": 905,
+  "tris_all": 21731695,
+  "js": 4.2
+ },
+ "boulevard_rain": {
+  "draws_all": 894,
+  "tris_all": 21800842,
+  "js": 3.8
+ },
+ "junction_day": {
+  "draws_all": 703,
+  "tris_all": 11144625,
+  "js": 3.7
+ },
+ "junction_sunset": {
+  "draws_all": 752,
+  "tris_all": 10536987,
+  "js": 4.3
+ },
+ "junction_night": {
+  "draws_all": 732,
+  "tris_all": 10437590,
+  "js": 4.9
+ },
+ "junction_rain": {
+  "draws_all": 750,
+  "tris_all": 10480312,
+  "js": 4.4
+ },
+ "bauhaus_day": {
+  "draws_all": 572,
+  "tris_all": 16866918,
+  "js": 4.9
+ },
+ "bauhaus_sunset": {
+  "draws_all": 574,
+  "tris_all": 16847072,
+  "js": 3.4
+ },
+ "bauhaus_night": {
+  "draws_all": 584,
+  "tris_all": 16854566,
+  "js": 3.6
+ },
+ "bauhaus_rain": {
+  "draws_all": 575,
+  "tris_all": 16861997,
+  "js": 3.5
+ },
+ "bridge_day": {
+  "draws_all": 550,
+  "tris_all": 8315646,
+  "js": 4.7
+ },
+ "bridge_sunset": {
+  "draws_all": 579,
+  "tris_all": 8432950,
+  "js": 4.3
+ },
+ "bridge_night": {
+  "draws_all": 583,
+  "tris_all": 7970427,
+  "js": 4.3
+ },
+ "bridge_rain": {
+  "draws_all": 559,
+  "tris_all": 8862207,
+  "js": 4.3
+ },
+ "highway_day": {
+  "draws_all": 693,
+  "tris_all": 9455778,
+  "js": 5.5
+ },
+ "highway_sunset": {
+  "draws_all": 724,
+  "tris_all": 9594739,
+  "js": 4.4
+ },
+ "highway_night": {
+  "draws_all": 672,
+  "tris_all": 9803673,
+  "js": 4.3
+ },
+ "highway_rain": {
+  "draws_all": 671,
+  "tris_all": 10220825,
+  "js": 4.5
+ }
+}

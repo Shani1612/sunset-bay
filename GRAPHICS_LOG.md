@@ -19,42 +19,6 @@
 | `sand_n.jpg`, `sand_v.jpg` | aerial_beach_01 |
 | `waves.jpg` | חושב אצלנו (`make_waves.py`) |
 
-## מדידת "לפני" (מחשב, כל המעברים)
-| נקודה | ציורים | משולשים | JS במילישניות |
-|---|---|---|---|
-| beach day | 259 | 2.9M | 2.5 |
-| boulevard day | 1131 | 23.3M | 5.5 |
-| beach sunset | 263 | 2.9M | 2.8 |
-| beach night | 269 | 2.9M | 2.9 |
-| beach rain | 262 | 2.9M | 2.2 |
-| boulevard sunset | 782 | 14.2M | 5.8 |
-| boulevard night | 1982 | 27.2M | 4.8 |
-| boulevard rain | 1971 | 27.9M | 2.9 |
-| junction day | 598 | 7.6M | 7.7 |
-| junction sunset | 662 | 8.0M | 5.8 |
-| junction night | 1333 | 14.6M | 6.6 |
-| junction rain | 1322 | 14.7M | 7.6 |
-| bauhaus day | 559 | 13.1M | 5 |
-| bauhaus sunset | 515 | 11.8M | 4.8 |
-| bauhaus night | 525 | 11.8M | 4.5 |
-| bauhaus rain | 547 | 13.1M | 4.2 |
-| bridge day | 453 | 5.3M | 5.7 |
-| bridge sunset | 529 | 6.0M | 10 |
-| bridge night | 983 | 11.5M | 3.7 |
-| bridge rain | 947 | 9.6M | 3.9 |
-| highway day | 606 | 6.7M | 6 |
-| highway sunset | 590 | 6.7M | 4.4 |
-| highway night | 1128 | 11.7M | 4.6 |
-| highway rain | 1104 | 12.2M | 5.1 |
-| marina day | 130 | 1.4M | 1.8 |
-| marina sunset | 141 | 1.4M | 2.5 |
-| marina night | 140 | 1.4M | 1.9 |
-| marina rain | 131 | 1.4M | 2.9 |
-| overview day | 405 | 10.6M | 2.5 |
-| overview sunset | 408 | 10.6M | 2.7 |
-| overview night | 417 | 10.6M | 2.7 |
-| overview rain | 410 | 10.6M | 2.7 |
-
 ## מה היה שונה מהמציאות
 - השמיים אפרפרים ושטוחים; במציאות כחול עמוק עם עננים מוגדרים.
 - הים חלק וחלבי, בלי גלים וקצף, וקו המים ישר; החול בלי מרקם.
@@ -77,3 +41,133 @@
 | 5 עיבוד תמונה | נשארה השרשרת של המשחק: AO, bloom, קרני שמש, חשיפה מסתגלת, תיקון צבע, vignette והחלקת קצוות פי 4 | EffectComposer של r128 לא תומך בהחלקת הקצוות הזאת בלי שינוי, והיה מוסיף SMAA שמטשטש. לשרשרת הקיימת כבר יש כל השלבים שביקשו |
 | 6 פרטים | המרינה: שובר גלים ורציף לפי OpenStreetMap (`make_marina.py`), סלעים, רציפים צפים וסירות משלושה סוגים; דודי שמש, חדרי מדרגות, מזגנים ותרנים על כל הגגות גם מרחוק (2 ציורים); עצים בחצרות בין הבתים | הנתונים לא כוללים אותם, ומלמעלה העיר הייתה ריקה |
 | 7 איכות | בתפריט: אוטומטי, נמוך, בינוני, גבוה. הבחירה נשמרת במכשיר | |
+
+## גלריה: לפני, אחרי ומציאות
+התמונות האמיתיות מקושרות ל-Wikimedia Commons ולא נשמרות בפרויקט. שם הצלם כתוב ליד כל אחת, והרישיון בדף הקובץ. לא נמצאה תמונה פתוחה לכל שעה ומזג אוויר, ולא תמיד מאותה זווית; "—" מסמן שאין.
+
+### חוף פרישמן
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/beach_day.jpg) | ![אחרי](city/graphics/shots/after/beach_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_Aviv_Promenade_panoramics.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_Aviv_Promenade_panoramics.jpg)  |
+| שקיעה | ![לפני](city/graphics/shots/before/beach_sunset.jpg) | ![אחרי](city/graphics/shots/after/beach_sunset.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/%D7%9E%D7%91%D7%98_%D7%90%D7%9C_%D7%97%D7%95%D7%A3_%D7%94%D7%99%D7%9D_%D7%9E%D7%97%D7%95%D7%A3_%D7%91%D7%95%D7%92%D7%A8%D7%A9%D7%95%D7%91_%D7%A6%D7%99%D7%9C%D7%9D-_%D7%93%D7%A8%D7%95%D7%A8_%D7%90%D7%9C%D7%95%D7%9F.jpg?width=480)](https://commons.wikimedia.org/wiki/File:%D7%9E%D7%91%D7%98_%D7%90%D7%9C_%D7%97%D7%95%D7%A3_%D7%94%D7%99%D7%9D_%D7%9E%D7%97%D7%95%D7%A3_%D7%91%D7%95%D7%92%D7%A8%D7%A9%D7%95%D7%91_%D7%A6%D7%99%D7%9C%D7%9D-_%D7%93%D7%A8%D7%95%D7%A8_%D7%90%D7%9C%D7%95%D7%9F.jpg) היידן |
+| לילה | ![לפני](city/graphics/shots/before/beach_night.jpg) | ![אחרי](city/graphics/shots/after/beach_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/beach_rain.jpg) | ![אחרי](city/graphics/shots/after/beach_rain.jpg) | — |
+
+### שדרות רוטשילד
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/boulevard_day.jpg) | ![אחרי](city/graphics/shots/after/boulevard_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Entamu_del_bulevar_Rothschild.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Entamu_del_bulevar_Rothschild.jpg) Esguil |
+| שקיעה | ![לפני](city/graphics/shots/before/boulevard_sunset.jpg) | ![אחרי](city/graphics/shots/after/boulevard_sunset.jpg) | — |
+| לילה | ![לפני](city/graphics/shots/before/boulevard_night.jpg) | ![אחרי](city/graphics/shots/after/boulevard_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/boulevard_rain.jpg) | ![אחרי](city/graphics/shots/after/boulevard_rain.jpg) | — |
+
+### צומת עזריאלי
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/junction_day.jpg) | ![אחרי](city/graphics/shots/after/junction_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Azrieli_Towers_july_2019.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Azrieli_Towers_july_2019.jpg) (אלכסיי בוגוסלבסקי) Alexey Bogoslavsky |
+| שקיעה | ![לפני](city/graphics/shots/before/junction_sunset.jpg) | ![אחרי](city/graphics/shots/after/junction_sunset.jpg) | — |
+| לילה | ![לפני](city/graphics/shots/before/junction_night.jpg) | ![אחרי](city/graphics/shots/after/junction_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Azriely_Towers_in_the_night.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Azriely_Towers_in_the_night.jpg) פארוק |
+| גשם | ![לפני](city/graphics/shots/before/junction_rain.jpg) | ![אחרי](city/graphics/shots/after/junction_rain.jpg) | — |
+
+### רחוב ביאליק
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/bauhaus_day.jpg) | ![אחרי](city/graphics/shots/after/bauhaus_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/18_Bialik_St_-_round_balconies_from_left.jpg?width=480)](https://commons.wikimedia.org/wiki/File:18_Bialik_St_-_round_balconies_from_left.jpg) Marsupium |
+| שקיעה | ![לפני](city/graphics/shots/before/bauhaus_sunset.jpg) | ![אחרי](city/graphics/shots/after/bauhaus_sunset.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/HaYarkon_96.jpg?width=480)](https://commons.wikimedia.org/wiki/File:HaYarkon_96.jpg)  |
+| לילה | ![לפני](city/graphics/shots/before/bauhaus_night.jpg) | ![אחרי](city/graphics/shots/after/bauhaus_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/bauhaus_rain.jpg) | ![אחרי](city/graphics/shots/after/bauhaus_rain.jpg) | — |
+
+### גשר השלום
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/bridge_day.jpg) | ![אחרי](city/graphics/shots/after/bridge_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Azrieli_Towers_Sept.2007.JPG?width=480)](https://commons.wikimedia.org/wiki/File:Azrieli_Towers_Sept.2007.JPG) Trigonella at English Wikipedia |
+| שקיעה | ![לפני](city/graphics/shots/before/bridge_sunset.jpg) | ![אחרי](city/graphics/shots/after/bridge_sunset.jpg) | — |
+| לילה | ![לפני](city/graphics/shots/before/bridge_night.jpg) | ![אחרי](city/graphics/shots/after/bridge_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/bridge_rain.jpg) | ![אחרי](city/graphics/shots/after/bridge_rain.jpg) | — |
+
+### נתיבי איילון
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/highway_day.jpg) | ![אחרי](city/graphics/shots/after/highway_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/%D7%A0%D7%AA%D7%99%D7%91%D7%99_%D7%90%D7%99%D7%99%D7%9C%D7%95%D7%9F%2C_2018.jpg?width=480)](https://commons.wikimedia.org/wiki/File:%D7%A0%D7%AA%D7%99%D7%91%D7%99_%D7%90%D7%99%D7%99%D7%9C%D7%95%D7%9F%2C_2018.jpg) Adir Benyamini |
+| שקיעה | ![לפני](city/graphics/shots/before/highway_sunset.jpg) | ![אחרי](city/graphics/shots/after/highway_sunset.jpg) | — |
+| לילה | ![לפני](city/graphics/shots/before/highway_night.jpg) | ![אחרי](city/graphics/shots/after/highway_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/AyalonFreewayNight.jpg?width=480)](https://commons.wikimedia.org/wiki/File:AyalonFreewayNight.jpg) Urilei |
+| גשם | ![לפני](city/graphics/shots/before/highway_rain.jpg) | ![אחרי](city/graphics/shots/after/highway_rain.jpg) | — |
+
+### המרינה
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/marina_day.jpg) | ![אחרי](city/graphics/shots/after/marina_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_Aviv-Yafo_Marina.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_Aviv-Yafo_Marina.jpg) Amos Meron |
+| שקיעה | ![לפני](city/graphics/shots/before/marina_sunset.jpg) | ![אחרי](city/graphics/shots/after/marina_sunset.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_Aviv_marina.JPG?width=480)](https://commons.wikimedia.org/wiki/File:Tel_Aviv_marina.JPG) Remi Jouan |
+| לילה | ![לפני](city/graphics/shots/before/marina_night.jpg) | ![אחרי](city/graphics/shots/after/marina_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/marina_rain.jpg) | ![אחרי](city/graphics/shots/after/marina_rain.jpg) | — |
+
+### מבט מלמעלה
+| | לפני | אחרי | מציאות |
+|---|---|---|---|
+| יום | ![לפני](city/graphics/shots/before/overview_day.jpg) | ![אחרי](city/graphics/shots/after/overview_day.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Above_Tel-Aviv_%28119529360%29.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Above_Tel-Aviv_%28119529360%29.jpg) Niv Singer from Tel-Aviv, Israel |
+| שקיעה | ![לפני](city/graphics/shots/before/overview_sunset.jpg) | ![אחרי](city/graphics/shots/after/overview_sunset.jpg) | — |
+| לילה | ![לפני](city/graphics/shots/before/overview_night.jpg) | ![אחרי](city/graphics/shots/after/overview_night.jpg) | — |
+| גשם | ![לפני](city/graphics/shots/before/overview_rain.jpg) | ![אחרי](city/graphics/shots/after/overview_rain.jpg) | — |
+
+## מספרים: לפני ואחרי
+כל המעברים של פריים אחד (תמונה, צללים, עומק), אחרי שהסצנה נטענה. fps לא נמדד, כי כאן אין כרטיס מסך.
+
+| נקודה | ציורים לפני | אחרי | משולשים לפני | אחרי | JS לפני (ms) | אחרי |
+|---|---|---|---|---|---|---|
+| חוף פרישמן, יום | 255 | 275 | 2.9M | 3.7M | 2.7 | 2.2 |
+| חוף פרישמן, שקיעה | 260 | 280 | 2.9M | 3.7M | 2.2 | 2 |
+| חוף פרישמן, לילה | 267 | 287 | 2.9M | 3.7M | 1.9 | 2.2 |
+| חוף פרישמן, גשם | 257 | 276 | 2.9M | 3.7M | 2.3 | 2.7 |
+| שדרות רוטשילד, יום | 862 | 874 | 17.2M | 21.2M | 2.7 | 4 |
+| שדרות רוטשילד, שקיעה | 850 | 876 | 17.1M | 21.7M | 2.8 | 4.4 |
+| שדרות רוטשילד, לילה | 855 | 905 | 17.1M | 21.7M | 2.9 | 4.2 |
+| שדרות רוטשילד, גשם | 872 | 894 | 17.2M | 21.8M | 3 | 3.8 |
+| צומת עזריאלי, יום | 597 | 703 | 8.1M | 11.1M | 4 | 3.7 |
+| צומת עזריאלי, שקיעה | 632 | 752 | 8.2M | 10.5M | 3.7 | 4.3 |
+| צומת עזריאלי, לילה | 629 | 732 | 8.5M | 10.4M | 3.9 | 4.9 |
+| צומת עזריאלי, גשם | 621 | 750 | 8.2M | 10.5M | 3.4 | 4.4 |
+| רחוב ביאליק, יום | 550 | 572 | 12.7M | 16.9M | 2.7 | 4.9 |
+| רחוב ביאליק, שקיעה | 552 | 574 | 12.7M | 16.8M | 2.9 | 3.4 |
+| רחוב ביאליק, לילה | 562 | 584 | 12.7M | 16.9M | 2.7 | 3.6 |
+| רחוב ביאליק, גשם | 553 | 575 | 12.7M | 16.9M | 3.2 | 3.5 |
+| גשר השלום, יום | 543 | 550 | 7.4M | 8.3M | 5.4 | 4.7 |
+| גשר השלום, שקיעה | 541 | 579 | 6.9M | 8.4M | 4.7 | 4.3 |
+| גשר השלום, לילה | 534 | 583 | 5.8M | 8.0M | 3.9 | 4.3 |
+| גשר השלום, גשם | 528 | 559 | 6.2M | 8.9M | 3.7 | 4.3 |
+| נתיבי איילון, יום | 592 | 693 | 8.1M | 9.5M | 4.1 | 5.5 |
+| נתיבי איילון, שקיעה | 634 | 724 | 8.8M | 9.6M | 3.9 | 4.4 |
+| נתיבי איילון, לילה | 636 | 672 | 8.5M | 9.8M | 4.1 | 4.3 |
+| נתיבי איילון, גשם | 638 | 671 | 8.5M | 10.2M | 4 | 4.5 |
+| המרינה, יום | 230 | 245 | 2.1M | 2.8M | 1.5 | 1.7 |
+| המרינה, שקיעה | 236 | 254 | 2.1M | 2.8M | 1.7 | 2.2 |
+| המרינה, לילה | 242 | 260 | 2.1M | 2.8M | 2 | 2 |
+| המרינה, גשם | 232 | 248 | 2.1M | 2.8M | 1.7 | 3 |
+| מבט מלמעלה, יום | 446 | 470 | 11.7M | 16.6M | 3.1 | 3.2 |
+| מבט מלמעלה, שקיעה | 506 | 530 | 11.9M | 16.7M | 3.1 | 2.9 |
+| מבט מלמעלה, לילה | 479 | 503 | 11.8M | 16.7M | 2.3 | 3.6 |
+| מבט מלמעלה, גשם | 449 | 473 | 11.8M | 16.6M | 2.1 | 5 |
+
+### לפי רמת איכות (ביום)
+| רמה ונקודה | ציורים לפני | אחרי | משולשים לפני | אחרי | JS לפני (ms) | אחרי |
+|---|---|---|---|---|---|---|
+| גבוה: צומת עזריאלי | 597 | 703 | 8.1M | 11.1M | 4 | 3.7 |
+| גבוה: מבט מלמעלה | 446 | 470 | 11.7M | 16.6M | 3.1 | 3.2 |
+| בינוני: צומת עזריאלי | 558 | 551 | 7.4M | 8.0M | 3 | 3.2 |
+| בינוני: מבט מלמעלה | 416 | 433 | 11.2M | 15.3M | 2.2 | 2.2 |
+| נמוך: צומת עזריאלי | 467 | 516 | 5.8M | 7.0M | 2.6 | 2.9 |
+| נמוך: מבט מלמעלה | 366 | 392 | 7.0M | 10.8M | 1.6 | 2 |
+| טלפון: צומת עזריאלי | 413 | 424 | 2.9M | 3.2M | 1.3 | 1.6 |
+| טלפון: מבט מלמעלה | 314 | 342 | 4.1M | 5.7M | 0.9 | 1 |
+
+## רשימת ה-commits
+- `6222d88` graphics: how to go back to the graphics before this task
+- `e400fe7` graphics: real sky and clouds, sea with waves and foam, sand, light by the hour, ficus boulevards
+- `7790ac6` graphics: the marina's boats, breakwater and quay, wet streets that mirror the city, lamp pools, roofs with solar heaters, kerbs, lighter asphalt, a quality menu
+- `42a91e4` graphics: trees in the yards, the log of parts 2 to 7
+- `a657291` graphics: the performance check waits until everything is in
+- `c713e72` graphics: softer sun shafts at sunset, a phone's daylight not burnt out
+- `5dfc8dd` graphics: the sea and the horizon in the rain
+- `ebd19cd` graphics: lamps along the boulevards, runs under the sills, car lamps, steadier pictures
+
+## ניסיון חזרה
+`git revert` לכל ה-commits שמתחילים ב-`graphics:`, מהחדש לישן, נוסה בעותק נפרד: בלי התנגשויות, וחוזר לקוד שלפני המשימה (פרט ל-commit האריזה `1f6dc57`, שאינו גרפיקה).

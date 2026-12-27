@@ -4995,8 +4995,8 @@ const _mallHid=[];
 function tlvMallCull(){_mallHid.length=0;
   // (down in the streets: single small things half a kilometre off, and the far shops' names)
   if(camera.position.y<30)for(const o of scene.children){if(!o.visible)continue;let far=false;const p=o.position,x=camera.position.x,z=camera.position.z;
-    if(o.isGroup&&!o.name&&(p.x||p.z))far=Math.hypot(p.x-x,p.z-z)>450;
-    else if(o.name==='ST_names'||o.name==='ST_far'){const s=o.geometry.boundingSphere;far=!!s&&Math.hypot(s.center.x-x,s.center.z-z)-s.radius>(o.name==='ST_far'?380:130);}
+    if(o.isGroup&&!o.name&&(p.x||p.z))far=Math.hypot(p.x-x,p.z-z)>360;
+    else if(o.name==='ST_names'||o.name==='ST_far'){const s=o.geometry.boundingSphere;far=!!s&&Math.hypot(s.center.x-x,s.center.z-z)-s.radius>(o.name==='ST_far'?380:95);}
     if(far){o.visible=false;_mallHid.push(o);}}
   const H=TLVS.dzHull,c=camera.position;TLVS.inMall=!!(H&&c.y<24&&tlvInPolyXZ(c.x,c.z,H));if(CTR.inR&&CTR.inR[2]||CTR.brg)TLVS.inMall=false;
   if(TLVS.inMall&&c.y<5&&c.y>-0.5&&TLVD.dz.entrances)for(const e of TLVD.dz.entrances)if(Math.hypot(e.x-c.x,e.z-c.z)<18){TLVS.inMall=false;break;}   // (by a door, the street shows)
