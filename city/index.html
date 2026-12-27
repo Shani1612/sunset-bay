@@ -1055,7 +1055,7 @@ function mobShrink(t,cap,release){const im=t&&t.image;if(!im||!im.width||!im.hei
   if(release){const keep=MPK.keep;if(keep)MPK.T.push(t);t.onUpdate=()=>{t.onUpdate=null;if(!keep||t.packed){c.width=c.height=1;return;}c.toBlob(b=>{t.packed=b;c.width=c.height=1;},'image/webp',0.93);};}}
 function mobScene(root){const seen=new Set();root.traverse(o=>{if(!o.material)return;
   // (v50: the colour maps at 512 px but the people's, at 1024: the phone's page died of its memory)
-  for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,k==='map'&&!o.isSkinnedMesh?512:MOB_TEX[k],true);}}});}
+  for(const m of Array.isArray(o.material)?o.material:[o.material])for(const k in MOB_TEX){const t=m[k];if(t&&t.isTexture&&!seen.has(t)){seen.add(t);mobShrink(t,o.isSkinnedMesh?MOB_TEX[k]:k==='map'||k==='emissiveMap'?512:256,true);}}});}
 function mobLoader(L){if(!MOBILE)return;const P0=L.parse.bind(L);L.parse=(d,pa,ok,err)=>P0(d,pa,g=>{try{mobScene(g.scene);}catch(e){console.warn('textures',e);}ok(g);g.parser=null;},err);}   // (v50: and the file's parser, which keeps the whole file)
 mobLoader(gltfL);
 if(MOBILE){const L0=texL.load.bind(texL);texL.load=(u,ok,pr,er)=>L0(u.replace(/((?:cloth_detail|cloth_normal))(\.\w+)$/,'$1_s$2'),t=>{mobShrink(t,/_normal/.test(u)?512:1024,false);if(ok)ok(t);},pr,er);}   // (the textures of their own: 1024 px at most)
@@ -1674,7 +1674,7 @@ function azScan(set,rep,o){const M=new THREE.MeshStandardMaterial(Object.assign(
     s.fragmentShader='varying vec3 aW;varying vec3 aNw;\n'+WEAR_GLSL+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
 {diffuseColor.rgb*=mix(1.0,texture2D(roughnessMap,vUv).r,0.7);float v=1.0-abs(aNw.y),n=wfbm(aW.xz*0.13+aW.y*0.09),k=wfbm(vec2((aW.x+aW.z)*0.9,aW.y*0.07));diffuseColor.rgb*=0.80+0.42*n;diffuseColor.rgb*=1.0-v*0.34*smoothstep(0.46,0.74,k);}`).replace('#include <fog_fragment>',AZ_FOG);};
   M.customProgramCacheKey=()=>'azscan';return M;}
-const azCan=(w,h,d,rx,ry)=>{const T=ctrBoard(w,h,d);if(rx)T.repeat.set(1/rx,1/ry);return T;};
+const azCan=(w,h,d,rx,ry)=>{const T=ctrBoard(w,h,d);if(MOBILE)mobShrink(T,Math.max(w,h)/2,false);if(rx)T.repeat.set(1/rx,1/ry);return T;};
 function azMat(n){if(AZ_KIND[n])return azFacade(n);const S=o=>new THREE.MeshStandardMaterial(o),r=rng(n.length*37+n.charCodeAt(3));
   if(n==='az_conc')return azScan('conc',5,{color:new THREE.Color(1.08,1.12,1.32)});if(n==='az_concRaw')return azScan('raw',4,{color:new THREE.Color(1.36,1.42,1.62)});if(n==='az_ballast')return azScan('stone',2.2,{color:lc('#ffffff').multiplyScalar(2.6)});
   if(n==='az_pave')return azScan('pave',3);if(n==='az_dirt')return azScan('stone',3.1,{color:new THREE.Color(1.75,1.66,1.52)});if(n==='az_roof')return azScan('roof',3,{color:lc('#ffffff').multiplyScalar(1.25)});
@@ -2540,6 +2540,7 @@ function stDoors(dt){
   if(!DOORS.G){if(!DOORS.busy&&TLVST.mall&&TLVST.shops.concat(TLVST.mall).some(S=>Math.hypot(S.x-player.x,S.z-player.z)<95)){DOORS.busy=true;if(!TLVST.L)stLoader();
       TLVST.L.load('assets/doors.glb',g=>{const G={};for(const c of (g.scene||g.scenes[0]).children.slice())G[c.name]=c;
         g.scene.traverse(m=>{if(!m.isMesh)return;const M=m.material;for(const k of ['map','normalMap','roughnessMap'])if(M[k])M[k].anisotropy=MAX_ANISO;
+          if(MOBILE)for(const k in MOB_TEX)if(M[k])mobShrink(M[k],k==='map'?512:256,false);
           if(/pal$/.test(M.name))for(const k of ['map','roughnessMap','metalnessMap'])if(M[k]){M[k].minFilter=M[k].magFilter=THREE.NearestFilter;M[k].generateMipmaps=false;M[k].needsUpdate=true;}
           if(/decal/.test(M.name)){M.transparent=true;M.depthWrite=false;M.alphaTest=0;}});DOORS.G=G;},undefined,e=>{console.warn('doors',e);});}
     return;}
@@ -3417,7 +3418,8 @@ function tlvBox(G,ox,oz,ax,az,nx,nz,s0,s1,d0,d1,y0,y1,S,C,skip,Sf,Uf){
 function tlvGeo(G){const g=new THREE.BufferGeometry();
   g.setAttribute('position',new THREE.Float32BufferAttribute(G.p,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(G.n,3));
   g.setAttribute('fuv',new THREE.Float32BufferAttribute(G.u,2));g.setAttribute('sty',new THREE.Float32BufferAttribute(G.s,4));
-  g.setAttribute('color',new THREE.Float32BufferAttribute(G.c,3));g.computeBoundingSphere();freeOnUpload(g);return g;}
+  const cb=MOBILE&&G.c.every(v=>v>=0&&v<=1);   // (a phone: the colour in a byte each)
+  g.setAttribute('color',cb?new THREE.BufferAttribute(Uint8Array.from(G.c,v=>Math.round(v*255)),3,true):new THREE.Float32BufferAttribute(G.c,3));g.computeBoundingSphere();freeOnUpload(g);return g;}
 const KIT_R=()=>MOBILE||QI>=3?70:110;   // (the facade kit's reach: tlvKitRebuild)
 const tlvDR=()=>MOBILE||QI>=3?120:200;    // (the detail's reach: the buildings within it, around where the camera was when built)
 function tlvBuildings(t,J){
@@ -6547,7 +6549,7 @@ function crowdBake(T){
     }
     a.stop();
   }
-  const tex=new THREE.DataTexture(data,W,R,THREE.RGBAFormat,THREE.FloatType);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;
+  const tex=new THREE.DataTexture(data,W,R,THREE.RGBAFormat,THREE.FloatType);tex.magFilter=tex.minFilter=THREE.NearestFilter;tex.generateMipmaps=false;tex.needsUpdate=true;if(MOBILE)tex.onUpdate=()=>{tex.onUpdate=null;tex.image.data=null;};
   if(T.mod){for(const v of ['_a','_b','_c'])CROWD[T.id+v]=crowdSets(T,src,ppCrowdGeo(T,'crowd'+v),{tex,rows,W,R,nb});return null;}
   return crowdSets(T,src,sm.geometry,{tex,rows,W,R,nb});
 }
