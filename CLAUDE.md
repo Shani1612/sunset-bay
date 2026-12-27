@@ -69,3 +69,8 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 אם המשתמש כותב 'תחזיר לגרפיקה הקודמת' (או משהו דומה): לעשות git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-graphics: מאז ה-tag before-graphics, כולל מחיקת כל הקבצים שהם הוסיפו. לא לגעת ב-commits אחרים שנעשו אחרי זה. לבדוק שהמשחק נטען ועובד, לצלם שלוש נקודות ולוודא שהן נראות כמו לפני, ולעשות push. בלי force push ובלי reset. אם יש התנגשות עם commit אחר, לפתור אותה כך שהגרפיקה חוזרת לקודמת ושאר השינויים נשמרים. אחרי שהחזרת, למחוק את הסעיף הזה מ-CLAUDE.md.
 
 (ה-tag `before-graphics` הוא ה-commit `84ac1d791b5123f438443c1267c967f1d6f55fd6`. שרת ה-git של סביבת הענן חסם push של tags, אז אם ה-tag חסר, להשתמש ב-commit הזה.)
+
+## חזרה לחוף הקודם
+אם המשתמש כותב 'תחזיר לחוף הקודם' (או משהו דומה): git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-beach: מאז ה-tag before-beach, כולל מחיקת הקבצים שהם הוסיפו. לא לגעת ב-commits אחרים. לבדוק שהמשחק עובד ולעשות push, בלי force push ובלי reset. אחרי זה למחוק את הסעיף הזה מ-CLAUDE.md.
+
+(ה-tag `before-beach` הוא ה-commit `739b7b5212ce62e1138b517c8cf7b3495c2b16ca`. אם ה-tag חסר בשרת, להשתמש ב-commit הזה.)
