@@ -1,0 +1,1 @@
+{"attribution":"(c) OpenStreetMap contributors (ODbL)","i":-1,"j":-6,"size":250,"x0":-250,"z0":-1500,"buildings":[{"id":"w149270438","o":[[-829,-14940],[-1039,-14981],[-1061,-14870],[-852,-14828]],"h":7.0,"base":0,"kind":"yes","lv":2}],"trees":[],"poi":[]}

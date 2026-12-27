@@ -195,6 +195,7 @@ body.touch #mpLog{bottom:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="graphics/gfx.js"></script>
+<script src="beach/beach.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
 <script>
@@ -509,7 +510,7 @@ function applySky(n){
   const D=NIGHT.day,T=NIGHT.nt,C=SKY.C,W=WX,e=SKY.sun.y,tw=Math.sin(Math.PI*n);
   const gold=1-smoothS(0.03,0.42,e),set=1-smoothS(0,0.14,e),sk=smoothS(-0.01,0.1,e)*(0.6+0.4*smoothS(0.05,0.45,e));
   const cov=W.cover,stm=W.storm,fl=W.flash,nk=smoothS(0.5,1,n);
-  NIGHT.n=n;NIGHT.U.value=n;SKYU.night.value=n;SKYU.cover.value=cov;SKYU.storm.value=stm;SKYU.bow.value=W.bow;SKYU.flash.value=fl;
+  NIGHT.n=n;NIGHT.U.value=n;BCH.night(n);SKYU.night.value=n;SKYU.cover.value=cov;SKYU.storm.value=stm;SKYU.bow.value=W.bow;SKYU.flash.value=fl;
   // the sun by day (weaker low down and under cloud), the moon by night
   sun.intensity=D.sun*sk*Math.max(0,1-cov*(0.85+0.15*stm))+T.sun*nk*(1-0.8*cov);
   sun.color.copy(D.sc).lerp(C.amber,gold*0.85).lerp(C.ember,set*0.75).lerp(T.sc,nk);
@@ -986,7 +987,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;
 // towers on paved plazas. x runs east, z south.
 // =====================================================================================================
 // the seafront: promenade from the west street's curb to PROM1, sand sloping down to the waterline at SHORE
-const SHORE=TLV_SHORE_X,SEA_Y=-1.3,BEACH_Z0=-1800,BEACH_Z1=1800;
+const SHORE=TLV_SHORE_X,SEA_Y=-2.6,BEACH_Z0=-1800,BEACH_Z1=1800;
 const shoreX=z=>tlvShoreAt(z);   // (the waterline at z: Tel Aviv's real coast)   // the beach falls 1.4 m to the sea
 
 // the ground's height under (x, z): the fill's and the bridge deck's (over the highway the deck is only for what is
@@ -1422,8 +1423,8 @@ function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parse
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus};if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch};BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -1919,7 +1920,7 @@ totalEmissiveRadiance+=aN*(h*(1.0-smoothstep(0.10,0.34,l))*vec3(1.0,0.86,0.66)*0
       // (floodlit at night, as the real clock tower and fountain are: its own copy of the atlas material, lit by its map)
       o.traverse(m=>{if(!m.isMesh||!m.material.map)return;const M=m.material.clone();M.emissiveMap=M.map;M.emissive.setRGB(1,.82,.58);M.emissiveIntensity=0;m.material=M;TLVS.lmF.push(M);});}
       else T[o.name]=o;}
-    if(L&&L.places){const by={};for(const p of L.places)(by[p[0]]||(by[p[0]]=[])).push(p);
+    if(L&&L.places&&!TLVD.bch){const by={};for(const p of L.places)(by[p[0]]||(by[p[0]]=[])).push(p);
       const M4=new THREE.Matrix4(),q=new THREE.Quaternion(),Y=new THREE.Vector3(0,1,0),S=new THREE.Vector3(1,1,1),P=new THREE.Vector3();
       for(const k in by){const o=T[k];if(!o)continue;o.updateMatrixWorld(true);
         o.traverse(m=>{if(!m.isMesh)return;const I=new THREE.InstancedMesh(m.geometry,m.material,by[k].length);
@@ -3461,6 +3462,7 @@ function tlvBuildings(t,J){
   const A=tlvG(),F=tlvG(),V=THREE.Vector2,first=!TLVS.inGrid.has(t.f);TLVS.inGrid.add(t.f);t.bs=[];
   const CT=TLVD.towers&&TLVD.towers.cut||{};
   for(let b of J.buildings){
+    if(TLVD.bch){b=BCH.fixHouse(b);if(!b)continue;}else
     if(b.h>4.2&&b.h<12&&b.o[0][0]/10<tlvShoreAt(b.o[0][1]/10)+tlvBeachW(b.o[0][1]/10)-4)b=Object.assign({},b,{h:3.6,lv:1});      // (a hut or a kiosk on the sand, whose height isn't known: one storey)
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     if(!(b.h>(b.roofOnly?b.h-0.3:b.base)))continue;
@@ -3736,11 +3738,11 @@ function tlvCoast(){
   for(const B of I.beach||[]){const P=tlvM(B.o);
     for(let k=0;k<n;k++){const z=z0+k*dz;let mx=-1e9;for(let i=0,j=P.length-1;i<P.length;j=i++){const a=P[i],b=P[j];if((a[1]>z)===(b[1]>z))continue;mx=Math.max(mx,a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]));}
       if(mx>-1e9)bw[k]=Math.max(bw[k]===60?20:bw[k],clamp(mx-xs[k],20,250));}}
-  TLVR.coast={z0,dz,n,xs,bw};
+  TLVR.coast={z0,dz,n,xs,bw};BCH.coast(TLVR.coast);
 }
 function tlvShoreAt(z){const C=TLVR.coast;if(!C)return SHORE;const f=clamp((z-C.z0)/C.dz,0,C.n-1),i=Math.floor(f),j=Math.min(C.n-1,i+1),t=f-i;return C.xs[i]*(1-t)+C.xs[j]*t;}
 function tlvBeachW(z){const C=TLVR.coast;if(!C)return 60;const i=clamp(Math.round((z-C.z0)/C.dz),0,C.n-1);return C.bw[i];}
-function tlvSandY(d,bw){return d>=bw?0:d>=0?SEA_Y*(1-d/bw):Math.max(SEA_Y-4,SEA_Y+d*0.04);}
+function tlvSandY(d,bw){return TLVD.bch?BCH.sandY(d,bw):d>=bw?0:d>=0?SEA_Y*(1-d/bw):Math.max(SEA_Y-4,SEA_Y+d*0.04);}
 function tlvGroundY(x,z,hint){
   if(!TLVR.coast)return 0;
   if(x>1165){const y=azGround(x,z,hint);if(y!==null)return y;}
@@ -3752,8 +3754,9 @@ function tlvGroundY(x,z,hint){
   if(TLVS.dzLv){const l=TLVS.dzLv.get(Math.floor(x/8)+'|'+Math.floor(z/8));let best=null;const f=hint===undefined?0:hint;   // (the mall's upper floors: the highest at most 0.6 m over the feet)
     if(l)for(const L of l){if(L.y>f+0.6||(best!==null&&L.y<=best)||!tlvInPolyXZ(x,z,L.ring)||(L.holes||[]).some(H=>tlvInPolyXZ(x,z,H)))continue;best=L.y;}
     if(best!==null)return best;}
+  if(TLVD.bch){const y=BCH.hill(x,z);if(y>0.4&&!tlvRoadAt(x,z,0.3))return y;}
   {const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;}
-  const d=x-tlvShoreAt(z),bw=tlvBeachW(z);return d<bw?tlvSandY(d,bw):0;}
+  const d=x-tlvShoreAt(z),bw=tlvBeachW(z);return d<bw?TLVD.bch?BCH.beachY(d,bw):tlvSandY(d,bw):BCH.hill(x,z);}
 // ---- the Azrieli area (TLVD.az, tools/tlv/azrieli.py): the Ayalon in its trench and the Begin underpass, below the streets.
 // Its low streets' heights are in pieces of their own (AZ.lo), read only from inside the trench, or below it under a deck
 function azLow(ax,az,bx,bz,ha,hb,hw,tn){const L=Math.hypot(bx-ax,bz-az);if(L<0.05)return;const S={ax,az,ux:(bx-ax)/L,uz:(bz-az)/L,L,ha,hb,hw,tn};
@@ -3951,7 +3954,7 @@ function tlvRoads(){
   for(const w of R.walk||[]){const P0=tlvM(w.p);if(P0.length<2)continue;let s=0;const P=P0.map((p,i)=>{if(i)s+=Math.hypot(p[0]-P0[i-1][0],p[1]-P0[i-1][1]);return [p[0],p[1],s];});
     const hw=Math.max(1,(w.w||2.5)/2),bike=w.type==='cycleway',L=P[P.length-1][2],cls=[];
     for(let S=0;S<=L+1e-6;S+=1){const q=tlvCut(P,Math.max(0,S-0.01),Math.min(L,S+0.01))[0]||P[0],x=q[0],z=q[1];
-      if(tlvRoadAt(x,z,Math.min(hw,1.2))||azOn(x,z))cls.push(['r',0]);else{const y=gyAt(x,z);cls.push(y!==null?['s',y]:['g',0]);}}
+      if(tlvRoadAt(x,z,Math.min(hw,1.2))||azOn(x,z)||BCH.skipWalk(x,z))cls.push(['r',0]);else{const y=gyAt(x,z);cls.push(y!==null?['s',y]:['g',0]);}}
     let i=0;while(i<cls.length){let j=i;while(j+1<cls.length&&cls[j+1][0]===cls[i][0])j++;const k=cls[i][0];
       if(!bike&&j-i>=2&&k!=='r'&&k!=='s'){   // (no cycleways: their red paths taken off at the user's ask)
         const Q=tlvCut(P,i,Math.min(L,j));if(Q.length>=2){let y=0;for(let m=i;m<=j;m++)y=Math.max(y,cls[m][1]);
@@ -4058,7 +4061,7 @@ function tlvLawnMat(){const m=texMat('tlvgrass',0.95);m.polygonOffset=true;m.pol
       .replace('#include <normal_fragment_maps>',(THREE.ShaderChunk.normal_fragment_maps).replace(/texture2D\( normalMap, vUv \)/g,'mix(texture2D( normalMap, vUv ),texture2D(tEn,vGp.xz/1.3),gBare)'));};
   m.customProgramCacheKey=()=>'tlvlawn';return m;}
 function tlvGround(){
-  const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=TLVD.az?3400:bb.x1+800,Z0=bb.z0-800,Z1=bb.z1+800,dz=10;
+  const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=TLVD.az?3400:bb.x1+800,Z0=TLVD.bch?-2700:bb.z0-800,Z1=TLVD.bch?3100:bb.z1+800,dz=TLVD.bch?5:10;
   const land=[],sand=[],P=[],U=[],Ix=[],Sd=[];
   const ds=[-260,-120,-50,-20,-8,0,0.25,0.5,0.75,1],dsea=[6,4,2,0,-2,...(MOBILE?[-8,-14,-20,-28,-36]:[-5,-8,-11,-14,-17,-20,-23,-26,-29,-32,-36,-41]),-48,-70,-150,-350,-800,-4000];      // (over the wet sand a hair above it, as far as a wave runs up; close columns where the waves break)
   let row=0;
@@ -4089,7 +4092,8 @@ function tlvGround(){
   const sea=new THREE.Mesh(sg,WATER);sea.receiveShadow=true;sea.renderOrder=1;scene.add(sea);
   // the parks' lawns
   const grassM=tlvLawnMat();
-  for(const A of I.park||[]){if(sqLawn(A))continue;const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
+  if(TLVD.bch)BCH.ground();
+  for(const A of I.park||[]){if(sqLawn(A)||BCH.skipPark(A))continue;const o=tlvM(A.o),h=(A.h||[]).map(tlvM),V=THREE.Vector2;let tri=[];
     try{tri=THREE.ShapeUtils.triangulateShape(o.map(([x,z])=>new V(x,z)),h.map(r=>r.map(([x,z])=>new V(x,z))));}catch(e){}
     const pts=o.concat(...h),c=tlvCell(o[0][0],o[0][1]);
     for(const [i,j,k] of tri)tlvTriUp(c.b.park,[pts[i][0],0.02,pts[i][1]],[pts[j][0],0.02,pts[j][1]],[pts[k][0],0.02,pts[k][1]]);}
@@ -4400,7 +4404,7 @@ function tlvProps(){
   const thin=MOBILE?2:1;
   const STF=TLVD.st&&TLVD.st.shops||[];            // (nor right before a street shop's window)
   const DZE=[...(TLVD.dz&&TLVD.dz.entrances||[]),...(TLVD.dzo&&TLVD.dzo.gates||[])];   // (no street tree in front of the mall's doors)
-  const tree=(x,y,z,big)=>{if(TLVD.az&&TLVD.az.rt&&x>1555&&x<1775&&z>205&&z<478||DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{if(Math.abs(o.o[0]-x)>o.W/2+14||Math.abs(o.o[1]-z)>o.W/2+14)return false;const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
+  const tree=(x,y,z,big)=>{if(BCH.noTree(x,z)||TLVD.az&&TLVD.az.rt&&x>1555&&x<1775&&z>205&&z<478||DZE.some(e=>Math.hypot(e.out[0]-x,e.out[1]-z)<7||Math.hypot(e.x-x,e.z-z)<7)||STF.some(o=>{if(Math.abs(o.o[0]-x)>o.W/2+14||Math.abs(o.o[1]-z)>o.W/2+14)return false;const p=stUV(o,x,z);return Math.abs(p[0])<o.W/2-0.3&&p[1]>-6&&p[1]<1;}))return;const h=H(x,z,1),n=h<0.55?'Ficus':h<0.8?'Jacaranda':'Plane';TR[n].push([x,y,z,H(x,z,2)*6.28,0,(n==='Plane'?0.74:0.86)*(big?1.1:1)+0.16*H(x,z,3)]);addPost(x,z,0.3);put(x,z);};
   for(const e of E)if(e.lo&&!e.tn&&e.T&&/^motorway/.test(e.type)&&e.L>60)for(let S=e.s0+14;S<e.s1-8;S+=34){const q=at(e,S);     // (along the Ayalon, down in its bed: on the right, or on the left where there's no room)
     for(const [o,k] of [[e.hr+0.9,1],[-e.hl-0.9,-1]]){const x=q[0]-q[3]*o,z=q[1]+q[2]*o;if(tlvRoadAt(x,z,0.2)||azGround(x,z,-5)>-1||azGround(x-q[3]*k,z+q[2]*k,-5)>-1)continue;if(E.some(o=>o!==e&&o.lo&&o.T&&o.T.some((p,i)=>{if(!i)return false;const a=o.T[i-1],X=p[0]-a[0],Z=p[1]-a[1],t=clamp(((x-a[0])*X+(z-a[1])*Z)/(X*X+Z*Z||1),0,1);return Math.hypot(x-a[0]-X*t,z-a[1]-Z*t)<Math.max(o.hr,o.hl)+0.6;})))continue;lamps.push([x,e.y(S),z,Math.atan2(k*q[3],-k*q[2])]);addPost(x,z,0.25).lo=true;break;}}
   // (where a bus opens its doors: no tree, lamp, bin or hydrant before them)
@@ -4499,6 +4503,7 @@ function tlvProps(){
     if(pole(e,d,S,-d,[[c.t==='stop'?10:11,0.7,t=>[-t[2]*d,-t[3]*d]]]))NS.stop++;}
   try{const near=(x,z)=>!!(TLVD.az&&TLVD.az.rt)&&x>1555&&x<1775&&z>205&&z<478;tlvStreetPlace({E,ND,at,ok:(x,z,r,m)=>!near(x,z)&&ok(x,z,r,m),put,H,STF,DZE,cross,TR,freeAt:(x,z)=>!near(x,z)&&freeAt(x,z)});}catch(e){console.warn('tlv street',e);}
   tlvSignMeshes(SG,SPo);TLVS.signs=NS;
+  BCH.lamps(lamps,ok,put);
   // (no asphalt left in the dark: where a bigger street or a junction has no lamp within 21 m, one on the nearest free pavement, its arm toward it)
   {const G=new Map(),K=(x,z)=>Math.floor(x/24)*4096+Math.floor(z/24),ad=(x,z)=>{const k=K(x,z);(G.get(k)||G.set(k,[]).get(k)).push([x,z]);},nr=(x,z,r)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++)for(const q of G.get(K(x+i*24,z+j*24))||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return true;return false;};
     for(const l of lamps.concat(lampD))ad(l[0]+Math.sin(l[3])*2,l[2]+Math.cos(l[3])*2);
@@ -4511,11 +4516,11 @@ function tlvProps(){
     nightPoints(Hh,2.2);}      // (their light on the ground: LAMPF)
   thingSet('Hydrant',hyd);thingSet('StreetBin',bins);thingSet('Bench',benches);
   if(TLVD.azr)for(const [x,z] of TLVD.azr.palm){if(!ok(x,z,4))continue;const k=Math.floor(H(x,z,4)*3);palms[k].push([x,0.15,z,H(x,z,5)*6.28,k]);addPost(x,z,0.3);put(x,z);}
-  for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
   if(TLVD.az)for(const [x,z,k,y,s] of TLVD.az.rt||[])TR[['Ficus','Jacaranda','Plane'][k]].push([x,y,z,H(x,z,2)*6.28,0,s*(0.85+0.3*H(x,z,3))]);      // (on the mall's roof and round it, each in its place)
   if(TLVD.az)for(const [x,z,k] of TLVD.az.trees||[]){if(MOBILE&&H(x,z,5)>0.5||tlvRoadAt(x,z,1.4))continue;const n=['Ficus','Jacaranda','Plane'][k];TR[n].push([x,groundY(x,z,1),z,H(x,z,2)*6.28,0,(k===2?0.7:0.8)+0.3*H(x,z,3)]);addPost(x,z,0.3);}
-  try{sqTrees(TR);}catch(e){console.warn('square trees',e);}
+  try{sqTrees(TR);BCH.trees(TR,palms);}catch(e){console.warn('square trees',e);}
   if(TLVD.az)for(const [x,z] of TLVD.az.pm||[]){const k=Math.floor(H(x,z,4)*3);palms[k].push([x,0.05,z,H(x,z,5)*6.28,k]);addPost(x,z,0.3);}
+  for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
   for(const n in TR)if(TR[n].length)lodInstanced(tpl(TLVTRG.scene,n,false),tpl(TLVTRG.scene,n+'L',false),TR[n],TSPEC[n]);
   for(const n in SH)if(SH[n].length)lodInstanced(PROPS[n],PROPS[n+'L'],SH[n],TSPEC[n]);
     tlvSignals(sig,ok,put,SVS,SVN);
@@ -5627,6 +5632,7 @@ function cullSets(){if(BM.on&&!BM.draw)return;
 }
 function beachT(n){const T=tpl(BEACHG.scene,n,false);for(const p of T.parts)p.mat.side=THREE.DoubleSide;return T;}
 function buildBeach(){
+  if(TLVD.bch){BCH.build();buildSea();return;}
   const spots=[];
   for(let k=0;k<600&&spots.length<44;k++){
     const z=rr(BEACH_Z0+20,BEACH_Z1-20),x=tlvShoreAt(z)+rr(16,Math.max(20,tlvBeachW(z)-10));
@@ -5664,8 +5670,8 @@ function buildSea(){
   const mk=T('Marker'),ml=[];for(let z=BEACH_Z0+90;z<BEACH_Z1;z+=260)ml.push([shoreX(z)-175,SEA_Y+0.05,z,0]);
   instanced(mk,ml,false,900);
   // the breakwater: pieces of 24 m, three end to end, with gaps, 135 m out
-  const bw=[];for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([shoreX(z+k*23)-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
-  instanced(T('Breakwater'),bw,true,1200);for(const b of bw)BWL.push([b[0],b[2]]);for(const m of ml)BWL.push([m[0],m[2],1]);
+  const bw=[];if(!TLVD.bch)for(let z=BEACH_Z0+40;z<BEACH_Z1;z+=150)for(let k=0;k<3;k++)bw.push([shoreX(z+k*23)-135+rr(-1.5,1.5),SEA_Y-0.35,z+k*23,Math.PI/2+rr(-0.03,0.03)]);
+  if(bw.length)instanced(T('Breakwater'),bw,true,1200);for(const b of bw)BWL.push([b[0],b[2]]);for(const m of ml)BWL.push([m[0],m[2],1]);
   // the boats: each its own mesh, its course along the shore (wrapping round beyond the beach's ends)
   const boat=(n,x,speed,base,heel)=>{const t=T(n),g=new THREE.Group();for(const p of t.parts){const m=new THREE.Mesh(p.geo,cityMat(p.name,p.mat));m.castShadow=true;m.receiveShadow=true;g.add(m);}
     scene.add(g);const dir=Math.random()<0.5?1:-1;SEAB.push({g,x,z:rr(BEACH_Z0-400,BEACH_Z1+400),dir,speed,base,heel,ph:rand(0,6.28),kind:n,x0:x});};
@@ -5695,7 +5701,7 @@ function tlvMarina(){fetch('assets/graphics/marina.json.txt').then(r=>r.json()).
   mk(conc,new THREE.MeshStandardMaterial({color:lc('#b5ada0'),roughness:0.92,side:THREE.DoubleSide,map:TEX.plaster_grey?TEX.plaster_grey.albedo:null}));
   mk(wood,new THREE.MeshStandardMaterial({color:lc('#a08d74'),roughness:0.9,side:THREE.DoubleSide,map:TEX.plaster_grey?TEX.plaster_grey.albedo:null}));
   MATS.Yacht=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.42,side:THREE.DoubleSide});for(let k=0;k<3;k++)instanced({parts:[{name:'Yacht',geo:GFX.boat(k)}]},boats[k],true,MOBILE?350:900);
-  instanced(beachT('Breakwater'),D.rocks.map(([x,z,dx,dz],i)=>[x,SEA_Y-0.15+0.5*H(x,z),z,Math.atan2(-dz,dx)+(H(z,i)-0.5)*0.3]),true,1000);
+  if(!TLVD.bch)instanced(beachT('Breakwater'),D.rocks.map(([x,z,dx,dz],i)=>[x,SEA_Y-0.15+0.5*H(x,z),z,Math.atan2(-dz,dx)+(H(z,i)-0.5)*0.3]),true,1000);
 }).catch(e=>console.warn('marina',e));}
 function animSea(dt){
   const t=clock;
@@ -7466,7 +7472,7 @@ function spawnPed(x,z,force){   // (force: past the crowd's cap: the police's of
   lookFor(q);peds.push(q);WALKERS.push(q);joinNearestLoop(q);return q;
 }
 function joinNearestLoop(q){
-  if(q.mall){mallNext(q);return;}
+  if(q.mall){mallNext(q);return;}if(BCH.next(q))return;
   tlvPedJoin(q);return;
 
 }
@@ -9769,7 +9775,7 @@ function update(dt){
   updateHUD(dt);
 }
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);animJetSkis(dt);updateFireworks(dt);
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);BCH.tick(dt);animJetSkis(dt);updateFireworks(dt);
   
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   sqWater(dt);ctrTick(dt);
