@@ -120,24 +120,24 @@
   "js": 5.1
  },
  "marina_day": {
-  "draws_all": 130,
-  "tris_all": 1386381,
-  "js": 1.8
+  "draws_all": 224,
+  "tris_all": 2035254,
+  "js": 3
  },
  "marina_sunset": {
-  "draws_all": 141,
-  "tris_all": 1396500,
-  "js": 2.5
+  "draws_all": 230,
+  "tris_all": 2047286,
+  "js": 2
  },
  "marina_night": {
-  "draws_all": 140,
-  "tris_all": 1384812,
-  "js": 1.9
+  "draws_all": 234,
+  "tris_all": 2029978,
+  "js": 3
  },
  "marina_rain": {
-  "draws_all": 131,
-  "tris_all": 1403220,
-  "js": 2.9
+  "draws_all": 226,
+  "tris_all": 2051783,
+  "js": 2.8
  },
  "overview_day": {
   "draws_all": 405,

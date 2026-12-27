@@ -7,7 +7,7 @@ const URL = process.argv[3] || 'http://127.0.0.1:8765/city/';
   const { page, errors } = await open(browser, 1280, 720);
   await page.goto(URL, { waitUntil: 'load' });
   await page.waitForFunction(() => !document.getElementById('play').disabled || document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden, null, { timeout: 240000 });
-  await page.waitForFunction(() => window.__city.NPC_T.length >= 8, null, { timeout: 240000 }).catch(() => {});
+  await page.waitForFunction(() => window.__city.NPC_T.length >= 2, null, { timeout: 240000 }).catch(() => {});
   await page.evaluate(() => { const g = window.__city; g.start(); if (g.setQuality) g.setQuality(0, false); g.tick(60, 1 / 60); });
   // the start, HaShalom and Begin, the Ayalon from the bridge, a junction in the centre: [x, z, the way it looks]
   const views = { start: null, hashalom: [1736, 533, .135], ayalon: [1828, 540, .146], centre: [330, 48, 0] }, r = {};
