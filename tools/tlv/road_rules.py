@@ -15,6 +15,7 @@ POCKET = 55              # a turning lane opens this far before its junction, m
 SOLID = 25               # the lines between the lanes are solid this far before a junction's stop line, m
 R_HAIR = dict(service=5, local=6, collector=9, link=12, arterial=15, motorway=250)       # a hairpin, a bend of more than 105 degrees
 HAIR = 105
+ISLE, PUSH = .6, .75      # (the least island between two roads side by side; how far each may move off the other: with the smoothing, inside the metre of the rule)
 LANE = dict(service=(2.75, 3.6), local=(2.75, 3.6), collector=(3.0, 3.6), link=(3.0, 4.0), arterial=(3.0, 3.6), motorway=(3.5, 3.75))
 LANE_SET = dict(service=3.0, local=3.0, collector=3.25, link=3.5, arterial=3.25, motorway=3.6)       # what a lane under the range gets
 TAPER = dict(service=5, local=8, collector=10, link=10, arterial=10, motorway=45)            # metres along for a metre across (L/W)

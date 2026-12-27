@@ -155,8 +155,10 @@
    {"at": [131.2, -1270.9], "heading": 192, "name": "דיזנגוף", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"}
   ],
   "1134738122": [
-   {"at": [-26.8, -1300.9], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
-   {"at": [181.9, -2008.7], "heading": 29, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+   {"at": [-26.8, -1300.9], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"}
+  ],
+  "815641824": [
+   {"at": [1681.2, 151.8], "heading": 28, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|through;right", "bus": "|||designated", "src": "municipal aerial 2026"}
   ],
   "1136470470": [
    {"at": [1515.0, 496.8], "heading": 90, "name": "אליעזר קפלן", "lanes": 5, "turn": "left|through|through|through|right", "bus": "|||designated|", "src": "municipal aerial 2026"}
@@ -460,7 +462,6 @@
    {"at": [-363.0, 368.1], "heading": 52, "name": "פינסקר", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
   ],
   "239173015": [
-   {"at": [-23.4, -1300.2], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
    {"at": [-2.1, -1388.6], "heading": 14, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
   ],
   "239185301": [

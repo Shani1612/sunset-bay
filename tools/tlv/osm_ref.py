@@ -116,6 +116,11 @@ def apply(J):
     for w in W.values():
         t = w['t']; v = lanes(t, t['highway'])
         if v[2] and t.get('name'): same[t['name'], t['highway'], v[1] == 0][v[:2]] += sum(math.dist(a, b) for l in w['L'] for a, b in zip(l, l[1:]))
+    only = [LineString(l) for w in W.values() if w['t'].get('access') == 'no' and w['t'].get('oneway') == 'yes' and 'designated' in (w['t'].get('psv'), w['t'].get('bus')) for l in w['L'] if len(l) > 1]
+    for i, w in W.items():                         # (a bus lane against the traffic that has a line of its own beside the street: that line is the lane, the street has none)
+        if w['t'].get('oneway') == 'yes' and 'no' in (w['t'].get('oneway:psv'), w['t'].get('oneway:bus')):
+            q = [LineString(l) for l in w['L'] if len(l) > 1]; L_ = sum(l.length for l in q)
+            if L_ and sum(l.intersection(b.buffer(9)).length for l in q for b in only) > .6 * L_: w['t'].pop('oneway:psv', None); w['t'].pop('oneway:bus', None); st['a bus lane with a line of its own'] += 1; note.append((i, 'bus lane beside', w['t'].get('name')))
     for k, e in enumerate(E):
         if 'way' not in e or e.get('mp') or e.get('ctr') or e.get('wk'): st['profile kept (Dizengoff Center, or no way)'] += 1; continue
         if not (e.get('yp') or N[e['a']].get('y') or N[e['b']].get('y')): e['p'] = [[x * 10, z * 10] for x, z in e['osm']]

@@ -224,6 +224,82 @@ def align(verbose=False):
     for i, e in enumerate(E):                      # (the arm of a roundabout, where the street parts in two: no parking, its kerb runs on with the street's)
         if i not in RING and e.get('oneway') and not e['lo'] and not e.get('mp') and (e['a'] in RN_ or e['b'] in RN_) and len(inc[e['a']]) > 2 and len(inc[e['b']]) > 2 and LEN(e) < 45:
             e['w'] -= e.get('pl', 0) + e.get('pr', 0); e['pl'] = e['pr'] = 0
+    # ---- two roads that run beside one another each stand on their own ground (a street's two carriageways, a service road, a bus road): where the
+    # map's lines leave too little room, nobody parks between them, then the lanes come down to the least of the class, then each moves off the other,
+    # both inside the metre the rules allow. What is left between them is the island, as in the aerial
+    def beside(e, f):                              # -> [(place on e, vector to f, the room that is missing)]
+        q = LineString(e['P']); r = LineString(f['P']); o = []; s = 2
+        he = (e['lf'] + e['lb']) * e['lw'] / 2; hf = (f['lf'] + f['lb']) * f['lw'] / 2
+        while s < q.length - 2:
+            a, b = q.interpolate(s), q.interpolate(s + .5); t = r.project(a)
+            if 1 < t < r.length - 1:
+                c, d = r.interpolate(t), r.interpolate(t + .5); u = ((b.x - a.x) * 2, (b.y - a.y) * 2); v = ((d.x - c.x) * 2, (d.y - c.y) * 2); w = (c.x - a.x, c.y - a.y); g = math.hypot(*w)
+                if abs(u[0] * v[0] + u[1] * v[1]) > .93 and g > 1.5:
+                    right = u[0] * w[1] - u[1] * w[0] > 0; fr = v[0] * -w[1] + v[1] * w[0] > 0      # (f to the right of e; e to the right of f)
+                    kr, kl = ('pr', 'cr'), ('pl', 'cl'); pe, pf = sum(e.get(k, 0) for k in (kr if right else kl)), sum(f.get(k, 0) for k in (kr if fr else kl))
+                    o.append((s, w, g, he + hf + pe + pf + RR.ISLE - g, right, fr))
+            s += 2
+        return o
+    ang_ = lambda e, n: (lambda P: math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]))((lambda P: [P[0], next((p for p in P[1:] if dist(p, P[0]) > 6), P[-1])])(e['P'] if e['a'] == n else e['P'][::-1]))
+    nb = collections.Counter(); OWN = lambda i: not E[i]['lo'] and i not in RING and E[i]['c'] != 'service' and not any(E[i].get(k) for k in ('mp', 'ctr', 'wk', 'sf', 'tunnel', 'dk')) and i not in survey.EDGES and E[i]['a'] != E[i]['b'] and LEN(E[i]) > 12
+    IX = [i for i in range(len(E)) if OWN(i)]; TB = shapely.STRtree([LineString(E[i]['P']) for i in IX]); PAIR = sorted({(min(i, IX[j]), max(i, IX[j])) for i in IX for j in TB.query(LineString(E[i]['P']).buffer(E[i]['w'] / 2 + 9), predicate='intersects') if IX[j] != i})
+    for i, j in PAIR:
+        e, f = E[i], E[j]
+        for x, y in ((e, f), (f, e)):              # (nobody parks between them)
+            B = [b for b in beside(x, y) if b[3] > .2]
+            if len(B) * 2 < min(12, .3 * LEN(x)): continue
+            k = 'pr' if sum(b[4] for b in B) * 2 > len(B) else 'pl'
+            if x.get(k): x['w'] = round(x['w'] - x[k], 2); x[k] = 0; nb['no parking between'] += 1
+        B = [b for b in beside(e, f) if b[3] > .2]
+        if len(B) >= 6 or len(B) * 2 > .5 * LEN(e):
+            for x in (e, f):
+                lo = RR.LANE[x['c']][0]
+                if x['lw'] > lo + .02 and not x.get('tw'): n = max(1, x['lf'] + x['lb']); l = max(lo, x['lw'] - max(b[3] for b in B) / n); x['w'] = round(x['w'] - (x['lw'] - l) * n, 2); x['lw'] = round(l, 2); nb['lanes narrower'] += 1
+    for e in E:                                    # (nobody parks on the way down into a tunnel)
+        if (e.get('name') or '').startswith('מנהרת') and (e.get('pl') or e.get('pr')): e['w'] = round(e['w'] - (e.get('pl') or 0) - (e.get('pr') or 0), 2); e['pl'] = e['pr'] = 0; nb['no parking into a tunnel'] += 1
+    # (one street is one street: the lanes stay as narrow on its next piece, and a short piece between two without parking has none; else its lines jump aside at every node)
+    for _ in range(12):
+        ch = 0
+        for n, L in inc.items():
+            R_ = [i for i in L if E[i]['c'] != 'service']
+            for i in R_:
+                for j in R_:
+                    a, b = E[i], E[j]
+                    if i == j or a.get('name') != b.get('name') or not (OWN(i) or LEN(a) <= 12) or b['lo'] or b.get('ctr') or b.get('mp') or b.get('wk') or j in survey.EDGES or i in RING or j in RING or abs(abs((ang_(a, n) - ang_(b, n) + math.pi) % (2 * math.pi) - math.pi) - math.pi) > .5: continue
+                    if a['lf'] + a['lb'] == b['lf'] + b['lb'] and b['lw'] - a['lw'] > .02 and a['lw'] >= RR.LANE[b['c']][0] and len(R_) < 4: m = b['lf'] + b['lb']; b['w'] = round(b['w'] - (b['lw'] - a['lw']) * m, 2); b['lw'] = a['lw']; ch += 1
+                    if LEN(b) < 32:
+                        same_ = (a['b'] == n) != (b['b'] == n)
+                        for q, r in (('pl', 'pl'), ('pr', 'pr')) if same_ else (('pl', 'pr'), ('pr', 'pl')):
+                            if b.get(r) and not a.get(q): b['w'] = round(b['w'] - b[r], 2); b[r] = 0; ch += 1
+        nb['pieces like the one before'] += ch
+        if not ch: break
+    PU = collections.defaultdict(lambda: [0., 0.]); IXS = {}
+    for i, j in PAIR:                              # (what is still missing: half each, never more than PUSH, fading out at a node the two share)
+        for a, b in ((i, j), (j, i)):
+            B = [q for q in beside(E[a], E[b]) if q[3] > .05]
+            if len(B) < 4: continue
+            for s_, w, g, m, _, _ in B: v = IXS.setdefault(a, {}).setdefault(s_, [0., 0.]); d = min(m / 2, RR.PUSH) / g; v[0] -= w[0] * d; v[1] -= w[1] * d
+    ND = collections.defaultdict(list)
+    for i, M in IXS.items():
+        e = E[i]; R = resample(e['P'], 1.5); q = LineString(R); L_ = q.length; ks = sorted(M); sm = []
+        for p_ in R:
+            s_ = q.project(Point(p_)); W_ = [(max(0, 1 - abs(s_ - k) / 14), M[k]) for k in range(int(s_ // 2 * 2) - 14, int(s_ // 2 * 2) + 16, 2) if k in M]; t_ = sum(max(0, 1 - abs(s_ - k) / 14) for k in range(int(s_ // 2 * 2) - 14, int(s_ // 2 * 2) + 16, 2) if 2 <= k < L_ - 2) or 1
+            v = (sum(a * b[0] for a, b in W_) / t_, sum(a * b[1] for a, b in W_) / t_); l = math.hypot(*v); c = min(1, RR.PUSH / l) if l > 0 else 0; sm.append((v[0] * c, v[1] * c))
+        e['P0_'] = [XY0[e['a']]] + list(e['P'][1:-1]) + [XY0[e['b']]]; e['P'] = [(p_[0] + v[0], p_[1] + v[1]) for p_, v in zip(R, sm)]; nb['moved off one another'] += 1
+        ND[e['a']].append((i, sm[0])); ND[e['b']].append((i, sm[-1]))
+    for n, L in ND.items():                        # (the node goes with its road; one that two such roads share stays)
+        v = (sum(b[0] for _, b in L) / len(L), sum(b[1] for _, b in L) / len(L))
+        if n in pin or any(E[i]['lo'] for i in inc[n]) or N[n].get('y'): continue
+        XY[n] = XY0[n] = (XY[n][0] + v[0], XY[n][1] + v[1])
+        for i in inc[n]:                           # (the shift fades along the road over 25 m: no jog at the node)
+            e = E[i]
+            if (i, n) in OFF: continue
+            e.setdefault('P0_', list(e['P'])); R = resample(e['P'], 1.5); R = R if e['a'] == n else R[::-1]; dx, dz = XY[n][0] - R[0][0], XY[n][1] - R[0][1]; l = 0; o = []; D_ = min(25, LEN(e) * .9)
+            for t, p_ in enumerate(R): l += dist(p_, R[t - 1]) if t else 0; f_ = max(0, 1 - l / D_); f_ = f_ * f_ * (3 - 2 * f_); o.append((p_[0] + dx * f_, p_[1] + dz * f_))
+            e['P'] = o if e['a'] == n else o[::-1]
+    for n in ND:
+        for i in inc[n]: e = E[i]; e['P'] = [XY[e['a']] if (i, e['a']) not in OFF else e['P'][0]] + list(e['P'][1:-1]) + [XY[e['b']] if (i, e['b']) not in OFF else e['P'][-1]]
+    if verbose: print('roads side by side', dict(nb))
     # ---- the strokes: streets that run on into one another
     nxt = {}; APART = set()
     ang = lambda i, n: (lambda P: math.atan2(P[1][1] - P[0][1], P[1][0] - P[0][0]))((lambda P: [P[0], next((p for p in P[1:] if dist(p, P[0]) > 6), P[-1])])(E[i]['P'] if E[i]['a'] == n else E[i]['P'][::-1]))
@@ -324,6 +400,9 @@ def align(verbose=False):
                 for t in range(a, b + 1):
                     d_ = o_.distance(Point(P[t]))
                     LM[t] = min(LM[t], max(.1, .9 - d_) if d_ < .95 else .3)
+            elif E[i].get('P0_'):                  # (it has moved off the road beside it: what is left of the metre)
+                o_ = LineString(E[i].get('osm') or E[i]['P0_'])
+                for t in range(a, b + 1): LM[t] = min(LM[t], max(.25, LIM - o_.distance(Point(P[t]))))
             elif E[i]['lo'] or E[i].get('dk'): LM[a:b + 1] = np.minimum(LM[a:b + 1], LIM)
         n_ = len(P) - 1; lp = id(S) in LOOP; fix = {k + n_ * j: v if v > 1e4 else 1.5 for k, v in fix.items() for j in range(3)} if lp else fix
         hair = 1e9

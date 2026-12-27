@@ -1,8 +1,8 @@
-"""The crossings really painted on the streets, and where the streets can't be seen from above, out of the municipality's aerial picture of 2023
-(gisn.tel-aviv.gov.il, IView2Ortho2023WM). Out: zebra_seen.json.gz, for the `cross` step of roads_steps.py: seen / weak [x, z, across x, across z,
+"""The crossings really painted on the streets, and where the streets can't be seen from above, out of the municipality's aerial pictures
+(gisn.tel-aviv.gov.il, IView2Ortho2026WM, and 2023 where trees or shade hide it in 2026: zebra_merge.py). Out: zebra_seen.json.gz, for the `cross` step of roads_steps.py: seen / weak [x, z, across x, across z,
 length, how even the stripes are 0-1], hid / see: places along the streets that a tree or deep shade hides, or that are in plain view.
 A crossing is a white wave of 0.85-1.3 m along a line over the street, in step over 4.5 m of it and over the crossing's own width.
-Run: python (numpy, scipy, PIL) tools/tlv/zebra.py PICTURES_DIR   (about 5 minutes; the pictures are kept in the directory, not in the repo)"""
+Run: python (numpy, scipy, PIL) tools/tlv/zebra.py PICTURES_DIR [YEAR], then zebra_merge.py   (about 5 minutes; the pictures are kept in the directory, not in the repo)"""
 
 import functools, gzip, json, math, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
@@ -10,8 +10,8 @@ from multiprocessing import Pool
 import numpy as np
 from PIL import Image
 from scipy.ndimage import uniform_filter1d
-D = os.path.dirname(os.path.abspath(__file__)); O = sys.argv[1] if len(sys.argv) > 1 else '.'
-E = json.load(open(D + '/../../city/assets/tlv/roads.json.txt'))['edges']; SV = 'https://gisn.tel-aviv.gov.il/arcgis/rest/services/WM/IView2Ortho2023WM/MapServer/'
+D = os.path.dirname(os.path.abspath(__file__)); O = sys.argv[1] if len(sys.argv) > 1 else '.'; YEAR = sys.argv[2] if len(sys.argv) > 2 else '2026'
+E = json.load(open(D + '/../../city/assets/tlv/roads.json.txt'))['edges']; SV = 'https://gisn.tel-aviv.gov.il/arcgis/rest/services/WM/IView2Ortho' + YEAR + 'WM/MapServer/'
 def fetch():                                       # (squares of 250 m, 2000 pixels each)
     ll = lambda x, z: (34.7741 + x / (111320 * math.cos(math.radians(32.0778))), 32.0778 - z / 110574); m = lambda p: (math.radians(p[0]) * 6378137, math.log(math.tan(math.pi / 4 + math.radians(p[1]) / 2)) * 6378137)
     T = {(math.floor(p[0] / 2500), math.floor(p[-1] / 2500)) for e in E if e['type'] != 'motorway' for p in e['p'] if -1500 < p[0] / 10 < 2600 and -2300 < p[-1] / 10 < 2400}
@@ -73,8 +73,8 @@ def job(k):
 
 def write(keep, hid, see):
     G = lambda f: [[round(o[4], 1), round(o[5], 1), round(o[6], 2), round(o[7], 2), round(o[2], 1), round(o[3], 2)] for o in keep if f(o)]; ok = lambda o: o[2] >= 3.1 and o[3] >= .46 or o[3] >= .52
-    d = dict(attribution='Tel Aviv-Yafo Municipality, orthophoto 2023', seen=G(ok), weak=G(lambda o: not ok(o)), hid=sorted(set(map(tuple, hid))), see=sorted(set(map(tuple, see))))
-    with gzip.GzipFile(D + '/zebra_seen.json.gz', 'wb', mtime=0) as f: f.write(json.dumps(d, separators=(',', ':')).encode())
+    d = dict(attribution='Tel Aviv-Yafo Municipality, orthophoto ' + YEAR, seen=G(ok), weak=G(lambda o: not ok(o)), hid=sorted(set(map(tuple, hid))), see=sorted(set(map(tuple, see))))
+    with gzip.GzipFile(O + '/zebra_' + YEAR + '.json.gz', 'wb', mtime=0) as f: f.write(json.dumps(d, separators=(',', ':')).encode())
     print({k: len(v) for k, v in d.items()})
 def sight():
     B={}

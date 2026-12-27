@@ -511,7 +511,9 @@ def whole(c):                                     # (the junction with the nodes
     return sorted(c)
 # ---- what is really painted (tools/tlv/zebra.py, from the municipality's aerial picture of 2023): a crossing is laid where one is seen; one that only
 # the map or the rule has is laid only where the picture can't tell (a tree, deep shade) or shows a trace of it
-SEEN = json.load(gzip.open(D + '/zebra_seen.json.gz')); WEAK = STRtree([Point(q[:2]) for q in SEEN['weak'] + SEEN['seen'] if q[5] >= .45 or q[4] >= 4.5]); HIDP = STRtree([Point(q) for q in SEEN['hid']]); VISP = STRtree([Point(q) for q in SEEN['see']]); VP_ = [Point(q) for q in SEEN['see']]; HP_ = [Point(q) for q in SEEN['hid']]
+DROP_ = json.load(open(D + '/cross_drop.json')) if os.path.exists(D + '/cross_drop.json') else []
+# (a short faint one where a crossing was left out is a car's roof or a kerb, not paint)
+SEEN = json.load(gzip.open(D + '/zebra_seen.json.gz')); WEAK = STRtree([Point(q[:2]) for q in SEEN['weak'] + SEEN['seen'] if (q[5] >= .45 or q[4] >= 4.5) and not (q[4] < 4.5 and any(math.dist(q[:2], y) < 9 for y in DROP_))]); HIDP = STRtree([Point(q) for q in SEEN['hid']]); VISP = STRtree([Point(q) for q in SEEN['see']]); VP_ = [Point(q) for q in SEEN['see']]; HP_ = [Point(q) for q in SEEN['hid']]
 LOTB = LOT.buffer(1); prepare(LOTB)
 def may(c, m=7):                                   # (may there be a crossing here, by the picture?)
     p = Point(c)
@@ -664,15 +666,22 @@ SQA = []; SQC = []; SQZ = []; SQD = []; KZ = []; nsq = [0, 0, 0]; HB_ = Cut(BL.b
 for i_ in json.load(open(D + '/paint/islands.json'))['islands']:      # (an island seen in the aerial that OSM doesn't have)
     g = Polygon(i_['p']); SQC.append((tuple(g.centroid.coords[0]), g)); SQZ.append((True, g))
     for n_ in [n for n, z in enumerate(ZQ) if g.contains(Point(z[:2]))][::-1]: i = next(i for i, x in enumerate(ZX) if x is LQ[n_][0]); del ZX[i], LQ[n_], ZQ[n_]
+ndr = 0      # (crossings the checker found with no way to join a pavement, or beside another one: python roads_check.py ... --drop writes them, the next build lays none there)
+for x_, z_ in DROP_:
+    # (its middle within 7 m; one that still runs over both carriageways has its middle far from the half the checker saw, and there may be two of them)
+    n_ = min(range(len(ZQ)), key=lambda n: math.dist(ZQ[n][:2], (x_, z_)), default=None); out_ = [n for n in range(len(ZQ)) if not survey.inside(*ZQ[n][:2]) and (n == n_ and math.dist(ZQ[n][:2], (x_, z_)) < 7 or LQ[n][0].buffer(.6).contains(Point(x_, z_)))]
+    for n in out_[::-1]: i = next(i for i, x in enumerate(ZX) if x is LQ[n][0]); del ZX[i], LQ[n], ZQ[n]
+    ndr += len(out_); say('left out at', x_, z_, len(out_))
+say('crossings that can not be joined, left out', ndr, 'of', len(DROP_))
 def apart_(z, p): return abs((p[0] - z[0]) * z[2] + (p[1] - z[1]) * z[3])
 for z in [z for z in ZQ if not survey.inside(*z[:2]) and (not seen_(z) or 12 < min((apart_(z, g.coords[0]) for g in WEAK.geometries[WEAK.query(LQ[ZQ.index(z)][0], predicate='dwithin', distance=20)]), default=0))]:      # (one that ended up too far from the painted one of the picture: to it, if there is room)
     P_ = sorted((apart_(z, p), p) for g in WEAK.geometries for p in [g.coords[0]] if apart_(z, p) < 24 and abs((p[1] - z[1]) * z[2] - (p[0] - z[0]) * z[3]) < z[5] + 4)
     for _, p in P_[:3]:
         k_ = (p[0] - z[0]) * z[2] + (p[1] - z[1]) * z[3]; b = fit((z[0] + z[2] * k_, z[1] + z[3] * k_), (-z[3], z[2]), z[6])
-        if b is None: continue
+        if b is None or any(math.dist(b[1], q) < 12 for q in DROP_): continue      # (nor back to a place it was left out of)
         n_ = next(n for n, y in enumerate(ZQ) if y is z); i = next(i for i, x in enumerate(ZX) if x is LQ[n_][0]); kept = ZX[i], LQ[n_], ZQ[n_]; del ZX[i], LQ[n_], ZQ[n_]
         lay(b, kept[2][6], kept[1][1])
-        if seen_(ZQ[-1]) and abs(k_) > 6 and all(apart_(ZQ[-1], y) > RR.CROSS_APART + .4 for y in ZQ[:-1] if math.dist(y[:2], ZQ[-1][:2]) < 18): break
+        if seen_(ZQ[-1]) and abs(k_) > 6 and all(apart_(ZQ[-1], y) > RR.CROSS_APART + .4 for y in ZQ[:-1] if math.dist(y[:2], ZQ[-1][:2]) < 18): say('to the painted one', [round(q) for q in (*z[:2], *b[1])]); break
         ZX.pop(), LQ.pop(), ZQ.pop(); ZX.append(kept[0]); LQ.append(kept[1]); ZQ.append(kept[2])
 for g in polys(isl):                               # (a small bay in a big island's kerb, where no car goes: closed)
     if g.area < 100: continue
@@ -772,6 +781,14 @@ if SQA or SQC:
     for g in zp:
         q = g.buffer(5); u_ = unary_union([c.at(q).intersection(q) for c in (RC2, IC2, WC2)]); fl_ += [h for h in polys(u_.buffer(.2).buffer(-.2).difference(u_).difference(BL)) if h.area > .001 and h.distance(q.boundary) > .3 and h.distance(RC2.at(h.buffer(.1))) < .01]
     if fl_: R = unary_union([R, unary_union(fl_).buffer(.01).difference(unary_union([isl.intersection(unary_union(fl_).buffer(1)), W.intersection(unary_union(fl_).buffer(1))]))])
+    ad = []; hold_ = unary_union([Polygon()] + [KZ[k][2] for k in range(len(KZ))])      # (a tooth of kerb left beside a crossing's straight end: drawn in along the road over three times its size, as at every other step)
+    for c_, x_, y_, w_, b_ in RR.steps(R):
+        p_ = Point(x_)
+        if w_ < 1 or not len(J3_.query(p_.buffer(26), predicate='intersects')) or survey.inside(*x_) or not any(g.distance(p_) < 9 for g in SQD): continue
+        l = math.dist(x_, y_); k = min(w_ * RR.PARK_TAPER, l * .9) / l; g = Polygon([c_, x_, (x_[0] + (y_[0] - x_[0]) * k, x_[1] + (y_[1] - x_[1]) * k)]).buffer(0).buffer(.12, join_style=2)
+        ad += polys(g.difference(unary_union([hold_, BL])))
+    if ad: g = unary_union(ad); R = unary_union([R, g.buffer(.01)]); W = W.difference(g); isl = isl.difference(g)
+    say('teeth beside the crossings drawn in', len(ad))
     ALL = R
     AP = [q for i in range(-11, 22) for c_ in [clip(ALL, i * 125, -2300, i * 125 + 125, 2400)] for j in range(-19, 20) for q in polys(c_.intersection(box(i * 125, j * 125, i * 125 + 125, j * 125 + 125)))]; AT = STRtree(AP)
     for g in (R, isl, W): prepare(g)
@@ -1172,6 +1189,20 @@ for s, (A_, r_, *_) in zip(survey.ALL, SVS):
     for x, y, k, m in s['arrow']: q = E[k]['q']; t = q.project(Point(x, y)); a, b = q.interpolate(max(0, t - 1)), q.interpolate(min(q.length, t + 1)); l = a.distance(b); AR.append([x, y, round((b.x - a.x) / l, 3), round((b.y - a.y) / l, 3), 1, m])
     for g in [g for L_ in BIK.values() for g in L_]: BK.append([v for p in g for v in p]); MK += [(7, -1, q) for p in ((g[0], g[1]), (g[3], g[2])) for q in bits_(LineString(p).intersection(r_.buffer(-.28)), Polygon())]
 # @step out
+def straight_(h):                                  # (a line that hooks aside where the lanes change is cut back to its straight part)
+    c = list(h.coords)
+    for _ in range(2):
+        for i in range(1, len(c) - 1):
+            if LineString(c[:i + 1]).length > 12: break
+            if abs(RR.turn(c[i - 1], c[i], c[i + 1])) > RR.LINE_BEND + 2: return straight_(LineString(c[i:])) if len(c) - i > 1 and LineString(c[i:]).length >= RR.LINE_MIN else None
+        l = 0; t_ = 0
+        for i in range(1, len(c) - 1):             # (or that turns by more than 40 degrees over its first metres)
+            l += math.dist(c[i - 1], c[i]); t_ += RR.turn(c[i - 1], c[i], c[i + 1])
+            if l > 9: break
+        if abs(t_) > 40: return straight_(LineString(c[i:])) if len(c) - i > 1 and LineString(c[i:]).length >= RR.LINE_MIN else None
+        c = c[::-1]
+    return LineString(c)
+n0_ = len(MK); MK = [(kd, k, straight_(h) if k >= 0 and kd in (0, 1, 3, 4, 5, 10) and not survey.inside(*h.coords[0]) else h) for kd, k, h in MK]; ch_ = sum(m[2] is None for m in MK); MK = [m for m in MK if m[2] is not None]; say('hooked lines taken off', ch_)
 prepare(GR); palm = []; PG_ = {}
 for e in flat:
     if e['inJ'] or not (e['ml'] or e['mr']): continue

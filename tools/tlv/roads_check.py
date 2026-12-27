@@ -381,7 +381,7 @@ ENDS = STRtree([Point(N[n][:2]) for n, L in inc.items() if len(L) == 1])      # 
 for n, L in inc.items():
     if len(L) < 3 or any(e['lo'] for e in L): continue
     d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
-    f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
+    f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.buffer(.05).intersection(edge_).length > 14])      # (a block's kerb, not an island's tip or a car park's divider; a street's middle is longer than the circle, but narrow where it leaves it)
     for b2_, b, _, w, _ in RR.steps(g):
         if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True).buffer(2.5), predicate='intersects')) and (w > 3 or w < 1.7): continue      # (the straight piece of kerb a crossing comes to: rule 6)
         if w < 1.6 and len(ZN_.query(Point(b).buffer(4), predicate='intersects')) > 1: continue      # (the round nose of a street's middle, between its two crossings)
@@ -425,6 +425,22 @@ for e in E.values():
     if (e.get('bf') or e.get('bb')) and not survey.inside(*m, 40) and not BUS8(e): bad('bus lane without a source', *m, 'edge %d %s' % (e['k'], e['name']))
     if e['hl'] + e['hr'] < (e['lf'] + e['lb']) * 2.7 - .05 and e['c'] != 'service': bad('more lanes than its width holds', *m, 'edge %d: %d lanes in %.1f m' % (e['k'], e['lf'] + e['lb'], e['hl'] + e['hr']))
 if SRC8: print('approaches with arrows, by their source:', dict(SRC8))
+# ---- two roads that lie over one another (each stands on its own ground: only where they part or join, 35 m from a shared node, 90 m for a slip road, may they touch)
+OV = [e for e in E.values() if not e['inJ'] and e['type'] != 'service' and not e.get('lo') and e['s1'] - e['s0'] > 20 and len(e['P']) > 1 and not survey.inside(*e['P'][len(e['P']) // 2])]; OQ = [LineString(e['P']) for e in OV]; OT = STRtree(OQ)
+for i, e in enumerate(OV):
+    for j in OT.query(OQ[i].buffer(18)):
+        f = OV[j]
+        if j <= i or f['y'] != e['y']: continue
+        n = 0; top = 0; at = None; near = [J['n'][k][:2] for k in {e['a'], e['b']} & {f['a'], f['b']}]; far = 90 if e['type'].endswith('_link') or f['type'].endswith('_link') or e['c'] == f['c'] == 'arterial' else 35
+        for s in range(int(e['s0']) + 2, int(e['s1']) - 2, 2):
+            p, p2 = OQ[i].interpolate(s), OQ[i].interpolate(s + 1); t = OQ[j].project(p)
+            if not f['s0'] + 1 < t < f['s1'] - 1 or any(math.dist((p.x, p.y), k) < far for k in near): continue
+            q, q2 = OQ[j].interpolate(t), OQ[j].interpolate(t + 1); u = (p2.x - p.x, p2.y - p.y); v = (q2.x - q.x, q2.y - q.y); c = u[0] * v[0] + u[1] * v[1]
+            if abs(c) < .93: continue
+            d = (q.y - p.y) * u[0] - (q.x - p.x) * u[1]; r = d > 0; m = (e['hr'] if r else e['hl']) + (f['hl'] if r == (c > 0) else f['hr']) - abs(d)
+            if m > .8: n += 2; at = at or p
+            top = max(top, m)
+        if n >= 20: bad('roads over one another', at.x, at.y, 'edges %d %d %s: %.1f m, for %d m' % (e['k'], f['k'], e['name'], top, n))
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:
@@ -450,4 +466,14 @@ for k in sorted(F, key=lambda k: -len(F[k])):
 print('roads', len(E), 'markings', len(J['mk']), 'junctions', len(NJ), '| ERRORS', tot, '| %.0f s' % (time.time() - t0))
 if '-o' in sys.argv: json.dump(F, open(sys.argv[sys.argv.index('-o') + 1], 'w'), ensure_ascii=False)
 if '-t' not in sys.argv: json.dump(F, open(os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/roads_faults.json', 'w'), ensure_ascii=False)      # (for the game's ?roads=1)
+if '--drop' in sys.argv:                           # (for the next build: roads_steps.py lays no crossing there)
+    f_ = os.path.dirname(os.path.abspath(__file__)) + '/cross_drop.json'; o_ = json.load(open(f_)) if os.path.exists(f_) else []; PQ_ = STRtree([Point(q[:2]) for q in PIC['seen']])
+    for k in ('crossing that ends on an island', 'crossing not joined to a pavement', 'crossing that stops short of its kerb', 'crooked kerb at a crossing', 'crossing that is not in the picture', 'two crossings side by side'):
+        for x, z, _ in F.get(k, []):
+            L_ = [y for y in ZR if math.dist(y[:2], (x, z)) < (14 if k[0] == 't' else 9)]
+            if k[0] == 't': L_ = [max(sorted(L_, key=lambda y: math.dist(y[:2], (x, z)))[:2], key=lambda y: Point(y[:2]).distance(PQ_.geometries[PQ_.nearest(Point(y[:2]))]))] if L_ else []      # (of the two, the one farther from what is painted)
+            else: L_ = sorted(L_, key=lambda y: math.dist(y[:2], (x, z)))[:1]
+            for y in L_:
+                if all(math.dist(y[:2], q) > 1 for q in o_): o_.append([round(y[0], 1), round(y[1], 1)])
+    json.dump(o_, open(f_, 'w')); print('crossings to leave out', len(o_))
 sys.exit(1 if tot else 0)
