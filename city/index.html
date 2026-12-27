@@ -5691,7 +5691,12 @@ function tlvMarina(){fetch('assets/graphics/marina.json.txt').then(r=>r.json()).
     for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(V,[])){tlvTriUp(land,[o[i][0],y,o[i][1]],[o[j][0],y,o[j][1]],[o[k][0],y,o[k][1]]);tlvGyAdd([o[i],o[j],o[k]],0.02);}
     o.forEach((p,i)=>{const q=o[(i+1)%o.length],L=Math.hypot(q[0]-p[0],q[1]-p[1]);wall(conc,p,q,SEA_Y-1.2,y,[s,s+L]);s+=L;});}
   const boats=[[],[],[]],H=(a,b)=>{const v=Math.sin(a*12.9898+b*78.233)*43758.5453;return v-Math.floor(v);},py=SEA_Y+0.55;
-  for(let z=-1005;z<=-845;z+=27){const x1=tlvShoreAt(z)+1;let x0=x1-6;while(x0>x1-150&&inB(x0-24,z)&&inB(x0-24,z+10)&&inB(x0-24,z-10))x0-=1;if(x1-x0<25)continue;
+  // (the two long jetties, the one across and the quay, each boat with its stern to them: from the municipality's aerial picture)
+  if(TLVD.bch)for(const [ax,az,bx,bz,w,L0,sd,st] of [[-657.2,-1017.6,-684,-885,4.0,7.4,3,4.9],[-605.1,-1005.5,-634.1,-860.1,2.8,6.6,3,4.7],[-669.3,-944.8,-578,-927.2,3.6,0,0,1],[-564,-995,-590,-863,0,4.6,1,4.6]]){
+    const L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,h=w/2,c=(s,o)=>[ax+ux*s-uz*o,az+uz*s+ux*o],V=(q,Y)=>[q[0],Y,q[1]];
+    if(w)for(let s=0;s<L;s+=8){const e=Math.min(L,s+8),q=[c(s,-h),c(e,-h),c(e,h),c(s,h)];tlvQuadUp(wood,...q.map(p=>V(p,py)));q.forEach((p,i)=>wall(wood,p,q[(i+1)%4],py-0.7,py,[0,3]));tlvGyAdd(q,py);}
+    for(const sg of [1,-1]){if(!(sd&(sg>0?1:2)))continue;for(let s=3;s<L-3;s+=st){if(H(s,ax*sg)<0.10||w>2&&Math.abs(s-(ax<-650?74:64))<4.5)continue;const p=c(s,sg*(h+L0)),k=H(p[0],p[1]),dx=-uz*sg,dz=ux*sg;boats[k<0.55?0:k<0.72?1:2].push([p[0],SEA_Y,p[1],Math.atan2(dx,dz)+Math.PI+(H(p[1],s)-0.5)*0.08]);}}}
+  else for(let z=-1005;z<=-845;z+=27){const x1=tlvShoreAt(z)+1;let x0=x1-6;while(x0>x1-150&&inB(x0-24,z)&&inB(x0-24,z+10)&&inB(x0-24,z-10))x0-=1;if(x1-x0<25)continue;
     const b=(ax,bx,az,bz)=>{tlvQuadUp(wood,[ax,py,az],[bx,py,az],[bx,py,bz],[ax,py,bz]);const q=[[ax,az],[bx,az],[bx,bz],[ax,bz]];q.forEach((p,i)=>wall(wood,p,q[(i+1)%4],py-0.7,py,[0,3]));tlvGyAdd(q,py);};
     b(x0,x1,z-1.1,z+1.1);
     for(const sg of [1,-1])for(let x=x0+2.4;x<x1-5;x+=4.7){if(H(x,z*sg)<0.13)continue;const k=H(z,x*sg),n=k<0.52?0:k<0.70?1:2;if(!inB(x,z+sg*13))continue;boats[n].push([x,SEA_Y,z+sg*7.0,(H(x,sg)<0.8)===(sg>0)?Math.PI:0]);}}

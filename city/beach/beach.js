@@ -39,7 +39,8 @@ B.paveMat=()=>{const m=new THREE.MeshStandardMaterial({roughness:0.88,metalness:
     s.vertexShader='attribute float kd;attribute float ku;varying float vK;varying float vU;varying vec3 vB;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvK=kd;vU=ku;vB=(modelMatrix*vec4(transformed,1.0)).xyz;');
     s.fragmentShader='varying float vK;varying float vU;varying vec3 vB;uniform float bT;uniform float bWet;float bR=0.88;\n'+N2+s.fragmentShader.replace('#include <map_fragment>',`{vec2 q=vB.xz;float px=length(fwidth(q)),nr=1.0-smoothstep(0.012,0.09,px),k=floor(vK+0.5);float big=bN(q*0.13)*0.6+bN(q*0.9)*0.4;vec3 c=vec3(0.5);
       vec2 r=vec2(q.x*0.963-q.y*0.269,q.x*0.269+q.y*0.963);     // (the slabs lie along the shore)
-      if(k<0.5||k>9.5&&k<10.5){      // grey slabs, and circles of broken stone among them
+      if(k>11.5){c=vec3(0.072,0.072,0.074)*(0.92+0.10*bN(q*14.0)+0.14*bN(q*0.35));}
+      else if(k<0.5||k>9.5&&k<10.5){      // grey slabs, and circles of broken stone among them
         vec2 a=bS(r,vec2(0.9,0.6));float in_=0.0;
         for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 g=floor(r/11.0)+vec2(float(x),float(y)),o=bH(g+3.7);if(o.x*o.y>0.42)continue;float R=1.6+4.2*bH(g+9.1).x,d=length(r-(g+0.2+0.6*o)*11.0);if(d<R)in_=mod(floor((R-d)/1.35),2.0)<0.5?1.0:0.0;}
         vec2 v=bV(r*3.1);float j=in_>0.5?smoothstep(0.03,0.10,v.x):smoothstep(0.004,0.016,a.x);float sh=in_>0.5?v.y:a.y;
@@ -49,10 +50,10 @@ B.paveMat=()=>{const m=new THREE.MeshStandardMaterial({roughness:0.88,metalness:
         vec2 p2=vec2(vU-(sd<0.5?13.0:0.0),abs(z-(cell+0.5)*9.5)-9.5);float d2=length(p2*vec2(0.86,1.0));d=d<8.6?d:d2;
         float st=smoothstep(0.42,0.46,abs(fract(d/2.5)-0.5)*1.0+0.19),v=bS(r,vec2(0.10,0.10)).y,j=smoothstep(0.004,0.018,bS(r,vec2(0.10,0.10)).x);
         c=mix(vec3(0.46,0.42,0.345),vec3(0.17,0.165,0.155),st)*(0.86+0.28*v)*mix(1.0,0.7+0.3*j,nr);}
-      else if(k<2.5){vec2 a=bS(r,vec2(1.2,0.8));c=vec3(0.315,0.290,0.245)*(0.88+0.2*a.y)*mix(1.0,0.62+0.38*smoothstep(0.003,0.014,a.x),nr);}
+      else if(k<2.5){vec2 a=bS(r,vec2(1.2,0.8));c=vec3(0.270,0.252,0.218)*(0.88+0.2*a.y)*mix(1.0,0.62+0.38*smoothstep(0.003,0.014,a.x),nr);}
       else if(k<4.5){        // boards, laid across, in long gentle waves
         float y=r.y+0.35*sin(r.x*0.21),b=y/0.142,i=floor(b),e=min(fract(b),1.0-fract(b))*0.142;vec2 h=bH(vec2(i,floor(r.x/3.2+bH(vec2(i,1.0)).x)));
-        c=mix(vec3(0.235,0.170,0.112),vec3(0.285,0.255,0.215),h.x)*(0.85+0.3*bN(vec2(r.x*1.3,i*3.0)))*mix(0.86,smoothstep(0.002,0.009,e)*0.75+0.25,nr);bR=0.8;}
+        c=mix(vec3(0.150,0.112,0.078),vec3(0.190,0.172,0.148),h.x)*(0.85+0.3*bN(vec2(r.x*1.3,i*3.0)))*mix(0.86,smoothstep(0.002,0.009,e)*0.75+0.25,nr);bR=0.8;}
       else if(k<5.5)c=vec3(0.47,0.30,0.155)*(0.93+0.12*bN(q*3.0));
       else if(k<6.5){float w=bN(q*1.4+bT*0.5)+bN(q*1.9-bT*0.4),ca=pow(1.0-abs(w-1.0),7.0),ln=max(step(1000.0,q.y),smoothstep(0.10,0.14,abs(fract(r.y/2.5)-0.5)));c=mix(vec3(0.02,0.10,0.17),vec3(0.055,0.40,0.50),ln)+0.05*ca*nr;bR=0.08;}
       else if(k<7.5){c=vec3(0.075,0.075,0.077)*(0.95+0.1*bN(q*14.0));vec2 p=vec2(r.x,r.y/2.5);float ln=(1.0-smoothstep(0.05,0.07,abs(fract(p.y)-0.5)*2.5))*step(mod(r.x,16.5),10.0);c=mix(c,vec3(0.45),ln*0.8);}
@@ -62,15 +63,15 @@ B.paveMat=()=>{const m=new THREE.MeshStandardMaterial({roughness:0.88,metalness:
       diffuseColor.rgb=c*(k>6.5&&k<7.5?0.95+0.08*big:0.86+0.24*big)*mix(1.0,0.62,bWet*step(bR,2.0)*step(0.5,bR));bR=mix(bR,0.30,bWet*0.7*step(0.5,bR));}`)
       .replace('#include <roughnessmap_fragment>','float roughnessFactor=bR;');};
   m.customProgramCacheKey=()=>'bchPave';return m;};
-const KD={p:0,w:1,c:2,d:4,t:5,b:6,a:7,y:8,q:9,s:11},LY={c:0.150,p:0.150,d:0.152,a:0.151,t:0.156,b:0.160,q:0.100,y:0.162,w:0.156};
+const KD={p:0,w:1,c:2,d:4,t:5,b:6,a:7,y:8,q:9,s:11,r:12},LY={r:0.03,c:0.150,p:0.150,d:0.152,a:0.151,t:0.156,b:0.160,q:0.100,y:0.162,w:0.156};
 B.ground=()=>{const V=THREE.Vector2,cells={},cell=z=>cells[Math.floor(z/500)]||(cells[Math.floor(z/500)]={P:[],K:[],U:[]});
   const tri=(C,a,b,c,k,u)=>{const up=(b[2]-a[2])*(c[0]-a[0])-(b[0]-a[0])*(c[2]-a[2])>=0,L=up?[[a,0],[b,1],[c,2]]:[[a,0],[c,2],[b,1]];for(const [p,i] of L){C.P.push(p[0],p[1],p[2]);C.K.push(k);C.U.push(u?u[i]:0);}};
   const skirt=[];for(const [k,o,...hh] of D.areas){const rs=[o,...hh].map(r=>r.map(p=>[p[0]/10,p[1]/10])),pt=[].concat(...rs);let T=[];try{T=THREE.ShapeUtils.triangulateShape(rs[0].map(p=>new V(p[0],p[1])),rs.slice(1).map(r=>r.map(p=>new V(p[0],p[1]))));}catch(e){}
-    for(const [a,b,c] of T){const [p,q,r]=[a,b,c].map(i=>pt[i]);if(k!=='y'&&k!=='q'&&k!=='b'){const t=triNew(p[0],p[1],q[0],q[1],r[0],r[1]);t.y=k==='g'?0.17:PV;t.is=1;triCells(t,TLVR.gy,8);}if(k==='w')continue;if(k==='g'){tlvTriUp(tlvCell(p[0],p[1]).b.park,[p[0],0.17,p[1]],[q[0],0.17,q[1]],[r[0],0.17,r[1]]);continue;}
+    for(const [a,b,c] of T){const [p,q,r]=[a,b,c].map(i=>pt[i]);if(k!=='y'&&k!=='q'&&k!=='b'&&k!=='r'){const t=triNew(p[0],p[1],q[0],q[1],r[0],r[1]);t.y=k==='g'?0.17:PV;t.is=1;triCells(t,TLVR.gy,8);}if(k==='w')continue;if(k==='g'){tlvTriUp(tlvCell(p[0],p[1]).b.park,[p[0],0.17,p[1]],[q[0],0.17,q[1]],[r[0],0.17,r[1]]);continue;}
       const y=LY[k]||PV;tri(cell(p[1]),[p[0],y,p[1]],[q[0],y,q[1]],[r[0],y,r[1]],KD[k]);}
     if(k==='a'&&TLVD.az&&TLVD.az.bays){const X=rs[0].map(p=>p[0]*0.963-p[1]*0.269),Y=rs[0].map(p=>p[0]*0.269+p[1]*0.963),nn=v=>Math.min(...v),mm=v=>Math.max(...v);      // (its marked bays, for the parked cars: as the lines in paveMat)
       for(let v=Math.ceil(nn(Y)/2.5);v*2.5<mm(Y);v++)for(let u=Math.floor(nn(X)/16.5);u*16.5<mm(X);u++)for(const o of [2.5,7.5]){const p=u*16.5+o,q=v*2.5,at=(a,b)=>tlvInPolyXZ(a*0.963+b*0.269,-a*0.269+b*0.963,rs[0]);if(at(p-2.4,q-1.2)&&at(p+2.4,q-1.2)&&at(p-2.4,q+1.2)&&at(p+2.4,q+1.2))TLVD.az.bays.push([p*0.963+q*0.269,-p*0.269+q*0.963,Math.atan2(0.963,-0.269)]);}}
-    if(k!=='y'&&k!=='q'&&k!=='g'&&k!=='w')skirt.push(...rs);}      // (its side, seen where it ends at asphalt with no pavement)
+    if(k!=='y'&&k!=='q'&&k!=='g'&&k!=='w'&&k!=='r')skirt.push(...rs);}      // (its side, seen where it ends at asphalt with no pavement)
   const quad=(C,a,b,c,d,k,u)=>{tri(C,a,b,c,k,u&&[u[0],u[1],u[2]]);tri(C,a,c,d,k,u&&[u[0],u[2],u[3]]);};
   for(let z=1255;z<2140;z+=5){const a=B.wall(z),b=B.wall(z+5),y=LY.w;for(let i=0;i<4;i++)quad(cell(z),[a+i*3.25,y,z],[a+i*3.25+3.25,y,z],[b+i*3.25+3.25,y,z+5],[b+i*3.25,y,z+5],1,[i*3.25,i*3.25+3.25,i*3.25+3.25,i*3.25]);}
   // the edge toward the sand: four long steps, or a wall
@@ -170,13 +171,13 @@ const palm=lo=>()=>{const K=Kit(),h=10.6,n=lo?5:9,st=lo?3:9,bx=t=>0.5*t*t;for(le
   const S=lo?8:26;for(let i=0;i<S;i++){const y=h-0.35-1.9*(i/S),a=i*2.39996,r=0.62*(0.6+0.5*H(i,3)),s=Math.sin(a),c=Math.cos(a),x=cx*0.95;K.tri([x+s*0.16,y+0.3,c*0.16],[x+s*r+c*0.42,y-1.0,c*r-s*0.42],[x+s*r-c*0.42,y-1.15,c*r+s*0.42],c_.skt.map(v=>v*(0.7+0.5*H(i,4))));}
   return {s:K};};
 M.palmW=palm(false);M.palmWL=palm(true);
-const rock=k=>()=>{const g=new THREE.IcosahedronGeometry(1,0),p=g.attributes.position,K=Kit(),q=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=H(Math.round(x*50)+k*7,Math.round(y*50)*3+Math.round(z*50)),d=0.86+0.42*h;q.push([cl(x*d*1.2,-0.95,0.98),cl(y*d,-0.55,0.58)*0.9,cl(z*d,-0.8,0.84)]);}
+const rock=k=>()=>{const g=new THREE.IcosahedronGeometry(1,MOBILE?0:1),p=g.attributes.position,K=Kit(),q=[];for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),h=H(Math.round(x*50)+k*7,Math.round(y*50)*3+Math.round(z*50)),d=0.92+0.26*h,f=(v,a,b)=>v<a?a+(v-a)*0.25:v>b?b+(v-b)*0.25:v;q.push([f(x*d*1.2,-0.72,0.80),f(y*d,-0.42,0.46),f(z*d,-0.62,0.58)]);}
   for(let i=0;i<q.length;i+=3){const s=0.74+0.42*H(i,k);K.tri(q[i],q[i+1],q[i+2],lin('#a3957a').map(v=>v*s));}return {s:K};};
 M.rock0=rock(0);M.rock1=rock(1);M.rock2=rock(2);
 
 const mat=()=>{if(MATS.BchKit)return;MATS.BchKit=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.82,side:THREE.DoubleSide});
   const r=MATS.BchRock=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.95});r.onBeforeCompile=s=>{s.vertexShader='varying vec3 vB;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n#ifdef USE_INSTANCING\nvB=(modelMatrix*instanceMatrix*vec4(transformed,1.0)).xyz;\n#else\nvB=(modelMatrix*vec4(transformed,1.0)).xyz;\n#endif');
-    s.fragmentShader='varying vec3 vB;\n'+N2+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float w=vB.y-('+SEA_Y.toFixed(2)+');diffuseColor.rgb*=0.72+0.5*bN(vB.xz*1.7+vB.y*2.0);diffuseColor.rgb*=mix(vec3(1.0),mix(vec3(0.92,0.66,0.40),vec3(0.70,0.46,0.27),bN(vB.xz*0.8+7.0)),smoothstep(1060.0,1160.0,vB.z));diffuseColor.rgb=mix(diffuseColor.rgb*vec3(0.26,0.29,0.20),diffuseColor.rgb,smoothstep(0.15,0.95,w+0.4*bN(vB.xz*0.6)));}');};r.customProgramCacheKey=()=>'bchRock';
+    s.fragmentShader='varying vec3 vB;\n'+N2+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n{float w=vB.y-('+SEA_Y.toFixed(2)+');diffuseColor.rgb*=(0.66+0.5*bN(vB.xz*1.7+vB.y*2.0))*(0.80+0.36*bN(vB.xy*9.0+vB.z*7.0))*(1.0-0.35*smoothstep(0.62,0.80,bN(vB.zy*vec2(3.0,8.0)+vB.x*2.0)));diffuseColor.rgb*=mix(vec3(1.0),mix(vec3(0.92,0.66,0.40),vec3(0.70,0.46,0.27),bN(vB.xz*0.8+7.0)),smoothstep(1060.0,1160.0,vB.z));diffuseColor.rgb=mix(diffuseColor.rgb*vec3(0.26,0.29,0.20),diffuseColor.rgb,smoothstep(0.15,0.95,w+0.4*bN(vB.xz*0.6)));}');};r.customProgramCacheKey=()=>'bchRock';
   MATS.BchGlow=new THREE.MeshStandardMaterial({vertexColors:true,emissive:0xffb060,emissiveIntensity:0,roughness:0.6});};
 const T=n=>B.g[n]||(B.g[n]=(()=>{const m=M[n](),k=/^rock/.test(n)?'BchRock':'BchKit',o=[{name:k,mat:MATS[k],geo:m.s.geo()}];if(m.g)o.push({name:'BchGlow',geo:m.g.geo()});if(m.shut)B.g[n+'_shut']={parts:[{name:'BchKit',geo:m.shut.geo()}]};return {parts:o};})());
 // a set of one model: [x, y, z, turn, size]; seen to vis metres
@@ -193,7 +194,7 @@ B.build=()=>{mat();const I=D.items,at=(n)=>(I[n]||[]).map(([x,z,a,...r])=>[x/10,
   // the rocks: filled in from their outlines, heaped toward the middle
   const R=[[],[],[]],bP=[];let sm=0;for(const o0 of D.rocks){const o=o0.map(p=>[p[0]/10,p[1]/10]),X=o.map(p=>p[0]),Z=o.map(p=>p[1]),x0=Math.min(...X),x1=Math.max(...X),z0=Math.min(...Z),z1=Math.max(...Z),st=MOBILE?2.6:1.9;
     const ed=(x,z)=>{let m=1e9;for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],u=b[0]-a[0],v=b[1]-a[1],t=cl(((x-a[0])*u+(z-a[1])*v)/(u*u+v*v||1),0,1);m=Math.min(m,Math.hypot(x-a[0]-u*t,z-a[1]-v*t));}return m;};
-    for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st){const u=x+(H(x,z)-0.5)*1.3,v=z+(H(z,x)-0.5)*1.3;if(!tlvInPolyXZ(u,v,o))continue;const e=ed(u,v),shore=u>B.wall(v)-14&&v>1100&&v<2400,y=SEA_Y-0.25+Math.min(shore?2.2:2.5,e*0.62)+0.35*H(u,v);R[(sm++)%3].push([u,shore?Math.min(y,-0.15):y,v,H(v,u)*6.28,st*(0.50+0.32*H(u*3,v))]);}
+    for(let x=x0;x<x1;x+=st)for(let z=z0;z<z1;z+=st){const u=x+(H(x,z)-0.5)*1.3,v=z+(H(z,x)-0.5)*1.3;if(!tlvInPolyXZ(u,v,o)||v<-1838&&v>-2350&&u>B.wall(v)-1.5&&u<B.wall(v)+3)continue;const e=ed(u,v),shore=u>B.wall(v)-14&&v>1100&&v<2400,y=SEA_Y-0.25+Math.min(shore?2.2:2.5,e*0.62)+0.35*H(u,v);R[(sm++)%3].push([u,shore?Math.min(y,-0.15):v<-1838&&v>-2350&&u>B.wall(v)-6?Math.min(y,-0.7):y,v,H(v,u)*6.28,st*(0.50+0.32*H(u*3,v))]);}
     for(let i=0;i<o.length;i++){const a=o[i],b=o[(i+1)%o.length],L=Math.hypot(b[0]-a[0],b[1]-a[1]);for(let s=0;s<L;s+=3){const x=a[0]+(b[0]-a[0])*s/L,z=a[1]+(b[1]-a[1])*s/L;if(x<shoreX(z)-4)BWL.push([x,z,1]);}}
     const V=o.map(p=>new THREE.Vector2(p[0],p[1]));for(const t of THREE.ShapeUtils.triangulateShape(V,[]))tlvTriUp(bP,...t.map(i=>[o[i][0],SEA_Y+0.35,o[i][1]]));}
   for(let k=0;k<3;k++)S['rock'+k]=set('rock'+k,R[k],k===0,900);

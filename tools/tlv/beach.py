@@ -76,11 +76,17 @@ for k in ('road', 'walk', 'isw', 'grass', 'gard', 'flush'):
 for e in RJ['edges']:
     if min(p[0] for p in e['p']) / 10 < zb[2] and not e.get('br'): msk.append(LineString([(x / 10, z / 10) for x, z in e['p']]).buffer(e['w'] / 2, cap_style=2))
 msk = unary_union(msk).buffer(.03); print('streets in the zone', round(msk.intersection(Z_).area)); Z_ = Z_.difference(msk).buffer(0)
+# (beyond the game's own streets, by Jaffa and the port: OpenStreetMap's streets on their lines, each kind's width, with a pavement either side)
+RW = dict(primary=8.5, secondary=8, tertiary=7.5, residential=7, unclassified=6.5, living_street=5.5, service=4.5)
+osl = [(q, g) for q, g in seg if q['c'] in RW and (g.centroid.y > 1640 or g.centroid.y < -1462)]; OZ = unary_union([box(-3000, 1634, 900, 2990), box(-3000, -2720, 900, -1461)]).difference(msk)
+asp = unary_union([g.buffer(RW[q['c']] / 2, cap_style=1) for q, g in osl]).buffer(2).buffer(-2).intersection(OZ); osw = unary_union([g.buffer(RW[q['c']] / 2 + 2.6, cap_style=2) for q, g in osl if q['c'] not in ('service', 'living_street')]).intersection(OZ).difference(asp)
+Z_ = Z_.difference(asp).buffer(0)
 FT = ('footway', 'path', 'pedestrian', 'steps', 'track', 'service'); bld = [(a, shp(a)) for a in S['osm'] if a['k'] == 'building']; BU = unary_union([g for _, g in bld])
 ar = []; clean = lambda g, m=6: [q.simplify(.12) for q in polys(g.buffer(-.15).buffer(.15)) if q.area > m]
 def area(k, g, m=6):
     for q in clean(g, m): ar.append([k, [[round(x * 10), round(z * 10)] for x, z in q.exterior.coords[:-1]], *[[[round(x * 10), round(z * 10)] for x, z in r.coords[:-1]] for r in q.interiors if Polygon(r).area > 3]])
 OV = lambda a, b: Z_.intersection(box(-3000, a, 900, b))
+area('r', asp, 20); area('c', osw.difference(Z_.buffer(.02)).difference(BU.buffer(.1)), 8)
 # the middle: the grey stone with its circles, from the wall to the street
 WT = unary_union([shp(a) for a in S['osm'] if a['k'] == 'water' and 'o' in a and shp(a).area > 150]).intersection(Z_).buffer(0); PO = unary_union([shp(a) for a in S['osm'] if a['c'] == 'swimming_pool' and 'o' in a]).intersection(Z_)
 WT = WT.difference(PO.buffer(1)); area('q', WT, 100); area('b', PO, 20); Z_ = Z_.difference(WT).difference(PO)
@@ -191,6 +197,9 @@ def spread(n, step, dx, zone, ph=0, turn=0, zz=None):
         z += step
 for zone in ((-780, 1050), (1260, 2120), (-1620, -1020), (-2300, -1850)): spread('bench', 17, 4.2, zone, 3, math.pi); spread('bin', 55, 6.5, zone, 9)
 spread('shower', 95, -1.6, (-770, 1040), 30); spread('shower', 120, -1.6, (-1500, -1050), 30); spread('shower', 100, -2, (1820, 1960), 10); spread('cabin', 260, -4.5, (-700, 1000), 70)
+for z in range(-2325, -1850, 21):      # (the port's own lamps, in no list: one row along the deck)
+    x = at(list(zip(wx, zs)), z) + 8
+    if all(math.hypot(x - a, z - b) > 13 for a, b in Lp) and BU.distance(Point(x, z)) > 1 and Z_.contains(Point(x, z)): put('lamp', x, z, along(z), 0)
 for x, z, n in S['muni']['water']:
     if inz(x, z): put('tap', x, z, along(z))
 for x, z, n in S['muni']['fitness']:
