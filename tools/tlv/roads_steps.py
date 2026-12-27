@@ -336,7 +336,7 @@ for i, e in enumerate(one_):
             m1, m2 = (o['q'].distance(c), e['q'].distance(c))
             if d > .3 or m1 + m2 > 15 + e['h'] + o['h'] or not faces_(e, 1 - 2 * k, o) or not faces_(o, 1 - 2 * (j % 2), e): continue      # (each on the side that faces the other)
             GP.append(g)
-lowb_ = unary_union([band(e, e['q']).buffer(.3) for e in low]); GP = unary_union(GP).buffer(.4, join_style=1).buffer(-.4, join_style=1).difference(unary_union([R.buffer(.02), opened, lowb_, BL.buffer(1.2), LOT, DRV]))
+lowb_ = unary_union([band(e, e['q']).buffer(.3) for e in low]); GP = unary_union(GP).buffer(.4, join_style=1).buffer(-.4, join_style=1).difference(unary_union([R.buffer(.02), opened, lowb_, BL.buffer(1.2), LOT, DRV] + [g.buffer(.3) for g in mid]))      # (nor back over what was just taken out of a junction's middle)
 GP = [g for g in polys(BU(GP, -.55, .55).intersection(GP)) if g.area > 8 and not len(BP.query(g, predicate='contains'))]; say('medians filled', len(GP), round(sum(g.area for g in GP)), 'm2')
 isl = unary_union([isl] + [g.buffer(-.02) for g in GP]); isl = BU(isl, .3, -.3).difference(unary_union([R.buffer(.01), opened, lowb_]))
 mid += [g.buffer(.06) for g in polys(isl0.difference(isl)) if g.area > .05]; R = BU(unary_union([R] + mid), .02, -.02).simplify(.03).difference(isl); ALL = R; say('islands', len(polys(isl)), 'taken out', len(mid))
@@ -1211,6 +1211,25 @@ def clash(a, b):                                   # (two lines that cross or ru
     if near > 1.2: return True
     if not a.crosses(b): return False
     return not any(min(p.distance(Point(l.coords[i])) for i in (0, -1)) < .4 and min(p.distance(Point(m.coords[i])) for i in (0, -1)) < .4 for p in getattr(a.intersection(b), 'geoms', [a.intersection(b)]) if p.geom_type == 'Point' for l, m in ((a, b),))
+# (a lane's line runs up to the stop line before it, .8 m short: it ended where the junction's own piece of road begins, metres before)
+SL_ = [LineString([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)]) for q in ZS]; ST_ = STRtree(SL_); XB_ = [rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]) for z in ZQ]; XT_ = STRtree(XB_); on_ = R.buffer(-.1); prepare(on_)
+def reach_(h):
+    c = list(h.coords); n = 0
+    for _ in (0, 1):
+        c = c[::-1]; q = LineString(c); L = q.length; p0, p1 = q.interpolate(max(0, L - 2)), Point(c[-1]); d = p0.distance(p1)
+        if d < .5: continue
+        u = ((p1.x - p0.x) / d, (p1.y - p0.y) / d); ray = LineString([c[-1], (p1.x + u[0] * RR.STOP_REACH, p1.y + u[1] * RR.STOP_REACH)]); best = None
+        for i in ST_.query(ray, predicate='intersects'):
+            s = SL_[i]; (x0, y0), (x1, y1) = s.coords[0], s.coords[-1]; t_ = s.intersection(ray)
+            if t_.geom_type == 'Point' and s.length > 1.5 and abs((x1 - x0) * u[1] - (y1 - y0) * u[0]) / s.length > .7: best = min(best or 99, t_.distance(p1))
+        if best is None or best < 1.3: continue
+        e_ = (round(p1.x + u[0] * (best - .8), 3), round(p1.y + u[1] * (best - .8), 3)); g = LineString([c[-1], e_])
+        if on_.contains(g) and not len(XT_.query(g, predicate='intersects')): c.append(e_); n += 1
+    return LineString(c), n
+nr_ = 0
+for i, (kd, k, h) in enumerate(MK):
+    if k >= 0 and kd in (0, 1, 3, 5, 10) and not (k in E and E[k]['lo']) and not survey.inside(*h.coords[0]): h, n = reach_(h); MK[i] = (kd, k, h); nr_ += n
+say('lines brought up to their stop line', nr_)
 PRI_ = lambda m: (0 if m[0] in (5, 10) else 1, 0 if m[1] < 0 else 1, -m[2].length); n0_ = nc_ = 0
 MK.sort(key=PRI_); mt_ = STRtree([m[2] for m in MK]); done = {}
 for i, (kd, k, h) in enumerate(MK):
@@ -1365,4 +1384,4 @@ for e in E.values():
 mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in [(5 if m[0] == 10 else m[0], *m[1:]) for m in MK]] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)]), a[5]] for a in AR]
 SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).difference(unary_union([rect(z[:2], z[2:4], (z[5] - z[4]) / 2 + 5, z[6] + 9) for z in ZQ if survey.inside(*z[:2])] + [Polygon(g).buffer(3) for g in s['bike']])).area, 1), sum(any(math.dist(z[:2], o_[:2]) < 3 and apart(z[:2], z[2:4], o_) < 1 for z in ZQ for o_ in [survey.crossing(c)]) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
-json.dump(dict(app=APP, ar=AR, sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc])), open(D + '/raw-roads-dump.json', 'w'))
+json.dump(dict(app=APP, ar=AR, sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc], isl=[r3(g.exterior.coords) for g in polys(IP) if g.area < 70])), open(D + '/raw-roads-dump.json', 'w'))

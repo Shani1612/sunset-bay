@@ -449,9 +449,9 @@ for m_ in J['mk']:
             if abs(RR.turn(a_, b_, c_)) > RR.LINE_BEND + 3 and min(math.dist(a_, b_), math.dist(b_, c_)) > .1: bad('corner in a line', b_[0], b_[1], '%.0f deg' % RR.turn(a_, b_, c_)); break
         if len(m_) < 5 and LineString(m_[3]).length < RR.LINE_MIN - .6: bad('crumb of a line', *m_[3][0], '%.1f m' % LineString(m_[3]).length)
 # ---- 8c a marking over a marking (ROADS_RULES.md, 5): lines that cross or run into one another, a sign on a line, two signs of one lane too near
-LO_ = {k for k, e in E.items() if e['lo']}; MM_ = [(m[0], LineString(m[3]), m[2], m[4] if len(m) > 4 else '') for m in J['mk'] if m[0] in (0, 2, 3, 4) and len(m[3]) > 1 and m[1] not in LO_]; MT_ = STRtree([m[1] for m in MM_])
+LO_ = {k for k, e in E.items() if e['lo']}; MM_ = [(m[0], LineString(m[3]), m[2], m[4] if len(m) > 4 else '', E.get(m[1], {}).get('mp')) for m in J['mk'] if m[0] in (0, 2, 3, 4) and len(m[3]) > 1 and m[1] not in LO_]; MT_ = STRtree([m[1] for m in MM_])
 end_ = lambda p, l: min(p.distance(Point(l.coords[0])), p.distance(Point(l.coords[-1]))) < .45
-for i, (kd, l, w, s) in enumerate(MM_):
+for i, (kd, l, w, s, mp_) in enumerate(MM_):
     for j in MT_.query(l.buffer(9 if kd == 4 else .6)):
         if j == i or kd != 4 and (MM_[j][0] == 4 or j < i) or kd == 4 == MM_[j][0] and j < i: continue
         g = MM_[j][1]; k2 = MM_[j][0]; c = l.interpolate(.5, normalized=True)
@@ -460,11 +460,30 @@ for i, (kd, l, w, s) in enumerate(MM_):
         elif kd == 4:
             d = g.interpolate(.5, normalized=True); (x0, y0), (x1, y1) = l.coords[0], l.coords[-1]; n = l.length; u = ((x1 - x0) / n, (y1 - y0) / n); v = (d.x - c.x, d.y - c.y)
             if abs(v[0] * u[0] + v[1] * u[1]) < RR.SYM_GAP - .5 and abs(v[0] * u[1] - v[1] * u[0]) < 1.5: bad('signs of a lane too near', c.x, c.y, '%s and %s' % (s, MM_[j][3]))
+        elif mp_ and MM_[j][4] and l.distance(g) > .15: pass      # (Dizengoff Center: the double white line between its two ways)
         elif l.buffer(.3, cap_style=2).intersection(g).length > 1.2: p = l.buffer(.3, cap_style=2).intersection(g).centroid; bad('line over a line', p.x, p.y, '%s and %s side by side' % (KN[kd], KN[k2]))
         elif l.crosses(g):
             x_ = l.intersection(g)
             for p in getattr(x_, 'geoms', [x_]):
                 if p.geom_type == 'Point' and not (end_(p, l) and end_(p, g)): bad('line over a line', p.x, p.y, '%s and %s' % (KN[kd], KN[k2])); break
+# ---- 8d a lane line that ends in the air, metres before the stop line it points at; a crumb of an island in the middle of a junction
+SL_ = [m[1] for m in MM_ if m[0] == 2]; ST_ = STRtree(SL_); on_ = shapely.unary_union(ROAD).buffer(-.12); shapely.prepare(on_); in_ = {tuple(m[3][0]) for m in J['mk'] if m[1] < 0 or m[0] == 0 and survey.inside(*m[3][0])}
+for kd, l, w, s, mp_ in MM_:
+    if kd not in (0, 3) or l.coords[0] in in_: continue
+    for c in (l.coords[::-1], l.coords[:]):
+        q = LineString(c); p0, p1 = q.interpolate(max(0, q.length - 2)), Point(c[-1]); d = p0.distance(p1)
+        if d < .5: continue
+        u = ((p1.x - p0.x) / d, (p1.y - p0.y) / d); ray = LineString([c[-1], (p1.x + u[0] * (RR.STOP_REACH - .3), p1.y + u[1] * (RR.STOP_REACH - .3))])
+        for i in ST_.query(ray, predicate='intersects'):
+            (x0, y0), (x1, y1) = SL_[i].coords[0], SL_[i].coords[-1]; t_ = SL_[i].intersection(ray)
+            if t_.geom_type != 'Point' or t_.distance(p1) < 1.6 or SL_[i].length < 1.6 or abs((x1 - x0) * u[1] - (y1 - y0) * u[0]) / SL_[i].length < .72: continue
+            g = LineString([c[-1], (t_.x - u[0] * .8, t_.y - u[1] * .8)])
+            if on_.contains(g) and not len(XT.query(g, predicate='intersects')) and not any(clear_.distance(g) < .7 for clear_ in [MM_[j][1] for j in MT_.query(g.buffer(.7)) if MM_[j][1] is not l and MM_[j][0] != 4]): bad('a line short of its stop line', p1.x, p1.y, '%.1f m' % t_.distance(p1)); break
+dg_ = collections.Counter(n for e in E.values() for n in (e['a'], e['b'])); jn_ = STRtree([Point(J['n'][n][:2]) for n, c in dg_.items() if c > 2]); RC_ = [Point(x, z).buffer(r) for x, z, r in J['P'].get('rc', [])]
+PI_ = [Polygon(i['p']) for i in json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/paint/islands.json'))['islands']]
+for p in J['P'].get('isl', []):
+    h = Polygon(p); c = h.centroid
+    if h.area > .5 * h.length ** 2 / 12.57 and len(jn_.query(h.buffer(21.5), predicate='intersects')) > 3 and not any(r.distance(h) < 14.5 for r in RC_) and not len(XT.query(h.buffer(6), predicate='intersects')) and not any(g.intersects(h) for g in PI_) and not survey.inside(c.x, c.y): bad('a crumb of an island in a junction', c.x, c.y, '%.0f m2' % h.area)
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:
