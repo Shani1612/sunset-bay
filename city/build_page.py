@@ -89,6 +89,13 @@ s = s.replace(a, "carText('skins').then(t=>{i.src='data:image/jpeg;base64,'+t;})
 a = "'assets/car/dials.png'"
 assert s.count(a) == 1, a
 s = s.replace(a, "'data:image/png;base64,%s'" % base64.b64encode(open(os.path.join(os.path.dirname(os.path.abspath(src)), 'assets', 'car', 'dials.png'), 'rb').read()).decode())
+# the data files are gzipped (as base64) in the published page: fetch gives them back unpacked
+a = "const $=id=>document.getElementById(id);\n"
+assert s.count(a) == 1, a
+s = s.replace(a, a + '''(()=>{const get=window.fetch.bind(window);window.fetch=(u,o)=>{const p=get(u,o);if(typeof u!=='string'||!/^assets\\/.*(\\.json\\.txt|\\/tiles\\.txt)$/.test(u))return p;
+  return p.then(r=>!r.ok?r:r.text().then(t=>{if(!t.startsWith('H4sI'))return new Response(t);return b64Bytes(t.trim()).then(b=>
+    typeof DecompressionStream==='undefined'?new Response(gunz(b)):new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))));}));};})();
+''')
 # the cars' and the buses' rigs go into the page
 for n in ('car', 'bus'):
     a = '<script src="../%s/%s_rig.js"></script>' % (n, n)

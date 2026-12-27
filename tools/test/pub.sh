@@ -20,5 +20,8 @@ rm -f "$PUB"/assets/bus.glb.txt "$PUB"/assets/bus_report.json "$PUB"/assets/tlv/
 for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.py <"$f" >"$PUB/assets/bus/$(basename "$f" .glb.gz).txt"; done
 { echo; for f in city/assets/tlv/t_*.json.txt; do printf '%s ' "$(basename "$f" .json.txt)"; tr -d '\n' <"$f"; echo; done; } >"$PUB/assets/tlv/tiles.txt"
 # the full cars and the Azrieli towers: packed smaller (a version holds 256 MB), once each
-for f in "$PUB"/assets/car/*_full.glb.txt "$PUB/assets/azn.glb.txt" "$PUB/assets/dzout.glb.txt"; do base64 -d "$f" | "${PY:-python3}" tools/test/glb_shuf.py >"$f.n"; mv "$f.n" "$f"; done
+printf '%s\n' "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/{azn,dzout,dzin,dz_shops3,ctrware,player,tills,tlvstreet}.glb.txt | xargs -P 4 -I{} bash -c 'base64 -d "$1" | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
+# the bigger data files: gzipped too (build_page.py's fetch unpacks them)
+for f in "$PUB"/assets/tlv/tiles.txt $(find "$PUB/assets" -name '*.json.txt' -size +50k); do head -c 4 "$f" | grep -q H4sI || { gzip -9n <"$f" | base64 -w0 >"$f.n"; mv "$f.n" "$f"; }; done
+rm -f "$PUB"/assets/npc/p_pol*
 rmdir "$PUB/.t"; find "$PUB" -type f | wc -l

@@ -1353,8 +1353,8 @@ function peopleRealInfo(v){if(v.real)return;v.real=1;const k=PEOPLE_S;
 function loadNPCs(info){
   if(!THREE.SkeletonUtils){console.warn('people: SkeletonUtils missing');return;}
   for(const v of Object.values(info))peopleRealInfo(v);
-  NPC_IDS=Object.keys(info).sort();NPC_INFO=info;
-  for(const id of NPC_IDS)if(info[id].mod)ppLoad(id,info[id]);else npcL.load('assets/npc/'+id+'.glb',g=>{
+  NPC_IDS=Object.keys(info).sort();NPC_INFO=info;      // (the p_* bodies are nobody's in this city: not loaded)
+  for(const id of NPC_IDS)if(info[id].mod)ppLoad(id,info[id]);else if(id[0]!=='p')npcL.load('assets/npc/'+id+'.glb',g=>{
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 // the street's people (blender/people): two skeletons, and a wardrobe of parts fitted to them (parts.bin)
