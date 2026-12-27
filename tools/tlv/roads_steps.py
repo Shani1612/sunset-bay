@@ -810,9 +810,11 @@ if core:
             l_ = LineString([(x + z[2] * h_, y + z[3] * h_) for x, y in (o_(z[4] - 6), o_(z[5] + 6))]); pm_ = Point(o_(m_)[0] + z[2] * h_, o_(m_)[1] + z[3] * h_)
             r_ += [sorted(z[4] - 6 + l_.project(Point(v)) for v in (q_.coords[0], q_.coords[-1])) for q_ in getattr(l_.intersection(R), 'geoms', [l_.intersection(R)]) if q_.geom_type == 'LineString' and q_.distance(pm_) < .05]
         if len(r_) == 3: z[4], z[5] = max([a for a, _ in r_] + [z[4] - 5.9]), min([b for _, b in r_] + [z[5] + 5.9])
-IS_ = Cut(isl, 60)
 bz_ = lambda g: (lambda l, w, u: [sum(p[0] for p in g) / 4, sum(p[1] for p in g) / 4, *u, -l / 2, l / 2, w])(math.dist(g[0], g[1]), math.dist(g[0], g[3]), ((g[3][0] - g[0][0]) / math.dist(g[0], g[3]), (g[3][1] - g[0][1]) / math.dist(g[0], g[3])))      # (a bike crossing as a crossing: its way over the island is as wide as its paint and in line with it)
-for z in ZQ + [bz_(g) for L_ in BIK.values() for g in L_]:      # (their kerbs dropped, or a way through the island)
+BZ_ = [bz_(g) for L_ in BIK.values() for g in L_]; IS_ = Cut(isl, 60)
+up_ = [q.buffer(1.2) for z in BZ_ for _, w, f in ends(z) if isl.contains(Point(f(.9))) for wy_ in [Polygon([f(-1.5, -z[6] / 2), f(-1.5, z[6] / 2), f(40, z[6] / 2), f(40, -z[6] / 2)])] for q in polys(wy_.intersection(IS_.at(wy_))) if q.distance(Point(f(.9))) < .3 and q.length < 90]
+if up_: pl_ = lambda g: unary_union([q for q in polys(g) if q.area > .02]); up_ = pl_(unary_union(up_).intersection(isl)); W = pl_(unary_union([W, up_]).buffer(.01).buffer(-.01)); isl = pl_(isl.difference(up_)); IS_ = Cut(isl, 60); prepare(isl); prepare(W)      # (a bike crossing's island there is pavement, level, its kerb dropped at both ends: no slot with kerbs along it)
+for z in ZQ + BZ_:      # (their kerbs dropped, or a way through the island)
     for sg, w, f in ends(z):
         md = Point(f(.9))
         if isl.contains(md):
@@ -1321,8 +1323,9 @@ _kl = [LineString(c) for k, c in kerb]; _kt = STRtree(_kl); _rl = [Polygon(q).bu
 def _fill(k):
     b = box(k[0] * _B, k[1] * _B, k[0] * _B + _B, k[1] * _B + _B); b1 = b.buffer(1, join_style=2); n = _ua([_wn.geometries[i].buffer(60, quad_segs=3) for i in _wn.query(b.buffer(60))]).intersection(b1).intersection(_land)
     up = _ua([q.buffer(.01) for q in _up.get(k, [])], grid_size=.01); hard = _ua([q.buffer(0) for q in _hard.get(k, [])], grid_size=.01)
+    n, up, hard = (_ua(polys(g)) for g in (n, up, hard))      # (surfaces only: a line where two just touch stops the overlay)
     f = n.difference(_ua([hard, up.buffer(-.4, join_style=2)]), grid_size=.01) if not n.is_empty else n
-    f = _ua([q for q in polys(f.simplify(.15).difference(hard, grid_size=.01).buffer(-.1, join_style=2).buffer(.1, join_style=2)) if q.area > .4 and q.difference(up).area > .15])
+    f = _ua([q for q in polys(_ua(polys(f.simplify(.15))).difference(hard, grid_size=.01).buffer(-.1, join_style=2).buffer(.1, join_style=2)) if q.area > .4 and q.difference(up).area > .15])
     u = _ua([up, f.buffer(.03, join_style=2)]); e = u.buffer(.03, join_style=2).buffer(-.06, join_style=2).boundary.intersection(b)
     e = e.difference(_ua([_kl[i].buffer(.3) for i in _kt.query(b1)] + [_rl[i] for i in _rt.query(b1)]))
     e = shapely.line_merge(e) if e.geom_type == 'MultiLineString' else e
