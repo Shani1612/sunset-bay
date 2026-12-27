@@ -200,6 +200,9 @@ spread('shower', 95, -1.6, (-770, 1040), 30); spread('shower', 120, -1.6, (-1500
 for z in range(-2325, -1850, 21):      # (the port's own lamps, in no list: one row along the deck)
     x = at(list(zip(wx, zs)), z) + 8
     if all(math.hypot(x - a, z - b) > 13 for a, b in Lp) and BU.distance(Point(x, z)) > 1 and Z_.contains(Point(x, z)): put('lamp', x, z, along(z), 0)
+# (Hilton beach's own cloth shades, brought by the bathers: [x, z, colour] in the aerial picture's pixels, 0.2 m each)
+for x, z, k in [(513, 495, 0), (511, 523, 2), (476, 545, 3), (509, 556, 0), (501, 582, 1), (478, 627, 3), (446, 703, 0), (455, 739, 1), (553, 408, 3), (349, 11, 1), (422, 72, 2), (335, 52, 0), (478, 232, 0)]:
+    x, z = -520 + x * .2, -1350 + z * .2; put('tent', x, z, along(z) + .2 * ((x * 7) % 1), k)
 for x, z, n in S['muni']['water']:
     if inz(x, z): put('tap', x, z, along(z))
 for x, z, n in S['muni']['fitness']:
@@ -219,6 +222,13 @@ for i in range(NZ - 1):
 cyl = unary_union([g for q, g in seg if q['c'] == 'cycleway']); cyx = []
 for z, w, e in zip(zs, wx, ex):
     g = cyl.intersection(LineString([(w + 2, z), (e + 1, z)])); cyx.append(min((q.coords[0][0] for q in getattr(g, 'geoms', [g]) if not q.is_empty), default=0))
+# (its broken white middle line, 1.2 m of every 3.6)
+DS = []
+for q, g in seg:
+    if q['c'] == 'cycleway' and g.intersects(Z_):
+        for i in range(int(g.length / 3.6)):
+            a, b = g.interpolate(i * 3.6 + .6), g.interpolate(i * 3.6 + 1.8)
+            if Z_.contains(a) and Z_.contains(b) and not allc.contains(a): DS.append([round(v * 100) for v in (a.x, a.y, b.x, b.y)])
 # (houses of the map that stand where the decks, the shades and the lifeguards are: the models here take their place)
 hide = []
 for f in sorted(os.listdir(os.path.join(D, '../../city/assets/tlv/'))):
@@ -248,6 +258,6 @@ for k, L in T.items():
     IX['tiles'].append(dict(f=k, i=i, j=j, s=250, n=len(L), hmax=max(b['h'] for b in L), bch=1))
 json.dump(IX, open(O + 'index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 d = lambda A: [round(v * 10) for v in A]
-B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX)
+B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
 json.dump(B, open(O + 'beach.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))
