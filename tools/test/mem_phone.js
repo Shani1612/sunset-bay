@@ -38,8 +38,8 @@ const HOOK=()=>{const S=window.__mem={tex:0,buf:0,rb:0,T:new Map(),peak:0,big:[]
  const go=(l,x,z)=>page.evaluate(async([x,z])=>{const g=__city,P=g.player,x0=P.x,z0=P.z,L=Math.hypot(x-x0,z-z0),n=Math.min(60,Math.ceil(L/6));for(let k=1;k<=n;k++){P.x=x0+(x-x0)*k/n;P.z=z0+(z-z0)*k/n;P.a=Math.atan2(x-x0,z-z0);g.tick(3,1/30);await new Promise(r=>setTimeout(r,30));}},[x,z]).then(()=>M(l));
  // (AT='x,z x,z': only these places, a few seconds at each)
  if(process.env.AT){for(const q of process.env.AT.split(' ')){const [x,z]=q.split(',').map(Number);await go('near '+q,x,z);for(let k=0;k<12;k++)await page.evaluate(async()=>{__city.tick(4,1/20);await new Promise(r=>setTimeout(r,300));});await M('at '+q);
-  // (SNAP=file: the heap written out, for tools/test/heap_who.py)
-  if(process.env.SNAP){const w=require('fs').createWriteStream(process.env.SNAP);cdp.on('HeapProfiler.addHeapSnapshotChunk',e=>w.write(e.chunk));await cdp.send('HeapProfiler.takeHeapSnapshot',{reportProgress:false});await new Promise(r=>w.end(r));}
+  // (SNAP=file: the heap written out at the last place, for tools/test/heap_who.py)
+  if(process.env.SNAP&&q===process.env.AT.split(' ').pop()){const w=require('fs').createWriteStream(process.env.SNAP);cdp.on('HeapProfiler.addHeapSnapshotChunk',e=>w.write(e.chunk));await cdp.send('HeapProfiler.takeHeapSnapshot',{reportProgress:false});await new Promise(r=>w.end(r));}
   // (OWN=1: whose buffers they are, by the top object and the material: MB on the GPU, MB still kept in memory, meshes)
   if(process.env.OWN)console.log(await page.evaluate(()=>{const o={},seen=new Set(),g=__city;g.scene.traverse(m=>{const G=m.geometry;if(!G||seen.has(G))return;seen.add(G);let t=m;while(t.parent&&t.parent!==g.scene)t=t.parent;const k=(t.name||t.type)+(t===m?'':'/'+(m.name||'').replace(/[\d_.]+$/,''))+' '+([].concat(m.material)[0]||{}).name,r=o[k]||(o[k]=[0,0,0]);
     const b=new Set();for(const n in G.attributes){const a=G.attributes[n];b.add(a.isInterleavedBufferAttribute?a.data:a);}if(G.index)b.add(G.index);for(const a of b){const sz=a.count*(a.stride||a.itemSize)*(a.array?a.array.BYTES_PER_ELEMENT:4);r[0]+=sz;if(a.array)r[1]+=sz;}r[2]++;});
