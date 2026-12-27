@@ -1820,6 +1820,9 @@ function towersIn(gl){const G=gl.scene,M={};G.name='TOWERS';G.traverse(m=>{if(!m
     fragmentShader:'uniform float aN;varying float vA;void main(){float d=length(gl_PointCoord-0.5)*2.0,k=pow(max(1.0-d,0.0),2.2)*0.8+smoothstep(0.34,0.2,d);gl_FragColor=vec4(vec3(1.0,0.10,0.05)*k*vA*aN,1.0);}'});
   const o=SKYL.red=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=3;scene.add(o);}
 function skylineIn(S){const b=atob(S.box),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);const A=new Int16Array(u.buffer),n=Math.min(S.n,MOBILE?9000:S.n),P=new Float32Array(n*4),Q=new Float32Array(n*3);
+  // (the coast's own tiles came after the skyline was made: a box inside one goes away with it, and none stands in the sea or on the sand)
+  const bT={},BD=TLVD.bch;TLVD.index.tiles.forEach((t,i)=>{if(t.bch&&i<254)bT[t.i+','+t.j]=i;});
+  for(let i=0;i<n;i++){const k=i*7;if(A[k+6]>254){const x=A[k]/4,z=A[k+1]/4,w=BD&&BD.w[Math.floor((z-BD.z0)/BD.dz)],t=bT[Math.floor(x/250)+','+Math.floor(z/250)];if(w!==undefined&&x<w/10+8){A[k+5]=0;A[k+6]=0;}else if(t!==undefined)A[k+6]=t;}}
   for(let i=0;i<n;i++){const k=i*7;P.set([A[k]/4,A[k+1]/4,A[k+4]/5000,A[k+5]/10],i*4);Q.set([A[k+2]/10,A[k+3]/10,A[k+6]],i*3);
     const x=A[k]/4,z=A[k+1]/4;if(A[k+6]>254&&x>-1300&&x<2750&&z>-1650&&z<1900){const c=Math.cos(A[k+4]/5000),q=Math.sin(A[k+4]/5000),w=A[k+2]/20,d=A[k+3]/20;tlvSolid([[[-w,-d],[w,-d],[w,d],[-w,d]].map(([a,b])=>[x+a*c-b*q,z+a*q+b*c])],A[k+5]/10,0,0);}}   // (the ones no tile draws, at the map's edge: solid)
   const g=new THREE.InstancedBufferGeometry(),v=[],N=[],I=[],q=(a,b,c,d,n)=>{const k=v.length/3;for(const p of [a,b,c,d]){v.push(p[0],p[1]-90,p[2]);N.push(...n);}I.push(k,k+1,k+2,k,k+2,k+3);},h=0.5;      // (90 m down: where nothing that draws the scene with a material of its own would see them)
