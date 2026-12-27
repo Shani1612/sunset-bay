@@ -4119,7 +4119,7 @@ function tlvRoadMeshes(grassM){
   const grnM=new THREE.MeshStandardMaterial({color:lc('#3f6b52'),map:asphalt.map,normalMap:asphalt.normalMap,roughness:0.78,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});      // (a bike crossing's green paint on the asphalt: its stones show through, more where wheels and years wore it)
   if(WEAR)grnM.onBeforeCompile=sh=>{sh.vertexShader='varying vec3 vWp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vWp;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`{vec3 t=mapTexelToLinear(texture2D(map,vWp.xz/3.0)).rgb;float l=dot(t,vec3(0.333)),n=wfbm(vWp.xz*0.8),px=max(length(fwidth(vWp.xz)),1e-4),g=mix(wn(vWp.xz*80.0),0.5,smoothstep(0.004,0.02,px));
-      vec3 p=diffuseColor.rgb*(0.80+0.75*l)*(0.88+0.24*wn(vWp.xz*0.45));diffuseColor.rgb=mix(p,t*0.42,0.07+0.16*smoothstep(0.50,0.82,n+0.22*(g-0.5)));   // (evenly worn: no dark blots)}`);};
+      vec3 p=diffuseColor.rgb*(0.80+0.75*l)*(0.88+0.24*wn(vWp.xz*0.45));diffuseColor.rgb=mix(p,t*0.42,0.07+0.16*smoothstep(0.50,0.82,n+0.22*(g-0.5)));}`);};
   const bikeM=new THREE.MeshStandardMaterial({color:lc('#985f54'),roughness:0.85,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
   const zebra=new THREE.MeshStandardMaterial({color:lc('#ebe8de'),roughness:0.55,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the crossings and stop lines: clean)
   const yel=new THREE.MeshStandardMaterial({color:lc('#d9a520'),roughness:0.6,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-4});   // (the bus lanes' and the motorway's right edge)
