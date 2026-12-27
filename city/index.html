@@ -523,7 +523,7 @@ function applySky(n){
   const lv=0.35+0.65*smoothS(-0.05,0.3,e);
   scene.fog.color.copy(D.fog).lerp(C.fogGold,gold*0.5*(1-cov)).lerp(C.fogGrey,cov*0.8).multiplyScalar(1-(1-lv)*cov*0.6).lerp(C.fogStorm,stm*0.7).lerp(C.fogDusk,tw*0.55).lerp(T.fog,n);
   scene.fog.near=D.fn+(Math.max(25,D.fn*0.15)-D.fn)*Math.max(W.rain*0.8,stm);scene.fog.far=D.ff+((stm>0.01?420:680)-D.ff)*Math.max(W.rain,stm*0.9)*0.92;
-  renderer.toneMappingExposure=(D.exp*(0.94+0.14*gold+0.10*cov)*(1+0.10*tw))*(1-n)+T.exp*n;
+  renderer.toneMappingExposure=(D.exp*(MOBILE?0.86:1)*(0.94+0.14*gold+0.10*cov)*(1+0.10*tw))*(1-n)+T.exp*n;
   SKYU.fogK.value=Math.min(1,Math.max(W.rain*0.85,cov*0.35+stm*0.6));
   if(typeof WATER!=='undefined'&&WATER){const k=Math.min(1,cov*0.5+stm*0.5);const q=1-n;WATER.color.setRGB((1-0.5*k)*(0.10+0.90*q),(1-0.45*k)*(0.13+0.87*q),(1-0.4*k)*(0.20+0.80*q));GFX.U.day.value=q*(1-0.5*k);GFX.U.rough.value=stm;if(NIGHT.sand)NIGHT.sand.color.setRGB(0.37-0.08*n,0.295-0.03*n,0.20+0.02*n);      // (by night no turquoise, and the sand grey-beige: the eye loses the colours in the dark)
    WATER.roughness=0.06+0.16*stm;WATER.normalScale.set(0.35+0.5*stm,0.35+0.5*stm);}
@@ -754,8 +754,8 @@ function ppMood(n,gold,cov,stm){const U=PP.U;
   U.bloomK.value=0.28+0.3*n+0.12*WX.rain+0.08*gold;U.thr.value=0.84-0.14*n-0.04*WX.rain;
   U.sat.value=1.05+0.1*gold*(1-cov)-0.2*cov-0.04*n;U.con.value=1.04-0.05*cov+0.03*n;U.vig.value=0.22+0.12*n+0.1*stm;
   U.tint.value.setRGB(1,1,1).lerp(_ppT.setRGB(1.06,1.0,0.9),gold*(1-cov)*(1-n)).lerp(_ppT.setRGB(0.96,0.99,1.04),cov*(1-n)).lerp(_ppT.setRGB(1.03,1.0,0.95),n);
-  PP.aoMood=0.95+0.05*cov-0.35*n;U.mieK.value=(0.06+0.3*gold)*(1-cov)*(1-n)*smoothS(-0.02,0.05,SKY.sun.y);
-  U.raysC.value.setRGB(1,0.92,0.78).lerp(_ppT.setRGB(1,0.62,0.32),gold);PP.rk=(0.25+0.75*gold)*(1-cov)*(1-n);
+  PP.aoMood=0.95+0.05*cov-0.35*n;U.mieK.value=(0.06+0.20*gold)*(1-cov)*(1-n)*smoothS(-0.02,0.05,SKY.sun.y);
+  U.raysC.value.setRGB(1,0.92,0.78).lerp(_ppT.setRGB(1,0.62,0.32),gold);PP.rk=(0.20+0.38*gold)*(1-cov)*(1-n);
   if(PP.lite)U.bloomK.value*=0.8;}
 const _ppT=new THREE.Color();
 function ppRender(sc,cam){
