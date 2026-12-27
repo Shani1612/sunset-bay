@@ -155,7 +155,8 @@
 - חץ ומעוין עומדים באמצע הנתיב, לפחות `LINE_OFF` מכל קו. סימן שנשאר על קו, או קרוב מ-7 מ' (`SYM_GAP`) לסימן אחר באותו נתיב, לא מצויר.
 - קו נתיב מגיע עד 80 ס"מ מקו העצירה שהוא פונה אליו (`STOP_REACH`), ולא נגמר באוויר.
 - אין אי קטן (עד 70 מ"ר) באמצע צומת, אלא אם רואים אותו בתצלום (`paint/islands.json`).
-- הבודק: `line over a line`, `sign on a line`, `signs of a lane too near`, `a line short of its stop line`, `a crumb of an island in a junction`.
+- אין קו בין מעבר החצייה שבפתח הרחוב לבין הצומת. שני חצאים של אותו מעבר: שניהם ברמזור, או שניהם בלי.
+- הבודק: `line over a line`, `sign on a line`, `signs of a lane too near`, `a line short of its stop line`, `a crumb of an island in a junction`, `a line past the crossing at a mouth`, `half a crossing without its lights`.
 
 ## 9. גובה [ר טבלאות 4.9, 4.12, עמ' 115-117]
 שיפוע מרבי בקטע קצר: 30 קמ"ש 10% (12% [מ]), 50 קמ"ש 9% (10% [מ]), 70 קמ"ש 8%. שינוי שיפוע רק בעקומה אנכית: רדיוס 230 מ' ל-30 קמ"ש ול-50 קמ"ש 230-650 (ברמפות קצרות 100 [מ]). אין קפיצה בין שני כבישים שנפגשים, ואין כביש מתחת לאדמה.

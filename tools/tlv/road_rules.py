@@ -26,6 +26,8 @@ CROSS_SEEN = 14                                    # a crossing stands within th
 LINE_BEND = 6                 # (a painted line turns no more than this at any point, degrees: it bends in a curve)
 LINE_OFF, SYM_GAP = .35, 7   # (a painted line keeps this far from another one; two arrows or diamonds of one lane stand this far apart, middle to middle, m)
 STOP_REACH = 9                                     # a lane line this near a stop line that it points at runs up to it
+HALF = 12, 9                                       # two crossings in line, this far apart along the street and with a gap this wide at most, are one in two halves
+MOUTH = 14                                         # a crossing this near a street's end is the one at its mouth
 ISL_SEEN = [(487, -178), (486, 1603), (567, -403), (2101, 116), (2178, 679)]      # small islands in a junction that the aerial of 2026 does show
 SYM = lambda m: .62 if 'd' in m or 'n' in m else .3 if m.strip('y') == 's' else .5    # (half a sign's width on the lane, m)
 LINE_MIN = 3             # (no piece of a line shorter than this, m)

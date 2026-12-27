@@ -881,6 +881,11 @@ LAY = None; say('junction asphalt', len(Jc))
 # (the lanes for buses and taxis: bf of those that go, bb of those that come, a bit for each from the right one on; from the readings or the tags, osm_ref.py)
 # ---- each crossing's stop lines, then those at the stop and give-way signs
 ZT = STRtree(ZX); prepare(R)
+# (the two halves of one crossing, over an island, have the same lights)
+def half_(a, b): dx, dy = b[0] - a[0], b[1] - a[1]; return abs(a[2] * b[2] + a[3] * b[3]) > .94 and abs(dx * a[2] + dy * a[3]) < RR.HALF[0] and a[5] - a[4] > 5 and b[5] - b[4] > 5 and abs(dx * a[3] - dy * a[2]) - (a[5] - a[4] + b[5] - b[4]) / 2 < RR.HALF[1]
+hs_ = [i for i in range(len(ZQ)) if not LQ[i][1] and not survey.inside(*ZQ[i][:2]) and any(LQ[j][1] and math.dist(ZQ[i][:2], ZQ[j][:2]) < 30 and half_(ZQ[i], ZQ[j]) for j in range(len(ZQ)))]
+for i in hs_: LQ[i] = (LQ[i][0], True)
+say('halves of a crossing given their lights', len(hs_), [tuple(round(v) for v in ZQ[i][:2]) for i in hs_])
 # ---- the stop lines before the surveyed crossings with lights: square to each street, 1.5 m back, across the lanes coming to it
 JNS = set(JN)
 def comes(e, s, way):                            # (does a car that goes this way meet the crossing before its junction? One that leaves the junction does not stop)
@@ -1213,6 +1218,13 @@ def clash(a, b):                                   # (two lines that cross or ru
     return not any(min(p.distance(Point(l.coords[i])) for i in (0, -1)) < .4 and min(p.distance(Point(m.coords[i])) for i in (0, -1)) < .4 for p in getattr(a.intersection(b), 'geoms', [a.intersection(b)]) if p.geom_type == 'Point' for l, m in ((a, b),))
 # (a lane's line runs up to the stop line before it, .8 m short: it ended where the junction's own piece of road begins, metres before)
 SL_ = [LineString([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)]) for q in ZS]; ST_ = STRtree(SL_); XB_ = [rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]) for z in ZQ]; XT_ = STRtree(XB_); on_ = R.buffer(-.1); prepare(on_)
+# (no line between the crossing at a street's mouth and the junction)
+def past_(k, h):
+    e = E.get(k)
+    if not e or e['lo'] or e['inJ'] or survey.inside(*h.coords[0]): return False
+    S = [e['q'].project(XB_[i].centroid) for i in XT_.query(e['q'], predicate='intersects')]; m = e['q'].project(h.interpolate(.5, normalized=True))
+    return any(m < s and s - e['s0'] < RR.MOUTH and e['a'] in JNS or m > s and e['s1'] - s < RR.MOUTH and e['b'] in JNS for s in S)
+n0_ = len(MK); MK = [m for m in MK if m[0] == 7 or not past_(m[1], m[2])]; say('lines past the crossing at a mouth taken off', n0_ - len(MK))
 def reach_(h):
     c = list(h.coords); n = 0
     for _ in (0, 1):
@@ -1384,4 +1396,4 @@ for e in E.values():
 mk_ = [[(0, 0, 0, 0, 0, 3, 8, 7, 7)[kd], k, (.1, .1, .3, .15, .1, .15, .3, .4, 1)[kd], r3(h.coords)] for kd, k, h in [(5 if m[0] == 10 else m[0], *m[1:]) for m in MK]] + [[2, -1, .3, r3([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)])] for q in ZS]
 mk_ += [[1, -1, z[6], r3([(z[0] - z[3] * o, z[1] + z[2] * o) for o in (z[4] + .2, z[5] - .2)])] for z in ZQ] + [[4, -1, 1, r3([(a[0] + a[2] * d * a[4], a[1] + a[3] * d * a[4]) for d in (-1.2, 1.2)]), a[5]] for a in AR]
 SVD = [[i, round(R.intersection(A_).symmetric_difference(r_).difference(unary_union([rect(z[:2], z[2:4], (z[5] - z[4]) / 2 + 5, z[6] + 9) for z in ZQ if survey.inside(*z[:2])] + [Polygon(g).buffer(3) for g in s['bike']])).area, 1), sum(any(math.dist(z[:2], o_[:2]) < 3 and apart(z[:2], z[2:4], o_) < 1 for z in ZQ for o_ in [survey.crossing(c)]) for c in s['cross']), len(s['cross'])] for i, (s, (A_, r_, *_)) in enumerate(zip(survey.ALL, SVS))]
-json.dump(dict(app=APP, ar=AR, sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc], isl=[r3(g.exterior.coords) for g in polys(IP) if Polygon(g.exterior).area < 70])), open(D + '/raw-roads-dump.json', 'w'))
+json.dump(dict(app=APP, ar=AR, sv=SVD, pk=[[m10(a['o'])] + [m10(h) for h in a.get('h', [])] for a in PKR], e=ED, n=[[p[0], p[1], n.get('y') or 0] for p, n in zip(XY, N)], mk=mk_, P=dict(x=[r3(rect((z[0] - z[3] * (z[4] + z[5]) / 2, z[1] + z[2] * (z[4] + z[5]) / 2), (z[2], z[3]), (z[5] - z[4]) / 2, z[6]).exterior.coords[:4]) for z in ZQ], rc=[list(map(float, c[:3])) for c in set(RJ['ring'].values())], jr=[[r3(q.exterior.coords)] + [r3(h.coords) for h in q.interiors] for _, q in Jc], isl=[r3(g.exterior.coords) for g in polys(IP) if Polygon(g.exterior).area < 70], xs=[int(bool(q[1])) for q in LQ], zq=ZQ, jn=JN)), open(D + '/raw-roads-dump.json', 'w'))

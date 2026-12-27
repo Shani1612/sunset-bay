@@ -485,6 +485,16 @@ for kd, l, w, s, mp_ in MM_:
             if t_.geom_type != 'Point' or t_.distance(p1) < 1.6 or SL_[i].length < 1.6 or abs((x1 - x0) * u[1] - (y1 - y0) * u[0]) / SL_[i].length < .72: continue
             g = LineString([c[-1], (t_.x - u[0] * .8, t_.y - u[1] * .8)])
             if on_.contains(g) and not len(XT.query(g, predicate='intersects')) and not any(clear_.distance(g) < .7 for clear_ in [MM_[j][1] for j in MT_.query(g.buffer(.7)) if MM_[j][1] is not l and MM_[j][0] != 4]): bad('a line short of its stop line', p1.x, p1.y, '%.1f m' % t_.distance(p1)); break
+jm_ = set(J['P'].get('jn', [])); Xc_ = STRtree([g.centroid for g in XG])
+for m in J['mk']:
+    e = E.get(m[1])
+    if m[0] not in (0, 3) or not e or e['lo'] or e['inJ'] or survey.inside(*m[3][0]): continue
+    q = LineString(e['P']); c = LineString(m[3]).interpolate(.5, normalized=True); t = q.project(c); S = [q.project(XG[i].centroid) for i in XT.query(q, predicate='intersects')]
+    if any(t < s and s - e['s0'] < RR.MOUTH and e['a'] in jm_ or t > s and e['s1'] - s < RR.MOUTH and e['b'] in jm_ for s in S): bad('a line past the crossing at a mouth', c.x, c.y, KN[m[0]])
+def half_(a, b): dx, dy = b[0] - a[0], b[1] - a[1]; return abs(a[2] * b[2] + a[3] * b[3]) > .94 and abs(dx * a[2] + dy * a[3]) < RR.HALF[0] and a[5] - a[4] > 5 and b[5] - b[4] > 5 and abs(dx * a[3] - dy * a[2]) - (a[5] - a[4] + b[5] - b[4]) / 2 < RR.HALF[1]
+ZL_ = list(zip(J['P'].get('zq', []), J['P'].get('xs', [])))
+for a, s in ZL_:
+    if not s and not survey.inside(*a[:2]) and any(o and math.dist(a[:2], b[:2]) < 30 and half_(a, b) for b, o in ZL_): bad('half a crossing without its lights', a[0], a[1], '')
 dg_ = collections.Counter(n for e in E.values() for n in (e['a'], e['b'])); jn_ = STRtree([Point(J['n'][n][:2]) for n, c in dg_.items() if c > 2]); RC_ = [Point(x, z).buffer(r) for x, z, r in J['P'].get('rc', [])]
 PI_ = [Polygon(i['p']) for i in json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/paint/islands.json'))['islands']]
 for p in J['P'].get('isl', []):
