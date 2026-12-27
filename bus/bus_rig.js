@@ -39,8 +39,8 @@ class BusRig extends CarRig {
     for (const a of this.aims) { this._at(a.a, a.ap, A); this._at(a.b, a.bp, B); if (a.o.parent !== this.car) { this._inv(A, a.o.parent); this._inv(B, a.o.parent); } const d = B.sub(A), l = d.length(); d.multiplyScalar(1 / l); a.o.quaternion.setFromUnitVectors(this._y, d); a.o.position.copy(A); if (a.stretch) a.o.scale.y = l / a.len; }
     if (this.exploded) for (const o of this.parts) o.position.add(this._v.copy(o.userData.offL).multiplyScalar(this.exploded));
     if (!this.inn) this.inn = ['liner', 'liner_dark', 'ceiling', 'vinyl', 'seat_cloth', 'seat_cloth2', 'seat_shell', 'pole', 'strap', 'dash', 'step_edge', 'body_in', 'leather'].map(n => this.mats[n]).filter(m => m).map(m => { m.emissive = m.color.clone(); m.emissiveIntensity = 0; return m; });   // the inside, lit by its own lamps
-    if (!this.ownInside) for (const m of this.inn) m.emissiveIntensity = (S.lamps.dome || 0) * (m.name === 'ceiling' ? .55 : m.name === 'pole' ? .30 : .40);
-    if (this.U) { const L = S.lamps; ['drl', 'low', 'high', 'tail', 'brake', 'indL', 'indR', 'reverse', 'dome', 'door', 'sign', 'gauge'].forEach((k, i) => this.U.uL.value[i] = L[k] || 0); this.U.uDome.value = L.dome || 0; this.U.uSign.value = (L.sign || 0) * 1.3; }
+    if (!this.ownInside) for (const m of this.inn) m.emissiveIntensity = (S.lamps.dome || 0) * (m.name === 'ceiling' ? 1 : m.name === 'pole' ? .55 : .75);
+    if (this.U) { const L = S.lamps; ['drl', 'low', 'high', 'tail', 'brake', 'indL', 'indR', 'reverse', 'dome', 'door', 'sign', 'gauge'].forEach((k, i) => this.U.uL.value[i] = L[k] || 0); this.U.uDome.value = (L.dome || 0) * 1.8; this.U.uSign.value = (L.sign || 0) * 1.3; }
     for (const sn of ['doors_shut', 'rear_doors_shut']) { const shut = N[this.pre + sn]; if (!shut) continue; let any = 0; for (const h of this.hinges) if (S.open[h.key] > .001) any = 1; shut.visible = !any; for (const h of this.hinges) if (h.key !== 'ramp') h.o.visible = !!any; }
     for (const n in this.mats) { const m = this.mats[n], k = m.userData.lamp; if (k && m.emissive) m.emissiveIntensity = (S.lamps[k] || 0) * (this.opt.glow || 2.6) * (m.userData.k || 1); }
   }
