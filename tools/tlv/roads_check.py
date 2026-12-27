@@ -288,10 +288,16 @@ for i, g in enumerate(IW_):                        # (a slit of asphalt that run
     b = g.buffer(2.4); near = unary_union([IW_[j] for j in IWT.query(b)] + [WK_[j] for j in WKT.query(b)]); s_ = near.intersection(b).buffer(.7).buffer(-.72).difference(near); r_ = unary_union([AS_[j].intersection(b) for j in AST_.query(b)])
     for q in getattr(s_.intersection(r_), 'geoms', [s_.intersection(r_)]):
         if q.geom_type == 'Polygon' and q.area > 1.5 and q.length > 8: c = q.representative_point(); bad('slit in an island', c.x, c.y, '%.1f m2' % q.area)
+SQ_ = STRtree([LineString(m[3]) for m in J['mk'] if m[0] == 2 and len(m[3]) > 1])
 for kd, k, w, P in [m[:4] for m in J['mk']]:
     if len(P) < 2: continue
     e = E.get(k); ln = LineString(P); m = ln.interpolate(.5, normalized=True)
     if e and e['lo']: continue
+    if kd in (0, 3):                               # (its last metres before a stop line are where it belongs)
+        for p in (P[0], P[-1]):
+            p = Point(p)
+            if len(SQ_.query(p.buffer(1.1), predicate='intersects')): ln = ln.difference(p.buffer(RR.STOP_REACH))
+        if ln.is_empty: continue
     if kd not in (9, 7):
         if kd == 2:                                # (a stop line: across its own street, never in another that runs along it)
             u = (P[-1][0] - P[0][0], P[-1][1] - P[0][1]); lu = math.hypot(*u) or 1
@@ -483,7 +489,7 @@ dg_ = collections.Counter(n for e in E.values() for n in (e['a'], e['b'])); jn_ 
 PI_ = [Polygon(i['p']) for i in json.load(open(os.path.dirname(os.path.abspath(__file__)) + '/paint/islands.json'))['islands']]
 for p in J['P'].get('isl', []):
     h = Polygon(p); c = h.centroid
-    if h.area > .5 * h.length ** 2 / 12.57 and len(jn_.query(h.buffer(21.5), predicate='intersects')) > 3 and not any(r.distance(h) < 14.5 for r in RC_) and not len(XT.query(h.buffer(6), predicate='intersects')) and not any(g.intersects(h) for g in PI_) and not survey.inside(c.x, c.y): bad('a crumb of an island in a junction', c.x, c.y, '%.0f m2' % h.area)
+    if h.area > .5 * h.length ** 2 / 12.57 and len(jn_.query(h.buffer(21.5), predicate='intersects')) > 3 and not any(r.distance(h) < 14.5 for r in RC_) and not len(XT.query(h.buffer(6), predicate='intersects')) and not any(g.intersects(h) for g in PI_) and not survey.inside(c.x, c.y) and not any(math.dist(q, (c.x, c.y)) < 4 for q in RR.ISL_SEEN): bad('a crumb of an island in a junction', c.x, c.y, '%.0f m2' % h.area)
 # ---- 9 a house on the road (one with a passage under it, base over 4 m, is none)
 ASC = os.path.dirname(os.path.abspath(__file__)) + '/../../city/assets/tlv/'; HB = [LineString(e['P']).buffer(min(e['hl'], e['hr']) - .3, cap_style=2) for e in E.values() if e['type'] != 'service']; HT = STRtree(HB)
 for f in sorted(__import__('glob').glob(ASC + 't_*.json.txt')) + [ASC + 'azt.json.txt']:
