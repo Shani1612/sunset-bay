@@ -162,7 +162,7 @@ What was wrong, and what was done:
 | עירוני | 195/45 R16 | פנס אחורי: רובו היה רוורס לבן. עכשיו רוורס קטן ונורות בלם אדומות |
 | קרוסאובר | 235/45 R18 | אותו תיקון בפנס האחורי; חישוק של חמישה להבים |
 | ג'יפ | 265/70 R18 | חישוק של שש חישורים עם תעלה כהה |
-| סטיישן ומונית | 225/45 R17 | חישוק של חמש חישורים כפולות |
+| סטיישן ומונית | 225/45 R17 | חישוק כהה-מבריק של חישורים כפולים וזכוכית אחורית כהה, כמו בתמונות האמיתיות |
 | טנדר | 265/60 R17 | חישורים רחבות יותר |
 | ואן | 225/55 R17 | שקעים כבושים בצד במקום של החלונות, כמו בוואן מסחרי; חישוקי פלדה כהים; צלעות המטען הורחקו מהפח |
 | קופה | 225/40 R18 | חישוק עשר חישורים חרוט |
@@ -176,3 +176,29 @@ What was wrong, and what was done:
 ![pickup](docs/cars/pickup.jpg)
 ![van](docs/cars/van.jpg)
 ![coupe](docs/cars/coupe.jpg)
+
+**חפיפה לשרטוט אחרי הסבב** (`tools/test/car_blueprint.py`, פיקסל מול פיקסל, באחוזים)
+
+| רכב | צד | חזית | אחור | מלמעלה |
+|---|---|---|---|---|
+| האצ'בק | 98.39 | 98.73 | 98.79 | 99.38 |
+| סדאן | 98.80 | 98.99 | 98.85 | 99.37 |
+| עירוני | 99.23 | 99.13 | 99.08 | 99.49 |
+| קרוסאובר | 98.98 | 98.37 | 98.45 | 99.42 |
+| ג'יפ | 97.63 | 98.19 | 98.17 | 99.21 |
+| סטיישן ומונית | 98.97 | 98.94 | 98.94 | 99.36 |
+| טנדר | 98.50 | 98.82 | 98.96 | 99.14 |
+| ואן | 99.31 | 99.40 | 99.39 | 99.53 |
+| קופה | 98.76 | 98.99 | 98.95 | 99.45 |
+
+כולן מעל 95%. מה שחסר בג'יפ, בקרוסאובר ובסטיישן הוא מסילות הגג שבשרטוט: הן הושמטו בכוונה, כי ביקשו רכבים בלי דברים על הגג.
+
+**תמונות אמיתיות שהושוו** (Wikimedia Commons, לעיון בלבד; לא במשחק ולא ב-repo). לג'יפ ולקופה Commons לא ענה הלילה, ולכן הם הושוו לשרטוט ולתמונות מהסבב הקודם.
+
+- האצ'בק: [1](https://commons.wikimedia.org/wiki/File:2019_Toyota_Corolla_Hybrid_Hatchback_Interior.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Hybrid_%28E210%29_Leonberg_2019_IMG_0125.jpg) (CC BY-SA 4.0), [3](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Monrepos_2019_IMG_1901.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:1988_Toyota_Corolla_FX_in_white,_rear_left.jpg) (CC BY-SA 3.0), [5](https://commons.wikimedia.org/wiki/File:2019_Toyota_Corolla_rear.jpg) (CC BY 2.0), [6](https://commons.wikimedia.org/wiki/File:2019_Toyota_Corolla_XSE_%28MZEA12L%29_in_Blue_Flame,_rear_left.jpg) (CC BY-SA 3.0), [7](https://commons.wikimedia.org/wiki/File:2018_Toyota_Corolla_iM_in_white,_rear_left.jpg) (CC BY-SA 3.0)
+- סדאן: [1](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Hybrid_Sedan,_GIMS_2019,_Le_Grand-Saconnex_%28GIMS1338%29.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:2019-2022_Toyota_Corolla.jpg) (CC0), [3](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_E180_Hybrid_sedan_02_China_2019-03-14.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_E180_Hybrid_E%2B_sedan_03_China_2019-04-03.jpg) (CC BY-SA 4.0), [5](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_E180_and_Toyota_Levin_E180_rear.jpg) (CC BY-SA 4.0), [6](https://commons.wikimedia.org/wiki/File:2004_Toyota_Corolla_Saloon_%28Rear%29.png) (CC BY-SA 4.0), [7](https://commons.wikimedia.org/wiki/File:2020_Toyota_Corolla_Altis_petrol_version_rear.jpg) (CC BY-SA 4.0), [8](https://commons.wikimedia.org/wiki/File:2020_Toyota_Corolla_Sedan_XSE_%28NA%29,_Cleveland_Auto_Show_%28Rear%29.jpg) (CC BY-SA 4.0)
+- עירוני: [1](https://commons.wikimedia.org/wiki/File:2018_Kia_Picanto_GT-Line_S_-_Interior_1.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:2019_Kia_Picanto_1.2_KX_%2821%29.jpg) (CC BY-SA 4.0), [3](https://commons.wikimedia.org/wiki/File:2019_Kia_Picanto_1.2_EX_%2852%29.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:2017_Kia_Picanto_GT-Line_S_1.2_Front.jpg) (CC BY-SA 4.0), [5](https://commons.wikimedia.org/wiki/File:2017_Kia_Picanto_GT-Line_S_1.2_Rear.jpg) (CC BY-SA 4.0), [6](https://commons.wikimedia.org/wiki/File:2018_Kia_Picanto_S_hatchback_rear.jpg) (CC BY-SA 4.0), [7](https://commons.wikimedia.org/wiki/File:2018_Kia_Picanto_S_hatchback_front.jpg) (CC BY-SA 4.0)
+- קרוסאובר: [1](https://commons.wikimedia.org/wiki/File:Kia_Seltos_%28SP3%29_IMG_7812.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:Kia_Seltos_IMG_9152.jpg) (CC BY-SA 4.0), [3](https://commons.wikimedia.org/wiki/File:%D0%90%D0%BB%D0%BC%D0%B0%D1%82%D1%8B,_Kia_Seltos_%D0%BD%D0%B0_%D0%90%D1%83%D1%8D%D0%B7%D0%BE%D0%B2%D0%B0-%D0%A2%D0%B8%D0%BC%D0%B8%D1%80%D1%8F%D0%B7%D0%B5%D0%B2%D0%B0.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:Kia_Seltos_%28SP3%29_IMG_7482.jpg) (CC BY-SA 4.0), [5](https://commons.wikimedia.org/wiki/File:Kia_Seltos_IMG_9147.jpg) (CC BY-SA 4.0), [6](https://commons.wikimedia.org/wiki/File:2020_Kia_Seltos_SX_-_Interior_2.jpg) (CC BY-SA 4.0), [7](https://commons.wikimedia.org/wiki/File:2020_Kia_Seltos_SX_-_Interior_1.jpg) (CC BY-SA 4.0), [8](https://commons.wikimedia.org/wiki/File:2020_KIA_SELTOS_INTERIOR_IN_BRUNEI.jpg) (CC BY-SA 4.0)
+- סטיישן: [1](https://commons.wikimedia.org/wiki/File:2023_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_7679.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:2023_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_8123.jpg) (CC BY-SA 4.0), [3](https://commons.wikimedia.org/wiki/File:2024_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_9874.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:2024_Toyota_Corolla_Touring_Sports_Hybrid_%28E210%29_IMG_9888.jpg) (CC BY-SA 4.0), [5](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Trek_1X7A0174.jpg) (CC BY-SA 4.0), [6](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Trek_1X7A0173.jpg) (CC BY-SA 4.0), [7](https://commons.wikimedia.org/wiki/File:Toyota_Corolla_Trek_Hybrid_Genf_2019_1Y7A5587.jpg) (CC BY-SA 4.0), [8](https://commons.wikimedia.org/wiki/File:Toyota_Corolla,_GIMS_2019,_Le_Grand-Saconnex_%28GIMS1340%29.jpg) (CC BY-SA 4.0)
+- טנדר: [1](https://commons.wikimedia.org/wiki/File:2017_Toyota_Hilux_Revo_Double-Cab_2.4J_Plus.jpg) (CC BY-SA 4.0), [2](https://commons.wikimedia.org/wiki/File:2018_Toyota_HiLux_%28GUN126R_MY19%29_SR5_4x4_Double_Cab_%282018-10-19%29_02.jpg) (CC BY-SA 4.0), [3](https://commons.wikimedia.org/wiki/File:2018_Toyota_HiLux_%28GUN126R_MY19%29_SR5_4x4_Double_Cab_%282018-10-19%29_01.jpg) (CC BY-SA 4.0), [4](https://commons.wikimedia.org/wiki/File:Wikimania_2018,_Cape_Town_%28P1050550%29.jpg) (CC BY-SA 4.0)
+- ואן: [1](https://commons.wikimedia.org/wiki/File:DSC06374_KDF,_Mercedes-Benz_Vito,_Feuerwehr_der_Stadt_Wien,_Front,_2023-10.jpg) (CC BY 4.0), [2](https://commons.wikimedia.org/wiki/File:M%C3%81V-H%C3%89V_Mercedes-Benz_Vito,_2020_Mogyor%C3%B3d.jpg) (CC BY-SA 3.0), [3](https://commons.wikimedia.org/wiki/File:Mercedes_Vito_Foto_2020_Free_image_%2849675678266%29.jpg) (CC BY 2.0), [4](https://commons.wikimedia.org/wiki/File:Mercedes_Vito_Foto_2020_Free_image_%2849675960487%29.jpg) (CC BY 2.0), [5](https://commons.wikimedia.org/wiki/File:2025_Mercedes-Benz_Vito_114_CDI_rear.jpg) (CC BY-SA 4.0), [6](https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Vito_Tourer_W447_R%C3%BCckansicht.jpg) (CC BY-SA 4.0), [7](https://commons.wikimedia.org/wiki/File:2015_Mercedes-Benz_Vito_116_Bluetec_2.1_Rear.jpg) (CC BY-SA 4.0), [8](https://commons.wikimedia.org/wiki/File:2018_Mercedes-Benz_Vito_119_Sport_Bluetec_Automatic_2.1_Rear.jpg) (CC BY-SA 4.0)
