@@ -71,6 +71,11 @@
 - פסים אופקיים במבט מגבוה: רעש של ההצללה הסביבתית. היא דורשת עכשיו הפרש גדול יותר ככל שהמשטח רחוק.
 - 954 ציורים ליד הירקון: יותר מדי רכבים מפורטים בבת אחת. עכשיו עד 30 במחשב ו-14 בטלפון, והשאר מצוירים יחד. באותו מקום: 707.
 - בניין צף בים ליד יפו: קופסאות של קו הרקיע הרחוק, מלפני שהיו משבצות חוף. כל קופסה שייכת עכשיו למשבצת החוף שלה ונעלמת כשהבתים שלה נטענים, ואין קופסאות בים או על החול.
+- רכבים על הטיילת בהילטון: ב-OpenStreetMap היא רשומה כ"רחוב הולנדי", ובתצלום האוויר אין בה אף רכב. הרחוב נשאר במקומו, אבל רכבים לא נוסעים ולא חונים בו (`e.foot`).
+- מחסני הנמל זהרו בלבן אחיד בלילה: עכשיו שתי קומות חלונות.
+
+## בדיקות
+בודק הכבישים במשחק 0 שגיאות; ירידה ברגל מהטיילת לחול ב-179 חתכים, כל 10 מ', בלי נפילה או חסימה; אופנוע ים תקין; הדף הבנוי בלי שגיאות; זיכרון בטלפון (הדמיה) בארבע נקודות בחוף כ-580MB, מתחת ל-680.
 
 ## גלריה: המשחק ליד המציאות
 התמונות האמיתיות מ-Wikimedia Commons ונטענות משם. לחיצה פותחת את דף הקובץ, ובו הצלם והרישיון.
@@ -109,49 +114,49 @@
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| ![day](city/beach/shots/s3_prom_day.jpg) | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Shlomo_Lahat_Promenade%2C_Tel_Aviv_-_2018-11-02_-_IMG_1854.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Shlomo_Lahat_Promenade%2C_Tel_Aviv_-_2018-11-02_-_IMG_1854.jpg) |
+| ![day](city/beach/shots/s3_prom_day.jpg) | ![sunset](city/beach/shots/s3_prom_sunset.jpg) | ![night](city/beach/shots/s3_prom_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Shlomo_Lahat_Promenade%2C_Tel_Aviv_-_2018-11-02_-_IMG_1854.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Shlomo_Lahat_Promenade%2C_Tel_Aviv_-_2018-11-02_-_IMG_1854.jpg) |
 
 **s4_beach**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/20260422_115857_April_2026_in_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:20260422_115857_April_2026_in_Tel_Aviv.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Night_Tel_Aviv_beach_%2814858172099%29.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Night_Tel_Aviv_beach_%2814858172099%29.jpg) |
+| ![day](city/beach/shots/s4_beach_day.jpg) | ![sunset](city/beach/shots/s4_beach_sunset.jpg) | ![night](city/beach/shots/s4_beach_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/20260422_115857_April_2026_in_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:20260422_115857_April_2026_in_Tel_Aviv.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Night_Tel_Aviv_beach_%2814858172099%29.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Night_Tel_Aviv_beach_%2814858172099%29.jpg) |
 
 **s4_marina**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_Aviv_Marina_aerial_photo.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_Aviv_Marina_aerial_photo.jpg) |
+| ![day](city/beach/shots/s4_marina_day.jpg) | ![sunset](city/beach/shots/s4_marina_sunset.jpg) | ![night](city/beach/shots/s4_marina_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_Aviv_Marina_aerial_photo.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_Aviv_Marina_aerial_photo.jpg) |
 
 **s4_masts**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/20161007_101308_October_2016_in_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:20161007_101308_October_2016_in_Tel_Aviv.jpg) |
+| ![day](city/beach/shots/s4_masts_day.jpg) | ![sunset](city/beach/shots/s4_masts_sunset.jpg) | ![night](city/beach/shots/s4_masts_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/20161007_101308_October_2016_in_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:20161007_101308_October_2016_in_Tel_Aviv.jpg) |
 
 **s5_hilton**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Hilton_Beach_on_the_Tel_Aviv-Yafo_coastline%2C_2013.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Hilton_Beach_on_the_Tel_Aviv-Yafo_coastline%2C_2013.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Night_in_Tel-Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Night_in_Tel-Aviv.jpg) |
+| ![day](city/beach/shots/s5_hilton_day.jpg) | ![sunset](city/beach/shots/s5_hilton_sunset.jpg) | ![night](city/beach/shots/s5_hilton_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Hilton_Beach_on_the_Tel_Aviv-Yafo_coastline%2C_2013.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Hilton_Beach_on_the_Tel_Aviv-Yafo_coastline%2C_2013.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Night_in_Tel-Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Night_in_Tel-Aviv.jpg) |
 
 **s5_cliff**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Hilton_Beach_IMG_0817.JPG?width=480)](https://commons.wikimedia.org/wiki/File:Hilton_Beach_IMG_0817.JPG) |
+| ![day](city/beach/shots/s5_cliff_day.jpg) | ![sunset](city/beach/shots/s5_cliff_sunset.jpg) | ![night](city/beach/shots/s5_cliff_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Hilton_Beach_IMG_0817.JPG?width=480)](https://commons.wikimedia.org/wiki/File:Hilton_Beach_IMG_0817.JPG) |
 
 **s6_deck**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Boardwalk_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Boardwalk_Tel_Aviv.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/147557_tel_aviv_-_jaffa_-_port_PikiWiki_Israel.jpg?width=480)](https://commons.wikimedia.org/wiki/File:147557_tel_aviv_-_jaffa_-_port_PikiWiki_Israel.jpg) |
+| ![day](city/beach/shots/s6_deck_day.jpg) | ![sunset](city/beach/shots/s6_deck_sunset.jpg) | ![night](city/beach/shots/s6_deck_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Boardwalk_Tel_Aviv.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Boardwalk_Tel_Aviv.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/147557_tel_aviv_-_jaffa_-_port_PikiWiki_Israel.jpg?width=480)](https://commons.wikimedia.org/wiki/File:147557_tel_aviv_-_jaffa_-_port_PikiWiki_Israel.jpg) |
 
 **s6_port**
 
 | יום | שקיעה | לילה | מציאות |
 |---|---|---|---|
-| — | — | — | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/94744_tel_aviv_port_promenade_PikiWiki_Israel.jpg?width=480)](https://commons.wikimedia.org/wiki/File:94744_tel_aviv_port_promenade_PikiWiki_Israel.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_aviv_port_at_night.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_aviv_port_at_night.jpg) |
+| ![day](city/beach/shots/s6_port_day.jpg) | ![sunset](city/beach/shots/s6_port_sunset.jpg) | ![night](city/beach/shots/s6_port_night.jpg) | [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/94744_tel_aviv_port_promenade_PikiWiki_Israel.jpg?width=480)](https://commons.wikimedia.org/wiki/File:94744_tel_aviv_port_promenade_PikiWiki_Israel.jpg) [![מציאות](https://commons.wikimedia.org/wiki/Special:FilePath/Tel_aviv_port_at_night.jpg?width=480)](https://commons.wikimedia.org/wiki/File:Tel_aviv_port_at_night.jpg) |
 
 ## ביצועים
 מחשב, איכות גבוהה. ציורים לתמונה ביום / בשקיעה / בלילה. "לפני" נמדד בנקודה הקרובה, רק היכן שנמדד. fps לא נמדד: אין כאן כרטיס מסך.
@@ -163,14 +168,14 @@
 | s2_dolph | 380 / – / 399 | 723 / 723 / 737 | 11.8M | 4.6 |
 | s2_banana | – | 670 / 662 / 679 | 10.9M | 3.4 |
 | s3_jerus | 409 / – / 421 | 504 / 515 / 511 | 7.2M | 3.7 |
-| s3_prom | – | 609 / – / – | 10.3M | 4.2 |
-| s4_beach | – / – / 359 | – / – / – | –M | – |
-| s4_marina | 251 / – / – | – / – / – | –M | – |
-| s4_masts | – | – / – / – | –M | – |
-| s5_hilton | – | – / – / – | –M | – |
-| s5_cliff | – | – / – / – | –M | – |
-| s6_deck | – / – / 97 | – / – / – | –M | – |
-| s6_port | – | – / – / – | –M | – |
+| s3_prom | – | 609 / 622 / 641 | 10.3M | 4.2 |
+| s4_beach | – / – / 359 | 460 / 452 / 458 | 8.0M | 3.3 |
+| s4_marina | 251 / – / – | 309 / 312 / 318 | 4.8M | 2.2 |
+| s4_masts | – | 255 / 249 / 255 | 3.0M | 2.3 |
+| s5_hilton | – | 321 / 313 / 320 | 3.8M | 2.1 |
+| s5_cliff | – | 529 / 515 / 523 | 7.0M | 3.8 |
+| s6_deck | – / – / 97 | 346 / 346 / 356 | 3.2M | 2.2 |
+| s6_port | – | 182 / 174 / 179 | 2.4M | 1.6 |
 
 `cg_perf.js` בעיר: עד 666 ציורים, 3.1 עד 5 ms JS, בלי שגיאות.
 
