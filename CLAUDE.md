@@ -64,3 +64,6 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 3. Check it: serve PUB on port 8766 and run `node tools/test/cg_built.js $D`. Expect `errors []`.
 4. Publish with `root=PUB`. Send only the changed `assets/*.glb.txt` files in `files`, with `contentType: text/plain`;
    the files already published stay. List the published files first, and never use `overwrite_unread`.
+
+## חזרה לגרפיקה הקודמת
+אם המשתמש כותב 'תחזיר לגרפיקה הקודמת' (או משהו דומה): לעשות git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-graphics: מאז ה-tag before-graphics, כולל מחיקת כל הקבצים שהם הוסיפו. לא לגעת ב-commits אחרים שנעשו אחרי זה. לבדוק שהמשחק נטען ועובד, לצלם שלוש נקודות ולוודא שהן נראות כמו לפני, ולעשות push. בלי force push ובלי reset. אם יש התנגשות עם commit אחר, לפתור אותה כך שהגרפיקה חוזרת לקודמת ושאר השינויים נשמרים. אחרי שהחזרת, למחוק את הסעיף הזה מ-CLAUDE.md.
