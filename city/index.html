@@ -6759,7 +6759,7 @@ const CAR_POOL=MOBILE?7:15,VPOOL={};
 // ---- (v54) each car its own looks: glass tint, rims' colour, a black roof (some); nothing is carried on the roofs
 function carLooks(c){const r=Math.random;
   c.tint=r()<0.5?0:r()<0.7?0.5:1;
-  const q=r();c.rimI=q<0.62?0:q<0.70?1:q<0.82?2:q<0.96?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#24262a','#4c5055','#7c8085','#5a4a34'][c.rimI]):null;
+  const q=r();c.rimI=q<0.62?0:q<0.70?1:q<0.82?2:q<0.96?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#24262a','#4c5055','#7c8085','#8b8e92'][c.rimI]):null;
   c.two=r()<0.13&&!/pickup|van/.test(c.kind);
 }
 // a model's roof (its paint's top, where along it, and the glass's top: a black roof is the paint above that)
@@ -9099,7 +9099,7 @@ const MP={on:false,room:null,roomCode:'',user:null,me:'',meH:0,j:0,ready:false,h
   stats:{tx:0,max:0,chunks:0,rx:0,applied:0},planes:[],claimLost:0,status:''};
 const MP_DELAY=0.2,MP_PDELAY=0.3,MP_MAXB64=3300;
 const MP_KINDS=['hatch','sedan','suv','police','bus','city','wagon','cross','pickup','van','coupe','taxi','bus12','bus12e','bus18','midi','sherut'];
-const MP_RIMC=[null,'#141518','#3c3f44','#64676b','#4a3a24'];
+const MP_RIMC=[null,'#141518','#3c3f44','#64676b','#8b8e92'];
 const MP_NAMES=['','loco'].concat(Object.keys(CROWD_CLIPS));for(const n in ACT)if(!MP_NAMES.includes(n))MP_NAMES.push(n);
 const MP_KN=['','fall','lie','up'];
 const mpActN=a=>a?Math.max(0,MP_NAMES.indexOf(a.n))|(a.mir?128:0):0,mpBlow=i=>{const n=MP_NAMES[i&127];return ACT[n]&&ACT[n].blow?n:'Jab';};

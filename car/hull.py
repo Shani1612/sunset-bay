@@ -234,7 +234,7 @@ class Hull:
         for amp, wd, X, C in s.cre: u = z - np.interp(x, X, C); e = sstep(X[0], X[0] + .25, x) * sstep(X[-1], X[-1] - .25, x); q = np.sqrt(u * u + .003 ** 2) - .003; v = v + amp * e * np.where(u > 0, np.exp(-q / wd), np.exp(-(u / wd) ** 2 * 1.5))
         for ax, az, r in s.arch: e = np.hypot(x - ax, z - az) - r; k = np.maximum(k, np.where(e < w * .5, 1, np.exp(-((e - w * .5) / (w * .5)) ** 2)) * sstep(az - .10, az + .10, z))
         for x0, x1, z0, z1, dp, rd in getattr(M, 'PRESS', ()):                 # a blank pressed into the sheet, where a glazed van has its window
-            q = np.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + rd; u = np.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + rd; v = v - dp * sstep(.013, -.013, np.hypot(np.maximum(q, 0), np.maximum(u, 0)) + np.minimum(np.maximum(q, u), 0) - rd)
+            q = np.abs(x - (x0 + x1) / 2) - (x1 - x0) / 2 + rd; u = np.abs(z - (z0 + z1) / 2) - (z1 - z0) / 2 + rd; v = v - dp * sstep(.020, -.020, np.hypot(np.maximum(q, 0), np.maximum(u, 0)) + np.minimum(np.maximum(q, u), 0) - rd)
         for hx, hz, rx, rz in s.dents: e = ((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2; v = v - .013 * np.maximum(1 - e, 0) ** 2 * (3 - 2 * np.maximum(1 - e, 0))            # the hollow behind a door handle
         t = np.clip((x - s.x1) / getattr(M, 'NOSE_FREE', .36) + 1, 0, 2); return v + a * k + .35 * t * t            # right at the front the nose's own sheet says how wide it is: cut by the flank too, the bumper had a step
     def bent(s, P):
