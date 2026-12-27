@@ -122,3 +122,28 @@ What was wrong, and what was done:
   and the lamp bowls are as dark as the whole model's, the amber glass is amber, the plates no longer sink into the bumper, the mirrors keep more of their shape. Window frames are satin, not glossy (a pale ragged line).
 - Phone memory: the Center's inside (50 MB of points on the card) stayed for good once one had passed it. It is now put away from 300 m and brought back under 240 m, its textures too (as small pictures, 2 MB) (`MPK`, `tools/test/mall_park.js`: the same
   pictures before and after); its normals take a byte each; the far cars', far shops' and signs' arrays are freed once uploaded. Who holds memory: `mem_phone.js` with `OWN=1` or `SNAP=FILE`, then `heap_who.py FILE`.
+
+## 10. משימת הלילה: כל רכב מול השרטוט והמראה בכביש (דצמבר 2026)
+**השיטה.** הצורה של כל רכב נבנית מקווי השרטוט, לא לפי עין. המידות נבדקו שוב מול דף הדגם ב-dimensions.com (27.12.2026) ותואמות עד 1 ס"מ (הגובה בלי מוטות גג). השרטוטים שייכים לאתר ולא נשמרים במאגר. השם כאן הוא מקור המידות בלבד: הרכב במשחק בעיצוב מקורי, בלי שם ובלי לוגו. הפיקנטו היא דור 2017, שנמכר בארץ גם אחרי 2018.
+
+| רכב | הדגם שלפיו | אורך×רוחב×גובה (מ') | בסיס גלגלים | חפיפה: צד | חזית | אחור | מלמעלה |
+|---|---|---|---|---|---|---|---|
+| האצ'בק (`hatch`) | [טויוטה קורולה האצ'בק E210, 2019](https://www.dimensions.com/element/toyota-corolla-hatchback-e210) | 4.37×1.79×1.45 | 2.64 | 98.63% | 98.26% | 98.34% | 99.33% |
+| סדאן (`sedan`) | [טויוטה קורולה E210, 2020](https://www.dimensions.com/element/toyota-corolla-e210) | 4.64×1.78×1.44 | 2.70 | 98.8% | 98.8% | 98.65% | 99.37% |
+| עירונית (`city`) | [קיה פיקנטו JA, דור 3](https://www.dimensions.com/element/kia-picanto-ja-3rd-gen) | 3.595×1.595×1.485 | 2.40 | 99.23% | 99.13% | 99.08% | 99.49% |
+| קרוסאובר (`cross`) | [קיה סלטוס SP2](https://www.dimensions.com/element/kia-seltos-sp2) | 4.37×1.80×1.595 | 2.63 | 98.97% | 98.64% | 98.71% | 99.44% |
+| ג'יפ גדול (`suv`) | [טויוטה לנד קרוזר J250, 2024](https://www.dimensions.com/element/toyota-land-cruiser-j250) | 4.92×1.98×1.87 | 2.85 | 97.63% | 98.19% | 98.17% | 99.21% |
+| סטיישן ומונית (`wagon`) | [טויוטה קורולה טורינג E210, 2020](https://www.dimensions.com/element/toyota-corolla-touring-e210) | 4.65×1.79×1.46 | 2.70 | 98.97% | 98.7% | 98.69% | 99.36% |
+| טנדר (`pickup`) | [טויוטה היילקס דאבל קאב, 2021](https://www.dimensions.com/element/toyota-hilux-double-cab-an110-an120-an130) | 5.33×1.855×1.815 | 3.09 | 98.5% | 98.82% | 98.96% | 99.14% |
+| ואן (`van`) | [מרצדס מטריס (ויטו)](https://www.dimensions.com/element/mercedes-benz-metris-van) | 5.14×1.928×1.91 | 3.20 | 99.31% | 99.45% | 99.45% | 99.53% |
+| קופה (`coupe`) | [ב.מ.וו סדרה 2 G42, 2022](https://www.dimensions.com/element/bmw-2-series-g42-2nd-gen) | 4.537×1.838×1.39 | 2.74 | 98.76% | 98.99% | 98.95% | 99.45% |
+
+החפיפה נמדדת ב-`tools/test/car_blueprint.py`: צללית הרכב מול הצללית של השרטוט, 2 מ"מ לפיקסל. היעד היה 95%.
+
+**מה לא נראה אמיתי, ומה תוקן בכולם**
+- **הצבע נראה כמו פלסטיק מט.** עכשיו לכה מבריקה שמשקפת רק שמיים, קו אופק וקרקע כהה, בלי תמונת הרחוב.
+- **קווים דקים כהים ונקודות על הדלתות.** הצד הפנימי של הפח, הריפודים וצלעות המטען של הוואן היו צמודים מדי לפח ויצאו דרכו כשהמודל דולל. עכשיו הם 5 מ"מ פנימה (`car/full.py`).
+- **כתם כהה מעל הידיות.** הכיוון של שקע הידית נמרח על כל הדלת. עכשיו פנל רחב שומר על האור שלו.
+- **חלונות מלוכלכים.** הצללה של המושבים נפלה על הזכוכית. עכשיו הזכוכית נכתבת לעומק.
+- **פנסים אחוריים כמעט לבנים.** הזכוכית האדומה כהה ועמוקה יותר, וההחזר עליה חלש.
+- **חישוקים שחורים.** הגוון הכהה הובהר, ופחות רכבים מקבלים חישוק שחור.

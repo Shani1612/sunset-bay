@@ -6759,7 +6759,7 @@ const CAR_POOL=MOBILE?7:15,VPOOL={};
 // ---- (v54) each car its own looks: glass tint, rims' colour, a black roof (some); nothing is carried on the roofs
 function carLooks(c){const r=Math.random;
   c.tint=r()<0.5?0:r()<0.7?0.5:1;
-  const q=r();c.rimI=q<0.55?0:q<0.75?1:q<0.87?2:q<0.94?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#141518','#3c3f44','#64676b','#4a3a24'][c.rimI]):null;
+  const q=r();c.rimI=q<0.62?0:q<0.70?1:q<0.82?2:q<0.96?3:4;if(c.kind==='van')c.rimI=0;c.rimC=c.rimI?lc(['','#24262a','#4c5055','#7c8085','#5a4a34'][c.rimI]):null;
   c.two=r()<0.13&&!/pickup|van/.test(c.kind);
 }
 // a model's roof (its paint's top, where along it, and the glass's top: a black roof is the paint above that)

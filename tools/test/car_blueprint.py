@@ -53,7 +53,7 @@ def main():
             far = nd.distance_transform_edt(~B) / K; q = []
             for n, p in P.items(): z = to(v, p[:, AX[v]]).astype(int).clip(0, [W - 1, H - 1]); e = far[z[:, 1], z[:, 0]].max(); q.append((e, n))
             print('       ', ', '.join('%s %.0f' % (n, e * 1000) for e, n in sorted(q)[::-1][:14] if e > .02))
-        C = np.full((H, W, 3), 255, np.uint8); C[A & B] = 214; C[A & ~B] = (225, 25, 25); C[B & ~A] = (30, 70, 230); im = Image.fromarray(C); ImageDraw.Draw(im).line([tuple(q) for q in to(v, np.vstack([O, O[:1]]))], fill=(20, 20, 20), width=2); pics.append(im.crop((100, 80, W - 100, H - 60) if v in ('side', 'top') else (580, 80, W - 580, H - 60)))
+        C = np.full((H, W, 3), 255, np.uint8); C[A & B] = 214; C[A & ~B] = (225, 25, 25); C[B & ~A] = (30, 70, 230); im = Image.fromarray(C); ImageDraw.Draw(im).line([tuple(q) for q in to(v, np.vstack([O, O[:1]]))], fill=(20, 20, 20), width=2); pics.append(im.crop((100, 20, W - 100, H - 60) if v in ('side', 'top') else (580, 20, W - 580, H - 60)))
     inner(P) if HATCH else cells(P)
     if len(sys.argv) > 1:
         w = pics[0].size[0] + pics[1].size[0]; h = pics[0].size[1]; im = Image.new('RGB', (w, 2 * h), 'white'); im.paste(pics[0], (0, 0)); im.paste(pics[1], (pics[0].size[0], 0)); im.paste(pics[3], (0, h)); im.paste(pics[2], (pics[0].size[0], h)); im.resize((w // 2, h), 1).save(sys.argv[1])
