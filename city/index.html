@@ -681,7 +681,7 @@ function ppInit(){
       // toward it (a flat ground never shades itself), nothing from more than 2.2 R away: no ring behind a near car)
       // (v43: the depth's steps along a ray, on ground seen at a glancing angle, made rows of false shade: the more
       // glancing the surface, the higher a sample must rise above its plane to count)
-      float R=1.4,occ=0.0,gb=0.32*(1.0-smoothstep(0.08,0.4,abs(dot(N,normalize(P)))));
+      float R=1.4,occ=0.0,gb=0.32*(1.0-smoothstep(0.08,0.4,abs(dot(N,normalize(P)))))+0.005*max(0.0,zd-12.0);
       for(int i=0;i<12;i++){float t=(float(i)+0.5)/12.0,ph=float(i)*2.3999632,s=sqrt(t),c=sqrt(1.0-t);
         vec3 S=P+(T*(cos(ph)*s)+B*(sin(ph)*s)+N*c)*(R*mix(0.15,1.0,t*t));
         vec4 q=proj*vec4(S,1.0);vec2 uv=q.xy/q.w*0.5+0.5;
@@ -4014,7 +4014,7 @@ const TLV_PAT={0:[0.11,1,2],1:[0.11,1,1],2:[0.3,0,0],3:[0.15,2,1],4:[0.1,0,0],5:
 function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
   const ring=s=>{const b=atob(s),n=b.length>>2,o=new Array(n);let x=0,z=0;for(let i=0;i<n;i++){const c=i*4;x+=(b.charCodeAt(c)|b.charCodeAt(c+1)<<8)<<16>>16;z+=(b.charCodeAt(c+2)|b.charCodeAt(c+3)<<8)<<16>>16;o[i]=new V2(x/100,z/100);}return o;};
   const tA=[[0,0,0],[0,0,0],[0,0,0]],[a,b,c]=tA;
-  const put=(L,k,y,gy,is)=>{for(const [cx,cz,Q] of L||[]){const B=tlvCell(cx,cz).b;for(const R of Q){const r=R.map(ring),T=THREE.ShapeUtils.triangulateShape(r[0],r.slice(1)),pt=r.length>1?[].concat(...r):r[0];
+  const put=(L,k,y,gy,is)=>{for(const [n,[cx,cz,Q0]] of (L||[]).entries()){const B=tlvCell(cx,cz).b,Q=L===D.fill&&TLVD.bch?BCH.fill(n,cx,cz,Q0):Q0;for(const R of Q){const r=R.map(s=>typeof s==='string'?ring(s):s),T=THREE.ShapeUtils.triangulateShape(r[0],r.slice(1)),pt=r.length>1?[].concat(...r):r[0];
       for(const t of T){for(let i=0;i<3;i++){const p=pt[t[i]],w=tA[i];w[0]=cx+p.x;w[1]=y;w[2]=cz+p.y;}tlvTriUp(B[k],a,b,c);if(k!=='road'&&!gy)continue;const q=triNew(a[0],a[2],b[0],b[2],c[0],c[2]);if(k==='road'){for(let j=0;j<15;j++)B.roadL.push(0);q.k='j';triCells(q,TLVR.rq,16);}
         if(gy){q.y=gy;q.is=is;triCells(q,TLVR.gy,8);}}}}};
   for(const [x,z,ux,uz,lo,hi,W] of D.zq||[]){const B=tlvCell(x,z).b.zebra,v=(s,o)=>[x+ux*s-uz*o,0.022,z+uz*s+ux*o],n=Math.floor(hi-lo-0.4+0.5),o0=(lo+hi)/2-(n-0.5)/2;
@@ -4032,7 +4032,7 @@ function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
   const poly=(c,i0)=>{const P=[];let x=0,z=0,s=0;for(let i=i0;i<c.length;i+=2){const px=x,pz=z;x+=c[i];z+=c[i+1];if(i>i0)s+=Math.hypot(x-px,z-pz)/100;P.push([x/100,z/100,s]);}return P;};
   for(const c of D.kerb){const P=poly(c,1),N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b,rw=c[0]==='rw';tlvFace(rw?B.crw:B.curb,P,N,0,y0,-1);
     for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],na=N[i-1],nb=N[i],w=0.18;tlvQuadUp(rw?B.crw:B.stone,[a[0],0.152,a[1],a[2],0],[b[0],0.152,b[1],b[2],0],[b[0]+nb[0]*w,0.152,b[1]+nb[1]*w,b[2],0.18],[a[0]+na[0]*w,0.152,a[1]+na[1]*w,a[2],0.18]);}}
-  for(const c of D.edge||[]){const P=poly(c,0),N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b;tlvFace(B.curb,P,N,0,y0,-1);tlvFace(B.curb,P,N,0,y0,1);}      // (where the raised ground ends with no kerb: a low wall down to the ground)
+  for(const c of D.edge||[]){const P=poly(c,0);if(TLVD.bch&&P.every(p=>BCH.own(p[0],p[1])))continue;const N=tlvNorms(P),B=tlvCell(P[0][0],P[0][1]).b;tlvFace(B.curb,P,N,0,y0,-1);tlvFace(B.curb,P,N,0,y0,1);}      // (where the raised ground ends with no kerb: a low wall down to the ground)
   for(const q of D.ramp){const p=i=>[q[i*2],q[i*2+1]],[a,b,c,d]=[0,1,2,3].map(p),B=tlvCell(a[0],a[1]).b.walk,v=(p,y)=>[p[0],y,p[1]];tlvQuadUp(B,v(a,0.02),v(b,0.02),v(c,0.15),v(d,0.15));
     for(const [m,n] of [[a,d],[b,c]]){tlvTri(B,v(m,0.02),v(m,0.15),v(n,0.15));tlvTri(B,v(m,0.02),v(n,0.15),v(m,0.15));}}
   // (the lines: [kind, street, a line's points in cm as steps])
@@ -4518,7 +4518,7 @@ function tlvProps(){
   if(TLVD.azr)for(const [x,z] of TLVD.azr.palm){if(!ok(x,z,4))continue;const k=Math.floor(H(x,z,4)*3);palms[k].push([x,0.15,z,H(x,z,5)*6.28,k]);addPost(x,z,0.3);put(x,z);}
   if(TLVD.az)for(const [x,z,k,y,s] of TLVD.az.rt||[])TR[['Ficus','Jacaranda','Plane'][k]].push([x,y,z,H(x,z,2)*6.28,0,s*(0.85+0.3*H(x,z,3))]);      // (on the mall's roof and round it, each in its place)
   if(TLVD.az)for(const [x,z,k] of TLVD.az.trees||[]){if(MOBILE&&H(x,z,5)>0.5||tlvRoadAt(x,z,1.4))continue;const n=['Ficus','Jacaranda','Plane'][k];TR[n].push([x,groundY(x,z,1),z,H(x,z,2)*6.28,0,(k===2?0.7:0.8)+0.3*H(x,z,3)]);addPost(x,z,0.3);}
-  try{sqTrees(TR);BCH.trees(TR,palms);}catch(e){console.warn('square trees',e);}
+  try{sqTrees(TR);palms.SH=SH;BCH.trees(TR,palms);}catch(e){console.warn('square trees',e);}
   if(TLVD.az)for(const [x,z] of TLVD.az.pm||[]){const k=Math.floor(H(x,z,4)*3);palms[k].push([x,0.05,z,H(x,z,5)*6.28,k]);addPost(x,z,0.3);}
   for(let k=0;k<3;k++)if(palms[k].length)lodInstanced(PROPS['Palm'+k],PROPS['Palm'+k+'L'],palms[k]);
   for(const n in TR)if(TR[n].length)lodInstanced(tpl(TLVTRG.scene,n,false),tpl(TLVTRG.scene,n+'L',false),TR[n],TSPEC[n]);
@@ -9096,6 +9096,7 @@ function placeCars(dt){if(BM.on&&!BM.draw)return;
     const d=Math.hypot(c.x-cx,c.z-cz,BM.on?camera.position.y:0);c.dc=d;
     if(!isBus(c.kind)&&(c===player.car||d<CAR_LOD+(c.vis?2:-2)))want[c.kind].push(c);
   }
+  {const L=[].concat(...DRAW_KINDS.map(k=>want[k])),M=MOBILE?14:30;if(L.length>M){const key=c=>c===player.car?-1:c.dc-(c.vis?3:0);L.sort((a,b)=>key(a)-key(b));const S=new Set(L.slice(0,M));for(const k of DRAW_KINDS)want[k]=want[k].filter(c=>S.has(c));}}      // (a full car park by a busy street: the rest drawn many at once)
   for(const k of DRAW_KINDS){
     const W=want[k].sort((a,b)=>(a===player.car?-1:a.dc)-(b===player.car?-1:b.dc)).slice(0,CAR_POOL);
     for(const c of ALLCARS)if(c.vis&&c.kind===k&&!W.includes(c))detachVis(c);

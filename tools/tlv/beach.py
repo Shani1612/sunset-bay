@@ -96,6 +96,13 @@ area('g', clo.difference(wav).difference(pc).difference(allc).difference(lots).d
 nor = OV(-1010, -790); area('c', nor); por = OV(-2350, -1838); dk_ = band(wx, off(wx, 24), -2350, -1838).intersection(Z_); area('d', dk_.difference(lots)); area('c', por.difference(dk_).difference(lots))
 hil = OV(-1838, -1010); st = band(wx, off(wx, 9), -1838, -1010).intersection(Z_); area('c', st)
 area('y', cy.difference(allc), 8)
+# (the ground behind the streets' pavements, "fill", ends where the paving here begins, and never lies over the sand: each piece cut, by its place in the file)
+wst = Polygon([(wx[i] + .3, zs[i]) for i in range(NZ)] + [(-9000, zs[-1]), (-9000, zs[0])]).buffer(0); own = unary_union([Polygon([(x / 10, z / 10) for x, z in q[1]], [[(x / 10, z / 10) for x, z in h] for h in q[2:]]).buffer(.02) for q in ar] + [wst]); FX = {}
+for i, (cx, cz, Q) in enumerate(AZ['fill']):
+    for j, q in enumerate(Q):
+        r = [[(cx + x, cz + z) for x, z in ring(s)] for s in q]; g = Polygon(r[0], [h for h in r[1:] if len(h) > 2]).buffer(0)
+        if g.intersects(own) and g.intersection(own).area > .5: FX['%d_%d' % (i, j)] = [[[[round(x * 10), round(z * 10)] for x, z in k.coords[:-1]] for k in [c.exterior, *c.interiors]] for c in clean(g.difference(own), 2)]
+print('fills cut', len(FX))
 # ---- Independence Park on its cliff, and old Jaffa's hill: heights every 2.5 m (0.2 m a step) and what grows there
 GR = []; S85 = ''.join(chr(c) for c in range(35, 127) if chr(c) not in '\\"')
 def grid(x0, z0, x1, z1, d, H, K):
@@ -153,6 +160,14 @@ for s, t, L in RD.DECK:
         for q in sh:
             q = px(s, t, q)
             for k in range(4): put('disc', q[0] + 1.75 * math.cos(k * 1.7), q[1] + 1.75 * math.sin(k * 1.7), 0, k)
+# (the pools' white square shades, in rows round each pool)
+for q in polys(PO):
+    if q.area < 200 or q.centroid.y > 1000: continue
+    for d in (3.2, 7.0):
+        r = q.buffer(d, join_style=2).exterior; n = int(r.length / 4.3)
+        for k in range(n):
+            c = r.interpolate(k * r.length / n)
+            if BU.distance(c) > 2.2 and Z_.contains(c): put('disc', c.x, c.y, 0, 0)
 for s, t, L in RD.SHADE:
     for p in L:
         q = px(s, t, p)
@@ -224,6 +239,6 @@ for k, L in T.items():
     IX['tiles'].append(dict(f=k, i=i, j=j, s=250, n=len(L), hmax=max(b['h'] for b in L), bch=1))
 json.dump(IX, open(O + 'index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 d = lambda A: [round(v * 10) for v in A]
-B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide)
+B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX)
 json.dump(B, open(O + 'beach.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))
