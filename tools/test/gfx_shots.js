@@ -1,5 +1,5 @@
 // The graphics task's viewpoints (city/graphics/points.json) by day, at sunset, at night and in the rain:
-//   node tools/test/gfx_shots.js tools/test OUTDIR [points, comma] [moods, comma]      (env MOB=1 a phone, QL=0.. the quality, W, H, Q more of the address)
+//   node tools/test/gfx_shots.js tools/test OUTDIR [points, comma] [moods, comma]      (env MOB=1 a phone, QL=0.. the quality, W, H, Q more of the address, DEV an expression printed after each view)
 // Writes OUTDIR/<point>_<mood>.jpg and adds each view's draws, triangles and script time to OUTDIR/numbers.json. About 25 s a point.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'); const SP = path.resolve(process.argv[2]), OUT = process.argv[3], T = SP + '/three/package/examples/js', mob = process.env.MOB === '1';
 const D = JSON.parse(fs.readFileSync(__dirname + '/../../city/graphics/points.json')), pick = (l, a) => a && a !== 'all' ? l.filter(n => a.split(',').includes(n)) : l;
@@ -28,5 +28,5 @@ const PTS = pick(D.points.map(p => p.n), process.argv[4]), MOODS = pick(Object.k
       const u = g.renderer.domElement.toDataURL('image/jpeg', 0.92), i = g.renderer.info.render, R = [i.calls, i.triangles]; let t = [];
       for (let k = 0; k < 12; k++) { const a = performance.now(); g.tick(1, 1 / 60); t.push(performance.now() - a); } t.sort((a, b) => a - b);
       return [u, R[0], R[1], +t[6].toFixed(2), g.warm(), g.dev('gameHour().toFixed(1)+" rain "+WX.rain.toFixed(2)')]; }, [p, D.moods[m], first]); first = false;
-      fs.writeFileSync(`${OUT}/${p.n}_${m}.jpg`, Buffer.from(r[0].split(',')[1], 'base64')); N[p.n + '_' + m] = { draws_all: r[1], tris_all: r[2], js: r[3] }; fs.writeFileSync(nf, JSON.stringify(N, null, 1)); console.log(p.n, m, r.slice(1).join(' ')); } }
+      fs.writeFileSync(`${OUT}/${p.n}_${m}.jpg`, Buffer.from(r[0].split(',')[1], 'base64')); N[p.n + '_' + m] = { draws_all: r[1], tris_all: r[2], js: r[3] }; fs.writeFileSync(nf, JSON.stringify(N, null, 1)); console.log(p.n, m, r.slice(1).join(' ')); if (process.env.DEV) console.log(await page.evaluate(s => window.__city.dev(s), process.env.DEV)); } }
   console.log('errors', JSON.stringify([...new Set(errors)].slice(0, 8))); await b.close(); })();
