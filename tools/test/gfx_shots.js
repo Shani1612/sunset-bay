@@ -1,8 +1,8 @@
 // The graphics task's viewpoints (city/graphics/points.json) by day, at sunset, at night and in the rain:
-//   node tools/test/gfx_shots.js tools/test OUTDIR [points, comma] [moods, comma]      (env MOB=1 a phone, QL=0.. the quality, W, H, Q more of the address, DEV an expression printed after each view)
+//   node tools/test/gfx_shots.js tools/test OUTDIR [points, comma] [moods, comma]      (env PTS another file of points, such as city/beach/points.json, MOB=1 a phone, QL=0.. the quality, W, H, Q more of the address, DEV an expression printed after each view)
 // Writes OUTDIR/<point>_<mood>.jpg and adds each view's draws, triangles and script time to OUTDIR/numbers.json. About 25 s a point.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path'); const SP = path.resolve(process.argv[2]), OUT = process.argv[3], T = SP + '/three/package/examples/js', mob = process.env.MOB === '1';
-const D = JSON.parse(fs.readFileSync(__dirname + '/../../city/graphics/points.json')), pick = (l, a) => a && a !== 'all' ? l.filter(n => a.split(',').includes(n)) : l;
+const D = JSON.parse(fs.readFileSync(process.env.PTS || __dirname + '/../../city/graphics/points.json')), pick = (l, a) => a && a !== 'all' ? l.filter(n => a.split(',').includes(n)) : l;
 const PTS = pick(D.points.map(p => p.n), process.argv[4]), MOODS = pick(Object.keys(D.moods), process.argv[5]);
 (async () => { fs.mkdirSync(OUT, { recursive: true }); const nf = OUT + '/numbers.json', N = fs.existsSync(nf) ? JSON.parse(fs.readFileSync(nf)) : {}, errors = [];
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
