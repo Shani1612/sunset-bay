@@ -59,8 +59,8 @@ class BusRig extends CarRig {
   }
   /* every sign and plate of a bus in one picture (the places: CELL in lods.py) */
   atlas() {
-    if (this._at1) return this._at1; const c = document.createElement('canvas'); c.width = 1024; c.height = 640; const t = this._at1 = new this.T.CanvasTexture(c); t.encoding = this.T.sRGBEncoding; t.anisotropy = 8; const g = c.getContext('2d'); g.fillStyle = '#050505'; g.fillRect(0, 0, 1024, 640);
-    for (const [k, x, y, w, h] of [['plate', 0, 344, 416, 88], ['hazard', 424, 344, 352, 88], ['bus_dials', 0, 440, 420, 200], ['validator', 430, 440, 137, 190]]) { const f = CarRig.face(this.T, k); if (f) g.drawImage(f.image, x, y, w, h); } return t;
+    if (this._at1) return this._at1; const c = document.createElement('canvas'); const k = BusRig.small ? .5 : 1; c.width = 1024 * k; c.height = 640 * k; const t = this._at1 = new this.T.CanvasTexture(c); t.encoding = this.T.sRGBEncoding; t.anisotropy = 8; const g = c.getContext('2d'); g.scale(k, k); g.fillStyle = '#050505'; g.fillRect(0, 0, 1024, 640);
+    for (const [p, x, y, w, h] of [['plate', 0, 344, 416, 88], ['hazard', 424, 344, 352, 88], ['bus_dials', 0, 440, 420, 200], ['validator', 430, 440, 137, 190]]) { const f = CarRig.face(this.T, p); if (f) g.drawImage(f.image, x, y, w, h); } return t;
   }
   _inv(p, o) { const L = []; while (o && o !== this.car) { L.push(o); o = o.parent; } for (let i = L.length; i--;) p.sub(L[i].position).applyQuaternion(this._q.copy(L[i].quaternion).invert()); return p; }
   explode(k) { if (!this._ex) super.explode(0); this.exploded = k; this.update(); }

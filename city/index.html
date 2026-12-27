@@ -1071,6 +1071,13 @@ function weldGeo(g){if(!MOBILE||g.index)return;const K=Object.keys(g.attributes)
       let same=true;for(const b of B){for(let j=0;j<b.s;j++)if(b.u[q*b.s+j]!==b.u[i*b.s+j]){same=false;break;}if(!same)break;}if(same){at[i]=q;break;}p=(p+1)&(cap-1);}}
   for(const b of B)g.setAttribute(K[B.indexOf(b)],new THREE.BufferAttribute(b.a.array.slice(0,m*b.s),b.s,b.a.normalized));
   g.setIndex(new THREE.BufferAttribute(m<65536?new Uint16Array(at):at,1));}
+// (a phone: a model's points without the file's padding: a place in floats, the normal and the colour in a byte each, and no uv where no picture is worn)
+function leanGeo(g,noUv){const o=new THREE.BufferGeometry(),get=['getX','getY','getZ','getW'];for(const k in g.attributes){if(noUv&&/^uv/.test(k))continue;const A=g.attributes[k],n=A.count,s=A.itemSize,b=k==='normal'||k==='color';
+    if(!b&&!A.isInterleavedBufferAttribute){o.setAttribute(k,A);continue;}
+    const q=k==='normal'?new Int8Array(n*s):k==='color'?new Uint8Array(n*s):new Float32Array(n*s),K=k==='normal'?127:255,lo=k==='normal'?-1:0,nz=A.normalized?1/({Int8Array:127,Uint8Array:255,Int16Array:32767,Uint16Array:65535}[(A.isInterleavedBufferAttribute?A.data.array:A.array).constructor.name]||1):1;
+    for(let i=0;i<n;i++)for(let c=0;c<s;c++){const v=A[get[c]](i)*nz;q[i*s+c]=b?Math.round(Math.max(lo,Math.min(1,v))*K):v;}
+    o.setAttribute(k,new THREE.BufferAttribute(q,s,b));}
+  if(g.index)o.setIndex(g.index);o.boundingSphere=g.boundingSphere;o.boundingBox=g.boundingBox;return o;}
 function freeOnUpload(g){if(!MOBILE)return;packNormals(g);for(const k in g.attributes){const a=g.attributes[k];(a.isInterleavedBufferAttribute?a.data:a).onUpload(_relArr);}   // (the published page's models: interleaved)
   if(g.index)g.index.onUpload(_relArr);}
 // (a phone: the Center's inside, 50 MB of points, put away once one is 300 m from it and back again on the way in. its arrays wait in a blob, which the browser
@@ -1378,7 +1385,10 @@ function tlvMallLoad(){const get=(f,ok,n)=>farLoad(f,ok,e=>{console.warn(f,e);if
   // (Azrieli: the towers at once; what stands along the Ayalon, most of the file, on a phone only when one comes near)
   if(TLVD.az)get('assets/azrieli.glb',g=>{const IN=()=>{try{azIn(g);}catch(e){console.warn('azrieli',e);}},near=ok=>get('assets/azn.glb',n=>ok(n.scene.children.slice()),0);
     if(!MOBILE){near(L=>{for(const o of L)g.scene.add(o);IN();});return;}
-    IN();const t=setInterval(()=>{const c=camera.position;if(state!=='play'||c.x<620||c.z<-1500||c.z>2300)return;clearInterval(t);near(L=>{for(const o of L){g.scene.add(o);o.updateMatrixWorld(true);AZ.near.push({o,B:new THREE.Box3().setFromObject(o),late:true});g.scene.remove(o);}});},700);},0);
+    IN();let st=0,far=0;setInterval(()=>{const c=camera.position;if(state!=='play'||!AZ.g||st===1)return;
+      // (put away again once one is far from it: 20 MB)
+      if(st===2){far=c.x<380||c.z<-1800||c.z>2600?far+1:0;if(far>8&&!BM.on){st=0;far=0;for(const N of AZ.near){AZ.g.remove(N.o);N.o.traverse(m=>{if(m.isMesh)m.geometry.dispose();});}AZ.near.length=0;}return;}
+      if(c.x<620||c.z<-1500||c.z>2300)return;st=1;get('assets/azn.glb',n=>{for(const o of n.scene.children.slice()){AZ.g.add(o);o.updateMatrixWorld(true);AZ.near.push({o,B:new THREE.Box3().setFromObject(o),late:true});AZ.g.remove(o);}st=2;},0);},700);},0);
   if(TLVD.towers)get('assets/towers.glb',g=>{try{towersIn(g);}catch(e){console.warn('towers',e);}},0);
   fetch('assets/tlv/sky.json.txt').then(r=>r.json()).then(skylineIn).catch(e=>console.warn('skyline',e));
   if(!TLVD.dz)return;get('assets/dzout.glb',o=>{CTR.g=o;try{ctrIn(o.scene);}catch(e){console.warn('center',e);}if(MAPONLY)return;
@@ -1733,7 +1743,7 @@ function azLed(){const L=AZ.led;if(!L)return;const g=L.c.getContext('2d'),W=1024
   g.direction='rtl';g.textAlign='center';g.fillStyle=i===2?'#4a2c22':'#fff';g.globalAlpha=0.22;for(let k=0;k<9;k++){g.beginPath();g.arc((k*211+i*90)%W,(k*137)%H,60+k*17,0,7);g.fill();}g.globalAlpha=1;
   g.font='900 128px Heebo, Arial';g.fillText(['סייל חורף','הים מחכה','קפה של בוקר','לילה בעיר'][i],W/2,215);g.font='600 58px Heebo, Arial';g.fillText(['עד חצי מחיר בכל הקומות','קולקציית קיץ חדשה','מאפה טרי בקומה 2','הופעות על הגג, כל חמישי'][i],W/2,320);L.T.needsUpdate=true;}
 function azIn(gl){if(!TLVD.az)return;const G=gl.scene,M={};AZ.near=[];AZ.lit=[];
-  AZ.dress=o=>o.traverse(m=>{if(!m.isMesh)return;const n=m.material.name;if(!M[n]){M[n]=azMat(n);M[n].name=n;if(M[n].userData.ngt)AZ.lit.push(M[n]);}m.material=M[n];if(MOBILE)freeOnUpload(m.geometry);
+  AZ.dress=o=>o.traverse(m=>{if(!m.isMesh)return;const n=m.material.name;if(!M[n]){M[n]=azMat(n);M[n].name=n;if(M[n].userData.ngt)AZ.lit.push(M[n]);}m.material=M[n];if(MOBILE){m.geometry=leanGeo(m.geometry,n==='az_paint'&&!M[n].map);freeOnUpload(m.geometry);}
       const see=/az_glass$|az_rim|az_lamp|az_water|az_led|az_name|az_dome/.test(n);m.castShadow=!see&&!/az_ballast|az_track|az_dirt|az_asph/.test(n);m.receiveShadow=!see;if(n==='az_glass')m.renderOrder=2;});
   for(const o of G.children.slice()){const N=/^AZN/.test(o.name);if(!N||!MOBILE)AZ.dress(o);
     if(/^AZN/.test(o.name)){const B=new THREE.Box3().setFromObject(o);AZ.near.push({o,B,late:MOBILE});o.visible=false;if(MOBILE)G.remove(o);}}      // (a phone: the near parts come in, with their textures, only when one gets there)
@@ -3146,7 +3156,7 @@ function tlvTiles(){
   const x=camera.position.x,z=camera.position.z,DR=tlvDR();let best=null,bd=null;
   for(const t of TLVS.tiles){t.d=tlvTileD(t,x,z);
     if(t.st===2){
-      if(t.d>1300){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}if(t.kq)TLVS.kitDirty=true;t.near=t.far=t.D=t.J=t.bs=t.dq=t.Dc=t.kq=null;t.st=0;continue;}
+      if(t.d>(MOBILE?1020:1300)){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}if(t.kq)TLVS.kitDirty=true;t.near=t.far=t.D=t.J=t.bs=t.dq=t.Dc=t.kq=null;t.st=0;continue;}
       if(t.near){t.near.visible=t.d<=600;t.near.castShadow=t.d<=400;}if(t.far)t.far.visible=t.d>600;
       if(t.d>DR+60){if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}if(t.kq){t.kq=null;TLVS.kitDirty=true;}t.dq=null;t.Dc=null;}
       else if(t.bs){if(t.D)t.D.castShadow=!MOBILE&&t.d<=150;
@@ -4451,6 +4461,7 @@ function busLoad(k,l){const key=k+l;if(BUSM.st[key])return;BUSM.st[key]=1;busByt
 function busAttach(c){const k=c.kind,P=BUSM.V[k]||(BUSM.V[k]=[]);if(!BUSM.L[2][k]||!BUSM.L[1][k]){busLoad(k,1);busLoad(k,2);return null;}
   let V=P.find(v=>!v.c);if(!V){const g=new THREE.Group();V={k,g,r:[null,null,null],c:null,lv:-1,tx:[null,null],line:'',lang:0,lt:0,spin:0,y:0,p:0};busRig(V,2);busRig(V,1);scene.add(g);P.push(V);}
   V.c=c;c.bv=V;V.lv=-1;V.g.visible=true;V.y=c.y||0;V.p=0;V.lt=clock+rand(3,7);busSign(V,c);return V;}
+if(MOBILE)BusRig.small=true;   // (a phone: each bus's signs in a picture half the size, 0.8 MB and not 3.3)
 function busRig(V,l){const s=BUSM.L[l][V.k].clone(true),R=V.r[l]=new BusRig(s,THREE,{share:V.r[2]||V.r[1]||null,glow:2.2});s.visible=false;V.g.add(s);
   if(!V.r[3]){V.r[3]=R;V.tx[0]=R._at1;}for(const n in R.mats)if(!R.mats[n].userData.env){R.mats[n].userData.env=1;busMat(R.mats[n]);}return R;}
 function busMat(m){m.envMapIntensity=MOBILE?0.7:0.85;}
@@ -4459,7 +4470,7 @@ function busDetach(c){const V=c.bv;if(!V)return;V.c=null;V.g.visible=false;c.bv=
 function busSign(V,c){const B=c.bus,l=B&&B.l,key=l?l.i+(B.out?'x':''):'-';if(V.line===key)return;V.line=key;const R=V.r[3];R._at1=V.tx[0];busLang(V,0);
   if(!l||B.out)R.setLine('',V.k==='sherut'?'':'לא בשירות','Not in service','');else R.setLine(l.n,l.to,l.en||l.to,busNext(c));V.en=false;}
 function busLang(V,l){const R=V.r[3],m=R.mats.Signs;if(l&&!V.tx[1]){const c=document.createElement('canvas');c.width=V.tx[0].image.width;c.height=V.tx[0].image.height;const t=V.tx[1]=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;}
-  if(l&&!V.en){V.en=true;V.tx[1].image.getContext('2d').drawImage(V.tx[0].image,0,0);R._at1=V.tx[1];R.showLang(1);V.tx[1].needsUpdate=true;R._at1=V.tx[0];}
+  if(l&&!V.en){V.en=true;{const x=V.tx[1].image.getContext('2d');x.drawImage(V.tx[0].image,0,0);if(MOBILE)x.scale(.5,.5);}R._at1=V.tx[1];R.showLang(1);V.tx[1].needsUpdate=true;R._at1=V.tx[0];}
   V.lang=l;if(m){m.map=m.emissiveMap=V.tx[l];}}
 function busNext(c){const B=c.bus,q=B&&B.l&&B.l.st[B.si];return q&&!B.out?TLVD.bus.stops[q[0]].he:B&&B.l?'תחנה אחרונה':'';}
 function busVisual(c,dt){const V=c.bv,B=c.bus||{},D=BUSD[c.kind],d=c.dc,ride=BUSRIDE&&BUSRIDE.c===c;
