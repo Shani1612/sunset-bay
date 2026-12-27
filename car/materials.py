@@ -34,6 +34,8 @@ M = {
     'alu_cast':    dict(c='#a5a7a8', m=.85, r=.55, tex='cast', ts=.07, dirt=.2),
     'alu':         dict(c='#c3c6c8', m=1, r=.33, tex='brushed', ts=.06),
     'alloy':       dict(c='#9da1a6', m=.9, r=.27, cc=.6),
+    'alloy_cut':   dict(c='#b9bdc2', m=1, r=.22, tex='brushed', ts=.05, cc=.8),                # a rim's face cut on the lathe
+    'alloy_pit':   dict(c='#1d1f22', m=.45, r=.32, cc=.6),                                    # and the dark paint behind it
     'alloy_dark':  dict(c='#5c5f64', m=.7, r=.35, cc=.5),
     'spring':      dict(c='#25282c', m=.3, r=.42, cc=.3, dirt=.3),
     'stainless':   dict(c='#8f8c87', m=1, r=.36, dirt=.35, tex='brushed', ts=.09),

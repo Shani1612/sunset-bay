@@ -1,7 +1,7 @@
 """The van: a closed box with a sliding door on the right and one big door behind, two seats in front of a bulkhead, a diesel along the car, driven behind."""
 SPEC = dict(
     at=dict(front=1.600, rear=-1.600, yf=.830, yr=.830),
-    tyre=dict(r=.340, half=.1125, rim=.2159, text='225/55 R17C  109T'), rim=dict(style='steel', bolts=5), brake=dict(front=(.150, .028, .074), rear=(.150, .011, .064)),
+    tyre=dict(r=.340, half=.1125, rim=.2159, text='225/55 R17C  109T'), rim=dict(mat='alloy_dark', style='steel', bolts=5), brake=dict(front=(.150, .028, .074), rear=(.150, .011, .064)),
     engine=dict(cyl=4, lay='long', name='2.0 D', dx=.0, shift=(.05, 0, .06)), drive='rear', front='strut', rear='multilink', kind='van',
     gearbox=dict(x=1.22, z=.46, L=.62),
     fit=dict(x=[(-2.055, -2.44), (-1.65, -1.925), (-1.0, -1.275), (-.30, .36), (.58, 1.02), (.72, 1.16), (1.0, 1.275), (1.65, 1.925), (2.055, 2.33)], y=[(0, 1.06)],

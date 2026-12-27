@@ -1,7 +1,7 @@
 """The sports coupe: two doors, a six in line along the car, driven behind, low and wide."""
 SPEC = dict(
     at=dict(front=1.3705, rear=-1.3705, yf=.785, yr=.790),
-    tyre=dict(r=.319, half=.1125, rim=.2286, text='225/40 R18  92Y'), rim=dict(mat='alloy_dark', style='ten', bolts=5), brake=dict(front=(.174, .030, .076), rear=(.165, .020, .066)),
+    tyre=dict(r=.319, half=.1125, rim=.2286, text='225/40 R18  92Y'), rim=dict(mat='alloy_cut', inner='alloy_pit', style='ten', bolts=5), brake=dict(front=(.174, .030, .076), rear=(.165, .020, .066)),
     engine=dict(cyl=6, lay='long', name='3.0 T', dx=.0, shift=(-.10, 0, .0)), drive='rear', front='strut', rear='multilink', kind='coupe',
     gearbox=dict(x=.86, z=.35, L=.64),
     fit=dict(x=[(-2.055, -2.17), (-1.65, -1.6955), (-1.0, -1.0455), (-.30, -.25), (.58, .53), (.72, .652), (1.0, 1.0455), (1.65, 1.6955), (2.055, 2.06)], y=[(0, 1.0)],

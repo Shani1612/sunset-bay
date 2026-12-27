@@ -1,7 +1,7 @@
 """The big 4x4: seven seats on a ladder frame, a four in line along the car, four driven wheels, wishbones in front, a solid axle on coils behind."""
 SPEC = dict(
     at=dict(front=1.425, rear=-1.425, yf=.826, yr=.826, floor=.52),
-    tyre=dict(r=.412, half=.1325, rim=.2286, text='265/70 R18  116T'), rim=dict(mat='alloy_dark', style='six', bolts=6), brake=dict(front=(.169, .032, .082), rear=(.168, .018, .084)),
+    tyre=dict(r=.412, half=.1325, rim=.2286, text='265/70 R18  116T'), rim=dict(mat='alloy_cut', inner='alloy_pit', style='six', bolts=6), brake=dict(front=(.169, .032, .082), rear=(.168, .018, .084)),
     engine=dict(cyl=4, lay='long', name='2.8 D', dx=-.10, shift=(0, 0, .02)), drive='four', front='wishbone', rear='coil', frame='ladder', kind='suv',
     gearbox=dict(x=.86, z=.66, L=.68), truck=dict(z=.53, nose=2.20, tail=-2.38, yr=.50, spare=(-2.02, 0, .56), exhaust=(1.30, -.25, .72), steer=(.66, .36, 1.02)),
     move={'glass/rear_window': (.004, 0, 0), **{'engine/' + k: (0, 0, .085) for k in ('radiator', 'ac_condenser', 'fan_shroud', 'fan_motor', 'fan')}, 'engine/radiator_hose_upper': (0, 0, .05), 'chassis/spare_wheel': (0, 0, .03)},

@@ -6,8 +6,8 @@ x = +-1.325, wheel plane .775, hub .316) in the sizes asked for here, and fit.py
 import os, importlib.util
 HERE = os.path.dirname(os.path.abspath(__file__)); CAR = os.environ.get('CAR', 'hatch')
 SPEC = dict(
-    tyre=dict(r=.316, half=.1025, rim=.2032, text='205/55 R16  91V'),                   # outer radius, half the section's width, bead seat radius
-    rim=dict(style='five'),                                                             # five | twin | ten | six | mesh | steel
+    tyre=dict(r=.3185, half=.1085, rim=.2286, text='225/40 R18  92W'),                  # outer radius, half the section's width, bead seat radius
+    rim=dict(style='five', mat='alloy_cut', inner='alloy_pit'),                                                             # five | twin | ten | six | mesh | steel
     brake=dict(front=(.140, .022, .074), rear=(.131, .010, .072)),                      # disc radius, thickness, hat
     engine=dict(cyl=4, lay='cross', name='1.6'), drive='front',                         # cross | long; front | rear | four
     front='strut', rear='beam',                                                         # strut | wishbone; beam | multilink | trailing | leaf | coil

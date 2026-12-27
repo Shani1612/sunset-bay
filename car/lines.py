@@ -4,7 +4,7 @@ import os, json, numpy as np
 from surf import fair
 J = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'blueprint_lines.json')))['views']
 XF, XR = 1.320, -1.320                                  # the axles: wheelbase 2.64
-ARCH, AZ = .366, .322                                   # wheel arches
+ARCH, AZ = .352, .322                                   # wheel arches
 FLARE = .006                                            # the arches' lips stand out this much
 
 

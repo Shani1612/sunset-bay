@@ -118,14 +118,14 @@ def wheel(seg, level):
                 for tr in f:
                     if len({p(k, z) for k, z, _ in tr}) == 3 and min(np.ptp([p(k, z) for k, z, _ in tr], 0).max(), 1) > 1e-6: q += [p(k, z) for k, z, _ in tr]; nn += [m(e, z) for _, z, e in tr]
         q, nn = np.array(q), np.array(nn); T_ = q.reshape(-1, 3, 3); g = np.cross(T_[:, 1] - T_[:, 0], T_[:, 2] - T_[:, 0]); A_ = np.linalg.norm(g, axis=1); ok = A_ > 1e-12; bad = (g * nn.reshape(-1, 3, 3).mean(1)).sum(1) < 0; T_[bad] = T_[bad][:, ::-1]; N_ = nn.reshape(-1, 3, 3); N_[bad] = N_[bad][:, ::-1]; out.append((mat,) + pack_(T_[ok].reshape(-1, 3), N_[ok].reshape(-1, 3)))
-    mm = (R + r) / 2; rm = SP['rim'].get('mat', 'alloy')
-    if level == 0: lathe([(w * .84, r), (w * .98, r + .012), (w, mm), (w * .93, R - .014), (w * .74, R - .001), (w * .02, R), (-w * .74, R - .001), (-w * .93, R - .014), (-w, mm), (-w * .84, r)][::1], 'rubber', False); lathe([(-w * .8, r * .90), (w * .30, r * .90), (w * .74, r * .945), (w * .86, r * 1.0), (w * .88, r * 1.045)], rm, False); lathe([(-.012, 0), (-.012, r * .9)], 'steel_black'); lathe([(.004, .0), (.004, min(SP['brake']['front'][0], r * .86))], 'disc_face')
+    mm = (R + r) / 2; rm = SP['rim'].get('mat', 'alloy'); ri = SP['rim'].get('inner', rm)
+    if level == 0: lathe([(w * .84, r), (w * .98, r + .012), (w, mm), (w * .93, R - .014), (w * .74, R - .001), (w * .02, R), (-w * .74, R - .001), (-w * .93, R - .014), (-w, mm), (-w * .84, r)][::1], 'rubber', False); lathe([(-w * .8, r * .90), (w * .30, r * .90), (w * .74, r * .945), (w * .86, r * 1.0), (w * .88, r * 1.045)], ri, False); lathe([(w * .80, r * .972), (w * .86, r * 1.0), (w * .885, r * 1.045)], rm, False) if ri != rm else None; lathe([(-.012, 0), (-.012, r * .9)], 'steel_black'); lathe([(.004, .0), (.004, min(SP['brake']['front'][0], r * .86))], 'disc_face')
     elif level == 1: lathe([(w * .86, r), (w, mm), (w * .84, R - .004), (-w * .84, R - .004)], 'rubber'); lathe([(w * .84, r * 1.03), (w * .55, r * .90)], rm); lathe([(w * .30, r * .92), (w * .30, 0)], 'steel_black')
-    else: lathe([(w * .9, r * .97), (w * .95, R - .003), (-w * .8, R - .003)], 'rubber'); lathe([(w * .85, r), (w * .60, 0)], rm); return out
-    spk = []; n = dict(five=5, twin=10, ten=10, six=6, mesh=16, steel=0)[st]; q = []; pair = st == 'twin'
+    else: lathe([(w * .9, r * .97), (w * .95, R - .003), (-w * .8, R - .003)], 'rubber'); lathe([(w * .85, r), (w * .60, 0)], rm if ri == rm else 'alloy_dark'); return out
+    spk = []; n = dict(five=10, twin=10, star=5, ten=10, six=6, mesh=16, steel=0)[st]; q = []; pair = st in ('twin', 'five')
     if n == 0: lathe([(w * .60, 0), (w * .60, r * .34), (w * .25, r * .62), (w * .40, r * .80), (w * .55, r * .92)], rm, False)
     for i in range(n):
-        c = (i // 2) * 2 * np.pi / 5 + (.17 if i % 2 else -.17) if pair else i * 2 * np.pi / n; wa, wb = {5: (.030, .044), 6: (.028, .038), 10: (.013, .018), 16: (.009, .010)}[n]; wa, wb = wa * r / .2032, wb * r / .2032; ra, rm_, rb = r * .16, r * .60, r * .965; xs = [w * .50, w * .66, w * .80]; ws = [wa, (wa + wb) / 2, wb]; rr = [ra, rm_, rb]
+        c = (i // 2) * 2 * np.pi / 5 + (.17 if i % 2 else -.17) * (1 if st == 'twin' else .82) if pair else i * 2 * np.pi / n; wa, wb = {5: (.030, .044), 6: (.028, .038), 10: (.013, .018), 16: (.009, .010)}[n]; wa, wb = wa * r / .2032, wb * r / .2032; ra, rm_, rb = r * .16, r * .60, r * .965; xs = [w * .50, w * .66, w * .80]; ws = [wa, (wa + wb) / 2, wb]; rr = [ra, rm_, rb]
         k = range(2) if level == 0 else [0, 1]; e = np.array([np.cos(c), np.sin(c)]); s = np.array([-np.sin(c), np.cos(c)]); f = lambda j, side, x: np.r_[x, e * rr[j] + s * ws[j] * side]
         for j in k:
             q += [f(j, -1, xs[j]), f(j + 1, -1, xs[j + 1]), f(j + 1, 1, xs[j + 1]), f(j, -1, xs[j]), f(j + 1, 1, xs[j + 1]), f(j, 1, xs[j])]

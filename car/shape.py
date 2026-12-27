@@ -33,7 +33,9 @@ def flanks():
         elif x < 1.17: k = (x - .93) / .24; a, b = np.array([float(low_edge_z(.93)), float(low_edge_y(.93))]), np.array([.950, .706]); p = a + (b - a) * k; P_ += [tuple(p), (1.62, p[1] - .57 * (1.62 - p[0]))]
         else: ze, ye = float(bonnet_edge(x)), float(bonnet_side(min(x, 2.0))); ye = max(ye, .70); P_ += [(max(ze, .775), ye + (.0 if ze > .775 else 0)), (1.62, ye - .8 * (1.62 - ze))]
         P_ = np.array(sorted(P_)); V.append(np.interp(Z_, P_[:, 0], P_[:, 1]))
-    return Sheet(-2.4, 0, np.array(V), (.030, .011))
+    V = np.array(V); w = sstep(.74, .92, X)[:, None] * sstep(1.46, 1.26, X)[:, None] * sstep(.76, .84, Z_)[None]      # where the wing's section hands over to the door's and the pillar's: one easy sweep (it bulged and dipped behind the wheel)
+    V = V + (gaussian_filter(V, [.10 / D, .018 / D], mode='nearest') - V) * w
+    return Sheet(-2.4, 0, V, (.030, .011))
 
 
 def tops():

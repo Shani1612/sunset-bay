@@ -85,7 +85,7 @@ def main():
         if not len(t): continue
         inn = name.startswith('trim/') or name.startswith('door') and any(q_ in name for q_ in ('/inner', '/card'))
         if inn or mat in ('paint_in', 'dash_low') and name.startswith(('door', 'body/')):      # (the skin's back and the frames behind it stay 5 mm in: closer they came through the paint as hairlines and specks once each side was thinned on its own)
-            sk = allskin(name.split('/')[0]) if not name.startswith('trim/') else allskin(''); d, w = sk[0].query(v); w_ = sk[1][w]; dv = v - sk[0].data[w]; h_ = np.einsum('ij,ij->i', dv, w_); lat = np.linalg.norm(dv - h_[:, None] * w_, axis=1); v = np.where(((h_ > -.005) & (h_ < (.03 if inn else .003)) & (lat < .012))[:, None], v - w_ * (h_ + .005)[:, None], v)
+            sk = allskin(name.split('/')[0]) if not name.startswith('trim/') else allskin(''); d, w = sk[0].query(v); w_ = sk[1][w]; dv = v - sk[0].data[w]; h_ = np.einsum('ij,ij->i', dv, w_); lat = np.linalg.norm(dv - h_[:, None] * w_, axis=1); in_, near = (.015, .06) if 'cargo' in name else (.005, .012); v = np.where(((h_ > -in_) & (h_ < (.03 if inn else .003)) & (lat < near))[:, None], v - w_ * (h_ + in_)[:, None], v)
         u, k = np.unique(t.ravel(), return_inverse=True); t = k.reshape(-1, 3); v, n, ad = v[u], n[u], ad[u]; after += len(t); B[name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat] = B.get(name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat, 0) + len(t); N = len(v); one = np.ones((N, 1))
         kind = 'Paint' if mat == 'paint' else 'Glass' if m.get('glass') else 'Dials' if mat in FACE or m.get('face') else 'Lamps' if mat in LAMP else 'Solid'; a = {}
         if kind == 'Dials' and mat not in FACE: kind = 'Solid'; m = MT['taxi']

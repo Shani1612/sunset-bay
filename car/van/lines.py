@@ -19,6 +19,7 @@ IGNORE = dict()
 CROWN = .6                                               # the roof ends where it gets this steep
 CABIN = 1.10, -2.4, 1.02, 1.22                           # above the wings only the cabin says how wide the car is: from x to x, blending in from z to z
 CREASE = [(27, .010, .030), (31, .006, .030)]            # lines along the side: how far they stand out, how wide
+PRESS = [(-1.00, -.10, 1.215, 1.715, .0085, .075), (-2.31, -1.27, 1.215, 1.700, .0085, .075)]      # the blanks where the glazed one has windows: sliding door, rear side
 GAP = .029                                               # tyre to arch
 HULL = dict(zn=(.92, .35), xn=(1.70, 2.35))              # the nose is only what is below the bonnet's front edge
 STIFF = 9                                                # a stiffer sheet: no dents by the lamps
