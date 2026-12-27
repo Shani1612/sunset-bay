@@ -1,0 +1,742 @@
+{
+ "about": "What the streets of Tel Aviv really have painted at their junctions, read by eye from the municipality's aerial pictures. It comes before OpenStreetMap's tags (tools/tlv/osm_ref.py). By the way's id: every approach to a junction. at: the junction's point in the game's metres; heading: which way the cars drive, degrees from north; lanes, turn, bus: from the left lane to the right one, written as OpenStreetMap writes turn:lanes and bus:lanes; oneway: the street is one way in reality. Orange (temporary) arrows were read as white ones.",
+ "source": "Tel Aviv-Yafo municipality, orthophoto 2026 (gisn.tel-aviv.gov.il, WM/IView2Ortho2026WM), 7.5 cm",
+ "ways": {
+  "1000517631": [
+   {"at": [2339.4, -175.2], "heading": 33, "name": "יגאל אלון", "lanes": 2, "turn": "left|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1008122872": [
+   {"at": [-263.0, 185.3], "heading": 122, "name": "בוגרשוב", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"},
+   {"at": [-220.6, 210.7], "heading": 121, "name": "בוגרשוב", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "1008759265": [
+   {"at": [404.8, -510.3], "heading": 307, "name": "שדרות דוד בן גוריון", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1013497366": [
+   {"at": [763.1, -1020.0], "heading": 8, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [777.1, -1113.5], "heading": 8, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1019049227": [
+   {"at": [-18.7, -2.8], "heading": 165, "name": "כיכר דיזנגוף (צינה)", "lanes": 2, "turn": "through|right", "src": "municipal aerial 2026"}
+  ],
+  "1019049228": [
+   {"at": [38.2, -39.9], "heading": 351, "name": "כיכר דיזנגוף (צינה)", "lanes": 2, "turn": "through|right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1020256837": [
+   {"at": [924.3, 1286.0], "heading": 225, "name": "מנחם בגין", "lanes": 4, "turn": "left|left|through|through;right", "bus": "|designated||designated", "src": "municipal aerial 2026"}
+  ],
+  "106467245": [
+   {"at": [-287.9, -1095.2], "heading": 33, "name": "אליעזר פרי", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "106467248": [
+   {"at": [-172.9, -1333.6], "heading": 195, "name": "הירקון", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1073394382": [
+   {"at": [588.8, -1183.3], "heading": 100, "name": "ז'בוטינסקי", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [770.4, -1142.6], "heading": 102, "name": "ז'בוטינסקי", "lanes": 3, "turn": "left|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1081797715": [
+   {"at": [346.3, -926.6], "heading": 285, "name": "ארלוזורוב", "lanes": 1, "turn": "right", "src": "municipal aerial 2026"}
+  ],
+  "1088278767": [
+   {"at": [897.2, 1312.6], "heading": 115, "name": "לינקולן", "lanes": 2, "turn": "through|right", "src": "municipal aerial 2026"}
+  ],
+  "1106734984": [
+   {"at": [1687.3, 141.4], "heading": 290, "name": "מוזס", "lanes": 2, "turn": "right|right", "src": "municipal aerial 2026"}
+  ],
+  "1106734993": [
+   {"at": [1938.3, -519.6], "heading": 11, "name": "דרך נמיר", "lanes": 5, "turn": "left|through|through|through|through", "bus": "||||designated", "src": "municipal aerial 2026"}
+  ],
+  "1106734994": [
+   {"at": [1521.3, 477.3], "heading": 197, "name": "מנחם בגין", "lanes": 5, "turn": "left|left|through|through|through;right", "bus": "|||designated|designated", "src": "municipal aerial 2026"}
+  ],
+  "1106734995": [
+   {"at": [1268.6, 936.3], "heading": 218, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|through;right", "bus": "||designated|designated", "src": "municipal aerial 2026"},
+   {"at": [1353.1, 825.5], "heading": 219, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1106780273": [
+   {"at": [1153.7, 1377.8], "heading": 23, "name": "המסגר", "lanes": 4, "turn": "left|left|through|through;right", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "1106780283": [
+   {"at": [775.2, 1246.5], "heading": 122, "name": "לינקולן", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "1113376765": [
+   {"at": [917.9, -1115.4], "heading": 282, "name": "ז'בוטינסקי", "lanes": 2, "turn": "left|through", "src": "municipal aerial 2026"}
+  ],
+  "1113376771": [
+   {"at": [670.8, -39.4], "heading": 179, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [674.7, 26.4], "heading": 177, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [694.0, 171.0], "heading": 172, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [706.5, 250.0], "heading": 171, "name": "אבן גבירול", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1113376774": [
+   {"at": [-152.7, 250.4], "heading": 301, "name": "בוגרשוב", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
+   {"at": [-61.3, 305.1], "heading": 121, "name": "בוגרשוב", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"}
+  ],
+  "1113400113": [
+   {"at": [38.8, 98.3], "heading": 342, "name": "דיזנגוף", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "1119402675": [
+   {"at": [500.1, 637.9], "heading": 303, "name": "מרמורק", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "1119402676": [
+   {"at": [616.6, 437.7], "heading": 12, "name": "הוברמן", "lanes": 3, "turn": "left|through;right|right", "src": "municipal aerial 2026"}
+  ],
+  "1119402684": [
+   {"at": [123.8, 415.5], "heading": 301, "name": "שדרות בן ציון", "lanes": 2, "turn": "through|right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1119409445": [
+   {"at": [723.0, 281.9], "heading": 356, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [730.1, 391.7], "heading": 357, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1119409446": [
+   {"at": [1006.3, 486.5], "heading": 90, "name": "אליעזר קפלן", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1119409448": [
+   {"at": [874.7, 484.6], "heading": 93, "name": "אליעזר קפלן", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1123345391": [
+   {"at": [2346.0, -186.2], "heading": 304, "name": "ערבי נחל", "lanes": 3, "turn": "left;through|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1126805739": [
+   {"at": [675.0, 1175.1], "heading": 299, "name": "לינקולן", "lanes": 1, "turn": "left;through;right", "src": "municipal aerial 2026"},
+   {"at": [792.7, 1244.0], "heading": 300, "name": "לינקולן", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "1126806398": [
+   {"at": [732.3, 1458.8], "heading": 234, "name": "מנחם בגין", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1126905287": [
+   {"at": [678.8, 1494.5], "heading": 237, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1133512825": [
+   {"at": [353.6, 1549.0], "heading": 289, "name": "הרכבת", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1133512828": [
+   {"at": [517.2, 1594.4], "heading": 239, "name": "מנחם בגין", "lanes": 5, "turn": "left|left|through|through|right", "bus": "|designated||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1133512833": [
+   {"at": [1124.5, 1445.7], "heading": 23, "name": "המסגר", "lanes": 4, "turn": "left|left|through|through;right", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "1133512838": [
+   {"at": [1491.2, 669.5], "heading": 30, "name": "מנחם בגין", "lanes": 4, "turn": "left|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1133512839": [
+   {"at": [1320.1, 483.7], "heading": 269, "name": "אליעזר קפלן", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1416.0, 482.2], "heading": 267, "name": "אליעזר קפלן", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1133512840": [
+   {"at": [1688.4, 511.3], "heading": 102, "name": "גבעת התחמושת", "lanes": 6, "turn": "left|through|through|through|right|right", "bus": "|||designated||", "src": "municipal aerial 2026"}
+  ],
+  "1133546631": [
+   {"at": [1943.4, 601.0], "heading": 19, "name": "יגאל אלון", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1133546632": [
+   {"at": [1794.7, 1067.2], "heading": 195, "name": "יגאל אלון", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1134725773": [
+   {"at": [1006.2, 474.1], "heading": 272, "name": "אליעזר קפלן", "lanes": 4, "turn": "left|through|through|through;right", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "1134725775": [
+   {"at": [1319.8, 496.0], "heading": 90, "name": "אליעזר קפלן", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1134725776": [
+   {"at": [1129.8, 477.9], "heading": 272, "name": "אליעזר קפלן", "lanes": 4, "turn": "through|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1134725778": [
+   {"at": [903.9, 474.4], "heading": 270, "name": "", "lanes": 4, "turn": "left|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1134725801": [
+   {"at": [245.2, 348.9], "heading": 283, "name": "דיזנגוף", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "1134725835": [
+   {"at": [21.4, 26.1], "heading": 346, "name": "דיזנגוף", "lanes": 1, "turn": "right", "src": "municipal aerial 2026"}
+  ],
+  "1134738111": [
+   {"at": [131.2, -1270.9], "heading": 192, "name": "דיזנגוף", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"}
+  ],
+  "1134738122": [
+   {"at": [-26.8, -1300.9], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
+   {"at": [181.9, -2008.7], "heading": 29, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "1136470470": [
+   {"at": [1515.0, 496.8], "heading": 90, "name": "אליעזר קפלן", "lanes": 5, "turn": "left|through|through|through|right", "bus": "|||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1155113312": [
+   {"at": [1283.3, 941.3], "heading": 13, "name": "המסגר", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1156330693": [
+   {"at": [1229.1, -1444.7], "heading": 90, "name": "פנקס", "lanes": 3, "turn": "left|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1162140957": [
+   {"at": [1621.4, 237.7], "heading": 205, "name": "מנחם בגין", "lanes": 5, "turn": "left|left;through|through|through|right", "bus": "|||designated|", "src": "municipal aerial 2026"}
+  ],
+  "1162781402": [
+   {"at": [1635.1, -13.7], "heading": 253, "name": "שאול המלך", "lanes": 3, "turn": "through|through|right", "bus": "|designated|", "src": "municipal aerial 2026"},
+   {"at": [1753.5, -53.2], "heading": 216, "name": "שאול המלך", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1178549296": [
+   {"at": [738.6, 896.5], "heading": 105, "name": "החשמונאים", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [777.3, 904.7], "heading": 102, "name": "החשמונאים", "lanes": 2, "turn": "left;through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1197349813": [
+   {"at": [-418.5, 1444.6], "heading": 261, "name": "מונטיפיורי", "lanes": 2, "turn": "left|through", "src": "municipal aerial 2026"}
+  ],
+  "1197349814": [
+   {"at": [-136.2, 1500.5], "heading": 69, "name": "אחד העם", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"},
+   {"at": [-58.0, 1470.2], "heading": 69, "name": "אחד העם", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "1197349815": [
+   {"at": [-327.0, 1556.1], "heading": 82, "name": "אחד העם", "lanes": 3, "turn": "left;through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1206660320": [
+   {"at": [1949.1, -575.1], "heading": 11, "name": "דרך נמיר", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1210734974": [
+   {"at": [1343.8, -63.4], "heading": 92, "name": "ברקוביץ", "lanes": 3, "turn": "left|left|right", "src": "municipal aerial 2026"}
+  ],
+  "1210736513": [
+   {"at": [680.4, -189.0], "heading": 359, "name": "אבן גבירול", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1215824338": [
+   {"at": [1383.7, 85.5], "heading": 159, "name": "ויצמן", "lanes": 3, "turn": "left|left|right", "src": "municipal aerial 2026"}
+  ],
+  "1215824340": [
+   {"at": [1343.8, -63.4], "heading": 188, "name": "ויצמן", "lanes": 3, "turn": "through|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1232777969": [
+   {"at": [1056.1, 1154.6], "heading": 227, "name": "מנחם בגין", "lanes": 4, "turn": "left|through|through|through", "bus": "|||designated", "src": "municipal aerial 2026"},
+   {"at": [1087.8, 1124.9], "heading": 226, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|through;right", "bus": "||designated|designated", "src": "municipal aerial 2026"}
+  ],
+  "1232777970": [
+   {"at": [-278.3, -1126.2], "heading": 209, "name": "הירקון", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1267059122": [
+   {"at": [857.1, 1539.4], "heading": 108, "name": "ישראל טל", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1290626066": [
+   {"at": [1583.6, 398.8], "heading": 18, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through", "bus": "|designated|designated", "src": "municipal aerial 2026"}
+  ],
+  "1290626067": [
+   {"at": [1551.7, 496.7], "heading": 19, "name": "מנחם בגין", "lanes": 4, "turn": "left|left|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "1290626069": [
+   {"at": [1558.9, 475.2], "heading": 272, "name": "גבעת התחמושת", "lanes": 5, "turn": "left|left|through|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1300044991": [
+   {"at": [994.9, -1090.5], "heading": 103, "name": "ז'בוטינסקי", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"},
+   {"at": [1140.1, -1059.0], "heading": 103, "name": "ז'בוטינסקי", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1300044993": [
+   {"at": [781.9, -1145.3], "heading": 282, "name": "ז'בוטינסקי", "lanes": 1, "turn": "right", "src": "municipal aerial 2026"},
+   {"at": [855.9, -1128.8], "heading": 282, "name": "ז'בוטינסקי", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1307774651": [
+   {"at": [-509.9, 1411.1], "heading": 39, "name": "גרוזנברג", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "1337740788": [
+   {"at": [1399.7, 496.3], "heading": 90, "name": "אליעזר קפלן", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "1381717313": [
+   {"at": [2080.2, -447.6], "heading": 319, "name": "על פרשת דרכים", "lanes": 4, "turn": "through|through|right|right", "src": "municipal aerial 2026"}
+  ],
+  "1381818074": [
+   {"at": [1812.9, -141.5], "heading": 209, "name": "דרך נמיר", "lanes": 3, "turn": "through|right|right", "src": "municipal aerial 2026"}
+  ],
+  "1382138953": [
+   {"at": [2157.6, -333.7], "heading": 58, "name": "מנחם בגין", "lanes": 5, "turn": "through|through|through|right|right", "bus": "||designated||", "src": "municipal aerial 2026"}
+  ],
+  "1382207650": [
+   {"at": [205.4, -1255.5], "heading": 102, "name": "ז'בוטינסקי", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1382207651": [
+   {"at": [77.6, -1015.9], "heading": 191, "name": "דיזנגוף", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "1456921694": [
+   {"at": [1927.0, -155.5], "heading": 45, "name": "מנחם בגין", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "1461829990": [
+   {"at": [853.1, 1081.8], "heading": 168, "name": "קרליבך", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "1472743347": [
+   {"at": [-28.8, 1548.1], "heading": 249, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1490742398": [
+   {"at": [2338.6, 1186.3], "heading": 1, "name": "משה דיין", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1535752659": [
+   {"at": [-23.4, -1300.2], "heading": 14, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "1540868281": [
+   {"at": [1414.9, -555.0], "heading": 5, "name": "ויצמן", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "154735739": [
+   {"at": [674.8, -192.6], "heading": 181, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [681.0, -279.2], "heading": 182, "name": "אבן גבירול", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "154741757": [
+   {"at": [137.9, 1483.7], "heading": 221, "name": "שדרות רוטשילד", "lanes": 2, "turn": "left;through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [242.4, 1367.9], "heading": 222, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [291.3, 1312.4], "heading": 196, "name": "שדרות רוטשילד", "lanes": 2, "turn": "left;through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [315.5, 1231.2], "heading": 195, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "154741777": [
+   {"at": [667.7, 876.0], "heading": 108, "name": "החשמונאים", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "1550646758": [
+   {"at": [914.1, 1303.5], "heading": 291, "name": "יצחק שדה", "lanes": 3, "turn": "left|through|right", "src": "municipal aerial 2026"}
+  ],
+  "1552250477": [
+   {"at": [2099.2, 656.7], "heading": 110, "name": "השלום", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1554287524": [
+   {"at": [739.8, 1478.8], "heading": 64, "name": "מנחם בגין", "lanes": 1, "turn": "right", "bus": "designated", "src": "municipal aerial 2026"}
+  ],
+  "1558607092": [
+   {"at": [216.7, 1562.3], "heading": 255, "name": "הרכבת", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1561676203": [
+   {"at": [876.6, 236.4], "heading": 267, "name": "שאול המלך", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1561678064": [
+   {"at": [1375.8, -216.6], "heading": 7, "name": "ויצמן", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "157321258": [
+   {"at": [2296.9, 360.2], "heading": 109, "name": "נחלת יצחק", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1573868317": [
+   {"at": [-495.4, -540.5], "heading": 29, "name": "הירקון", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "1573868318": [
+   {"at": [-538.0, -514.4], "heading": 224, "name": "הרברט סמואל", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "1573868321": [
+   {"at": [-163.4, -1331.7], "heading": 26, "name": "הירקון", "lanes": 3, "turn": "left|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1573868322": [
+   {"at": [-615.5, -28.7], "heading": 16, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "1580609500": [
+   {"at": [-75.2, -1111.3], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "158597421": [
+   {"at": [1556.1, 512.7], "heading": 25, "name": "", "lanes": 2, "turn": "right|right", "src": "municipal aerial 2026"}
+  ],
+  "160415154": [
+   {"at": [-1025.3, 1298.1], "heading": 286, "name": "יוסף לוי", "lanes": 3, "turn": "left|left|right", "src": "municipal aerial 2026"}
+  ],
+  "167691698": [
+   {"at": [1927.6, -542.6], "heading": 191, "name": "דרך נמיר", "lanes": 4, "turn": "left|through|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "167691715": [
+   {"at": [1232.9, 1398.3], "heading": 104, "name": "יצחק שדה", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "171266519": [
+   {"at": [1190.3, 1258.7], "heading": 17, "name": "המסגר", "lanes": 4, "turn": "through|through|through|through", "bus": "||designated|designated", "src": "municipal aerial 2026"},
+   {"at": [1221.7, 1132.2], "heading": 14, "name": "המסגר", "lanes": 4, "turn": "through|through|through|through;right", "bus": "||designated|designated", "src": "municipal aerial 2026"}
+  ],
+  "187983433": [
+   {"at": [1832.8, 195.4], "heading": 289, "name": "מוזס", "lanes": 1, "turn": "left;through;right", "src": "municipal aerial 2026"}
+  ],
+  "194704725": [
+   {"at": [1622.3, 477.0], "heading": 275, "name": "גבעת התחמושת", "lanes": 5, "turn": "left|left|through|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "20035206": [
+   {"at": [1234.4, 481.2], "heading": 272, "name": "אליעזר קפלן", "lanes": 4, "turn": "through|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "200564219": [
+   {"at": [1622.9, 262.2], "heading": 17, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "203762918": [
+   {"at": [2078.1, 649.1], "heading": 110, "name": "השלום", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "203975217": [
+   {"at": [2199.9, 679.2], "heading": 289, "name": "השלום", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "204091753": [
+   {"at": [2340.2, 744.6], "heading": 110, "name": "השלום", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"},
+   {"at": [2421.3, 772.5], "heading": 110, "name": "השלום", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "204134162": [
+   {"at": [-725.8, 406.0], "heading": 17, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-703.5, 254.6], "heading": 17, "name": "הירקון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "204134164": [
+   {"at": [-903.5, 941.9], "heading": 19, "name": "הירקון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [-861.0, 802.5], "heading": 19, "name": "הירקון", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-844.6, 748.2], "heading": 17, "name": "הירקון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [-822.7, 690.0], "heading": 21, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-795.3, 617.1], "heading": 21, "name": "הירקון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "204134165": [
+   {"at": [-773.9, 554.0], "heading": 18, "name": "הירקון", "lanes": 3, "turn": "through|through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-753.0, 494.9], "heading": 19, "name": "הירקון", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "204137718": [
+   {"at": [-1063.7, 1292.6], "heading": 197, "name": "הרברט סמואל", "lanes": 5, "turn": "left|left|through|through|through", "src": "municipal aerial 2026"},
+   {"at": [-1042.6, 1221.0], "heading": 189, "name": "הרברט סמואל", "lanes": 3, "turn": "left;through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "204137720": [
+   {"at": [-1020.7, 1209.6], "heading": 24, "name": "הירקון", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "204138022": [
+   {"at": [-1059.4, 1322.3], "heading": 19, "name": "יחזקאל קויפמן", "lanes": 3, "turn": "through|through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "204353047": [
+   {"at": [-96.7, -1314.8], "heading": 104, "name": "ז'בוטינסקי", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-26.8, -1300.9], "heading": 101, "name": "ז'בוטינסקי", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "204396768": [
+   {"at": [-27.5, -441.6], "heading": 187, "name": "דיזנגוף", "lanes": 2, "turn": "left;through|through", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"},
+   {"at": [-24.4, -213.2], "heading": 178, "name": "דיזנגוף", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"},
+   {"at": [-11.3, -579.5], "heading": 190, "name": "דיזנגוף", "lanes": 2, "turn": "through|through", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"},
+   {"at": [2.0, -653.9], "heading": 190, "name": "דיזנגוף", "lanes": 2, "turn": "through|through", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"}
+  ],
+  "204416913": [
+   {"at": [881.4, 250.0], "heading": 88, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "204416917": [
+   {"at": [1181.5, 182.0], "heading": 69, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1228.9, 161.9], "heading": 67, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1263.6, 147.6], "heading": 68, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1393.3, 96.6], "heading": 69, "name": "שאול המלך", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1623.3, 4.5], "heading": 69, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1757.4, -25.0], "heading": 82, "name": "שאול המלך", "lanes": 4, "turn": "left|left|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "212769572": [
+   {"at": [1177.3, -1456.8], "heading": 269, "name": "פנקס", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [1229.0, -1457.4], "heading": 269, "name": "פנקס", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "212770709": [
+   {"at": [770.4, -1142.6], "heading": 189, "name": "אבן גבירול", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [795.0, -1296.9], "heading": 188, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [802.3, -1348.7], "heading": 188, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "213181998": [
+   {"at": [475.0, -194.4], "heading": 270, "name": "פרישמן", "lanes": 2, "turn": "left|through", "src": "municipal aerial 2026"}
+  ],
+  "223816206": [
+   {"at": [2380.9, -471.0], "heading": 64, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|through", "bus": "|||designated", "src": "municipal aerial 2026"},
+   {"at": [2404.2, -482.7], "heading": 63, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "226125790": [
+   {"at": [685.5, -279.0], "heading": 359, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [686.8, -408.7], "heading": 359, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [687.5, -482.3], "heading": 358, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [692.8, -598.8], "heading": 3, "name": "אבן גבירול", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "226125791": [
+   {"at": [714.2, 324.8], "heading": 174, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [718.7, 384.5], "heading": 176, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "228774799": [
+   {"at": [2289.9, 346.5], "heading": 290, "name": "נחלת יצחק", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "229938807": [
+   {"at": [-53.6, 309.8], "heading": 302, "name": "בוגרשוב", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"},
+   {"at": [6.8, 347.6], "heading": 302, "name": "בוגרשוב", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"},
+   {"at": [64.5, 383.6], "heading": 300, "name": "בוגרשוב", "lanes": 1, "turn": "left;through", "src": "municipal aerial 2026"}
+  ],
+  "229938809": [
+   {"at": [-13.0, -139.4], "heading": 171, "name": "דיזנגוף", "lanes": 2, "turn": "left;through|through", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"},
+   {"at": [-1.8, -74.0], "heading": 171, "name": "דיזנגוף", "lanes": 2, "turn": "right|right", "bus": "|designated", "oneway": "yes", "src": "municipal aerial 2026"}
+  ],
+  "229938810": [
+   {"at": [-554.3, -233.7], "heading": 272, "name": "פרישמן", "lanes": 2, "turn": "through|right", "src": "municipal aerial 2026"}
+  ],
+  "229938812": [
+   {"at": [37.1, -211.1], "heading": 272, "name": "פרישמן", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "229938816": [
+   {"at": [-220.6, 210.7], "heading": 225, "name": "פינסקר", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"},
+   {"at": [-144.8, 133.6], "heading": 226, "name": "פינסקר", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "229941486": [
+   {"at": [1220.5, 944.9], "heading": 96, "name": "החשמונאים", "lanes": 3, "turn": "left|left|left", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "239173004": [
+   {"at": [256.4, 169.0], "heading": 214, "name": "המלך ג'ורג'", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"}
+  ],
+  "239173010": [
+   {"at": [-363.0, 368.1], "heading": 52, "name": "פינסקר", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "239173015": [
+   {"at": [-23.4, -1300.2], "heading": 194, "name": "בן יהודה", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
+   {"at": [-2.1, -1388.6], "heading": 14, "name": "בן יהודה", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "239185301": [
+   {"at": [-106.2, 1596.0], "heading": 72, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "239616076": [
+   {"at": [1980.2, 457.5], "heading": 198, "name": "יגאל אלון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "239616102": [
+   {"at": [1833.0, 923.4], "heading": 195, "name": "יגאל אלון", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"},
+   {"at": [1861.8, 816.3], "heading": 197, "name": "יגאל אלון", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "239790650": [
+   {"at": [680.2, -596.5], "heading": 190, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"},
+   {"at": [704.7, -744.6], "heading": 190, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "246425703": [
+   {"at": [435.1, 1591.3], "heading": 115, "name": "הרכבת", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "247269138": [
+   {"at": [32.8, 100.7], "heading": 168, "name": "דיזנגוף", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "25996175": [
+   {"at": [993.2, 925.9], "heading": 94, "name": "החשמונאים", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1098.8, 932.7], "heading": 94, "name": "החשמונאים", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "25996987": [
+   {"at": [-472.9, 1577.2], "heading": 261, "name": "אחד העם", "lanes": 1, "turn": "left;through;right", "src": "municipal aerial 2026"},
+   {"at": [-403.0, 1567.0], "heading": 82, "name": "אחד העם", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "26166951": [
+   {"at": [2178.5, -368.8], "heading": 238, "name": "מנחם בגין", "lanes": 4, "turn": "through|through|through|right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "30146320": [
+   {"at": [421.3, 591.7], "heading": 298, "name": "כיכר הבימה", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "30152229": [
+   {"at": [-153.1, -1067.5], "heading": 282, "name": "ארלוזורוב", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "30741715": [
+   {"at": [1501.7, 641.3], "heading": 19, "name": "מנחם בגין", "lanes": 3, "turn": "left;through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "30741724": [
+   {"at": [1757.4, -25.0], "heading": 204, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "31096882": [
+   {"at": [-262.4, -1081.9], "heading": 28, "name": "הירקון", "lanes": 1, "turn": "left", "src": "municipal aerial 2026"}
+  ],
+  "31878589": [
+   {"at": [1019.8, 222.7], "heading": 256, "name": "שאול המלך", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"},
+   {"at": [1224.4, 149.7], "heading": 248, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1392.7, 81.9], "heading": 249, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [1435.5, 65.7], "heading": 249, "name": "שאול המלך", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "31920613": [
+   {"at": [-456.4, 1346.2], "heading": 39, "name": "גרוזנברג", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "32003676": [
+   {"at": [720.7, -835.4], "heading": 189, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [744.9, -982.9], "heading": 189, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [751.2, -1022.0], "heading": 189, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "32003700": [
+   {"at": [681.8, -80.8], "heading": 357, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [704.8, 164.8], "heading": 350, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "32003758": [
+   {"at": [729.4, 737.2], "heading": 179, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [729.6, 669.3], "heading": 178, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "32003787": [
+   {"at": [172.8, 332.2], "heading": 283, "name": "דיזנגוף", "lanes": 2, "turn": "through|through;right", "oneway": "yes", "src": "municipal aerial 2026"}
+  ],
+  "327061514": [
+   {"at": [887.6, -1114.0], "heading": 101, "name": "ז'בוטינסקי", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "32904908": [
+   {"at": [200.7, -626.0], "heading": 125, "name": "שדרות דוד בן גוריון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [365.1, -518.7], "heading": 122, "name": "שדרות דוד בן גוריון", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "362452238": [
+   {"at": [181.6, 1576.1], "heading": 153, "name": "בצלאל יפה", "lanes": 2, "turn": "left|left;right", "src": "municipal aerial 2026"}
+  ],
+  "365341957": [
+   {"at": [867.0, 1094.2], "heading": 349, "name": "קרליבך", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "365919037": [
+   {"at": [1003.3, 1206.6], "heading": 225, "name": "מנחם בגין", "lanes": 4, "turn": "left|left|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "365926613": [
+   {"at": [732.3, 1458.8], "heading": 317, "name": "ישראל טל", "lanes": 2, "turn": "left|left", "src": "municipal aerial 2026"}
+  ],
+  "368881122": [
+   {"at": [1010.7, 917.5], "heading": 274, "name": "החשמונאים", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "384231591": [
+   {"at": [1912.7, -468.3], "heading": 191, "name": "דרך נמיר", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "38434306": [
+   {"at": [-785.6, 254.1], "heading": 194, "name": "הרברט סמואל", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"},
+   {"at": [-664.0, -172.2], "heading": 191, "name": "הרברט סמואל", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [-647.9, -230.4], "heading": 197, "name": "הרברט סמואל", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"},
+   {"at": [-567.5, -483.8], "heading": 226, "name": "הרברט סמואל", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "38434379": [
+   {"at": [-431.1, -714.8], "heading": 19, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "387701325": [
+   {"at": [-505.7, -549.1], "heading": 201, "name": "הירקון", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "406577746": [
+   {"at": [605.7, 1540.8], "heading": 237, "name": "מנחם בגין", "lanes": 3, "turn": "left|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "42464909": [
+   {"at": [1129.5, 493.8], "heading": 92, "name": "אליעזר קפלן", "lanes": 3, "turn": "through|through|through", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "427346469": [
+   {"at": [815.9, -1355.5], "heading": 8, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [828.9, -1449.7], "heading": 8, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "43158872": [
+   {"at": [1928.5, -468.2], "heading": 11, "name": "דרך נמיר", "lanes": 4, "turn": "through|through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "438662509": [
+   {"at": [676.8, -414.2], "heading": 178, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|right", "bus": "|designated|", "src": "municipal aerial 2026"}
+  ],
+  "438662510": [
+   {"at": [715.6, -736.3], "heading": 11, "name": "אבן גבירול", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [731.3, -807.8], "heading": 13, "name": "אבן גבירול", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "455711774": [
+   {"at": [1281.7, -62.9], "heading": 87, "name": "ברקוביץ", "lanes": 2, "turn": "left|left", "src": "municipal aerial 2026"}
+  ],
+  "463015621": [
+   {"at": [1803.2, 1072.0], "heading": 13, "name": "יגאל אלון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "505829545": [
+   {"at": [-577.3, -154.9], "heading": 17, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [-554.3, -233.7], "heading": 16, "name": "הירקון", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"},
+   {"at": [-531.0, -463.1], "heading": 10, "name": "הירקון", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "505976706": [
+   {"at": [-220.6, 210.7], "heading": 300, "name": "בוגרשוב", "lanes": 1, "turn": "left", "bus": "designated", "src": "municipal aerial 2026"},
+   {"at": [-152.7, 250.4], "heading": 120, "name": "בוגרשוב", "lanes": 1, "turn": "through", "src": "municipal aerial 2026"}
+  ],
+  "510757959": [
+   {"at": [891.0, 364.9], "heading": 175, "name": "דובנוב", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"},
+   {"at": [898.8, 474.3], "heading": 177, "name": "דובנוב", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "5118379": [
+   {"at": [1357.1, -52.9], "heading": 357, "name": "ויצמן", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"},
+   {"at": [1377.1, 44.4], "heading": 339, "name": "ויצמן", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "5118380": [
+   {"at": [1140.9, -1068.6], "heading": 282, "name": "ז'בוטינסקי", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "543675172": [
+   {"at": [-633.8, -236.2], "heading": 272, "name": "פרישמן", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "623362981": [
+   {"at": [862.0, -801.4], "heading": 285, "name": "ארלוזורוב", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "631603601": [
+   {"at": [212.7, 1541.7], "heading": 228, "name": "יהודה הלוי", "lanes": 3, "turn": "left|through|through", "src": "municipal aerial 2026"}
+  ],
+  "650083733": [
+   {"at": [1364.9, -217.5], "heading": 187, "name": "ויצמן", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"},
+   {"at": [1373.7, -291.5], "heading": 187, "name": "ויצמן", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ],
+  "650292529": [
+   {"at": [415.8, 1335.0], "heading": 219, "name": "יהודה הלוי", "lanes": 3, "turn": "through|through|through", "src": "municipal aerial 2026"},
+   {"at": [459.6, 1277.5], "heading": 209, "name": "יהודה הלוי", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "656564175": [
+   {"at": [-403.0, 1567.0], "heading": 350, "name": "הרצל", "lanes": 2, "turn": "left;through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "676140125": [
+   {"at": [38.6, 1689.6], "heading": 236, "name": "יהודה הלוי", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [87.2, 1653.0], "heading": 230, "name": "יהודה הלוי", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"},
+   {"at": [127.9, 1618.5], "heading": 229, "name": "יהודה הלוי", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "676834307": [
+   {"at": [312.3, 1318.2], "heading": 41, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "the next junctions of this street (trees hide the lanes)"},
+   {"at": [335.1, 1236.4], "heading": 15, "name": "שדרות רוטשילד", "lanes": 2, "turn": "left;through|through", "bus": "|designated", "src": "the next junctions of this street (trees hide the lanes)"},
+   {"at": [351.0, 1181.4], "heading": 16, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [368.1, 1122.6], "heading": 16, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [384.1, 1067.6], "heading": 16, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "the next junctions of this street (trees hide the lanes)"},
+   {"at": [427.2, 910.2], "heading": 15, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [443.5, 850.4], "heading": 15, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "the next junctions of this street (trees hide the lanes)"},
+   {"at": [455.3, 807.5], "heading": 15, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [469.8, 760.3], "heading": 17, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [481.6, 715.9], "heading": 15, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [496.6, 663.0], "heading": 16, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "the next junctions of this street (trees hide the lanes)"}
+  ],
+  "685185471": [
+   {"at": [855.9, 1528.5], "heading": 286, "name": "ישראל טל", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "685192225": [
+   {"at": [612.3, 1550.4], "heading": 59, "name": "מנחם בגין", "lanes": 2, "turn": "right|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "685192228": [
+   {"at": [1052.4, 1595.3], "heading": 106, "name": "ישראל טל", "lanes": 3, "turn": "left|left|right", "bus": "|designated|designated", "src": "municipal aerial 2026"}
+  ],
+  "685797462": [
+   {"at": [-1063.7, 1292.6], "heading": 120, "name": "יוסף לוי", "lanes": 2, "turn": "left;through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "719605214": [
+   {"at": [480.0, 1629.0], "heading": 60, "name": "מנחם בגין", "lanes": 3, "turn": "through|right|right", "bus": "designated||", "src": "municipal aerial 2026"}
+  ],
+  "761166478": [
+   {"at": [-381.5, 113.0], "heading": 123, "name": "בוגרשוב", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"},
+   {"at": [-318.7, 151.1], "heading": 121, "name": "בוגרשוב", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "762625690": [
+   {"at": [36.9, 1543.1], "heading": 70, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [88.6, 1523.7], "heading": 69, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"},
+   {"at": [145.0, 1502.2], "heading": 70, "name": "שדרות רוטשילד", "lanes": 2, "turn": "through|through;right", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "762625692": [
+   {"at": [-248.5, 1544.5], "heading": 82, "name": "אחד העם", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "762625695": [
+   {"at": [-805.1, 310.0], "heading": 201, "name": "הרברט סמואל", "lanes": 4, "turn": "left|through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "804370906": [
+   {"at": [1672.1, 139.4], "heading": 208, "name": "מנחם בגין", "lanes": 4, "turn": "left|through|through|through", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "804370907": [
+   {"at": [1629.8, 219.9], "heading": 207, "name": "מנחם בגין", "lanes": 5, "turn": "left|left;through|through|through|right", "bus": "|||designated|", "src": "municipal aerial 2026"}
+  ],
+  "814693247": [
+   {"at": [2146.4, -348.0], "heading": 139, "name": "על פרשת דרכים", "lanes": 4, "turn": "left|left|left;through|through;right", "bus": "||designated|", "src": "municipal aerial 2026"}
+  ],
+  "83986187": [
+   {"at": [2193.8, -318.8], "heading": 311, "name": "ערבי נחל", "lanes": 5, "turn": "left|left;through|through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "852315914": [
+   {"at": [218.1, 246.9], "heading": 211, "name": "המלך ג׳ורג׳", "lanes": 1, "turn": "through", "bus": "designated", "src": "municipal aerial 2026"},
+   {"at": [262.1, 172.6], "heading": 31, "name": "המלך ג׳ורג׳", "lanes": 1, "turn": "through;right", "src": "municipal aerial 2026"}
+  ],
+  "872376422": [
+   {"at": [191.3, 1581.5], "heading": 54, "name": "יהודה הלוי", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "901992517": [
+   {"at": [1229.6, 1388.1], "heading": 282, "name": "יצחק שדה", "lanes": 2, "turn": "through|through", "src": "municipal aerial 2026"}
+  ],
+  "905925901": [
+   {"at": [-931.0, 1020.6], "heading": 18, "name": "הירקון", "lanes": 2, "turn": "through|through;right", "src": "municipal aerial 2026"}
+  ],
+  "912478671": [
+   {"at": [1131.3, 926.5], "heading": 275, "name": "החשמונאים", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "912680012": [
+   {"at": [731.8, 474.0], "heading": 358, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "912680018": [
+   {"at": [550.7, 1114.2], "heading": 205, "name": "יהודה הלוי", "lanes": 3, "turn": "left;through|through|through", "src": "municipal aerial 2026"}
+  ],
+  "924704584": [
+   {"at": [818.0, -1458.2], "heading": 189, "name": "אבן גבירול", "lanes": 2, "turn": "through|through", "bus": "|designated", "src": "municipal aerial 2026"}
+  ],
+  "95489092": [
+   {"at": [1729.2, -7.2], "heading": 95, "name": "", "lanes": 2, "turn": "right|right", "src": "municipal aerial 2026"}
+  ],
+  "959859618": [
+   {"at": [2011.2, -258.8], "heading": 236, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"},
+   {"at": [2051.1, -285.4], "heading": 237, "name": "מנחם בגין", "lanes": 3, "turn": "through|through|through;right", "bus": "||designated", "src": "municipal aerial 2026"}
+  ],
+  "963722491": [
+   {"at": [1839.8, 938.6], "heading": 15, "name": "יגאל אלון", "lanes": 3, "turn": "through|through|right", "src": "municipal aerial 2026"}
+  ],
+  "963722492": [
+   {"at": [1766.7, 1189.2], "heading": 193, "name": "יגאל אלון", "lanes": 4, "turn": "left|through|through|through;right", "bus": "|||designated", "src": "municipal aerial 2026"}
+  ],
+  "96837830": [
+   {"at": [1405.4, -557.3], "heading": 187, "name": "ויצמן", "lanes": 2, "turn": "left;through|through", "src": "municipal aerial 2026"}
+  ]
+ }
+}

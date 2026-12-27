@@ -1484,16 +1484,17 @@ const CAR_SHADE=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <shadowma
 #endif
 `);};
 // (the paint under the lacquer: deep, so that the lacquer's sheen tells its shape, as on a real car; white and silver keep their lightness)
-const CARLK={value:new THREE.Vector4(0.5,1.15,0.05,0.75)},CAR_TONE=MOBILE?'':`
+// (what the lacquer and the glass mirror: no picture of the street, only its light: the ground, the soft dark row of the houses, the bright sky above them; w: how much more of it the glass has)
+const CARLK={value:new THREE.Vector4(0.7,3.2,0.03,0.75)},CARGL={value:new THREE.Vector4(0.3,0.16,1.5,2.4)},CAR_TONE=MOBILE?'':`
   diffuseColor.rgb*=mix(uCarLk.x,1.0,smoothstep(0.12,0.75,dot(diffuseColor.rgb,vec3(0.2126,0.7152,0.0722))));`;
 function carEnv(m,full){if(MOBILE)return m;      // (full: the whole model. The middle ones have fewer points: a crisp line of the horizon ran in scallops over them)
   const g0=m.onBeforeCompile,f0=function(sh){if(g0)g0.call(m,sh);CAR_SHADE(sh);
   // (what faces the road gets no sun: the low edge of a sill glowed gold)
   sh.fragmentShader=sh.fragmentShader.replace('#include <lights_fragment_begin>','#include <lights_fragment_begin>\nreflectedLight.directSpecular*=mix(0.08,1.0,smoothstep(-0.35,0.05,inverseTransformDirection(geometry.normal,viewMatrix).y));'+(full?'':'\n{float gS=max(reflectedLight.directSpecular.r,max(reflectedLight.directSpecular.g,reflectedLight.directSpecular.b));reflectedLight.directSpecular/=1.0+gS*1.4;}'));},k0=m.customProgramCacheKey;
-  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.uniforms.uCarLk=CARLK;sh.fragmentShader='uniform vec4 uCarLk;\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v,float h){float y=inverseTransformDirection(reflect(-v,n),viewMatrix).y;return c*mix(0.12,1.0,smoothstep(-h,h,y))*mix(1.35,0.8,smoothstep(0.05,0.7,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+  if(!STREET.on){m.onBeforeCompile=sh=>{if(f0)f0.call(m,sh);sh.uniforms.uCarLk=CARLK;sh.uniforms.uCarG=CARGL;sh.fragmentShader='uniform vec4 uCarLk;uniform vec4 uCarG;\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvec3 carSky(vec3 c,vec3 n,vec3 v,float h){c=mix(vec3(dot(c,vec3(0.2126,0.7152,0.0722))),c,0.45);vec3 r=inverseTransformDirection(reflect(-v,n),viewMatrix);float y=r.y,a=atan(r.x,r.z),t=0.17+0.05*sin(a*3.0+0.7)+0.03*sin(a*7.0);return c*mix(mix(uCarG.x,uCarG.y,smoothstep(-0.03-h,-0.03+h,y)),uCarG.z*mix(1.0,0.55,smoothstep(0.3,0.95,y)),smoothstep(t-h,t+h,y));}\n').replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
 #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
   // (no picture of the street: only the sky's own light, soft, brightest low down and dark under the horizon, which shows the body's shape)
-  if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir,0.1);
+  if(roughnessFactor<0.15&&metalnessFactor<0.4)radiance=uCarG.w*mix(1.0,0.22,step(2.0*diffuseColor.g+0.002,diffuseColor.r))*carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.normal,0.55,maxMipLevel),geometry.normal,geometry.viewDir,0.1);
   else radiance*=mix(0.18,0.8,smoothstep(0.4,0.7,metalnessFactor));
   #ifdef CLEARCOAT
   clearcoatRadiance=uCarLk.y*carSky(getLightProbeIndirectRadiance(geometry.viewDir,geometry.clearcoatNormal,0.55,maxMipLevel),geometry.clearcoatNormal,geometry.viewDir,${full?'uCarLk.z':'0.2'});
@@ -2504,6 +2505,7 @@ function stAvoid(){for(const S of TLVST.shops.concat(TLVST.mall||[])){if(!S.pp||
 // wall (tlvCollide). Over each front a metal shutter in its box:
 // stLock(S,true) lets it down and keeps the door shut
 const DOORS={G:null,busy:false,list:[]};
+// (the whole cars' panes write their depth: the soft shade drawn afterwards from the depth picture lay over them in blocks, from the seats behind)
 const S3G_ALPHA=`#ifdef GLASSFX
 {vec3 gs=reflectedLight.directSpecular+reflectedLight.indirectSpecular;float ga=diffuseColor.a,go=min(1.0,ga+max(gs.r,max(gs.g,gs.b))*(1.0-ga));
 gl_FragColor=vec4(((outgoingLight-gs)*ga+gs)/max(go,1e-3),go);}
@@ -3803,7 +3805,7 @@ function tlvRoads(){
     const lw=e.lw||Math.max(3,e.w||6)/n,LW=n*lw,pl=e.pl||0,pr=e.pr||0,cl=e.cl||0,cr=e.cr||0,hl=LW/2+cl+pl,hr=LW/2+cr+pr;
     const side=!/^(motorway|trunk)/.test(e.type)&&e.sidewalk!=='no';
     return {k,a:e.a,b:e.b,P,L:tlvLen(P),w:hl+hr,hl,hr,LW,lw,pl,pr,cl,cr,ml:e.ml||0,mr:e.mr||0,gl:e.gl||0,gr:e.gr||0,
-      sl:e.ml?0:e.sl||0,sr:e.mr?0:e.sr||0,ct:e.ct||0,wk:e.wk,mp:e.mp||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,maxspeed:e.maxspeed,az:e.az,sf:e.sf,bl:e.bl,pt:e.pt||0,tl:e.tl,dk:e.dk,tn:e.tn,yp:e.yp,lo:lo?1:0,
+      sl:e.ml?0:e.sl||0,sr:e.mr?0:e.sr||0,ct:e.ct||0,wk:e.wk,mp:e.mp||0,lf,lb,one:!!e.oneway,type:e.type,name:e.name,draw:!e.tunnel,maxspeed:e.maxspeed,az:e.az,sf:e.sf,bf:e.bf||0,bb:e.bb||0,xf:e.xf,xb:e.xb,dk:e.dk,tn:e.tn,yp:e.yp,lo:lo?1:0,
       ds0:e.s0,ds1:e.s1,tp:e.tp||0,tw:e.tw||0,inJ:!!e.j,br:0,side};});
   TLVR.edges=E;TLVR.nodes=NODES_;
   TLVR.main=new Map();      // (the main streets, by 32 m cells reaching their shops: the buildings' shop fronts)
@@ -3929,6 +3931,8 @@ function azMark(e,E,ND,C,white){const S0=e.s0,S1=e.s1,LH=e.LW/2,n=Math.max(1,e.l
 }
 // the streets' surface and markings (tools/tlv/roads_build.py), one drawing: the junctions' asphalt, the pavements, islands, gardens, kerbs and
 // dropped kerbs, crossings, stop lines, lines and arrows; each street's own lanes' asphalt is tlvRoads's
+// (the word נת״צ in strokes, [along the lane, across it]: read from right to left by who drives over it)
+const TLV_NTZ=[[[0.55,0.86],[0.55,0.62],[-0.62,0.62],[-0.62,0.92]],[[0.55,0.42],[0.55,-0.06],[-0.62,-0.06]],[[0.55,0.34],[-0.5,0.34],[-0.62,0.46]],[[0.7,-0.20],[0.36,-0.20]],[[0.7,-0.32],[0.36,-0.32]],[[0.55,-0.48],[-0.62,-0.92]],[[0.55,-0.92],[0.02,-0.68]],[[-0.62,-0.92],[-0.62,-0.46]]];
 const TLV_PAT={0:[0.11,1,2],1:[0.11,1,1],2:[0.3,0,0],3:[0.15,2,1],4:[0.1,0,0],5:[0.15,4.5,1.5],6:[0.3,1,1],7:[0.4,0.5,0.5],8:[1.0,1.1,0.95],10:[0.36,1.3,0.9]};      // (a marking's kind: its width, dash and gap, m)
 function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
   const ring=s=>{const b=atob(s),n=b.length>>2,o=new Array(n);let x=0,z=0;for(let i=0;i<n;i++){const c=i*4;x+=(b.charCodeAt(c)|b.charCodeAt(c+1)<<8)<<16>>16;z+=(b.charCodeAt(c+2)|b.charCodeAt(c+3)<<8)<<16>>16;o[i]=new V2(x/100,z/100);}return o;};
@@ -3959,12 +3963,14 @@ function azSurf(D){const y0=()=>0,V2=THREE.Vector2;
     if(c[0]===2){band(P,-0.15,-0.05);band(P,0.05,0.15);}else if(!d)band(P,-w/2,w/2);
     else for(let s=0;s+d<=L+0.05;s+=d+g){const Q=tlvCut(P,s,Math.min(L,s+d));if(Q.length>1){if(c[0]===10){band(Q,-w/2,-0.06);band(Q,0.06,w/2);}else band(Q,-w/2,w/2);}}}
   // (the arrows, 813: 2.4 m long, a slender stem and a long head; to a side: the stem bends in an arc into its head)
-  for(const [x,z,ux,uz,k,m] of D.ar||[]){const B=tlvCell(x,z).b[m.includes('y')?'yel':'paint'],f=k*0.9,pt=(a,b)=>[x+ux*a*f-uz*b*f,0.023,z+uz*a*f+ux*b*f],q=(a,b,c,d)=>tlvQuadUp(B,pt(...a),pt(...b),pt(...c),pt(...d)),S=m.includes('s'),h=0.065;
+  for(const [x,z,ux,uz,k,m] of D.ar||[]){const C=tlvCell(x,z).b,B=C[m.includes('y')?'yel':'paint'],B2=m.includes('s')?C.paint:B,f=k*0.9,pt=(a,b)=>[x+ux*a*f-uz*b*f,0.023,z+uz*a*f+ux*b*f],q=(a,b,c,d)=>tlvQuadUp(B,pt(...a),pt(...b),pt(...c),pt(...d)),S=m.includes('s'),h=0.065;
     if(m.includes('d')){q([-1.4,0],[0,-0.7],[1.4,0],[0,0.7]);continue;}      // (a bus lane's diamond)
+    if(m.includes('n')){for(const g of TLV_NTZ)for(let i=1;i<g.length;i++){const a=g[i-1],b=g[i],l=Math.hypot(b[0]-a[0],b[1]-a[1])||1,n=[-(b[1]-a[1])/l*0.055,(b[0]-a[0])/l*0.055],w=[(b[0]-a[0])/l*0.05,(b[1]-a[1])/l*0.05];q([a[0]-n[0]-w[0],a[1]-n[1]-w[1]],[b[0]-n[0]+w[0],b[1]-n[1]+w[1]],[b[0]+n[0]+w[0],b[1]+n[1]+w[1]],[a[0]+n[0]-w[0],a[1]+n[1]-w[1]]);}continue;}      // (the word of a bus lane)
+    if(m.includes('u')&&!S){q([-1.35,0.36-h],[0.35,0.36-h],[0.35,0.36+h],[-1.35,0.36+h]);for(let i=0;i<8;i++){const a=(r,t)=>[0.35+Math.sin(t)*r,Math.cos(t)*r],t=Math.PI*i/8,w=Math.PI*(i+1)/8;q(a(0.36-h,t),a(0.36-h,w),a(0.36+h,w),a(0.36+h,t));}q([0.35,-0.36-h],[-0.1,-0.36-h],[-0.1,-0.36+h],[0.35,-0.36+h]);tlvTriUp(B,pt(-0.08,-0.12),pt(-0.95,-0.36),pt(-0.08,-0.60));if(!/[lr]/.test(m))continue;}      // (back the other way)
     q([-1.35,-h],[S?0.42:-0.2,-h],[S?0.42:-0.2,h],[-1.35,h]);if(S)tlvTriUp(B,pt(0.40,-0.24),pt(1.35,0),pt(0.40,0.24));
     for(const [c,g] of [['l',-1],['r',1]])if(m.includes(c)){const d=S?-0.75:-0.2,R=0.52,N=7,A=1.18,at=(r,t)=>[d+Math.sin(t)*r,g*(R-Math.cos(t)*r)];      // (a turn of 68 degrees)
-      for(let i=0;i<N;i++){const t=A*i/N,u=A*(i+1)/N;q(at(R+h,t),at(R+h,u),at(R-h,u),at(R-h,t));}
-      const e=at(R,A),ca=Math.cos(A),sa=Math.sin(A),v=(l,s)=>pt(e[0]+ca*l-sa*s,e[1]+g*(sa*l+ca*s));tlvTriUp(B,v(-0.02,0.22),v(0.72,0),v(-0.02,-0.22));}}
+      for(let i=0;i<N;i++){const t=A*i/N,u=A*(i+1)/N;tlvQuadUp(B2,...[at(R+h,t),at(R+h,u),at(R-h,u),at(R-h,t)].map(a=>pt(...a)));}      // (in a bus lane: its own arrow yellow, the turn all may take white)
+      const e=at(R,A),ca=Math.cos(A),sa=Math.sin(A),v=(l,s)=>pt(e[0]+ca*l-sa*s,e[1]+g*(sa*l+ca*s));tlvTriUp(B2,v(-0.02,0.22),v(0.72,0),v(-0.02,-0.22));}}
 }
 // the ground: the land (a strip a row, from the beach's top inland), the beach's sand down into the water, the sea
 // (turquoise in the shallows, deep further out), the parks' lawns
@@ -4079,6 +4085,11 @@ function tlvSignTex(){const S=256,cv=document.createElement('canvas');cv.width=c
   cell(10,()=>{const oct=(r,c)=>{g.beginPath();for(let i=0;i<8;i++){const a=Math.PI/8+i*Math.PI/4;g.lineTo(128+r*Math.cos(a),128+r*Math.sin(a));}g.closePath();g.fillStyle=c;g.fill();};
     oct(120,'#fff');oct(112,RED);g.fillStyle='#fff';g.font='900 70px Heebo, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('עצור',128,134);});
   cell(11,()=>{const tri=(m,c)=>{g.beginPath();g.moveTo(128,232-m*2);g.lineTo(14+m*1.73,36+m);g.lineTo(242-m*1.73,36+m);g.closePath();g.fillStyle=c;g.fill();};tri(0,'#fff');tri(8,RED);tri(30,'#fff');});
+  // (a lane for buses and taxis: blue, a bus seen from the front, the word under it)
+  cell(12,()=>{const rr=(x,y,w,h,q,c)=>{g.beginPath();g.moveTo(x+q,y);g.arcTo(x+w,y,x+w,y+h,q);g.arcTo(x+w,y+h,x,y+h,q);g.arcTo(x,y+h,x,y,q);g.arcTo(x,y,x+w,y,q);g.closePath();g.fillStyle=c;g.fill();};
+    rr(20,6,216,244,18,'#fff');rr(27,13,202,230,13,BLUE);rr(78,30,100,112,14,'#fff');rr(88,52,80,46,6,BLUE);rr(100,38,56,8,3,BLUE);rr(62,58,10,30,4,'#fff');rr(184,58,10,30,4,'#fff');
+    rr(86,136,18,20,4,'#fff');rr(152,136,18,20,4,'#fff');for(const x of [96,160]){g.beginPath();g.arc(x,120,8,0,7);g.fillStyle=BLUE;g.fill();}
+    g.fillStyle='#fff';g.font='900 66px Heebo, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('נת״צ',128,203);});
   const t=new THREE.CanvasTexture(cv);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t;}
 // the plates (one instanced mesh: each plate's cell an instance attribute; the back of a plate grey metal) and the poles
 function tlvSignMeshes(SG,SP){if(!SG.length)return;
@@ -4385,6 +4396,9 @@ function tlvProps(){
       if(!okS(e)||(e.b!==v&&e.a!==v)){NS.miss++;continue;}const d=e.b===v?1:-1,X=(e.xs||[]).find(x=>x.end===(d>0?1:0));
       const S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5),cs=[...ks].map(k=>TLV_SIGN_CELL[k]).filter(c=>c!==undefined).slice(0,2);
       if(cs.length&&pole(e,d,S,-d,cs.map(c=>[c,0.62,t=>[-t[2]*d,-t[3]*d]]))){NS.restr++;if(NS.rx.length<6){const q=SPo[SPo.length-1];NS.rx.push([Math.round(q[0]),Math.round(q[2]),...cs]);}}}}
+  // where a lane for buses begins, after a junction
+  NS.bus=0;for(const e of E){if(!okS(e)||e.lo||e.s1-e.s0<30)continue;
+    for(const d of [1,-1]){const m=d>0?e.bf:e.bb,n=ND[d>0?e.a:e.b];if(!m||!n||n.e.length<3)continue;if(pole(e,d,d>0?e.s0+9:e.s1-9,d,[[12,0.8,t=>[-t[2]*d,-t[3]*d]]]))NS.bus++;}}
   // OSM's stop and give-way signs
   for(const c of TLVD.roads.signs||[]){const e=E[c.e];if(!okS(e))continue;const end=c.s>e.L/2?1:0,d=end?1:-1;if(!(d>0?e.lf:e.lb))continue;
     const X=(e.xs||[]).find(x=>x.end===end),S=d>0?(X?X.s0-2.6:e.s1-1.5):(X?X.s1+2.6:e.s0+1.5);
@@ -4502,8 +4516,9 @@ function busPut(l,i,s,p){const [e,d]=l.w[i],K=BUSD[l.k],ax=Math.sin(p.a),az=Math
 // where on its road (from its beginning, the way it is driven) the middle of bus c stands when its front door is at stop q
 function busAt(q,c,e,d){const s=TLVD.bus.stops[q[0]];return Math.max(0.8,(d>0?s.s-e.s0:e.s1-s.s)-BUSD[c.kind].dz);}
 // the next road of its line; past the last stop (or off its way) it goes on out of service till no one sees it
-function busWay(c,e,dir){const B=c.bus,W=B.l.w;if(!B.out){if(W[B.i+1]&&W[B.i+1][0]===e&&W[B.i+1][1]===dir)B.i++;const n=W[B.i+1];if(n)return {e:n[0],dir:n[1],k:0};if(!(W[B.i]&&W[B.i][0]===e)){B.out=true;B.si=1e9;}}
-  const n=tlvNext(e,dir,0);if(n)n.k=0;return n;}
+const busK=(e,d)=>{const m=tlvBusM(e,d);return !m||m&1||(e.bs||[]).some(q=>q.d===d)?0:Math.log2(m&-m);};      // (the right lane; where the bus lane is another one, that)
+function busWay(c,e,dir){const B=c.bus,W=B.l.w;if(!B.out){if(W[B.i+1]&&W[B.i+1][0]===e&&W[B.i+1][1]===dir)B.i++;const n=W[B.i+1];if(n)return {e:n[0],dir:n[1],k:busK(n[0],n[1])};if(!(W[B.i]&&W[B.i][0]===e)){B.out=true;B.si=1e9;}}
+  const n=tlvNext(e,dir,0,true);if(n)n.k=busK(n.e,n.dir);return n;}
 // how far to the right of its lane it drives here: in at the kerb where it stops
 function busSide(c,e,dir,s){const B=c.bus;if(!B||B.out)return 0;let r=0;for(const j of [B.si,B.si-1]){const q=B.l.st[j];if(!q)continue;const S=TLVD.bus.stops[q[0]];if(S.E!==e||S.d!==dir||S.bad)continue;const t=busAt(q,c,e,dir),pull=Math.max(0,S.h-0.32-c.hw-(e.LW/2-e.lw/2)),run=8+pull*5.5;
     r=Math.max(r,pull*smoothS(t-run,t-1.5,s)*(1-smoothS(t+3,t+2+run,s)));}return r;}
@@ -4603,19 +4618,51 @@ function tlvAt(e,S){const P=e.P;let acc=0;for(let i=1;i<P.length;i++){const a=P[
   return [P[0][0],P[0][1],1,0];}
 const tlvLanesN=(e,dir)=>dir>0?e.lf:e.lb;
 function tlvPos(e,dir,k,s){const S=dir>0?e.s0+s:e.s1-s,q=tlvAt(e,S),o=dir*(e.LW/2-(k+0.5)*e.lw)*(e.tpf?e.tpf(S):1);return {x:q[0]-q[3]*o,z:q[1]+q[2]*o,a:Math.atan2(q[2]*dir,q[3]*dir)};}
-function tlvNext(e,dir,k){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
+// (the lanes for buses and taxis: bf, bb, a bit a lane from the right. xf, xb: [a street out of the junction, the lanes whose arrow leads to it, ...])
+const tlvBusM=(e,dir)=>dir>0?e.bf:e.bb,tlvPub=c=>isBus(c.kind)||c.kind==='taxi',tlvAllBus=(e,dir)=>tlvBusM(e,dir)===(1<<tlvLanesN(e,dir))-1;
+function tlvFree(e,dir,k){const m=tlvBusM(e,dir),n=tlvLanesN(e,dir);for(let d=0;d<n;d++)for(const j of [k+d,k-d])if(j>=0&&j<n&&!(m>>j&1))return j;return k;}      // (the nearest lane that is no bus lane)
+function tlvHop(ni,o,from){      // (the first piece of the way from a node through the junction to the street o: [piece, its way])
+  const Q=[[ni,null]],seen=new Set([ni]);for(let i=0;i<Q.length&&i<24;i++){const [n,h]=Q[i],L=TLVR.nodes[n].e;
+    if(L.includes(o)&&tlvLanesN(o,o.a===n?1:-1)>0)return h||[o,o.a===n?1:-1];
+    for(const e of L){if(!e.inJ||e===from||e.s0===undefined)continue;const d=e.a===n?1:-1,m=d>0?e.b:e.a;if(tlvLanesN(e,d)<1||seen.has(m))continue;seen.add(m);Q.push([m,h||[e,d]]);}}return null;}
+function tlvExits(e,dir){const key=dir>0?'_xf':'_xb';if(e[key])return e[key];const X=(dir>0?e.xf:e.xb)||[],ni=dir>0?e.b:e.a,o=[],p=tlvPos(e,dir,0,e.s1-e.s0);
+  for(let i=0;i<X.length;i+=2){const g=TLVR.edges[X[i]];if(!g||g.s0===undefined)continue;const h=tlvHop(ni,g,e);if(!h)continue;const near=q=>{const a=tlvPos(g,q,0,0);return Math.hypot(a.x-p.x,a.z-p.z);},d=g.lf&&g.lb?(near(1)<near(-1)?1:-1):g.lf?1:-1,da=wrapA(tlvPos(g,d,0,0).a-p.a);
+    o.push({g,d,m:X[i+1],h,da,t:Math.abs(da)<0.6?0:Math.sign(da)});}
+  return e[key]=o;}
+// a car's street after this one, and the lane it must be in at the junction (T.ke): only where that lane's arrow leads. In a bus lane only
+// buses and taxis drive, and who turns right out of it, over its last stretch
+function tlvPick(c,e,dir,k,only){const T=c.td,ni=dir>0?e.b:e.a;T.ke=k;
+  if(e.inJ&&T.goal){const h=T.goal[0]===e?null:tlvHop(ni,T.goal[0],e);if(h){const n=tlvLanesN(h[0],h[1]);return {e:h[0],dir:h[1],k:h[0]===T.goal[0]?Math.min(T.goal[1],n-1):Math.min(k,n-1)};}}
+  T.goal=null;const X=tlvExits(e,dir),pub=tlvPub(c),bm=tlvBusM(e,dir),n=tlvLanesN(e,dir),len=e.s1-e.s0,O=[];let W=0;
+  if(e.lo&&/^motorway/.test(e.type)||!X.length)return tlvNext(e,dir,k,pub);
+  for(const x of X){if(!pub&&tlvAllBus(x.g,x.d))continue;let b=null;
+    for(let j=0;j<n;j++){if(!(x.m>>j&1)||bm>>j&1&&!pub&&(x.t>=0&&!tlvAllBus(e,dir)))continue;const d=Math.abs(j-k);if(only&&d)continue;if(!b||d<b.d)b={x,j,d};}
+    if(b){b.w=b.d===0?1:len>45?0.5/b.d:0.01;W+=b.w;O.push(b);}}
+  if(!O.length)return only?null:tlvNext(e,dir,k,pub);
+  let q=Math.random()*W,b=O[0];for(const o of O){b=o;if((q-=o.w)<=0)break;}
+  const x=b.x,on=tlvLanesN(x.g,x.d);let r0=0,r1=0;for(let j=0;j<n;j++)if(x.m>>j&1){if(j<b.j)r0++;if(j>b.j)r1++;}
+  let nk=x.t>0?Math.max(0,on-1-r1):Math.min(r0,on-1);if(!pub&&!tlvAllBus(x.g,x.d))nk=tlvFree(x.g,x.d,nk);
+  T.ke=b.j;T.goal=[x.g,nk];return {e:x.h[0],dir:x.h[1],k:x.h[0]===x.g?nk:Math.min(nk,tlvLanesN(x.h[0],x.h[1])-1)};}
+// (the lane at a place along the street: a change of lane is a slow slant over 24 m)
+const tlvK=(T,s)=>T.ke===undefined||T.ke===T.k||s<=T.c0?T.k:s>=T.c1?T.ke:T.k+(T.ke-T.k)*smoothS(T.c0,T.c1,s);
+function tlvChange(c){const T=c.td;if(T.ke===undefined||T.ke===T.k||T.chg||T.turn||T.s<T.c0-1)return;const p=tlvPos(T.e,T.dir,T.ke,T.s+3),fx=Math.sin(p.a),fz=Math.cos(p.a);let ok=true;
+  nearCars(p.x,p.z,o=>{if(o===c||o.hidden||o.lead===c)return;const dx=o.x-p.x,dz=o.z-p.z,al=dx*fx+dz*fz;if(Math.abs(dx*fz-dz*fx)<1.7&&al<(c.len+o.len)/2+3&&al>-(c.len+o.len)/2-3-Math.max(0,(o.v||0)-c.v)*2)ok=false;});
+  if(ok){T.chg=1;T.c0=T.s;T.c1=Math.min(Math.max(T.s+14,Math.min(T.s+24,T.len-6)),Math.max(T.s+8,T.len-1));return;}
+  if(T.len-T.s>26){T.c0=T.s+1.5;T.c1=T.c0+24;return;}
+  T.tp=null;const n=tlvPick(c,T.e,T.dir,T.k,true);if(n)T.next=n;else{T.ke=T.k;const g=tlvNext(T.e,T.dir,T.k,tlvPub(c));T.goal=null;if(g)T.next=g;}}
+function tlvNext(e,dir,k,pub){const ni=dir>0?e.b:e.a,nd=TLVR.nodes[ni];
   const C=nd.e.filter(o=>o!==e&&o.s0!==undefined&&o.a!==o.b&&o.type!=='service'&&tlvLanesN(o,o.a===ni?1:-1)>0);
   if(!C.length)return tlvLanesN(e,-dir)>0&&e.s1-e.s0>4?{e,dir:-dir,k:0}:null;
   // (OSM's turn restrictions at this node: none onto a 'no_' edge, only onto an 'only_' one; kept if it leaves none)
   let C2=C;if(e.rs){for(const r of e.rs)if(r.v===ni)C2=r.only?C2.filter(o=>o===r.t):C2.filter(o=>o!==r.t);if(!C2.length)C2=C;}
-  if(C2.some(o=>o.pt)){const L=C2.filter(o=>o.pt!==(o.a===ni?1:2));if(L.length)C2=L;}      // (not into a lane of the public transport)
+  if(!pub){const L=C2.filter(o=>!tlvAllBus(o,o.a===ni?1:-1));if(L.length)C2=L;}      // (not into a street for buses only)
   if(e.lo&&/^motorway/.test(e.type)){const p=tlvPos(e,dir,k,e.s1-e.s0),L=[];     // (the Ayalon: on in the same lane, into whichever road it becomes)
     for(const o of C2){const d=o.a===ni?1:-1;for(let j=0;j<tlvLanesN(o,d);j++){const q=tlvPos(o,d,j,0);L.push([Math.hypot(q.x-p.x,q.z-p.z),o,d,j]);}}
     if(L.length){const m=Math.min(...L.map(q=>q[0])),q=pick(L.filter(q=>q[0]<m+0.8));return {e:q[1],dir:q[2],k:q[3]};}}
-  const o=pick(C2),d2=o.a===ni?1:-1;return {e:o,dir:d2,k:Math.max(o.bl&&tlvLanesN(o,d2)>2?1:0,Math.min(k,tlvLanesN(o,d2)-1))};}
-function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=T.tp=null;T.next=c.bus&&c.bus.l?busWay(c,e,dir):tlvNext(e,dir,k);
+  const o=pick(C2),d2=o.a===ni?1:-1;const k2=Math.min(k,tlvLanesN(o,d2)-1);return {e:o,dir:d2,k:pub?k2:tlvFree(o,d2,k2)};}
+function tlvSetEdge(c,e,dir,k,s){const T=c.td;T.e=e;T.dir=dir;T.k=k;T.s=s;T.len=e.s1-e.s0;T.turn=T.tp=null;T.chg=0;T.ke=k;T.next=c.bus&&c.bus.l?busWay(c,e,dir):tlvPick(c,e,dir,k);T.c0=Math.max(s+1,T.len-(tlvBusM(e,dir)>>T.ke&1?36:62));T.c1=T.c0+24;
   T.main=/^(primary|secondary|tertiary)/.test(e.type);}
-function tlvTurnPath(c){const T=c.td,N=T.next,p0=tlvPosC(c,T.e,T.dir,T.k,T.len),p1=tlvPosC(c,N.e,N.dir,N.k,0);
+function tlvTurnPath(c){const T=c.td,N=T.next,p0=tlvPosC(c,T.e,T.dir,T.ke===undefined?T.k:T.ke,T.len),p1=tlvPosC(c,N.e,N.dir,N.k,0);
   const u0=[Math.sin(p0.a),Math.cos(p0.a)],u1=[Math.sin(p1.a),Math.cos(p1.a)];let m=tlvMeet([p0.x,p0.z],u0,[p1.x,p1.z],u1);
   if(!m||(m[0]-p0.x)*u0[0]+(m[1]-p0.z)*u0[1]<0.5||(p1.x-m[0])*u1[0]+(p1.z-m[1])*u1[1]<0.5||Math.hypot(m[0]-p0.x,m[1]-p0.z)>30)m=[(p0.x+p1.x)/2,(p0.z+p1.z)/2];
   // (straight on first, then round in about 5 m, as one drives: a curve all the way from line to line went over the corner's kerb)
@@ -4628,7 +4675,7 @@ const tlvTurnOf=T=>T.turn||T.tp;
 function tlvOnTurn(R,s){let i=1;while(i<R.P.length-1&&R.S[i]<s)i++;const f=(s-R.S[i-1])/Math.max(1e-4,R.S[i]-R.S[i-1]),A=R.P[i-1],B=R.P[i];return {x:A[0]+(B[0]-A[0])*f,z:A[1]+(B[1]-A[1])*f,a:Math.atan2(B[0]-A[0],B[1]-A[1])};}
 // a car's way d metres ahead: the rest of its road, its turn, the road after
 function tlvAhead(c,d){const T=c.td;let q=d;
-  if(!T.turn){if(T.s+q<=T.len||!T.next)return tlvPosC(c,T.e,T.dir,T.k,Math.min(T.len,T.s+q));q-=T.len-T.s;if(!T.tp)T.tp=tlvTurnPath(c);}
+  if(!T.turn){if(T.s+q<=T.len||!T.next){const s=Math.min(T.len,T.s+q);return tlvPosC(c,T.e,T.dir,tlvK(T,s),s);}q-=T.len-T.s;if(!T.tp)T.tp=tlvTurnPath(c);}
   const R=tlvTurnOf(T);if(T.turn)q+=R.s;if(q<R.L)return tlvOnTurn(R,q);const N=T.next;return tlvPosC(c,N.e,N.dir,N.k,Math.min(N.e.s1-N.e.s0,q-R.L));}
 function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   let target=T.main?c.cruise:Math.min(c.cruise,9);if(T.e.type==='service'||T.e.type==='living_street')target=Math.min(target,5);
@@ -4665,7 +4712,7 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
     else{const p=tlvOnTurn(R,R.s);x=p.x;z=p.z;a=p.a;}}
   if(!T.turn){T.s+=c.v*dt;
     if(T.s>=T.len){if(!T.next){tlvRetire(c);return;}const ex=T.s-T.len;T.s=T.len;T.turn=T.tp||tlvTurnPath(c);T.turn.s=ex;return tlvDrive(c,0);}
-    const p=tlvPosC(c,T.e,T.dir,T.k,T.s);x=p.x;z=p.z;a=p.a;}
+    tlvChange(c);const p=tlvPosC(c,T.e,T.dir,tlvK(T,T.s),T.s);x=p.x;z=p.z;a=p.a;}
   if(x===undefined)return;
   if(T.e.lo)c.y=T.turn?groundY(x,z,c.y):T.e.y(T.dir>0?T.e.s0+T.s:T.e.s1-T.s);else if(c.y<-0.3)c.y=groundY(x,z,c.y);
   // the car itself: its front wheels turn towards the way a little ahead of it, no faster than a hand turns a wheel, and it goes
@@ -4679,7 +4726,7 @@ function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
     c.x=rx+Math.sin(c.a)*hb;c.z=rz+Math.cos(c.a)*hb;
     const ex=x-c.x,ez=z-c.z,al2=ex*Math.sin(c.a)+ez*Math.cos(c.a),la=ex*Math.cos(c.a)-ez*Math.sin(c.a),k1=1-Math.exp(-dt*2),k2=c.v>0.3?(1-Math.exp(-dt*0.9))*smoothS(0.35,1.6,Math.abs(la)):0;
     c.x+=Math.sin(c.a)*al2*k1+Math.cos(c.a)*la*k2;c.z+=Math.cos(c.a)*al2*k1-Math.sin(c.a)*la*k2;}
-  c.ind=!mw&&TP&&Math.abs(TP.da)>0.5&&(T.turn||T.len-T.s<28)?Math.sign(TP.da):0;if(c.bus&&!c.ind)c.ind=busInd(c);}
+  c.ind=!mw&&TP&&Math.abs(TP.da)>0.5&&(T.turn||T.len-T.s<28)?Math.sign(TP.da):0;if(!T.turn&&T.ke!==undefined&&T.ke!==T.k&&T.s>T.c0-12&&T.s<T.c1&&!mw)c.ind=Math.sign(T.ke-T.k);if(c.bus&&!c.ind)c.ind=busInd(c);}
 function tlvRetire(c){if(c.vis)detachVis(c);if(c.bus){const u=BUSM.live.get(c.bus.key);if(u)u.t=clock;}c.hidden=true;c.v=0;c.td.e=null;}
 function tlvTraffic(){
   const R=BM.solo?clamp(BM.d*0.9,MOBILE?260:400,MOBILE?600:1100):MOBILE?240:[680,620,540,460,380][QI]||380,cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;let N=BM.solo?(MOBILE?60:190):LITE?20:MOBILE?[50,42,35,30,26][QI]||26:[270,225,165,105,60][QI]||60;
@@ -4694,7 +4741,7 @@ function tlvTraffic(){
       // (by the length of its lanes, the main streets the busiest)
       else for(let i=Math.max(1,Math.round(e.L*((e.lf||0)+(e.lb||0))/90*(/^(trunk|primary|secondary)/.test(e.type)?3:/^tertiary/.test(e.type)?1.6:0.7)));i>0;i--)near.push(e);}}
   if(!MOBILE)NM=Math.min(NM,230);
-  for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:2600;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.pt?(e.pt===1?-1:1):e.lf&&e.lb?(Math.random()<0.5?1:-1):e.lf?1:-1,kn=tlvLanesN(e,dir),kb=e.bl&&kn>2?1:0,k=kb+Math.floor(Math.random()*(kn-kb));      // (pt: a direction for buses only; bl: the right lane)
+  for(let tr=0,T=BM.solo?80:TLVT.init?(nm<NM*0.8&&!MOBILE?70:12):MOBILE?500:2600;tr<T&&(n<N&&near.length||nm<NM&&nearM.length);tr++){const mw=nm<NM&&nearM.length>0&&(tr%2===0||n>=N||!near.length);if(!mw&&(n>=N||!near.length))continue;const e=pick(mw?nearM:near),dir=e.lf&&e.lb?(tlvAllBus(e,1)?-1:tlvAllBus(e,-1)?1:Math.random()<0.5?1:-1):e.lf?1:-1,k=tlvFree(e,dir,Math.floor(Math.random()*tlvLanesN(e,dir)));if(tlvAllBus(e,dir))continue;      // (not in a lane for buses)
     const s=rand(0,e.s1-e.s0),p=tlvPos(e,dir,k,s);if(e.L>250&&Math.hypot(p.x-cx,p.z-cz)>(mw?RM:R)+60)continue;if(TLVT.init&&!(BM.solo&&(BM.fill>0||BM.d>700))&&Math.hypot(p.x-cx,p.z-cz)<(MOBILE?220:R*0.8)&&seen(p.x,1,p.z,3,false))continue;let free=true;
     // (11 m from any other car; on the Ayalon 13 m along its own lane, whatever drives in the next one)
     const ax=Math.sin(p.a),az=Math.cos(p.a),hit=o=>{if(!free||o.hidden)return;const dx=o.x-p.x,dz=o.z-p.z;if(mw?Math.abs(dx*ax+dz*az)<13&&Math.abs(dx*az-dz*ax)<2.2:Math.hypot(dx,dz)<11)free=false;};nearCars(p.x,p.z,hit);for(const o of TLVT.cars)hit(o);if(!free)continue;
@@ -6625,7 +6672,7 @@ vec4 skinAt(float L,vec3 p,vec3 n,float ring){vec3 a=abs(n),U,V;vec2 q;
   if(ring>0.5){float r=max(length(p.yz),0.001);vec3 d=vec3(0.0,p.yz/r);U=vec3(0.0,-d.z,d.y);V=d;q=vec2(0.1,r);}
   else if(a.x>max(a.y,a.z)){U=vec3(0.0,0.0,1.0);V=vec3(0.0,1.0,0.0);q=p.zy;}else if(a.y>a.z){U=vec3(1.0,0.0,0.0);V=vec3(0.0,0.0,1.0);q=p.xz;}else{U=vec3(1.0,0.0,0.0);V=vec3(0.0,1.0,0.0);q=p.xy;}
   float k=1.0/SKS[int(L)];vec3 dx=dFdx(p)*k,dy=dFdy(p)*k;float g=max(length(dx),length(dy));
-  vec3 t=textureGrad(uSkin,vec3(q*k,L-1.0),vec2(g,0.0),vec2(0.0,g)).rgb;vec2 b=(t.xy-0.502)*2.0;return vec4(normalMatrix*(U*b.x+V*b.y),t.z-0.5);}
+  vec3 t=textureGrad(uSkin,vec3(q*k,L-1.0),vec2(g,0.0),vec2(0.0,g)).rgb;vec2 b=(t.xy-0.502)*2.0*(1.0-smoothstep(0.04,0.09,g));return vec4(normalMatrix*(U*b.x+V*b.y),t.z-0.5);}
 `;
 function carPaintLook(m,U,off){
   U=U||{dirt:{value:0.3},flake:{value:1},roof:{value:0},roofY:{value:9},dmg:{value:Array.from({length:8},()=>new THREE.Vector4(0,0,0,0))}};
@@ -6651,7 +6698,7 @@ function carPaintLook(m,U,off){
   cDust*=1.0-0.6*uWet;
   diffuseColor.rgb=mix(diffuseColor.rgb,mix(vec3(0.17,0.15,0.125),vec3(0.035,0.032,0.028),clamp(cSeam/max(cDust,1e-3),0.0,1.0)),clamp(cDust*0.75,0.0,0.6));   // (in the seams the dust is in the shade: dark)
   float cFw=fwidth(cUV.x)+fwidth(cUV.y);vec2 cC=cUV*45.0,cI=floor(cC),cF=fract(cC)-0.5-(vec2(wh(cI),wh(cI+5.3))-0.5)*0.5;
-  float cBead=step(wh(cI+11.7),0.55*uWet)*(1.0-smoothstep(0.14+0.12*wh(cI+2.1),0.3,length(cF)))*clamp(0.012/max(cFw,1e-5)-0.4,0.0,1.0)*(1.0-cDust);`)
+  float cBead=step(0.02,uWet)*step(wh(cI+11.7),0.55*uWet)*(1.0-smoothstep(0.14+0.12*wh(cI+2.1),0.3,length(cF)))*clamp(0.012/max(cFw,1e-5)-0.4,0.0,1.0)*(1.0-cDust);`)
       .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,0.85,clamp(cDust*1.2,0.0,1.0));roughnessFactor=mix(roughnessFactor,0.6,cScr);')
       .replace('#include <clearcoat_normal_fragment_maps>','#include <clearcoat_normal_fragment_maps>\nclearcoatNormal=normalize(clearcoatNormal+vec3(cF*2.2,0.0)*cBead);'+(SKINT?'clearcoatNormal=normalize(clearcoatNormal+skinAt(8.0,vCarL,vCarN,0.0).xyz*0.045);':''))
       // (the flakes: under the lacquer, each turned its own way; gone where one is smaller than a pixel)
@@ -6777,10 +6824,10 @@ const FULL_SOLID=`attribute vec4 _col;attribute vec4 _mr;varying vec4 vC;varying
 `,FULL_FR=`varying vec4 vC;varying vec4 vM;varying vec3 vWL;varying vec3 vNL;uniform float uDirt;uniform float uRimOn;uniform vec3 uRimC;uniform float uRimR;
 `;
 const RIMT={value:new THREE.Vector2(0.2,0.7)};      // (the rims: how much lighter than the model's, how much of a metal)
-function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStandardMaterial({transparent:true,depthWrite:false,roughness:0.03,metalness:0,envMapIntensity:1.3}):new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
+function fullMat(kind,rim){const glass=kind==='Glass',m=glass?new THREE.MeshStandardMaterial({transparent:true,depthWrite:true,roughness:0.03,metalness:0,envMapIntensity:1.3}):new THREE.MeshStandardMaterial({side:THREE.DoubleSide});
   m.name=kind;m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,{uRimOn:rim.on,uRimC:rim.col,uRimR:{value:rim.r||0},uDirt:rim.dirt||{value:0.3},uNi:NIGHT.U,uRimT:RIMT});if(!glass)sh.uniforms.uSkin={value:SKINT};
     sh.vertexShader=FULL_SOLID+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvC=_col;vM=_mr;vWL=position;vNL=normal;');
-    let f=sh.fragmentShader.replace('#include <color_fragment>',glass?'diffuseColor=vec4(vC.rgb*vC.rgb,min(0.9,vC.a+uRimOn*0.4*step(0.1,vC.a)));':
+    let f=sh.fragmentShader.replace('#include <color_fragment>',glass?'diffuseColor=vec4(vC.rgb*vC.rgb,min(0.9,vC.a+uRimOn*0.4*step(0.1,vC.a)));if(diffuseColor.r>2.0*diffuseColor.g+0.002){diffuseColor.rgb*=vec3(1.5,0.7,0.7);diffuseColor.a=max(diffuseColor.a,0.62);}':
       `diffuseColor.rgb=vC.rgb*vC.rgb;float rimK=uRimOn*step(length(vWL.yz),uRimR)*smoothstep(0.4,0.7,vM.x)*smoothstep(0.05,0.2,vC.g);diffuseColor.rgb=mix(diffuseColor.rgb,uRimC*(0.8+0.9*vC.g),rimK);if(uRimR>0.0&&length(vWL.yz)<uRimR+0.004)diffuseColor.rgb*=(1.0+uRimT.x*step(0.4,vM.x))*mix(0.22,1.0,smoothstep(0.012,0.055,vWL.x));
   float coil=step(0.9,vM.x)*step(2.2*vC.b,vC.r);if(coil>0.5&&vWL.y>0.85&&uRimR<=0.0)discard;   // (the rear window's heater: thinner than a pixel, it drew broken white dashes)
   float skL=floor(vM.z*16.0+0.5);vec4 skP=skL>0.5&&skL<8.5?skinAt(skL,vWL,vNL,skL==5.0&&uRimR>0.0?1.0:0.0):vec4(0.0);

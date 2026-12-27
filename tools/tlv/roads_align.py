@@ -10,7 +10,8 @@ from scipy.ndimage import maximum_filter1d
 from scipy.interpolate import CubicSpline
 from shapely.geometry import LineString, Point
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import road_rules as RR, osm_ref, survey
+import shapely, road_rules as RR, osm_ref, survey
+from shapely.ops import substring
 D = os.path.dirname(os.path.abspath(__file__)); dist = math.dist
 RANK = dict(motorway=0, arterial=1, link=2, collector=3, local=4, service=5)
 TIPS = []; STIFF = []                                         # (bends that could not reach the least radius)
@@ -120,11 +121,9 @@ def align(verbose=False):
         for end in ('a', 'b'):
             V = Y if end == 'a' else [[Y[-1][0] - s, y] for s, y in Y[::-1]]; j = next((k for k, v in enumerate(V) if abs(v[1]) > .012), 0); lv = V[max(0, j - 1)][0] - 2
             if j < 2 or lv < 25: continue
-            import shapely
-            from shapely.ops import substring
             q = shapely.LineString([XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]); lv *= q.length / Y[-1][0]; cut = lv if end == 'a' else q.length - lv; n, k = len(N), len(E); old = e[end]
             c = q.interpolate(cut); N.append(dict({v: w for v, w in N[old].items() if v == 'az'}, x=round(c.x * 10, 2), z=round(c.y * 10, 2), e=[i, k])); XY.append((c.x, c.y)); XY0 = list(XY)
-            t10 = lambda g: [[round(x * 10, 2), round(z * 10, 2)] for x, z in g.coords]; new = {v: w for v, w in e.items() if v not in ('yp',)}
+            t10 = lambda g: [[round(x * 10, 2), round(z * 10, 2)] for x, z in g.coords]; e.pop('pk', None); new = {v: w for v, w in e.items() if v != 'yp'}
             up, dn = (substring(q, 0, cut), substring(q, cut, q.length)) if end == 'a' else (substring(q, cut, q.length), substring(q, 0, cut)); new['p'] = t10(up); e['p'] = t10(dn); new[end] = old; new['b' if end == 'a' else 'a'] = n; e[end] = n; new['w'] = e['w']
             f = Y[-1][0] / q.length; e['yp'] = [[0, 0]] + [[round(s - cut * f, 1), y] for s, y in Y if s > cut * f + .5] if end == 'a' else [[s, y] for s, y in Y if s < cut * f - .5] + [[round(cut * f, 1), 0]]; E.append(new)
             N[old]['e'] = [k if v == i else v for v in N[old]['e']]
@@ -137,6 +136,27 @@ def align(verbose=False):
                         if r[v] == i: r[v] = k
             if verbose: print('level part of', i, e.get('name'), round(lv, 1), 'm: road', k, 'node', n)
             break
+    # ---- a turning lane that opens before the junction (ROADS_RULES.md 5c): the street is cut in two where it opens, so that it has its lanes only from there on
+    npk = 0
+    for i in range(len(E)):
+        e = E[i]; pk = e.pop('pk', None)
+        if not pk or e.get('yp') or e['type'].startswith('motorway') or e.get('tunnel') or i in survey.EDGES: continue
+        end = 'b' if pk[0] else 'a'; q = shapely.LineString([XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]])
+        if q.length < RR.POCKET + 40: continue
+        cut = q.length - RR.POCKET if end == 'b' else RR.POCKET; n, k = len(N), len(E); old = e[end]; c = q.interpolate(cut); t10 = lambda g: [[round(x * 10, 2), round(z * 10, 2)] for x, z in g.coords]
+        N.append(dict({v: w for v, w in N[old].items() if v == 'az'}, x=round(c.x * 10, 2), z=round(c.y * 10, 2), e=[i, k])); XY.append((c.x, c.y)); new = dict(e); near, far_ = (substring(q, cut, q.length), substring(q, 0, cut)) if end == 'b' else (substring(q, 0, cut), substring(q, cut, q.length))
+        new['p'] = t10(near); e['p'] = t10(far_); new['a' if end == 'b' else 'b'] = n; e[end] = n; E.append(new); N[old]['e'] = [k if v == i else v for v in N[old]['e']]
+        for x in ('tf', 'tb'): e[x] = ''
+        e['rd'] = 0; e['lf' if pk[0] else 'lb'] = pk[1]; e['bf' if pk[0] else 'bb'] = pk[2]; e['w'] = round(e['w'] - (new['lf'] + new['lb'] - e['lf'] - e['lb']) * e['lw'], 2); npk += 1
+        for c in J.get('crossings', []) + J.get('signs', []):
+            if c['e'] == i and (c['s'] > cut if end == 'b' else c['s'] < cut): c['e'] = k; c['s'] -= cut if end == 'b' else 0
+            elif c['e'] == i and end == 'a': c['s'] -= cut
+        for r in J.get('restr', []):
+            if r['v'] == old:
+                for v in ('f', 't'):
+                    if r[v] == i: r[v] = k
+    XY0 = list(XY)
+    if verbose: print('turning lanes that open before a junction', npk)
     inc = collections.defaultdict(list)
     for i, e in enumerate(E):
         e['P'] = [XY[e['a']]] + [(x / 10, z / 10) for x, z in e['p'][1:-1]] + [XY[e['b']]]; e['c'] = RR.klass(e['type']); e['P0'] = e['P']

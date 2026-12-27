@@ -61,7 +61,14 @@ def in_gaps(P, mid):
 
 def main():
     P, at, _ = read(RAW, True); body = np.vstack([p['v'] for p in P if p['name'].startswith('body/') and not any(k in p['name'] for k in ('antenna', 'plate'))]); z0, z1 = body[:, 2].min(), body[:, 2].max(); mid = np.array([0, 0, (z0 + z1) / 2])
-    pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0; gap = in_gaps(P, mid); dark = 0
+    pos = lambda n: at[n][0] - mid; hinge = pos('door_FL_hinge') * [1, 0, 1]; sc = pos([n for n in at if n.startswith('steering/wheel')][0]); wc = pos('wheel_FL'); G = {}; B = {}; before = after = 0; gap = in_gaps(P, mid); dark = spk = 0
+    from scipy.spatial import cKDTree
+    memo = {}
+
+    def allskin(k):
+        if k not in memo: q_ = [p for p in P if p['mat'] == 'paint' and (not k or p['name'].split('/')[0] == k) and 'handle' not in p['name']]; memo[k] = (cKDTree(np.vstack([p['v'] for p in q_]) - mid), np.vstack([p['n'] for p in q_]))
+        return memo[k]
+
     for p in P:
         name, mat, ch = p['name'], p['mat'], p['chain']; mat = 'plastic_sm' if mat == 'gloss_black' and 'window_trim' in name else mat; m = MT[mat] if mat in MT else {}      # (the windows' frames are satin black: glossy ones drew the sky as a pale ragged line seen along the car)
         if name.startswith('handbrake_cable') or any(k in name for k in ('spare_wheel', 'plate/', 'plate_')) and 'exhaust' not in name and 'plate_lamp' not in name or mat in ('plate', 'plate_blue', 'ink'): continue
@@ -74,8 +81,11 @@ def main():
         if node is None: continue
         q = np.unique(np.column_stack([np.round(v * 5e4), np.round(n * 40)]).astype(np.int64), axis=0, return_index=True, return_inverse=True); i, j = q[1], q[2].ravel(); v, n = v[i], n[i]; ad = ad[i]; uv = None if uv is None else uv[i]; t = j[t]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]
         if mat not in FACE and len(t) > 24:
-            e = (.004 if bay else slack(name, ch)) / max(ext, 1e-3); t = thin(t, v, n, 0, e, .04 if mat in ('paint', 'gloss_black', 'glass', 'glass_tint', 'glass_dark') else .02, 0)
+            e = (.004 if bay else slack(name, ch)) / max(ext, 1e-3); t = thin(t, v, n, 0, e, .15 if mat == 'paint' else .04 if mat in ('gloss_black', 'glass', 'glass_tint', 'glass_dark') else .02, 0)
         if not len(t): continue
+        inn = name.startswith('trim/') or name.startswith('door') and any(q_ in name for q_ in ('/inner', '/card'))
+        if inn or mat in ('paint_in', 'dash_low') and name.startswith(('door', 'body/')):      # (the skin's back and the frames behind it stay 5 mm in: closer they came through the paint as hairlines and specks once each side was thinned on its own)
+            sk = allskin(name.split('/')[0]) if not name.startswith('trim/') else allskin(''); d, w = sk[0].query(v); w_ = sk[1][w]; dv = v - sk[0].data[w]; h_ = np.einsum('ij,ij->i', dv, w_); lat = np.linalg.norm(dv - h_[:, None] * w_, axis=1); v = np.where(((h_ > -.005) & (h_ < (.03 if inn else .003)) & (lat < .012))[:, None], v - w_ * (h_ + .005)[:, None], v)
         u, k = np.unique(t.ravel(), return_inverse=True); t = k.reshape(-1, 3); v, n, ad = v[u], n[u], ad[u]; after += len(t); B[name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat] = B.get(name.split('/')[0] + '/' + (name.split('/') + [''])[1] + ' ' + mat, 0) + len(t); N = len(v); one = np.ones((N, 1))
         kind = 'Paint' if mat == 'paint' else 'Glass' if m.get('glass') else 'Dials' if mat in FACE or m.get('face') else 'Lamps' if mat in LAMP else 'Solid'; a = {}
         if kind == 'Dials' and mat not in FACE: kind = 'Solid'; m = MT['taxi']
@@ -84,6 +94,16 @@ def main():
         elif kind == 'Paint': a['_COL'] = np.column_stack([ad[:, 1:2], 0 * one, 0 * one, ad[:, :1]]); q = gap(v, n); dark += int(q.sum())     # (road dust, -, -, shade)
         else: a['_COL'] = np.column_stack([np.tile(np.sqrt(lin('#430508' if mat == 'reflex_red' else m['c'])), (N, 1)), ad[:, :1] if kind == 'Solid' else one * m['op']]); a['_MR'] = np.column_stack([one * m['m'], one * m['r'], one * SKIN_OF.get(mat, SKIN.get(m.get('tex'), 0)) / 16., ad[:, 1:2] if kind == 'Solid' else 0 * one]); a['_COL'][:, :3] = -1 if mat == 'paint_in' else a['_COL'][:, :3]
         if kind == 'Solid' and name.startswith('chassis') and v[:, 1].mean() < .40: a['_COL'][:, 3] = np.minimum(a['_COL'][:, 3], .16)      # (the floor's own parts: no sun comes there; it drew a row of sparks under the sill)
+        if kind == 'Paint' and mat == 'paint':      # (a wide flat face keeps its own light where one of its points belongs to a crease or a handle's hollow: that point's normal ran out over the panel as a dark spike)
+            e = v[t]; f_ = np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]); ar = np.linalg.norm(f_, axis=1); lo = np.max([np.linalg.norm(e[:, i] - e[:, i - 1], axis=1) for i in range(3)], 0); f_ = f_ / np.maximum(ar, 1e-12)[:, None]
+            c = np.einsum('ijk,ik->ij', n[t], f_); w = (ar / np.maximum(lo, 1e-9) > .004)[:, None] & (c < c.max(1, keepdims=True) - .01) & (c > 0) & (c.max(1) > .96)[:, None]
+            sh_, du_ = a['_COL'][t, 3], a['_COL'][t, 0]; w |= (ar / np.maximum(lo, 1e-9) > .008)[:, None] & ((sh_ < .85 * sh_.max(1, keepdims=True)) | (du_ > .12 + du_.min(1, keepdims=True))) & ~q[t]      # (and its shade and its dust likewise)
+            if w.any():
+                r, k_ = np.nonzero(w); src_ = t[r, k_]; t = t.copy(); t[r, k_] = len(v) + np.arange(len(r)); hh = ar / np.maximum(lo, 1e-9); to = np.full(len(v), -1); o_ = np.argsort(ar[r]); to[src_[o_]] = r[o_]; th = ~w.any(1) & (hh <= .004)
+                for ck in range(3):                # (the slivers beside it go with the wide face: left with the crease's normal, each drew a hairline)
+                    x_ = np.nonzero(th & (to[np.minimum(t[:, ck], len(to) - 1)] >= 0) & (t[:, ck] < len(to)))[0]; g_ = to[t[x_, ck]]; x_ = x_[(np.einsum('ij,ij->i', f_[x_], f_[g_]) > .96) | (hh[x_] < .0003)]; g_ = to[t[x_, ck]]; r = np.r_[r, x_]; k_ = np.r_[k_, np.full(len(x_), ck)]; src_ = np.r_[src_, t[x_, ck]]; t[x_, ck] = -1 - g_
+                neg = t < 0; gi = np.where(neg, -1 - t, np.arange(len(t))[:, None])[r, k_]; t[r, k_] = len(v) + np.arange(len(r)); cr = c[r, k_] < c.max(1)[r] - .01; cr |= r != gi
+                v, n, q = np.vstack([v, v[src_]]), np.vstack([n, np.where(cr[:, None], f_[gi], n[src_])]), np.r_[q, q[src_]]; a['_COL'] = np.vstack([a['_COL'], np.column_stack([du_.min(1)[r], a['_COL'][src_, 1:3], sh_.max(1)[r]])]); N = len(v); one = np.ones((N, 1)); spk += len(r)
         if kind == 'Paint' and q.any():      # (a wide face that only touches the line keeps its light: its own copy of the point, or the shade ran out over it as a blot)
             e = v[t]; ar = np.linalg.norm(np.cross(e[:, 1] - e[:, 0], e[:, 2] - e[:, 0]), axis=1); lo = np.max([np.linalg.norm(e[:, i] - e[:, i - 1], axis=1) for i in range(3)], 0); w = (ar / np.maximum(lo, 1e-9) > .005) & ~q[t].all(1)
             nw = np.full(N, -1); o = np.unique(t[w][q[t[w]]]); nw[o] = N + np.arange(len(o)); t[w] = np.where(q[t[w]], nw[t[w]], t[w]); v, n = np.vstack([v, v[o]]), np.vstack([n, n[o]]); a['_COL'][:, 3] = np.where(q, np.minimum(a['_COL'][:, 3], .3), a['_COL'][:, 3]); a['_COL'] = np.vstack([a['_COL'], np.column_stack([a['_COL'][o, :3], np.ones(len(o))])])
@@ -91,7 +111,7 @@ def main():
         G.setdefault(NAME + node, {}).setdefault(kind, []).append((v - off, n, t, a))
     L = z1 - z0; X = extras(P, at, mid, L, np.ptp(body[:, 0]), body[:, 1].max(), hinge, sc); X['joints'] = joints(at, mid); raw = RAW.replace('.glb', '_full.glb'); T = save(raw, G, X); pack.pack(raw, OUT)
     if os.environ.get('SAY'): print(sorted(((v, k) for k, v in B.items()), reverse=True)[:int(os.environ['SAY'])])
-    print('%d points in the shut lines' % dark)
+    print('%d points in the shut lines, %d normals of a crease taken off a wide face' % (dark, spk))
     print('%s: %d triangles of %d; %s; draws %s' % (NAME, after, before, T, {k: len(g) for k, g in G.items()}))
 
 

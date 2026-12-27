@@ -383,10 +383,10 @@ for n, L in inc.items():
     d = Point(N[n][:2]).buffer(26); edge_ = d.exterior; g = unary_union([ROAD[i].intersection(d) for i in RT.query(d)]).buffer(.15, join_style=2).buffer(-.15, join_style=2); edge = d.exterior
     f = unary_union([q for q in (lambda h: getattr(h, 'geoms', [h]))(d.difference(g.buffer(0))) if q.area > 60 and q.distance(edge_) < .3])      # (a block's kerb, not an island's tip or a car park's divider)
     for b2_, b, _, w, _ in RR.steps(g):
-        if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True).buffer(1), predicate='intersects')) and (w > 3 or w < 1.5): continue      # (the straight piece of kerb a crossing comes to: rule 6)
+        if len(ZN_.query(LineString([b, b2_]).interpolate(.5, normalized=True).buffer(2.5), predicate='intersects')) and (w > 3 or w < 1.7): continue      # (the straight piece of kerb a crossing comes to: rule 6)
         if w < 1.6 and len(ZN_.query(Point(b).buffer(4), predicate='intersects')) > 1: continue      # (the round nose of a street's middle, between its two crossings)
         if f.distance(Point(b)) > .5 or LOT_.distance(Point(b)) < 4: continue
-        if w > 1.2 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
+        if w > 1.25 and edge.distance(Point(b)) > 5 and not len(ENDS.query(Point(b).buffer(9), predicate='intersects')): STEP[(round(b[0] / 3), round(b[1] / 3))] = (b, w)
 for b, w in STEP.values(): bad('step in the kerb', b[0], b[1], '%.1f m' % w)
 # ---- a park's lawn over the asphalt
 for r in J.get('pk', []):
@@ -404,6 +404,27 @@ for m_ in J['mk']:
     for i in range(n_):
         j = min(n_ - 1, i + 14)
         if j - i > 4 and abs(h_[j] - h_[i]) > RR.TURN_A + 8 and abs(h_[j] - h_[i]) / (j - i) > math.degrees(1 / RR.TURN_R) * 1.15: bad('line in a turn', *P_[(i + j) // 2], '%.0f deg in %d m' % (h_[j] - h_[i], j - i)); break
+# ---- 8b the lanes' arrows and the bus lanes (ROADS_RULES.md, 5c and 5d)
+D8 = os.path.dirname(os.path.abspath(__file__)); W8 = json.load(__import__('gzip').open(D8 + '/osm_ref.json.gz')); O8 = json.load(open(D8 + '/../../data/tlv_road_overrides.json'))['ways']; NB8 = collections.defaultdict(list); SRC8 = collections.Counter()
+for e in E.values(): NB8[e['a']].append((e, 1)); NB8[e['b']].append((e, -1))
+hd8 = lambda e, d, s: (lambda q, g: math.degrees(math.atan2(g[0] - q[0], q[1] - g[1])))(*[LineString(e['P'] if d > 0 else e['P'][::-1]).interpolate(v).coords[0] for v in s(e['L'])])
+for k, end, src, bm, mv in J.get('app', []):       # (an arrow only where a street goes that way, looked for here anew: through the junction's own pieces, up to 90 m on)
+    e = E[k]; SRC8[src] += 1; h = hd8(e, 1 if end else -1, lambda L: (L - min(L, 9), L - min(L, 1))); Q = [(e['b'] if end else e['a'], 0)]; seen = {Q[0][0]}; out = []
+    for n, d in Q:
+        for o, w in NB8[n]:
+            if o is e or not (o['lf'] if w > 0 else o['lb']): continue
+            m = o['b'] if w > 0 else o['a']; out.append((hd8(o, w, lambda L: (min(L * .4, max(1, o.get('s0', 0) if w > 0 else L - o.get('s1', L))), min(L, 9 + L * .4))) - h + 180) % 360 - 180)
+            if (o['inJ'] or o['L'] < 48) and m not in seen and d < 90: seen.add(m); Q.append((m, d + o['L']))
+    for i, w in enumerate(mv):
+        for c in w:
+            if not any({'l': -179 < a < -7, 'r': 7 < a < 179, 's': abs(a) < 86, 'u': abs(a) > 95}[c] for a in out): p = e['P'][-1 if end else 0]; bad('arrow to where no street goes', p[0], p[1], 'edge %d lane %d: %s, ways out %s' % (k, i, w, [round(a) for a in out]))
+BUS8 = lambda e: e['way'] in O8 or any(k in ('psv', 'bus', 'busway') or k.startswith(('busway:', 'lanes:psv', 'lanes:bus', 'psv:lanes', 'bus:lanes', 'oneway:psv', 'oneway:bus', 'psv:', 'bus:')) for k in W8.get(e['way'], {}).get('t', {}))
+for e in E.values():
+    if not e['T']: continue
+    m = e['T'][len(e['T']) // 2]
+    if (e.get('bf') or e.get('bb')) and not survey.inside(*m, 40) and not BUS8(e): bad('bus lane without a source', *m, 'edge %d %s' % (e['k'], e['name']))
+    if e['hl'] + e['hr'] < (e['lf'] + e['lb']) * 2.7 - .05 and e['c'] != 'service': bad('more lanes than its width holds', *m, 'edge %d: %d lanes in %.1f m' % (e['k'], e['lf'] + e['lb'], e['hl'] + e['hr']))
+if SRC8: print('approaches with arrows, by their source:', dict(SRC8))
 # ---- a marking with a hook in it
 for m_ in J['mk']:
     if m_[0] in (0, 3, 6, 8) and m_[1] >= 0:

@@ -11,6 +11,8 @@ V = dict(service=30, local=30, collector=50, link=50, arterial=50, motorway=90) 
 R_MIN = dict(service=8, local=15, collector=25, link=20, arterial=45, motorway=250)         # the line's radius, m (built-up streets: the least, not the wish)
 R_CORNER = dict(service=6, local=12, collector=12, link=12, arterial=15, motorway=250)      # a bend of more than 45 degrees between houses
 BEND = 45
+POCKET = 55              # a turning lane opens this far before its junction, m
+SOLID = 25               # the lines between the lanes are solid this far before a junction's stop line, m
 R_HAIR = dict(service=5, local=6, collector=9, link=12, arterial=15, motorway=250)       # a hairpin, a bend of more than 105 degrees
 HAIR = 105
 LANE = dict(service=(2.75, 3.6), local=(2.75, 3.6), collector=(3.0, 3.6), link=(3.0, 4.0), arterial=(3.0, 3.6), motorway=(3.5, 3.75))

@@ -1,12 +1,15 @@
 """OpenStreetMap as it is, the one source of every road: osm_ref.json.gz {way id: tags, line in the game's metres}, from the raw downloads
 (raw-core.json, Overpass; raw-az-segment.pkl, Overture's copy of OSM's own ways round Azrieli, with raw-az-osm.json, their tags).
-Data (c) OpenStreetMap contributors, ODbL.  Run: python tools/tlv/osm_ref.py"""
-import collections, gzip, heapq, json, math, os, pickle, shapely
+Data (c) OpenStreetMap contributors, ODbL.  Run: python tools/tlv/osm_ref.py
+The tags alone, fresh: python tools/tlv/osm_ref.py tags ANSWER.json (Overpass, [out:json]: way[highway](the box); out tags;)"""
+import collections, gzip, heapq, json, math, os, pickle, shapely, sys
 from shapely.geometry import LineString
 from shapely.ops import substring
 D = os.path.dirname(os.path.abspath(__file__)); X = lambda lo, la: (round((lo - 34.7741) * 111320 * math.cos(math.radians(32.0778)), 2), round((32.0778 - la) * 110574, 2))
 DRIVE = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service', 'road'}; DRIVE |= {k + '_link' for k in ('motorway', 'trunk', 'primary', 'secondary', 'tertiary')}
-KEEP = 'highway lanes lanes:forward lanes:backward oneway width turn:lanes turn:lanes:forward turn:lanes:backward junction bridge tunnel layer maxspeed sidewalk sidewalk:left sidewalk:right sidewalk:both name service covered lanes:psv access'.split()
+KEEP = 'highway lanes lanes:forward lanes:backward oneway width turn:lanes turn:lanes:forward turn:lanes:backward junction bridge tunnel layer maxspeed sidewalk sidewalk:left sidewalk:right sidewalk:both name service covered access'.split() + \
+    [k + d for k in 'lanes:psv lanes:bus psv:lanes bus:lanes turn:lanes change:lanes busway psv bus oneway:psv oneway:bus'.split() for d in ('', ':forward', ':backward')] + 'busway:left busway:right busway:both placement lane_markings motor_vehicle taxi parking:left parking:right parking:both'.split(); KEEP = list(dict.fromkeys(KEEP))
+OVER = D + '/../../data/tlv_road_overrides.json'      # (what is painted at the junctions, read from the municipality's pictures: before the tags)
 def main():
     R = json.load(open(D + '/raw-core.json'))['elements']; P = {n['id']: X(n['lon'], n['lat']) for n in R if n['type'] == 'node'}; W = {}
     for w in R:
@@ -26,16 +29,43 @@ def main():
         if t.get('highway') not in DRIVE | {'pedestrian'}: continue
         W.setdefault(i, dict(t={k: t[k] for k in KEEP + ['notags', 'building'] if k in t}, L=[], src='overture'))['L'].append([X(*c) for c in shapely.from_wkb(bytes(s['geometry'])).coords])
     gzip.open(D + '/osm_ref.json.gz', 'wt').write(json.dumps(W, ensure_ascii=False, separators=(',', ':'), sort_keys=True)); print(len(W), 'ways; without tags', nt)
+def tags(f):                                       # (the tags as they are today, from an Overpass answer: every highway way with its tags. The lines stay)
+    W = json.load(gzip.open(D + '/osm_ref.json.gz', 'rt')); n = 0
+    for w in json.load(open(f))['elements']:
+        i = str(w['id'])
+        if w['type'] != 'way' or i not in W or 'highway' not in w.get('tags', {}): continue
+        o = W[i]['t']; t = {k: w['tags'][k] for k in KEEP if k in w['tags']}
+        if t['highway'] not in DRIVE | {'pedestrian'}: t['highway'] = o['highway']
+        if o.get('building'): t['building'] = 1
+        n += t != o; W[i]['t'] = t
+    gzip.open(D + '/osm_ref.json.gz', 'wt').write(json.dumps(W, ensure_ascii=False, separators=(',', ':'), sort_keys=True)); print(len(W), 'ways; tags changed on', n)
 # ---- the game's streets put on OSM's own lines, with the profile of OSM's tags. What a tag doesn't say comes from here (ROADS_RULES.md)
 ONEWAY = dict(motorway=4, trunk=3, primary=3, secondary=2, tertiary=1); LINK = 1      # (lanes of a one-way street; every other kind 1)
 def lanes(t, typ):                                 # -> lanes that go, lanes that come, does a tag say so, one lane for both ways
     num = lambda k: int(t[k]) if str(t.get(k, '')).isdigit() and int(t[k]) else 0; one = t.get('oneway') in ('yes', '1', '-1') or t.get('junction') == 'roundabout'; n = num('lanes'); link = typ.endswith('_link')
+    if one and 'no' in (t.get('oneway:psv'), t.get('oneway:bus')): return max(1, n - 1), 1, bool(n), False      # (buses come against the one-way street, in a lane of their own)
     if one: return n or (LINK if link else ONEWAY.get(typ, 1)), 0, bool(n), False
     f, b = num('lanes:forward'), num('lanes:backward')
     if f and b: return f, b, True, False
     if n == 1: return 1, 1, True, True
     if n: f = f or (n - b if b else (n + 1) // 2); return f, n - f, True, False
     return 1, 1, False, False
+def bus(t, f, b, typ):                             # -> the lanes for buses and taxis, of those that go and of those that come: a bit for each, the right lane's first
+    num = lambda k: int(t[k]) if str(t.get(k, '')).isdigit() else 0; one = not (f and b); yes = lambda k: t.get(k) in ('yes', 'designated'); o = []
+    whole = (t.get('access') in ('no', 'private') and t.get('motor_vehicle') not in ('yes', 'destination', 'permissive') or t.get('motor_vehicle') == 'no') and (yes('bus') or yes('psv'))      # (a street for them only)
+    for d, n in (('forward', f), ('backward', b)):
+        if not n: o.append(0); continue
+        if whole or yes('psv:' + d) and t.get('psv:' + d) == 'designated' or d == 'backward' and t.get('oneway') == 'yes': o.append((1 << n) - 1); continue
+        m = 0
+        for k in ('psv:lanes', 'bus:lanes'):
+            l = (t.get(k + ':' + d) or (t.get(k) if one else '') or '').split('|')[::-1]
+            if len(l) == n > 1: m |= sum(1 << i for i, v in enumerate(l) if v == 'designated' or v == 'yes' and 'no' in l)
+        c = max(num(k + ':' + d) or (num(k) if one else 0) for k in ('lanes:psv', 'lanes:bus')); lane = ('lane', 'yes', 'designated')
+        if any(t.get(k) in lane for k in (('busway', 'busway:both', 'busway:right') if d == 'forward' else ('busway:both', 'busway:left'))): c = max(c, 1)
+        if d == 'forward' and one and t.get('busway:left') in lane and n > 1: m |= 1 << n - 1
+        o.append(m or ((1 << min(c, n)) - 1 if n > 1 or c and not one else 0))
+    return o
+LINKS = [('200564222', 1919, 1920, 4), ('1106734991', 1748, 1747, 4)]      # (Begin over Kaplan, both ways)
 def apply(J):
     W = json.load(gzip.open(D + '/osm_ref.json.gz', 'rt')); E, N = J['edges'], J['nodes']; XY = [(n['x'] / 10, n['z'] / 10) for n in N]; PT = {}; G = collections.defaultdict(dict); key = lambda p: (round(p[0] * 20), round(p[1] * 20))
     for i, w in W.items():
@@ -43,6 +73,9 @@ def apply(J):
             for a, b in zip(l, l[1:]):
                 ka, kb = key(a), key(b); PT[ka] = tuple(a); PT[kb] = tuple(b)
                 if ka != kb: G[ka][kb] = G[kb][ka] = (math.dist(a, b), i)
+    for w, a, b, n in LINKS:                       # (pieces inside a junction that OSM has and the game's network lacked)
+        if any((e['a'], e['b']) == (a, b) for e in E): continue
+        N[a]['e'].append(len(E)); N[b]['e'].append(len(E)); q = W[w]['L'][0]; W[w]['t'].setdefault('lanes', str(n)); E.append(dict(a=a, b=b, type=W[w]['t']['highway'], name=W[w]['t'].get('name'), lf=n, lb=0, oneway='yes', lw=3.1, w=round(n * 3.1, 2), az=1, p=[[round(v[0] * 10, 2), round(v[1] * 10, 2)] for v in q]))
     DIR = {(key(a), key(b)) for w in W.values() for l in w['L'] for a, b in zip(l, l[1:])}; 
     en = [key(q) for w in W.values() for l in w['L'] if len(l) > 1 for q in (l[0], l[-1])]; et = shapely.STRtree([shapely.Point(PT[k]) for k in en])      # (ends a few metres apart, face to face, that the data's edge or a tag left unjoined: one street)
     for i, k in enumerate(en):
@@ -99,19 +132,98 @@ def apply(J):
         st['lanes from the tag' if tag else 'lanes as the same street elsewhere' if o else 'lanes by default, ' + e['type']] += 1
         if not tag and (e['type'].startswith('motorway') or e.get('oneway') and not b and t.get('notags')): st['of them left as they were'] += 1; continue
         if t.get('notags') and bool(e.get('oneway')) != (not (f and b)): st['of them left as they were'] += 1; continue
-        if not (f and b):                          # (which way: as OSM draws the way)
-            fwd = sum(math.dist(p, q) * ((key(p), key(q)) in DIR) - math.dist(p, q) * ((key(q), key(p)) in DIR) for p, q in zip(e['osm'], e['osm'][1:])) >= 0
-            if fwd == (t.get('oneway') == '-1'): f, b = 0, f
+        bf, bb = bus(t, f, b, e['type']) if tag or f + b < 3 else (0, 0); d_ = 'turn:lanes'; tf, tb = t.get(d_ + ':forward') or (t.get(d_) if not b else None), t.get(d_ + ':backward')
+        fwd = sum(math.dist(p, q) * ((key(p), key(q)) in DIR) - math.dist(p, q) * ((key(q), key(p)) in DIR) for p, q in zip(e['osm'], e['osm'][1:])) >= 0      # (which way: as OSM draws the way)
+        if fwd == (t.get('oneway') == '-1'): f, b, bf, bb, tf, tb = b, f, bb, bf, tb, tf
+        if not (f and b):
             if (f > 0) != (e['lf'] > 0) and e.get('oneway'): note.append((k, 'direction', e.get('name'), t.get('oneway'))); st['one way: turned to OSM\'s way'] += 1
         if bool(e.get('oneway')) != (not (f and b)):
             st['one way: put as in OSM'] += 1; note.append((k, 'oneway', e['type'], e.get('name'), t.get('oneway'), t.get('junction')))
             if f and b: e.pop('oneway', None)
             else: e['oneway'] = 'yes'
         if (f, b) != (e['lf'], e['lb']): st['lanes changed'] += 1; note.append((k, 'lanes', e.get('name'), e['lf'], e['lb'], f, b)); e['w'] = round(e['w'] + (f + b - e['lf'] - e['lb']) * e['lw'], 2)
-        e['lf'], e['lb'] = f, b
+        e['lf'], e['lb'] = f, b; e['bf'], e['bb'] = bf, bb; e['tf'], e['tb'] = tf or '', tb or ''
+        for a, s_ in (('pl', 'left' if fwd else 'right'), ('pr', 'right' if fwd else 'left')):
+            if e.get(a) and 'no' in (t.get('parking:' + s_), t.get('parking:both')): e['w'] = round(e['w'] - e[a], 2); e[a] = 0; st['no parking, by the tag'] += 1
+        if t.get('lane_markings') == 'no': e['nm'] = 1
+        try: wd = float(str(t.get('width', '')).split()[0])
+        except (ValueError, IndexError): wd = 0
+        for pk in ((e.get('pl', 0), e.get('pr', 0)), (0, 0)) if wd and not e.get('yp') else ():      # (the width of the tag: the lanes share what the parked cars leave; if that is too little nobody parks there)
+            if 2.75 <= (wd - sum(pk)) / (f + b) <= 5.6: e['lw'] = round(min(3.6, (wd - sum(pk)) / (f + b)), 2); e['pl'], e['pr'] = pk; e['w'] = wd; st['width from the tag'] += 1; break
         if sh: e['sh'] = 1
         if t.get('maxspeed'): e['maxspeed'] = t['maxspeed']
-        for a, b_ in (('turn:lanes', 'turn'),):
-            if t.get(a): e[b_] = t[a]
+    over(J, st, note)
+    for k, e in enumerate(E):                      # (a sunk piece with no line of its own in the data: the lanes of the piece it goes on from)
+        if 'way' in e or not e.get('yp') or not e.get('oneway'): continue
+        for n in (e['a'], e['b']):
+            o = [E[i] for i in range(len(E)) if n in (E[i]['a'], E[i]['b']) and i != k]
+            if len(o) == 1 and 'way' in o[0] and o[0].get('yp') and o[0].get('name') == e.get('name') and (o[0]['lf'], o[0]['lb']) != (e['lf'], e['lb']) and o[0]['lf'] + o[0]['lb'] < 4 and o[0]['lb'] == e['lb'] == 0:
+                e['w'] = round(e['w'] + (o[0]['lf'] - e['lf']) * e['lw'], 2); e['lf'] = o[0]['lf']; st['sunk pieces with the lanes of the next one'] += 1; break
+    BW = collections.defaultdict(list); R_ = J.setdefault('restr', []); had = {(r['f'], r['t'], r['k']) for r in R_}      # (the turns that are not allowed: the relations of today)
+    for k, e in enumerate(E):
+        if 'way' in e: BW[e['way']].append(k)
+    for f_, p, t_, kd in json.load(open(D + '/osm_restr.json')):
+        end = lambda k, into: [n for n in (E[k]['a'], E[k]['b']) if math.dist(XY[n], p) < 6 and ((E[k]['lf'] if n == E[k]['b'] else E[k]['lb']) if into else (E[k]['lf'] if n == E[k]['a'] else E[k]['lb']))]
+        for a in BW[f_]:
+            for v in end(a, True):
+                for b in BW[t_]:
+                    if v in end(b, False) and (a, b, kd) not in had: had.add((a, b, kd)); R_.append(dict(f=a, t=b, v=v, k=kd)); st['turn rules added'] += 1
     return dict(st), note
-if __name__ == '__main__': main()
+REV = lambda s: s.split('|')[::-1]
+def prof(e, f, b, bf, bb):                         # (another profile for a street: a lane more takes the parked cars' room first; no parking beside a bus lane)
+    d = f + b - e['lf'] - e['lb']; one = not (f and b)
+    for a, m, n in (('pr', bf, f), ('pl', bb, b)):
+        if e.get(a) and (m & 1 or d > 0 and n): e['w'] = round(e['w'] - e[a], 2); e[a] = 0
+    if one and d > 0:
+        for a in ('pl', 'pr'):
+            if e.get(a): e['w'] = round(e['w'] - e[a], 2); e[a] = 0
+    if d > 0 and e['lw'] > 3.1: e['w'] = round(e['w'] - (e['lw'] - 3.1) * (e['lf'] + e['lb']), 2); e['lw'] = 3.1
+    e['w'] = round(e['w'] + d * e['lw'], 2); e['lf'], e['lb'], e['bf'], e['bb'] = f, b, bf, bb
+    if one: e['oneway'] = 'yes'
+def over(J, st, note):                             # (the lanes read at the junctions, on the streets they belong to; the rest of the same way has them too, without the pockets)
+    if not os.path.exists(OVER): return
+    import survey
+    E, N = J['edges'], J['nodes']; O = json.load(open(OVER))['ways']; BW = collections.defaultdict(list)
+    for k, e in enumerate(E):
+        if 'way' in e and not (e.get('mp') or e.get('ctr') or e.get('wk')) and k not in survey.EDGES: BW[e['way']].append(k)
+    for w, L in O.items():
+        got = {}
+        for x in L:
+            c = []
+            for k in BW[w]:
+                e = E[k]; P = [(p[0] / 10, p[1] / 10) for p in e['p']]
+                for end in (1, 0):
+                    n = N[e['b' if end else 'a']]; q = P[::-1] if end else P; l = LineString(q); a = l.interpolate(min(4, l.length * .3)); b = l.interpolate(min(18, l.length)); h = math.degrees(math.atan2(a.x - b.x, b.y - a.y)) % 360
+                    d = math.dist((n['x'] / 10, n['z'] / 10), x['at']); u = abs((h - x['heading'] + 180) % 360 - 180)
+                    if d < 14 and u < 60: c.append((d + u / 20, k, end))
+            if not c: st['readings without their street'] += 1; note.append((w, 'reading lost', x['name'], x['at'])); continue
+            got[min(c)[1:]] = x
+        S = {}                                     # (the street between the junctions, each way: without the lanes that only turn off)
+        for (k, end), x in got.items():
+            e = E[k]; T = REV(x['turn']); B = REV(x['bus']) if x.get('bus') else [''] * len(T); m = sum(1 << i for i, v in enumerate(B) if v); n = x['lanes']; f, b, bf, bb = e['lf'], e['lb'], e['bf'], e['bb']; was = f if end else b
+            if not was and m == (1 << n) - 1 or not was and (e['bf'] if f else e['bb']) == (1 << f + b) - 1:      # (against a one-way street: buses only, in a lane of their own)
+                prof(e, *((n, b, m, bb) if end else (f, n, bf, m))); e.pop('oneway', None); e['tag'] = 1; e['rd'] = e.get('rd', 0) | (2 if end else 1); e['tf' if end else 'tb'] = x['turn']; st['a lane against a one-way street, for buses'] += 1; continue
+            if not was: st['readings against a one-way street'] += 1; note.append((k, 'reading against the way', x['name'], x['at'])); continue
+            if x.get('oneway'): f, b, bf, bb = (n, 0, m, 0) if end else (0, n, 0, m)
+            elif end: f, bf = n, m
+            else: b, bb = n, m
+            keep = [i for i, v in enumerate(T) if 'through' in v] or list(range(n))
+            if x.get('oneway') or not (f and b):
+                least = max(len(keep), min(n, was)); i0, i1 = keep[0], keep[-1]
+                while i1 - i0 + 1 < least: i0, i1 = (i0, i1 + 1) if i1 < n - 1 else (i0 - 1, i1)      # (a tag that counts more lanes: the left pocket goes all along, then the right one)
+                S.setdefault(end, []).append((i1 - i0 + 1, m >> i0 & (1 << i1 - i0 + 1) - 1))
+                if i1 - i0 + 1 < n: e['pk'] = [end, i1 - i0 + 1, m >> i0 & (1 << i1 - i0 + 1) - 1]
+            elif m: S.setdefault(end, []).append((n, m))
+            if (f, b) != (e['lf'], e['lb']): st['lanes from a reading'] += 1
+            prof(e, f, b, bf, bb); e['tag'] = 1; e['rd'] = e.get('rd', 0) | (2 if end else 1); e['tf' if end else 'tb'] = x['turn']; e.pop('nm', None); st['approaches read'] += 1
+            if x.get('oneway'): e['one1'] = 1
+        for end, v in S.items():
+            n, m = collections.Counter(v).most_common(1)[0][0]
+            for k in BW[w]:
+                e = E[k]; was = e['lf'] if end else e['lb']
+                if e.get('rd', 0) & (2 if end else 1) or not was: continue
+                o1 = any(E[j].get('one1') for j, _ in got); n_ = max(n, was) if W_TAG(e) else n; f, b = (n_, e['lb']) if end else (e['lf'], n_); bf, bb = (m, e['bb']) if end else (e['bf'], m)
+                if o1: f, b, bf, bb = (n_, 0, m, 0) if end else (0, n_, 0, m)
+                if n_ > 1 or m: prof(e, f, b, bf, bb); e['tag'] = 1; e.pop('nm', None); st['pieces between the readings'] += 1
+W_TAG = lambda e: e.get('tag')
+if __name__ == '__main__': tags(sys.argv[2]) if sys.argv[1:2] == ['tags'] else main()
