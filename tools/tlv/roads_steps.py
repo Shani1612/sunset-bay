@@ -1257,12 +1257,12 @@ for i, (kd, k, h) in enumerate(MK):
 MK = [(kd, k, q) for i, (kd, k, h) in enumerate(MK) for q in done[i]]
 LN2_ = [m[2] for m in MK if m[0] not in (7, 9)] + [LineString([((q[0] + q[6]) / 2, (q[1] + q[7]) / 2), ((q[2] + q[4]) / 2, (q[3] + q[5]) / 2)]) for q in ZS]; LT2_ = STRtree(LN2_); edge2_ = R.boundary; prepare(edge2_); AR2_ = []; cnt_ = collections.Counter()
 def side2_(x, y, n, s):                            # (how far the lane's edge is on a side: a line's, else the kerb)
-    r = LineString([(x, y), (x + n[0] * s * 2.6, y + n[1] * s * 2.6)]); D = [LN2_[i].intersection(r).distance(Point(x, y)) for i in LT2_.query(r, predicate='intersects')]; return min(D) if D else None
+    r = LineString([(x, y), (x + n[0] * s * 4, y + n[1] * s * 4)]); D = [LN2_[i].intersection(r).distance(Point(x, y)) for i in LT2_.query(r, predicate='intersects')]; return min(D) if D else None
 for a in sorted(AR, key=lambda a: ('d' in a[5], 'n' not in a[5] and a[5] == 'ys')):
-    x, y, ux, uy, f, m = a; n = (-uy, ux); L_, R_ = side2_(x, y, n, -1), side2_(x, y, n, 1); kb = lambda s: (lambda g: None if g.is_empty else g.distance(Point(x, y)))(edge2_.intersection(LineString([(x, y), (x + n[0] * s * 2.6, y + n[1] * s * 2.6)])))
+    x, y, ux, uy, f, m = a; n = (-uy, ux); L_, R_ = side2_(x, y, n, -1), side2_(x, y, n, 1); kb = lambda s: (lambda g: None if g.is_empty else g.distance(Point(x, y)))(edge2_.intersection(LineString([(x, y), (x + n[0] * s * 4, y + n[1] * s * 4)])))
     L_ = kb(-1) if L_ is None else L_; R_ = kb(1) if R_ is None else R_
     if L_ and R_ and 2.2 < L_ + R_ < 4.6 and abs(R_ - L_) > .16: d = (R_ - L_) / 2; x, y = round(x + n[0] * d, 2), round(y + n[1] * d, 2); cnt_['put in the middle'] += 1
-    b = rect((x, y), (ux, uy), RR.SYM(m) * f + .1, 1.35 * f)
+    b = rect((x, y), (ux, uy), RR.SYM(m) * f + .25, 1.35 * f)
     if any(LN2_[i].intersects(b) for i in LT2_.query(b)) or any(abs((x - o[0]) * ux + (y - o[1]) * uy) < RR.SYM_GAP and abs((x - o[0]) * n[0] + (y - o[1]) * n[1]) < 1.6 for o in AR2_ if abs(x - o[0]) < 9 and abs(y - o[1]) < 9):
         cnt_['on a line, left out' if any(LN2_[i].intersects(b) for i in LT2_.query(b)) else 'too near another, left out'] += 1; continue
     AR2_.append([x, y, ux, uy, f, m])

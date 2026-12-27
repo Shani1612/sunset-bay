@@ -462,7 +462,7 @@ for i, (kd, l, w, s, mp_) in enumerate(MM_):
         if j == i or kd != 4 and (MM_[j][0] == 4 or j < i) or kd == 4 == MM_[j][0] and j < i: continue
         g = MM_[j][1]; k2 = MM_[j][0]; c = l.interpolate(.5, normalized=True)
         if kd == 4 and k2 != 4:
-            if l.buffer(RR.SYM(s), cap_style=2).intersects(g): bad('sign on a line', c.x, c.y, '%s on a %s' % (s, KN[k2]))
+            if l.buffer(RR.SYM(s) + .2, cap_style=2).intersects(g): bad('sign on a line', c.x, c.y, '%s on a %s' % (s, KN[k2]))
         elif kd == 4:
             d = g.interpolate(.5, normalized=True); (x0, y0), (x1, y1) = l.coords[0], l.coords[-1]; n = l.length; u = ((x1 - x0) / n, (y1 - y0) / n); v = (d.x - c.x, d.y - c.y)
             if abs(v[0] * u[0] + v[1] * u[1]) < RR.SYM_GAP - .5 and abs(v[0] * u[1] - v[1] * u[0]) < 1.5: bad('signs of a lane too near', c.x, c.y, '%s and %s' % (s, MM_[j][3]))
