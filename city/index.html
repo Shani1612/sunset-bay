@@ -835,8 +835,8 @@ function carGlow(){let o=NIGHT.cg;if(NIGHT.n<0.05){if(o)o.visible=false;return;}
     o=NIGHT.cg=new THREE.Points(g,m);o.frustumCulled=false;o.renderOrder=3;scene.add(o);}
   const P=o.geometry.attributes.position,C=o.geometry.attributes.color,p=P.array,q=C.array,cp=camera.position;let n=0;
   for(const c of ALLCARS){const lm=(c.lead||c).mode;if(c.hidden||lm!=='ai'&&lm!=='player'&&lm!=='remote'||n+2>N)continue;const dx=cp.x-c.x,dz=cp.z-c.z,d=Math.hypot(dx,dz);if(d>620)continue;
-    const s=Math.sin(c.a),k=Math.cos(c.a),f=(dx*s+dz*k)/d,w=NIGHT.n*Math.pow(Math.abs(f),1.5)*(0.42+0.58*smoothS(40,120,d)),F=f>0?1:-1,L=lampAt(c.kind)[F>0?'f':'b'],h=L[2];if(w<0.04||c.tr&&F<0||c.lead&&F>0)continue;
-    for(const e of [-L[0],L[0]]){const i=n++*3;p[i]=c.x+s*h+k*e;p[i+1]=(c.y||0)+L[1];p[i+2]=c.z+k*h-s*e;if(F>0){q[i]=w;q[i+1]=w*0.93;q[i+2]=w*0.80;}else{q[i]=w*0.75;q[i+1]=w*0.05;q[i+2]=w*0.03;}}}
+    const s=Math.sin(c.a),k=Math.cos(c.a),f=(dx*s+dz*k)/d,w=NIGHT.n*Math.pow(Math.abs(f),1.5)*(0.62+0.38*smoothS(40,120,d)),F=f>0?1:-1,L=lampAt(c.kind)[F>0?'f':'b'],h=L[2];if(w<0.04||c.tr&&F<0||c.lead&&F>0)continue;
+    for(const e of [-L[0],L[0]]){const i=n++*3;p[i]=c.x+s*h+k*e;p[i+1]=(c.y||0)+L[1];p[i+2]=c.z+k*h-s*e;if(F>0){q[i]=w;q[i+1]=w*0.93;q[i+2]=w*0.80;}else{q[i]=w*1.0;q[i+1]=w*0.06;q[i+2]=w*0.03;}}}
   o.geometry.setDrawRange(0,n);P.needsUpdate=C.needsUpdate=true;o.visible=n>0;}
 function nightPoints(list,size,fade){if(!list.length)return;const P=new Float32Array(list.length*3),C=new Float32Array(list.length*3);
   list.forEach((q,i)=>{P.set([q[0],q[1],q[2]],i*3);C.set([q[3],q[4],q[5]],i*3);});
@@ -3410,6 +3410,9 @@ float tGl=0.,tWl=0.;vec3 tEm=vec3(0.),Uw=vec3(1.,0.,0.);{
       }else if(on&&ty<.5&&fract(sd*5.)<.45&&max(ox,oy)<.13){c=c*1.05+.02;                           // (a plastered surround)
       }else if(on&&ty<.5&&fx>w.x&&fx<w.y&&fy>w.w&&fy<w.w+.05){c*=.82;                   // (the roller shutter's box)
       }else if(on&&(ty<.5||ty>1.5)&&fx>w.x&&fx<w.y&&fy<w.z){c*=1.-(.1*smoothstep(w.z-.6,w.z,fy)+.08*smoothstep(.4,.8,tlvN(vec2(u*9.,v*.6))))*smoothstep(w.z-1.2,w.z,fy);} // (streaks under the sill)
+      if(on&&ty<.5&&rib<.5&&!gnd&&fy<w.z&&far<.95){float d=(w.z-fy)*fh,ws=.05*(tlvN(vec2(u*5.,v*3.))-.5),l=abs(fx-w.x)*bx+ws,r=abs(fx-w.y)*bx+ws;      // (the two dirty runs from a sill's ends; rust under an old railing or an air conditioner's bracket)
+        c*=1.-(.34*smoothstep(.09,.01,l)*smoothstep(.25+1.1*h,0.,d)+.34*smoothstep(.09,.01,r)*smoothstep(.25+1.1*h3,0.,d))*step(.07,d)*(1.-far);
+        if(h2>.80)c=mix(c,c*vec3(.74,.50,.33),.75*smoothstep(.07,.0,abs(l-.22-.3*h3))*smoothstep(.3+.9*h,0.,d)*step(.07,d)*(1.-far));}
       if(ty<.5||ty>1.5){if(fy<.035&&f>.5)c*=.9;if(band>.5&&fy<.07&&f>.5)c=wall*vec3(.68,.6,.52);}
       else if(fy<.1||fy>.94)c=mix(c,vec3(.62,.64,.66),.5);
     }
@@ -4409,6 +4412,7 @@ function tlvProps(){
       const onWalk=p=>{const l=TLVR.gy.get(Math.floor(p.x/8)+'|'+Math.floor(p.z/8));if(l)for(const q of l)if(tlvInQuad(q.p,p.x,p.z))return !q.is;return false;};
       if(md){if(tlvAve(e,md)){      // (a boulevard's two rows of ficus, 7 m apart, and benches by the walk)
           for(let s=S0+(sg>0?3:6.5);s<S1-3;s+=7*thin){const p=pt(s,h+md*0.27);if(!cs.some(c=>Math.abs(c-s)<3)&&ok(p.x,p.z,3.6,0.7)){TR.Ficus.push([p.x,p.y,p.z,H(p.x,p.z,2)*6.28,0,1.0+0.22*H(p.x,p.z,3)]);addPost(p.x,p.z,0.35);put(p.x,p.z);}}
+          for(let s=S0+(sg>0?6.5:20.5);s<S1-4;s+=28){const p=pt(s,h+md*0.50);if(ok(p.x,p.z,1.2,0.5)){lamps.push([p.x,p.y,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.2);put(p.x,p.z);}}      // (its own lamps, over the walk)
           for(let s=S0+(sg>0?10:22);s<S1-6;s+=28*thin){const p=pt(s,h+md*0.56);if(ok(p.x,p.z,1.6)){benches.push([p.x,p.y+0.01,p.z,p.in+Math.PI]);addPost(p.x,p.z,0.45);put(p.x,p.z);}}
           continue;}
         if(e.mp&&sg<0||zs)continue;       // (only paint there)
