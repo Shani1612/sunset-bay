@@ -4567,11 +4567,11 @@ function busWait(){const cx=camera.position.x,cz=camera.position.z,D=TLVD.bus,R=
 function busStopPt(s,u,o){{const t=s.s+u*s.d;if(s.d>0?t<s.E.s0+3:t>s.E.s1-3)u=0.6-u;}      // (no room behind it, at a corner: on the other side of the pole)
   const q=tlvAt(s.E,clamp(s.s+u*s.d,s.E.s0+0.5,s.E.s1-0.5)),h=s.d*(s.h+o);return {x:q[0]-q[3]*h,z:q[1]+q[2]*h,in:Math.atan2(s.d*q[3],-s.d*q[2]),al:Math.atan2(q[2]*s.d,q[3]*s.d)};}
 // (through a bus's door: level over its floor to the sill, then one step down to the pavement; or up)
-function busSill(c,z){const y=c.y||0;return [Object.assign(busBy(c,z,0.02),{y:y+0.33}),Object.assign(busBy(c,z,0.3),{y:y+0.15})];}
+function busSill(c,z){const y=c.y||0,o=busBy(c,z,0.2),g=busBy(c,z,0.8);o.y=groundY(g.x,g.z,y);return [Object.assign(busBy(c,z,0.02),{y:y+0.33}),o,Object.assign(busBy(c,z,0.46),{y:o.y})];}
 function busPeople(c){const B=c.bus,s=B.at;B.q=0;if(B.hq&&peds.includes(B.hq)&&B.hq.mode==='still'){const q=B.hq;B.hq=null;B.q=1;const z=busDoorZ(c),O=busBy(c,z,0.55),I=busBy(c,z,-0.7);standUpQuiet(q);q.spd=1.6;q.mode='path';q.path=[O,...busSill(c,z).reverse(),Object.assign(I,{y:(c.y||0)+0.33})];q.after=()=>{if(c.bus)c.bus.q=0;removePed(q);};}if(!s||c.dc>95||B.pup)return;
   const W=BUSW.q.filter(q=>q.bs===s&&q.mode==='still'&&Math.hypot(q.x-c.x,q.z-c.z)<22&&(s.l.length<3||H01(q.bi+B.l.n+Math.floor(clock/40))<0.7)).slice(0,4),z=busDoorZ(c,false),one=busDoorZ(c,true)===z;
   const n=Math.floor(rand(0,MOBILE?1.6:3.4));
-  for(let i=0;i<n;i++){const m=busDoorZ(c,true),I=busBy(c,m+rand(-0.15,0.15),-0.75),q=spawnPed(I.x,I.z);if(!q)break;q.spd=1.15;q.y=(c.y||0)+0.32;q.a=c.a-Math.PI/2;const z1=m+rand(-0.15,0.15),P=busBy(c,m+rand(-2,2),1.7);q.mode='path';q.path=[{wait:((t0,w)=>()=>clock>t0+w)(clock,i*1.1)},...busSill(c,z1),P];q.after=()=>{q.y=undefined;q.tw=null;tlvPedJoin(q);};}
+  for(let i=0;i<n;i++){const m=busDoorZ(c,true),I=busBy(c,m+rand(-0.15,0.15),-0.75),q=spawnPed(I.x,I.z);if(!q)break;q.spd=1.15;q.y=(c.y||0)+0.32;q.a=c.a-Math.PI/2;const z1=m+rand(-0.15,0.15),P=busBy(c,m+rand(-2,2),1.7);P.y=groundY(P.x,P.z,c.y);q.mode='path';q.path=[{wait:((t0,w)=>()=>clock>t0+w)(clock,i*1.1)},...busSill(c,z1),P];q.after=()=>{q.y=undefined;q.tw=null;tlvPedJoin(q);};}
   W.forEach((q,i)=>{B.q++;const z1=z+rand(-0.15,0.15),O=busBy(c,z1,0.6),I=busBy(c,z,-0.7),t0=clock,w=(one?n*1.1:0)+i*0.9;standUpQuiet(q);q.spd=1.35;q.mode='path';q.path=[{wait:()=>clock>t0+w},O,...busSill(c,z1).reverse(),Object.assign(I,{y:(c.y||0)+0.32})];q.waitBase='Idle';q.bus=c;
     q.after=()=>{if(c.bus&&c.bus.q>0)c.bus.q--;q.bs=null;removePed(q);};});if(W.length)s.wt=clock+rand(10,25);}
 function standUpQuiet(q){q.task=null;q.base=null;q.after=null;}
@@ -4602,7 +4602,7 @@ function busSeat(p,V,x,y,z,drive){const i=seatInfo(p.npc?p:{});if(p.g.parent!==V
 function busRiders(dt){if(MOBILE||!NPC_T.length)return;const c=BUSRIDE?BUSRIDE.c:BUSM.near,V=c&&c.bv&&!c.hidden&&c.bv.r[0]&&c.bv.lv===0?c.bv:null,W=BUSW;
   if(W.ride.length<7&&V&&NPC_T.some(T=>civIds().includes(T.id))){const C=civIds(),p=makePed({T:pick(NPC_T.filter(T=>C.includes(T.id)))});p.g.visible=false;W.ride.push({p,V:null});return;}
   if(V!==W.V){W.V=V;const S=V?BUS_SEATS[V.k]:null,used=new Set(BUSRIDE&&BUSRIDE.seat!==undefined?[BUSRIDE.seat]:[]);W.ride.forEach((r,i)=>{const p=r.p;if(!V||i&&H01(c.nid+'r'+i)>0.85){r.V=null;p.g.visible=false;if(p.g.parent!==scene)unseat(p);return;}
-      r.V=V;p.g.visible=true;let a;if(!i)a=S.d;else{let k=Math.floor(H01(c.nid+'s'+i)*S.s.length);while(used.has(k))k=(k+1)%S.s.length;used.add(k);a=S.s[k];}busSeat(p,V,a[0],a[1],a[2]);
+      r.V=V;p.g.visible=true;let a;if(!i)a=S.d;else{let k=Math.floor(H01(c.nid+'s'+i)*S.s.length);while(used.has(k))k=(k+1)%S.s.length;used.add(k);a=S.s[k];}{const w=BUSD[V.k].hw-0.41;busSeat(p,V,i?clamp(a[0],-w,w):a[0],a[1],a[2]);}   // (no arm through the window)
       const sit=i?(p.A.SitPhone&&H01(c.nid+'t'+i)<0.35?'SitPhone':'Sit'):(busDrive(p),p.A.BusDrive?'BusDrive':'Sit');for(const n in p.A){p.w[n]=n===sit?1:0;p.A[n].setEffectiveWeight(p.w[n]);}setPress(p);p.mixer.update(rand(0,2));});}
   if(V&&(UPD_FRAME&3)===0)for(const r of W.ride)if(r.V){npcLOD(r.p,c.dc);r.p.mixer.update(dt*4);}}
 // ---- the player as a passenger: F by an open door; he sits by a window; F again to get off at the next stop (or at once, if it stands)
