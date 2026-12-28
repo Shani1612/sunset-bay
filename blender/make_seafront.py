@@ -8,7 +8,8 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from seafront import kit, models
+from seafront import kit, models, port
+models.ALL['port'] = port.port
 OUT = HERE + '/../city/assets/seafront.glb'
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -27,7 +28,7 @@ def shade(P, N, F, far, ground=True):       # (how open the sky is over each cor
         o[i] = seen[key] = 1 - .72 * hit / len(g5)
     return o
 def make(name, K, ao=True):
-    P, N, C, M = (np.concatenate(x) for x in (K.P, K.N, K.C, K.M)); C = C * (shade(P, N, K.F, 1.1 if name not in ('palmW',) else .7)[:, None] if ao else 1)
+    P, N, C, M = (np.concatenate(x) for x in (K.P, K.N, K.C, K.M)); C = C * (shade(P, N, K.F, 1.1 if name not in ('palmW',) else .7, name not in ('port', 'portL'))[:, None] if ao else 1)
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in g_(P)], [], K.F, shade_flat=False); me.update()
     if len(me.polygons) != len(K.F): print('!! faces', name)
     me.normals_split_custom_set_from_vertices([tuple(n) for n in g_(N)])
@@ -57,11 +58,11 @@ if arg('--renders'):        # (a look at each: the colour and shade only, the ph
     RD = arg('--renders'); os.makedirs(RD, exist_ok=True); S = bpy.context.scene; S.render.engine = 'CYCLES'; S.cycles.samples = 24; S.cycles.use_denoising = True; S.render.resolution_x, S.render.resolution_y = 640, 480; S.world = bpy.data.worlds.new('w'); S.world.use_nodes = True; S.world.node_tree.nodes['Background'].inputs[0].default_value = (.55, .70, .95, 1); S.view_settings.view_transform = 'AgX'
     m = bpy.data.materials.new('m'); m.use_nodes = True; b = m.node_tree.nodes['Principled BSDF']; a = m.node_tree.nodes.new('ShaderNodeVertexColor'); a.layer_name = 'Color'; m.node_tree.links.new(a.outputs[0], b.inputs['Base Color']); b.inputs['Roughness'].default_value = .6
     L = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); L.data.energy = 4; L.data.angle = .01; L.rotation_euler = (.7, .15, .9); S.collection.objects.link(L); cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam
-    bpy.ops.mesh.primitive_plane_add(size=80); gr = bpy.context.object; gm = bpy.data.materials.new('g'); gm.use_nodes = True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.55, .45, .30, 1); gr.data.materials.append(gm)
+    bpy.ops.mesh.primitive_plane_add(size=80 if 'port' not in names else 9000); gr = bpy.context.object; gm = bpy.data.materials.new('g'); gm.use_nodes = True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.55, .45, .30, 1); gr.data.materials.append(gm)
     for o in out:
         if o.name.endswith('_g'): continue
         for q in out: q.hide_render = q.name not in (o.name, o.name + '_g')
-        o.data.materials.clear(); o.data.materials.append(m); bb = np.array([v[:] for v in o.bound_box]); c = Vector((bb.max(0) + bb.min(0)) / 2); R = np.linalg.norm(bb.max(0) - bb.min(0)) / 2; d = Vector((-.80, -.52, .30 if R > 2 else .5)).normalized(); cam.location = c + d * R * 2.55; cam.location.z = max(.3, cam.location.z); cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 42
+        o.data.materials.clear(); o.data.materials.append(m); bb = np.array([v[:] for v in o.bound_box]); c = Vector((bb.max(0) + bb.min(0)) / 2); R = np.linalg.norm(bb.max(0) - bb.min(0)) / 2; d = Vector((-.80, -.52, .30 if R > 2 else .5)).normalized(); cam.location = c + d * R * (2.55 if R < 40 else 1.1); cam.location.z = max(.3, cam.location.z); cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 42
         S.render.filepath = f'{RD}/{o.name}.png'; bpy.ops.render.render(write_still=True); o.data.materials.clear()
     for o in (gr, L, cam): bpy.data.objects.remove(o)
 if not only or arg('--out'):

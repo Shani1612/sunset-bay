@@ -28,7 +28,7 @@ B.skipWalk=(x,z)=>!!D&&z>-2350&&z<2330&&!(z<-1010&&z>-1838&&x>B.wall(z)+9)&&x<B.
 B.noTree=(x,z)=>!!D&&z>-2350&&z<2330&&x<B.east(z)+24&&!(z<-1010&&z>-1838);
 // (the lifeguards' huts, which the map has as houses, are models here; the rest on the sand stands on the sand)
 B.fixHouse=b=>{if(!D)return b;if(D.hide.includes(b.id))return null;const x=b.o[0][0]/10,z=b.o[0][1]/10;const K={w1551806592:{h:8,lv:2,kind:'public'},w102537261:{h:7,lv:2,kind:'office'}}[b.id];if(K)return Object.assign({},b,K);      // (the sports centre: two storeys; the museum: dark glass over the old house's walls)
-  if(z<-1840&&z>-2350&&x<B.wall(z)+95&&/^(warehouse|yes)$/.test(b.kind||'yes')&&b.h<9)return Object.assign({},b,{kind:'office',lv:2});      // (the port's halls: glazed fronts, lit at night)
+  if('w42561696 w1180806580 w1180806581 w316947754 w42561697 w42561698 w78047602'.includes(b.id))return null;      // (the port's halls: blender/seafront/port.py)
   if(!B.inR(z)||x>B.wall(z)-3||z<-1010&&z>-1838&&x>B.wall(z)-1)return b;if((D.items.guard||[]).some(p=>Math.hypot(p[0]/10-x,p[1]/10-z)<11))return null;return Object.assign({},b,{h:Math.min(b.h,3.3)-1.5,base:TOP-0.1,lv:1});};
 
 // ---- the flat ground: one material, the kind (kd) says what is drawn. Metres in the world; u: metres from the paving's edge (the waves)
@@ -207,6 +207,12 @@ put('pergola',at('pergola'),true,900);for(const [x,z,a] of at('pergola'))for(con
   {const L=[];for(const [a,z,b,z2] of B.rails){const u=b-a,v=z2-z,l=Math.hypot(u,v),n=Math.max(1,Math.round(l/3));for(let i=0;i<n;i++){const t=(i+0.5)/n;L.push([a+u*t+0.25,PV,z+v*t,Math.atan2(u,v),1,l/n/3]);}}set('rail',L,true,420);}
   // (the palms by the sea: tall Washingtonias in their brown skirts)
   {const L=at('treeW').filter((q,i)=>!tlvRoadAt(q[0],q[1],0.4)&&(!MOBILE||i%2===0)).map(([x,z,a,h])=>[x,gy(x,z),z,a,0,0.72+0.45*H(x,z)]);for(const p of L)addPost(p[0],p[2],0.3);lodInstanced(T('palmW'),T('palmWL'),L);}
+  // (the port's halls, in their own places; lit from within at night)
+  {const g=MATS.BchGlowP=new THREE.MeshStandardMaterial({vertexColors:true,color:0x000000,emissive:0xffffff,emissiveIntensity:0,roughness:0.2});g.onBeforeCompile=s=>{s.vertexShader='varying vec3 vQ;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvQ=position;');
+      // (behind the panes: a bright ceiling with its lamps, shelves and people's height in the dark)
+      s.fragmentShader='varying vec3 vQ;\n'+N2+s.fragmentShader.replace('#include <color_fragment>','').replace('#include <emissivemap_fragment>',`{float a=(vQ.x+vQ.z)*0.9,b=vQ.x-vQ.z*0.6,y=vQ.y-0.15,h=bN(vec2(floor(a*1.7),floor(y*2.6)));totalEmissiveRadiance*=vColor.rgb*(0.16+0.62*smoothstep(0.6,3.1,y+0.5*bN(vec2(a*0.8,2.0))))*(0.55+0.75*h)*(0.8+0.4*bN(vec2(b*0.3,y*0.4)));}`);};g.customProgramCacheKey=()=>'bchGlowP2';
+    const add=(g,m,nm)=>{const o=new THREE.Mesh(g,m);o.name=nm;o.receiveShadow=true;scene.add(o);return o;};
+    const P=T(MOBILE?'portL':'port').parts[0];add(P.geo,MATS.BchKit,'BCH_port').castShadow=true;B.portG=add(T('port').parts[1].geo,g,'BCH_portG');for(const r of D.port||[])for(let i=0;i<r.length;i++){const a=r[i],b=r[(i+1)%r.length];addLine(a[0]/10,a[1]/10,b[0]/10,b[1]/10,0.2,0,-1,7);}}
   terraces();
   B.night(-1);};
 B.trees=(TR,palms,H2)=>{if(!D)return;
@@ -215,7 +221,7 @@ B.trees=(TR,palms,H2)=>{if(!D)return;
 for(const [k,n,s,v] of [['treeT','Ficus',0.42,0.22],['treeO','Jacaranda',0.5,0.3]])for(const [x0,z0,a,h] of D.items[k]||[]){const x=x0/10,z=z0/10;if(tlvRoadAt(x,z,0.6)||MOBILE&&H(x,z)>0.55)continue;TR[n].push([x,groundY(x,z),z,a/100,0,s+v*H(z,x)]);addPost(x,z,0.25);}
   for(const [x0,z0,a] of D.items.treeD||[]){const x=x0/10,z=z0/10,k=Math.floor(H(x,z)*3);if(!tlvRoadAt(x,z,0.6)){palms[k].push([x,groundY(x,z),z,a/100,k]);addPost(x,z,0.3);}}};
 B.lamps=(lamps,ok,put)=>{if(!D)return;for(const [x0,z0,a] of D.items.lamp||[]){const x=x0/10,z=z0/10;if(!ok(x,z,5,0.4))continue;lamps.push([x,groundY(x,z),z,a/100+(H(x,z)<0.5?Math.PI/2:-Math.PI/2)]);addPost(x,z,0.2);put(x,z);}};
-B.night=n=>{if(!B.S||n===B.nn)return;B.nn=n;const S=B.S,dk=n>0.45;MATS.BchGlow.emissiveIntensity=2.6*Math.max(0,n);MATS.BchGlow.visible=n>0.02;if(B.nT)B.nT.value=Math.max(0,n)*0.9;const v=(s,on)=>{if(!s)return;if(s.v0===undefined)s.v0=s.vis;s.vis=on?s.v0:0;};
+B.night=n=>{if(!B.S||n===B.nn)return;B.nn=n;const S=B.S,dk=n>0.45;MATS.BchGlow.emissiveIntensity=2.6*Math.max(0,n);MATS.BchGlow.visible=n>0.02;if(B.portG){B.portG.visible=n>0.02;MATS.BchGlowP.emissiveIntensity=1.15*Math.max(0,n);}if(B.nT)B.nT.value=Math.max(0,n)*0.9;const v=(s,on)=>{if(!s)return;if(s.v0===undefined)s.v0=s.vis;s.vis=on?s.v0:0;};
   v(S.shut,dk);for(const k of [0,1,2,3])v(S['tent'+k],!dk);for(const k of [0,1,2]){v(S['bed'+k],!dk);v(S['bed'+k+'n'],dk);}CULLQ.p.set(1e9,0,0);};
 // ---- the people: on the sand and in the shallows (by day), at the restaurants' tables, walking, running and riding along the promenade
 const CLR=['#c8452f','#2c6fae','#e2b23a','#1f7f78','#d86f93','#f0ece2','#1d2430','#6b4a9a','#e07b35','#3a3f45','#7fb0c9','#4f8a4a'].map(lin),SKN=['#d9a887','#c68e6a','#e2b697','#a3704e','#8a5a3c'].map(lin);
