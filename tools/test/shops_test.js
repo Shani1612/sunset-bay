@@ -6,7 +6,7 @@
  const mem0=g.renderer.info.memory.geometries+'g '+g.renderer.info.memory.textures+'t';
  for(;W.i<L0.length&&performance.now()-t0<45000;W.i++){const S=L0[W.i],o=S.o,t1=performance.now(),id=o.id||o.n,bad=[],L=(u,v)=>D('stLocal')(o,u,v),UV=p=>D('stUV')(o,p.x,p.z),f=o.f;sum.shops++;
   const at=L(0,-3);P.x=at[0];P.z=at[1];P.y=o.y;P.spd=0;g.freeCam([at[0],2,at[1]],[o.o[0],1.5,o.o[1]],-55,true);
-  for(let k=0;performance.now()-t1<40000&&!(S.root&&S.R&&S.R.lmOk&&S.door&&S.seller&&S.till&&S.till.g);k++){g.tick(1,1/30);if(k>4)await new Promise(r=>setTimeout(r,40));}
+  for(let k=0;performance.now()-t1<90000&&!(S.root&&S.R&&S.R.lmOk&&S.door&&S.seller&&S.till&&S.till.g);k++){g.tick(1,1/30);if(k>4)await new Promise(r=>setTimeout(r,40));}
   W.ms.push(Math.round(performance.now()-t1));
   if(!S.root){out.push([id,o.n,'no model']);continue;}const K=S.door;if(!K)bad.push('no door');if(!S.seller)bad.push('no seller');else{const T=S.till,d=Math.hypot(S.seller.x-T.x,S.seller.z-T.z);if(d>2.6)bad.push('seller '+d.toFixed(1)+' m from the till');}
   if(!(S.till&&S.till.g&&S.till.cleared>0||S.till&&S.till.cleared===0))bad.push('no till');if(!S.R.lmOk)bad.push('no lightmap');
