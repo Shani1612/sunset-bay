@@ -8430,7 +8430,7 @@ function bumpFall(q,nx,nz,fx,fz,st,behind){const F=fst(q),sp=q.speed||0,wx=Math.
 // up again (pedRisen): what he does about it
 function bumpRisen(q){q.bmp=0;q.mode='path';q.path=[];joinNearestLoop(q);const m=moodOf(q);if(q.hp<34)q.hp=34;
   if(m==='scared'||player.car||Math.hypot(player.x-q.x,player.z-q.z)>9){if(m==='scared')scuttle(q);return;}
-  q.bp={t:0,st:0,h:0,ph:m==='angry'?'turn':'look',T:m==='angry'?0.6:rand(0.5,1),vx:0,vz:0,k:6,n:q.bn};}
+  q.bp={t:0,st:0,h:0,ph:m==='angry'?'turn':'look',T:m==='angry'?0.6:rand(0.5,1),vx:0,vz:0,k:6,n:q.bn,side:Math.random()<0.5?1:-1,lx:0,lz:0};}
 // off, quickly, away from him, looking back over a shoulder
 function scuttle(q){q.bp=null;if(q.mode==='still')standUp(q);flee(q,player.x,player.z,rand(3.5,6));q.runV=rand(3,4.2);if(q.mode==='path'&&q.path.length)awayFrom(q,player.x,player.z);q.backT=rand(3,5);q.backA=0;}
 // from the hit until he walks on (updatePed; the player, pushed back by somebody, too)
@@ -8456,6 +8456,7 @@ function bumpMove(q,dt){const b=q.bp,F=fst(q),S=bsOf(F),T=S.t,me=q===player;b.t+
   if(b.ph==='push'){      // (a step or two up to him, and both hands against his chest)
     const reach=0.72;if(!b.hit&&b.t<1.1&&dd>reach){q.a=turnTo(q.a,to,dt*9);const v=Math.min(1.7,(dd-reach)/dt);q.x+=Math.sin(q.a)*v*dt;q.z+=Math.cos(q.a)*v*dt;q.speed=v;F.svx=F.svz=0;collideCircle(q,0.3);T[8]=T[9]=0.55;T[10]=T[11]=1.7;b.p0=b.t;if(dd>2.6)b.t=2;return;}
     const u=b.t-(b.p0||0);q.a=turnTo(q.a,to,dt*9);if(u<0.1){T[8]=T[9]=0.8;T[10]=T[11]=1.8;T[0]=-0.05;}else if(u<0.36){S.v[8]+=dt*70;S.v[9]+=dt*70;T[8]=T[9]=1.45;T[10]=T[11]=0.12;T[0]=0.2;S.x[10]=Math.min(S.x[10],1.8-(u-0.1)*12);S.x[11]=S.x[10]=Math.max(0.1,S.x[10]);}
+    if(u>=0.36){const f=Math.exp(-dt*9);S.v[8]*=f;S.v[9]*=f;T[10]=T[11]=0.25*smoothS(0.85,0.4,u);}      // (the arms come down, they do not swing past him)
     if(!b.hit&&u>0.19){b.hit=1;if(dd<1.05&&!player.car&&!JSR&&!BUSRIDE&&player.down<=0&&!player.act&&player.onGround){const x=dx/dd,z=dz/dd,K=bodyKick(player,x,z,x,z,2.6,0.8);player.spd=0;player.bp={t:0,st:2.6,h:0.62,ph:'hit',T:0.62,vx:x*2,vz:z*2,k:3.4,a0:player.a,side:1,lz:K.lz,lx:K.lx};SHK.a=Math.max(SHK.a,0.035);}}
     if(u>0.85){q.moodT=clock+rand(9,14);q.bn=0;q.bp=null;resume(q);}return;}
   q.a=turnTo(q.a,to,dt*(b.ph==='turn'?6.5:4));
@@ -8478,6 +8479,8 @@ function dodgeStep(dt,px,pz,vx,vz,foot){const v2=vx*vx+vz*vz,run=v2>7,R=25;
       // (from behind he is only heard, when he runs, and late; somebody on the phone notices late too)
       const back=-(dx*hx+dz*hz)/d<-0.35,far=back?(run?0.8:0):q.base==='Phone'?0.9:1.5;
       if(v2>0.5&&t>0&&t<far&&miss<0.72&&Math.abs((q.y===undefined?player.y:q.y)-player.y)<1){
+        // (not everybody looks where he goes: some see him only when it is late, or not at all)
+        if(!q.dg&&!(clock<(q.unawT||0))&&clock-(q.dgSeen||-9)>2.5&&Math.random()<(q.base==='Phone'||q.base==='Talk'?0.55:run?0.2:0.28))q.unawT=clock+(Math.random()<0.5?2.5:Math.max(0.1,t-0.35));q.dgSeen=clock;if(clock<(q.unawT||0))continue;
         // (the side he is already on; dead ahead, his right)
         if(!q.dg){const s=mx*rz-mz*rx,l=Math.sqrt(rr);q.dg={t:0,s:Math.abs(miss)<0.05?-1:Math.sign(s)||1,late:t<0.42&&v2>9,x:rx/l,z:rz/l};if(q.dg.late)flinch(q,vx,vz);}
         const g=q.dg;g.hold=clock+0.28;g.need=0.80-miss;g.left=Math.max(0.25,t);const f=fst(q);if(!f.look||f.look===player){f.look=player;q.lookT=0.8;}}}
@@ -8486,7 +8489,8 @@ function dodgeStep(dt,px,pz,vx,vz,foot){const v2=vx*vx+vz*vz,run=v2>7,R=25;
     if(!(q.gawkS&&q.gawk>0))q.slow=(q.slow===undefined?1:q.slow)+(want-(q.slow===undefined?1:q.slow))*Math.min(1,dt*6);
     // (across the way he comes from)
     const tx=g?g.z*g.s*lat:0,tz=g?-g.x*g.s*lat:0,k=Math.min(1,dt*7);q.dvx=(q.dvx||0)+(tx-(q.dvx||0))*k;q.dvz=(q.dvz||0)+(tz-(q.dvz||0))*k;
-    if(Math.abs(q.dvx)+Math.abs(q.dvz)>0.03){q.x+=q.dvx*dt;q.z+=q.dvz*dt;collideCircle(q,0.3);if(!((q.speed||0)>0.3)){const F=fst(q);F.svx=q.dvx;F.svz=q.dvz;q.feetT=clock+0.45;}}else q.dvx=q.dvz=0;}}
+    if(Math.abs(q.dvx)+Math.abs(q.dvz)>0.03){const ox=q.x,oz=q.z;q.x+=q.dvx*dt;q.z+=q.dvz*dt;if(tlvRoadAt(q.x,q.z,0.2)&&!tlvRoadAt(ox,oz,0.2)){q.x=ox;q.z=oz;}      // (not off the kerb in front of a car)
+      collideCircle(q,0.3);if(!((q.speed||0)>0.3)){const F=fst(q);F.svx=q.dvx;F.svz=q.dvz;q.feetT=clock+0.45;}}else q.dvx=q.dvz=0;}}
 function flinch(q,vx,vz){const F=fst(q),S=bsOf(F),l=Math.hypot(vx,vz)||1,c=Math.cos(q.a),s=Math.sin(q.a),lx=(vx*c-vz*s)/l,lz=(vx*s+vz*c)/l;q.flT=clock+0.55;S.w=12;S.z=0.6;S.v[0]+=kick(lz*0.17,12,0.6);S.v[1]+=kick(lx*0.17,12,0.6);S.v[2]+=kick((q.bside||1)*0.16,12,0.6);}
 // a hit's own frame: everybody's springs, and the feet that follow
 function bumpEach(e,F,dt){const S=F.bs;
@@ -8525,7 +8529,10 @@ function solidStep(dt){
       const k=sit||q.puppet||q.mode==='led'||n>2||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.6;
       player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);
       if(k){const x=q.x,z=q.z;q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.29);if(!q.bp&&!((q.speed||0)>0.3)&&Math.hypot(q.x-x,q.z-z)>0.0015){const F=fst(q);q.feetT=clock+0.4;F.svx=nx*0.35;F.svz=nz*0.35;}}}
-      if(!any)break;if(n>1)collideCircle(player,0.3);}}
+      if(!any)break;if(n>1)collideCircle(player,0.3);}
+    // (between somebody and a wall: no further, back to where there was room)
+    const free=()=>L.every(q=>q.kn||q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose||Math.hypot(q.x-player.x,q.z-player.z)>R_P*2-0.004);
+    if(free()){player.okx=player.x;player.okz=player.z;}else if(player.okx!==undefined&&Math.hypot(player.okx-player.x,player.okz-player.z)<0.35){player.x=player.okx;player.z=player.okz;player.spd=Math.min(player.spd,0.4);for(const q of L)if(!q.kn&&!q.puppet&&!q.sit&&!q.till){const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01;if(d<R_P*2){q.x=player.x+dx/d*R_P*2;q.z=player.z+dz/d*R_P*2;}}}}
 }
 // ---- the test key, F9: somebody stands in front of the player, facing him, then with his right side, his back, his left side to him; he
 // does not step aside (with Shift he does); F9 again: the next one. His temper goes round too

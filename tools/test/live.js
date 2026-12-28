@@ -4,6 +4,7 @@ const { chromium } = require('playwright'), http = require('http'), { open } = r
 (async () => {
   const b = await chromium.launch({ executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] });
   const { page, errors } = await open(b, +(process.env.W || 768), +(process.env.H || 432));
+  if (process.env.MOB) await page.addInitScript(() => { window.ontouchstart = null; });      // (MOB=1: as a phone)
   // (the game's own scope opened for the tests, in this page only: g.dev('...'))
   await page.route(u => /\/(city\/|index\.html)?(\?.*)?$/.test(u.pathname + u.search), async r => { const a = await r.fetch(), t = await a.text(); r.fulfill({ response: a, body: t.replace('window.__city={', 'window.__city={dev:s=>eval(s),') }); });
   await page.goto('http://127.0.0.1:' + (process.env.PORT || 8765) + (process.env.PORT === '8766' ? '/?city=tlv' + (process.env.Q ? '&' + process.env.Q : '') : '/city/?city=tlv' + (process.env.Q ? '&' + process.env.Q : '')), { waitUntil: 'load' });
