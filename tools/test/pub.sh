@@ -8,6 +8,8 @@ one(){ f=$1; PUB=$2; o="$PUB/${f#city/}.txt"; [ "$o" -nt "$f" ] && exit 0; mkdir
   case $f in city/assets/npc/*) base64 -w0 "$f" >"$o";; *) t="$PUB/.t/$(echo "$f" | tr / _)"; npx --yes @gltf-transform/cli copy --vertex-layout separate "$f" "$t" >/dev/null 2>&1; case $f in city/assets/car/*) "${PY:-python3}" tools/test/glb_round.py "$t" "$t";; esac; gzip -9 <"$t" | base64 -w0 >"$o"; rm "$t";; esac; }
 export -f one; find city/assets -name '*.glb' ! -name 'cars.glb' ! -name '*_parts.glb' | xargs -P 3 -I{} bash -c 'one "$1" "$2"' _ {} "$PUB"
 (cd city && find assets -type f ! -name '*.glb' ! -path 'assets/bus/*' ! -path 'assets/tlv/t_*') | while read f; do mkdir -p "$PUB/$(dirname "$f")"; cp -u "city/$f" "$PUB/$f"; done
+# the pictures: the same pixels in fewer bytes (libjpeg-turbo-progs; without it they go as they are)
+export PUB; if command -v jpegtran >/dev/null; then find "$PUB/assets" -name '*.jpg' -size +30k $([ -f "$PUB/../pub.jt" ] && echo -newer "$PUB/../pub.jt") | xargs -r -P 4 -I{} bash -c 't=$(mktemp); jpegtran -copy none -optimize -progressive "$1" >"$t" && [ $(stat -c%s "$t") -lt $(stat -c%s "$1") ] && cat "$t" >"$1"; rm "$t"' _ {}; touch "$PUB/../pub.jt"; fi
 # the cars: the light models in one file for computers and one for phones (a line each; the skins with the first), the big parts files and the dials (inside the page) stay out
 rm -f "$PUB"/assets/car/*_parts.glb.txt "$PUB/assets/car/dials.png" "$PUB/assets/cars.glb.txt"
 KINDS='hatch city sedan wagon cross suv pickup van coupe'
@@ -20,7 +22,7 @@ rm -f "$PUB"/assets/bus.glb.txt "$PUB"/assets/bus_report.json "$PUB"/assets/tlv/
 for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.py <"$f" >"$PUB/assets/bus/$(basename "$f" .glb.gz).txt"; done
 { echo; for f in city/assets/tlv/t_*.json.txt; do printf '%s ' "$(basename "$f" .json.txt)"; tr -d '\n' <"$f"; echo; done; } >"$PUB/assets/tlv/tiles.txt"
 # the full cars and the Azrieli towers: packed smaller (a version holds 256 MB), once each
-printf '%s\n' "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/{azn,dzout,dzin,dz_shops3,ctrware,player,tills,tlvstreet}.glb.txt | xargs -P 4 -I{} bash -c 'base64 -d "$1" | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
+printf '%s\n' "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/{azn,dzout,dzin,dz_shops3,ctrware,player,tills,tlvstreet,seafront,azrieli,streetbits,beach,dzsq}.glb.txt | xargs -P 4 -I{} bash -c 'base64 -d "$1" | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
 # the bigger data files: gzipped too (build_page.py's fetch unpacks them)
 for f in "$PUB"/assets/tlv/tiles.txt $(find "$PUB/assets" -name '*.json.txt' -size +50k); do head -c 4 "$f" | grep -q H4sI || { gzip -9n <"$f" | base64 -w0 >"$f.n"; mv "$f.n" "$f"; }; done
 rm -f "$PUB"/assets/npc/p_pol*

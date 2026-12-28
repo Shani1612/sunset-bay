@@ -32,5 +32,5 @@ for n, sat, flat, con, nk in L:
     h = h - blur(h, 60); h = np.clip(.5 + h / (h.std() * 5 + 1e-6), 0, 1); xy = np.clip(.5 + (m[..., :2] - .5) * nk, 0, 1)
     B.append(np.concatenate([xy, np.clip(h * (.35 + .65 * o), 0, 1)], 2))
 for a, n, q in ((A, 'mat_d', 84), (B, 'mat_n', 80)):
-    im = Image.fromarray((np.concatenate(a) * 255 + .5).astype('uint8')); im.save(os.path.join(OUT, n + '.jpg'), quality=q, subsampling=0 if n == 'mat_n' else 2)
-    im.resize((512, 512 * len(L)), Image.LANCZOS).save(os.path.join(OUT, n + '_s.jpg'), quality=q, subsampling=0 if n == 'mat_n' else 2)
+    im = Image.fromarray((np.concatenate(a) * 255 + .5).astype('uint8')); im.save(os.path.join(OUT, n + '.jpg'), quality=q, optimize=True, progressive=True, subsampling=0 if n == 'mat_n' else 2)
+    im.resize((512, 512 * len(L)), Image.LANCZOS).save(os.path.join(OUT, n + '_s.jpg'), quality=q, optimize=True, progressive=True, subsampling=0 if n == 'mat_n' else 2)

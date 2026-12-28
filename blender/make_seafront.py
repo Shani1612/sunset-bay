@@ -68,4 +68,5 @@ if arg('--renders'):        # (a look at each: the colour and shade only, the ph
 if not only or arg('--out'):
     [o.select_set(o in out) for o in bpy.data.objects]
     bpy.ops.export_scene.gltf(filepath=arg('--out') or OUT, export_format='GLB', use_selection=True, export_materials='NONE', export_texcoords=False, export_normals=True, export_attributes=True, export_vertex_color='NAME', export_vertex_color_name='Color', export_yup=True)
+    import subprocess; subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'tools', 'test', 'glb_bytes.py'), arg('--out') or OUT, arg('--out') or OUT], check=True)
     print('glb', os.path.getsize(arg('--out') or OUT) // 1024, 'KB')
