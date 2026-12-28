@@ -283,7 +283,41 @@ for k, L in T.items():
     i, j = map(int, k[2:-1].split('_')); json.dump(dict(attribution='(c) OpenStreetMap contributors (ODbL)', i=i, j=j, size=250, x0=i * 250, z0=j * 250, buildings=L, trees=[], poi=[]), open(O + k + '.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
     IX['tiles'].append(dict(f=k, i=i, j=j, s=250, n=len(L), hmax=max(b['h'] for b in L), bch=1))
 json.dump(IX, open(O + 'index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
+# ---- the front row's terraces: every house of 17 m and more by the promenade, its walls to the sea and beside it, storey by storey (their depth and
+# rhythm are as on the photographs, not measured; which wall has them is a guess by the house's id)
+import zlib
+FR = {}; LMH = set(json.load(open(O + 'lm.json.txt')).get('hide', []))
+for f in sorted(os.listdir(O)):
+    if not (f.startswith('t_') and f.endswith('.json.txt')): continue
+    for b in json.load(open(O + f))['buildings']:
+        q = Polygon([(x / 10, z / 10) for x, z in b['o']]).buffer(0)
+        if q.is_empty or b['h'] < 9 or b['id'] in FR or not -1500 < q.centroid.y < 2250: continue
+        if -65 < q.centroid.x - at(list(zip(ex, zs)), q.centroid.y) < 78: FR[b['id']] = (b, max(polys(q), key=lambda g: g.area))
+TE = []
+for i, (b, q) in FR.items():
+    h, lv, sd = b['h'], b.get('lv'), zlib.crc32(i.encode()) % 1000 / 1000
+    if h < 17 or i in LMH or b.get('roofOnly') or sd > .86 or q.area < 90: continue
+    t1 = h > 31 or b.get('kind') in ('office', 'commercial', 'hotel'); fl = lv or max(1, round((h - 1) / (3.4 if t1 else 3))); fh = (h - (.4 if t1 else .9)) / fl
+    if not 2.6 <= fh <= 4.6: continue
+    c = [p for p in q.simplify(.4).exterior.coords[:-1]]
+    if sum(c[k - 1][0] * c[k][1] - c[k][0] * c[k - 1][1] for k in range(len(c))) < 0: c.reverse()
+    for k in range(len(c)):
+        (x0, z0), (x1, z1) = c[k], c[(k + 1) % len(c)]; L = math.hypot(x1 - x0, z1 - z0)
+        if L < 4.2: continue
+        ux, uz = (x1 - x0) / L, (z1 - z0) / L; nx, nz = uz, -ux
+        if q.contains(Point((x0 + x1) / 2 + nx * .3, (z0 + z1) / 2 + nz * .3)): nx, nz = -nx, -nz
+        if nx > .45 or abs(nx) <= .45 and (zlib.crc32((i + str(k)).encode()) % 100 > 55): continue
+        w = Polygon([(x0 + ux + nx * .2, z0 + uz + nz * .2), (x1 - ux + nx * .2, z1 - uz + nz * .2), (x1 - ux + nx * 1.6, z1 - uz + nz * 1.6), (x0 + ux + nx * 1.6, z0 + uz + nz * 1.6)])
+        lo = max([o['h'] for j, (o, r) in FR.items() if j != i and r.intersects(w)] + [b.get('base', 0) or 0])      # (over the neighbours)
+        s = 1 if nx * -uz + nz * ux > 0 else 0
+        TE.append([round(v * 10) for v in ((x0, z0, x1, z1) if s else (x1, z1, x0, z0))] + [round((b.get('base', 0) or 0) * 10), round(fh * 1000), fl, max(1, math.ceil((lo - (b.get('base', 0) or 0)) / fh + .05)), round(sd * 1000)])
+# (the tall palms in their row along the promenade, where no map has them: every 9 m, as on the photographs)
+from shapely.strtree import STRtree
+hw = [(q[0] / 10, q[1] / 10) for q in I['treeW']]; ho = [g for _, g in FR.values()]
+for z in range(-560, 1010, 9):
+    x = at(list(zip(ex, zs)), z) - 2.4
+    if min(math.hypot(x - u, z - v) for u, v in hw) > 6.5 and not any(g.distance(Point(x, z)) < 3 for g in ho): put('treeW', x, z, (z * 37 % 628) / 100, 100)
 d = lambda A: [round(v * 10) for v in A]
-B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX, dune=DU, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
+B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), terr=TE, hide=hide, fx=FX, dune=DU, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
 json.dump(B, open(O + 'beach.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
-print('areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))
+print('terraces', len(TE), 'palms', len(I['treeW']), 'areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))
