@@ -3228,7 +3228,8 @@ const TLV_AWN=[0x2f5d46,0x7a2e2a,0x24385a,0xc9b48a,0xa4532f,0x4a4a4a,0x6b7f3a,0x
 function tlvH(s){let h=2166136261;s=String(s);for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0)/4294967296;}
 function tlvArea(R){let a=0;for(let i=0,j=R.length-1;i<R.length;j=i++)a+=R[j][0]*R[i][1]-R[i][0]*R[j][1];return a/2;}
 function tlvStyle(b,area){
-  const k=b.kind||'yes',sd=tlvH(b.id),base=b.base||0,H=Math.max(0.5,b.h-base);
+  const k=b.kind||'yes',base=b.base||0,H=Math.max(0.5,b.h-base);
+  let sd=tlvH(b.id);if(CML.old(b)){let q=Math.floor(sd*128);while((q/128*23.7)%1>0.31)q=(q+1)%128;sd=(q+0.2)/128;}      // (the market's houses are all of the weathered third, see the wall's shader)
   let type=0;
   if(/^(fountain|monument|memorial|tower|bunker|ruins|water_tower|bridge)$/.test(k))type=7;
   else if(/^(industrial|warehouse|garage|garages|shed|hangar|service|carport|kiosk|construction|parking|transformer_tower|storage_tank|greenhouse|barn|static_caravan)$/.test(k))type=3;

@@ -152,6 +152,6 @@ for s in np.arange(18, L - 4, 11.0):
     a, b = LR[-1][int(s * 2)], LR[1][int(s * 2)]; x, z, ux, uz = at(ax, s)
     if a[1] and b[1]: OUT['wire'].append([dm(x + uz * a[0]), dm(z - ux * a[0]), dm(x - uz * b[0]), dm(z + ux * b[0]), 0, dm(4.6 + 2.2 * h('w', s))])
 OUT['mid'] = [[dm(x - uz * c0[int(s * 2)]), dm(z + ux * c0[int(s * 2)]), dm(hw[int(s * 2)])] for s in np.arange(0, L, 4) for x, z, ux, uz in [at(ax, s)]]
-OUT['old'] = sorted({i for i in ids if B[i][1].distance(ax) < 16 and B[i][0]['h'] < 20} | {f[4] for f in OUT['front']})
+OUT['old'] = sorted({i for i in ids if B[i][1].distance(ax) < 32 and B[i][0]['h'] < 20} | {f[4] for f in OUT['front']})
 json.dump(OUT, open(os.path.join(T, 'carmel.json.txt'), 'w'), ensure_ascii=False, separators=(',', ':'))
 print({k: len(v) for k, v in OUT.items() if hasattr(v, '__len__')}, os.path.getsize(os.path.join(T, 'carmel.json.txt')) // 1024, 'KB'); print(collections.Counter(f[3] for f in OUT['front'])); print([(q['t'], q['he']) for q in OUT['shop']])

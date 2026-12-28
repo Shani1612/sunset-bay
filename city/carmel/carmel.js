@@ -222,14 +222,14 @@ const floor=()=>{const P=[],K=[],T=[],I=[],n=11,st=2,wl=D.wall[0],wr=D.wall[1],M
     s.fragmentShader='varying vec3 vK;varying vec4 vL;varying vec3 vO;float kR=0.9;vec3 bN=vec3(0.0);\n'+GL+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
      {vec2 p=vO.xz,q=p/0.85,A=dFdx(q),B=dFdy(q);float a=kV(p*0.31),b=kV(p*1.3+4.0),c=kV(p*5.1);vec3 k=mix(vec3(1.0),kC(6.0,q,A,B),0.55)*mix(vec3(1.0),kC(6.0,q*0.17+0.3,A*0.17,B*0.17),0.25),n=kM(6.0,q,A,B);vec3 col=k*mix(vec3(0.060,0.058,0.056),vec3(0.105,0.100,0.094),a*0.7+b*0.3);
       // (patches laid later, darker, with their edges)
-      vec2 g=floor(p/vec2(3.1,2.3)),f=fract(p/vec2(3.1,2.3));float t=kH(g);if(t>0.72){float e=min(min(f.x,1.0-f.x)*3.1,min(f.y,1.0-f.y)*2.3)-0.25-0.3*kH(g+3.0);col*=mix(1.0,0.66,smoothstep(0.0,0.03,e));col*=1.0-0.45*(1.0-smoothstep(0.0,0.05,abs(e)));}
+      vec2 y=mat2(0.72,-0.69,0.69,0.72)*p+0.10*vec2(b-0.5,c-0.5);y.x+=1.7*kH(vec2(floor(y.y/2.6),1.0));vec2 g=floor(y/vec2(4.3,2.6)),f=fract(y/vec2(4.3,2.6));float t=kH(g);if(t>0.80){float e=min(min(f.x,1.0-f.x)*4.3,min(f.y,1.0-f.y)*2.6)-0.3-0.5*kH(g+3.0);col*=mix(1.0,0.80+0.08*b,smoothstep(0.0,0.10,e));col*=1.0-0.22*(1.0-smoothstep(0.0,0.05,abs(e)))*smoothstep(0.35,0.6,c);}
       // (old paving by the houses)
       float w=smoothstep(1.35,1.25,vK.x+0.12*b);if(w>0.0){vec2 u=p/2.4;vec3 s=kC(9.0,u,dFdx(u),dFdy(u)),m=kM(9.0,u,dFdx(u),dFdy(u));col=mix(col,s*mix(vec3(0.15,0.14,0.125),vec3(0.22,0.205,0.18),b),w);n=mix(n,m,w);}
       // (what a day's trade leaves: dark stains, gum, a film of dirt down the middle)
       col*=1.0-0.45*smoothstep(0.55,0.85,kV(p*0.9+9.0))*(0.5+0.5*c);col=mix(col,vec3(0.02),0.6*smoothstep(0.93,0.97,kV(p*9.0)));col*=0.86+0.2*c;
       float wt=max(cW*(0.55+0.45*b),vK.z*smoothstep(0.30,0.65,kV(p*0.8+2.0)+0.35*vK.z)),pd=smoothstep(0.62-0.32*max(cW,vK.z*0.7),0.72-0.32*max(cW,vK.z*0.7),kV(p*0.62+31.0)+0.12*(b-0.5)-0.05*(n.x+n.y))*max(cW,smoothstep(0.12,0.4,vK.z));
       col*=mix(1.0,0.45,max(wt,pd));kR=mix(mix(0.93,0.42,wt),0.10,pd);bN=vec3(n.x,0.0,-n.y)*mix(mix(0.8,0.4,wt),0.0,pd);diffuseColor.rgb=col;}`)
-     .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*bN);').replace('#include <roughnessmap_fragment>','float roughnessFactor=kR;').replace('#include <lights_fragment_end>',LIT);};m.customProgramCacheKey=()=>'cmlF1';
+     .replace('#include <normal_fragment_maps>','normal=normalize(normal+mat3(viewMatrix)*bN);').replace('#include <roughnessmap_fragment>','float roughnessFactor=kR;').replace('#include <lights_fragment_end>',LIT);};m.customProgramCacheKey=()=>'cmlF2';
   const f=C.fl=new THREE.Mesh(g,m);f.receiveShadow=true;f.name='CML_floor';scene.add(f);};
 // ---- the goods round the one who walks
 const CLOTH=new Set(['tshirt','dressH','scarf','foldC','bag','cap']);const GS={};let HS=null;const heapSets=()=>{HS=[mk(dome(MOBILE?6:9,0),C.mH,MOBILE?160:420,false,true),mk(dome(MOBILE?6:10,1),C.mH,MOBILE?160:420,false,true)];};
