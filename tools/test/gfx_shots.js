@@ -18,16 +18,16 @@ const PTS = pick(D.points.map(p => p.n), process.argv[4]), MOODS = pick(Object.k
   await page.waitForFunction(() => window.__city && (document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden), null, { timeout: 200000 });
   await page.evaluate(q => { window.requestAnimationFrame = () => 0; const g = window.__city; g.start(); g.setQuality(q, false); }, +(process.env.QL || 0));
   for (const p of D.points.filter(p => PTS.includes(p.n))) { let first = true;
-    for (const m of MOODS) { const r = await page.evaluate(async ([p, M, first]) => { const g = window.__city, pl = g.player, W = t => new Promise(r => setTimeout(r, t)), t0 = performance.now();
+    for (const m of MOODS) { const r = await page.evaluate(async ([p, M, first, DAY]) => { const g = window.__city, pl = g.player, W = t => new Promise(r => setTimeout(r, t)), t0 = performance.now();
       pl.x = p.at[0]; pl.z = p.at[1]; pl.y = 0.2; { const d = p.to.map((v, i) => v - p.cam[i]), k = Math.min(1, 45 / Math.hypot(...d)); g.freeCam(p.cam, p.cam.map((v, i) => v + d[i] * k), p.fov, false); }   // (looked at 45 m ahead at most: the near shadows stand round that point, as they stand round the player)
       // (the hour and the weather at once, as if they had held for a while)
-      g.dev(`(()=>{let d=${M.hour}-gameHour();DAYOFF+=((d%24)+24)%24*120;SKY.h=${M.hour};WX.mode=WX.st='${M.wx}';WX.wet=${M.wx==='rain'?1:0};WX.T=1e9;SKY.dirty=true;})()`);
+      g.dev(`(()=>{let d=${M.hour}-gameHour();d=((d%24)+24)%24;${DAY<0?'':`{const e=Math.floor((d+gameHour())/24);d+=24*(((${DAY}-gameDay()-e)%7+7)%7);}`}DAYOFF+=d*120;SKY.h=${M.hour};WX.mode=WX.st='${M.wx}';WX.wet=${M.wx==='rain'?1:0};WX.T=1e9;SKY.dirty=true;})()`);
       for (let i = 0; i < 40; i++) g.dev('wxStep(0.5)');
       for (let i = 0; i < 400 && performance.now() - t0 < 60000; i++) { if (first || i < 8) g.tick(2, 1 / 30); if (i % 6 === 0) g.step(1, 1 / 60); await W(first ? 40 : 10); if (i > (first ? 60 : 14) && !g.warm()) break; }
       document.getElementById('msg').style.opacity = 0; g.dev('PP.adT0=-1'); g.step(1, 1 / 60); for (let i = 0; i < 40; i++) { g.step(1, 1 / 60); if (i > 8 && !g.dev('CUBES.length')) break; }   // (a reflection being taken is six frames of its own)
       { const I = g.renderer.info; I.autoReset = false; I.reset(); g.step(1, 1 / 60); I.autoReset = true; }
       const u = g.renderer.domElement.toDataURL('image/jpeg', 0.92), i = g.renderer.info.render, R = [i.calls, i.triangles]; let t = [];
       for (let k = 0; k < 12; k++) { const a = performance.now(); g.tick(1, 1 / 60); t.push(performance.now() - a); } t.sort((a, b) => a - b);
-      return [u, R[0], R[1], +t[6].toFixed(2), g.warm(), g.dev('gameHour().toFixed(1)+" rain "+WX.rain.toFixed(2)')]; }, [p, D.moods[m], first]); first = false;
+      return [u, R[0], R[1], +t[6].toFixed(2), g.warm(), g.dev('gameHour().toFixed(1)+" rain "+WX.rain.toFixed(2)')]; }, [p, D.moods[m], first, +(process.env.DAY || -1)]); first = false;
       fs.writeFileSync(`${OUT}/${p.n}_${m}.jpg`, Buffer.from(r[0].split(',')[1], 'base64')); N[p.n + '_' + m] = { draws_all: r[1], tris_all: r[2], js: r[3] }; fs.writeFileSync(nf, JSON.stringify(N, null, 1)); console.log(p.n, m, r.slice(1).join(' ')); if (process.env.DEV) console.log(await page.evaluate(s => window.__city.dev(s), process.env.DEV)); } }
   console.log('errors', JSON.stringify([...new Set(errors)].slice(0, 8))); await b.close(); })();
