@@ -292,3 +292,14 @@ def parasol(K, G):     # (a big sunshade, eight panels, every other one white)
     K.tube([(0, 0, 0), (0, 2.75, 0)], .022, C('#b8b2a4', 1), 9); K.lathe(0, 0, [(.24, 0), (.24, .06), (.04, .10), (.03, .30)], C('#7f7a70', 6), 14); n = 8; p = lambda a, r: V(math.sin(a) * r * 1.35, 2.72 - .52 * r - .10 * r * r, math.cos(a) * r * 1.35)
     for i in range(n):
         a0, a1 = i * TAU / n, (i + 1) * TAU / n; k = OWNT if i % 2 else C('#e4e0d4', 2); K.sheet(lambda u, v: p(a0, max(.01, v)) * (1 - u) + p(a1, max(.01, v)) * u - V(0, .05 * math.sin(math.pi * u) * v, 0), 4, 5, k); K.sheet(lambda u, v: p(a0, 1) * (1 - u) + p(a1, 1) * u - V(0, .05 * math.sin(math.pi * u) + .15 * v, 0), 4, 1, k); K.tube([p(a0, .02) - V(0, .02, 0), p(a0, .98) - V(0, .015, 0)], .006, GAL, 4, caps=False); K.tube([V(0, 1.95, 0), p(a0, .5) - V(0, .02, 0)], .005, GAL, 4, caps=False)
+@piece
+def locker(K, G):      # (a shut stall: the tin box the counter becomes, its doors folded and locked, papers stuck to it; 2.3 x 1.42 x 1.1, front at z 2.25)
+    z0, z1 = 1.12, 2.25; K.box(-1.15, 1.15, .06, 1.40, z0, z1 - .02, OWN, .012); K.box(-1.17, 1.17, 1.38, 1.425, z0 - .02, z1 + .01, OWN, .01); K.box(-1.13, 1.13, 0, .07, z0 + .03, z1 - .06, BLK, .003)
+    if kit.LO: return
+    for i in range(4):
+        a = -1.13 + i * .567; K.box(a, a + .553, .09, .74, z1 - .022, z1 - .004, OWN, .004); K.box(a, a + .553, .755, 1.365, z1 - .022, z1 - .004, OWN, .004)
+        for y in (.15, .66, .82, 1.28): K.box(a - .004, a + .05, y, y + .05, z1 - .006, z1 + .004, GAL, .002)
+    for x in (-.57, .57): K.box(x - .17, x + .17, .70, .735, z1 - .004, z1 + .012, GAL, .003); K.box(x - .025, x + .025, .64, .705, z1, z1 + .022, C('#8a7a4a', -2), .004)
+    R = random.Random(5)
+    for i in range(9):
+        x, y, w, h = R.uniform(-1.05, .9), R.uniform(.35, 1.1), R.uniform(.10, .2), R.uniform(.12, .26); K.flat([(x, y, z1 + .001 + i * .0006), (x + w, y + R.uniform(-.01, .01), z1 + .001 + i * .0006), (x + w, y + h, z1 + .001 + i * .0006), (x, y + h, z1 + .001 + i * .0006)], C(['#d9d4c6', '#c9b46a', '#cfd6d8', '#b8604a'][R.randrange(4)], 3))
