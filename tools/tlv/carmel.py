@@ -58,7 +58,7 @@ used = collections.deque(maxlen=5)
 def pick(s, sd, k):
     A = next(a[2] for a in AREA if a[0] <= s < a[1]).split(); q = [(i * .55 + 7 * h(s, sd, k, a) + 9 * (a in used), a) for i, a in enumerate(A)]; a = min(q)[1]; used.append(a); return a
 # ---- the shops one walks into: the types the game has (blender/make_street_shops.py), in a house deep enough
-TY = {'cloth': 111, 'shoes': 112, 'bread': 104, 'groc': 108, 'cafe': 114, 'juice': 102}; NM = {111: ['בגדי השוק', 'בגדים מהמפעל', 'חולצות וגלביות', 'בגדי הכרם'], 112: ['נעלי השוק', 'סנדלים ונעליים', 'נעלי הסמטה'], 104: ['מאפיית השוק', 'לחמי הכרם', 'פיתות חמות'], 108: ['מכולת השוק', 'מעדני הכרם', 'שימורים ומשקאות', 'מכולת הסמטה'], 114: ['קפה בשוק', 'קפה הסמטה', 'קפה בכרם'], 102: ['מיצים בשוק', 'רימונים ותפוזים', 'מיץ טבעי']}; nm = collections.Counter()
+TY = {'cloth': 111, 'shoes': 112, 'bread': 104, 'groc': 108, 'cafe': 103, 'juice': 102}; NM = {111: ['בגדי השוק', 'בגדים מהמפעל', 'חולצות וגלביות', 'בגדי הכרם'], 112: ['נעלי השוק', 'סנדלים ונעליים', 'נעלי הסמטה'], 104: ['מאפיית השוק', 'לחמי הכרם', 'פיתות חמות'], 108: ['מכולת השוק', 'מעדני הכרם', 'שימורים ומשקאות', 'מכולת הסמטה'], 103: ['פלאפל בשוק', 'חומוס וטחינה', 'פלאפל בסמטה'], 102: ['מיצים בשוק', 'רימונים ותפוזים', 'מיץ טבעי']}; nm = collections.Counter()
 def room(x, z, ux, uz, sg, hid):       # (does the whole room, 6.5 by 8 m, fit behind the wall here; out: the way out of the wall)
     ox, oz = uz * sg, -ux * sg; p = B[hid][1]; loc = lambda u, v: (x + ux * u - ox * v, z + uz * u - oz * v)
     return B[hid][0]['h'] > 6.2 and all(p.contains(Point(*loc(u, v))) and p.exterior.distance(Point(*loc(u, v))) > .1 for u in (-3.5, -1.7, 0, 1.7, 3.5) for v in (.3, 4, 8.3))
@@ -93,16 +93,16 @@ for sg in (-1, 1):
                 nm[n] += 1; taken.append((s, sg, t)); OUT['shop'].append(dict(id=901 + len(taken), t=n, o=[round(w[0], 3), round(w[1], 3)], f=[round(-w[3] * sg, 5), round(w[2] * sg, 5)], host=w[4], gap=.2, he=name, c=int(h(s, t) * 997), st='הכרמל')); ok = True; break
             if ok: break
 # ---- the stalls, side by side, their backs to the houses; a way through now and then, and before each door
-row = []; cover = {}
+row = []; cover = {}; DOOR = {'cloth': 0, 'shoes': 1.9, 'bread': -1.8, 'groc': 2.25, 'juice': 1.65, 'cafe': 2.25}      # (how far along the front each kind of shop has its door)
 WAYS = [LineString([(x / 10, z / 10) for x, z in w['p']]) for w in road['walk'] + road['edges'] if w.get('name') != 'הכרמל' and len(w['p']) > 1]; WAYS = [w for w in WAYS if w.distance(ax) < 25]
 def off(sg, s):
-    i = min(len(S) - 1, int(s * 2)); w = 2 * hw[i]; wall = (wr if sg > 0 else wl)[i]; bk = max(0, (w - 3.5) / 2 - DP); return wall - bk - .06, wall
+    i = min(len(S) - 1, int(s * 2)); w = 2 * hw[i]; wall = (wr if sg > 0 else wl)[i]; bk = max(0, (w - 3.5) / 2 - DP); return max(wall - bk - .06, sg * c0[i] + DP + 1.55), wall
 for sg in (-1, 1):
     okk = okr if sg > 0 else okl; s = 14.5 if sg > 0 else 33.5; k = 0; run = 0; prev = None; cnt = collections.Counter()
     while s < L - 4:
         i = int((s) * 2); o, wall = off(sg, s); x, z, ux, uz = at(ax, s); X, Z = x - uz * sg * (o - DP / 2), z + ux * sg * (o - DP / 2); lx = lambda u, v: (x + ux * u - uz * sg * v, z + uz * u + ux * sg * v)
         plaza = sg < 0 and 258 < s < 312; free = all(okk[min(len(S) - 1, max(0, i + q))] for q in (-3, 0, 3)); box = Polygon([lx(-1.15, o - .1), lx(1.15, o - .1), lx(1.15, o - DP), lx(-1.15, o - DP)])
-        door = any(q[1] == sg and abs(q[0] - s) < 2.5 for q in taken); hit = any(B[q][1].intersection(box).area > .12 for q in near(box))
+        door = any(q[1] == sg and abs(q[0] - sg * DOOR[q[2]] - s) < 2.35 for q in taken); hit = any(B[q][1].intersection(box).area > .12 for q in near(box))
         r = next((r for r in REG['stalls'] if r['a'] <= s < r['b'] and r['sd'] == sg), None); dens = min(1, (r['n'] if r else 4) * W / 25 / .8)
         if door or hit or any(w.distance(box) < .9 for w in WAYS) or run >= 16: s += .5 if not run >= 16 else 1.2; run = 0; continue
         t = prev if run and prev and h('same', sg, k) < .42 and run % 3 else pick(s, sg, k); prev = t; cnt[t] += 1;     # (a stall is one or two of these wide)

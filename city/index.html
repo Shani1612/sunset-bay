@@ -2593,7 +2593,7 @@ function stDoors(dt){
     D.g.visible=on;if(!on||d>50)continue;
     // (what the panes reflect: the street in front, taken once a shop, again when day turns to night)
     if(!shot&&!CUBES.length&&d<28&&(!D.cube||Math.abs(D.cn-NIGHT.n)>0.35)&&!D.cw){shot=true;D.cw=true;const cn=NIGHT.n,dead=()=>S.door!==D;
-      cubeLater(MOBILE?64:128,0.3,S.o.n>=902&&S.o.n<=915?40:220,D.mx-D.fx*1.5,S.o.y+1.5,D.mz-D.fz*1.5,rt=>{if(dead()){rt.dispose();return;}D.cw=false;D.cn=cn;if(D.cube)D.cube.dispose();D.cube=rt;if(D.gm){D.gm.envMap=rt.texture;D.gm.needsUpdate=true;}D.fg=null;},null,dead);}
+      cubeLater(MOBILE?64:128,0.3,S.o.id>=902?40:220,D.mx-D.fx*1.5,S.o.y+1.5,D.mz-D.fz*1.5,rt=>{if(dead()){rt.dispose();return;}D.cw=false;D.cn=cn;if(D.cube)D.cube.dispose();D.cube=rt;if(D.gm){D.gm.envMap=rt.texture;D.gm.needsUpdate=true;}D.fg=null;},null,dead);}
     if(D.cube&&!S.mall&&S.R&&D.fg!==S.R){D.fg=S.R;for(const M of S.R.mats)if(/_frontGlass$/i.test(M.name)){M.envMap=D.cube.texture;M.own=1;glassFx(M,true);}}
     if(D.L){const loc=(x,z)=>{const dx=x-D.mx,dz=z-D.mz;return [-dx*D.fz+dz*D.fx,dx*D.fx+dz*D.fz];};
       let w=false,inn=false;const q=loc(px,pz);if(Math.abs(py-S.o.y)<1.5&&Math.abs(q[0])<D.hw+0.75&&Math.abs(q[1])<1.9){w=true;inn=q[1]>0;}
