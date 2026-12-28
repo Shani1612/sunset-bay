@@ -8037,7 +8037,7 @@ function fightLayers(r,e,F,dt,o,L,h){
   // physics: over a blow the muscles hold the pose loosely; down, they let go
   const D=F.doll;if(D){D.r=r;const X=F.react;
     if(X){rigFK(r,L,h);D.aim(e);X.t+=sd;const k=clamp(X.t/X.T,0,1);D.k=X.k0+(0.16-X.k0)*k*k;D.pin=1;if(sd>0)D.step(Math.min(sd,1/30));D.pose(e,_LB,_hb,L);const w=1-smoothS(0.5,1,k);for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,_LB,i,w);for(let c=0;c<3;c++)h[c]+=(_hb[c]-h[c])*w;if(k>=1){F.react=null;dollOff(e);}}
-    else{D.k=D.limp?0.003:D.lay?Math.max(0.004,0.02*(1-D.lay/0.9)):0.03;if(D.lay){D.lay+=sd;D.damp=0.4+9*smoothS(0.35,1.5,D.lay);}if(!D.asleep&&sd>0){const n=sd>0.022?2:1;for(let i=0;i<n;i++)D.step(sd/n);}D.pose(e,_LB,_hb,L);L.set(_LB);h.set(_hb);}}
+    else{if(D.bl){const u=smoothS(0.06,0.55,D.t);for(let i=0;i<D.rel.length;i++)qMix(D.rel[i],0,D.bl.a[i],0,D.bl.b[i],0,u);if(u>=1)D.bl=null;}D.k=D.limp?0.003:D.lay?Math.max(0.004,0.02*(1-D.lay/0.9)):D.bl?0.11:0.03;if(D.lay){D.lay+=sd;D.damp=0.4+9*smoothS(0.35,1.5,D.lay);}if(!D.asleep&&sd>0){const n=sd>0.022?2:1;for(let i=0;i<n;i++)D.step(sd/n);}D.pose(e,_LB,_hb,L);L.set(_LB);h.set(_hb);}}
 }
 const _bt={x:0,y:0,z:0};
 function blowAim(r,e,F,A,L,h){const M=ACT[A.n],T=A.tg||F.tgt,c=clipFor(r,M.c,A.mir);if(!T||!c||c.by===undefined)return;const w=smoothS(A.hit-0.16,A.hit-0.02,A.t)*(1-smoothS(A.hit+0.05,A.hit+0.26,A.t));if(w<=0)return;
@@ -8210,7 +8210,7 @@ function standUpF(e){if(e!==player)standUp(e);}
 // down: falling, lying, and up the way that fits how he lies
 function downStep(e,dt){const F=fst(e),K=e.kn,D=F.doll;if(F.stop>0)return;K.t+=dt;
   if(K.doll&&!D&&K.ph!=='up'){K.doll=false;if(K.ph==='fall')K.ph='lie';}
-  if(K.doll){if(K.ph!=='up'){e.x=D.x[0];e.z=D.x[2];const g=groundY(e.x,e.z,D.x[1]);if(e===player||e.y!==undefined)e.y=g;if(!K.th&&D.x[7]-g<0.42){K.th=1;D.goal(true);D.lay=0.01;bodyFall(e,D);}}
+  if(K.doll){if(K.ph!=='up'){e.x=D.x[0];e.z=D.x[2];const g=groundY(e.x,e.z,D.x[1]);if(e===player||e.y!==undefined)e.y=g;if(!K.th&&D.x[7]-g<0.42){K.th=1;D.bl=null;D.goal(true);D.lay=0.01;bodyFall(e,D);}}
     if(K.ph==='fall'&&(D.still>0.3||D.lay>1.3&&D.fast<1.6||K.t>4.5)){K.ph='lie';K.t=0;D.limp=true;}
     else if(K.ph==='lie'){if(D.still>0.5||D.lay>2.4&&D.fast<0.8)D.asleep=true;if(K.t>=K.lie)rise(e);}
     else if(K.ph==='up'&&!e.act)risen(e);
@@ -8417,9 +8417,11 @@ function bumpFall(q,nx,nz,fx,fz,st,behind){const F=fst(q),sp=q.speed||0,wx=Math.
   const v=clamp(st*0.47,1.45,2.35);
   if(ok){const D=F.doll,g0=groundY(q.x,q.z,q.y);D.soft=0.36;D.goal(false,false);
     if(behind)D.J.forEach((j,i)=>{if(j.c===4||j.c===6){const s=j.c===4?1:-1,m=[s*0.3,-0.25,1],l=Math.hypot(...m),g=new Float64Array(4);qAim(g,0,...j.u,m[0]/l,m[1]/l,m[2]/l);D.rel[i]=g;}});
+    // (the muscles hold him as he was for a moment: he goes over as a whole, and only then folds up)
+    D.bl={a:D.J.map(j=>{const o=new Float64Array(4);qCMul(o,0,D.q,j.p*4,D.q,j.c*4);return o;}),b:D.rel.map(g=>g.slice())};D.rel=D.rel.map(g=>g.slice());
     // (the trunk goes, the feet are left behind; one shoulder first; the arms fly out)
     const side=(q.bside||1);for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-g0)/1.3,0.08,1.1);D.v[i*3]+=dx*v*f;D.v[i*3+2]+=dz*v*f;}
-    for(const b of [0,1,2])D.w[b*3+1]+=side*rand(1.2,2.4);const cs=Math.cos(q.a),sn=Math.sin(q.a);
+    for(const b of [0,1,2])D.w[b*3+1]+=side*(behind?rand(0.2,0.7):rand(0.7,1.5));const cs=Math.cos(q.a),sn=Math.sin(q.a);
     for(const [b,s] of [[4,1],[5,1.5],[6,-1],[7,-1.5]]){const o=s*rand(0.4,1.1);D.v[b*3]+=cs*o;D.v[b*3+2]-=sn*o;D.v[b*3+1]+=rand(0.2,1.2);}
     const kn=Math.random()<0.5?8:10;for(const b of [kn,kn+1]){D.v[b*3]+=dx*rand(0.5,1);D.v[b*3+2]+=dz*rand(0.5,1);D.v[b*3+1]+=rand(0.1,0.5);}}
   goDown(q,player,rand(1,2),{x:dx*v,z:dz*v});q.bmp=1;F.look=null;
@@ -8460,7 +8462,7 @@ function bumpMove(q,dt){const b=q.bp,F=fst(q),S=bsOf(F),T=S.t,me=q===player;b.t+
   if(b.ph==='turn'){if(b.t>b.T){b.ph='gest';b.t=0;b.T=rand(1.15,1.8);b.am=rand(0.85,1.1);b.one=Math.random()<0.3?(Math.random()<0.5?1:2):0;}else if(b.t<0.2)return;}
   // "what are you doing": the palms up and apart, the shoulders up, the chin forward, twice
   if(b.ph==='gest'||b.ph==='turn'){const u=b.ph==='gest'?b.t:-0.1,w=b.am||0.9,pump=1+0.22*Math.sin(Math.max(0,u)*7.5),off=u>b.T-0.3?0.25:1,A=b.one===2?0.25:1,B=b.one===1?0.25:1;
-    T[6]=0.42*w*A*off;T[7]=0.42*w*B*off;T[8]=0.42*w*pump*A*off;T[9]=0.42*w*pump*B*off;T[10]=1.35*w*pump*A*off;T[11]=1.35*w*pump*B*off;T[13]=0.16*w*off;T[14]=1.35*Math.min(A,B)*off+(A!==B?1.0*off:0);T[0]=0.07*w;T[3]=0.05-0.10*Math.sin(Math.max(0,u)*7.5);T[4]=0.10*Math.sin(Math.max(0,u)*3.1)*b.side;
+    T[6]=0.42*w*A*off;T[7]=0.42*w*B*off;T[8]=0.36*w*pump*A*off;T[9]=0.36*w*pump*B*off;T[10]=1.12*w*pump*A*off;T[11]=1.12*w*pump*B*off;T[13]=0.16*w*off;T[14]=1.35*Math.min(A,B)*off+(A!==B?1.0*off:0);T[0]=0.07*w;T[3]=0.05-0.10*Math.sin(Math.max(0,u)*7.5);T[4]=0.10*Math.sin(Math.max(0,u)*3.1)*b.side;
     if(b.ph==='gest'&&b.t>b.T){if((b.n>1||Math.random()<0.3)&&dd<1.9&&!player.car&&player.down<=0){b.ph='push';b.t=0;b.p0=0;return;}q.moodT=clock+rand(9,14);q.bp=null;resume(q);}}}
 function resume(q){if(q.mode==='loop'||q.mode==='path'&&!q.path.length)joinNearestLoop(q);}
 // ---- who sees him coming: a few times a second, whether he will be at them within a second and a half; then a step or two
@@ -8497,19 +8499,6 @@ function bumpEach(e,F,dt){const S=F.bs;
 function solidStep(dt){
   const foot=!player.car&&!JSR&&!BUSRIDE&&!(player.down>0),py=player.y||0,mvx=foot?player.mvx||0:0,mvz=foot?player.mvz||0:0;
   dodgeStep(dt,player.x,player.z,player.spd>0.2?mvx:0,player.spd>0.2?mvz:0,foot);
-  if(foot){const L=walkersNear(player.x,player.z,1.4).filter(q=>q.ped&&q!==player&&solidPed(q)&&Math.abs((q.y===undefined?py:q.y)-py)<=1.1);
-    // (three rounds: out of one, perhaps into the next; what is left is the player's, and nobody is pushed into a wall)
-    for(let n=0;n<4;n++){let any=false;for(const q of L){
-      const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose&&q.mode==='still',m=sit?0.45:R_P*2,dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001;if(d>=m)continue;any=true;
-      const e=m-d,nx=d<0.002?Math.sin(player.a):dx/d,nz=d<0.002?Math.cos(player.a):dz/d;
-      if(!n&&!sit&&!player.act&&q.mode!=='fight'){const sp=q.speed||0,b=q.bp,rx=mvx-Math.sin(q.a)*sp-(b?b.vx:0),rz=mvz-Math.cos(q.a)*sp-(b?b.vz:0),into=rx*nx+rz*nz;
-        if(into>0.7&&!(q.own&&q.own.pose))bump(q,nx,nz,rx,rz);
-        const p=mvx*nx+mvz*nz;if(p>0.35&&player.spd>0.9)player.spd=Math.max(0.9,player.spd-(p-0.35)*Math.min(1,dt*14));}      // (against somebody he does not keep his speed)
-      if(q.kn)break;
-      const k=sit||q.puppet||q.mode==='led'||n>2||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.6;
-      player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);
-      if(k){const x=q.x,z=q.z;q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.29);if(!q.bp&&!((q.speed||0)>0.3)&&Math.hypot(q.x-x,q.z-z)>0.0015){const F=fst(q);q.feetT=clock+0.4;F.svx=nx*0.35;F.svz=nz*0.35;}}}
-      if(!any)break;if(n>1)collideCircle(player,0.3);}}
   // each other, and stepping aside before it comes to that
   const cx=camera.position.x,cz=camera.position.z,far=MOBILE?26:45,still=!(player.spd>0.3);
   for(const q of peds){if(Math.abs(q.x-cx)>far||Math.abs(q.z-cz)>far||q.puppet||!solidPed(q)||q.sit||q.till||q.stRole||q.want||q.spot||q.mode==='led')continue;const walk=q.mode==='path'&&(q.speed||0)>0.3&&!q.act&&!q.bp;
@@ -8522,6 +8511,21 @@ function solidStep(dt){
       const side=mx*hz-mz*hx,sgn=Math.abs(side)<0.06?-1:-Math.sign(side);ax+=sgn*(need-md)/need*(1.15-t/2.4)*(o===player?2.1:1.5);
       if(o===player&&d<3.2){const f=fst(q);if(!f.look){f.look=player;q.lookT=0.9;}}});
     q.latv=(q.latv||0)+(clamp(ax,-1.3,1.3)-(q.latv||0))*Math.min(1,dt*5);if(Math.abs(q.latv)>0.02&&!q.bp){q.x+=hz*q.latv*dt;q.z-=hx*q.latv*dt;if(((UPD_FRAME+(q.nid||0))&3)===0)collideCircle(q,0.28);if(walk)q.a+=clamp(q.latv*0.5,-0.5,0.5)*dt*2;}}
+  // (over somebody who lies there he does not walk: round the hips and the chest, gently)
+  if(foot)nearWalkers(player.x,player.z,q=>{const D=q.kn&&q.kn.ph!=='up'&&q.kn.t>0.3&&q.F&&q.F.doll;if(!D||Math.abs(D.x[1]-py)>1.2)return;for(const b of [0,6]){const dx=player.x-D.x[b],dz=player.z-D.x[b+2],d=Math.hypot(dx,dz)||0.01;if(d<0.5){const j=Math.min(0.5-d,dt*2.2);player.x+=dx/d*j;player.z+=dz/d*j;player.spd=Math.min(player.spd,2.4);}}});
+  if(foot){const L=walkersNear(player.x,player.z,1.4).filter(q=>q.ped&&q!==player&&solidPed(q)&&Math.abs((q.y===undefined?py:q.y)-py)<=1.1);
+    // (three rounds: out of one, perhaps into the next; what is left is the player's, and nobody is pushed into a wall)
+    for(let n=0;n<4;n++){let any=false;for(const q of L){
+      const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose&&q.mode==='still',m=sit?0.45:R_P*2,dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001;if(d>=m)continue;any=true;
+      const e=m-d,nx=d<0.002?Math.sin(player.a):dx/d,nz=d<0.002?Math.cos(player.a):dz/d;
+      if(!n&&!sit&&!player.act&&q.mode!=='fight'){const sp=q.speed||0,b=q.bp,rx=mvx-Math.sin(q.a)*sp-(b?b.vx:0),rz=mvz-Math.cos(q.a)*sp-(b?b.vz:0),into=rx*nx+rz*nz;
+        if(into>0.7&&!(q.own&&q.own.pose))bump(q,nx,nz,rx,rz);
+        const p=mvx*nx+mvz*nz;if(p>0.35&&player.spd>0.9)player.spd=Math.max(0.9,player.spd-(p-0.35)*Math.min(1,dt*14));}      // (against somebody he does not keep his speed)
+      if(q.kn){const j=Math.min(e,dt*1.4);player.x-=nx*j*0.5;player.z-=nz*j*0.5;q.x+=nx*j*0.5;q.z+=nz*j*0.5;continue;}      // (getting up: the two come apart slowly)
+      const k=sit||q.puppet||q.mode==='led'||n>2||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.6;
+      player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);
+      if(k){const x=q.x,z=q.z;q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.29);if(!q.bp&&!((q.speed||0)>0.3)&&Math.hypot(q.x-x,q.z-z)>0.0015){const F=fst(q);q.feetT=clock+0.4;F.svx=nx*0.35;F.svz=nz*0.35;}}}
+      if(!any)break;if(n>1)collideCircle(player,0.3);}}
 }
 // ---- the test key, F9: somebody stands in front of the player, facing him, then with his right side, his back, his left side to him; he
 // does not step aside (with Shift he does); F9 again: the next one. His temper goes round too
