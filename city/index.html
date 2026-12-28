@@ -6666,7 +6666,7 @@ function placePed(q,dt){
   const e=q.pm;if(!e){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
   q.dF=p.g.visible?UMB.f:-1;npcLOD(p,q.dc);p.g.position.set(q.x,q.y!==undefined?q.y:groundY(q.x,q.z),q.z);p.g.rotation.set(0,q.a,0);
-  const st=pedState(q),F=q.F||(q.puppet&&q.base==='Guard'?fst(q):null);if(q.puppet&&q.base==='Guard'&&q.speed>0.3){st.base='loco';st.speed=q.speed;}st.far=q.dc>40;st.busy=!!(F&&(F.lay.length||F.guard||F.doll||F.snap||F.look));st.back=F&&F.back;if(st.act&&ACT[st.act.n]&&!q.kn){st.act=null;if(q.mode!=='fight')st.speed=0;}
+  const st=pedState(q),F=q.F||(q.puppet&&q.base==='Guard'?fst(q):null);if(q.puppet&&q.base==='Guard'&&q.speed>0.3){st.base='loco';st.speed=q.speed;}st.far=q.dc>40;st.busy=!!(F&&(F.lay.length||F.guard||F.doll||F.snap||F.look||F.bs||F.sf));st.back=F&&F.back;if(st.act&&ACT[st.act.n]&&!q.kn){st.act=null;if(q.mode!=='fight')st.speed=0;}
   if(q.stRole==='seller'&&q.dc>26&&!p.fresh&&!p.tsv)return;      // (a seller far off stands still)
   if(p.tsv)tillUnpose(p);
   // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
@@ -7544,6 +7544,7 @@ function turnTo(a,b,k){return a+wrapA(b-a)*Math.min(1,k);}
 function updatePed(q,dt){
   if(q.puppet)return;
   let speed=0;
+  if(q.bp&&q.mode!=='knocked'&&q.mode!=='fight'&&!q.act){bumpMove(q,dt);return;}q.bp=null;      // (somebody ran into him)
   if(q.act&&q.mode!=='knocked')pedAct(q,dt);
   if(q.act&&q.mode!=='fight'&&q.mode!=='knocked'){q.speed=0;if(q.coverT>0&&q.act.t>0.22)fst(q).block='cower';return;}       // (a hit: they stop, and the arms come up for the next)
   if(q.coverT>0&&q.mode!=='knocked'&&q.mode!=='fight'){pedCover(q,dt);return;}
@@ -7556,7 +7557,7 @@ function updatePed(q,dt){
     const w=q.path[0];
     if(!w){q.mode='loop';if(q.after){const f=q.after;q.after=null;f();}}
     else if(w.wait){q.base=q.waitBase||null;if(w.wait()){q.path.shift();q.base=null;}}
-    else{speed=w.fast?Math.max(q.spd,1.9):q.spd;if(q.fleeT>0){q.fleeT-=dt;speed=4.6;}
+    else{speed=(w.fast?Math.max(q.spd,1.9):q.spd)*(q.slow===undefined?1:q.slow);if(q.fleeT>0){q.fleeT-=dt;speed=q.runV||4.6;if(q.fleeT<=0)q.runV=0;}
       if(w.y!==undefined){if(w.d0===undefined){w.y0=q.y===undefined?w.y:q.y;w.d0=Math.hypot(w.x-q.x,w.z-q.z)||1;}   // (a waypoint with a height: the mall's floors and escalators, eased along)
         q.y=w.y+(w.y0-w.y)*clamp(Math.hypot(w.x-q.x,w.z-q.z)/w.d0,0,1);}
       if(stepTo(q,w.x,w.z,speed,dt))q.path.shift();if(!q.path.length&&q.after){const f=q.after;q.after=null;f();}}
@@ -7706,7 +7707,8 @@ function updatePlayer(dt){
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
   let mx=lx*fw+rx*st,mz=lz*fw+rz*st;const ml=Math.hypot(mx,mz);
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.run;
-  const lock=fight&&!run&&player.onGround,want=(ml>0.15?(run?4.17:1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:clock-(player.bumpT||-9)<0.7?0.3:1);   // (he ran into somebody: a stumble); real speeds: a walk at 5 km/h, a run at 15 km/h
+  const lock=fight&&!run&&player.onGround,want=(player.bp?0:ml>0.15?(run?3.75+0.95*smoothS(0.5,1.8,player.runT||0):1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:clock<(player.slowT||0)?0.4:1);   // (he ran into somebody: he loses his step a moment); real speeds: a walk at 5 km/h, a run at 13.5, after a second or two at 17
+  player.runT=run&&ml>0.15&&player.spd>2.5?(player.runT||0)+dt:0;if(player.bp)bumpMove(player,dt);
   player.spd+=(want-player.spd)*Math.min(1,dt*8);
   if(ml>0.15){mx/=ml;mz/=ml;if(!lock&&!(player.act&&ACT[player.act.n]))player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);player.wa=Math.atan2(mx,mz);}
   if(lock){if(!player.act)player.a=turnTo(player.a,Math.atan2(player.F.tgt.x-player.x,player.F.tgt.z-player.z),dt*9);}else if(!player.act)player.wa=player.a;      // (facing whom he fights, he steps any way)
@@ -7871,7 +7873,7 @@ class Doll{
   from(o,vx,vz){const r=this.r,s=Math.sin(o.a/2),c=Math.cos(o.a/2),Y=[0,s,0,c],D=_t4,c0=this.c0;
     for(let b=0;b<ND;b++){const i=DBI[b][0];D[4]=-r.R[i*4];D[5]=-r.R[i*4+1];D[6]=-r.R[i*4+2];D[7]=r.R[i*4+3];qMul(D,0,r.W,i*4,D,4);
       qMul(this.q,b*4,Y,0,D,0);qNorm(this.q,b*4);const v=_t3;qRot(v,0,D,0,c0[b*3]-r.P[i*3],c0[b*3+1]-r.P[i*3+1],c0[b*3+2]-r.P[i*3+2]);v[0]+=r.X[i*3];v[1]+=r.X[i*3+1];v[2]+=r.X[i*3+2];
-      qRot(v,3,Y,0,v[0],v[1],v[2]);this.x[b*3]=v[3]+o.x;this.x[b*3+1]=v[4]+(o.y||0);this.x[b*3+2]=v[5]+o.z;this.v[b*3]=vx||0;this.v[b*3+1]=0;this.v[b*3+2]=vz||0;this.w[b*3]=this.w[b*3+1]=this.w[b*3+2]=0;}
+      qRot(v,3,Y,0,v[0],v[1],v[2]);this.x[b*3]=v[3]+o.x;this.x[b*3+1]=v[4]+(eY(o));this.x[b*3+2]=v[5]+o.z;this.v[b*3]=vx||0;this.v[b*3+1]=0;this.v[b*3+2]=vz||0;this.w[b*3]=this.w[b*3+1]=this.w[b*3+2]=0;}
     this.tq.set(this.q);this.tx.set(this.x);}
   // where the pose wants them (the same sum, into the targets)
   aim(o){const q=this.q,x=this.x,v=this.v.slice(),w=this.w.slice();this.q=this.tq;this.x=this.tx;const kq=q,kx=x;const tq=this.tq,tx=this.tx;const a=this.tq2||(this.tq2=new Float64Array(ND*4)),b=this.tx2||(this.tx2=new Float64Array(ND*3));
@@ -7958,12 +7960,14 @@ class Doll{
       else qMul(W,k,W,FPA[i]*4,L0,k);
       if(i===1){qMix(_t4,4,this.q,0,this.q,4,0.55);qMul(_t4,0,Y,0,_t4,4);qMul(W,k,_t4,0,r.R,k);}
       if(i)qCMul(L,k,W,FPA[i]*4,W,k);else qCMul(L,0,r.Q0,0,W,0);}
-    const t=_t3;qRot(t,0,this.q,0,r.P[0]-this.c0[0],r.P[1]-this.c0[1],r.P[2]-this.c0[2]);qRot(h,0,Y,0,this.x[0]+t[0]-o.x,this.x[1]+t[1]-(o.y||0),this.x[2]+t[2]-o.z);}
+    const t=_t3;qRot(t,0,this.q,0,r.P[0]-this.c0[0],r.P[1]-this.c0[1],r.P[2]-this.c0[2]);qRot(h,0,Y,0,this.x[0]+t[0]-o.x,this.x[1]+t[1]-(eY(o)),this.x[2]+t[2]-o.z);}
 }
 
 // =====================================================================================================
 // 3. the pose
 // =====================================================================================================
+// (how high somebody stands: with no height of their own, on the ground there, which on the promenade is metres up)
+const eY=e=>e.y===undefined?groundY(e.x,e.z):e.y;
 const DOLL_MAX=MOBILE?3:6,DOLL_R=30;let DOLLS=0;
 function fst(e){return e.F||(e.F={lay:[],cur:null,guard:0,gw:0,st:100,stT:-9,poise:0,doll:null,dw:0,react:null,snap:null,look:null,lw:0,lq:new Float64Array([0,0,0,1]),fold:0,knee:0,kneeS:0,leanX:0,leanZ:0,stop:0,block:false,bw:0,yaw:0,ik:0,fh:[0,0],inv:0});}
 const eRig=e=>e===player?player.model&&rigOf(player.model):e.pm?rigOf(e.pm.p):e.rigP?rigOf(e.rigP):null;
@@ -7977,7 +7981,7 @@ function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=
 const _aq=new Float64Array(4);
 function fightPose(p,e,dt,o){
   if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
-  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft);
   if(!busy&&!(near&&!o.base))return;
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
@@ -7986,6 +7990,7 @@ function fightPose(p,e,dt,o){
   if(busy)fightLayers(r,e,F,dt,o,L,h);
   if(F&&!(F.doll&&!F.react)){const A=e.act&&ACT[e.act.n],hurt=!e.kn&&(A?A.hurt&&!A.noLook&&e.act.n!=='Knock':!!F.react||clock-(F.hcT||-9)<0.9&&F.guard<0.5&&(o.speed||0)<0.3);
     hurtFeet(r,e,F,dt,L,h,hurt);plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(hurt||(o.speed||0)<0.3)&&(F.guard>0.4||!!A||!!F.react||!!e.push||F.hw>0.02),hurt);}
+  if(F&&!(F.doll&&!F.react)&&!(e.act&&ACT[e.act.n])&&!e.kn)bumpFeet(r,e,F,dt,L,h,!!F.sfOn);else if(F&&F.sf)F.sf=null;
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
@@ -8026,6 +8031,7 @@ function fightLayers(r,e,F,dt,o,L,h){
     if(F.fold){for(const [i,k] of [[1,0.3],[2,0.35],[3,0.3],[4,-0.25]]){worldTurn(r,L,i,axisQ(_aq,1,0,0,F.fold*k));rigFK(r,L,h);}h[1]-=Math.abs(F.fold)*0.07;h[2]-=F.fold*0.06;}
     if(F.knee){const s=F.kneeS>0?10:18;worldTurn(r,L,s,axisQ(_aq,1,0,0,-F.knee*0.55));rigFK(r,L,h);worldTurn(r,L,s+1,axisQ(_aq,1,0,0,F.knee*1.0));h[1]-=F.knee*0.10;rigFK(r,L,h);worldTurn(r,L,1,axisQ(_aq,0,0,1,(F.kneeS>0?-1:1)*F.knee*0.22));}
     if(F.leanX||F.leanZ){rigFK(r,L,h);qMul(_fq,4,axisQ(_aq,1,0,0,F.leanZ),0,axisQ(new Float64Array(4),0,0,1,-F.leanX),0);const q=_fq.slice(4,8);worldTurn(r,L,1,q);}}
+  if(F.bs&&!(F.doll&&!F.react))bumpPose(r,F,L,h);
   // the eyes and the head on whom they look at
   headLook(r,e,F,dt,L,h);
   // physics: over a blow the muscles hold the pose loosely; down, they let go
@@ -8035,23 +8041,23 @@ function fightLayers(r,e,F,dt,o,L,h){
 }
 const _bt={x:0,y:0,z:0};
 function blowAim(r,e,F,A,L,h){const M=ACT[A.n],T=A.tg||F.tgt,c=clipFor(r,M.c,A.mir);if(!T||!c||c.by===undefined)return;const w=smoothS(A.hit-0.16,A.hit-0.02,A.t)*(1-smoothS(A.hit+0.05,A.hit+0.26,A.t));if(w<=0)return;
-  const q=eRig(T);if(!A.at){if(q&&q.held!==undefined){fkNow(q,T);bodyAt(q,T,M.part==='head'?5:M.part==='leg'?11:2,_bt);if(M.part==='head')_bt.y+=0.05;if(M.part==='leg')_bt.y+=0.12;}else{_bt.x=T.x;_bt.z=T.z;_bt.y=(T.y||0)+(M.part==='head'?1.6:M.part==='leg'?0.6:1.12);}if(A.t>=A.hit-0.03)A.at={..._bt};}
-  const P=A.at||_bt,s=Math.sin(e.a),k=Math.cos(e.a),dx=P.x-e.x,dz=P.z-e.z,tx=dx*k-dz*s,ty=P.y-(e.y||0)+(r.lw||0),tz=dx*s+dz*k;
+  const q=eRig(T);if(!A.at){if(q&&q.held!==undefined){fkNow(q,T);bodyAt(q,T,M.part==='head'?5:M.part==='leg'?11:2,_bt);if(M.part==='head')_bt.y+=0.05;if(M.part==='leg')_bt.y+=0.12;}else{_bt.x=T.x;_bt.z=T.z;_bt.y=(eY(T))+(M.part==='head'?1.6:M.part==='leg'?0.6:1.12);}if(A.t>=A.hit-0.03)A.at={..._bt};}
+  const P=A.at||_bt,s=Math.sin(e.a),k=Math.cos(e.a),dx=P.x-e.x,dz=P.z-e.z,tx=dx*k-dz*s,ty=P.y-(eY(e))+(r.lw||0),tz=dx*s+dz*k;
   const leg=c.by>=10&&c.by<=13||c.by>=18,root=leg?(c.by>=18?18:10):(c.by>=14?15:7),tip=leg?root+2:root+2;
   // (the trunk a little up or down with it, the limb the rest)
   for(const [i,f,lim] of [[2,leg?0:0.35,0.22],[root,1,0.75]]){if(!f)continue;rigFK(r,L,h);const X=r.X,o=root*3,p=tip*3;let ax=X[p]-X[o],ay=X[p+1]-X[o+1],az=X[p+2]-X[o+2],bx=tx-X[o],by=ty-X[o+1],bz=tz-X[o+2];const la=Math.hypot(ax,ay,az),lb=Math.hypot(bx,by,bz);if(la<0.05||lb<0.05)return;
     ax/=la;ay/=la;az/=la;bx/=lb;by/=lb;bz/=lb;let vx=ay*bz-az*by,vy=az*bx-ax*bz,vz=ax*by-ay*bx;const sl=Math.hypot(vx,vy,vz),an=Math.min(lim,Math.atan2(sl,ax*bx+ay*by+az*bz)*f)*w;if(sl<1e-4)continue;worldTurn(r,L,i,axisQ(_aq,vx/sl,vy/sl,vz/sl,an));}}
 function headLook(r,e,F,dt,L,h){let T=F.look,want=0,yaw=0,pit=0;
-  if(T&&!F.doll&&!(e.act&&ACT[e.act.n]&&ACT[e.act.n].noLook)){rigFK(r,L,h);const tx=T.x-e.x,tz=T.z-e.z,s=Math.sin(e.a),c=Math.cos(e.a),lx=tx*c-tz*s,lz=tx*s+tz*c,ty=(T.y||0)+(T.eye||1.62)-(e.y||0)-r.X[16];
+  if(T&&!F.doll&&!(e.act&&ACT[e.act.n]&&ACT[e.act.n].noLook)){rigFK(r,L,h);const tx=T.x-e.x,tz=T.z-e.z,s=Math.sin(e.a),c=Math.cos(e.a),lx=tx*c-tz*s,lz=tx*s+tz*c,ty=(eY(T))+(T.eye||1.62)-(eY(e))-r.X[16];
     // the chest's own way
     const t=_t3;_fq[0]=-r.R[12];_fq[1]=-r.R[13];_fq[2]=-r.R[14];_fq[3]=r.R[15];qMul(_fq,4,r.W,12,_fq,0);qRot(t,0,_fq,4,0,0,1);const cy=Math.atan2(t[0],t[2]);
-    yaw=wrapA(Math.atan2(lx,lz)-cy);pit=clamp(Math.atan2(ty,Math.hypot(lx,lz)),-0.5,0.45);want=Math.abs(yaw)<1.9?1:0;yaw=clamp(yaw,-1.2,1.2);}
+    yaw=wrapA(Math.atan2(lx,lz)-cy);pit=clamp(Math.atan2(ty,Math.hypot(lx,lz)),-0.5,0.45);if(F.over)yaw=F.over*1.2;want=Math.abs(yaw)<1.9?1:0;yaw=clamp(yaw,-1.2,1.2);}
   F.lw+=(want-F.lw)*Math.min(1,dt*6);F.ly=(F.ly||0)+(yaw-(F.ly||0))*Math.min(1,dt*7);F.lp=(F.lp||0)+(pit-(F.lp||0))*Math.min(1,dt*7);
   if(F.lw<0.01){if(!T)F.lw=0;return;}
   for(const [i,k] of [[3,0.12],[4,0.34],[5,0.5]]){rigFK(r,L,h);qMul(_fq,8,axisQ(_aq,0,1,0,F.ly*k*F.lw),0,axisQ(new Float64Array(4),Math.cos(F.ly*k),0,-Math.sin(F.ly*k),-F.lp*k*F.lw),0);const q=_fq.slice(8,12);worldTurn(r,L,i,q);}
 }
 // the feet on what is under them: kerbs, steps, ramps
-function footIK(r,e,F,dt,L,h,near,o){if(!near||o.ground===false||(o.speed||0)>5)return;const s=Math.sin(e.a),c=Math.cos(e.a),y0=e.y||0;rigFK(r,L,h);
+function footIK(r,e,F,dt,L,h,near,o){if(!near||o.ground===false||(o.speed||0)>5)return;const s=Math.sin(e.a),c=Math.cos(e.a),y0=eY(e);rigFK(r,L,h);
   const fh=r.fh||(r.fh=[0,0]);let ch=false;
   [12,20].forEach((f,k)=>{const x=r.X[f*3],z=r.X[f*3+2],g=clamp(groundY(e.x+x*c+z*s,e.z-x*s+z*c,y0+0.3)-y0,-0.32,0.32);fh[k]+=(g-fh[k])*Math.min(1,dt*14);if(Math.abs(fh[k])<0.004)fh[k]=0;else ch=true;});
   if(!ch){r.drop=0;return;}
@@ -8143,11 +8149,11 @@ function actStep(e,dt){
 // a blow at whoever he faces: the step in is made as long as it takes to reach
 function aimAct(e,n){const F=fst(e),A=doAct(e,n),r=eRig(e),c=r&&clipFor(r,ACT[n].c),T=F.tgt;if(!c||!T)return A;
   A.D=(n==='Kick'?0.31:ACT[n].foot?0.27:0.18)+c.reach*r.leg/c.leg;return A;}
-function bodyAt(r,e,i,o){const s=Math.sin(e.a),c=Math.cos(e.a),x=r.X[i*3],z=r.X[i*3+2];o.x=e.x+x*c+z*s;o.y=(e.y||0)+r.X[i*3+1];o.z=e.z-x*s+z*c;return o;}
+function bodyAt(r,e,i,o){const s=Math.sin(e.a),c=Math.cos(e.a),x=r.X[i*3],z=r.X[i*3+2];o.x=e.x+x*c+z*s;o.y=(eY(e))+r.X[i*3+1];o.z=e.z-x*s+z*c;return o;}
 const _hp={x:0,y:0,z:0};
 function land(e,A,M){const F=fst(e),fx=Math.sin(e.a),fz=Math.cos(e.a),reach=(M.foot?1.15:0.98);let best=null,bd=9,n=0;
   const L=e===player?walkersNear(e.x,e.z,2.2).filter(q=>q.ped):[player,...walkersNear(e.x,e.z,2).filter(q=>q.ped&&q!==e&&F.tgt===q)];
-  for(const q of L){if(q===player&&(player.car||JSR||BUSRIDE||player.down>0))continue;if(q!==player&&(q.mode==='knocked'||q.mode==='ride'))continue;if(Math.abs((q.y||0)-(e.y||0))>0.9)continue;
+  for(const q of L){if(q===player&&(player.car||JSR||BUSRIDE||player.down>0))continue;if(q!==player&&(q.mode==='knocked'||q.mode==='ride'))continue;if(Math.abs((eY(q))-(eY(e)))>0.9)continue;
     const d=Math.hypot(q.x-e.x,q.z-e.z),w=d-(q===F.tgt?0.35:0);if(w<bd&&inFront(e.x,e.z,e.a,q.x,q.z,reach+0.1,q===F.tgt?0.55:0.72)){bd=w;best=q;}}
   if(best){strike(best,e,A.n,M);n=1;}
   else if(e===player&&MP.on)n=mpStrike(A.n,fx,fz,1.35);
@@ -8242,7 +8248,7 @@ function bodyFall(e,D){const d=Math.hypot(e.x-camera.position.x,e.z-camera.posit
 const LOCK_R=3.4,CMD={block:false,heavyT:0};
 function lockOn(){const F=fst(player),fw=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0)-touch.y,st=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0)+touch.x,on=Math.hypot(fw,st)>0.3;
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),wx=on?lx*fw-lz*st:Math.sin(player.a),wz=on?lz*fw+lx*st:Math.cos(player.a),wl=Math.hypot(wx,wz)||1;let best=null,bs=9;
-  for(const q of walkersNear(player.x,player.z,LOCK_R)){if(!q.ped&&!q.remote||q.kn||q.mode==='ride'||q.mode==='knocked'||Math.abs((q.y||0)-player.y)>1.2)continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01,c=(dx*wx+dz*wz)/d/wl;
+  for(const q of walkersNear(player.x,player.z,LOCK_R)){if(!q.ped&&!q.remote||q.kn||q.mode==='ride'||q.mode==='knocked'||Math.abs((eY(q))-player.y)>1.2)continue;const dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.01,c=(dx*wx+dz*wz)/d/wl;
     const s=d-c*1.3-(q===F.tgt?0.6:0)-(q.mode==='fight'?0.7:0);if(c<-0.35&&d>1.3&&q.mode!=='fight')continue;if(s<bs){bs=s;best=q;}}
   return F.tgt=best;}
 // (fists only, for now: true turns off kicks, blocking and dodging, for everybody)
@@ -8277,7 +8283,7 @@ function playerFight(dt){const F=fst(player),A=player.act;if(CMD.down&&!CMD.big&
 // =====================================================================================================
 // how somebody takes trouble: 'fight' back, 'cover' up and back off, or 'run'
 function mind(q){return q.mind||(q.mind=q.tough?'fight':Math.random()<0.3?'cover':'run');}
-function pedRisen(q){const by=q.fellBy;q.hp=Math.max(q.hp,34);const F=fst(q);F.st=Math.max(F.st,35);q.kn=null;q.mode='loop';
+function pedRisen(q){if(q.bmp){q.kn=null;bumpRisen(q);return;}const by=q.fellBy;q.hp=Math.max(q.hp,34);const F=fst(q);F.st=Math.max(F.st,35);q.kn=null;q.mode='loop';
   const near=!player.car&&player.down<=0&&Math.hypot(player.x-q.x,player.z-q.z)<20,m=mind(q);
   if((q.angry||m==='fight')&&near&&q.byPlayer&&(q.falls||0)<3&&Math.random()<0.75){q.angry=false;startFight(q);}
   else{q.mode='path';q.path=[];joinNearestLoop(q);if(q.byPlayer)flee(q,player.x,player.z,9);else flee(q,q.x-q.kx,q.z-q.kz,3);}
@@ -8325,40 +8331,208 @@ function updateFight(q,dt){const F=fst(q),dx=player.x-q.x,dz=player.z-q.z,d=Math
   if(mine&&!tired&&!F.block&&q.atkT<=0&&d<1.35){q.atkOn=1;F.tgt=player;let n;if(q.combo>0)n=q.combo===2?'Cross':['Hook','Upper','KickLow'][Math.random()*3|0];else{const p=Math.random();n=p<0.5?'Jab':p<0.66?'Cross':p<0.78?'KickLow':p<0.88?'Body':p<0.95?'Kick':'Heavy';}if(FISTS&&ACT[n].foot)n=n==='Kick'?'Cross':'Body';
     aimAct(q,n);q.combo=n==='Jab'&&Math.random()<0.6?2:q.combo===2&&Math.random()<0.4?1:0;q.atkT=q.combo?0:rand(0.8,1.9);if(!q.combo)q.atkOn=0;}
   collideCircle(q,0.3);return Math.hypot(vx,vz);}
-// ---- shoulders: nobody walks through anybody
-const R_P=0.27;
+// ---- people run into: nobody walks through anybody, and the body answers as hard as it was hit, from where it was hit
+// (BUMP_LOG.md). F.bs: springs on the trunk, the head and the arms; F.sf: the feet, that step after the body; q.bp: what somebody
+// does about it, from the hit until he walks on; dodgeStep: who sees the player coming
+const R_P=0.3;
 function solidPed(q){return q.mode!=='ride'&&!(q.kn&&q.kn.ph!=='up')&&!q.car;}
-function bump(q,dx,dz,v){if(q.puppet||q.act||clock-(q.bumpT||-9)<1.1)return;q.bumpT=clock;const F=fst(q),run=v>2.9,s=Math.sin(player.a),c=Math.cos(player.a);
-  if(!player.act&&!run)doAct(player,'Shove',{tg:q,mir:-dx*c+dz*s>0});else if(run){player.spd*=0.3;player.bumpT=clock;fst(player).leanV=[0,-1.2];}
-  noiseHit(300,0.7,run?0.2:0.09,0.12,'lowpass');if(run)lowHit(90,0.14,0.12);
-  if(run&&Math.random()<0.5){const M={part:'arms',dmg:4};q.byPlayer=true;q.angry=false;q.hp-=6;const sd=(dx*c-dz*s>=0?1:-1)*0.55;fell(q,player,M,105,s*0.83+c*sd,0.08,c*0.83-s*sd);      // (thrown on and aside: he does not run through them)
-    SHK.a=0.05;scare(q.x,q.z,q);if(mind(q)==='fight'&&Math.random()<0.6)q.angry=true;return;}
-  standUp(q);q.turnA=Math.atan2(player.x-q.x,player.z-q.z);doAct(q,'Back',{mir:Math.random()<0.5});{const l=Math.hypot(dx,dz)||1;q.push={x:dx/l*(run?4:2.2),z:dz/l*(run?4:2.2)};}q.lookT=rand(1.4,2.6);F.look=player;
-  if(dollOk(q)&&near30(q)){const r=eRig(q);if(r){if(!F.doll){F.doll=new Doll(r);DOLLS++;}fkNow(r,q);F.doll.from(q,0,0);F.doll.pin=1;F.doll.rel=null;F.react={t:0,T:0.5,k0:0.03};const J=run?30:16,l=Math.hypot(dx,dz)||1;F.doll.push(2,dx/l*J,0,dz/l*J,F.doll.x[6]-dx/l*0.1+(Math.random()-0.5)*0.24,F.doll.x[7]+0.12,F.doll.x[8]-dz/l*0.1);}}
-  if(mind(q)==='fight'){q.pushed=(q.pushed||0)+1;if(q.pushed>2||run&&Math.random()<0.35){q.pushed=0;setTimeout(()=>{if(peds.includes(q)&&q.mode!=='knocked')startFight(q);},900);}}}
+// the springs: 0 to 2 the trunk (bent forward, leaning to his left, turned to his left), 3 to 5 the head on it, 6 and 7 the arms out to
+// the sides (left, right), 8 and 9 forward, 10 and 11 the elbows, 12 how far the hips are down (m), 13 the shoulders up, 14 the palms turned up
+const BSN=15,BSW=[13,13,13,15,15,15,9,9,9,9,10,10,11,13,10],BSZ=[0.55,0.55,0.55,0.32,0.32,0.36,0.5,0.5,0.45,0.45,0.6,0.6,0.7,0.6,0.8];
+function bsOf(F){return F.bs||(F.bs={x:new Float64Array(BSN),v:new Float64Array(BSN),t:new Float64Array(BSN),w:13,z:0.55});}
+// (the speed that brings a spring w, z to a peak of p)
+function kick(p,w,z){const s=Math.sqrt(1-z*z);return p*w*Math.exp(z/s*Math.acos(z));}
+function bsStep(e,F,dt){const S=F.bs;if(!S)return;const n=Math.max(1,Math.ceil(dt*120)),h=dt/n;let m=0;
+  for(let k=0;k<n;k++)for(let i=0;i<BSN;i++){const w=i<3?S.w:BSW[i],z=i<3?S.z:BSZ[i],a=w*w*(S.t[i]-S.x[i])-2*z*w*S.v[i];S.v[i]+=a*h;S.x[i]+=S.v[i]*h;
+    if(i<3)S.v[3+i]-=a*h*0.42;}      // (the head is heavy: it stays behind the chest, then comes after it)
+  for(let i=0;i<BSN;i++)m=Math.max(m,Math.abs(S.x[i]),Math.abs(S.v[i])*0.1,Math.abs(S.t[i]));
+  for(let i=3;i<6;i++)S.x[i]=clamp(S.x[i],-0.6,0.6);
+  if(m<0.004&&!e.bp&&!e.flT)F.bs=null;}
+// the springs on the bones; the feet stay where they are
+const _bv=new Float64Array(3),_bT=new Float64Array(6);
+function vecTurn(r,L,i,x,y,z){const a=Math.hypot(x,y,z);if(a<1e-4)return;worldTurn(r,L,i,axisQ(_aq,x/a,y/a,z/a,a));}
+function restDir(r,i,x,y,z){_fq[0]=-r.R[i*4];_fq[1]=-r.R[i*4+1];_fq[2]=-r.R[i*4+2];_fq[3]=r.R[i*4+3];qMul(_fq,4,r.W,i*4,_fq,0);qRot(_t3,0,_fq,4,x,y,z);_bv[0]=_t3[0];_bv[1]=_t3[1];_bv[2]=_t3[2];return _bv;}
+function bumpPose(r,F,L,h){const S=F.bs.x,X=r.X,T=_bT;rigFK(r,L,h);
+  const p=S[0],l=-S[1],y=S[2],low=Math.abs(p)+Math.abs(l)+Math.abs(y)+Math.abs(S[12])>0.004;
+  if(low){[12,20].forEach((b,k)=>{for(let c=0;c<3;c++)T[k*3+c]=X[b*3+c];});
+    // (the hips go against the chest, and down)
+    h[1]-=clamp(S[12],-0.02,0.2);h[2]-=p*0.10;h[0]+=l*0.10;vecTurn(r,L,0,p*0.12,y*0.28,l*0.12);rigFK(r,L,h);
+    legTo(r,L,h,10,T[0],T[1],T[2]);legTo(r,L,h,18,T[3],T[4],T[5]);
+    for(const [i,k] of [[1,0.26],[2,0.32],[3,0.3]]){vecTurn(r,L,i,p*k,y*k*0.82,l*k);rigFK(r,L,h);}}
+  for(const [i,k] of [[4,0.45],[5,0.55]]){vecTurn(r,L,i,(S[3]-p*0.35)*k,(S[5]-y*0.4)*k,(-S[4]-l*0.35)*k);rigFK(r,L,h);}
+  if(Math.abs(S[13])>0.004)for(const [c,s] of [[6,1],[14,-1]]){worldTurn(r,L,c,axisQ(_aq,0,0,1,s*S[13]));rigFK(r,L,h);worldTurn(r,L,c+1,axisQ(_aq,0,0,1,-s*S[13]*0.8));rigFK(r,L,h);}
+  for(const [a,s,o] of [[7,1,0],[15,-1,1]]){const out=clamp(S[6+o],-0.12,1.6),fw=clamp(S[8+o],-0.9,1.7),el=clamp(S[10+o],0,2.1),up=S[14];if(Math.abs(out)+Math.abs(fw)+el+Math.abs(up)<0.01)continue;
+    vecTurn(r,L,a,-fw,0,s*out);rigFK(r,L,h);
+    const b=a+1,k=a*3,m=b*3,n=(a+2)*3;let ux=r.P[n]-r.P[m],uy=r.P[n+1]-r.P[m+1];const ul=Math.hypot(ux,uy)||1;ux/=ul;uy/=ul;
+    if(up>0.01){const dx=X[m]-X[k],dy=X[m+1]-X[k+1],dz=X[m+2]-X[k+2],d=Math.hypot(dx,dy,dz)||1;worldTurn(r,L,a,axisQ(_aq,dx/d,dy/d,dz/d,-s*up*0.32));rigFK(r,L,h);}      // (the elbows in, the hands apart)
+    if(el>0.01){const v=restDir(r,b,uy,-ux,0),d=Math.hypot(v[0],v[1],v[2])||1;worldTurn(r,L,b,axisQ(_aq,v[0]/d,v[1]/d,v[2]/d,el));rigFK(r,L,h);}
+    if(up>0.01)for(const [i,q] of [[b,0.5],[a+2,0.5]]){const dx=X[n]-X[m],dy=X[n+1]-X[m+1],dz=X[n+2]-X[m+2],d=Math.hypot(dx,dy,dz)||1;worldTurn(r,L,i,axisQ(_aq,dx/d,dy/d,dz/d,-s*up*q));rigFK(r,L,h);}}}
+// the feet: each stays on its place on the ground while the body goes on, and steps after it when it is left behind, one at a time
+function bumpFeet(r,e,F,dt,L,h,on){if(!on&&!F.sf)return;rigFK(r,L,h);const s=Math.sin(e.a),c=Math.cos(e.a),X=r.X,B=[12,20],hx=k=>e.x+X[B[k]*3]*c+X[B[k]*3+2]*s,hz=k=>e.z-X[B[k]*3]*s+X[B[k]*3+2]*c;
+  if(!F.sf)F.sf=[0,1].map(k=>({x:hx(k),z:hz(k),a:e.a,s:1,up:0,air:X[B[k]*3+1]-r.foot>0.05}));
+  const U=F.sf,vx=F.svx||0,vz=F.svz||0,sp=Math.hypot(vx,vz);
+  if(!on){const q=Math.exp(-dt*11);let m=0;U.forEach((f,k)=>{const x=hx(k),z=hz(k);f.x=x+(f.x-x)*q;f.z=z+(f.z-z)*q;f.a=e.a+wrapA(f.a-e.a)*q;f.up*=q;f.s=1;m=Math.max(m,Math.hypot(f.x-x,f.z-z),Math.abs(wrapA(f.a-e.a))*0.2);});if(m<0.006||m>0.9){F.sf=null;return;}}
+  else{let best=null,bd=0;U.forEach((f,k)=>{const x=hx(k),z=hz(k);
+      if(f.s<1){f.s=Math.min(1,f.s+dt/f.T);const w=smoothS(0,1,f.s);f.x=f.x0+(x+vx*0.13-f.x0)*w;f.z=f.z0+(z+vz*0.13-f.z0)*w;f.a=f.a0+wrapA(e.a-f.a0)*w;f.up=Math.sin(Math.PI*f.s)*f.hi;if(f.s>=1)f.up=0;}
+      const d=Math.hypot(x+vx*0.1-f.x,z+vz*0.1-f.z);if(d>1.1){f.x=x;f.z=z;f.s=1;f.up=0;}
+      if(f.s>=1){const q=f.air?9:d/(sp>0.4?0.15:0.085)+Math.abs(wrapA(e.a-f.a))/0.55;if(q>1&&q>bd){bd=q;best=f;}}});
+    if(best&&!U.some(f=>f.s<0.8)){const f=best,k=U.indexOf(f),d=Math.hypot(hx(k)-f.x,hz(k)-f.z);f.air=false;f.s=0;f.x0=f.x;f.z0=f.z;f.a0=f.a;f.T=clamp(0.29-sp*0.05-d*0.05,0.17,0.28);f.hi=clamp(0.03+d*0.14+sp*0.012,0.03,0.095);}}
+  // (a leg too short for it: the hips come down)
+  let low=0;const T=[10,18].map((a,k)=>{const f=U[k],dx=f.x-e.x,dz=f.z-e.z,x=dx*c-dz*s,z=dx*s+dz*c,y=X[B[k]*3+1]+f.up,A=a*3,dh=Math.hypot(x-X[A],z-X[A+2]),l=r.leg*0.993;low=Math.max(low,X[A+1]-y-Math.sqrt(Math.max(0.02,l*l-Math.min(dh*dh,l*l*0.6))));return [a,x,y,z,wrapA(f.a-e.a)];});
+  low=Math.min(low,0.14);F.slw=(F.slw||0)+clamp(low-(F.slw||0),-dt*0.8,dt*1.8);if(F.slw>0.001){h[1]-=F.slw;rigFK(r,L,h);}
+  for(const [a,x,y,z,t] of T){legTo(r,L,h,a,x,y,z);if(Math.abs(t)>0.01){worldTurn(r,L,a+2,axisQ(_aq,0,1,0,t));rigFK(r,L,h);}}}
+// ---- a hit on e: (nx,nz) the way it pushes him, (fx,fz) the way it came (unit), s how fast (m/s), k how much of it he shows
+function bodyKick(e,nx,nz,fx,fz,s,k){const F=fst(e),S=bsOf(F),sn=Math.sin(e.a),cs=Math.cos(e.a),lx=nx*cs-nz*sn,lz=nx*sn+nz*cs;
+  // the turn: the push at the place it touched him, which is off his middle; a dead centre hit still takes one shoulder first
+  let tq=nz*-1*fx+nx*fz;if(e.bside===undefined||Math.abs(tq)>0.12)e.bside=tq<0?-1:1;tq=e.bside*clamp(0.62+Math.abs(tq)*0.7,0.62,1);
+  const hard=smoothS(1.3,3.8,s);S.w=lerp(13.5,8.5,hard);S.z=lerp(0.6,0.46,hard);const K=p=>kick(p,S.w,S.z)*k;
+  S.v[2]+=K(tq*lerp(0.33,0.56,hard)*rand(0.9,1.12));S.v[0]+=K(lz*lerp(0.09,0.30,hard));S.v[1]+=K(lx*lerp(0.12,0.30,hard));
+  // (the arms stay behind the shoulders, then swing through)
+  const a=lerp(0.10,0.42,hard)*k;S.v[8]-=(lz*a+tq*a*0.7)*9;S.v[9]-=(lz*a-tq*a*0.7)*9;S.v[6]+=(Math.max(0,-lx)*0.7+0.35)*a*9;S.v[7]+=(Math.max(0,lx)*0.7+0.35)*a*9;S.v[10]+=a*7;S.v[11]+=a*7;S.v[13]+=0.09*k*13;
+  return {lx,lz,tq,hard};}
+// how somebody is: calm (goes on), angry (stops, turns, arms up; now and then a push back), scared (off, and looks back)
+function moodOf(q){return q.mood||(q.mood=Math.random()<0.45?'calm':Math.random()<0.52?'angry':'scared');}
+function bump(q,nx,nz,rvx,rvz){
+  if(q.act&&!ACT[q.act.n]||q.kn||clock-(q.bumpT||-9)<0.45)return;
+  const v=Math.hypot(rvx,rvz)||0.01,fx=rvx/v,fz=rvz/v,into=clamp((fx*nx+fz*nz)*1.2,0,1),F=fst(q),fixed=q.puppet||q.till||q.stRole==='seller'||q.sit;
+  // (again within a few seconds: harder each time)
+  q.bn=clock-(q.bnT||-99)<9?Math.min(4,(q.bn||0)+1):1;q.bnT=q.bumpT=clock;
+  const pl=player.spd,s=v*into*(1+0.16*(q.bn-1)),behind=nx*Math.sin(q.a)+nz*Math.cos(q.a)>0.55,own=Math.max(0,-(nx*Math.sin(q.a)+nz*Math.cos(q.a)))*(q.speed||0);
+  // (how hard: mostly the player's own speed; what the other one brings counts for less, or two walkers would knock each other over)
+  const st=Math.max(0,s-own*0.75),fall=!fixed&&(st>4||behind&&st>2.9),K=bodyKick(q,nx,nz,fx,fz,st,1);
+  // the player: gives with it, slows down, and a small shake when it was hard
+  {const P=bodyKick(player,-nx,-nz,-fx,-fz,st,lerp(0.42,0.62,K.hard));player.spd*=lerp(0.8,0.42,K.hard);player.slowT=clock+lerp(0.12,0.5,K.hard);player.runT=0;if(st>2.6)SHK.a=Math.max(SHK.a,lerp(0.02,0.05,smoothS(2.6,4.6,st)));}
+  F.look=player;q.lookT=rand(1.1,1.9);
+  if(fixed||q.mode==='fight')return;
+  if(q.mode==='led'){q.mode='path';q.path=[];q.led=0;if(q.own)q.own=null;}      // (one who was walked by the market: his own way from here)
+  if(fall){bumpFall(q,nx,nz,fx,fz,st,behind);return;}
+  const h=K.hard,b=q.bp={t:0,st:st,h,ph:'hit',T:lerp(0.42,1.05,h),vx:nx*lerp(0.95,2.5,h)*0.8+fx*lerp(0.1,0.5,h),vz:nz*lerp(0.95,2.5,h)*0.8+fz*lerp(0.1,0.5,h),k:lerp(5.2,2.7,h),a0:q.a,n:q.bn};
+  // (walking, he carries some of his own way into it)
+  {const w=(q.speed||0)*0.35*(1-h);b.vx+=Math.sin(q.a)*w;b.vz+=Math.cos(q.a)*w;}
+  q.speed=0;q.flT=0;q.dg=null;b.side=Math.random()<0.5?1:-1;b.lz=K.lz;b.lx=K.lx;
+  if(q.mode==='still'&&h<0.35&&q.bn<2)b.stay=1;else if(q.mode==='still'||q.sit)standUp(q);
+  if(q.hold&&h>0.6)shopperDrop(q);}
+// off his feet: carried on by it, falling over his own feet; from behind onto his hands, else onto his back or side
+function bumpFall(q,nx,nz,fx,fz,st,behind){const F=fst(q),sp=q.speed||0,wx=Math.sin(q.a)*sp*0.5,wz=Math.cos(q.a)*sp*0.5;q.bp=null;q.dg=null;q.flT=0;F.sf=null;q.vx=wx;q.vz=wz;const ok=letGo(q);q.vx=q.vz=0;let dx=nx*0.75+fx*0.45,dz=nz*0.75+fz*0.45;const dl=Math.hypot(dx,dz)||1;dx/=dl;dz/=dl;
+  const v=clamp(st*0.47,1.45,2.35);
+  if(ok){const D=F.doll,g0=groundY(q.x,q.z,q.y);D.soft=0.36;D.goal(false,false);
+    if(behind)D.J.forEach((j,i)=>{if(j.c===4||j.c===6){const s=j.c===4?1:-1,m=[s*0.3,-0.25,1],l=Math.hypot(...m),g=new Float64Array(4);qAim(g,0,...j.u,m[0]/l,m[1]/l,m[2]/l);D.rel[i]=g;}});
+    // (the trunk goes, the feet are left behind; one shoulder first; the arms fly out)
+    const side=(q.bside||1);for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-g0)/1.3,0.08,1.1);D.v[i*3]+=dx*v*f;D.v[i*3+2]+=dz*v*f;}
+    for(const b of [0,1,2])D.w[b*3+1]+=side*rand(1.2,2.4);const cs=Math.cos(q.a),sn=Math.sin(q.a);
+    for(const [b,s] of [[4,1],[5,1.5],[6,-1],[7,-1.5]]){const o=s*rand(0.4,1.1);D.v[b*3]+=cs*o;D.v[b*3+2]-=sn*o;D.v[b*3+1]+=rand(0.2,1.2);}
+    const kn=Math.random()<0.5?8:10;for(const b of [kn,kn+1]){D.v[b*3]+=dx*rand(0.5,1);D.v[b*3+2]+=dz*rand(0.5,1);D.v[b*3+1]+=rand(0.1,0.5);}}
+  goDown(q,player,rand(1,2),{x:dx*v,z:dz*v});q.bmp=1;F.look=null;
+  // whoever is near turns to look a moment, and slows down
+  for(const o of walkersNear(q.x,q.z,11)){if(!o.ped||o===q||o.mode==='fight'||o.mode==='knocked'||o.bp||o.fleeT>0||(o.gawk||0)>0)continue;const f=fst(o);if(f.look)continue;f.look={get x(){return q.x;},get z(){return q.z;},get y(){return eY(q);},eye:0.5};o.gawk=rand(1.1,2.6)+0.05*Math.hypot(o.x-q.x,o.z-q.z);o.gawkS=Math.random()<0.6;}}
+// up again (pedRisen): what he does about it
+function bumpRisen(q){q.bmp=0;q.mode='path';q.path=[];joinNearestLoop(q);const m=moodOf(q);if(q.hp<34)q.hp=34;
+  if(m==='scared'||player.car||Math.hypot(player.x-q.x,player.z-q.z)>9){if(m==='scared')scuttle(q);return;}
+  q.bp={t:0,st:0,h:0,ph:m==='angry'?'turn':'look',T:m==='angry'?0.6:rand(0.5,1),vx:0,vz:0,k:6,n:q.bn};}
+// off, quickly, away from him, looking back over a shoulder
+function scuttle(q){q.bp=null;if(q.mode==='still')standUp(q);flee(q,player.x,player.z,rand(3.5,6));q.runV=rand(3,4.2);if(q.mode==='path'&&q.path.length)awayFrom(q,player.x,player.z);q.backT=rand(3,5);q.backA=0;}
+// from the hit until he walks on (updatePed; the player, pushed back by somebody, too)
+function bumpMove(q,dt){const b=q.bp,F=fst(q),S=bsOf(F),T=S.t,me=q===player;b.t+=dt;
+  q.x+=b.vx*dt;q.z+=b.vz*dt;const d=Math.exp(-b.k*dt);b.vx*=d;b.vz*=d;if(!me)q.speed=0;F.svx=b.vx;F.svz=b.vz;T.fill(0);
+  {const x=q.x,z=q.z;collideCircle(q,0.3);if(Math.hypot(q.x-x,q.z-z)>1e-4){b.vx*=0.4;b.vz*=0.4;}}
+  const dx=player.x-q.x,dz=player.z-q.z,dd=Math.hypot(dx,dz)||0.01,to=Math.atan2(dx,dz),cool=clock<(q.moodT||0);
+  if(b.ph==='hit'){
+    // (going back he bends over his feet again, sinks into the knees, the arms out for balance: first one, then the other)
+    if(b.h>0.15&&b.t<b.T*0.72){const k=b.h*smoothS(0,0.12,b.t);T[0]=-b.lz*0.16*k+0.05*k;T[1]=-b.lx*0.10*k;T[12]=0.055*k;const w=Math.sin(b.t*9)*0.28*b.side;T[6]=(0.85+w+Math.max(0,b.lx)*0.2)*k;T[7]=(0.85-w+Math.max(0,-b.lx)*0.2)*k;T[8]=(0.32-w*0.8)*k;T[9]=(0.32+w*0.8)*k;T[10]=(0.75+w)*k;T[11]=(0.75-w)*k;}
+    if(!me&&!b.stay&&b.t>0.3)q.a=turnTo(q.a,b.a0+clamp(wrapA(to-b.a0),-0.5,0.5)*b.h,dt*3);
+    if(b.t<b.T)return;
+    if(me){q.bp=null;return;}
+    const m=moodOf(q),gone=player.car||dd>7;
+    if(b.stay){q.bp=null;return;}
+    if(cool||gone&&m!=='scared'){q.bp=null;resume(q);return;}
+    if(m==='scared'&&(b.h>0.25||b.n>1)){q.moodT=clock+rand(8,12);scuttle(q);return;}
+    if(m==='angry'&&(b.h>0.12||b.n>1||Math.random()<0.45)){b.ph='turn';b.t=0;b.T=0.5;return;}
+    if(b.h>0.3){b.ph='look';b.t=0;b.T=rand(0.35,0.8);return;}
+    q.bp=null;resume(q);return;}
+  F.look=player;q.lookT=0.6;
+  if(b.ph==='look'){if(b.t>b.T){q.bp=null;resume(q);}return;}
+  if(b.ph==='push'){      // (a step or two up to him, and both hands against his chest)
+    const reach=0.72;if(!b.hit&&b.t<1.1&&dd>reach){q.a=turnTo(q.a,to,dt*9);const v=Math.min(1.7,(dd-reach)/dt);q.x+=Math.sin(q.a)*v*dt;q.z+=Math.cos(q.a)*v*dt;q.speed=v;F.svx=F.svz=0;collideCircle(q,0.3);T[8]=T[9]=0.55;T[10]=T[11]=1.7;b.p0=b.t;if(dd>2.6)b.t=2;return;}
+    const u=b.t-(b.p0||0);q.a=turnTo(q.a,to,dt*9);if(u<0.1){T[8]=T[9]=0.8;T[10]=T[11]=1.8;T[0]=-0.05;}else if(u<0.36){S.v[8]+=dt*70;S.v[9]+=dt*70;T[8]=T[9]=1.45;T[10]=T[11]=0.12;T[0]=0.2;S.x[10]=Math.min(S.x[10],1.8-(u-0.1)*12);S.x[11]=S.x[10]=Math.max(0.1,S.x[10]);}
+    if(!b.hit&&u>0.19){b.hit=1;if(dd<1.05&&!player.car&&!JSR&&!BUSRIDE&&player.down<=0&&!player.act&&player.onGround){const x=dx/dd,z=dz/dd,K=bodyKick(player,x,z,x,z,2.6,0.8);player.spd=0;player.bp={t:0,st:2.6,h:0.62,ph:'hit',T:0.62,vx:x*2,vz:z*2,k:3.4,a0:player.a,side:1,lz:K.lz,lx:K.lx};SHK.a=Math.max(SHK.a,0.035);}}
+    if(u>0.85){q.moodT=clock+rand(9,14);q.bn=0;q.bp=null;resume(q);}return;}
+  q.a=turnTo(q.a,to,dt*(b.ph==='turn'?6.5:4));
+  if(b.ph==='turn'){if(b.t>b.T){b.ph='gest';b.t=0;b.T=rand(1.15,1.8);b.am=rand(0.85,1.1);b.one=Math.random()<0.3?(Math.random()<0.5?1:2):0;}else if(b.t<0.2)return;}
+  // "what are you doing": the palms up and apart, the shoulders up, the chin forward, twice
+  if(b.ph==='gest'||b.ph==='turn'){const u=b.ph==='gest'?b.t:-0.1,w=b.am||0.9,pump=1+0.22*Math.sin(Math.max(0,u)*7.5),off=u>b.T-0.3?0.25:1,A=b.one===2?0.25:1,B=b.one===1?0.25:1;
+    T[6]=0.42*w*A*off;T[7]=0.42*w*B*off;T[8]=0.42*w*pump*A*off;T[9]=0.42*w*pump*B*off;T[10]=1.35*w*pump*A*off;T[11]=1.35*w*pump*B*off;T[13]=0.16*w*off;T[14]=1.35*Math.min(A,B)*off+(A!==B?1.0*off:0);T[0]=0.07*w;T[3]=0.05-0.10*Math.sin(Math.max(0,u)*7.5);T[4]=0.10*Math.sin(Math.max(0,u)*3.1)*b.side;
+    if(b.ph==='gest'&&b.t>b.T){if((b.n>1||Math.random()<0.3)&&dd<1.9&&!player.car&&player.down<=0){b.ph='push';b.t=0;b.p0=0;return;}q.moodT=clock+rand(9,14);q.bp=null;resume(q);}}}
+function resume(q){if(q.mode==='loop'||q.mode==='path'&&!q.path.length)joinNearestLoop(q);}
+// ---- who sees him coming: a few times a second, whether he will be at them within a second and a half; then a step or two
+// aside, slower, the eyes on him; with no time left, only the shoulders back and the arms up
+function dodgeStep(dt,px,pz,vx,vz,foot){const v2=vx*vx+vz*vz,run=v2>7,R=25;
+  for(const q of peds){const dx=q.x-px,dz=q.z-pz,dg=q.dg;
+    if(dx>R||dx<-R||dz>R||dz<-R){if(dg)q.dg=null;q.slow=1;continue;}
+    if(q.gawkS&&q.gawk>0)q.slow=(q.slow===undefined?1:q.slow)+(0.45-(q.slow===undefined?1:q.slow))*Math.min(1,dt*4);else if(q.gawkS)q.gawkS=false;
+    if(!foot||q.puppet||q.bp||q.kn||q.act||q.mode==='fight'||q.mode==='led'||!solidPed(q)||q.sit||q.till||q.stRole||q.want||q.spot||q.coverT>0||q.fleeT>0||q.own&&q.own.pose){if(dg)q.dg=null;q.slow=1;continue;}
+    q.dgT=(q.dgT===undefined?Math.random()*0.2:q.dgT)-dt;
+    if(q.dgT<=0&&!q.noDg){q.dgT=0.14+Math.random()*0.06;
+      const d=Math.hypot(dx,dz)||0.01,hx=Math.sin(q.a),hz=Math.cos(q.a),sp=q.speed||0,rx=vx-hx*sp,rz=vz-hz*sp,rr=rx*rx+rz*rz,t=rr>0.3?(dx*rx+dz*rz)/rr:-1,mx=dx-rx*t,mz=dz-rz*t,miss=Math.hypot(mx,mz);
+      // (from behind he is only heard, when he runs, and late; somebody on the phone notices late too)
+      const back=-(dx*hx+dz*hz)/d<-0.35,far=back?(run?0.8:0):q.base==='Phone'?0.9:1.5;
+      if(v2>0.5&&t>0&&t<far&&miss<0.72&&Math.abs((q.y===undefined?player.y:q.y)-player.y)<1){
+        // (the side he is already on; dead ahead, his right)
+        if(!q.dg){const s=mx*rz-mz*rx,l=Math.sqrt(rr);q.dg={t:0,s:Math.abs(miss)<0.05?-1:Math.sign(s)||1,late:t<0.42&&v2>9,x:rx/l,z:rz/l};if(q.dg.late)flinch(q,vx,vz);}
+        const g=q.dg;g.hold=clock+0.28;g.need=0.80-miss;g.left=Math.max(0.25,t);const f=fst(q);if(!f.look||f.look===player){f.look=player;q.lookT=0.8;}}}
+    const g=q.dg;let want=1,lat=0;
+    if(g){g.t+=dt;if(clock>g.hold)q.dg=null;else{want=g.late?0.05:0.42;lat=g.late?0:clamp(g.need/g.left*1.5,0.35,1.35);}}
+    if(!(q.gawkS&&q.gawk>0))q.slow=(q.slow===undefined?1:q.slow)+(want-(q.slow===undefined?1:q.slow))*Math.min(1,dt*6);
+    // (across the way he comes from)
+    const tx=g?g.z*g.s*lat:0,tz=g?-g.x*g.s*lat:0,k=Math.min(1,dt*7);q.dvx=(q.dvx||0)+(tx-(q.dvx||0))*k;q.dvz=(q.dvz||0)+(tz-(q.dvz||0))*k;
+    if(Math.abs(q.dvx)+Math.abs(q.dvz)>0.03){q.x+=q.dvx*dt;q.z+=q.dvz*dt;collideCircle(q,0.3);if(!((q.speed||0)>0.3)){const F=fst(q);F.svx=q.dvx;F.svz=q.dvz;q.feetT=clock+0.45;}}else q.dvx=q.dvz=0;}}
+function flinch(q,vx,vz){const F=fst(q),S=bsOf(F),l=Math.hypot(vx,vz)||1,c=Math.cos(q.a),s=Math.sin(q.a),lx=(vx*c-vz*s)/l,lz=(vx*s+vz*c)/l;q.flT=clock+0.55;S.w=12;S.z=0.6;S.v[0]+=kick(lz*0.17,12,0.6);S.v[1]+=kick(lx*0.17,12,0.6);S.v[2]+=kick((q.bside||1)*0.16,12,0.6);}
+// a hit's own frame: everybody's springs, and the feet that follow
+function bumpEach(e,F,dt){const S=F.bs;
+  if(e!==player&&e.flT){if(clock<e.flT){const T=bsOf(F).t;T[13]=0.2;T[8]=T[9]=0.45;T[6]=T[7]=0.2;T[10]=T[11]=1.35;T[12]=0.03;T[3]=-0.08;}else{e.flT=0;if(!e.bp&&F.bs)F.bs.t.fill(0);}}
+  else if(S&&!e.bp)S.t.fill(0);
+  // (going off, he looks back now and then)
+  if(e.backT>0){e.backT-=dt;const p=clock%1.7<0.95&&!(e.fleeT<=0);F.over=p?(F.over||(wrapA(Math.atan2(player.x-e.x,player.z-e.z)-e.a)>0?1:-1)):0;if(p){F.look=player;e.lookT=0.3;bsOf(F).t[2]=F.over*0.34;}if(e.backT<=0)F.over=0;}
+  bsStep(e,F,dt);
+  F.sfOn=!!(e.bp&&!(e.bp.ph==='push'&&(e.speed||0)>0.2))||clock<(e.feetT||0)&&!((e.speed||0)>0.3);if(!e.bp&&!(clock<(e.feetT||0)))F.svx=F.svz=0;}
 function solidStep(dt){
-  const foot=!player.car&&!JSR&&!BUSRIDE&&!(player.down>0),px=player.x,pz=player.z,py=player.y||0;
-  if(foot)for(const q of walkersNear(px,pz,1.2)){if(!q.ped||q===player||!solidPed(q)||Math.abs((q.y===undefined?py:q.y)-py)>1.1)continue;
-    const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base),dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001,m=sit?0.42:R_P*2;if(d>=m)continue;const e=m-d,nx=dx/d,nz=dz/d,into=Math.sin(player.a)*nx+Math.cos(player.a)*nz,v=player.spd*into;
-    const k=sit||q.puppet||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.5;player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);if(k){q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.28);}
-    if(v>0.75&&!sit&&q.mode!=='fight'&&!player.act)bump(q,nx,nz,v);else if(into>0.4&&!player.act)player.spd=Math.min(player.spd,1.1);}
+  const foot=!player.car&&!JSR&&!BUSRIDE&&!(player.down>0),py=player.y||0,mvx=foot?player.mvx||0:0,mvz=foot?player.mvz||0:0;
+  dodgeStep(dt,player.x,player.z,player.spd>0.2?mvx:0,player.spd>0.2?mvz:0,foot);
+  if(foot){const L=walkersNear(player.x,player.z,1.4).filter(q=>q.ped&&q!==player&&solidPed(q)&&Math.abs((q.y===undefined?py:q.y)-py)<=1.1);
+    // (three rounds: out of one, perhaps into the next; what is left is the player's, and nobody is pushed into a wall)
+    for(let n=0;n<4;n++){let any=false;for(const q of L){
+      const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose&&q.mode==='still',m=sit?0.45:R_P*2,dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001;if(d>=m)continue;any=true;
+      const e=m-d,nx=d<0.002?Math.sin(player.a):dx/d,nz=d<0.002?Math.cos(player.a):dz/d;
+      if(!n&&!sit&&!player.act&&q.mode!=='fight'){const sp=q.speed||0,b=q.bp,rx=mvx-Math.sin(q.a)*sp-(b?b.vx:0),rz=mvz-Math.cos(q.a)*sp-(b?b.vz:0),into=rx*nx+rz*nz;
+        if(into>0.7&&!(q.own&&q.own.pose))bump(q,nx,nz,rx,rz);
+        const p=mvx*nx+mvz*nz;if(p>0.35&&player.spd>0.9)player.spd=Math.max(0.9,player.spd-(p-0.35)*Math.min(1,dt*14));}      // (against somebody he does not keep his speed)
+      if(q.kn)break;
+      const k=sit||q.puppet||q.mode==='led'||n>2||q.act&&ACT[q.act.n]&&!ACT[q.act.n].hurt?0:0.6;
+      player.x-=nx*e*(1-k);player.z-=nz*e*(1-k);
+      if(k){const x=q.x,z=q.z;q.x+=nx*e*k;q.z+=nz*e*k;collideCircle(q,0.29);if(!q.bp&&!((q.speed||0)>0.3)&&Math.hypot(q.x-x,q.z-z)>0.0015){const F=fst(q);q.feetT=clock+0.4;F.svx=nx*0.35;F.svz=nz*0.35;}}}
+      if(!any)break;if(n>1)collideCircle(player,0.3);}}
   // each other, and stepping aside before it comes to that
-  const cx=camera.position.x,cz=camera.position.z,far=MOBILE?26:45,vpx=foot?Math.sin(player.a)*player.spd:0,vpz=foot?Math.cos(player.a)*player.spd:0;
-  for(const q of peds){if(Math.abs(q.x-cx)>far||Math.abs(q.z-cz)>far||q.puppet||!solidPed(q)||q.sit||q.till||q.stRole||q.want||q.spot)continue;const walk=q.mode==='path'&&(q.speed||0)>0.3&&!q.act,F=q.F;
+  const cx=camera.position.x,cz=camera.position.z,far=MOBILE?26:45,still=!(player.spd>0.3);
+  for(const q of peds){if(Math.abs(q.x-cx)>far||Math.abs(q.z-cz)>far||q.puppet||!solidPed(q)||q.sit||q.till||q.stRole||q.want||q.spot||q.mode==='led')continue;const walk=q.mode==='path'&&(q.speed||0)>0.3&&!q.act&&!q.bp;
     let ax=0;const hx=Math.sin(q.a),hz=Math.cos(q.a),sp=q.speed||0;
-    nearWalkers(q.x,q.z,o=>{if(o===q||o.mode==='ride'||o.kn&&o.kn.ph!=='up'&&!walk)return;const dx=o.x-q.x,dz=o.z-q.z,d2=dx*dx+dz*dz;if(d2>16||Math.abs((o.y||0)-(q.y||0))>1)return;const d=Math.sqrt(d2)||0.001;
-      if(d<R_P*2&&o!==player&&!(o.kn)){const e=(R_P*2-d)*0.5,still=o.sit||o.till||o.stRole;q.x-=dx/d*e*(still?2:1);q.z-=dz/d*e*(still?2:1);}
-      if(!walk)return;const ah=dx*hx+dz*hz;if(ah<0.1)return;const ovx=o===player?vpx:Math.sin(o.a)*(o.speed||0),ovz=o===player?vpz:Math.cos(o.a)*(o.speed||0),rx=hx*sp-ovx,rz=hz*sp-ovz,rr=rx*rx+rz*rz;if(rr<0.05)return;
-      const t=clamp((dx*rx+dz*rz)/rr,0,2.4),mx=dx-rx*t,mz=dz-rz*t,md=Math.hypot(mx,mz),need=o===player?0.85:0.68;if(t<=0||t>=2.4||md>=need)return;
+    nearWalkers(q.x,q.z,o=>{if(o===q||o.mode==='ride'||o.kn&&o.kn.ph!=='up'&&!walk)return;const dx=o.x-q.x,dz=o.z-q.z,d2=dx*dx+dz*dz;if(d2>16||Math.abs((eY(o))-(eY(q)))>1)return;const d=Math.sqrt(d2)||0.001;
+      if(d<R_P*2&&o!==player&&!(o.kn)){const st=o.sit||o.till||o.stRole||o.puppet||o.mode==='led',e=Math.min(R_P*2-d,dt*1.6)*(st?1:0.5);q.x-=dx/d*e;q.z-=dz/d*e;if(!st){o.x+=dx/d*e;o.z+=dz/d*e;}      // (softly: two in a crowd come apart, they do not jump)
+        if(q.bp&&q.bp.h>0.4&&!o.bp&&!st&&q.bp.t<0.35&&!o.act&&clock-(o.bumpT||-9)>1.5&&(q.bp.vx*dx+q.bp.vz*dz)/d>0.9){o.bumpT=clock;bodyKick(o,dx/d,dz/d,dx/d,dz/d,1.2,0.9);if(!walk){fst(o).svx=dx/d*0.4;fst(o).svz=dz/d*0.4;o.feetT=clock+0.5;}fst(o).look=q;o.lookT=1.2;}}      // (thrown against somebody else: that one feels it too)
+      if(!walk||o===player&&!still)return;const ah=dx*hx+dz*hz;if(ah<0.1)return;const ovx=o===player?0:Math.sin(o.a)*(o.speed||0),ovz=o===player?0:Math.cos(o.a)*(o.speed||0),rx=hx*sp-ovx,rz=hz*sp-ovz,rr=rx*rx+rz*rz;if(rr<0.05)return;
+      const t=clamp((dx*rx+dz*rz)/rr,0,2.4),mx=dx-rx*t,mz=dz-rz*t,md=Math.hypot(mx,mz),need=o===player?0.9:0.72;if(t<=0||t>=2.4||md>=need)return;
       const side=mx*hz-mz*hx,sgn=Math.abs(side)<0.06?-1:-Math.sign(side);ax+=sgn*(need-md)/need*(1.15-t/2.4)*(o===player?2.1:1.5);
       if(o===player&&d<3.2){const f=fst(q);if(!f.look){f.look=player;q.lookT=0.9;}}});
-    q.latv=(q.latv||0)+(clamp(ax,-1.3,1.3)-(q.latv||0))*Math.min(1,dt*5);if(Math.abs(q.latv)>0.02){q.x+=hz*q.latv*dt;q.z-=hx*q.latv*dt;if(((UPD_FRAME+(q.nid||0))&3)===0)collideCircle(q,0.28);if(walk)q.a+=clamp(q.latv*0.5,-0.5,0.5)*dt*2;}}
+    q.latv=(q.latv||0)+(clamp(ax,-1.3,1.3)-(q.latv||0))*Math.min(1,dt*5);if(Math.abs(q.latv)>0.02&&!q.bp){q.x+=hz*q.latv*dt;q.z-=hx*q.latv*dt;if(((UPD_FRAME+(q.nid||0))&3)===0)collideCircle(q,0.28);if(walk)q.a+=clamp(q.latv*0.5,-0.5,0.5)*dt*2;}}
 }
+// ---- the test key, F9: somebody stands in front of the player, facing him, then with his right side, his back, his left side to him; he
+// does not step aside (with Shift he does); F9 again: the next one. His temper goes round too
+const BTEST={n:0,q:null,M:['calm','angry','scared']};
+function bumpTest(face,o){o=o||{};if(BTEST.q&&peds.includes(BTEST.q)&&!o.keep)removePed(BTEST.q);const f=face===undefined?BTEST.n%4:face,d=o.d||4,a=o.a===undefined?camYaw:o.a,x=player.x+Math.sin(a)*d,z=player.z+Math.cos(a)*d,q=spawnPed(x,z,true);if(!q)return null;
+  stopStill(q,null,o.t||60,wrapA(a+Math.PI+[0,Math.PI/2,Math.PI,-Math.PI/2][f]));q.a=q.task.face;q.noDg=!o.dodge;q.mood=o.mood||BTEST.M[BTEST.n%3];q.y=player.y>groundY(x,z)+0.3?player.y:undefined;if(o.look)q.look=Object.assign(q.look,o.look);BTEST.n++;return BTEST.q=q;}
 // ---- once a frame, after everyone has moved (index.html's update)
 function fightTick(dt){
   if(!FD.data)return;ATK=0;const P=player.F||fst(player);
   solidStep(dt);
-  DOLLS=0;const each=e=>{const F=e.F;if(!F)return;if(F.doll)DOLLS++;F.stop=Math.max(0,F.stop-dt);F.inv=Math.max(0,F.inv-dt);
+  DOLLS=0;const each=e=>{const F=e.F;if(!F)return;if(F.doll)DOLLS++;if(!e.remote)bumpEach(e,F,dt);F.stop=Math.max(0,F.stop-dt);F.inv=Math.max(0,F.inv-dt);
     if(clock-F.stT>0.8)F.st=Math.min(100,F.st+dt*(F.block?6:17));F.poise=Math.max(0,F.poise-dt*11);
     // (springs: folding over a blow to the belly, a knee, leaning)
     if(F.fold||F.foldV){F.foldV=(F.foldV||0)+(-90*F.fold-11*(F.foldV||0))*dt;F.fold=clamp(F.fold+F.foldV*dt,-0.2,1);if(Math.abs(F.fold)+Math.abs(F.foldV)<0.02)F.fold=F.foldV=0;}
@@ -8392,10 +8566,10 @@ function carHit(D,vx,vz){const v=Math.hypot(vx,vz);for(let b=0;b<ND;b++){const f
 // ---- people and players whose moves come over the net: the same poses here, and a doll of their own for a fall
 function farAct(e,s,dt){const o=e.act;if(!s.act){e.act=null;return;}if(o&&o.n===s.act&&s.at>=(o.at||0)-0.02){o.t+=dt*(ACT[s.act]&&ACT[s.act].rate||1);if(Math.abs(o.t-s.at)>0.35)o.t=s.at;o.at=s.at;}else{e.act={n:s.act,t:s.at,t0:ACT[s.act]&&ACT[s.act].from||0,at:s.at,mir:s.mir};fst(e);}}
 function farDown(e,s,ph,dt){const F=fst(e);if(!e.kn||e.kn.ph!==ph){const old=e.kn;e.kn={ph,t:s.kt||0,doll:!!(old&&old.doll)};e.act=null;
-    if(ph==='fall'){if(letGo(e)){const D=F.doll,v=2;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-(e.y||0))/1.35,0,1.15);D.v[i*3]-=Math.sin(e.a)*v*f;D.v[i*3+2]-=Math.cos(e.a)*v*f;}e.kn.doll=true;F.lay.length=0;F.cur=null;}}
+    if(ph==='fall'){if(letGo(e)){const D=F.doll,v=2;for(let i=0;i<ND;i++){const f=clamp((D.x[i*3+1]-(eY(e)))/1.35,0,1.15);D.v[i*3]-=Math.sin(e.a)*v*f;D.v[i*3+2]-=Math.cos(e.a)*v*f;}e.kn.doll=true;F.lay.length=0;F.cur=null;}}
     else if(F.doll&&ph==='lie')F.doll.limp=true;}else e.kn.t+=dt;
   if(ph==='up'){const r=eRig(e);if(F.doll&&!F.react&&r){const S={L:new Float64Array(NB*4),h:new Float64Array(3),t:0,T:0.75};for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(S.L,i*4);F.doll.pose(e,S.L,S.h,S.L);F.snap=S;dollOff(e);}farAct(e,s,dt);}
-  else if(e.kn.doll&&F.doll){const D=F.doll;if(!D.lay&&D.x[7]-(e.y||0)<0.42){D.goal(true);D.lay=0.01;bodyFall(e,D);}if(D.lay>2.4&&D.fast<0.8)D.asleep=true;}}
+  else if(e.kn.doll&&F.doll){const D=F.doll;if(!D.lay&&D.x[7]-(eY(e))<0.42){D.goal(true);D.lay=0.01;bodyFall(e,D);}if(D.lay>2.4&&D.fast<0.8)D.asleep=true;}}
 function downState(){const K=player.kn||{ph:'lie',t:0};      // (for the others in the room, and without a doll)
   if(K.ph==='fall')return {act:{n:'FallBack',t:Math.min(K.t,4)},base:'Lie'};if(K.ph==='up')return {act:player.act||{n:'GetUp',t:K.t},base:null};return {act:null,base:'Lie'};}
 function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>5)player.hp=Math.min(100,player.hp+5*dt);}
@@ -8959,6 +9133,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyM'){mapOpen();return;}
   if(e.code==='KeyH'&&player.car){hornT=0;horn(player.car);for(const q of peds)if(Math.hypot(q.x-player.x,q.z-player.z)<12)flee(q,player.x,player.z,3);}
   if(e.code==='KeyO')jointKey();
+  if(e.code==='F9'&&!player.car){e.preventDefault();bumpTest(undefined,{dodge:e.shiftKey});}
   if(e.code==='KeyC')camFar=!camFar;
   
   if(e.code==='KeyQ')punchDown();
