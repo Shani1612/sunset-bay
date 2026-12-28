@@ -195,6 +195,7 @@ body.touch #mpLog{bottom:300px}
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/DRACOLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
 <script src="graphics/gfx.js"></script>
+<script src="beach/ride.js"></script>
 <script src="beach/beach.js"></script>
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
@@ -1360,7 +1361,7 @@ gltfL.load('assets/signals.glb',g=>{SIGG=g;},undefined,fail);     // (the traffi
 const CAR_KINDS=['hatch','city','sedan','wagon','cross','suv','pickup','van','coupe','taxi'];
 {const G={};let n=0;for(const k of CAR_KINDS)if(k!=='taxi')gltfL.load('assets/car/'+k+(MOBILE?'_m':'')+'.glb',g=>{G[k]=g;if(++n===CAR_KINDS.length-1)CARSG=G;},undefined,fail);}
 gltfL.load('assets/beach.glb',g=>{BEACHG=g;},undefined,fail);
-gltfL.load('assets/seafront.glb',g=>{BCH.glb=g;},undefined,fail);      // (blender/make_seafront.py)
+gltfL.load('assets/seafront.glb',g=>{BCH.glb=g;},undefined,fail);gltfL.load('assets/ride.glb',g=>{BCH.glbR=g;},undefined,e=>console.warn('ride',e));      // (blender/make_seafront.py)
 gltfL.load('assets/carmel.glb',g=>{CML.glb=g;},undefined,e=>console.warn('carmel',e));      // (blender/make_carmel.py; not waited for)
 fetch('assets/carmel/goods.json.txt').then(r=>r.json()).then(j=>{CML.J=j.H;CML.GI=j.G;CML.nH=Object.keys(j.H).length;}).catch(e=>console.warn('carmel',e));
 gltfL.load('assets/tlvtrees.glb',g=>{if(MOBILE)g.scene.traverse(o=>{if(o.isMesh)for(const k of ['map','normalMap'])if(o.material[k])stPhoneTex(o.material[k],512);});TLVTRG=g;},undefined,e=>{console.warn('tlvtrees',e);TLVTRG=false;});
@@ -1388,7 +1389,8 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 // the street's people (blender/people): two skeletons, and a wardrobe of parts fitted to them (parts.bin)
-const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});
+const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();}).then(b=>{const u=new Uint8Array(b);if(u[0]!==31||u[1]!==139)return b;      // (the published page's parts come gzipped: tools/test/pub.sh)
+  return typeof DecompressionStream==='undefined'?gunz(u).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});
 function ppLoad(id,info){
   if(!PPL.p)PPL.p=ppBuf('assets/people/parts.bin').then(b=>{const n=new DataView(b).getUint32(0,true);PPL.H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));PPL.b=b.slice(4+n);});
   Promise.all([PPL.p,ppBuf('assets/people/'+info.mod+'.glb')]).then(([,b])=>npcL.parse(b,'',g=>{
@@ -1431,7 +1433,7 @@ let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});BCH.player=player;if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG||!BCH.glb)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -2104,14 +2106,14 @@ ${far?'float sl=floor(uv.x*8.0);vT=sl<0.5?aShirt:sl<1.5?aPants:sl<2.5?aShoes:vec
       'if(vK>0.5)diffuseColor.rgb*=vec3(0.74,0.72,0.69)*cL;else diffuseColor.rgb*=pL(texture2D(map,vUv).rgb)*mix(vec3(1.0),vT.rgb*vT.rgb*1.5,texture2D(ppM,vUv).g)*1.22*cL;');};
   M.customProgramCacheKey=()=>'ctrdoll'+far;CTR.mats['doll'+far]=M;return M;}
 // a geometry stood in a pose: a body on the skeleton of T at a clip's moment, its feet on the floor, its front to +z
-function ctrPose(T,G,clip,at,fn){const root=THREE.SkeletonUtils.clone(T.G.scene);let sm=null;root.traverse(m=>{if(!sm&&m.isSkinnedMesh)sm=m;});root.position.set(0,0,0);root.updateMatrixWorld(true);
+function ctrPose(T,G,clip,at,fn,raw){const root=THREE.SkeletonUtils.clone(T.G.scene);let sm=null;root.traverse(m=>{if(!sm&&m.isSkinnedMesh)sm=m;});root.position.set(0,0,0);root.updateMatrixWorld(true);
   const mx=new THREE.AnimationMixer(root),c=T.clips[clip]||T.clips.Idle,a=mx.clipAction(c);a.play();mx.setTime(c.duration*at);root.updateMatrixWorld(true);if(fn){fn(root);root.updateMatrixWorld(true);}
   const S=sm.skeleton,B=S.bones.map((b,i)=>new THREE.Matrix4().multiplyMatrices(b.matrixWorld,S.boneInverses[i]).multiply(sm.bindMatrix)),P=G.attributes.position,N=G.attributes.normal,I=G.attributes.skinIndex,W=G.attributes.skinWeight,n=P.count,p=new Float32Array(n*3),q=new Float32Array(n*3);let lo=1e9;
   const nk=N.array instanceof Float32Array?1:1/127;
   for(let i=0;i<n;i++){let ws=0;for(let j=0;j<4;j++)ws+=W.array[i*4+j];let x=0,y=0,z=0,u=0,v=0,w=0;const X=P.getX(i),Y=P.getY(i),Z=P.getZ(i),U=N.getX(i)*nk,V=N.getY(i)*nk,Q=N.getZ(i)*nk;
     for(let j=0;j<4;j++){const k=W.array[i*4+j]/ws;if(!k)continue;const e=B[I.array[i*4+j]].elements;x+=k*(e[0]*X+e[4]*Y+e[8]*Z+e[12]);y+=k*(e[1]*X+e[5]*Y+e[9]*Z+e[13]);z+=k*(e[2]*X+e[6]*Y+e[10]*Z+e[14]);u+=k*(e[0]*U+e[4]*V+e[8]*Q);v+=k*(e[1]*U+e[5]*V+e[9]*Q);w+=k*(e[2]*U+e[6]*V+e[10]*Q);}
     const l=Math.hypot(u,v,w)||1;p.set([x,y,z],i*3);q.set([u/l,v/l,w/l],i*3);if(y<lo)lo=y;}
-  for(let i=1;i<n*3;i+=3)p[i]-=lo;const O=new THREE.BufferGeometry();O.setAttribute('position',new THREE.BufferAttribute(p,3));O.setAttribute('normal',new THREE.BufferAttribute(q,3));O.setAttribute('uv',G.attributes.uv);for(const k of ['aT','aX'])if(G.attributes[k])O.setAttribute(k,G.attributes[k]);O.setIndex(G.index);return O;}
+  if(!raw)for(let i=1;i<n*3;i+=3)p[i]-=lo;const O=new THREE.BufferGeometry();O.setAttribute('position',new THREE.BufferAttribute(p,3));O.setAttribute('normal',new THREE.BufferAttribute(q,3));O.setAttribute('uv',G.attributes.uv);for(const k of ['aT','aX'])if(G.attributes[k])O.setAttribute(k,G.attributes[k]);O.setIndex(G.index);return O;}
 function ctrInst(G,M,n,nm){const m=new THREE.InstancedMesh(G,M,n);m.count=0;m.name=nm;m.frustumCulled=false;m.matrixAutoUpdate=false;m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);scene.add(m);return m;}
 function ctrWareIn(g){const n={};for(const w of TLVD.dzo.win)n[w[0]]=(n[w[0]]||0)+1;const M=ctrMat('ctr_ware');g.scene.traverse(m=>{if(!m.isMesh)return;const k=m.name.split('__')[0],lo=/_lo$/.test(k),b=k.replace(/_lo$/,'');if(n[b])(CTRW.k[b]||(CTRW.k[b]=[]))[lo?1:0]=ctrInst(m.geometry,M,n[b],'CTR_ware_'+k);});CTRW.g=g;}
 // (one figure a step, so that nothing stops for them)
@@ -4076,14 +4078,15 @@ function tlvLawnMat(){const m=texMat('tlvgrass',0.95);m.polygonOffset=true;m.pol
 function tlvGround(){
   const I=TLVD.index,bb=I.bbox,C=TLVR.coast,X1=TLVD.az?3400:bb.x1+800,Z0=TLVD.bch?-2700:bb.z0-800,Z1=TLVD.bch?3100:bb.z1+800,dz=TLVD.bch?5:10;
   const land=[],sand=[],P=[],U=[],Ix=[],Sd=[];
-  const ds=[-260,-120,-50,-20,-8,0,0.25,0.5,0.75,1],dsea=[6,4,2,0,-2,...(MOBILE?[-8,-14,-20,-28,-36]:[-5,-8,-11,-14,-17,-20,-23,-26,-29,-32,-36,-41]),-48,-70,-150,-350,-800,-4000];      // (over the wet sand a hair above it, as far as a wave runs up; close columns where the waves break)
+  const ds=[-260,-120,-50,-20,-8,0,0.06,0.16,0.3,0.46,0.64,0.82,1,2],dsea=[6,4,2,0,-2,...(MOBILE?[-8,-14,-20,-28,-36]:[-5,-8,-11,-14,-17,-20,-23,-26,-29,-32,-36,-41]),-48,-70,-150,-350,-800,-4000];      // (over the wet sand a hair above it, as far as a wave runs up; close columns where the waves break)
   let row=0;
   for(let z=Z0-3000;z<Z1+3000;z+=z<Z0-20||z>Z1?dz*5:dz){const sx=tlvShoreAt(z);
     const bw=tlvBeachW(z);dsea.forEach((d,k)=>{P.push(sx+d,Math.max(SEA_Y,d>0?tlvSandY(d,bw)+0.03:SEA_Y),z);Sd.push(d);U.push((sx+d)/14,z/14);});
     if(row){const a=(row-1)*dsea.length,b=row*dsea.length;for(let k=0;k<dsea.length-1;k++)Ix.push(a+k,a+k+1,b+k+1,a+k,b+k+1,b+k);}row++;}
   for(let z=Z0;z<Z1;z+=dz){const z2=z+dz,s1=tlvShoreAt(z),s2=tlvShoreAt(z2),w1=tlvBeachW(z),w2=tlvBeachW(z2);
     const xa=s1+w1,xb=s2+w2;if(TLVD.az&&z>=-950&&z<1720){tlvQuadUp(land,[xa,0,z],[1160,0,z],[1160,0,z2],[xb,0,z2]);tlvQuadUp(land,[2600,0,z],[X1,0,z],[X1,0,z2],[2600,0,z2]);}else tlvQuadUp(land,[xa,0,z],[X1,0,z],[X1,0,z2],[xb,0,z2]);
-    for(let k=1;k<ds.length;k++){const d0=ds[k-1],d1=ds[k],f=(d,w)=>d<=0?d:d*w;
+    for(let k=1;k<ds.length;k++){const d0=ds[k-1],d1=ds[k],f=(d,w)=>d<=0?d:d>1?w:d*Math.min(w,TLVD.bch?36:w);      // (close where the sand curves, so that who lies on it lies on it)
+     
       const a0=f(d0,w1),a1=f(d1,w1),b0=f(d0,w2),b1=f(d1,w2);
       tlvQuadUp(sand,[s1+a0,tlvSandY(a0,w1),z],[s1+a1,tlvSandY(a1,w1),z],[s2+b1,tlvSandY(b1,w2),z2],[s2+b0,tlvSandY(b0,w2),z2]);}}
   if(TLVD.az)for(const A of TLVD.az.land){const V=p=>new THREE.Vector2(p[0],p[1]),o=A[0].map(V),h=A.slice(1).map(r=>r.map(V)),pts=[].concat(...A);
@@ -6406,6 +6409,7 @@ function ppLook(L,sex){
   if(L.pp&&L.pp.sex===sex)return L.pp;
   if(L.seed===undefined)L.seed=Math.floor(Math.random()*0xffffff);
   if(!PP_TEN[sex].includes(L.seed))L.seed=PP_TEN[sex][L.seed%PP_TEN[sex].length];
+  if(L.swim)return ppSwim(L,sex);
   const kept=PP_LOOKS[sex+L.seed];if(kept){[L.shirt,L.pants,L.shoes]=kept.dye;L.lin=null;return L.pp=kept;}
   const r=ppRng(L.seed*2+(sex==='F'?1:0)),P=a=>a[Math.floor(r()*a.length)],W=o=>{let s=0;for(const k in o)s+=o[k];s*=r();for(const k in o)if((s-=o[k])<0)return k;return Object.keys(o)[0];};
   const old=r()<0.15,dark=!old&&r()<0.2,skin=old?'o':dark?'d':'l',sh={},body=r(),bw=r();
@@ -6426,6 +6430,16 @@ function ppLook(L,sex){
   return L.pp=PP_LOOKS[sex+L.seed]={sex,skin,sh,dye:[C.top,C.bottom,C.shoes],parts:['body','eyes','lashes',top,bot,shoe,hair==='none'?null:hair,beard,hat,gl,bag].filter(Boolean),bald:hair==='none',lin,tone,hc,eye:ppLin(eye).map(x=>Math.min(1.5,x*4.8)),stub,h:clamp(1+(r()+r()+r()-1.5)*0.075,0.92,1.08),
     crowd:sex==='F'?(/skirt|flared/.test(bot)?'_b':light?'_c':'_a'):(light?'_b':/shirt|check|floral|sweat/.test(top)?'_c':'_a'),g:[null,null],use:0};
 }
+// (dressed for the sand, blender/people/swim.py: the same ten people in a one-piece, a bikini or trunks. Two sets each (one on a phone); barefoot, no bags)
+const PP_SWIM=['#1d2430','#b8322c','#1f6f8c','#d9a12f','#2f5d46','#6b3a6e','#e3ded2','#c9563c','#2b4a86','#d77f93'];
+function ppSwim(L,sex){
+  const v=MOBILE?0:L.swim%2,key='S'+sex+L.seed+v,i=PP_TEN[sex].indexOf(L.seed)+v*3;let Q=PP_LOOKS[key];
+  if(!Q){const A={seed:L.seed},b=ppLook(A,sex),fl=(i+v)%3===1,c=PP_SWIM[(i*3+v*4+(sex==='M'?1:0))%10],pale=fl?PP_SWIM[[2,6,3,9,1][i%5]]:c,over=sex==='F'&&i%5===4,hat=b.parts.find(n=>n==='cap'||n==='bucket'),keep=b.parts.filter(n=>/^(short0|afro|long|bob|braid|ponytail|beard|glasses|shades)/.test(n));
+    const top=sex==='M'?'bare':i%5===0||i%5===3?'onepiece':'bikini',bot=sex==='M'?'trunks':over?'dshorts':top==='onepiece'?'bare':'briefs',f=n=>fl&&n!=='bare'&&n!=='dshorts'?n+'F':n;
+    Q=PP_LOOKS[key]={...b,swim:true,dye:[sex==='M'?null:pale,bot==='bare'?null:over?'#4a6288':pale,null],lin:{...b.lin,top:ppLin(pale),bottom:ppLin(over?'#4a6288':pale)},parts:['body','eyes','lashes',f(top),f(bot),'bare',...keep,hat].filter(Boolean),crowd:sex==='F'?'_c':'_b',g:[null,null],use:0,cs:null,ch:null};
+    const sk='#'+new THREE.Color(...(b.skin==='d'?[0.16,0.08,0.05]:[0.46,0.26,0.18]).map((x,j)=>x*b.tone[j])).convertLinearToSRGB().getHexString();Q.dye=Q.dye.map(d=>d||sk);}
+  [L.shirt,L.pants,L.shoes]=Q.dye;L.lin=null;return L.pp=Q;
+}
 const ppArr=(K,o,n)=>new K(PPL.b,o,n);
 // the parts joined: positions in the look's build, each corner its dye, fabric and hair colours
 function ppMerge(T,Q,l){
@@ -6444,7 +6458,7 @@ function ppMerge(T,Q,l){
     for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3),w*e.ds[j]]);}
     const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
     const x0=p.cell,x1=Math.min(255,Math.round(e.rep)),x2=k==='lashes'||k==='beard'?255:0;
-    let wy=9;if(k==='bottom'){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
+    let wy=9;if(k==='bottom'&&!Q.swim){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
     // (a beard thins out to its edge: the points on an edge of one triangle only)
     let rim=null;if(k==='beard'){rim=new Uint8Array(V);const E=new Map();for(let i=0;i<e.nf*3;i++){const p0=R.I[i],p1=R.I[i%3===2?i-2:i+1],K=p0<p1?p0*65536+p1:p1*65536+p0;E.set(K,(E.get(K)||0)+1);}for(const [K,n] of E)if(n===1){rim[Math.floor(K/65536)]=1;rim[K%65536]=1;}}
     for(let i=0;i<V;i++){
@@ -6656,6 +6670,9 @@ function placePed(q,dt){
   const st=pedState(q),F=q.F||(q.puppet&&q.base==='Guard'?fst(q):null);if(q.puppet&&q.base==='Guard'&&q.speed>0.3){st.base='loco';st.speed=q.speed;}st.far=q.dc>40;st.busy=!!(F&&(F.lay.length||F.guard||F.doll||F.snap||F.look));st.back=F&&F.back;if(st.act&&ACT[st.act.n]&&!q.kn){st.act=null;if(q.mode!=='fight')st.speed=0;}
   if(q.stRole==='seller'&&q.dc>26&&!p.fresh&&!p.tsv)return;      // (a seller far off stands still)
   if(p.tsv)tillUnpose(p);
+  // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
+  if(q.mode==='led'&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}
+  if(p.rsv){for(const [b,x,r] of p.rsv.sv){b.position.copy(x);b.quaternion.copy(r);}p.rsv=null;}
   if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
   if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)
@@ -6784,6 +6801,7 @@ function updateUmbrellas(){
     for(let i=0;i<UMB.cap;i++)UMB.mesh.setColorAt(i,_cc.set(UMB.cols[i%UMB.cols.length]).convertSRGBToLinear());scene.add(UMB.mesh);}
   let n=0;
   if(on)for(const q of peds){
+    if(q.mode==='led'&&q.own&&q.own.pose)continue;
     if(q.dc===undefined||q.dc>120||q.mode==='knocked'||q.mode==='fight'||q.mode==='lounge'||q.coverT>0||q.fleeT>0)continue;
     if(q.umb===undefined)q.umb=Math.random()<0.6?1+Math.floor(Math.random()*UMB.cols.length):0;
     if(!q.umb||q.dF!==UMB.f||q.act||q.sit||q.seat||q.task&&q.task.L)continue;     // (only over someone drawn this frame)
@@ -7214,20 +7232,20 @@ function releaseSpot(c){
 // ---- the people who stay in one place (on the beach, at its restaurants, in the market) are drawn many at once, as simple figures that hold still: those
 // near the camera are the game's own people instead, in the same places (o.q: this one is; o.gone: they were startled and left).
 // L: [distance, o] for those there now; R, N: how near, how many; how(o): {s: sex, b: what they do, y, beach, seat}. True when somebody changed
-const STILL={by:{},loose:[],LK:{},near(tag,L,R,N,how){const cx=camera.position.x,cz=camera.position.z,A=this.by[tag]||(this.by[tag]=new Set()),far=o=>Math.hypot(o.x-cx,o.z-cz);let ch=false;
+const STILL={by:{},loose:[],near(tag,L,R,N,how){const cx=camera.position.x,cz=camera.position.z,A=this.by[tag]||(this.by[tag]=new Set()),far=o=>Math.hypot(o.x-cx,o.z-cz);let ch=false;
   L.sort((a,b)=>a[0]-b[0]);const want=new Set();for(const [d,o] of L){if(want.size>=N)break;if(!o.gone&&d<R+(o.q?5:0))want.add(o);}
   for(const o of A){if(o.gone){if(far(o)>R+45){o.gone=0;A.delete(o);ch=true;}continue;}
     if(!peds.includes(o.q)||o.q.mode!==(o.led===undefined?'still':'led')||o.q.own!==o){if(peds.includes(o.q)){o.q.own=null;this.loose.push(o.q);}o.q=null;o.gone=1;continue;}
     if(!want.has(o)){removePed(o.q);o.q=null;A.delete(o);ch=true;}}
   let n=0;for(const o of want){if(o.q)continue;if(++n>4)break;const w=how(o),q=spawnPed(o.x,o.z,true);if(!q)break;
-    // (the ten people: on the sand those in light clothes; the one whose double is furthest away)
-    let S=PP_TEN[w.s];if(w.beach){S=this.LK[w.s]||(this.LK[w.s]=PP_TEN[w.s].filter(k=>/shorts|skirt|flared|flips|sandals/.test(ppLook({seed:k},w.s).parts.join(' '))));if(!S.length)S=PP_TEN[w.s];}
-    if(!o.look){let b=null,bd=-1;for(const k of S){let d=1e9;for(const e of peds)if(e!==q&&e.look&&e.look.seed===k&&e.look.female===(w.s==='F'))d=Math.min(d,(e.x-o.x)**2+(e.z-o.z)**2);d*=0.7+Math.random()*0.6;if(d>bd){bd=d;b=k;}}o.look={tid:null,female:w.s==='F',seed:b,shirt:TOPS[0],pants:PANTS[0],shoes:SHOES[0]};}
+    // (the ten people: on the sand in their swimwear; the one whose double is furthest away)
+    const S=PP_TEN[w.s];
+    if(!o.look){let b=null,bd=-1;for(const k of S){let d=1e9;for(const e of peds)if(e!==q&&e.look&&e.look.seed===k&&e.look.female===(w.s==='F'))d=Math.min(d,(e.x-o.x)**2+(e.z-o.z)**2);d*=0.7+Math.random()*0.6;if(d>bd){bd=d;b=k;}}o.look={tid:null,female:w.s==='F',seed:b,swim:w.beach?1+Math.floor(Math.random()*2):0,shirt:TOPS[0],pants:PANTS[0],shoes:SHOES[0]};}
     q.look=o.look;pickType(q);q.a=o.a;q.x=o.x;q.z=o.z;q.y=w.y;q.off=Math.random()*9;stopStill(q,w.b,1e9,o.a);if(w.seat)q.y+=0.45-seatInfo(q).h;if(o.led!==undefined){q.mode='led';q.task=null;q.led=o.led;q.base=w.b;}q.own=o;o.q=q;A.add(o);ch=true;}
   for(let i=this.loose.length-1;i>=0;i--){const q=this.loose[i];if(!peds.includes(q))this.loose.splice(i,1);else if(far(q)>80){removePed(q);this.loose.splice(i,1);}}
   return ch;},
   // (one that moves: where it is now, every frame)
-  lead(o,x,y,z,a){const q=o.q;if(!q||q.mode!=='led')return;q.x=x;q.y=y;q.z=z;q.a=a;}};
+  lead(o,x,y,z,a){const q=o.q;if(!q||q.mode!=='led')return;q.x=x;q.y=y;q.z=z;q.a=a;if(o.pose&&q.pm)placePed(q,0);}};      // (a rider goes with the machine in the same frame)
 function removePed(q){
   standUp(q);releaseModel(q);if(q.shop)shopperEnd(q);shopperDrop(q);
   let i=peds.indexOf(q);if(i>=0)peds.splice(i,1);i=WALKERS.indexOf(q);if(i>=0)WALKERS.splice(i,1);

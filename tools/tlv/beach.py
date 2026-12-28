@@ -90,7 +90,27 @@ area('r', asp, 20); area('c', osw.difference(Z_.buffer(.02)).difference(BU.buffe
 # the middle: the grey stone with its circles, from the wall to the street
 WT = unary_union([shp(a) for a in S['osm'] if a['k'] == 'water' and 'o' in a and shp(a).area > 150]).intersection(Z_).buffer(0); PO = unary_union([shp(a) for a in S['osm'] if a['c'] == 'swimming_pool' and 'o' in a]).intersection(Z_)
 WT = WT.difference(PO.buffer(1)); area('q', WT, 100); area('b', PO, 20); Z_ = Z_.difference(WT).difference(PO)
-area('p', OV(-790, 1040)); area('c', OV(1040, 1090)); cy = unary_union([g.buffer(1.3, cap_style=2) for q, g in seg if q['c'] == 'cycleway']).intersection(Z_)
+area('p', OV(-790, 1040)); area('c', OV(1040, 1090))
+# the cycle track, one line from the port to Jaffa: the municipality's own list of tracks (OpenStreetMap has none by the marina, at Gordon and along Charles Clore), and OpenStreetMap's line wherever it has one beside it
+cyl = unary_union([g for q, g in seg if q['c'] == 'cycleway']); trk = []
+for n in ('נמל ת"א מחבקוק עד שער ציון', 'טיילת 2397 מחבקוק  עד ככר אתרים', 'טיילת גורדון', 'בריכת גורדון', 'הרברט סמואל מבריכת גורדון עד גולדמן', "נחום גולדמן השלמת רצף צ'ארלס קלור", 'טיילת יפו'):
+    P = next(b[3] for b in S['muni']['bike'] if b[0] == n); trk += P if P[0][1] < P[-1][1] else P[::-1]
+trk = LineString(trk); L_ = []; k = 0
+for i in range(int(trk.length / 4) + 1):
+    p = trk.interpolate(i * 4); q = cyl.interpolate(cyl.project(p)); n = 1 if p.distance(q) < 11 else 0; k += max(-.2, min(.2, n - k)); q = q if n else p; L_.append((p.x + (q.x - p.x) * k, p.y + (q.y - p.y) * k))
+for _ in range(6): L_ = [L_[0]] + [tuple((a[j] + 2 * b[j] + c[j]) / 4 for j in (0, 1)) for a, b, c in zip(L_, L_[1:], L_[2:])] + [L_[-1]]
+# (the game's asphalt beside it is as wide as the street's lanes and parking need, and the lines are a metre or two off: where the track would lie on it, it keeps to its own pavement, up to 11 m toward the sea; only where it really crosses a street does it cross)
+azp = lambda k: unary_union([Polygon(r[0], [h for h in r[1:] if len(h) > 2]).buffer(0) for cx, cz, Q in AZ.get(k, []) for q in Q for r in [[[(cx + x, cz + z) for x, z in ring(t)] for t in q]] if len(r[0]) > 2 and min(p[0] for p in r[0]) < zb[2]])
+RDX = unary_union([azp('road').intersection(box(*zb))] + [LineString([(x / 10, z / 10) for x, z in e['p']]).buffer(e['w'] / 2, cap_style=2) for e in RJ['edges'] if min(p[0] for p in e['p']) / 10 < zb[2] and not e.get('br')]).buffer(0); prx = __import__('shapely.prepared', fromlist=['prep']).prep(RDX.buffer(1.6).union(BU.buffer(1.5)))
+for turn in range(7):
+    M_ = []
+    for x, z in L_: M_.append((next((d / 2 for d in range(23) if not prx.contains(Point(x - d / 2, z)) and x - d / 2 > at(list(zip(wx, zs)), z) + 2.2), 0)))
+    M_ = [max(M_[max(0, i - 2):i + 3]) for i in range(len(M_))]
+    for _ in range(4): M_ = [(M_[max(0, i - 1)] + 2 * m + M_[min(len(M_) - 1, i + 1)]) / 4 for i, m in enumerate(M_)]
+    L_ = [(x - m, z) for (x, z), m in zip(L_, M_)]
+trk = LineString(L_); trk = LineString([trk.interpolate(i * 4) for i in range(int(trk.length / 4) + 1)]); tkb = trk.buffer(9)
+cy = unary_union([trk.buffer(1.3, cap_style=2)] + [g.difference(tkb).buffer(1.3, cap_style=2) for q, g in seg if q['c'] == 'cycleway']).difference(RDX).difference(asp).difference(BU.buffer(.2))
+print('cycle track', round(trk.length), 'm; on the paving', round(trk.intersection(Z_).length), '; in houses', round(trk.intersection(BU).length, 1), '; on asphalt', round(trk.intersection(RDX.union(asp)).length), '; drawn', round(trk.intersection(cy).length))
 # Charles Clore: the wave mosaic along the sea, lawns, the paths between them, the round courts and the pools
 clo = OV(1090, 2330); wav = band(wx, off(wx, 13), 1255, 2140).buffer(1.5).buffer(-1.5).intersection(Z_); R = lambda t, p, r: Point(*px('B', t, p)).buffer(r * .375, 24)
 cir = {'t': [R(4, (355, 565), 70), R(6, (1315, 585), 32)], 'b': [R(5, (690, 880), 42), R(4, (753, 930 - 450), 18).intersection(Point(0, 0).buffer(.1)), R(5, (752, 930), 19)], 'c': [R(5, (865, 725), 32), R(7, (1500, 920), 40)]}
@@ -152,7 +172,11 @@ rk += polys(band(off(xs, -5), wx, 1170, 1800)); rk += polys(band(off(wx, -5), of
 RK = [[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).exterior.coords[:-1]] for q in rk if q.area > 30]
 # ---- the things, each [x, z, turn, ...] in decimetres and hundredths
 I = {}; nrm = lambda z: (lambda i: math.atan2(-(zs[i + 2] - zs[i - 2]), -(wx[i + 2] - wx[i - 2])))(min(NZ - 3, max(2, round((z - Z0) / DZ))))   # (facing the sea, off the wall)
-def put(n, x, z, a=0, *r): I.setdefault(n, []).append([round(x * 10), round(z * 10), round(a * 100), *r])
+CLR = dict(hex=2.6, pergola=4, food=3.2, bikes=2.6, kiosk=4, gym=4, play=6, tent=2.5)       # (how far a thing stands from the cycle track's middle: one nearer steps aside)
+def put(n, x, z, a=0, *r):
+    p = Point(x, z); m = CLR.get(n, 1.95); q = trk.distance(p)
+    if q < m and n not in ('lampP',): c = trk.interpolate(trk.project(p)); e = trk.interpolate(trk.project(p) + .5); u, v = (x - c.x, z - c.y) if q > .05 else (c.y - e.y, e.x - c.x); l = math.hypot(u, v) or 1; x, z = c.x + u / l * m, c.y + v / l * m
+    I.setdefault(n, []).append([round(x * 10), round(z * 10), round(a * 100), *r])
 sea = lambda z: math.atan2(-1, 0) + 0; along = lambda z: (lambda i: math.atan2(wx[i + 2] - wx[i - 2], zs[i + 2] - zs[i - 2]))(min(NZ - 3, max(2, round((z - Z0) / DZ))))
 for s, t, L in RD.PERGOLA:
     for p in L: x, z = px(s, t, p); put('pergola', x, z, along(z))
@@ -244,17 +268,11 @@ dk = unary_union([Point(*px(s, t, (x, z))).buffer(max(a, b) * (.2667 if s == 'A'
 for i in range(NZ - 1):
     z = zs[i] + 2.5; q = Point((wx[i] + wx[i + 1]) / 2, z); w = wx[i] - xs[i]
     edge.append('r' if dk.contains(q) else 's' if -785 < z < 1050 and w > 12 else 'b' if -1010 < z < -785 else 'r' if -2350 < z < -1838 or -1500 < z < -1010 else 'w' if z < 1090 and z > -1838 else '.')
-# the cycle track's line, by z (0: none there)
-cyl = unary_union([g for q, g in seg if q['c'] == 'cycleway']); cyx = []
-for z, w, e in zip(zs, wx, ex):
-    g = cyl.intersection(LineString([(w + 2, z), (e + 1, z)])); cyx.append(min((q.coords[0][0] for q in getattr(g, 'geoms', [g]) if not q.is_empty), default=0))
-# (its broken white middle line, 1.2 m of every 3.6)
-DS = []
-for q, g in seg:
-    if q['c'] == 'cycleway' and g.intersects(Z_):
-        for i in range(int(g.length / 3.6)):
-            a, b = g.interpolate(i * 3.6 + .6), g.interpolate(i * 3.6 + 1.8)
-            if Z_.contains(a) and Z_.contains(b) and not allc.contains(a): DS.append([round(v * 100) for v in (a.x, a.y, b.x, b.y)])
+# (the cycle track's broken white middle line, 1.2 m of every 3.6)
+DS = []; dz_ = cy.difference(allc)
+for i in range(int(trk.length / 3.6)):
+    a, b = trk.interpolate(i * 3.6 + .6), trk.interpolate(i * 3.6 + 1.8)
+    if dz_.contains(a) and dz_.contains(b): DS.append([round(v * 100) for v in (a.x, a.y, b.x, b.y)])
 # (houses of the map that stand where the decks, the shades and the lifeguards are: the models here take their place)
 hide = []
 for f in sorted(os.listdir(os.path.join(D, '../../city/assets/tlv/'))):
@@ -318,6 +336,6 @@ for z in range(-560, 1010, 9):
     x = at(list(zip(ex, zs)), z) - 2.4
     if min(math.hypot(x - u, z - v) for u, v in hw) > 6.5 and not any(g.distance(Point(x, z)) < 3 for g in ho): put('treeW', x, z, (z * 37 % 628) / 100, 100)
 d = lambda A: [round(v * 10) for v in A]
-B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), terr=TE, hide=hide, fx=FX, dune=DU, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
+B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, trk=[[round(x * 10), round(z * 10)] for x, z in trk.coords], terr=TE, hide=hide, fx=FX, dune=DU, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
 json.dump(B, open(O + 'beach.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('terraces', len(TE), 'palms', len(I['treeW']), 'areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))

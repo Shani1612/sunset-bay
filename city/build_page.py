@@ -76,7 +76,7 @@ function loadB64(url,onLoad,onProgress,onError){
   }).catch(bad);
 }"""
 s = s.replace(anchor, loader, 1)
-for m in ('streetbits', 'signals', 'beach', 'seafront', 'carmel', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq'):
+for m in ('streetbits', 'signals', 'beach', 'seafront', 'ride', 'carmel', 'player', 'tlvkit', 'tlvlm', 'tlvlmd', 'dzsq'):
     a = "gltfL.load('assets/%s.glb'," % m
     assert s.count(a) == 1, a
     s = s.replace(a, "loadB64('assets/%s.glb'," % m)
@@ -109,6 +109,11 @@ s = s.replace(a, '<script>\n' + t + '\n</script>')
 a = '<script src="beach/beach.js"></script>'
 assert s.count(a) == 1, a
 t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'beach', 'beach.js'), encoding='utf-8').read()
+assert '</script' not in t
+s = s.replace(a, '<script>\n' + t + '\n</script>')
+a = '<script src="beach/ride.js"></script>'
+assert s.count(a) == 1, a
+t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'beach', 'ride.js'), encoding='utf-8').read()
 assert '</script' not in t
 s = s.replace(a, '<script>\n' + t + '\n</script>')
 a = '<script src="carmel/carmel.js"></script>'

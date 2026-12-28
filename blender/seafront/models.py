@@ -319,12 +319,54 @@ def bikes(K, G):
             with K.at(0, 0, 0, rz=3): bike(K, TEAL)
             K.tube([(-.13, .93, .60), (.13, .93, .60), (.13, .80, .60), (-.13, .80, .60)], .006, STL, 4, 0, False, True); K.box(-.13, .13, .70, .71, .43, .72, STL, .003)
             for q in np.linspace(-.13, .13, 6): K.tube([(q, .70, .72), (q * 1.12, .93, .75)], .003, STL, 3); K.tube([(q, .70, .43), (q * 1.12, .93, .42)], .003, STL, 3)
-def ebike(K, G): bike(K, C('#25282b', -1), True)
-def scoot(K, G):
-    for z in (.50, -.48): K.ring((0, .11, z), .082, .028, BLK, 'x', 22, 8); K.tube([(-.026, .11, z), (.026, .11, z)], .058, STL, 14)
-    K.box(-.085, .085, .115, .165, -.38, .34, DRK, .018); K.box(-.075, .075, .165, .170, -.34, .28, RUB, .002); K.tube([(0, .14, .30), (0, .19, .40), (0, .30, .455)], .028, DRK, 10, .05); K.tube([(0, .20, .475), (0, .32, .455), (0, 1.10, .345)], [.024, .024, .019], C('#d8d8d4', -1), 12)
-    for s in (-1, 1): K.tube([(s * .045, .11, .50), (s * .045, .20, .478), (0, .215, .474)], .011, DRK, 7, .02); K.tube([(s * .14, 1.115, .33), (s * .25, 1.105, .30)], .017, BLK, 9)
-    K.tube([(-.25, 1.105, .30), (0, 1.12, .345), (.25, 1.105, .30)], .012, ALU, 9, .08); K.box(-.03, .03, 1.115, 1.145, .31, .38, BLK, .01); K.tube([V(0, .11, -.48) + V(0, math.cos(t), -math.sin(t)) * .125 for t in np.linspace(-.6, 1.3, 7)], .02, DRK, 6); K.lathe(0, .375, [(.018, .93), (.018, .97)], PW, 8); K.box(-.012, .012, .185, .205, -.62, -.60, RED, .004)
+# ---- what is ridden: the frame at rest; the wheels, the cranks and one pedal are pieces of their own, about their own axles, which the game turns
+# (the same places are in city/beach/ride.js: RIDE)
+def rideF(K, G):               # (an electric bicycle: fat small wheels, the battery in the down tube, wide bars; the bottom bracket at 0, .285, 0)
+    k = C('#25282b', -1); r = .30; a, b, bb = V(0, r, .57), V(0, r, -.50), V(0, .285, 0); ht, hb = V(0, .84, .385), V(0, .66, .447); st, sd = V(0, .67, -.140), V(0, .805, -.185)
+    ax = unit(ht - hb); K.tube([hb - ax * .02, ht + ax * .02], .027, k, 14); K.tube([hb - ax * .035, hb - ax * .018], .032, BLK, 12); K.tube([ht + ax * .018, ht + ax * .034], .031, BLK, 12)
+    K.tube([hb + V(0, .03, -.01), V(0, .40, .17), bb], .034, k, 12, .05); K.obox(V(0, .515, .235), rot('x', -43), (.034, .036, .15), BLK, .014); K.obox(V(0, .553, .20), rot('x', -43), (.012, .004, .05), C('#3f8f5a', -4), .001)
+    K.tube([ht - ax * .03, st - V(0, .05, .0)], .022, k, 12); K.tube([bb, st], .019, k, 12); K.tube([st, sd], .014, ALU, 10); K.tube([st - V(0, .012, 0), st + V(0, .010, 0)], .024, BLK, 10)
+    for s in (-1, 1):
+        K.tube([bb + V(s * .035, 0, -.02), V(s * .062, .30, -.30), b + V(s * .066, 0, 0)], .012, k, 8, .05); K.tube([st + V(s * .012, -.06, 0), b + V(s * .066, .02, .01)], .009, k, 8)
+        K.tube([hb - ax * .05 + V(s * .058, -.01, .004), a + V(s * .058, .13, -.045)], .019, ALU, 10); K.tube([a + V(s * .058, .16, -.055), a + V(s * .058, .0, 0)], .023, k, 10)
+        K.tube([(0, 1.005, .325), (s * .10, 1.040, .335), (s * .19, 1.052, .270), (s * .305, 1.045, .115)], .0125, BLK, 9, .05); K.tube([(s * .213, 1.050, .240), (s * .309, 1.045, .110)], .0175, RUB, 11)
+        K.tube([(s * .19, 1.040, .292), (s * .235, 1.028, .285), (s * .300, 1.020, .200)], .005, ALU, 6, .02); K.tube([(s * .185, 1.045, .31), (s * .06, .95, .42), (0, .80, .435)], .0035, BLK, 5, .08)
+        K.box(s * .058 - .010, s * .058 + .010, r - .018, r + .018, .552, .588, STL, .004); K.box(s * .066 - .010, s * .066 + .010, r - .018, r + .018, -.518, -.482, STL, .004)
+    K.tube([hb - ax * .05 + V(-.06, -.012, .004), hb - ax * .05 + V(.06, -.012, .004)], .022, k, 9); K.tube([ht + ax * .03, (0, 1.005, .325)], .017, BLK, 11); K.box(-.032, .032, .985, 1.03, .30, .35, BLK, .008); K.obox(V(.0, 1.062, .325), rot('x', -28), (.036, .004, .022), GLS, .002)
+    K.sheet(lambda u, v: V((v - .5) * (.25 * (1 - u) ** .8 + .042), .835 + .022 * (1 - u) ** 3 - .060 * abs(2 * v - 1) ** 2.4, lerp(-.335, -.055, u)), 14, 10, RUB); K.box(-.03, .03, .795, .818, -.26, -.13, BLK, .008)
+    for q, z0, a0, a1 in ((b, 1, -1.45, 1.05), (a, 1, -.95, .75)): K.sheet(lambda u, v, q=q, a0=a0, a1=a1: q + V((v - .5) * .066, (r + .030 - .012 * abs(2 * v - 1) ** 2) * math.cos(lerp(a0, a1, u)), (r + .030 - .012 * abs(2 * v - 1) ** 2) * math.sin(lerp(a0, a1, u))), 6 if kit.LO else 16, 4, BLK)
+    K.tube([(0, .628, -.52), (0, .640, -.36), st - V(0, .02, 0)], .007, BLK, 6); K.tube([bb - V(.045, 0, 0), bb + V(.045, 0, 0)], .032, ALU, 14); K.box(.050, .056, .388, .393, -.44, -.04, BLK, .001)
+    for y0, y1 in ((.375, .352), (.195, .252)): K.tube([(.056, y0, 0), (.056, y1, -.50)], .0045, BLK, 4)
+    K.tube([(-.06, .30, -.44), (-.10, .30, -.40), (-.12, .295, -.16)], .008, BLK, 6); K.box(-.022, .022, .625, .665, -.545, -.525, RED, .006); K.tube([(0, .735, .47), (0, .735, .515)], .030, BLK, 14); K.tube([(0, .735, .512), (0, .735, .518)], .026, PW, 14)
+    for s in (-1, 1): K.tube([b + V(s * .070, .01, 0), b + V(s * .030, .285, -.15)], .0035, BLK, 5); K.tube([a + V(s * .070, .01, 0), a + V(s * .030, .30, .11)], .0035, BLK, 5)
+def rideW(K, G):               # (a wheel: its axle at 0)
+    r = .30; K.ring((0, 0, 0), r - .031, .031, RUB, 'x', 20 if kit.LO else 40, 6 if kit.LO else 12); K.ring((0, 0, 0), r - .068, .014, BLK, 'x', 20 if kit.LO else 40, 6); K.tube([(-.05, 0, 0), (.05, 0, 0)], .050, DRK, 16); K.ring((-.044, 0, 0), .078, .003, STL, 'x', 24, 4)
+    n = 8 if kit.LO else 20
+    for i in range(n): t = i / n * TAU; q = .35 * (-1) ** (i // 2); K.tube([V(.034 * (-1) ** i, math.cos(t + q) * .046, math.sin(t + q) * .046), V(0, math.cos(t) * (r - .062), math.sin(t) * (r - .062))], .0021, STL, 3 if kit.LO else 5, caps=False)
+def rideC(K, G):               # (the cranks and the chain ring, about the bottom bracket: the left one, +x, forward)
+    for s in (-1, 1): K.tube([(s * .062, 0, 0), (s * .072, 0, s * .08), (s * .078, 0, s * .155)], .0125, ALU, 9, .02); K.tube([(s * .050, 0, 0), (s * .078, 0, 0)], .019, ALU, 12); K.tube([(s * .070, 0, s * .155), (s * .086, 0, s * .155)], .015, ALU, 10)
+    K.ring((.056, 0, 0), .090, .0055, STL, 'x', 32, 5)
+    for i in range(5): t = i / 5 * TAU; K.tube([(.056, 0, 0), (.056, math.cos(t) * .088, math.sin(t) * .088)], .007, ALU, 6)
+def rideP(K, G):               # (a pedal, level: its spindle at 0)
+    K.tube([(-.052, 0, 0), (.052, 0, 0)], .008, STL, 8)
+    for z in (-.040, .040): K.box(-.050, .050, -.011, .011, z - .008, z + .008, BLK, .004)
+    for x in (-.046, 0, .046): K.box(x - .006, x + .006, -.011, .011, -.046, .046, BLK, .003)
+    for z in (-.0485, .0485): K.box(-.028, .028, -.006, .006, z - .0015, z + .0015, PW, .001)
+def scotF(K, G):               # (an electric scooter: a wide grippy deck, a leaning stem, bars with grips, brake and lamp; its wheels are scotW)
+    W = C('#c9ccc8', -1); K.box(-.088, .088, .100, .158, -.36, .36, DRK, .020); K.box(-.078, .078, .158, .164, -.33, .32, RUB, .002)
+    for i in range(0 if kit.LO else 15): K.box(-.070, .070, .163, .1665, -.31 + i * .043, -.297 + i * .043, BLK, .001)
+    K.tube([(0, .130, .32), (0, .165, .43), (0, .30, .505)], .032, DRK, 12, .06); q0, q1 = V(0, .225, .530), V(0, 1.125, .380); K.tube([q0, V(0, .40, .501), q1], [.029, .027, .022], W, 14); K.tube([V(0, .40, .501), V(0, .45, .4927)], .034, BLK, 12)
+    for s in (-1, 1):
+        K.tube([(s * .050, .115, .565), (s * .050, .215, .535), (0, .245, .527)], .013, DRK, 9, .03); K.tube([(s * .050, .115, -.50), (s * .055, .135, -.38), (s * .050, .135, -.32)], .013, DRK, 9, .02)
+        K.tube([(0, 1.135, .378), (s * .10, 1.150, .372), (s * .31, 1.140, .315)], .0135, BLK, 10, .05); K.tube([(s * .185, 1.147, .350), (s * .312, 1.140, .3145)], .0185, RUB, 12)
+    K.tube([(.165, 1.136, .372), (.205, 1.126, .388), (.285, 1.120, .362)], .005, ALU, 6, .02); K.tube([(.16, 1.14, .37), (.05, 1.08, .43), (0, .95, .43)], .0035, BLK, 5, .08); K.tube([(-.150, 1.140, .345), (-.150, 1.122, .325)], .010, C('#d8a43a', -4), 8)
+    K.box(-.036, .036, 1.128, 1.158, .352, .412, BLK, .010); K.box(-.026, .026, 1.1565, 1.159, .362, .402, GLS, .001); K.tube([(0, 1.02, .405), (0, 1.018, .440)], .026, BLK, 14); K.tube([(0, 1.0178, .437), (0, 1.0176, .443)], .022, PW, 14)
+    for q, a0, a1 in ((V(0, .115, -.50), -1.25, 1.0), (V(0, .115, .565), -1.0, .7)): K.sheet(lambda u, v, q=q, a0=a0, a1=a1: q + V((v - .5) * .062, (.132 - .010 * abs(2 * v - 1) ** 2) * math.cos(lerp(a0, a1, u)), (.132 - .010 * abs(2 * v - 1) ** 2) * math.sin(lerp(a0, a1, u))), 6 if kit.LO else 14, 4, DRK)
+    K.box(-.016, .016, .150, .172, -.638, -.624, RED, .004); K.tube([(-.085, .10, .02), (-.105, .06, -.02), (-.11, .055, -.12)], .007, BLK, 6)
+def scotW(K, G):
+    K.ring((0, 0, 0), .086, .029, RUB, 'x', 16 if kit.LO else 30, 6 if kit.LO else 10); K.tube([(-.024, 0, 0), (.024, 0, 0)], .066, DRK, 18); K.tube([(-.040, 0, 0), (.040, 0, 0)], .022, STL, 12)
+    for s in (-1, 1):
+        for i in range(5): t = i / 5 * TAU; K.box(s * .025 - .002, s * .025 + .002, math.cos(t) * .043 - .007, math.cos(t) * .043 + .007, math.sin(t) * .043 - .007, math.sin(t) * .043 + .007, ALU, .001)
 # ---- the beach volleyball court: padded posts, a real net
 def volley(K, G):
     N = C('#1d1f20', -4)
@@ -439,5 +481,5 @@ def palmW(K, G):
             K.smooth([b, e(-1, .55), e(1, .55), e(0, 1.08)], [(0, 1, 2), (1, 3, 2)], sc(k, .8 + .4 * h01(j, i)))
 B = {k: bed(a, b, c) for k, a, b, c in (('bed0', '#b9643f', '#a6473a', C('#ece8de', 12)), ('bed1', '#3f6d9c', '#d9d2c2', C('#38679f', 12)), ('bed2', '#7a5aa0', '#d8cfc0', C('#6a4fa0', 12)))}
 ALL = dict(hex=hex, hexc0=hexc(['#d8b02c', '#b8382c', '#2f6fa8']), hexc1=hexc(['#c9402f', '#e0bd45', '#3d8a55']), pergola=pergola, sail=sail, guard=guard, guard_shut=guard_shut, food=food, bulbs=bulbs, disc=disc, bench=bench, bin=binn, shower=shower,
-    cabin=cabin, tap=tap, gym=gym, bikes=bikes, volley=volley, kiosk=kiosk, play=play, cabl=cabl, lav=lav, rail=rail, ebike=ebike, scoot=scoot, palmW=palmW,
+    cabin=cabin, tap=tap, gym=gym, bikes=bikes, volley=volley, kiosk=kiosk, play=play, cabl=cabl, lav=lav, rail=rail, rideF=rideF, rideW=rideW, rideC=rideC, rideP=rideP, scotF=scotF, scotW=scotW, palmW=palmW,
     **{'tent%d' % i: tent(c) for i, c in enumerate(('#2467a8', '#c6cf3a', '#dd7a2c', '#6db4d6'))}, **{k: v[0] for k, v in B.items()}, **{k + 'n': v[1] for k, v in B.items()})
