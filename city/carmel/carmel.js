@@ -297,7 +297,7 @@ const stand=()=>{const c=camera.position,b=C.busy(),R=MOBILE?26:70,n=POSE.map(()
 // (the walkers: slowly along the middle, each in its own lane, to a stall now and then, where they stop a while)
 const half=p=>cl(p[4]-2.9,0.75,1.1),near1=(x,z)=>{let b=1e9,s=0;C.mid.forEach((p,i)=>{const d=(p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z);if(d<b){b=d;s=i*4;}});return s;};
 const go=q=>{const o=q.cml;let s=near1(q.x,q.z);const P=[],k=2+Math.floor(Math.random()*4);if(s>420)o.d=-1;if(s<14)o.d=1;for(let i=0;i<k;i++){s+=o.d*(4+Math.random()*3);if(s<8||s>428)break;const p=C.at(s),h=half(p),f=(o.d>0?1:-1)*(0.12+o.f*0.8)*h+(Math.random()-0.5)*0.5;P.push({x:p[0]-p[3]*f,z:p[1]+p[2]*f});}
-  if(!P.length){o.d*=-1;const p=C.at(s+o.d*4);P.push({x:p[0],z:p[1]});}q.mode='path';q.path=P;q.spd=o.v;q.after=()=>{if(Math.random()<0.45){const e=P[P.length-1];let b=9,B0=null;for(const S of ST){if(S.kind!=='stall')break;if(!C.op[S.i])continue;const c=S.L((o.f-0.5)*1.2,3.02),d=Math.hypot(c[0]-e.x,c[1]-e.z);if(d<b){b=d;B0=[S,c];}}
+  if(!P.length){o.d*=-1;const p=C.at(s+o.d*4);P.push({x:p[0],z:p[1]});}const e=P[P.length-1];q.mode='path';q.path=P;q.spd=o.v;q.after=()=>{if(Math.random()<0.45){let b=9,B0=null;for(const S of ST){if(S.kind!=='stall')break;if(!C.op[S.i])continue;const c=S.L((o.f-0.5)*1.2,3.02),d=Math.hypot(c[0]-e.x,c[1]-e.z);if(d<b){b=d;B0=[S,c];}}
       if(B0&&b<4){q.path=[{x:B0[1][0],z:B0[1][1]}];q.after=()=>stopStill(q,Math.random()<0.6?'Look':'Talk',2.5+Math.random()*7,B0[0].a+Math.PI);return;}}go(q);};};
 C.next=q=>{if(!q.cml)return false;go(q);return true;};
 // (deliveries: slow scooters in the lanes at the market's edges, up to its corner and back)
