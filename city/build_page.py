@@ -44,7 +44,11 @@ function gunz(s){let p=10,f=s[3],B=0,n=0,o=0;if(f&4)p+=2+s[p]+(s[p+1]<<8);if(f&8
     for(;;){const y=sym(lt);if(y<256)out[o++]=y;else if(y===256)break;else{let l=LB[y-257]+bits(LX[y-257]);const d=sym(dt),e=DB[d]+bits(DX[d]);while(l--){out[o]=out[o-e];o++;}}}}
   return out;}
 // (base64 to bytes, half a megabyte at a time, a pause after each: a big model decoded in one go froze the game)
-async function b64Bytes(t){const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWith('==')?2:t.endsWith('=')?1:0)),S=1<<19;let o=0;
+async function b64Bytes(t){if(t[0]==='~'){      // (tools/test/b91.py's denser letters: 13 bits in every two)
+    const e=t.indexOf(':'),N=+t.slice(1,e),b=new Uint8Array(N),V=new Uint8Array(128);let v=0;for(let c=33;c<127;c++)if(c!==34&&c!==60&&c!==92)V[c]=v++;
+    let o=0,q=0,w=0;for(let i=e+1;i<t.length;i+=2){q=(q<<13)|(V[t.charCodeAt(i)]+V[t.charCodeAt(i+1)]*91);w+=13;while(w>=8&&o<N){w-=8;b[o++]=(q>>w)&255;}q&=(1<<w)-1;if((i-e-1)%1048576===1048574)await new Promise(r=>setTimeout(r,0));}
+    return b;}
+  const n=t.length,b=new Uint8Array((n>>2)*3-(t.endsWith('==')?2:t.endsWith('=')?1:0)),S=1<<19;let o=0;
   for(let i=0;i<n;i+=S){const c=t.slice(i,i+S);if(Uint8Array.fromBase64){const p=Uint8Array.fromBase64(c);b.set(p,o);o+=p.length;}else{const d=atob(c);for(let k=0;k<d.length;k++)b[o++]=d.charCodeAt(k);}
     if(i+S<n)await new Promise(r=>setTimeout(r,0));}
   return b;}
