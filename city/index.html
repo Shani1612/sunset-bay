@@ -7236,7 +7236,8 @@ const STILL={by:{},loose:[],near(tag,L,R,N,how){const cx=camera.position.x,cz=ca
   for(const o of A){if(o.gone){if(far(o)>R+45){o.gone=0;A.delete(o);ch=true;}continue;}
     if(!peds.includes(o.q)||o.q.mode!==(o.led===undefined?'still':'led')||o.q.own!==o){if(peds.includes(o.q)){o.q.own=null;this.loose.push(o.q);}o.q=null;o.gone=1;continue;}
     if(!want.has(o)){removePed(o.q);o.q=null;A.delete(o);ch=true;}}
-  let n=0;for(const o of want){if(o.q)continue;if(++n>4)break;const w=how(o),q=spawnPed(o.x,o.z,true);if(!q)break;
+  let n=0;for(const o of want){if(o.q)continue;if(!player.car&&Math.abs(o.x-player.x)<0.62&&Math.abs(o.z-player.z)<0.62&&Math.hypot(o.x-player.x,o.z-player.z)<0.62){o.gone=1;A.add(o);ch=true;continue;}      // (the player stands in his place)
+    if(++n>4)break;const w=how(o),q=spawnPed(o.x,o.z,true);if(!q)break;
     // (the ten people: on the sand in their swimwear; the one whose double is furthest away)
     const S=PP_TEN[w.s];
     if(!o.look){let b=null,bd=-1;for(const k of S){let d=1e9;for(const e of peds)if(e!==q&&e.look&&e.look.seed===k&&e.look.female===(w.s==='F'))d=Math.min(d,(e.x-o.x)**2+(e.z-o.z)**2);d*=0.7+Math.random()*0.6;if(d>bd){bd=d;b=k;}}o.look={tid:null,female:w.s==='F',seed:b,swim:w.beach?1+Math.floor(Math.random()*2):0,shirt:TOPS[0],pants:PANTS[0],shoes:SHOES[0]};}
@@ -8531,7 +8532,7 @@ function solidStep(dt){
   if(foot){const L=walkersNear(player.x,player.z,1.4).filter(q=>q.ped&&q!==player&&solidPed(q)&&Math.abs((q.y===undefined?py:q.y)-py)<=1.1);
     // (three rounds: out of one, perhaps into the next; what is left is the player's, and nobody is pushed into a wall)
     for(let n=0;n<4;n++){let any=false;for(const q of L){
-      const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose&&q.mode==='still',m=sit?0.45:R_P*2,dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001;if(d>=m)continue;any=true;
+      const sit=q.sit||q.till||q.stRole==='seller'||q.base&&/Sit|Lounge/.test(q.base)||q.own&&q.own.pose&&q.mode==='still',m=q.sit||q.base&&/Sit|Lounge/.test(q.base)?0.45:R_P*2,dx=q.x-player.x,dz=q.z-player.z,d=Math.hypot(dx,dz)||0.001;if(d>=m)continue;any=true;
       const e=m-d,nx=d<0.002?Math.sin(player.a):dx/d,nz=d<0.002?Math.cos(player.a):dz/d;
       if(!n&&!sit&&!player.act&&q.mode!=='fight'){const sp=q.speed||0,b=q.bp,rx=mvx-Math.sin(q.a)*sp-(b?b.vx:0),rz=mvz-Math.cos(q.a)*sp-(b?b.vz:0),into=rx*nx+rz*nz;
         if(into>0.7&&!(q.own&&q.own.pose))bump(q,nx,nz,rx,rz);
