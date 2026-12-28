@@ -1431,7 +1431,7 @@ let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG||!BCH.glb)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -6712,17 +6712,18 @@ function crowdSets(T,src,g0,{tex,rows,W,R,nb}){
       'attribute vec3 aShirt;attribute vec3 aPants;attribute vec3 aShoes;'+(MOD?'attribute vec3 aSkin;attribute vec3 aHair;':'')+'varying vec3 vTint;\n'+
       'mat4 crowdBone(float i){float x=i*4.0;float y=(aRow+0.5)/boneTexSize.y;\n'+
       ' return mat4(texture2D(boneTex,vec2((x+0.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+1.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+2.5)/boneTexSize.x,y)),texture2D(boneTex,vec2((x+3.5)/boneTexSize.x,y)));}\n'+sh.vertexShader;
+    const FC=MOD&&normals;if(FC){sh.uniforms.uNy={value:CML.NY[T.info.mod]||1.7};sh.vertexShader='uniform float uNy;varying vec4 vF4;varying vec3 vHr;varying float vQ;\n'+sh.vertexShader;}      // (their faces, see CML.FACE)
     const skin='mat4 cSkin=skinWeight.x*crowdBone(skinIndex.x)+skinWeight.y*crowdBone(skinIndex.y)+skinWeight.z*crowdBone(skinIndex.z)+skinWeight.w*crowdBone(skinIndex.w);\n'+
-      (T.own?'vTint=vec3(1.0);\n':'float cSlot=floor(uv.x*8.0);vTint=cSlot<0.5?aShirt:(cSlot<1.5?aPants:(cSlot<2.5?aShoes:'+(MOD?'(cSlot<3.5?aSkin:aHair)':'vec3(1.0)')+'));\n');
+      (T.own?'vTint=vec3(1.0);\n':'float cSlot=floor(uv.x*8.0);vTint=cSlot<0.5?aShirt:(cSlot<1.5?aPants:(cSlot<2.5?aShoes:'+(MOD?'(cSlot<3.5?aSkin:aHair)':'vec3(1.0)')+'));\n')+(FC?'vF4=vec4(position-vec3(0.0,uNy,0.0),cSlot);vHr=aHair;vQ=fract(aShirt.x*91.0+aHair.y*57.0)*6.28;vec3 cPos=position;if(cSlot>2.5&&cSlot<3.5&&position.y<uNy-0.31)cPos-=normal*0.012;\n':'vec3 cPos=position;\n');
     if(normals){sh.vertexShader=sh.vertexShader.replace('#include <beginnormal_vertex>',skin+'vec3 objectNormal=normalize((cSkin*vec4(normal,0.0)).xyz);');
-      sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');}
-    else sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(cSkin*vec4(position,1.0)).xyz;');
-    sh.fragmentShader='varying vec3 vTint;\n'+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vTint;');
+      sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>','vec3 transformed=(cSkin*vec4(cPos,1.0)).xyz;');}
+    else sh.vertexShader=sh.vertexShader.replace('#include <begin_vertex>',skin+'vec3 transformed=(cSkin*vec4(cPos,1.0)).xyz;');
+    sh.fragmentShader='varying vec3 vTint;\n'+(FC?'varying vec4 vF4;varying vec3 vHr;varying float vQ;\n'+CML.FN+'\n':'')+sh.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\n diffuseColor.rgb*=vTint;'+(FC?'{float s=floor(vF4.w+0.5);vec3 vF=vF4.xyz,p=vF;if(s<1.5)diffuseColor.rgb*=0.86+0.15*pV(p*vec3(9.0,16.0,9.0))+0.06*pV(p*30.0);else if(s>3.5)diffuseColor.rgb*=0.72+0.5*pV(p*vec3(150.0,9.0,150.0));else if(s>2.5){'+CML.FACE('vHr')+'}}':''));
     if(normals){sh.uniforms.peopleExposure=PEOPLE_U.peopleExposure;     // (seen as the people near by are: Blender's AgX)
       sh.fragmentShader=AGX_GLSL+sh.fragmentShader.replace('#include <tonemapping_fragment>','gl_FragColor.rgb=agxPeople(gl_FragColor.rgb);');}
   };
   const mat=new THREE.MeshStandardMaterial({vertexColors:!!g0.attributes.color,roughness:0.82,metalness:0,map:T.own&&src.material.map||null});mat.onBeforeCompile=sh=>inject(sh,true);
-  mat.customProgramCacheKey=()=>MOD?'crowdMod':T.own?'crowdOwn':'crowd';
+  mat.customProgramCacheKey=()=>MOD?'crowdMod2':T.own?'crowdOwn':'crowd';
   const dmat=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});dmat.onBeforeCompile=sh=>inject(sh,false);dmat.customProgramCacheKey=()=>MOD?'crowdDM':'crowdD';
   // two sets: near the camera with shadows, further without (each with its people's frames and clothes)
   const mk=shadow=>{
@@ -7210,6 +7211,23 @@ function releaseSpot(c){
   if(c.fetch){const q=c.fetch;c.fetch=null;if(q.car===c){q.car=null;if(peds.includes(q))joinNearestLoop(q);}}
   c.leaveT=0;c.outT=0;
 }
+// ---- the people who stay in one place (on the beach, at its restaurants, in the market) are drawn many at once, as simple figures that hold still: those
+// near the camera are the game's own people instead, in the same places (o.q: this one is; o.gone: they were startled and left).
+// L: [distance, o] for those there now; R, N: how near, how many; how(o): {s: sex, b: what they do, y, beach, seat}. True when somebody changed
+const STILL={by:{},loose:[],LK:{},near(tag,L,R,N,how){const cx=camera.position.x,cz=camera.position.z,A=this.by[tag]||(this.by[tag]=new Set()),far=o=>Math.hypot(o.x-cx,o.z-cz);let ch=false;
+  L.sort((a,b)=>a[0]-b[0]);const want=new Set();for(const [d,o] of L){if(want.size>=N)break;if(!o.gone&&d<R+(o.q?5:0))want.add(o);}
+  for(const o of A){if(o.gone){if(far(o)>R+45){o.gone=0;A.delete(o);ch=true;}continue;}
+    if(!peds.includes(o.q)||o.q.mode!==(o.led===undefined?'still':'led')||o.q.own!==o){if(peds.includes(o.q)){o.q.own=null;this.loose.push(o.q);}o.q=null;o.gone=1;continue;}
+    if(!want.has(o)){removePed(o.q);o.q=null;A.delete(o);ch=true;}}
+  let n=0;for(const o of want){if(o.q)continue;if(++n>4)break;const w=how(o),q=spawnPed(o.x,o.z,true);if(!q)break;
+    // (the ten people: on the sand those in light clothes; the one whose double is furthest away)
+    let S=PP_TEN[w.s];if(w.beach){S=this.LK[w.s]||(this.LK[w.s]=PP_TEN[w.s].filter(k=>/shorts|skirt|flared|flips|sandals/.test(ppLook({seed:k},w.s).parts.join(' '))));if(!S.length)S=PP_TEN[w.s];}
+    if(!o.look){let b=null,bd=-1;for(const k of S){let d=1e9;for(const e of peds)if(e!==q&&e.look&&e.look.seed===k&&e.look.female===(w.s==='F'))d=Math.min(d,(e.x-o.x)**2+(e.z-o.z)**2);d*=0.7+Math.random()*0.6;if(d>bd){bd=d;b=k;}}o.look={tid:null,female:w.s==='F',seed:b,shirt:TOPS[0],pants:PANTS[0],shoes:SHOES[0]};}
+    q.look=o.look;pickType(q);q.a=o.a;q.x=o.x;q.z=o.z;q.y=w.y;q.off=Math.random()*9;stopStill(q,w.b,1e9,o.a);if(w.seat)q.y+=0.45-seatInfo(q).h;if(o.led!==undefined){q.mode='led';q.task=null;q.led=o.led;q.base=w.b;}q.own=o;o.q=q;A.add(o);ch=true;}
+  for(let i=this.loose.length-1;i>=0;i--){const q=this.loose[i];if(!peds.includes(q))this.loose.splice(i,1);else if(far(q)>80){removePed(q);this.loose.splice(i,1);}}
+  return ch;},
+  // (one that moves: where it is now, every frame)
+  lead(o,x,y,z,a){const q=o.q;if(!q||q.mode!=='led')return;q.x=x;q.y=y;q.z=z;q.a=a;}};
 function removePed(q){
   standUp(q);releaseModel(q);if(q.shop)shopperEnd(q);shopperDrop(q);
   let i=peds.indexOf(q);if(i>=0)peds.splice(i,1);i=WALKERS.indexOf(q);if(i>=0)WALKERS.splice(i,1);
@@ -7514,6 +7532,7 @@ function updatePed(q,dt){
   if(q.coverT>0&&q.mode!=='knocked'&&q.mode!=='fight'){pedCover(q,dt);return;}
   if(q.mode==='knocked'){downStep(q,dt);
   }else if(q.mode==='fight'){speed=updateFight(q,dt);
+  }else if(q.mode==='led'){speed=q.led;      // (moved by whose they are: the beach's riders, the market's walkers)
   }else if(q.mode==='wait'){
   }else if(q.mode==='still'){const T=q.task;if(q.mv)speed=sellStep(q,dt);T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0){if(T.done){q.task=null;q.base=null;T.done();}else standUp(q);}
   }else if(q.mode==='path'){
