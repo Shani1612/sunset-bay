@@ -321,7 +321,7 @@ function tlvLampField(force){const F=LAMPF,n=NIGHT.n*(BM.on?1+0.9*smoothS(500,24
   F.o.value.set(F.x,F.z,1/F.S,0);F.T.needsUpdate=true;renderer.initTexture(F.T);}      // (uploaded now, not in the middle of a frame)
 const MAX_ANISO=renderer.capabilities.getMaxAnisotropy();
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(60,1,0.2,2600);
+const camera=new THREE.PerspectiveCamera(60,1,0.2,2600);camera.layers.enable(7);      // (7: what the reflections' pictures leave out, the market's things)
 const SUN=new THREE.Vector3(-0.47,0.77,0.43).normalize();      // late morning, from the south-west (over the sea)
 scene.fog=new THREE.Fog(lc('#c9d8e8'),240,1700);
 // (the haze: as three's own up to about a kilometre, then it closes slowly, so that a city seen from a roof or the sea goes on to its
@@ -1431,7 +1431,7 @@ let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE});if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG||!BCH.glb)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -9859,7 +9859,7 @@ window.__city={stLock,hw:{WX,SHORE,JSK,jsNear,enterJetSki,leaveJetSki,canLeaveJe
       sun.intensity=4/Math.PI;sun.color.setRGB(1,1,1);
       const b=new THREE.Vector3(-0.3214,-0.5567,0.7660);SUN.set(b.x,b.z,-b.y);     // (Blender's toward-the-sun, in the game's axes)
       PEOPLE_U.peopleExposure.value=1;}
-    else if(!on&&STUDIO){camera.layers.set(0);sun.shadow.camera.layers.set(0);scene.background=STUDIO.bg;scene.environment=STUDIO.env;scene.fog=STUDIO.fog;
+    else if(!on&&STUDIO){camera.layers.set(0);camera.layers.enable(7);sun.shadow.camera.layers.set(0);scene.background=STUDIO.bg;scene.environment=STUDIO.env;scene.fog=STUDIO.fog;
       hemi.intensity=STUDIO.hemi;hemi.color.copy(STUDIO.hc);hemi.groundColor.copy(STUDIO.hg);sun.intensity=STUDIO.si;sun.color.copy(STUDIO.sc);SUN.copy(STUDIO.sun);PEOPLE_U.peopleExposure.value=PEOPLE_EXPOSURE;STUDIO=null;}
   }};
 

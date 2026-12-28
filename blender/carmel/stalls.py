@@ -303,3 +303,18 @@ def locker(K, G):      # (a shut stall: the tin box the counter becomes, its doo
     R = random.Random(5)
     for i in range(9):
         x, y, w, h = R.uniform(-1.05, .9), R.uniform(.35, 1.1), R.uniform(.10, .2), R.uniform(.12, .26); K.flat([(x, y, z1 + .001 + i * .0006), (x + w, y + R.uniform(-.01, .01), z1 + .001 + i * .0006), (x + w, y + h, z1 + .001 + i * .0006), (x, y + h, z1 + .001 + i * .0006)], C(['#d9d4c6', '#c9b46a', '#cfd6d8', '#b8604a'][R.randrange(4)], 3))
+@piece
+def moped(K, G):       # (a delivery scooter of no make, a box behind; wheels on the ground, its front to +z, 1.85 m long)
+    def wheel(z):
+        n = 20
+        for s in (-1, 1):
+            K.smooth([V(s * (.055 if j else .035), .23 + math.cos(i * TAU / n) * r, z + math.sin(i * TAU / n) * r) for j, r in ((0, .235), (1, .205), (1, .150)) for i in range(n)], [((a * n + i), (a * n + (i + 1) % n), ((a + 1) * n + (i + 1) % n), ((a + 1) * n + i))[::s] for a in range(2) for i in range(n)], BLK)
+            K.smooth([V(s * .03, .23 + math.cos(i * TAU / n) * r, z + math.sin(i * TAU / n) * r) for r in (.155, .02) for i in range(n)], [(i, (i + 1) % n, n + (i + 1) % n, n + i)[::s] for i in range(n)], GAL)
+        K.smooth([V(s * .035, .23 + math.cos(i * TAU / n) * .235, z + math.sin(i * TAU / n) * .235) for s in (-1, 1) for i in range(n)], [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)], BLK)
+    wheel(-.60); wheel(.62)
+    prof = [(-.78, .52, .14), (-.62, .74, .17), (-.30, .78, .17), (-.02, .70, .16), (.05, .40, .15)]     # (z, top, half width: the tail and the seat's body)
+    P = [V(s * w, y, z) for z, t, w in prof for s, y in ((-1, .34), (-1, t), (1, t), (1, .34))]; K.smooth(P, [(i * 4 + a, i * 4 + b, i * 4 + 4 + b, i * 4 + 4 + a) for i in range(4) for a, b in ((0, 1), (1, 2), (2, 3), (3, 0))] + [(3, 2, 1, 0), (16, 17, 18, 19)], OWN)
+    K.box(-.16, .16, .77, .85, -.62, .02, BLK, .03); K.box(-.17, .17, .26, .33, .0, .42, BLK, .01)
+    K.sheet(lambda u, v: V((u - .5) * (.40 - .10 * v), .30 + .62 * v, .44 + .02 * math.cos((u - .5) * 3) - .10 * v), 5, 4, OWN); K.box(-.13, .13, .84, .98, .30, .42, OWN, .03); K.box(-.07, .07, .86, .94, .41, .44, C('#e8e6da', 9), .02)
+    for s in (-1, 1): K.tube([(s * .05, .90, .36), (s * .33, 1.00, .26)], .014, BLK, 7); K.tube([(s * .20, .96, .32), (s * .28, 1.22, .34)], .006, BLK, 5); K.obox((s * .29, 1.25, .34), (.11, .07, .015), C('#9aa4aa', -2)) if hasattr(K, 'obox') and False else K.box(s * .29 - .05, s * .29 + .05, 1.21, 1.28, .335, .35, BLK, .01); K.tube([(s * .06, .75, .40), (s * .07, .23, .62)], .018, GAL, 7)
+    K.box(-.11, .11, .46, .50, .42, .86, OWN, .02); K.box(-.23, .23, .90, 1.32, -.98, -.52, C('#c8402a', 14), .03); K.box(-.18, .18, .84, .90, -.92, -.42, BLK, .005); K.box(-.05, .05, .62, .68, -.80, -.77, C('#8a1414', 9), .005); K.tube([(.13, .30, .0), (.16, .30, -.70)], .035, GAL, 8)
