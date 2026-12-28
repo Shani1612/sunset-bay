@@ -74,3 +74,8 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 אם המשתמש כותב 'תחזיר לחוף הקודם' (או משהו דומה): git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-beach: מאז ה-tag before-beach, כולל מחיקת הקבצים שהם הוסיפו. לא לגעת ב-commits אחרים. לבדוק שהמשחק עובד ולעשות push, בלי force push ובלי reset. אחרי זה למחוק את הסעיף הזה מ-CLAUDE.md.
 
 (ה-tag `before-beach` הוא ה-commit `739b7b5212ce62e1138b517c8cf7b3495c2b16ca`. אם ה-tag חסר בשרת, להשתמש ב-commit הזה.)
+
+## חזרה לשוק הקודם
+אם המשתמש כותב 'תחזיר לשוק הקודם': להחזיר את כל הקבצים שהשתנו בעבודת שוק הכרמל למצב של התגית before-carmel, למחוק את כל הקבצים, המודלים והטקסטורות החדשים שנוספו בשבילה, לבדוק שהמשחק עולה ועובד, לעשות commit ו-push. לא לגעת בשינויים שאינם של שוק הכרמל.
+
+(ה-tag `before-carmel` הוא ה-commit `645790dcb133d6a9e61627d313ad03c6869d246a`. אם ה-tag חסר בשרת, להשתמש ב-commit הזה. כל ה-commits של העבודה מתחילים ב-`carmel:`; הדרך: git revert שלהם מהחדש לישן, בלי force push ובלי reset.)
