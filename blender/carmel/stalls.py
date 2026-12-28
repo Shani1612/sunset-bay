@@ -366,8 +366,9 @@ def hangB(K, G):       # (bunches of bananas on a pole's hooks: the hooks' top a
                 a = i * TAU / 7 + t * .4; r = .10 + .02 * R.random(); y = -.10 - t * .10; k = sc(C('#e2b81e', -4), .85 + .25 * R.random()); c, s = math.cos(a), math.sin(a)
                 K.tube([(x + c * .015, y, s * .015), (x + c * r * .8, y - .05, s * r * .8), (x + c * r, y - .13, s * r), (x + c * r * .82, y - .20, s * r * .82)], [.008, .017, .018, .007], k, 6)
 @piece
-def hangG(K, G):       # (braids of garlic and dried peppers)
-    R = random.Random(4)
+def hangG(K, G):       # (braids of garlic and strings of dried peppers)
     for q in range(4):
-        x = -.36 + q * .24; red = q % 2
-        for i in range(16): a = i * 2.4; ball(K, x + math.cos(a) * .035, -.06 - i * .034, math.sin(a) * .035, .019 if red else .026, sc(C('#8a1a14' if red else '#e6dfd0', -4), .8 + .35 * R.random()), 6)
+        x = -.33 + q * .22; red = q % 2; k = C('#8a1a14' if red else '#ded5c0', -4); R0 = .034 if red else .050; n = 11 if red else 8; st = .55 / n; K.tube([(x, 0, 0), (x, -.62, 0)], .006, C('#a08a5a', 7), 4)
+        for i in range(n):
+            y = -.08 - i * st
+            for a in range(3): t = a * TAU / 3 + i * 1.05; ball(K, x + math.cos(t) * R0 * .62, y - .012 * a, math.sin(t) * R0 * .62, R0 * .72, sc(k, .8 + .3 * h01(i, a, q)), 6)

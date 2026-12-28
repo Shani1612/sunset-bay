@@ -94,6 +94,7 @@ for sg in (-1, 1):
             if ok: break
 # ---- the stalls, side by side, their backs to the houses; a way through now and then, and before each door
 row = []; cover = {}
+WAYS = [LineString([(x / 10, z / 10) for x, z in w['p']]) for w in road['walk'] + road['edges'] if w.get('name') != 'הכרמל' and len(w['p']) > 1]; WAYS = [w for w in WAYS if w.distance(ax) < 25]
 def off(sg, s):
     i = min(len(S) - 1, int(s * 2)); w = 2 * hw[i]; wall = (wr if sg > 0 else wl)[i]; bk = max(0, (w - 3.5) / 2 - DP); return wall - bk - .06, wall
 for sg in (-1, 1):
@@ -101,9 +102,9 @@ for sg in (-1, 1):
     while s < L - 4:
         i = int((s) * 2); o, wall = off(sg, s); x, z, ux, uz = at(ax, s); X, Z = x - uz * sg * (o - DP / 2), z + ux * sg * (o - DP / 2); lx = lambda u, v: (x + ux * u - uz * sg * v, z + uz * u + ux * sg * v)
         plaza = sg < 0 and 258 < s < 312; free = all(okk[min(len(S) - 1, max(0, i + q))] for q in (-3, 0, 3)); box = Polygon([lx(-1.15, o - .1), lx(1.15, o - .1), lx(1.15, o - DP), lx(-1.15, o - DP)])
-        door = any(q[1] == sg and abs(q[0] - s) < 3.3 for q in taken); hit = any(B[q][1].intersection(box).area > .12 for q in near(box))
+        door = any(q[1] == sg and abs(q[0] - s) < 2.5 for q in taken); hit = any(B[q][1].intersection(box).area > .12 for q in near(box))
         r = next((r for r in REG['stalls'] if r['a'] <= s < r['b'] and r['sd'] == sg), None); dens = min(1, (r['n'] if r else 4) * W / 25 / .8)
-        if door or hit or not (free or plaza) or run >= 16: s += .5 if not run >= 16 else 1.2; run = 0; continue
+        if door or hit or any(w.distance(box) < .9 for w in WAYS) or run >= 16: s += .5 if not run >= 16 else 1.2; run = 0; continue
         t = prev if run and prev and h('same', sg, k) < .42 and run % 3 else pick(s, sg, k); prev = t; cnt[t] += 1;     # (a stall is one or two of these wide)
         tilt = (h(sg, k, 1) - .5) * .05; xb, zb = lx((h(sg, k, 4) - .5) * .06, o); a = math.atan2(uz * sg, -ux * sg); a = math.atan2(uz * sg * 1.0, -ux * sg)     # (the way out: from the wall to the walkers)
         ox, oz = uz * sg, -ux * sg; a = math.atan2(ox, oz) + tilt; g = h(sg, k, 5); roof = 'roofU' if 50 < s < 118 else ['awnX', 'awnX', 'awnZ', ''][int(4 * h('aw', sg, int(s / 5.2)) * .999)] if h('aw2', sg, k) < .93 else 'roofP'
