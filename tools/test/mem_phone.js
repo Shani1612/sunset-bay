@@ -12,6 +12,7 @@ const HOOK=()=>{const S=window.__mem={tex:0,buf:0,rb:0,T:new Map(),peak:0,big:[]
  const ti=P.texImage2D;P.texImage2D=function(...a){const r=ti.apply(this,a);let w,h,src=null;if(a.length>=9){w=a[3];h=a[4];}else{const s=a[5];w=s&&(s.width||s.videoWidth)||0;h=s&&(s.height||0)||0;src=s;}
   set(cur(a[0]),a[0]+'_'+a[1],w*h*BPP(a[2],a[a.length-3],a[a.length-2]),w+'x'+h+' '+(src?(src.currentSrc||src.src||src.constructor.name).slice(-50):'data'));return r;};
  const cti=P.compressedTexImage2D;P.compressedTexImage2D=function(...a){const r=cti.apply(this,a);set(cur(a[0]),a[0]+'_'+a[1],a[6].byteLength,'compressed');return r;};
+ const t3=P.texImage3D;P.texImage3D=function(...a){const r=t3.apply(this,a);set(cur(a[0]),a[0]+'_'+a[1],a[3]*a[4]*a[5]*BPP(a[2],a[7],a[8]),a[3]+'x'+a[4]+'x'+a[5]+' layers');return r;};
  const ts=P.texStorage2D;P.texStorage2D=function(...a){const r=ts.apply(this,a);set(cur(a[0]),'s',a[3]*a[4]*BPP(a[2])*(a[0]===34067?6:1)*(a[1]>1?1.33:1),a[3]+'x'+a[4]+' st');return r;};
  const gm=P.generateMipmap;P.generateMipmap=function(t){const o=cur(t),r=o&&S.T.get(o);if(r&&!r.l.m){set(o,'m',r.b/3);}return gm.call(this,t);};
  const dt=P.deleteTexture;P.deleteTexture=function(o){const r=S.T.get(o);if(r){S.tex-=r.b;S.T.delete(o);}return dt.call(this,o);};
