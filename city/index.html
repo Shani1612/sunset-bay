@@ -9607,6 +9607,12 @@ function mpGuestFrame(dt,now){
 }
 function mpKick(){const c=player.car;if(!c)return;const v=c.v;c.v=0;c.vx=c.vz=0;exitCar();if(player.car){c.v=v;return;}flash('שחקן אחר לקח את הרכב','#ffb35e');}
 
+// ---- who may leave footprints on the beach: the player, the other players and the people near by, on their feet
+function sandSteps(dt){const L=[],c=camera.position,R=MOBILE?14:30;if(!TLVD.bch)return;
+  if(player.model&&player.model.root&&!player.car&&!JSR)L.push({o:player.model.root,s:1});
+  for(const A of MP.av.values())if(A.m&&A.m.root&&A.m.g.visible&&!A.car&&!A.js)L.push({o:A.m.root,s:1});
+  for(const q of peds)if(q.pm&&q.pm.p.root&&Math.abs(q.x-c.x)<R&&Math.abs(q.z-c.z)<R)L.push({o:q.pm.p.root,s:q.look&&q.look.female?0.9:1});
+  BCH.steps(dt,L);}
 // ---- the other players: a model of the hero each, on foot or seated; a name over them
 function mpHero(){const G=PLAYERGLB;if(!G||!THREE.SkeletonUtils)return null;
   const root=THREE.SkeletonUtils.clone(G.scene),g=new THREE.Group();g.add(root);scene.add(g);
@@ -9788,7 +9794,7 @@ function update(dt){
   updateHUD(dt);
 }
 function animateWorld(dt){
-  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);BCH.tick(dt);animJetSkis(dt);updateFireworks(dt);
+  SKYU.time.value=clock;WIND.time.value=clock;WATER_T.value=clock;animSea(dt);BCH.tick(dt);sandSteps(dt);animJetSkis(dt);updateFireworks(dt);
   
   if(WATER&&WATER.normalMap)WATER.normalMap.offset.set(clock*0.012,clock*0.007);
   sqWater(dt);ctrTick(dt);

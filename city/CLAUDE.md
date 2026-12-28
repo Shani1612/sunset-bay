@@ -273,3 +273,4 @@ metres, `azIn`, `azTick`, `azTrains`, `azNight`, `azSolids`). The model goes to 
   (`name` near, `nameL` far, `name_g` what glows at night, `name_w` panes). `--only a,b --renders DIR --out X.glb` to try a few. Colours are kept as their root in bytes (`tools/test/glb_bytes.py`).
 - The photographed materials are one strip of layers, `beach/make_tex.py`. What was built, from which photographs and under which licence: `BEACH_LOG.md`.
 - The built page may hold 256 MB in all: `tools/test/pub.sh` packs it; sum the files before an update.
+- Footprints: `BCH.steps` (beach.js) puts one where a foot bone comes to rest on bare sand; the relief is baked by `blender/make_footprints.py` into `assets/beach/steps.jpg`.
