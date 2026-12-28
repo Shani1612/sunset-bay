@@ -139,9 +139,15 @@ for n, PP in alln.items():
         if k: l = LineString(q[::-1])
         seen += 1; ln = min(l.length, 62); OUT['lane'].append(dict(n=n, p=[[dm(x), dm(z)] for x, z in l.coords], l=round(ln, 1), s=round(ax.project(Point(l.coords[0])), 1)))
         for sg in (-1, 1): bays(l, 6, ln, sg, False)
-        for s in np.arange(9, ln, 8.5):       # (lamps on wires, and cables, from house to house)
+        m = []        # (its ground from wall to wall, every 2 m, from where the market's own ends)
+        for s in np.arange(1, ln - .5, 2.0):
+            x, z, ux, uz = at(l, s); q = Point(x, z)
+            if q.distance(ax) < hw[min(len(hw) - 1, int(ax.project(q) * 2))] + .4: continue
+            m.append([dm(x), dm(z), hu(ux), hu(uz)] + [dm(min(a[0] if a[1] else 2.4, 5.5)) for a in (ray(l, s, -1), ray(l, s, 1))])
+        OUT['lane'][-1]['m'] = m
+        for s in np.arange(5, ln, 4.6):       # (lamps on wires, and cables, from house to house)
             a, b = ray(l, s, -1), ray(l, s, 1); x, z, ux, uz = at(l, s)
-            if a[1] and b[1] and a[0] + b[0] < 13: OUT['wire'].append([dm(x + uz * a[0]), dm(z - ux * a[0]), dm(x - uz * b[0]), dm(z + ux * b[0]), 1 if h(n, s) < .6 else 0, dm(3.7 + 1.2 * h(n, s, 2))])
+            if a[1] and b[1] and a[0] + b[0] < 13: OUT['wire'].append([dm(x + uz * a[0]), dm(z - ux * a[0]), dm(x - uz * b[0]), dm(z + ux * b[0]), 1 if h(n, s) < .34 else 0, dm(3.7 + 2.0 * h(n, s, 2))])
 print('lanes', seen, [(q['n'], q['s']) for q in OUT['lane']])
 # ---- over the street's middle: sheets where the photographs and the air picture have them (the first 130 m nearly all, then here and there), cables, lamps
 s = 16.0; k = 0
