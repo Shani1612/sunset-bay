@@ -8,8 +8,8 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
-from seafront import kit, models, port
-models.ALL['port'] = port.port
+from seafront import front, kit, models, port
+models.ALL['port'] = port.port; models.ALL.update(front.FRONT)
 OUT = HERE + '/../city/assets/seafront.glb'
 arg = lambda k: sys.argv[sys.argv.index(k) + 1] if k in sys.argv else None
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -41,6 +41,7 @@ for n in names:
     for lo in (0, 1):
         kit.LO = bool(lo); K, G = kit.Kit(), kit.Kit(); models.ALL[n](K, G); o = make(n + 'L' * lo, K); out.append(o); r = tris(o)
         if G.n and not lo: out.append(make(n + '_g', G, False))
+        if getattr(K, 'W', None) and K.W.n: out.append(make(n + 'L' * lo + '_w', K.W, False))
         print(n + 'L' * lo, r, len(o.data.vertices), round(time.time() - t0, 1), flush=True)
 RK = arg('--rocks')
 if RK:
@@ -60,8 +61,8 @@ if arg('--renders'):        # (a look at each: the colour and shade only, the ph
     L = bpy.data.objects.new('sun', bpy.data.lights.new('sun', 'SUN')); L.data.energy = 4; L.data.angle = .01; L.rotation_euler = (.7, .15, .9); S.collection.objects.link(L); cam = bpy.data.objects.new('c', bpy.data.cameras.new('c')); S.collection.objects.link(cam); S.camera = cam
     bpy.ops.mesh.primitive_plane_add(size=80 if 'port' not in names else 9000); gr = bpy.context.object; gm = bpy.data.materials.new('g'); gm.use_nodes = True; gm.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.55, .45, .30, 1); gr.data.materials.append(gm)
     for o in out:
-        if o.name.endswith('_g'): continue
-        for q in out: q.hide_render = q.name not in (o.name, o.name + '_g')
+        if o.name[-2:] in ('_g', '_w'): continue
+        for q in out: q.hide_render = q.name not in (o.name, o.name + '_g', o.name + '_w')
         o.data.materials.clear(); o.data.materials.append(m); bb = np.array([v[:] for v in o.bound_box]); c = Vector((bb.max(0) + bb.min(0)) / 2); R = np.linalg.norm(bb.max(0) - bb.min(0)) / 2; d = Vector((-.80, -.52, .30 if R > 2 else .5)).normalized(); cam.location = c + d * R * (2.55 if R < 40 else 1.1); cam.location.z = max(.3, cam.location.z); cam.rotation_euler = (c - cam.location).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 42
         S.render.filepath = f'{RD}/{o.name}.png'; bpy.ops.render.render(write_still=True); o.data.materials.clear()
     for o in (gr, L, cam): bpy.data.objects.remove(o)

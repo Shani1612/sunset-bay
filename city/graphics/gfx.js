@@ -149,24 +149,6 @@ G.roofGear=()=>{const mk=()=>({P:[],C:[],I:[]}),quad=(g,a,b,c,d,k)=>{const i=g.P
   for(const x of [-0.7,0.66])quad(h,[x,0,-0.12],[x+0.04,0,-0.12],[x+0.04,1.05,-0.12],[x,1.05,-0.12],S);
   const b=mk(),o=[1,1,1],q=[[-.5,-.5],[.5,-.5],[.5,.5],[-.5,.5]];quad(b,[-.5,1,.5],[.5,1,.5],[.5,1,-.5],[-.5,1,-.5],o);for(let i=0;i<4;i++){const c=q[i],d=q[(i+1)%4];quad(b,[d[0],0,d[1]],[c[0],0,c[1]],[c[0],1,c[1]],[d[0],1,d[1]],o);}
   return [out(h),out(b)];};
-// ---- the marina's boats, about 300 triangles each, colours in the points: a sailing boat with its sails down (kind 0 white, 1 a navy hull), and a
-// motor cruiser (2). The bow towards +z, the water at y 0
-G.boat=kind=>{const P=[],C=[],I=[],v=(x,y,z,c)=>{P.push(x,y,z);C.push(...c);return P.length/3-1;},quad=(a,b,c,d,k)=>{const o=[a,b,c,d].map(p=>v(p[0],p[1],p[2],k));I.push(o[0],o[1],o[2],o[0],o[2],o[3]);},
-    box=(x0,x1,y0,y1,z0,z1,k,t=0)=>{const a=[[x0,y0,z0],[x1,y0,z0],[x1,y0,z1],[x0,y0,z1]],b=[[x0+t,y1,z0+t],[x1-t,y1,z0+t],[x1-t,y1,z1-t],[x0+t,y1,z1-t]];quad(b[3],b[2],b[1],b[0],k);for(let i=0;i<4;i++){const j=(i+1)%4;quad(a[j],a[i],b[i],b[j],k);}},
-    tube=(a,b,r,k,n=5)=>{const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(),u=new THREE.Vector3(Math.abs(d.y)>0.9?1:0,Math.abs(d.y)>0.9?0:1,0).cross(d).normalize(),w=d.clone().cross(u);
-      for(let i=0;i<n;i++){const q=[i,i+1].map(j=>{const s=Math.sin(j/n*6.2832)*r,c=Math.cos(j/n*6.2832)*r;return [u.x*c+w.x*s,u.y*c+w.y*s,u.z*c+w.z*s];}),at=(p,o)=>[p[0]+o[0],p[1]+o[1],p[2]+o[2]];quad(at(a,q[0]),at(a,q[1]),at(b,q[1]),at(b,q[0]),k);}};
-  const W=[0.80,0.80,0.78],navy=[0.02,0.035,0.09],teak=[0.34,0.21,0.11],glass=[0.015,0.02,0.028],alu=[0.45,0.46,0.47],cover=kind===1?[0.03,0.10,0.24]:[0.42,0.40,0.35],m=kind===2;
-  const L=m?10.4:11.2,B=m?1.75:1.65,n=12,ring=i=>{const t=i/n,z=(t-0.46)*L,w=B*Math.pow(Math.sin(Math.PI*Math.min(1,0.30+0.70*t)),m?0.55:0.75)*(t<1?1:0),h=(m?1.05:0.95)+(m?0.55:0.32)*t*t,k=w*0.86;
-      return [[-k*0.35,-0.45,z],[-k,-0.05,z],[-k*1.03,0.16,z],[-w,h,z],[w,h,z],[k*1.03,0.16,z],[k,-0.05,z],[k*0.35,-0.45,z]];};
-  let a=ring(0);quad(a[3],a[4],a[5],a[2],kind===1?navy:W);quad(a[2],a[5],a[6],a[1],navy);
-  for(let i=1;i<=n;i++){const b=ring(i),H=kind===1?navy:W;for(let j=0;j<7;j++)quad(a[j+1],a[j],b[j],b[j+1],j===3?(m?W:i<5?teak:W):j===2||j===4?H:navy);a=b;}
-  const z0=-0.46*L;
-  if(m){box(-1.25,1.25,1.0,1.9,z0+2.6,z0+7.4,W,0.10);box(-1.27,1.27,1.32,1.72,z0+3.0,z0+7.2,glass,0.06);box(-1.05,1.05,1.9,2.45,z0+3.1,z0+5.6,W,0.12);box(-1.15,1.15,3.35,3.43,z0+2.6,z0+5.4,W);
-    for(const x of [-1,1])for(const z of [z0+2.8,z0+5.0])tube([x*1.0,1.9,z],[x*1.0,3.36,z],0.03,alu,4);box(-0.9,0.9,1.0,1.42,z0+0.5,z0+1.2,cover);tube([-1.3,1.75,z0+7.6],[0,2.05,z0+10.2],0.02,alu,3);tube([1.3,1.75,z0+7.6],[0,2.05,z0+10.2],0.02,alu,3);}
-  else{box(-0.95,0.95,0.98,1.46,z0+3.4,z0+7.4,W,0.16);box(-0.90,0.90,1.10,1.34,z0+3.7,z0+7.1,glass,0.06);const mz=z0+6.4,top=13.6;tube([0,1.2,mz],[0,top,mz],0.075,alu);tube([0,2.25,mz],[0,2.15,z0+2.0],0.06,alu,4);tube([0,2.42,mz-0.1],[0,2.32,z0+2.1],0.17,cover,6);
-    for(const y of [5.6,9.6])tube([-0.85,y,mz],[0.85,y,mz],0.025,alu,3);const wire=(p,q)=>tube(p,q,0.012,alu,3);wire([0,top,mz],[0,1.3,z0+L*0.985]);wire([0,top,mz],[0,1.0,z0+0.1]);for(const x of [-1,1]){wire([0,top,mz],[x*0.85,9.6,mz]);wire([x*0.85,9.6,mz],[x*1.5,1.1,mz]);}
-    tube([0,1.5,z0+L*0.97],[0,top*0.93,mz+0.35],0.05,cover,4);box(-0.5,0.5,1.0,1.75,z0+2.6,z0+3.3,cover,0.05);}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setIndex(I);g.computeVertexNormals();return g;};
 // ---- the wet street's mirror (in the picture's last pass, a computer only): from every pixel of flat ground a ray is sent up off it and followed
 // over the picture by its depth; what it meets is what the street shows, clear in a puddle and drawn out downwards on wet asphalt
 G.WET=`float wetH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}

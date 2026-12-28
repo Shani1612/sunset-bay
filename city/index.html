@@ -4513,7 +4513,7 @@ function tlvProps(){
     for(const e of E){if(e.lo||e.yp||!/primary|secondary|tertiary|trunk/.test(e.type||''))continue;for(let s=0;s<=e.L;s+=9){const q=at(e,s);if(!q||nr(q[0],q[1],21))continue;const x=q[0],z=q[1],gy=tlvGroundY(x,z,2);let got=null;
       for(let r=6;r<23&&!got;r+=2)for(let k=0;k<16;k++){const a=k*0.3927+r,u=x+Math.cos(a)*r,v=z+Math.sin(a)*r;if(!ok(u,v,1.2,0.5)||Math.abs(tlvGroundY(u,v,2)-gy)>0.5||(TLVS.poly.get(Math.floor(u/32)+'|'+Math.floor(v/32))||[]).some(B=>tlvInside(B,u,v))||ctrUnder(u,v))continue;got=[u,tlvGroundY(u,v,2),v,Math.atan2(x-u,z-v)];break;}
       if(got){lamps.push(got);addPost(got[0],got[2],0.2);put(got[0],got[2]);LAMPF.list.push([x,gy,z,0.5,0.40,0.28]);}else LAMPF.list.push([x,gy,z,1,0.80,0.56]);ad(x,z);}}}
-  thingSet('Lamp',lamps);thingSet('LampD',lampD);lamps=lamps.concat(lampD,lampD.map(([x,y,z,a])=>[x,y,z,a+Math.PI]));for(const [x,y,z,a] of lamps)LAMPF.list.push([x+Math.sin(a)*2.05,y,z+Math.cos(a)*2.05,1,0.80,0.56]);
+  thingSet('Lamp',lamps.filter(l=>!l.bch));if(BCH.lampL)BCH.lampSet();thingSet('LampD',lampD);lamps=lamps.concat(lampD,lampD.map(([x,y,z,a])=>[x,y,z,a+Math.PI]));for(const [x,y,z,a] of lamps)LAMPF.list.push([x+Math.sin(a)*2.05,y,z+Math.cos(a)*2.05,1,0.80,0.56]);
   {const Hh=[],Pp=[];for(const [x,y,z,a] of lamps){const sx=Math.sin(a),cz=Math.cos(a);Hh.push([x+sx*2.05,y+7.3,z+cz*2.05,1,0.72,0.42]);
       Pp.push([x+sx*3.4,y-0.1,z+cz*3.4,9.5]);NIGHT.refl.push([x+sx*2.05,y,z+cz*2.05,7.3,1,0.72,0.42]);}
     nightPoints(Hh,2.2);}      // (their light on the ground: LAMPF)
@@ -5712,7 +5712,7 @@ function tlvMarina(){fetch('assets/graphics/marina.json.txt').then(r=>r.json()).
   const qm=TLVR.walkM.clone();qm.onBeforeCompile=TLVR.walkM.onBeforeCompile;qm.customProgramCacheKey=TLVR.walkM.customProgramCacheKey;qm.side=THREE.DoubleSide;mk(land,qm);
   mk(conc,new THREE.MeshStandardMaterial({color:lc('#b5ada0'),roughness:0.92,side:THREE.DoubleSide,map:TEX.plaster_grey?TEX.plaster_grey.albedo:null}));
   mk(wood,new THREE.MeshStandardMaterial({color:lc('#a08d74'),roughness:0.9,side:THREE.DoubleSide,map:TEX.plaster_grey?TEX.plaster_grey.albedo:null}));
-  MATS.Yacht=new THREE.MeshStandardMaterial({vertexColors:true,roughness:0.42,side:THREE.DoubleSide});for(let k=0;k<3;k++)instanced({parts:[{name:'Yacht',geo:GFX.boat(k)}]},boats[k],true,MOBILE?350:900);
+  for(let k=0;k<3;k++)BCH.boats(k,boats[k]);
   if(!TLVD.bch)instanced(beachT('Breakwater'),D.rocks.map(([x,z,dx,dz],i)=>[x,SEA_Y-0.15+0.5*H(x,z),z,Math.atan2(-dz,dx)+(H(z,i)-0.5)*0.3]),true,1000);
 }).catch(e=>console.warn('marina',e));}
 function animSea(dt){
