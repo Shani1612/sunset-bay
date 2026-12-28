@@ -274,3 +274,10 @@ metres, `azIn`, `azTick`, `azTrains`, `azNight`, `azSolids`). The model goes to 
 - The photographed materials are one strip of layers, `beach/make_tex.py`. What was built, from which photographs and under which licence: `BEACH_LOG.md`.
 - The built page may hold 256 MB in all: `tools/test/pub.sh` packs it; sum the files before an update.
 - Footprints: `BCH.steps` (beach.js) puts one where a foot bone comes to rest on bare sand; the relief is baked by `blender/make_footprints.py` into `assets/beach/steps.jpg`.
+
+## The Carmel Market
+- `tools/tlv/carmel.py` (shapely) decides where every stall, front, sheet, cable and lane goes, from the map's houses and `carmel_reg.json` (counts and kinds from the
+  city's registry) into `assets/tlv/carmel.json.txt`. A stall never stands before a shop's door (`DOOR`) or a lane's mouth.
+- The models are `blender/make_carmel.py` with `blender/carmel/*.py` into `assets/carmel.glb` (`--heaps` bakes the heaps of goods again; `--only a,b --renders DIR`).
+- `city/carmel/carmel.js` (`CML`) puts it up: opening hours, goods, light, the crowd, the lanes. The near pieces are filled a little every frame (`fill`).
+- Pictures: `PTS=city/carmel/points.json node tools/test/gfx_shots.js tools/test OUT all day,eve,night`. Sources, tables and decisions: `CARMEL_LOG.md`.
