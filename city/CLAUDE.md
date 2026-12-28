@@ -266,3 +266,10 @@ metres, `azIn`, `azTick`, `azTrains`, `azNight`, `azSolids`). The model goes to 
 - The Ayalon's cars are counted apart from the streets' (`tlvTraffic`: `NM`, `RM`), to 650 m on a computer.
 - `tools/test/roads_all.sh LOGDIR` builds and checks the roads detached (about 25 minutes); `tools/test/azr_plot.py` draws a place with its faults in
   red; `tools/test/pub.sh` builds the published page's folder.
+
+## The sea front (Jaffa to the Yarkon)
+- `city/beach/beach.js` places everything along the shore from `assets/tlv/beach.json.txt` (made by `tools/tlv/beach.py` from the map's data).
+- Every thing that stands there is modelled in Blender: `blender/make_seafront.py --rocks DIR` with `blender/seafront/*.py`, into `assets/seafront.glb`
+  (`name` near, `nameL` far, `name_g` what glows at night, `name_w` panes). `--only a,b --renders DIR --out X.glb` to try a few. Colours are kept as their root in bytes (`tools/test/glb_bytes.py`).
+- The photographed materials are one strip of layers, `beach/make_tex.py`. What was built, from which photographs and under which licence: `BEACH_LOG.md`.
+- The built page may hold 256 MB in all: `tools/test/pub.sh` packs it; sum the files before an update.
