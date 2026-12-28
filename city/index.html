@@ -1504,7 +1504,7 @@ function cubeStep(){const J=CUBES[0];if(!J||WARM.q.length&&!J.i&&(J.w=(J.w||0)+1
   if(J.half&&(J.h=!J.h))return;      // (every other frame)
   const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,T=J.rt.texture;sm.autoUpdate=false;sm.needsUpdate=false;if(J.hide)J.hide(true);
   T.generateMipmaps=J.i===5;renderer.setRenderTarget(J.rt,J.i);renderer.render(scene,J.cc.children[J.i]);renderer.setRenderTarget(null);if(J.hide)J.hide(false);
-  sm.autoUpdate=au;sm.needsUpdate=nu;if(++J.i===6){CUBES.shift();J.done(J.rt);}}
+  sm.autoUpdate=au;sm.needsUpdate=nu;CUBES.hit=!J.half;if(++J.i===6){CUBES.shift();J.done(J.rt);}}
 // ---- the street in the cars' paint, glass and chrome (a computer): a picture round the player from the bumpers' height,
 // taken again as they move on, the old one fading into the new. Only what stands there: where the sky is it stays empty, and
 // the sky's own, brighter picture shows (car materials: carEnv)
@@ -5048,7 +5048,9 @@ function drawFrame(){let k=0,si=0,hi=0;const B=(CTR.inB||CTR.hull)&&TLVS.dzHull;
   if(TLVS.dzHull){if(!B)tlvMallCull();k=tlvMallLight();
     if(k>0.001){si=sun.intensity;hi=hemi.intensity;_mallL.hc.copy(hemi.color);_mallL.hg.copy(hemi.groundColor);
       sun.intensity=si*(1-0.95*k);hemi.color.lerp(_mallL.wc,k);hemi.groundColor.lerp(_mallL.wg,k);hemi.intensity=hi+(1.1-hi)*k;}}
-  const c=ppRender(scene,camera);for(const o of _mallHid)o.visible=true;_mallHid.length=0;
+  // (a frame that took a side of a reflection keeps the last frame's shadows: the two together were too much to draw)
+  const sm=renderer.shadowMap,au=sm.autoUpdate,nu=sm.needsUpdate,sk=CUBES.hit;if(sk){CUBES.hit=false;sm.autoUpdate=sm.needsUpdate=false;}
+  const c=ppRender(scene,camera);if(sk){sm.autoUpdate=au;sm.needsUpdate=nu;}for(const o of _mallHid)o.visible=true;_mallHid.length=0;
   if(k>0.001){sun.intensity=si;hemi.intensity=hi;hemi.color.copy(_mallL.hc);hemi.groundColor.copy(_mallL.hg);}
   return c;}
 // a signalled junction's light for the traffic coming to it along e (end: 1 at b, 0 at a): green, amber or red
