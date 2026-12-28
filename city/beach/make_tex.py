@@ -9,7 +9,7 @@ UA = {'User-Agent': 'game-asset-builder/1.0'}
 # the name, how much of its own colour stays, how even its large patches are made (0..1), contrast, the normal's strength
 L = [('concrete_pavement_02', .25, .3, 1.15, 1.2), ('pavement_02', .0, .3, .8, 1.3), ('pavement_05', .3, .3, 1.2, 1.5), ('dirty_concrete', .5, .75, .75, 1),
      ('old_planks_02', .7, .3, 1.2, 1.2), ('rock_boulder_dry', .6, .3, 1.1, 1.3), ('cliff_side', .45, .4, 1.1, 1.2), ('asphalt_04', .3, .5, 1, 1),
-     ('playground_sand', .4, .8, 1, 1.5), ('park_sand', .3, .8, 1, 1.2), ('withered_grass', .8, .5, 1.1, 1.2), ('white_plaster_rough_01', .4, .6, 1, 1), ('cloth', 0, 1, 1, 1)]
+     ('playground_sand', .4, .8, 1, 1.5), ('park_sand', .3, .8, 1, 1.2), ('withered_grass', .8, .5, 1.1, 1.2), ('white_plaster_rough_01', .4, .6, 1, 1), ('cloth', 0, 1, 1, 1), ('palm_tree_bark', .4, .4, 1.15, 1.4)]
 get = lambda u: urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=80).read()
 def pic(n, k, s):
     p = os.path.join(D, f'{n}_{s}.jpg')

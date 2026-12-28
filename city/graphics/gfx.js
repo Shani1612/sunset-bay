@@ -81,7 +81,7 @@ G.sea=m=>{m.extensions={derivatives:true};m.defines=Object.assign(m.defines||{},
        normal=normalize((viewMatrix*vec4(N,0.0)).xyz);}`);};
   m.customProgramCacheKey=()=>'gfxSea';return m;};
 // ---- the beach's photographed materials (city/beach/make_tex.py), one array of layers: the colour over its own mean, the normal and the hollows
-G.mats=()=>{if(G.T.mD)return;const mob='ontouchstart' in window||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),N=13,S=mob?512:1024;G.mob=mob;
+G.mats=()=>{if(G.T.mD)return;const mob='ontouchstart' in window||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),N=14,S=mob?512:1024;G.mob=mob;
   for(const [k,f,v] of [['mD','mat_d',[127,127,127]],['mN','mat_n',[128,128,128]]]){const t=G.T[k]=new THREE.DataTexture2DArray(new Uint8Array([...v,255]),1,1,1);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
     const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true}),d=new Uint8Array(S*S*4*N),h=im.height/N;for(let i=0;i<N;i++){x.drawImage(im,0,i*h,im.width,h,0,0,S,S);d.set(x.getImageData(0,0,S,S).data,i*S*S*4);}
       t.dispose();t.image={data:d,width:S,height:S,depth:N};t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=+(/[?&]an=(\d+)/.exec(location.search)||[0,mob?4:12])[1];t.onUpdate=()=>{if(t.image.width===S){t.image.data=null;t.onUpdate=null;}};t.needsUpdate=true;c.width=c.height=1;};im.src='assets/beach/'+f+(mob?'_s':'')+'.jpg';}};
