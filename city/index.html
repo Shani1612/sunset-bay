@@ -3758,7 +3758,7 @@ function tlvGroundY(x,z,hint){
     if(l)for(const L of l){if(L.y>f+0.6||(best!==null&&L.y<=best)||!tlvInPolyXZ(x,z,L.ring)||(L.holes||[]).some(H=>tlvInPolyXZ(x,z,H)))continue;best=L.y;}
     if(best!==null)return best;}
   if(TLVD.bch){const y=BCH.hill(x,z);if(y>0.4&&!tlvRoadAt(x,z,0.3))return y;}
-  {const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return q.y;}
+  {const l=TLVR.gy.get(Math.floor(x/8)+'|'+Math.floor(z/8));if(l)for(const q of l)if(tlvInQuad(q.p,x,z))return TLVD.bch&&z<-1840?q.y+BCH.dune(x,z):q.y;}
   const d=x-tlvShoreAt(z),bw=tlvBeachW(z);return d<bw?TLVD.bch?BCH.beachY(d,bw):tlvSandY(d,bw):BCH.hill(x,z);}
 // ---- the Azrieli area (TLVD.az, tools/tlv/azrieli.py): the Ayalon in its trench and the Begin underpass, below the streets.
 // Its low streets' heights are in pieces of their own (AZ.lo), read only from inside the trench, or below it under a deck
@@ -5700,7 +5700,8 @@ function tlvMarina(){fetch('assets/graphics/marina.json.txt').then(r=>r.json()).
     const L=Math.hypot(bx-ax,bz-az),ux=(bx-ax)/L,uz=(bz-az)/L,h=w/2,c=(s,o)=>[ax+ux*s-uz*o,az+uz*s+ux*o],V=(q,Y)=>[q[0],Y,q[1]];
     if(w)for(let s=0;s<L;s+=8){const e=Math.min(L,s+8),q=[c(s,-h),c(e,-h),c(e,h),c(s,h)];tlvQuadUp(wood,...q.map(p=>V(p,py)));q.forEach((p,i)=>wall(wood,p,q[(i+1)%4],py-0.7,py,[0,3]));tlvGyAdd(q,py);}
     for(const sg of [1,-1]){if(!(sd&(sg>0?1:2)))continue;for(let s=3;s<L-3;s+=st){if(H(s,ax*sg)<0.10||w>2&&Math.abs(s-(ax<-650?74:64))<4.5)continue;const p=c(s,sg*(h+L0)),k=H(p[0],p[1]),dx=-uz*sg,dz=ux*sg;boats[k<0.55?0:k<0.72?1:2].push([p[0],SEA_Y,p[1],Math.atan2(dx,dz)+Math.PI+(H(p[1],s)-0.5)*0.08]);}}}
-  else for(let z=-1005;z<=-845;z+=27){const x1=tlvShoreAt(z)+1;let x0=x1-6;while(x0>x1-150&&inB(x0-24,z)&&inB(x0-24,z+10)&&inB(x0-24,z-10))x0-=1;if(x1-x0<25)continue;
+  if(TLVD.bch)for(const [x,z,a,k] of TLVD.bch.items.dry||[]){boats[k].push([x/10,0.75,z/10,a/100]);addPost(x/10,z/10,1.6);}      // (laid up in the yard, on their stands)
+  if(!TLVD.bch)for(let z=-1005;z<=-845;z+=27){const x1=tlvShoreAt(z)+1;let x0=x1-6;while(x0>x1-150&&inB(x0-24,z)&&inB(x0-24,z+10)&&inB(x0-24,z-10))x0-=1;if(x1-x0<25)continue;
     const b=(ax,bx,az,bz)=>{tlvQuadUp(wood,[ax,py,az],[bx,py,az],[bx,py,bz],[ax,py,bz]);const q=[[ax,az],[bx,az],[bx,bz],[ax,bz]];q.forEach((p,i)=>wall(wood,p,q[(i+1)%4],py-0.7,py,[0,3]));tlvGyAdd(q,py);};
     b(x0,x1,z-1.1,z+1.1);
     for(const sg of [1,-1])for(let x=x0+2.4;x<x1-5;x+=4.7){if(H(x,z*sg)<0.13)continue;const k=H(z,x*sg),n=k<0.52?0:k<0.70?1:2;if(!inB(x,z+sg*13))continue;boats[n].push([x,SEA_Y,z+sg*7.0,(H(x,sg)<0.8)===(sg>0)?Math.PI:0]);}}

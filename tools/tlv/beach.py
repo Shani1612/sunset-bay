@@ -102,6 +102,21 @@ area('g', clo.difference(wav).difference(pc).difference(allc).difference(lots).d
 nor = OV(-1010, -790); area('c', nor); por = OV(-2350, -1838); dk_ = band(wx, off(wx, 24), -2350, -1838).intersection(Z_); area('d', dk_.difference(lots)); area('c', por.difference(dk_).difference(lots))
 hil = OV(-1838, -1010); st = band(wx, off(wx, 9), -1838, -1010).intersection(Z_); area('c', st)
 area('y', cy.difference(allc), 8)
+area('u', Polygon([(-568.8, -955), (-546.7, -955), (-557.3, -882), (-561, -847), (-591, -847), (-580.4, -907)]).difference(BU.buffer(.1)).difference(PO))      # (the marina's working yard: asphalt)
+# (the blue courts by Hilton beach, and old Jaffa's lawns, car parks and courts, between its streets)
+for t in (0, .27, .54, .81):
+    A, B_, C_, D__ = (-405.6, -1334), (-400.6, -1337), (-392.8, -1325), (-398, -1321.4); f = lambda p, q, u: (p[0] + (q[0] - p[0]) * u, p[1] + (q[1] - p[1]) * u); area('e', Polygon([f(A, D__, t), f(B_, C_, t), f(B_, C_, t + .19), f(A, D__, t + .19)]), 3)
+JZ = box(-2320, 1650, -900, 2985).difference(Z_).difference(asp).difference(osw).difference(BU.buffer(.6)).difference(msk).difference(Polygon([(x, z) for x, z in zip(wx, zs)] + [(-9000, zs[-1]), (-9000, zs[0])]).buffer(1)).difference(Point(-2130, 2660).buffer(332))
+luse = lambda *K: unary_union([shp(a) for a in S['osm'] if a['c'] in K and 'o' in a and a['k'] in ('land_use', 'land', 'infrastructure')]); FW = ways(FT, 1640, 2990)
+jp = luse('parking').intersection(JZ); jc = luse('pitch').intersection(JZ); area('a', jp.difference(FW), 60); area('e', jc, 60)
+area('g', luse('park', 'garden', 'meadow', 'grass', 'wood').intersection(JZ).difference(jp.buffer(.5)).difference(jc.buffer(.5)).difference(FW), 20); area('c', FW.intersection(JZ).intersection(luse('park', 'garden', 'meadow', 'grass', 'wood')), 10)
+# the port's boards rise and fall in long low waves: heights every metre, across (24) and along, 2 cm a step
+dm = dk_.difference(lots).difference(BU.buffer(1.2)).difference(asp.buffer(1)).buffer(0); DU = dict(z0=-2342, n=501, m=25, h='')
+for j in range(DU['n']):
+    z = DU['z0'] + j; w = at(list(zip(wx, zs)), z)
+    for i in range(DU['m']):
+        q = Point(w + i, z); t = min(1, max(0, (q.distance(dm.boundary) - 1.6) / 4.5)) if dm.contains(q) else 0
+        DU['h'] += chr(48 + round(25 * t * t * (3 - 2 * t) * (.5 + .5 * math.sin(z * .40 + i * .13 + 1.4 * math.sin(z * .06))) ** 1.4 * (.55 + .45 * math.sin(z * .043 + 1))))
 # (the ground behind the streets' pavements, "fill", ends where the paving here begins, and never lies over the sand: each piece cut, by its place in the file)
 wst = Polygon([(wx[i] + .3, zs[i]) for i in range(NZ)] + [(-9000, zs[-1]), (-9000, zs[0])]).buffer(0); own = unary_union([Polygon([(x / 10, z / 10) for x, z in q[1]], [[(x / 10, z / 10) for x, z in h] for h in q[2:]]).buffer(.02) for q in ar] + [wst]); FX = {}
 for i, (cx, cz, Q) in enumerate(AZ['fill']):
@@ -200,6 +215,17 @@ spread('shower', 95, -1.6, (-770, 1040), 30); spread('shower', 120, -1.6, (-1500
 for z in range(-2325, -1850, 21):      # (the port's own lamps, in no list: one row along the deck)
     x = at(list(zip(wx, zs)), z) + 8
     if all(math.hypot(x - a, z - b) > 13 for a, b in Lp) and BU.distance(Point(x, z)) > 1 and Z_.contains(Point(x, z)): put('lamp', x, z, along(z), 0)
+# (the marina, read from the aerial picture: lamps and benches along its quay and its paved walk, boats laid up in the yard; the shades over Clore's playgrounds; its row of posts and cables, whose place is estimated)
+for a, b, st, bn in [((-573, -951), (-589, -852), 20, 0), ((-546, -949), (-551.5, -893), 18, 1)]:
+    L = LineString([a, b])
+    for k in range(int(L.length / st) + 1):
+        c = L.interpolate(k * st)
+        if BU.distance(c) > .8 and all(math.hypot(c.x - u, c.y - v) > 11 for u, v in Lp): put('lamp', c.x, c.y, math.atan2(b[0] - a[0], b[1] - a[1]), 0)
+        c = L.interpolate(min(L.length, k * st + st / 2))
+        if BU.distance(c) > 1: put('bench', c.x, c.y, math.atan2(b[0] - a[0], b[1] - a[1]) + math.pi * bn, 0)
+for x, z, k in [(-568.8, -878.7, 2), (-569.8, -872.3, 1), (-570.8, -866, 2), (-573, -858.8, 1), (-575, -851, 2)]: put('dry', x, z, 1.35, k)
+for x, z in [(-1201, 1332.6), (-1206.8, 1507)]: put('play', x, z, .4)
+put('cabl', -1248.6, 1671, 2.72)
 # (Hilton beach's own cloth shades, brought by the bathers: [x, z, colour] in the aerial picture's pixels, 0.2 m each)
 for x, z, k in [(513, 495, 0), (511, 523, 2), (476, 545, 3), (509, 556, 0), (501, 582, 1), (478, 627, 3), (446, 703, 0), (455, 739, 1), (553, 408, 3), (349, 11, 1), (422, 72, 2), (335, 52, 0), (478, 232, 0)]:
     x, z = -520 + x * .2, -1350 + z * .2; put('tent', x, z, along(z) + .2 * ((x * 7) % 1), k)
@@ -258,6 +284,6 @@ for k, L in T.items():
     IX['tiles'].append(dict(f=k, i=i, j=j, s=250, n=len(L), hmax=max(b['h'] for b in L), bch=1))
 json.dump(IX, open(O + 'index.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 d = lambda A: [round(v * 10) for v in A]
-B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
+B = dict(attribution='(c) OpenStreetMap contributors (ODbL); Tel Aviv-Yafo municipality open data', z0=Z0, dz=DZ, x=d(xs), w=d(wx), e=d(ex), edge=''.join(edge), areas=ar, rocks=RK, grids=GR, items=I, cyc=d(cyx), hide=hide, fx=FX, dune=DU, dash=DS, port=[[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).buffer(.6, join_style=2).exterior.coords[:-1]] for _, g in bld for q in polys(g) if g.centroid.y < -1840 and g.centroid.x < at(list(zip(wx, zs)), max(-2350, g.centroid.y)) + 90])
 json.dump(B, open(O + 'beach.json.txt', 'w'), ensure_ascii=False, separators=(',', ':'))
 print('areas', len(ar), 'rocks', len(RK), round(sum(q.area for q in rk)), 'houses', nb, 'tiles', len(T), {k: len(v) for k, v in I.items()}, os.path.getsize(O + 'beach.json.txt'))
