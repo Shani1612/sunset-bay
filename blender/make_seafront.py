@@ -28,7 +28,7 @@ def shade(P, N, F, far, ground=True):       # (how open the sky is over each cor
         o[i] = seen[key] = 1 - .72 * hit / len(g5)
     return o
 def make(name, K, ao=True):
-    P, N, C, M = (np.concatenate(x) for x in (K.P, K.N, K.C, K.M)); C = C * (shade(P, N, K.F, 1.1 if name not in ('palmW',) else .7, name not in ('port', 'portL'))[:, None] if ao else 1)
+    P, N, C, M = (np.concatenate(x) for x in (K.P, K.N, K.C, K.M)); C = C * (shade(P, N, K.F, 1.1 if name not in ('palmW',) else .7, name not in ('port', 'portL', 'tuft', 'tuftL'))[:, None] if ao else 1)
     me = bpy.data.meshes.new(name); me.from_pydata([tuple(p) for p in g_(P)], [], K.F, shade_flat=False); me.update()
     if len(me.polygons) != len(K.F): print('!! faces', name)
     me.normals_split_custom_set_from_vertices([tuple(n) for n in g_(N)])

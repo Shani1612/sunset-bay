@@ -4060,7 +4060,7 @@ function tlvLawnMat(){const m=texMat('tlvgrass',0.95);m.polygonOffset=true;m.pol
   m.onBeforeCompile=sh=>{sh.uniforms.tEa={value:TEX.tlvearth.albedo};sh.uniforms.tEn={value:TEX.tlvearth.normal};
     sh.vertexShader='varying vec3 vGp;\n'+sh.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvGp=(modelMatrix*vec4(transformed,1.0)).xyz;');
     sh.fragmentShader='varying vec3 vGp;uniform sampler2D tEa;uniform sampler2D tEn;float gBare=0.0;\n'+WEAR_GLSL+sh.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
-      {vec2 q=vGp.xz;float n=0.62*wfbm(q*0.21)+0.38*wfbm(q*1.1+7.0),big=wfbm(q*0.06+3.0);gBare=smoothstep(0.55,0.64,n+0.10*wn(q*11.0)-0.05);
+      {vec2 q=vGp.xz;float n=0.62*wfbm(q*0.21)+0.38*wfbm(q*1.1+7.0),big=wfbm(q*0.06+3.0);gBare=0.8*smoothstep(0.60,0.74,n+0.10*wn(q*11.0)-0.05);
        diffuseColor.rgb*=mix(vec3(0.80,0.92,0.74),vec3(1.16,1.08,1.0),big);diffuseColor.rgb=mix(diffuseColor.rgb,mapTexelToLinear(texture2D(tEa,q/1.3)).rgb,gBare);}`)
       .replace('#include <normal_fragment_maps>',(THREE.ShaderChunk.normal_fragment_maps).replace(/texture2D\( normalMap, vUv \)/g,'mix(texture2D( normalMap, vUv ),texture2D(tEn,vGp.xz/1.3),gBare)'));};
   m.customProgramCacheKey=()=>'tlvlawn';return m;}

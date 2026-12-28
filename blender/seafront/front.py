@@ -168,4 +168,12 @@ def cruiser(K, G):
     K.box(-1.2, 1.2, K.H(0) + .0, K.H(0) + .04, z0 + .25, z0 + 2.3, TEAK, .01); K.box(-1.0, 1.0, K.H(0) + .04, K.H(0) + .42, z0 + .25, z0 + .75, C('#d8cfbd', 12), .05); K.lathe(0, z0 + 3.6, [(.05, D + 2.5), (.04, D + 2.95), (.16, D + 2.97), (.17, D + 3.05), (.10, D + 3.12), (0, D + 3.13)], GEL, 16)
     K.box(-.55, .55, K.H(.82) + .04, K.H(.82) + .12, z0 + 8.5, z0 + 9.2, C('#cfc7b6', 12), .04); K.tube([(.9, D + 2.45, z0 + 2.9), (.95, D + 4.3, z0 + 2.5)], .010, OFF, 5); fence(K, L, .40, .94, 6, .62); fenders(K, (.22, .45, .66))
     for s in (-1, 1): K.tube([(s * 1.2, 1.1, z0 + .1), (s * 1.4, .75, z0 - .8), (s * 1.6, .55, z0 - 1.9)], .012, OFF, 5, .2)
-FRONT = dict(balc0=balc(0), balc0b=balc(0, 1), balc1=balc(1), balc2=balc(2), balc2b=balc(2, 2), balc3=balc(3), balc3b=balc(3, 1), balc4=balc(4), balcD=balcD, lampP=lampP, boat0=yacht(GEL, C('#c9c3b4', 12)), boat1=yacht(NAV, C('#16305e', 12)), boat2=cruiser)
+# ---- a tuft of the lawns' coarse grass: bent blades round a foot, some dry
+def tuft(K, G):
+    n = 7 if kit.LO else 28
+    for i in range(n):
+        a = i * 2.39996; r = .30 * math.sqrt((i + .5) / n); x, z = math.sin(a) * r, math.cos(a) * r; b = a + 1.7 * (h01(i, 3) - .5); h = .055 + .055 * h01(i, 7); L = .02 + .045 * h01(i, 9); w = (.0045 + .003 * h01(i, 2)) * (2.2 if kit.LO else 1)
+        o = V(math.cos(b), 0, -math.sin(b)) * w; f = V(math.sin(b), 0, math.cos(b)); p = V(x, -.01, z); m = p + f * L * .35 + V(0, h * .62, 0); t = p + f * L + V(0, h, 0)
+        c = C('#9a9058' if h01(i, 5) < .10 else ['#66793a', '#768a43', '#566a30'][i % 3], 13); u = V(0, 1, 0) + f * .25; N = [u] * 5
+        K.add([p - o, p + o, m + o * .8, m - o * .8, t], N, [(0, 1, 2, 3), (3, 2, 4)], c)
+FRONT = dict(tuft=tuft, balc0=balc(0), balc0b=balc(0, 1), balc1=balc(1), balc2=balc(2), balc2b=balc(2, 2), balc3=balc(3), balc3b=balc(3, 1), balc4=balc(4), balcD=balcD, lampP=lampP, boat0=yacht(GEL, C('#c9c3b4', 12)), boat1=yacht(NAV, C('#16305e', 12)), boat2=cruiser)
