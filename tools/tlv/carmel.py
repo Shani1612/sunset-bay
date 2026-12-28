@@ -95,19 +95,19 @@ for sg in (-1, 1):
 # ---- the stalls, side by side, their backs to the houses; a way through now and then, and before each door
 row = []; cover = {}
 def off(sg, s):
-    i = min(len(S) - 1, int(s * 2)); w = 2 * hw[i]; wall = (wr if sg > 0 else wl)[i]; bk = max(0, (w - 4.3) / 2 - DP); bk = 0 if bk < .9 else min(bk, 2.4); return wall - bk - .06, wall
+    i = min(len(S) - 1, int(s * 2)); w = 2 * hw[i]; wall = (wr if sg > 0 else wl)[i]; bk = max(0, (w - 3.5) / 2 - DP); return wall - bk - .06, wall
 for sg in (-1, 1):
-    okk = okr if sg > 0 else okl; s = 14.5 if sg > 0 else 33.5; k = 0; run = 0; cnt = collections.Counter()
+    okk = okr if sg > 0 else okl; s = 14.5 if sg > 0 else 33.5; k = 0; run = 0; prev = None; cnt = collections.Counter()
     while s < L - 4:
         i = int((s) * 2); o, wall = off(sg, s); x, z, ux, uz = at(ax, s); X, Z = x - uz * sg * (o - DP / 2), z + ux * sg * (o - DP / 2); lx = lambda u, v: (x + ux * u - uz * sg * v, z + uz * u + ux * sg * v)
         plaza = sg < 0 and 258 < s < 312; free = all(okk[min(len(S) - 1, max(0, i + q))] for q in (-3, 0, 3)); box = Polygon([lx(-1.15, o - .1), lx(1.15, o - .1), lx(1.15, o - DP), lx(-1.15, o - DP)])
         door = any(q[1] == sg and abs(q[0] - s) < 3.3 for q in taken); hit = any(B[q][1].intersection(box).area > .12 for q in near(box))
         r = next((r for r in REG['stalls'] if r['a'] <= s < r['b'] and r['sd'] == sg), None); dens = min(1, (r['n'] if r else 4) * W / 25 / .8)
-        if door or hit or not (free or plaza) or run >= 7: s += .5 if not run >= 7 else 1.1; run = 0; continue
-        if h('gap', sg, k) > max(.42, dens) and run > 1: s += 2.4; k += 1; run = 0; continue
-        t = pick(s, sg, k); cnt[t] += 1; tilt = (h(sg, k, 1) - .5) * .05; xb, zb = lx((h(sg, k, 4) - .5) * .06, o); a = math.atan2(uz * sg, -ux * sg); a = math.atan2(uz * sg * 1.0, -ux * sg)     # (the way out: from the wall to the walkers)
-        ox, oz = uz * sg, -ux * sg; a = math.atan2(ox, oz) + tilt; g = h(sg, k, 5); roof = ('roofU' if g < .55 else 'roofT' if g < .8 else 'roofP') if s < 130 else ('roofT' if g < .34 else 'roofA' if g < .56 else 'roofS' if g < .72 else 'roofP' if g < .9 else 'roofU')
-        OUT['stall'].append([dm(xb), dm(zb), hu(a), t, roof, int(h(sg, k, 6) * 1000), int(s), sg]); row.append((s, sg)); s += W + .05 + (.0 if h(sg, k, 7) < .8 else .25); k += 1; run += 1
+        if door or hit or not (free or plaza) or run >= 16: s += .5 if not run >= 16 else 1.2; run = 0; continue
+        t = prev if run and prev and h('same', sg, k) < .42 and run % 3 else pick(s, sg, k); prev = t; cnt[t] += 1;     # (a stall is one or two of these wide)
+        tilt = (h(sg, k, 1) - .5) * .05; xb, zb = lx((h(sg, k, 4) - .5) * .06, o); a = math.atan2(uz * sg, -ux * sg); a = math.atan2(uz * sg * 1.0, -ux * sg)     # (the way out: from the wall to the walkers)
+        ox, oz = uz * sg, -ux * sg; a = math.atan2(ox, oz) + tilt; g = h(sg, k, 5); roof = 'roofU' if 50 < s < 118 else ['awnX', 'awnX', 'awnZ', ''][int(4 * h('aw', sg, int(s / 5.2)) * .999)] if h('aw2', sg, k) < .93 else 'roofP'
+        OUT['stall'].append([dm(xb), dm(zb), hu(a), t, roof, int(h(sg, k, 6) * 1000), int(s), sg]); row.append((s, sg)); s += W + .05; k += 1; run += 1
     print('side', sg, dict(cnt))
 OUT['wall'] = [[dm(v) for v in wl[::4]], [dm(v) for v in wr[::4]]]
 # ---- the houses' ground floors: a bay every 3 m; open rooms and shutters; down the lanes too
@@ -145,10 +145,10 @@ print('lanes', seen, [(q['n'], q['s']) for q in OUT['lane']])
 # ---- over the street's middle: sheets where the photographs and the air picture have them (the first 130 m nearly all, then here and there), cables, lamps
 s = 16.0; k = 0
 while s < L - 6:
-    i = int(s * 2); w = 2 * hw[i]; p = .72 if s < 130 else .34 if s < 330 else .22; ln = 2.6 + 2.6 * h('o', k); x, z, ux, uz = at(ax, s + ln / 2); c = c0[i]
-    if h('ov', k) < p: OUT['over'].append([dm(x - uz * c), dm(z + ux * c), hu(math.atan2(ux, uz)), dm(ln), dm(min(3.6, max(2.2, w - 5.9))), dm(3.25 + .75 * h('oy', k)), int(h('oc', k) * 1000)])
+    i = int(s * 2); w = 2 * hw[i]; p = .62 if s < 50 else .3 if s < 118 else .34 if s < 330 else .22; ln = 2.6 + 2.6 * h('o', k); x, z, ux, uz = at(ax, s + ln / 2); c = c0[i]
+    if h('ov', k) < p: OUT['over'].append([dm(x - uz * c), dm(z + ux * c), hu(math.atan2(ux, uz)), dm(ln), dm(min(3.6, max(2.2, w - 5.9))), dm(3.9 + .7 * h('oy', k)), int(h('oc', k) * 1000)])
     s += ln + .25 + (1.6 * h('og', k) if s > 130 else .3); k += 1
-for s in np.arange(18, L - 4, 11.0):
+for s in np.arange(18, L - 4, 6.5):
     a, b = LR[-1][int(s * 2)], LR[1][int(s * 2)]; x, z, ux, uz = at(ax, s)
     if a[1] and b[1]: OUT['wire'].append([dm(x + uz * a[0]), dm(z - ux * a[0]), dm(x - uz * b[0]), dm(z + ux * b[0]), 0, dm(4.6 + 2.2 * h('w', s))])
 OUT['mid'] = [[dm(x - uz * c0[int(s * 2)]), dm(z + ux * c0[int(s * 2)]), dm(hw[int(s * 2)])] for s in np.arange(0, L, 4) for x, z, ux, uz in [at(ax, s)]]

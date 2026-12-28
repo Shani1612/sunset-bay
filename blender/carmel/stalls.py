@@ -66,11 +66,11 @@ def legs(K, x, z0, z1, y, k=DRK):
     for sx in (-1, 1):
         for z in (z0, z1): K.box(sx * x - .02, sx * x + .02, 0, y, z - .02, z + .02, k, .004)
 @piece
-def tabF(K, G):        # (the greengrocer's: three sloping bays with white boards between; the goods' plane from (y 1.05, z .95) to (y .70, z 2.25))
-    legs(K, 1.12, 1.0, 2.15, .66); K.beam((0, 1.02, .93), (0, .665, 2.27), 2.3, .03, WOODD, up=(0, 1, 0)) if 0 else None
-    K.sheet(lambda u, v: V((u - .5) * 2.32, 1.02 - .355 * v, .93 + 1.34 * v), 2, 1, WOODD); K.sheet(lambda u, v: V((u - .5) * 2.32, .99 - .355 * v, .93 + 1.34 * v), 2, 1, WOODD)
-    for i in range(4): x = -1.16 + i * .773; K.beam((x, 1.06, .93), (x, .705, 2.28), .018, .12, C('#d9d5c9', 4), .004)
-    K.box(-1.18, 1.18, .60, .79, 2.27, 2.295, C('#d9d5c9', 4), .004); K.box(-1.18, 1.18, .95, 1.17, .915, .935, C('#d9d5c9', 4), .004)
+def tabF(K, G):        # (the greengrocer's: three sloping bays with white boards between; the goods' plane from (y 1.34, z .95) to (y .68, z 2.25))
+    legs(K, 1.12, 1.0, 2.15, .66); Y = lambda v: 1.35 - .68 * v
+    for d in (0, -.03): K.sheet(lambda u, v: V((u - .5) * 2.32, Y(v) + d, .93 + 1.34 * v), 2, 1, WOODD)
+    for i in range(4): x = -1.16 + i * .773; K.beam((x, 1.39, .93), (x, .705, 2.28), .018, .12, C('#d9d5c9', 4), .004)
+    K.box(-1.18, 1.18, .60, .79, 2.27, 2.295, C('#d9d5c9', 4), .004); K.box(-1.18, 1.18, 1.12, 1.45, .915, .935, C('#d9d5c9', 4), .004); K.box(-1.18, 1.18, 1.14, 1.17, .60, .92, WOODD, .004)
     for i in range(13): x = -1.18 + i * .1815; K.box(x + .004, x + .176, .06, .60, 2.262, 2.276, sc(WOOD, .7 + .5 * h01(i, 4)), .003)
 @piece
 def tabB(K, G):        # (the box that is locked at night: painted steel; its top y .88, z 1.05 to 2.25)
@@ -112,10 +112,10 @@ def fishT(K, G):       # (the fishmonger's sloping steel tray, ice from (y .98, 
     for x in (-1.165, 1.165): K.flat([(x, .84, 1.07), (x, .66, 2.22), (x, .86, 2.22), (x, 1.08, 1.07)], GAL)
     K.tube([(.9, .70, 1.6), (.9, .30, 1.7), (.7, .05, 2.0), (.7, .01, 2.5)], .016, C('#4d6e78', -4), 5, .1)
 @piece
-def rack(K, G):        # (the clothes' rails: y 2.02 z 2.05 and y 2.30 z 1.25)
-    for y, z in ((2.02, 2.05), (2.30, 1.25)):
-        K.tube([(-1.1, y, z), (1.1, y, z)], .013, GAL, 6)
-        for x in (-1.05, 1.05): K.tube([(x, 0, z), (x, y, z)], .013, GAL, 6); K.tube([(x, .02, z - .28), (x, .02, z + .28)], .013, GAL, 5)
+def rack(K, G):        # (the clothes' rails, hung under the roof: y 2.70 z 2.12 and y 2.92 z 1.35)
+    for y, z in ((2.70, 2.12), (2.92, 1.35)):
+        K.tube([(-1.2, y, z), (1.2, y, z)], .013, GAL, 6)
+        for x in (-1.0, 0, 1.0): K.tube([(x, y, z), (x, y + .22, z)], .006, GAL, 4)
 @piece
 def grid(K, G):        # (a wire wall at the back, y .9 to 2.6)
     if kit.LO: return K.box(-1.15, 1.15, .88, 2.62, .098, .102, C('#8d9092', -2), .001)
@@ -318,3 +318,56 @@ def moped(K, G):       # (a delivery scooter of no make, a box behind; wheels on
     K.sheet(lambda u, v: V((u - .5) * (.40 - .10 * v), .30 + .62 * v, .44 + .02 * math.cos((u - .5) * 3) - .10 * v), 5, 4, OWN); K.box(-.13, .13, .84, .98, .30, .42, OWN, .03); K.box(-.07, .07, .86, .94, .41, .44, C('#e8e6da', 9), .02)
     for s in (-1, 1): K.tube([(s * .05, .90, .36), (s * .33, 1.00, .26)], .014, BLK, 7); K.tube([(s * .20, .96, .32), (s * .28, 1.22, .34)], .006, BLK, 5); K.obox((s * .29, 1.25, .34), (.11, .07, .015), C('#9aa4aa', -2)) if hasattr(K, 'obox') and False else K.box(s * .29 - .05, s * .29 + .05, 1.21, 1.28, .335, .35, BLK, .01); K.tube([(s * .06, .75, .40), (s * .07, .23, .62)], .018, GAL, 7)
     K.box(-.11, .11, .46, .50, .42, .86, OWN, .02); K.box(-.23, .23, .90, 1.32, -.98, -.52, C('#c8402a', 14), .03); K.box(-.18, .18, .84, .90, -.92, -.42, BLK, .005); K.box(-.05, .05, .62, .68, -.80, -.77, C('#8a1414', 9), .005); K.tube([(.13, .30, .0), (.16, .30, -.70)], .035, GAL, 8)
+
+# ---- what makes a row of stalls one dark shed: a wall behind each, one long tin roof, awnings on arms that nearly meet over the walkers
+@piece
+def rowR(K, G):        # (the row's roof: from the houses to over the counter; each a little over the next)
+    tin(K, -1.27, 1.27, -2.3, 3.72, 2.62, 3.08); k = C('#5a5148', 1)
+    for z in (-1.6, -.2, 1.1, 2.5): y = 3.72 - (z + 2.3) / 4.92 * .64 - .05; K.box(-1.26, 1.26, y - .03, y + .02, z - .02, z + .02, k, .004)
+    for x in (-1.2, 0): K.beam((x, 3.62, -2.2), (x, 2.99, 2.58), .035, .07, k)
+def arms(K, G, stripe):
+    n = 12; q = lambda v, x: V(x, 3.06 - .46 * v - .07 * math.sin(math.pi * v) + .010 * math.sin(x * 9), 2.30 + 1.62 * v)
+    for i in range(n):
+        x0, x1 = -1.25 + i * 2.5 / n, -1.25 + (i + 1) * 2.5 / n; k = OWNT if not stripe or i % 2 == 0 else C('#ddd8ca', 2)
+        K.sheet(lambda u, v: q(v, x0 + (x1 - x0) * u), 2, 6, k, lambda u, v: .90 + .10 * math.sin(v * 9 + x0 * 5))
+        K.sheet(lambda u, v: q(1, x0 + (x1 - x0) * u) + V(0, -v * (.15 + .07 * math.sin(math.pi * u)), .012 + .02 * math.sin(x0 * 7 + u * 2) * v), 4, 2, k, lambda u, v: .94)
+    K.tube([(-1.25, 2.60, 3.92), (1.25, 2.60, 3.92)], .022, C('#c9c6bc', 1), 7); K.tube([(-1.25, 3.07, 2.30), (1.25, 3.07, 2.30)], .035, C('#c9c6bc', 1), 7)
+    for s in (-1, 1): K.tube([(s * 1.05, 3.00, 2.32), (s * .55, 2.76, 3.05), (s * 1.0, 2.60, 3.88)], .017, C('#c9c6bc', 1), 6)
+@piece
+def awnX(K, G): arms(K, G, False)
+@piece
+def awnZ(K, G): arms(K, G, True)
+@piece
+def back(K, G):        # (the wall behind the seller: old painted sheets on battens, a shelf, a fuse box and its wires)
+    for i in range(4): x = -1.225 + i * .6125; K.box(x, x + .608, 0, 3.05, .0 + .006 * (i % 2), .02 + .006 * (i % 2), sc(OWN, .75 + .3 * h01(i, 3)), .002)
+    for y in (.5, 1.5, 2.5): K.box(-1.225, 1.225, y, y + .05, .026, .055, WOODD, .003)
+    K.box(-1.2, 1.2, 2.05, 2.075, .03, .34, WOOD, .003); K.box(.80, 1.02, 1.55, 1.85, .05, .13, C('#a9a89f', -4), .008); K.tube([(.9, 1.85, .07), (.88, 2.4, .05), (.6, 2.75, .06), (-1.2, 2.82, .05)], .009, BLK, 5, .05)
+@piece
+def backT(K, G):       # (the same for fish, meat and cheese: tiles, a steel shelf, a long lamp over it)
+    K.box(-1.225, 1.225, 0, 2.2, 0, .02, C('#dfe2dd', 15), .002); K.box(-1.225, 1.225, 2.2, 3.05, 0, .02, C('#b9b2a2', 5), .002); K.box(-1.15, 1.15, 1.55, 1.575, .02, .30, STL, .003); K.box(-1.15, 1.15, 1.95, 1.975, .02, .28, STL, .003)
+    K.box(-.65, .65, 2.40, 2.46, .02, .10, C('#d8d8d2', 1), .006); G.tube([(-.6, 2.39, .08), (.6, 2.39, .08)], .016, LIT, 6)
+def ball(K, x, y, z, r, k, n=7): K.lathe(x, z, [(.001, y - r), (r * .7, y - r * .7), (r, y), (r * .7, y + r * .7), (.001, y + r)], k, n)
+@piece
+def hangN(K, G):       # (a net of oranges on a string: its top at y 0)
+    K.tube([(0, 0, 0), (0, -.20, 0)], .006, C('#d8452a', 7), 4); R = random.Random(3)
+    for j in range(5):
+        w = (.05, .085, .10, .09, .05)[j]; m = (3, 5, 6, 5, 3)[j]
+        for i in range(m): a = i * TAU / m + j; ball(K, math.cos(a) * w, -.26 - j * .068, math.sin(a) * w, .040, sc(C('#e87a14', -4), .85 + .3 * R.random()))
+    n = 10; f = lambda u, v: V(math.cos(u * TAU + v) * (.012 + .135 * math.sin(math.pi * min(1, v * 1.02)) ** .6), -.18 - .42 * v, math.sin(u * TAU + v) * (.012 + .135 * math.sin(math.pi * min(1, v * 1.02)) ** .6))
+    for i in range(n):
+        for s in (1, -1): K.tube([V(*(f(i / n, v / 5) * np.array([s, 1, 1]))) for v in range(6)], .0022, C('#d8452a', 7), 3, caps=False)
+@piece
+def hangB(K, G):       # (bunches of bananas on a pole's hooks: the hooks' top at y 0)
+    R = random.Random(8)
+    for q in range(3):
+        x = -.34 + q * .34; K.tube([(x, 0, 0), (x, -.10, 0)], .004, STL, 4)
+        for t in range(2):
+            for i in range(7):
+                a = i * TAU / 7 + t * .4; r = .10 + .02 * R.random(); y = -.10 - t * .10; k = sc(C('#e2b81e', -4), .85 + .25 * R.random()); c, s = math.cos(a), math.sin(a)
+                K.tube([(x + c * .015, y, s * .015), (x + c * r * .8, y - .05, s * r * .8), (x + c * r, y - .13, s * r), (x + c * r * .82, y - .20, s * r * .82)], [.008, .017, .018, .007], k, 6)
+@piece
+def hangG(K, G):       # (braids of garlic and dried peppers)
+    R = random.Random(4)
+    for q in range(4):
+        x = -.36 + q * .24; red = q % 2
+        for i in range(16): a = i * 2.4; ball(K, x + math.cos(a) * .035, -.06 - i * .034, math.sin(a) * .035, .019 if red else .026, sc(C('#8a1a14' if red else '#e6dfd0', -4), .8 + .35 * R.random()), 6)
