@@ -4410,7 +4410,7 @@ function azOn(x,z){if(!TLVD||!TLVD.azr)return false;if(!AZG){AZG=new Map();     
 function tlvProps(){
   const E=TLVR.edges,ND=TLVR.nodes,H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);};
   let lamps=[];const lampD=[],TR={Ficus:[],Jacaranda:[],Plane:[]},palms=[[],[],[]],SH={Shrub:[],Oleander:[]},bins=[],hyd=[],benches=[],sig=[];
-  const OCC=new Map(),SVS=TLVD.az&&TLVD.az.sva&&TLVD.az.sva[0],ok=(x,z,r,m)=>{if(tlvRoadAt(x,z,m||0.8)||azOn(x,z)||SVS&&tlvInPolyXZ(x,z,SVS))return false;for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
+  const OCC=new Map(),SVS=TLVD.az&&TLVD.az.sva&&TLVD.az.sva[0],ok=(x,z,r,m)=>{if(tlvRoadAt(x,z,m||0.8)||azOn(x,z)||SVS&&tlvInPolyXZ(x,z,SVS)||TLVD.bch&&BCH.track(x,z,null)<1.4+Math.min(r,0.7))return false;for(let i=Math.floor((x-r)/4);i<=Math.floor((x+r)/4);i++)for(let j=Math.floor((z-r)/4);j<=Math.floor((z+r)/4);j++)
       for(const q of OCC.get(i+'|'+j)||[])if(Math.hypot(q[0]-x,q[1]-z)<r)return false;return true;},
     put=(x,z)=>{const k=Math.floor(x/4)+'|'+Math.floor(z/4);(OCC.get(k)||OCC.set(k,[]).get(k)).push([x,z]);};
   const cross=new Map();for(const c of TLVD.roads.crossings||[])(cross.get(c.e)||cross.set(c.e,[]).get(c.e)).push(c.s);
@@ -6671,7 +6671,7 @@ function placePed(q,dt){
   if(q.stRole==='seller'&&q.dc>26&&!p.fresh&&!p.tsv)return;      // (a seller far off stands still)
   if(p.tsv)tillUnpose(p);
   // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
-  if(q.mode==='led'&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}
+  if((q.mode==='led'||q.mode==='still')&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(q.mode==='still'){if(q.own.tl)p.g.quaternion.premultiply(q.own.tl);p.acc+=dt;if(!p.fresh&&(!p.g.visible||q.dc>18&&p.acc<0.08))return;q.own.pose(p.rsv,q,p.acc);p.acc=0;}else if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}      // (lying on the beach: the same, RIDE.lie)
   if(p.rsv){for(const [b,x,r] of p.rsv.sv){b.position.copy(x);b.quaternion.copy(r);}p.rsv=null;}
   if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
   if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
@@ -9660,7 +9660,7 @@ function mpKick(){const c=player.car;if(!c)return;const v=c.v;c.v=0;c.vx=c.vz=0;
 function sandSteps(dt){const L=[],c=camera.position,R=MOBILE?14:30;if(!TLVD.bch)return;
   if(player.model&&player.model.root&&!player.car&&!JSR)L.push({o:player.model.root,s:1});
   for(const A of MP.av.values())if(A.m&&A.m.root&&A.m.g.visible&&!A.car&&!A.js)L.push({o:A.m.root,s:1});
-  for(const q of peds)if(q.pm&&q.pm.p.root&&Math.abs(q.x-c.x)<R&&Math.abs(q.z-c.z)<R)L.push({o:q.pm.p.root,s:q.look&&q.look.female?0.9:1});
+  for(const q of peds)if(q.pm&&q.pm.p.root&&q.base!=='Lie'&&Math.abs(q.x-c.x)<R&&Math.abs(q.z-c.z)<R)L.push({o:q.pm.p.root,s:q.look&&q.look.female?0.9:1});
   BCH.steps(dt,L);}
 // ---- the other players: a model of the hero each, on foot or seated; a name over them
 function mpHero(){const G=PLAYERGLB;if(!G||!THREE.SkeletonUtils)return null;

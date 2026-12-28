@@ -173,9 +173,13 @@ RK = [[[round(x * 10), round(z * 10)] for x, z in q.simplify(.5).exterior.coords
 # ---- the things, each [x, z, turn, ...] in decimetres and hundredths
 I = {}; nrm = lambda z: (lambda i: math.atan2(-(zs[i + 2] - zs[i - 2]), -(wx[i + 2] - wx[i - 2])))(min(NZ - 3, max(2, round((z - Z0) / DZ))))   # (facing the sea, off the wall)
 CLR = dict(hex=2.6, pergola=4, food=3.2, bikes=2.6, kiosk=4, gym=4, play=6, tent=2.5)       # (how far a thing stands from the cycle track's middle: one nearer steps aside)
+RDA = __import__('shapely.prepared', fromlist=['prep']).prep(RDX.union(asp).buffer(.4))
 def put(n, x, z, a=0, *r):
     p = Point(x, z); m = CLR.get(n, 1.95); q = trk.distance(p)
-    if q < m and n not in ('lampP',): c = trk.interpolate(trk.project(p)); e = trk.interpolate(trk.project(p) + .5); u, v = (x - c.x, z - c.y) if q > .05 else (c.y - e.y, e.x - c.x); l = math.hypot(u, v) or 1; x, z = c.x + u / l * m, c.y + v / l * m
+    if q < m and n not in ('lampP',):
+        c = trk.interpolate(trk.project(p)); e = trk.interpolate(trk.project(p) + .5); u, v = (x - c.x, z - c.y) if q > .05 else (c.y - e.y, e.x - c.x); l = math.hypot(u, v) or 1; x, z = c.x + u / l * m, c.y + v / l * m
+        if RDA.contains(Point(x, z)): x, z = 2 * c.x - x, 2 * c.y - z
+        if RDA.contains(Point(x, z)): return      # (no room beside the track there)
     I.setdefault(n, []).append([round(x * 10), round(z * 10), round(a * 100), *r])
 sea = lambda z: math.atan2(-1, 0) + 0; along = lambda z: (lambda i: math.atan2(wx[i + 2] - wx[i - 2], zs[i + 2] - zs[i - 2]))(min(NZ - 3, max(2, round((z - Z0) / DZ))))
 for s, t, L in RD.PERGOLA:
