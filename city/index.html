@@ -8499,6 +8499,7 @@ function dodgeStep(dt,px,pz,vx,vz,foot){const v2=vx*vx+vz*vz,run=v2>7,R=25;
     const g=q.dg;let want=1,lat=0;
     if(g){g.t+=dt;if(clock>g.hold)q.dg=null;else{want=g.late?0.05:0.42;lat=g.late?0:clamp(g.need/g.left*1.5,0.35,1.35);}}
     if(!(q.gawkS&&q.gawk>0))q.slow=(q.slow===undefined?1:q.slow)+(want-(q.slow===undefined?1:q.slow))*Math.min(1,dt*6);
+    if(q.slow<0.9&&tlvRoadAt(q.x,q.z,0.2))q.slow=1;      // (in the middle of a crossing nobody dawdles)
     // (across the way he comes from)
     const tx=g?g.z*g.s*lat:0,tz=g?-g.x*g.s*lat:0,k=Math.min(1,dt*7);q.dvx=(q.dvx||0)+(tx-(q.dvx||0))*k;q.dvz=(q.dvz||0)+(tz-(q.dvz||0))*k;
     if(Math.abs(q.dvx)+Math.abs(q.dvz)>0.03){const ox=q.x,oz=q.z;q.x+=q.dvx*dt;q.z+=q.dvz*dt;if(tlvRoadAt(q.x,q.z,0.2)&&!tlvRoadAt(ox,oz,0.2)){q.x=ox;q.z=oz;}      // (not off the kerb in front of a car)
