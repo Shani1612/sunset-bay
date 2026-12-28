@@ -81,7 +81,7 @@ G.sea=m=>{m.extensions={derivatives:true};m.defines=Object.assign(m.defines||{},
        normal=normalize((viewMatrix*vec4(N,0.0)).xyz);}`);};
   m.customProgramCacheKey=()=>'gfxSea';return m;};
 // ---- the beach's photographed materials (city/beach/make_tex.py), one array of layers: the colour over its own mean, the normal and the hollows
-G.mats=()=>{if(G.T.mD)return;const mob=/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)||matchMedia('(pointer:coarse)').matches,N=13,S=mob?512:1024;
+G.mats=()=>{if(G.T.mD)return;const mob='ontouchstart' in window||!!(window.matchMedia&&matchMedia('(pointer:coarse)').matches),N=13,S=mob?512:1024;G.mob=mob;
   for(const [k,f,v] of [['mD','mat_d',[127,127,127]],['mN','mat_n',[128,128,128]]]){const t=G.T[k]=new THREE.DataTexture2DArray(new Uint8Array([...v,255]),1,1,1);t.format=THREE.RGBAFormat;t.type=THREE.UnsignedByteType;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;
     const im=new Image();im.onload=()=>{const c=document.createElement('canvas');c.width=c.height=S;const x=c.getContext('2d',{willReadFrequently:true}),d=new Uint8Array(S*S*4*N),h=im.height/N;for(let i=0;i<N;i++){x.drawImage(im,0,i*h,im.width,h,0,0,S,S);d.set(x.getImageData(0,0,S,S).data,i*S*S*4);}
       t.dispose();t.image={data:d,width:S,height:S,depth:N};t.minFilter=THREE.LinearMipmapLinearFilter;t.generateMipmaps=true;t.anisotropy=+(/[?&]an=(\d+)/.exec(location.search)||[0,mob?4:12])[1];t.onUpdate=()=>{if(t.image.width===S){t.image.data=null;t.onUpdate=null;}};t.needsUpdate=true;c.width=c.height=1;};im.src='assets/beach/'+f+(mob?'_s':'')+'.jpg';}};
@@ -90,32 +90,43 @@ G.MAT=`precision highp sampler2DArray;uniform sampler2DArray mD;uniform sampler2
 // (a place's colour over the mean; the normal's slopes and the hollows, 0 to 1. u in pictures, with its own derivatives: the layers meet without seams)
 vec3 mC(float l,vec2 u,vec2 a,vec2 b){vec3 c=textureGrad(mD,vec3(u,l),a,b).rgb;return pow(c,vec3(2.2))*4.67;}
 vec3 mH(float l,vec2 u,vec2 a,vec2 b){vec3 c=textureGrad(mN,vec3(u,l),a,b).rgb;return vec3((c.xy-0.502)*2.0,c.z);}
+vec3 mU(vec3 v){return v*inversesqrt(max(dot(v,v),1e-24));}
 float gH1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float mL(float l,vec2 u,vec2 a,vec2 b){return dot(mC(l,u,a,b),vec3(0.333));}
 // (a solid thing: the picture laid on along the side its face looks to. g: the face's normal, both in the same space; gives the colour, bends n)
 vec3 mB(float l,vec3 p,vec3 g,float m,float k,inout vec3 n){vec3 a=abs(g);bool f=a.y>max(a.x,a.z),e=a.x>a.z;vec3 pa=dFdx(p),pb=dFdy(p);
 #define MP(v) (f?v.xz:e?vec2(v.z,-v.y):vec2(v.x,-v.y))
   vec3 X=f?vec3(1.0,0.0,0.0):e?vec3(0.0,0.0,1.0):vec3(1.0,0.0,0.0),Y=f?vec3(0.0,0.0,-1.0):vec3(0.0,1.0,0.0);
-  vec2 q=MP(p)/m,gx=MP(pa)/m,gy=MP(pb)/m;vec3 h=mH(l,q,gx,gy);n=normalize(n+k*(X*h.x+Y*h.y));return mC(l,q,gx,gy)*mix(1.0,0.55+0.9*h.z,0.6*min(k,1.0));}
+  vec2 q=MP(p)/m,gx=MP(pa)/m,gy=MP(pb)/m;vec3 h=mH(l,q,gx,gy);n=mU(n+k*(X*h.x+Y*h.y));return mC(l,q,gx,gy)*mix(1.0,0.55+0.9*h.z,0.6*min(k,1.0));}
 `;
 // ---- the beach: trodden sand (Poly Haven's aerial_beach_01, two sizes against repetition), its grains near by, darker and shining where
 // the waves have wet it
-G.sand=(m,wet)=>{m.extensions={derivatives:true};m.onBeforeCompile=s=>{Object.assign(s.uniforms,{gT:G.U.t,gWet:wet,gDay:G.U.day});G.matU(s);
+G.sand=(m,wet)=>{m.extensions={derivatives:true};G.mats();if(G.mob)m.defines=Object.assign(m.defines||{},{SLIM:''});m.onBeforeCompile=s=>{Object.assign(s.uniforms,{gT:G.U.t,gWet:wet,gDay:G.U.day});G.matU(s);
     s.vertexShader='attribute float sd;varying float vSd;varying vec3 vSw;\n'+s.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvSd=sd;vSw=(modelMatrix*vec4(transformed,1.0)).xyz;');
     s.fragmentShader='varying float vSd;varying vec3 vSw;uniform float gT;uniform float gWet;uniform float gDay;float gW=0.0;vec3 gH=vec3(0.0);\n'+G.MAT+NOISE+CITYL+SWASH+s.fragmentShader
       .replace('#include <map_fragment>',`{vec2 q=vSw.xz,r=vec2(q.x*0.83-q.y*0.56,q.x*0.56+q.y*0.83),dx=dFdx(q),dy=dFdy(q),rx=dFdx(r),ry=dFdy(r);float px=length(dx)+length(dy),big=gF(q*0.05);
        // (trodden all over: footprints of two pictures and two sizes, more of the one here and of the other there; smoother where few walk)
        float wh=smoothstep(0.35,0.65,gF(q*0.11+5.0)),tr=mix(0.45,1.0,smoothstep(0.30,0.62,gF(q*0.035+11.0)));
        float sw=gSw(q.y,gT);gW=max(1.0-smoothstep(3.2,4.8,vSd+0.8*(gN(q*0.6)-0.5)),gWet*0.85);float dry=smoothstep(4.0,8.5,vSd+1.5*(gN(q*0.4)-0.5));
-       vec3 a=mH(8.0,q/2.9,dx/2.9,dy/2.9),b=mH(9.0,r/3.3,rx/3.3,ry/3.3),c=mH(9.0,r/8.7+0.31,rx/8.7,ry/8.7);
-       vec3 h=mix(a*vec3(0.9,0.9,1.0),b,wh);h.xy=h.xy*0.85+c.xy*0.75;h.z=h.z*0.62+c.z*0.38;gH=vec3(h.xy*tr*mix(0.16,1.25,dry)*(1.0-0.6*gW),h.z);
-       vec3 al=mix(mC(8.0,q/2.9,dx/2.9,dy/2.9),mC(9.0,r/3.3,rx/3.3,ry/3.3),wh);
+       vec3 a=mH(8.0,q/2.9,dx/2.9,dy/2.9),c=mH(9.0,r/8.7+0.31,rx/8.7,ry/8.7);
+       #ifdef SLIM
+       vec3 h=a;
+       #else
+       vec3 b=mH(9.0,r/3.3,rx/3.3,ry/3.3),h=mix(a*vec3(0.9,0.9,1.0),b,wh);
+       #endif
+       h.xy=h.xy*0.85+c.xy*0.75;h.z=h.z*0.62+c.z*0.38;gH=vec3(h.xy*tr*mix(0.16,1.25,dry)*(1.0-0.6*gW),h.z);
+       vec3 al=mC(8.0,q/2.9,dx/2.9,dy/2.9);
+       #ifndef SLIM
+       al=mix(al,mC(9.0,r/3.3,rx/3.3,ry/3.3),wh);
+       #endif
        diffuseColor.rgb*=mix(vec3(1.0),al,0.85)*(1.0+1.1*tr*dry*(h.z-0.5))*mix(vec3(0.90,0.87,0.83),vec3(1.06,1.05,1.03),big);
+       #ifndef SLIM
        {float gr=gN(q*210.0),nr=1.0-smoothstep(0.002,0.010,px);diffuseColor.rgb*=1.0+0.30*(gr-0.5)*nr;       // (its grains, and bits of shell, twig and weed)
         vec2 c0=floor(q*9.0),f=fract(q*9.0)-0.5;float k=gH1(c0);vec2 o=vec2(gH1(c0+7.0),gH1(c0+13.0))-0.5;float dt=length((f-o*0.7)*vec2(1.0+2.0*gH1(c0+3.0),1.0)),s0=step(0.955,k)*(1.0-smoothstep(0.05,0.10,dt))*(1.0-smoothstep(0.02,0.08,px));
         diffuseColor.rgb=mix(diffuseColor.rgb,k>0.985?vec3(0.62,0.58,0.52):vec3(0.075,0.058,0.04),0.8*s0);}
        // (a tractor cleans the sand at dawn: its pairs of wheel tracks along the shore, half trodden over)
        {float tx=vSd-15.0-6.0*(gF(vec2(q.y*0.012,1.0))-0.5)*2.0,w=min(abs(tx-0.9),abs(tx+0.9)),in_=1.0-smoothstep(0.20,0.30,w),bar=0.5+0.5*sin((q.y+abs(w)*1.2)*26.0),on=in_*smoothstep(0.42,0.58,gF(q*0.21+3.0))*(1.0-smoothstep(0.03,0.12,px));gH.y+=on*0.5*cos((q.y+abs(w)*1.2)*26.0);diffuseColor.rgb*=1.0-on*0.16*(1.0-bar);}
+       #endif
        diffuseColor.rgb*=1.0-0.20*smoothstep(0.60,0.72,gF(q*vec2(0.5,0.16)+9.0))*smoothstep(9.0,3.0,vSd);      // (the weed and shells left at the high mark)
        diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.10,0.085,0.055),0.72*(1.0-smoothstep(0.0,0.45,abs(vSd-5.2-1.3*gN(vec2(q.y*0.11,3.0)))))*smoothstep(0.52,0.70,gF(q*3.7)));
        diffuseColor.rgb*=mix(vec3(1.0),vec3(0.50,0.46,0.42),gW);}`)
