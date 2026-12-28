@@ -23,8 +23,8 @@ for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.
 { echo; for f in city/assets/tlv/t_*.json.txt; do printf '%s ' "$(basename "$f" .json.txt)"; tr -d '\n' <"$f"; echo; done; } >"$PUB/assets/tlv/tiles.txt"
 # the full cars and the Azrieli towers: packed smaller (a version holds 256 MB), once each
 printf '%s\n' "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/{azn,dzout,dzin,dz_shops3,ctrware,player,tills,tlvstreet,seafront,ride,carmel,azrieli,streetbits,beach,dzsq,tlvlmd,tlvstreet2,tlvkit,tlvtrees}.glb.txt | xargs -P 4 -I{} bash -c 'set -eo pipefail; [ "$(head -c 1 "$1")" = "~" ] && exit 0; base64 -d "$1" | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
-# the people's parts: gzipped (index.html, ppBuf, unpacks them)
-head -c 2 "$PUB/assets/people/parts.bin" | od -An -tx1 | grep -q "1f 8b" || { gzip -9n <"$PUB/assets/people/parts.bin" >"$PUB/assets/people/parts.n"; mv "$PUB/assets/people/parts.n" "$PUB/assets/people/parts.bin"; }
+# the people's parts: gzipped text (build_page.py: ppBuf is b64File there)
+o="$PUB/assets/people/parts.bin.txt"; [ "$o" -nt city/assets/people/parts.bin ] || { gzip -9n <city/assets/people/parts.bin | base64 -w0 >"$o"; "${PY:-python3}" tools/test/b91.py "$o"; }; rm -f "$PUB/assets/people/parts.bin"
 # the two biggest models: in denser letters
 "${PY:-python3}" tools/test/b91.py "$PUB"/assets/{dzin,dz_shops3}.glb.txt
 # the bigger data files: gzipped too (build_page.py's fetch unpacks them)

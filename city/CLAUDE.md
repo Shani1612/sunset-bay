@@ -183,7 +183,9 @@ squares into `assets/tlv/tiles.txt`.
   + 1 m. With no data (5121 of 6674), the storeys come from the kind and footprint (old blocks 3–4, bigger
   footprints 6–9, no towers without data), pulled half way to the median of known blocks within 70 m; fountains and
   monuments get their own small heights. The game styles a building as a tower only above 31 m (`tlvStyle`).
-- The red bike tracks and cycleways are not drawn (taken off at the user's ask).
+- The red bike tracks and cycleways are not drawn (taken off at the user's ask). The promenade's own track is, dark grey (`D.trk` in `beach.json.txt`).
+- Riders and those lying on the beach have no clips: `city/beach/ride.js` sets the body against the machine or the ground every frame (`RIDE.pose`, `RIDE.lie`).
+  Swimwear: `blender/people/swim.py` adds it to `parts.bin` (run it again after any rebuild of the parts).
 - Landmarks from Blender (`blender/make_tlvlandmarks.py`; outlines and heights from Overpass by
   `tools/tlv/fetch-landmarks.mjs` → `tools/tlv/landmarks.json`):
   - `assets/tlvlm.glb` (world coordinates): the Azrieli towers with the mall (x≈1660, z≈360, east of the map),

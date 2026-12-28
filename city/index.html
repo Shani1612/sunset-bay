@@ -1389,8 +1389,7 @@ function loadNPCs(info){
     try{const T=npcTemplate(id,info[id],g);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},undefined,e=>console.warn('person '+id,e));
 }
 // the street's people (blender/people): two skeletons, and a wardrobe of parts fitted to them (parts.bin)
-const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();}).then(b=>{const u=new Uint8Array(b);if(u[0]!==31||u[1]!==139)return b;      // (the published page's parts come gzipped: tools/test/pub.sh)
-  return typeof DecompressionStream==='undefined'?gunz(u).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();});
+const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});
 function ppLoad(id,info){
   if(!PPL.p)PPL.p=ppBuf('assets/people/parts.bin').then(b=>{const n=new DataView(b).getUint32(0,true);PPL.H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));PPL.b=b.slice(4+n);});
   Promise.all([PPL.p,ppBuf('assets/people/'+info.mod+'.glb')]).then(([,b])=>npcL.parse(b,'',g=>{
