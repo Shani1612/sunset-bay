@@ -20,7 +20,19 @@ for i,it in enumerate(L['items']):
         sk=it.get('skin');b_=mesh('b',V,F2,S.skin(sk) if sk else S.clay(),L.get('sub',1));obs=[b_]
         if sk:uv=b_.data.uv_layers.new();uv.data.foreach_set('uv',[x for q in F2 for c in UVF[tuple(q)] for x in c])
         # (underwear in every picture, always: the bodies are only the base the clothes go on)
-        for P2,G in C:
+        # (real garments take the place of the underwear they cover, never leave it out)
+        wr=[np.load(W+f'cl_{x[0]}.npz') for x in it.get('wear',[])];have={str(z['kind']) for z in wr};FAB=dict(jersey=(.30,.31,.32),denim=(.045,.075,.14),twill=(.22,.18,.12),poplin=(.45,.52,.60),lycra=(.03,.03,.035))
+        if wr:
+            hid=set()
+            for z in wr:
+                inn=set(z['src'].tolist());ed=set(z['src'][z['bd']].tolist())
+                for _ in range(3):inn-=ed;ed={v for q in z['src'][z['F']].tolist() if ed&set(q) for v in q}
+                hid|=inn
+            me=obs[0].data;import bmesh;bm=bmesh.new();bm.from_mesh(me);bm.verts.ensure_lookup_table();bmesh.ops.delete(bm,geom=[q for q in bm.faces if all(v.index in hid for v in q.verts)],context='FACES');bm.to_mesh(me);bm.free()
+            for z,x in zip(wr,it['wear']):
+                o=mesh('cl',z['sP'],z['fF'].tolist(),S._mat('cl_'+x[0]+str(x[1:]),x[1] if len(x)>1 else FAB[str(z['fab'])],.9),0);m_=o.modifiers.new('t','SOLIDIFY');m_.thickness=.0018;m_.offset=-1;obs.append(o)
+        for (P2,G),kd in zip(C,('bottom','top')):
+            if kd in have or 'dress' in have:continue
             o=mesh('w',P2,G,S._mat('under',(.16,.165,.175),.95),1);x=o.modifiers.new('t','SOLIDIFY');x.thickness=.0025;x.offset=1;obs.append(o)
         if it['key']+'_eye' in D.files:
             er=it.get('er',.0118)
