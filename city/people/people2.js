@@ -30,7 +30,7 @@ window.PP2=(()=>{
   P.skinRGB=(mel,bl)=>BASE.map((b,i)=>b*Math.exp(-(mel*EM[i]+bl*(1-.45*mel)*EH[i])));
   const LOOKS={};
   P.look=(L,sex,X)=>{
-    const key=sex+L.seed+(L.swim?'s':'')+(L.cold?'c':'');let Q=LOOKS[key];
+    const key=sex+L.seed+(L.swim?'s':'')+(L.cold?'c':'')+(L.jog?'j':'');let Q=LOOKS[key];
     if(!Q){
       const who=X.who,r=H(L.seed*2+(sex==='F'?1:0)),pk=a=>a[Math.floor(r()*a.length)],w=o=>{let s=0;for(const k in o)s+=o[k];s*=r();for(const k in o)if((s-=o[k])<0)return k;return Object.keys(o)[0];};
       // (one of the modelled people, a fifth to a third mixed in of another)
@@ -39,11 +39,14 @@ window.PP2=(()=>{
       const ag=age<33?'y':age<57?'m':'o';let hair=w(HR[sex][ag]);if(org==='ethio'&&r()<.75)hair=sex==='M'?pk(['buzz','shortcurl','afro']):pk(['afro','curly','bun','braid']);if(!X.parts[hair])hair=null;
       const gr=(age-42)/30,hk=r()<gr?(r()<gr*.6?'white':'grey'):org==='ethio'||org==='asia'?'black':sex==='F'&&r()<.16?pk(['blond','red','light']):mel<.16?pk(['brown','light','dark','blond']):pk(['black','dark','dark','brown']),hc=HC[hk];
       let top=w(W[sex].top),bot=w(W[sex].bottom);if(age>60&&/crop|dshorts|tank|leggings/.test(top+bot)){top=sex==='F'?pk(['shirts','dressl_floral','tee']):'shirts';bot=sex==='F'?pk(['skirtl','jeans']):'chinos';}
-      const dress=/^dress/.test(top);let shoe=/chinos/.test(bot)&&!dress?(r()<.55?'leather':'sneakers'):dress||/skirt/.test(bot)?pk(['sandals','sandals','sneakers','flips']):/shorts/.test(bot)?pk(['sneakers','sandals','flips','flips']):r()<.84?'sneakers':'sandals';
-      const beard=sex==='M'&&X.parts.beard?(r()<.24?'beard':r()<.05?'tash':null):null,stub=sex==='M'?(beard==='beard'?1:r()<.6?.25+.6*r():.10):0,g=r(),gl=g<.13&&X.parts.glasses?'glasses':g<.32&&X.parts.shades?'shades':g<.40&&age<52&&X.parts.headphones&&/^(buzz|crop|straight|ponytail|halfbald|braid|null)$/.test(hair+'')?'headphones':null;
+      const dress0=/^dress/.test(top);let shoe=/chinos/.test(bot)&&!dress0?(r()<.55?'leather':'sneakers'):dress0||/skirt/.test(bot)?pk(['sandals','sandals','sneakers','flips']):/shorts/.test(bot)?pk(['sneakers','sandals','flips','flips']):r()<.84?'sneakers':'sandals';
+      let beard=sex==='M'&&X.parts.beard?(r()<.24?'beard':r()<.05?'tash':null):null,stub=sex==='M'?(beard==='beard'?1:r()<.6?.25+.6*r():.10):0,g=r(),gl=g<.13&&X.parts.glasses?'glasses':g<.32&&X.parts.shades?'shades':g<.40&&age<52&&X.parts.headphones&&/^(buzz|crop|straight|ponytail|halfbald|braid|null)$/.test(hair+'')?'headphones':null;
       let hat=null;const hr=r();if(gl==='headphones');else if(hr<(sex==='M'?.13:.06)&&X.parts.cap&&!/afro|bun|curl|highpony/.test(hair||''))hat='cap';else if(sex==='M'&&hr>.93&&X.parts.kippa&&!/afro|shortcurl|medium/.test(hair||''))hat='kippa';
-      const br=r(),bag=br<.11&&X.parts.backpack?'backpack':br<(sex==='F'?.34:.20)&&X.parts.crossbag?'crossbag':null,wat=r()<.34&&X.parts.watch&&!L.swim&&!/^(shirt$|sweat|jacket)/.test(top)?'watch':null;if(hat)sh[hat]=1;
-      const dk=/^(shirt$|shirts$)/.test(top)?'shirt':top==='jacket'?'jacket':dress?'dress':'top',light=/stripes|check|floral/.test(top);
+      const br=r(),bag_=br<.11&&X.parts.backpack?'backpack':br<(sex==='F'?.34:.20)&&X.parts.crossbag?'crossbag':null,wat_=r()<.34&&X.parts.watch&&!L.swim&&!/^(shirt$|sweat|jacket)/.test(top)?'watch':null;
+      // (out for a run: a light top, shorts or leggings, trainers, no bag)
+      let bag=bag_,wat=wat_;if(L.jog&&!L.swim){top=sex==='M'?(r()<.6?'tee':'tank'):pk(['crop','tank','tee','tank']);bot=sex==='M'||r()<.3?'shorts':'leggings';shoe='sneakers';bag=null;if(hat==='kippa')hat=null;if(!hat&&!gl&&X.parts.headphones&&r()<.35&&/^(buzz|crop|straight|ponytail|halfbald|braid|null)$/.test(hair+''))gl='headphones';}
+      if(hat)sh[hat]=1;
+      const dress=/^dress/.test(top);const dk=/^(shirt$|shirts$)/.test(top)?'shirt':top==='jacket'?'jacket':dress?'dress':'top',light=/stripes|check|floral/.test(top);
       let C={top:light?pk(['#f1efe9','#f1efe9','#e8e0cc','#d5dee2']):pk(DYE[dk]),bottom:/jeans|dshorts/.test(bot)?pk(DYE.denim):/skirt/.test(bot)?pk(DYE.dress):bot==='leggings'?pk(['#1b1c20','#1b1c20','#2d3346','#45364a']):pk(DYE.cloth),shoes:shoe==='sneakers'?pk(DYE.sneak):shoe==='leather'?pk(DYE.leather):pk(DYE.sandal),bag:pk(DYE.bag),hat:hat==='kippa'?pk(['#17181c','#232c44','#e6e3da']):pk(DYE.hat),headphones:pk(['#17181a','#e9e7e2','#2c3a52','#b9a58c']),watch:pk(['#1b1b1d','#4a2f1e','#7f8083','#26324a']),glasses:gl==='shades'?pk(['#101012','#33200f','#101012']):pk(['#101012','#4d301c','#7c7c80'])};
       if(L.swim){top=sex==='M'?'none':X.parts.onepiece?(r()<.7?'onepiece':pk(['dress','tank'])):pk(['dress','tank','crop']);bot=sex==='M'?'trunks':/dress|onepiece/.test(top)?'none':'dshorts';shoe='none';const c=pk(DYE.swim);C.top=sex==='F'&&top==='onepiece'?c:C.top;if(sex==='M')C.bottom=c;}
       const isD=/^(dress|onepiece)/.test(top);const lin={};for(const k in C)lin[k]=P.lin(C[k]);const rgb=P.skinRGB(mel,bl),sk='#'+rgb.map(v=>Math.round(255*(v<.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)).toString(16).padStart(2,'0')).join('');

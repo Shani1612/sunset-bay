@@ -6638,7 +6638,7 @@ const civIds=()=>NPC_IDS.filter(id=>id[0]!=='p');
 function pickType(q){const C=civIds(),ids=C.filter(id=>(id[0]==='f')===q.look.female);q.look.tid=pick(ids.length?ids:C.length?C:NPC_IDS);if(q.look.tid&&q.look.tid[0]==='f')q.look.female=true;else q.look.female=false;
   // (each walks near their own body's natural pace, its walk cycle's speed: the steps then play at their own
   //  cadence, neither in slow motion nor hurried)
-  const w=NPC_INFO[q.look.tid]&&NPC_INFO[q.look.tid].walk;if(w&&q.ped)q.spd=w.metres/w.seconds*rand(0.88,1.1);}
+  const w=NPC_INFO[q.look.tid]&&NPC_INFO[q.look.tid].walk;if(w&&q.ped)q.spd=PP2?rand(1.08,1.55):w.metres/w.seconds*rand(0.88,1.1);}
 function setPalette(p,L){
   if(p.T.mod){ppDress(p,L);return;}
   const d=p.pal.image.data;[L.shirt,L.pants,L.shoes].forEach((h,i)=>{const c=new THREE.Color(h);d[i*4]=Math.round(c.r*255);d[i*4+1]=Math.round(c.g*255);d[i*4+2]=Math.round(c.b*255);});
@@ -6658,6 +6658,7 @@ function takeModel(q){
     else{e=PMODELS.find(e=>!e.q);if(!e)return false;scene.remove(e.p.g);if(e.p.Q)e.p.Q.use--;e.p.pal.dispose();if(e.p.mixer){e.p.mixer.stopAllAction();e.p.mixer.uncacheRoot(e.p.root||e.p.g);}
       e.p.g.traverse(m=>{if(m.material)for(const mt of [].concat(m.material))if(!m.userData.pp)mt.dispose();});e.p=makeNPC({T,look:q.look});e.tid=T.id;}}
   e.q=q;q.pm=e;const p=e.p;setPalette(p,q.look);p.colors={shirt:q.look.shirt,pants:q.look.pants,shoes:q.look.shoes,female:T.female};if(e.p.Q&&!e.p.Q.use)e.p.Q.use=1;
+  if(PP2&&p.Q&&p.Q.old>0.2&&!q.look.jog&&q.spd<2)q.spd=Math.min(q.spd,1.4-0.5*p.Q.old);      // (the old take their time)
   p.fresh=true;p.g.visible=true;
   for(const n of ['Walk','Run'])if(p.A[n])p.A[n].time=(q.ph||0)*p.A[n].getClip().duration;
   return true;
