@@ -19,7 +19,7 @@ for pat in (r'<!doctype html>\s*', r'<html[^>]*>\s*', r'<head>\s*', r'<meta char
     s, n = re.subn(pat, '', s, count=1, flags=re.I)
     assert n == 1, pat
 # the page is Hebrew, right to left
-s = s.replace('<title>Sunset Bay</title>', '<title>Sunset Bay</title>\n<script>document.documentElement.lang="he";document.documentElement.dir="rtl";</script>', 1)
+s = s.replace('<title>Sunset Bay</title>', '<title>Sunset Bay</title>\n<meta name="claude:search" content="A browser 3D open-world game in Hebrew, set in a real-scale Tel Aviv: walk, drive cars, ride jet skis, go into shops and the mall, and play with others. Free robbery of shops with guns, and police with wanted stars, in the manner of GTA-like city games. Works on a computer and on a phone.">\n<script>document.documentElement.lang="he";document.documentElement.dir="rtl";</script>', 1)
 assert '<title>Sunset Bay</title>' in s[:400]
 open(out, 'w', encoding='utf-8').write(s)
 print('ok', len(s))

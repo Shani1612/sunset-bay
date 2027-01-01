@@ -25,8 +25,10 @@ for f in city/assets/bus/*_lod0.glb.gz; do "${PY:-python3}" tools/test/glb_shuf.
 printf '%s\n' "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/{azn,dzout,dzin,dz_shops3,ctrware,player,tills,tlvstreet,seafront,ride,carmel,azrieli,streetbits,beach,dzsq,tlvlmd,tlvstreet2,tlvkit,tlvtrees}.glb.txt | xargs -P 4 -I{} bash -c 'set -eo pipefail; [ "$(head -c 1 "$1")" = "~" ] && exit 0; base64 -d "$1" | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
 # the people's parts: gzipped text (build_page.py: ppBuf is b64File there)
 o="$PUB/assets/people/parts.bin.txt"; [ "$o" -nt city/assets/people/parts.bin ] || { gzip -9n <city/assets/people/parts.bin | base64 -w0 >"$o"; "${PY:-python3}" tools/test/b91.py "$o"; }; rm -f "$PUB/assets/people/parts.bin"
-# the two biggest models: in denser letters
-"${PY:-python3}" tools/test/b91.py "$PUB"/assets/{dzin,dz_shops3}.glb.txt
+# the guns and the officers: packed smaller too
+printf '%s\n' "$PUB"/assets/guns/*.glb.txt "$PUB"/assets/npc/p_pol*.glb.txt | xargs -P 4 -I{} bash -c 'set -eo pipefail; [ "$(head -c 1 "$1")" = "~" ] && exit 0; base64 -d "$1" | (case $(head -c 4 "$1") in H4sI) gzip -dc;; *) cat;; esac) | "${PY:-python3}" tools/test/glb_shuf.py >"$1.n"; mv "$1.n" "$1"' _ {}
+# the biggest models: in denser letters (a version holds 256 MB)
+"${PY:-python3}" tools/test/b91.py "$PUB"/assets/{dzin,dz_shops3,dizengoff,azn,ctrware,player,streetbits,dzout,towers,tlvtrees,dzsq,beach,tlvstreet,seafront}.glb.txt "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/guns/*.glb.txt "$PUB"/assets/npc/p_pol*.glb.txt "$PUB"/assets/bus/*_lod0.txt "$PUB"/assets/st/st_*.glb.txt
 # the bigger data files: gzipped too (build_page.py's fetch unpacks them)
 for f in "$PUB"/assets/tlv/tiles.txt $(find "$PUB/assets" -name '*.json.txt' -size +20k); do head -c 4 "$f" | grep -q H4sI || { gzip -9n <"$f" | base64 -w0 >"$f.n"; mv "$f.n" "$f"; }; done
 rmdir "$PUB/.t"; find "$PUB" -type f | wc -l
