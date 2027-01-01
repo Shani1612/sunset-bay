@@ -4708,7 +4708,7 @@ function busRiders(dt){if(MOBILE||!NPC_T.length)return;const c=BUSRIDE?BUSRIDE.c
 function busOpenNear(){if(player.car||JSR||BUSRIDE||player.down>0)return null;let b=null,bd=3.2;for(const c of ALLCARS){if(c.hidden||!c.bus||!c.bus.l||!(c.bus.open>0.6)||c.bus.st!=='stop'||Math.abs(c.x-player.x)>14||Math.abs(c.z-player.z)>14)continue;for(const m of [0,1]){const p=busBy(c,busDoorZ(c,m),0.4),d=Math.hypot(p.x-player.x,p.z-player.z);if(d<bd){bd=d;b=c;}}}return b;}
 function busBoard(c){const S=BUS_SEATS[c.kind].s,i=WALKERS.indexOf(player);if(i>=0)WALKERS.splice(i,1);let k=0;S.forEach((s,j)=>{if(Math.abs(s[0])>0.6&&Math.abs(s[2]-(c.kind==='sherut'?-1.4:0.2))<Math.abs(S[k][2]-(c.kind==='sherut'?-1.4:0.2))||Math.abs(S[k][0])<0.6)k=j;});
   BUSRIDE={c,seat:k,in:!MOBILE,off:false,t:0};BUSW.V=undefined;player.spd=0;player.act=null;if(!MOBILE)busLoad(c.kind,0);camYaw=c.a;camPitch=0.06;busScreen(c);flash('קו '+c.bus.l.n+' לכיוון '+c.bus.l.to,'#ffd9a0');if(AC){tone(980,0.08,'sine',0.05);}}
-function busLeave(){const R=BUSRIDE,c=R.c,m=player.model;BUSRIDE=null;const p=busBy(c,busDoorZ(c,true),0.9);collideCircle(p,0.35);player.x=p.x;player.z=p.z;player.y=groundY(p.x,p.z,c.y);player.a=c.a-Math.PI/2;player.vy=0;if(m.g.parent!==scene)unseat(m);m.g.visible=true;WALKERS.push(player);camYaw=player.a;camPitch=0.2;BUSW.V=undefined;}
+function busLeave(){const R=BUSRIDE,c=R.c,m=player.model;BUSRIDE=null;const p=busBy(c,busDoorZ(c,true),0.9);collideCircle(p,0.35);player.x=p.x;player.z=p.z;player.y=groundY(p.x,p.z,c.y);player.a=c.a-Math.PI/2;player.vy=0;if(m.g.parent!==scene)unseat(m);m.g.visible=true;WALKERS.push(player);camYaw=player.a;camPitch=0.14;BUSW.V=undefined;}
 function busStopKey(){const R=BUSRIDE,c=R.c;if(c.bus.st==='stop'&&c.bus.open>0.6||c.hidden||c.v<0.3&&c.bus.out){busLeave();return;}R.off=!R.off;if(R.off){flash('עוצר בתחנה הבאה: '+busNext(c),'#ff9c8a');if(AC){tone(1320,0.12,'sine',0.07);}if(c.bus.out)c.bus.hail=true;}}
 function busRideStep(dt){const R=BUSRIDE,c=R.c,V=c.bv,m=player.model;R.t+=dt;if(c.hidden||!c.bus){busLeave();return;}
   player.x=c.x;player.z=c.z;player.y=c.y;player.a=c.a;if(R.off&&c.bus.st==='stop'&&c.bus.open>0.95){busLeave();return;}
@@ -8597,17 +8597,29 @@ function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>
 // =====================================================================================================
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
-// on foot: near, medium (where one starts) and far, metres behind the shoulders: in the street, in the Center, in a street shop, in a detailed shop
-const FOOTCAM={out:[2.1,2.9,4.2],mall:[2,2.6,3.6],shop:[1.9,2.4,3],shop3:[1.8,2.3,3]};let camFoot=1,camWheel=0;
+// on foot: near, medium (where one starts) and far, metres behind the shoulders, over the right one: at medium a person is 0.48 of the
+// screen's height a metre, the head at 0.37 from the top, the knees at the bottom, and stands at 0.39 of the width
+const FOOTCAM=[1.6,2.25,3.3],FOOTFOV=50;let camFoot=1,camWheel=0,camSide=0,camHid=false;
 const camOnFoot=()=>!player.car&&!BUSRIDE&&!JSR;
-let camYaw=Math.PI,camPitch=0.2,camFar=false,lookT=0,FREECAM=null,STUDIO=null;   // (FREECAM: a test hook, the camera put where asked)
+let camYaw=Math.PI,camPitch=0.14,camFar=false,lookT=0,FREECAM=null,STUDIO=null;   // (FREECAM: a test hook, the camera put where asked)
 let camOk=1;const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
 let CAMLOOK=0;
-function updateCamera(dt){
+// the step to the right of the player's shoulders: as far as the picture asks, short of a wall, a pillar or a shop's shelf
+function camShoulder(S3R,dt){const d=FOOTCAM[camFoot],want=0.11*Math.min(camera.aspect,1.78)*d*2*Math.tan(FOOTFOV*Math.PI/360),rx=-Math.cos(camYaw),rz=Math.sin(camYaw),y=camTarget.y,own=[];
+  const at=(x,z,f)=>{const l=TLVS.poly&&TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>=B.y0&&tlvInside(B,x,z)&&f(B));};
+  at(player.x,player.z,B=>{own.push(B);return false;});let ok=want;
+  for(let q=0.1;q<want+0.3;q+=0.1){const x=player.x+rx*q,z=player.z+rz*q;
+    if(at(x,z,B=>!own.includes(B))||SOLIDS.some(s=>!s.open&&!s.thin&&x>s.x0&&x<s.x1&&z>s.z0&&z<s.z1)||S3R&&(!S3R.inner(x,z,0.05)||S3R.solids.some(w=>y<w.y0+w.h+0.15&&y>w.y0-0.1&&tlvInPolyXZ(x,z,w.ring)))){ok=clamp(q-0.4,0,want);break;}}
+  camSide=Math.min(ok,camSide+(ok-camSide)*Math.min(1,dt*5));camTarget.x+=rx*camSide;camTarget.z+=rz*camSide;}
+// (squeezed against a wall the camera is in the player's head: not drawn then)
+function camHide(){const m=player.model;if(!m||!m.g||!m.g.visible)return;const p=camera.position;if(Math.hypot(p.x-player.x,p.z-player.z)<0.42&&p.y<player.y+2){m.g.visible=false;camHid=true;}}
+function updateCamera(dt){if(camHid){camHid=false;if(!BUSRIDE&&player.model&&player.model.g)player.model.g.visible=true;}
+  camMove(dt);if(!FREECAM&&camOnFoot())camHide();}
+function camMove(dt){
   if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=!!FREECAM.show;
     const sx=Math.round(FREECAM.t.x),sz=Math.round(FREECAM.t.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
-  {const c=player.car,k=(c&&!JSR)?clamp(Math.abs(c.v)/40,0,1):-1,fv=k<0?60:50+10*k;   // (v60: in a car the view widens with speed)
+  {const c=player.car,k=(c&&!JSR)?clamp(Math.abs(c.v)/40,0,1):-1,fv=camOnFoot()?FOOTFOV:k<0?60:50+10*k;   // (v60: in a car the view widens with speed)
     if(Math.abs(camera.fov-fv)>0.01){camera.fov+=(fv-camera.fov)*Math.min(1,dt*2.5);camera.updateProjectionMatrix();}}
   // riding the train: over its roof, behind the car the player is in, turned the way it goes (unless looking round)
   
@@ -8631,7 +8643,8 @@ function updateCamera(dt){
   // (in one of the mall's detailed shops: nearer, and walked out from the player toward where it would be, stopping
   // 0.25 m short of a wall or of furniture taller than it, under the ceiling: never in a wall or behind a shelf)
   const S3R=c?null:tlvShop3At(camTarget.x,camTarget.z,camTarget.y);
-  if(S3R){const dist=FOOTCAM.shop3[camFoot],cp=Math.cos(camPitch),ce=S3R.y+S3R.h-0.2;
+  if(!c)camShoulder(S3R,dt);
+  if(S3R){const dist=FOOTCAM[camFoot],cp=Math.cos(camPitch),ce=S3R.y+S3R.h-0.2;
     const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=Math.min(camTarget.y+Math.sin(camPitch)*dist,ce),wz=camTarget.z-Math.cos(camYaw)*cp*dist;
     const n=Math.ceil(dist/0.1);let f=1;
     for(let k=1;k<=n;k++){const t=k/n,x=lerp(camTarget.x,wx,t),y=lerp(camTarget.y,wy,t),z=lerp(camTarget.z,wz,t);
@@ -8643,14 +8656,14 @@ function updateCamera(dt){
   // (inside the Center: under the ceiling of the floor one is on, and short of its walls, pillars and shops)
   const inA=!c&&TLVD.dzo&&TLVD.dzo.hullA&&CTR.g&&(player.y||0)<20&&tlvInPolyXZ(player.x,player.z,TLVD.dzo.hullA);
   const RM=c||!CTR.g?null:ctrRoom(player.x,(player.y||0)+0.4,player.z);
-  if(inA||RM||!c&&(ctrIndoors(player.x,player.y||0,player.z,true)||ctrIndoors(player.x,player.y||0,player.z))){const dist=FOOTCAM.mall[camFoot],cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
+  if(inA||RM||!c&&(ctrIndoors(player.x,player.y||0,player.z,true)||ctrIndoors(player.x,player.y||0,player.z))){const dist=FOOTCAM[camFoot],cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
     const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=clamp(camTarget.y+Math.sin(camPitch)*dist,F+0.3,Math.min(top,inA?20.4:12.8)),wz=camTarget.z-Math.cos(camYaw)*cp*dist,hit=(x,y,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>B.y0&&x>B.x0-0.15&&x<B.x1+0.15&&z>B.z0-0.15&&z<B.z1+0.15&&tlvInside(B,x,z));};
     let f=1;const n=Math.ceil(dist/0.12);for(let k=2;k<=n;k++){const t=k/n;if(hit(lerp(camTarget.x,wx,t),lerp(camTarget.y,wy,t),lerp(camTarget.z,wz,t))){f=Math.max(0.12,(k-2)/n);break;}}
     camPos.set(lerp(camTarget.x,wx,f),lerp(camTarget.y,wy,f),lerp(camTarget.z,wz,f));camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);
     const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
   const SU=c?null:shopAt(camTarget.x,camTarget.z);       // (in a shop: nearer, and kept in its room under its ceiling)
-  const dist=SU?FOOTCAM.shop[camFoot]:c?(camFar?11:7.4):FOOTCAM.out[camFoot],cp=Math.cos(camPitch);
+  const dist=c?(camFar?11:7.4):FOOTCAM[camFoot],cp=Math.cos(camPitch);
   const want=new THREE.Vector3(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(camPitch)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
   if(SU){let [s,t]=shopST(SU,want.x,want.z);s=clamp(s,SU.x0+0.14,SU.x1-0.14);t=clamp(t,SU.T+0.1,SU.back-0.14);
     want.set(SU.ax+SU.ux*s-SU.nx*t,clamp(want.y,SU.fl+0.4,SU.ce-0.14),SU.az+SU.uz*s-SU.nz*t);
