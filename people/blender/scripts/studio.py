@@ -13,6 +13,15 @@ def eyes(tex,iris):
     x.inputs[7].default_value=(*[min(1,c*1.25) for c in iris],1);i.image.alpha_mode='CHANNEL_PACKED';t.links.new(i.outputs[0],x.inputs[6]);t.links.new(i.outputs[1],x.inputs[0]);t.links.new(x.outputs[2],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.35
     c=bpy.data.materials.new('cornea');c.use_nodes=True;t=c.node_tree;o=next(n for n in t.nodes if n.type=='OUTPUT_MATERIAL');a=t.nodes.new('ShaderNodeBsdfTransparent');g=t.nodes.new('ShaderNodeBsdfGlossy');g.inputs['Roughness'].default_value=.03;f=t.nodes.new('ShaderNodeFresnel');f.inputs[0].default_value=1.38;k=t.nodes.new('ShaderNodeMixShader')
     t.links.new(f.outputs[0],k.inputs[0]);t.links.new(a.outputs[0],k.inputs[1]);t.links.new(g.outputs[0],k.inputs[2]);t.links.new(k.outputs[0],o.inputs[0]);return m,c
+def skin(p):
+    """p: the pictures of look.make()"""
+    m=bpy.data.materials.new('skin');m.use_nodes=True;t=m.node_tree;b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED')
+    def tex(f,data):
+        i=t.nodes.new('ShaderNodeTexImage');i.image=bpy.data.images.load(f)
+        if data:i.image.colorspace_settings.name='Non-Color'
+        return i.outputs[0]
+    t.links.new(tex(p['c'],0),b.inputs['Base Color']);t.links.new(tex(p['r'],1),b.inputs['Roughness']);n=t.nodes.new('ShaderNodeNormalMap');t.links.new(tex(p['n'],1),n.inputs['Color']);t.links.new(n.outputs[0],b.inputs['Normal'])
+    b.inputs['Subsurface Weight'].default_value=.55;b.inputs['Subsurface Radius'].default_value=(1,.35,.18);b.inputs['Subsurface Scale'].default_value=.0045;b.inputs['Specular IOR Level'].default_value=.42;return m
 def room(light='noon',grid=True,samples=24,engine='CYCLES'):
     s=bpy.context.scene;s.render.engine=engine;s.cycles.device='CPU';s.cycles.samples=samples;s.cycles.use_denoising=True;s.cycles.max_bounces=5
     s.render.threads_mode='AUTO';s.view_settings.view_transform='AgX';s.view_settings.look='None'

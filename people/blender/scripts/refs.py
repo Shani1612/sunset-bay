@@ -5,11 +5,11 @@ W=os.environ['PW']+'/ref/';os.makedirs(W,exist_ok=True);UA={'User-Agent':'Landma
 Q={'street':('Tel Aviv street people walking',5),'promenade':('Tel Aviv promenade people',4),'market':('Carmel Market Tel Aviv people',3),'hand':('human hand palm back photograph',5),'fist':('hand fist photograph',2),'foot':('human foot barefoot photograph',3),'ear':('human ear close-up photograph',3),'eye':('human eye close-up brown',4),'nose':('human nose close up photograph',2),'lips':('human lips close up photograph',3),
  'skin':('human skin texture macro',3),'elderly':('elderly man portrait wrinkles',4),'curly':('curly hair woman portrait',3),'straight':('long straight hair woman back',3),'short':('short hair man portrait',3),'bald':('bald man portrait beard',2),'braid':('braid hair back',2),'ponytail':('ponytail hair',2),'jeans':('man t-shirt jeans standing',3),'dress':('summer dress woman street',3),'sneakers':('sneakers shoes worn street',2)}
 def get(u):
-    for k in range(4):
+    for k in range(12):
         try:return U.urlopen(U.Request(u,headers=UA),timeout=40).read()
         except urllib.error.HTTPError as e:
             if e.code!=429:raise
-            time.sleep(45)
+            time.sleep(max(60,int(e.headers.get('Retry-After') or 0))+15*k)
     raise OSError('429')
 J=json.load(open(W+'ref.json')) if os.path.exists(W+'ref.json') else {}
 for t,(q,n) in Q.items():
@@ -23,6 +23,6 @@ for t,(q,n) in Q.items():
         try:
             f=f'{t}{have}.jpg';open(W+f,'wb').write(get(i.get('thumburl') or i['url']));have+=1;J[p['title']]=dict(file=f,topic=t,licence=lic,author=re.sub('<[^>]+>','',m.get('Artist',{}).get('value',''))[:60].strip());json.dump(J,open(W+'ref.json','w'),ensure_ascii=False,indent=1);print(f,lic,flush=True)
         except Exception as e:print(t,e,flush=True)
-        time.sleep(3)
-    time.sleep(3)
+        time.sleep(8)
+    time.sleep(8)
 print('DONE',len(J),flush=True)

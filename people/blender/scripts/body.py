@@ -16,19 +16,18 @@ def heads(s):
 PROP={'M':{'thigh':(1.13,1.005),'calf':(1.12,1.005),'head':(.985,.985),'spine':(.975,1),'hand':(.965,.97)},'F':{'thigh':(1.13,1),'calf':(1.125,1),'head':(1.02,1.02),'spine':(.985,1),'hand':(.915,.94)}}
 MIX={'M':{'lip_up':.35,'lip_low':.25,'full':.15,'soft':.4,'waist_w':.95,'hip_w':.05},'F':{'lip_up':.45,'lip_low':.3,'full':.15,'soft':.25,'waist_w':1.0,'hip_w':.85}}
 SIZE={'M':.988,'F':.946}      # (the sculpts are athletes: a little softer, as people in a street)
-_L={}
-def lips(s):
+def lips(s,V1):
     """the sculpt's mouth stands a little open: how each point moves so that the two lips meet along their line (metres)"""
-    if s in _L:return _L[s]
-    V=B['V'+s].astype(float);seam=np.intersect1d(reg(7),reg(17));xm=np.abs(V[seam,0]).max();zm=V[seam,2].mean();yf=V[seam,1].min();jw=(WW*(WB==I('jaw'))).sum(1)
-    near=(np.abs(V[:,0])<xm*1.02)&(np.abs(V[:,2]-zm)<.012)&(V[:,1]<V[seam,1].max()+.002);up=near&np.isin(np.arange(len(V)),reg(17));lo=near&np.isin(np.arange(len(V)),reg(22))
+    V=B['V'+s].astype(float);seam=np.intersect1d(reg(7),reg(17));xm=np.abs(V[seam,0]).max();zm=V[seam,2].mean();
+    jw=(WW*(WB==I('jaw'))).sum(1)
+    near=(np.abs(V[:,0])<xm*1.02)&(np.abs(V[:,2]-zm)<.012)&(V[:,1]<V[seam,1].max()+.002);up=near&np.isin(np.arange(len(V)),reg(17));lo=near&np.isin(np.arange(len(V)),reg(22));V=V1;xm=np.abs(V[seam,0]).max()      # (which points: on the sculpt; where: after the shapes)
     X=np.linspace(-xm,xm,25);g=[]
     for x in X:
         a=V[up&(np.abs(V[:,0]-x)<.0045)];b=V[lo&(np.abs(V[:,0]-x)<.0045)];g.append((a[:,2].min(),b[:,2].max()) if len(a) and len(b) else (np.nan,)*2)
     g=np.array(g);ok=~np.isnan(g[:,0]);U,D=(np.interp(X,X[ok],g[ok,i]) for i in(0,1));k=np.ones(5)/5;U,D=(np.convolve(np.pad(q,2,'edge'),k,'valid') for q in(U,D))
     u,d=np.interp(V[:,0],X,U),np.interp(V[:,0],X,D);gap=np.clip(u-d+.0011,0,.007)*np.clip((xm*1.10-np.abs(V[:,0]))/(xm*.14),0,1);low=np.clip(jw*2-.5,0,1)
     f=np.where(low>.5,np.exp(-(np.clip(d-V[:,2],0,1)/.0085)**2),np.exp(-(np.clip(V[:,2]-u,0,1)/.0075)**2))*(V[:,1]<V[seam,1].max()+.02)
-    o=np.zeros_like(V);o[:,2]=gap*f*(low*.56-(1-low)*.48);_L[s]=o;return o
+    o=np.zeros_like(V);o[:,2]=gap*f*(low*.56-(1-low)*.48);return o
 LID={'M':(14,7),'F':(14,6)}      # (degrees: the upper lid hangs lower than in the sculpt and the lower stands higher, so that both touch the iris)
 def propor(V,H,P):
     """scales whole bones: P name (or start of a name): (along, across)"""
@@ -47,7 +46,7 @@ def make(s,sh=None,prop=None,mix=True):
     """-> points, bone heads, eyes' centres"""
     V=B['V'+s].astype(float).copy();H=heads(s)
     for n,w in {**(MIX[s] if mix else {}),**{k:v+(MIX[s].get(k,0) if mix else 0) for k,v in (sh or {}).items() if k!='lid'}}.items():V+=key(s,n)*w
-    V+=lips(s)
+    V+=lips(s,V);V+=lips(s,V)*.6
     for S,k in (('L',2),('R',3)):      # (the eyeballs go with their lids)
         r=reg(k);b=B['V'+s][r];d=np.linalg.norm(b-H[I('eye_'+S)],axis=1);r=r[d<np.sort(d)[30]];m=(V[r]-B['V'+s][r]).mean(0)
         for b in ('eye_','lid_'):H[I(b+S)]+=m
@@ -56,6 +55,21 @@ def make(s,sh=None,prop=None,mix=True):
         q=V-c;r=np.linalg.norm(q,axis=1);lw=(np.clip((.021-r)/.006,0,1)*np.clip((-.0005-q[:,2])/.003,0,1)*(q[:,1]<0)*np.isin(np.arange(len(V)),reg(2 if S=='L' else 3,17)))[:,None]
         V+=w*(q@rotm((1,0,0),np.radians(LID[s][0]+ld)).T-q)+lw*(q@rotm((1,0,0),-np.radians(LID[s][1]+ld*.3)).T-q)
     P=dict(PROP[s]);P.update(prop or {});V,H=propor(V,H,P);V*=SIZE[s];H*=SIZE[s];z=V[:,2].min();V[:,2]-=z;H[1:,2]-=z;return V,H
+def lashes(s,V,H,seed=5):
+    """each lash a thin curved blade of two triangles, rooted on the lids' edge: points, faces, (bone of each point)"""
+    g=np.random.default_rng(seed);P=[];F_=[];K=[]
+    for S,rg in (('L',2),('R',3)):
+        v0=B['V'+s].astype(float);c0=np.array(JJ[s]['eye_'+S]);c=H[I('eye_'+S)];r=reg(rg);q=v0[r]-c0;d=np.linalg.norm(q,axis=1);sg=1 if S=='L' else -1
+        for up in (1,-1):
+            m=(q[:,1]<-.003)&(q[:,2]*up>-.004)&(d<.0150);rr=r[m];qq=q[m];E=[]
+            for b in np.linspace(-.0125,.0125,15):
+                k=np.abs(qq[:,0]-b)<.0016
+                if k.any():i=np.where(k)[0];E.append(rr[i[np.argmin(qq[i,2]*up-.35*qq[i,1]*-1)]])
+            E=list(dict.fromkeys(E));L=V[E];n=(150 if s=='F' else 120) if up>0 else 60;t=np.sort(g.random(n))*(len(L)-1);i=np.minimum(t.astype(int),len(L)-2);root=L[i]+(L[i+1]-L[i])*(t-i)[:,None]
+            for o in root:
+                u=np.clip((o[0]-c[0])*sg/.012,-1,1);le=((.0088 if s=='F' else .0070) if up>0 else .0042)*(.72+.28*np.clip(u+.55,0,1))*g.uniform(.75,1.1);dr=np.array([sg*(.18+.55*u)+g.normal(0,.10),-1,.18*up+g.normal(0,.06)]);dr/=np.linalg.norm(dr);cu=np.array([0,0,1.])*up
+                a=o+np.array([0,-.0004,0]);b_=a+dr*le*.55+cu*le*.16;e=a+dr*le*.88+cu*le*.52;w=np.array([1,0,0])*.00011;j=len(P);P+=[a-w,a+w,b_-w*.8,b_+w*.8,e];F_+=[[j,j+1,j+3],[j,j+3,j+2],[j+2,j+3,j+4]];K+=[I('lid_'+S) if up>0 else I('head')]*5
+    return np.array(P),F_,K
 def rotm(ax,a):
     ax=np.array(ax,float);ax/=np.linalg.norm(ax);K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]);return np.eye(3)+np.sin(a)*K+(1-np.cos(a))*K@K
 def pose(V,H,rot):

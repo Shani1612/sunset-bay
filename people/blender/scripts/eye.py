@@ -26,7 +26,7 @@ def texture(path,n=512,seed=3):
     for _ in range(46):      # (thin veins that come from the corners and the back)
         a0=g.choice([0,np.pi])+g.normal(0,.55);w=g.uniform(.006,.014);p=a0+np.cumsum(g.normal(0,.013,64));R=np.linspace(2.05,g.uniform(1.2,1.6),64);pa=np.interp(r,R[::-1],p[::-1]);dd=np.abs((a-pa+np.pi)%(2*np.pi)-np.pi)*r
         veins=np.maximum(veins,np.exp(-(dd/w)**2)*np.clip((r-R[-1])/.35,0,1)*g.uniform(.3,.9))
-    white=np.stack([.83-.07*np.clip(r-1.1,0,1),.79-.15*np.clip(r-1.1,0,1),.76-.16*np.clip(r-1.1,0,1)],-1)*(1-veins[...,None]*np.array([.10,.38,.38]))
+    white=np.stack([.74-.13*np.clip(r-1.1,0,1),.68-.20*np.clip(r-1.1,0,1),.63-.20*np.clip(r-1.1,0,1)],-1)*(1-veins[...,None]*np.array([.10,.38,.38]))
     k=np.clip((r-.93)/.13,0,1)[...,None];k=k*k*(3-2*k);rgb=iris*(1-k)+white*k;mask=(1-k[...,0])*np.clip((r-PU/IR)/.05,0,1)
     Image.fromarray((np.clip(np.dstack([rgb,mask]),0,1)*255).astype(np.uint8),'RGBA').save(path)
 IRIS=dict(dark=(.20,.105,.05),brown=(.42,.22,.10),hazel=(.50,.38,.18),green=(.38,.45,.27),blue=(.36,.50,.62),grey=(.46,.50,.52))
