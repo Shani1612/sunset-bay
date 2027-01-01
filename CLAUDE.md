@@ -13,7 +13,8 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 ## Where things stand
 The game is Tel Aviv at real scale and nothing else (notes in `city/CLAUDE.md`): the streets, Dizengoff Center, the street
 shops one walks into, the modular people (`blender/people/`), cars and buses, the beach and jet skis, weather and night,
-multiplayer. The earlier games (an invented city, highway, trains, airport, farms, police, robberies) were deleted from the code,
+multiplayer, and guns, the police and free robbery of shops (`city/rob/*.js`, off with `?rob=0`; why it is so: `ROBBERY_LOG.md`; the guns:
+`blender/make_guns.py`). The earlier games (an invented city, highway, trains, airport, farms, their police and robberies) were deleted from the code,
 the assets, the scripts and the tests; only the git history has them. `city/assets/streetbits.glb` holds the few of their
 models still used (lamp, traffic light, hydrant, bin, bench, shrubs, palms) and has no script of its own.
 
@@ -49,7 +50,7 @@ Every script takes the tools directory as its first argument (`D=tools/test`), a
 
 More: `lag_test.js` (what makes it slow: load, frame times, the worst frames and why; `URL=http://127.0.0.1:8766/` for the
 built page, `MOB=1` a phone), `spots.js` (pictures of places, everything loaded), `mem_phone.js` and `soak_phone.js` (a phone's
-memory), `shops_test.js` (every street shop), `door_test.js`, `mp_test.js`, `jetski_test.js` (an expression, run as it is).
+memory), `shops_test.js` (every street shop), `door_test.js`, `mp_test.js`, `rob_mp_test.js` (two players rob a shop), `jetski_test.js` (an expression, run as it is).
 
 **Blender:** `tools/test/bvenv/bin/python blender/make_X.py [--renders DIR]`.
 
