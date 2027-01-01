@@ -6463,7 +6463,7 @@ function ppMerge(T,Q,l){
     for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3,3),w*e.ds[j]]);}
     const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=skin&&Q.v2?Q.sk:c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
     const x0=p.cell,x1=Math.min(255,Math.round(e.rep)),x2=k==='lashes'||k==='beard'?255:0;
-    let wy=9;if(k==='bottom'&&!Q.swim){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
+    let wy=9;if(k==='bottom'&&!Q.swim&&!Q.parts.some(n=>n&&/_in$/.test(n))){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
     // (a beard thins out to its edge: the points on an edge of one triangle only)
     let rim=null;if(k==='beard'&&!PP2){rim=new Uint8Array(V);const E=new Map();for(let i=0;i<e.nf*3;i++){const p0=R.I[i],p1=R.I[i%3===2?i-2:i+1],K=p0<p1?p0*65536+p1:p1*65536+p0;E.set(K,(E.get(K)||0)+1);}for(const [K,n] of E)if(n===1){rim[Math.floor(K/65536)]=1;rim[K%65536]=1;}}
     for(let i=0;i<V;i++){

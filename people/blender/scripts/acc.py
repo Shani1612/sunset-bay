@@ -8,7 +8,7 @@ from PIL import Image
 import body as Y,bones as BN,fit
 W=os.environ['PW']+'/';nz=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-12);NB=BN.NAMES[1:]
 # the picture's parts (u0,v0,u1,v1)
-R=dict(crown=(.01,.01,.49,.24),brim=(.01,.26,.49,.39),panel=(.01,.42,.49,.99),strap=(.51,.01,.99,.11),plastic=(.53,.16,.58,.21),lens=(.64,.16,.69,.21),kip=(.52,.52,.98,.98),watch=(.52,.27,.72,.47))
+R=dict(crown=(.01,.01,.49,.24),brim=(.01,.26,.49,.39),panel=(.01,.42,.49,.99),strap=(.51,.01,.99,.11),plastic=(.53,.16,.58,.21),lens=(.64,.16,.69,.21),kip=(.52,.52,.98,.98),watch=(.52,.27,.72,.47),belt=(.76,.16,.98,.28),buckle=(.78,.34,.94,.44))
 def uv(r,u,v):a=R[r];return np.stack([a[0]+(a[2]-a[0])*u,a[1]+(a[3]-a[1])*v],-1)
 class Mesh:
     def __init__(m):m.P=[];m.F=[];m.U=[];m.n=0
@@ -120,6 +120,11 @@ def watch(b):
     P=np.stack([C-ax*w[:,None]/2,C-ax*w[:,None]/2+D*.0028,C+ax*w[:,None]/2+D*.0028,C+ax*w[:,None]/2],1);P=np.concatenate([P,P[:1]]);l=np.linspace(0,1,25)[:,None];m.grid(P,uv('strap',np.broadcast_to(l,(25,4)),np.broadcast_to(np.array([0.,.08,.92,1.]),(25,4))))
     f=c+c2+up*(r[0]+.0025);rr=np.array([.0165,.0165,.0145,.0])[:,None,None];hh=np.array([0,.0075,.0085,.0085])[:,None,None];Q=f+(np.cos(t)[None,:,None]*ax+np.sin(t)[None,:,None]*sd)*rr+up*hh;tt=np.r_[t,2*np.pi];rr=rr[...,0]/.0165*.5;m.grid(Q,uv('watch',.5+rr*np.cos(tt)[None],.5+rr*np.sin(tt)[None]),loop=True)
     o=m.out();n=len(o['P']);o['W']=b.rigid(n,lowerarm_L=.75,hand_L=.25);return o
+def belt(C,D):      # C (n,3) the middle of the waistband's outside, front first, going round; D outward there: a strap 34 mm high, a buckle in front
+    m=Mesh();n=len(C);l=np.r_[0,np.cumsum(np.linalg.norm(np.diff(np.concatenate([C,C[:1]]),axis=0),axis=1))]/.16;l=np.abs((l%2)-1);z=np.array([-1,-1,-.86,.86,1,1])*.017;o=np.array([-.004,.0012,.003,.003,.0012,-.004]);P=C[:,None]+np.array([0,0,1.])*z[None,:,None]+D[:,None]*o[None,:,None];U=uv('belt',np.broadcast_to(l[:,None],(n+1,6)),np.broadcast_to(np.array([0,.02,.08,.92,.98,1.]),(n+1,6)));P2=np.concatenate([P,P[:1]]);i0=m.n;m.grid(P2,U)
+    c=C[0]+D[0]*.0034;t=np.arange(20)/20*2*np.pi;q=lambda a,b,ex=6.:np.stack([a*np.sign(np.cos(t))*np.abs(np.cos(t))**(2/ex),0*t,b*np.sign(np.sin(t))*np.abs(np.sin(t))**(2/ex)],-1);R_=[c+q(.0225,.0215)+D[0]*y_ for y_ in(-.002,.0028)]+[c+q(.0175,.0165)+D[0]*y_ for y_ in(.0028,-.002)];m.grid(np.stack(R_+R_[:1]),np.broadcast_to(uv('buckle',np.array(.5),np.array(.5)),(5,21,2)),loop=True)
+    m.tube(c+np.stack([np.linspace(-.019,.021,5),np.array([.002,.004,.0045,.004,.003])*D[0][1],np.zeros(5)],-1),.0017,'buckle',k=6);tb=m.n
+    return dict(m.out(),ring=n)
 def paint(S=1280):
     y,x=(np.mgrid[0:S,0:S]+.5)/S;h=np.zeros((S,S));a=np.full((S,S,3),.80);dye=np.ones((S,S));ro=np.full((S,S),.86);B=lambda d,w:np.exp(-(d/w)**2);g=np.random.default_rng(6);no=ND.gaussian_filter(g.standard_normal((S,S)),1.);no/=no.std()
     def reg(n,p=.008):q=R[n];k=(x>q[0]-p)&(x<q[2]+p)&(y>q[1]-p)&(y<q[3]+p);return k,(x-q[0])/(q[2]-q[0]),(y-q[1])/(q[3]-q[1])
@@ -136,6 +141,8 @@ def paint(S=1280):
     k,_,_=reg('plastic',.03);ro=np.where(k,.22,ro);k,_,_=reg('lens',.03);ro=np.where(k,.06,ro);a=np.where(k[...,None],np.array([.030,.032,.036]),a);dye=np.where(k,0,dye)
     k,u,v=reg('kip',.015);r=np.hypot(u-.5,v-.5)*2;t=np.arctan2(v-.5,u-.5);h+=k*.0009*np.sin(r*np.pi*34+t)*np.abs(np.sin(t*np.round(6+r*60)/1.));a=np.where((k&(np.abs(r-.90)<.045)&(np.sin(t*44)>-.2))[...,None],.60,a);a*=(1-.12*k*(np.sin(r*np.pi*34+t)<-.3))[...,None]
     k,u,v=reg('watch',.015);r=np.hypot(u-.5,v-.5)*2;t=np.arctan2(v-.5,u-.5);a=np.where(k[...,None],np.where(r>.80,.62,.90)[...,None],a);a=np.where((k&(r<.74)&(r>.60)&(np.cos(t*12)>.93))[...,None],.05,a);ha=lambda an,l,w:(np.abs((u-.5)*np.sin(an)-(v-.5)*np.cos(an))<w)&((u-.5)*np.cos(an)+(v-.5)*np.sin(an)>-.02)&((u-.5)*np.cos(an)+(v-.5)*np.sin(an)<l);a=np.where((k&(ha(-.5,.28,.012)|ha(2.4,.19,.016)))[...,None],.06,a);dye=np.where(k,0,dye);ro=np.where(k,.18,ro)
+    k,u,v=reg('belt');ro=np.where(k,.52,ro);h+=k*.0007*np.clip(ND.gaussian_filter(no,1.6)*3,-1,1)*.35;stitch(k,np.abs(v-.5)-.36,.022,x*S*.9);a*=(1-.22*k*B(np.abs(v-.5)-.5,.10)-.10*k*np.clip(ND.gaussian_filter(no,9)*6,-1,1))[...,None]
+    k,u,v=reg('buckle',.02);ro=np.where(k,.30,ro);a=np.where(k[...,None],np.array([.46,.44,.40]),a);dye=np.where(k,0,dye)
     h+=.00010*no*(ro>.5);h=ND.gaussian_filter(h,.8);gy,gx=np.gradient(h,.0011*.5);nx,ny=-gx*.7,gy*.7;m=np.maximum(np.hypot(nx,ny)/.9,1);srgb=lambda c:np.where(c<.0031308,c*12.92,1.055*np.clip(c,1e-9,1)**(1/2.4)-.055);sv=lambda a_,k:Image.fromarray((np.clip(a_,0,1)*255).astype(np.uint8)).save(W+f'tx/acc_{k}.png');sv(srgb(a),'d');sv(np.dstack([0*h+1,dye,0*h+.8]),'m');sv(np.dstack([nx/m*.5+.5,ny/m*.5+.5,ro]),'n')
 if __name__=='__main__':
     paint()

@@ -28,8 +28,8 @@ def spec(n,s,V,H):
        'sweat':lambda:dict(T,cut=[chin,hem(.03),collar(.080,-.006,1.08),sl(fo-.97)],ease=.022 if M else .018,size=1.09,fab='fleece',stiff=2.,cuff=(.070,.044)),
        'shirt':lambda:dict(T,cut=[chin,hem(.065),collar(.088,-.012,1.0),vee(.085,.36),sl(fo-.95)],ease=.012 if M else .010,size=1.07,fab='poplin',collar=.040,cuff=(.065,.043)),
        'shirts':lambda:dict(T,cut=[chin,hem(.055),collar(.088,-.012,1.0),vee(.095,.40),sl(al-.66)],ease=.015 if M else .011,size=1.08,fab='linen',collar=.041),
-       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.050,cuff=(.074,.051)),
-       'dress':lambda:dict(T,cut=[chin,(c['hip']+.02*k)-z,collar(.100,-.024,1.3),sh(.120),sl(al+.02)],ease=.005,size=1.02,kind='dress',fab='viscose',ext=(leg(.72),.30,0)),
+       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.046,rib=.055,cuff=(.074,.047)),
+       'dress':lambda:dict(T,cut=[chin,(c['hip']+.02*k)-z,collar(.084,-.024,1.36),sh(.130),sl(al+.02)],ease=.005,size=1.02,kind='dress',fab='viscose',ext=(leg(.72),.30,0)),
        'dressl':lambda:dict(T,cut=[chin,(c['hip']+.06*k)-z,collar(.095,-.018,1.15),vee(.10,.35),sl(al-.42)],ease=.009,size=1.03,kind='dress',fab='viscose',ext=(c['knee']-.17*k,.24,0)),
        'skirt':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='viscose',ext=(leg(.62),.34,0)),
        'skirtl':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='linen',ext=(c['knee']-.20*k,.26,0)),
@@ -70,6 +70,19 @@ def cutout(s,n):
         for w in nb[v]:
             if f[v]*f[w]<0:t=f[v]/(f[v]-f[w]);d=abs(t);best=(d,V[v]+(V[w]-V[v])*t) if best is None or d<best[0] else best
         if best:P[i]=best[1]
+    # (the cut runs smooth: a neckline, a strap or a hem has no teeth; each point keeps its height over the skin)
+    N0=normals(P,F);Q=P.copy();vee_=n in('shirt','shirts','jacket','dressl')
+    sm_=[]
+    for l in loops(B):
+        if len(l)<6 or vee_ and P[l][:,2].mean()>c['neck'][2]-.12*c['H']/1.76 and abs(P[l][:,0].mean())<.02:continue
+        X=P[l].copy()
+        for _ in range(14):X+=(.5*(np.roll(X,1,0)+np.roll(X,-1,0))-X)*.5
+        d=X-P[l];d-=N0[l]*(d*N0[l]).sum(1,keepdims=True);Q[l]=P[l]+d;sm_+=l
+    fx=np.zeros(len(P),bool);fx[bd]=True;nr=np.zeros(len(P),bool);nr[sm_]=True
+    for _ in range(2):nr[np.unique(E[(nr[E[:,0]]|nr[E[:,1]])])]=True
+    for _ in range(6):
+        a_=np.zeros_like(Q);np.add.at(a_,E[:,0],Q[E[:,1]]);np.add.at(a_,E[:,1],Q[E[:,0]]);d=a_/dg-Q;d-=N0*(d*N0).sum(1,keepdims=True);Q+=d*.5*(nr&~fx)[:,None]
+    P=Q
     return s,g,c,V,H,F,u,P,E,dg,bd,B
 def grown(P,F,E,dg,bd,g,c,u,V):    # the cloth's first shape: over the skin's high points, looser where it falls free
     S=smooth(P.copy(),E,dg,10 if g['fab']=='lycra' else 26,fix=bd);N=normals(P,F);N=nz(smooth(N,E,dg,10));d=((P-S)*N).sum(1)
@@ -77,6 +90,7 @@ def grown(P,F,E,dg,bd,g,c,u,V):    # the cloth's first shape: over the skin's hi
     for _ in range(1 if g['kind']=='top' else 2):m=d.copy();np.maximum.at(m,E[:,0],d[E[:,1]]);np.maximum.at(m,E[:,1],d[E[:,0]]);d=m
     o=np.maximum(smooth(d[:,None],E,dg,5),0)+g['ease'];z=P[:,2]
     if g['kind']=='top':o+=(.012*np.clip((c['hip']+.13-z)/.08,0,1))[:,None]
+    if g.get('rib'):zl=c['hip']-.045*c['H']/1.76;f_=np.clip((z-zl-g['rib'])/.05,0,1)[:,None];o=o*f_+np.minimum(o,.013)*(1-f_)+.010*np.exp(-((z-zl-g['rib']-.045)/.035)**2)[:,None]      # (gathered into a knitted band, full above it)
     c['open']=up
     if len(up):    # (the neckline lies on the skin)
         t=np.clip(np.linalg.norm(P[:,None]-P[up][None],axis=2).min(1)/.055,0,1)[:,None];t=t*t*(3-2*t);return P*(1-t)+(S+N*o)*t+normals(P,F)*(1-t)*(.0045 if not g.get('collar') else .008)
@@ -124,15 +138,16 @@ def extend(s,g,c,V,G,F,wb,ww,src,bd,B):    # a skirt under the waist, a collar o
     if g.get('ext'):
         zh,fl,_=g['ext'];l=min(L,key=lambda l:G[l][:,2].mean());flip=not turn(l);p=G[l];z0=p[:,2].mean();ce=np.array([0,p[:,1].mean()]);d=p[:,:2]-ce;r=np.linalg.norm(d,axis=1);d/=r[:,None];n=int(round((z0-zh)/.030));ids=l;leg=Y.reg(18,*LEG,*SHIN);r1=r.copy();tI=[I('thigh_L'),I('thigh_R'),I('pelvis'),I('calf_L'),I('calf_R')]
         for i in range(1,n+1):
-            f=i/n;zz=p[:,2]*(1-f)**2+(1-(1-f)**2)*(z0+(zh-z0)*f) if 0 else p[:,2]+(zh-p[:,2])*f;zm=zz.mean();m=leg[np.abs(V[leg,2]-zm)<.022];q=V[m][:,:2]-ce;h=(q@d.T).max(0) if len(m) else r1*0;r1=np.maximum(r1+(z0-zh)/n*fl*(.55 if g['kind']!='bottom' else .7),h+.010);Q=np.concatenate([ce+d*r1[:,None],zz[:,None]],1)
+            f=i/n;zz=p[:,2]*(1-f)**2+(1-(1-f)**2)*(z0+(zh-z0)*f) if 0 else p[:,2]+(zh-p[:,2])*f;zm=zz.mean();m=leg[np.abs(V[leg,2]-zm)<.022];q=V[m][:,:2]-ce;h=(q@d.T).max(0) if len(m) else r1*0;r1=np.maximum(r1+(z0-zh)/n*fl*(.55 if g['kind']!='bottom' else .7),h+.024);Q=np.concatenate([ce+d*r1[:,None],zz[:,None]],1)
             a=np.clip((z0-zm)/.22,0,1)*.9;lft=np.clip(.5+Q[:,0]/.16,0,1);k2=np.clip((c['knee']+.05-zm)/.16,0,1)*.6
             W4=np.stack([a*lft*(1-k2),a*(1-lft)*(1-k2),1-a+0*lft,a*k2*lft,a*k2*(1-lft)],1);o=np.argsort(-W4,1)[:,:4];w=np.take_along_axis(W4,o,1);w/=w.sum(1,keepdims=True);sr=[int(leg[np.linalg.norm(V[leg]-x,axis=1).argmin()]) for x in Q];ids=row(Q,None,(np.array(tI)[o],w),sr,1,ids)
     if g.get('collar'):
-        l=max(L,key=lambda l:G[l][:,2].max());p=G[l];i=p[:,2].argmin();l=l[i:]+l[:i];flip=turn(l)==False;p=G[l];nk=c['neck'];h=g['collar'];lo=p[:,2].min();t=np.clip((p[:,2]-lo-.004)/.05,0,1)[:,None]
+        l=max(L,key=lambda l:G[l][:,2].max());p=G[l];i=p[:,2].argmin();l=l[i:]+l[:i];flip=turn(l)==False;p=G[l];nk=c['neck'];h=g['collar'];lo=p[:,2].min();fz=p[:,2]-lo;t=np.clip((fz-.002)/.020,0,1)[:,None];tip=np.exp(-((fz-.026)/.017)**2)[:,None]
         o=p-np.array([0,nk[1],0]);o[:,2]=0;o=nz(o);up=np.array([0,0,1.]);w=(np.array([wb[j] for j in l]),np.array([ww[j] for j in l]));sr=[src[j] for j in l];ids=l
         fw=nz(np.stack([np.sign(p[:,0])*np.ones(len(p)),-.35*np.ones(len(p)),0*t[:,0]],1));o=nz(o*t+fw*(1-t))
         for a_,b_ in((.52,-.002),(.90,.000),(.89,.008),(.30,.0145),(-.52,.0225)):
-            Q=p+(up*h*a_*t+o*b_*t)+o*(h*.45*(1-a_)*(1-t)*.9+.003*(a_<.9))*(1-t)*np.clip((p[:,2:3]-lo)/.01,0,1);ids=row(Q,None,w,sr,2,ids)
+            a_=a_ if a_>0 else -(.56+.62*tip)      # (the leaf ends in a point in front)
+            Q=p+(up*h*a_*t+o*b_*t)+o*(h*.45*(1-np.minimum(a_,1))*(1-t)*.9+.003*(a_<.9))*(1-t)*np.clip((p[:,2:3]-lo)/.01,0,1);ids=row(Q,None,w,sr,2,ids)
     F2=np.array(FF);E=np.sort(np.concatenate([F2[:,[i,(i+1)%4]] for i in range(4)]),1);E,ct=np.unique(E,axis=0,return_counts=True);P=np.array(P);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)[:,None].astype(float)
     return P,F2,np.array(wb),np.array(ww),np.array(src),E,dg,np.unique(E[ct==1]),E[ct==1],np.array(tag)
 def hides(V,c,g,u,F,bd):    # the body's points nobody sees under it: three rows in from the edges, never by the neck
@@ -202,6 +217,7 @@ def solve(s,n,frames=36):
     vg=o.vertex_groups.new(name='pin');z=fine0[:,2];top=z.max()
     if g['kind']=='bottom':w=np.clip((z-(c['hip']+.055))/.03,0,1)
     else:w=np.clip(1-(np.linalg.norm(fine0-np.array(c['neck'])-[0,0,.0],axis=1)-.088-(.05 if g.get('collar') else 0))/.02,0,1)*.75
+    if g.get('rib'):w=np.maximum(w,np.clip((z.min()+g['rib']+.008-z)/.010,0,1)*(np.abs(fine0[:,0])<.235*c['H']/1.76)*.95)
     if bare:w=np.maximum(w,np.clip((z-(H[I('upperarm_L')][2]-.055))/.03,0,1)*.9)
     if len(c.get('open',[])):w=np.maximum(w,np.clip(1.5-np.linalg.norm(fine0[:,None]-G[c['open']][None],axis=2).min(1)/.014,0,1)*.95)
     for i in np.where(w>0)[0]:vg.add([int(i)],float(w[i]),'REPLACE')

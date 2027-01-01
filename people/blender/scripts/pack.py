@@ -89,6 +89,41 @@ def reduce(P,F,U,N,C_,tris,rows,seed=1,wmax=2.6):    # hair: fewer cards, fewer 
         for i in range(len(r)-1):a=b+i*2;oF+=[[a,a+1,a+3],[a,a+3,a+2]]
         b+=len(r)*2
     return np.concatenate(oP),np.array(oF),np.concatenate(oU),np.concatenate(oN)
+TUCK=dict(M=('shirt','shirts','tee'),F=('shirt','tank','tee'))
+def turned(P,d,F,uv,Wt,th):      # the cloth's own thickness: every open edge turns in, and runs a centimetre up the inside
+    e=np.concatenate([F[:,[i,(i+1)%4]] for i in range(4)]);ue=np.concatenate([uv[:,[i,(i+1)%4]] for i in range(4)]);u,iv,ct=np.unique(np.sort(e,1),axis=0,return_inverse=True,return_counts=True);iv=iv.ravel();b=np.where(ct[iv]==1)[0];e,ue=e[b],ue[b];bv=np.unique(e);ix=np.full(len(P),-1);ix[bv]=np.arange(len(bv));m=len(bv)
+    nn=np.zeros_like(P);k=np.cross(P[F[:,2]]-P[F[:,0]],P[F[:,3]]-P[F[:,1]])
+    for i in range(4):np.add.at(nn,F[:,i],k)
+    nn=nz(nn);a=np.zeros_like(P);c=np.zeros(len(P));isb=np.zeros(len(P),bool);isb[bv]=True
+    for x,y in((u[:,0],u[:,1]),(u[:,1],u[:,0])):k=~isb[y];np.add.at(a,x[k],P[y[k]]);np.add.at(c,x[k],1)
+    for _ in range(3):      # (a corner point with no inner neighbour borrows its neighbours' way in)
+        k=c[e[:,0]]==0;q=c[e[:,1]]==0;a0,c0=a.copy(),c.copy()
+        for x,y,w in((e[:,0],e[:,1],k),(e[:,1],e[:,0],q)):w=w&(c0[y]>0);np.add.at(a,x[w],a0[y[w]]/c0[y[w]][:,None]-P[y[w]]+P[x[w]]);np.add.at(c,x[w],1)
+    t=a[bv]/np.maximum(c[bv],1)[:,None]-P[bv];t-=nn[bv]*(t*nn[bv]).sum(1,keepdims=True);t=nz(t);Q=np.concatenate([P,P[bv]-nn[bv]*th+t*.0006,P[bv]-nn[bv]*th*1.1+t*.011]);o=len(P);f=[];U=[]
+    for r in(0,1):
+        A=e if r==0 else ix[e]+o;B=ix[e]+o+r*m;f.append(np.stack([A[:,1],A[:,0],B[:,0],B[:,1]],1));U.append(np.stack([ue[:,1],ue[:,0],ue[:,0],ue[:,1]],1))
+    return Q,np.concatenate([d,d[:,bv],d[:,bv]],1),np.concatenate([F]+f),np.concatenate([uv]+U),np.concatenate([Wt,Wt[bv],Wt[bv]])
+def skin_gap(C,X,bf,T,ix,k=6):
+    bn=np.zeros_like(X);kk=np.cross(X[bf[:,1]]-X[bf[:,0]],X[bf[:,2]]-X[bf[:,0]])
+    for i in range(3):np.add.at(bn,bf[:,i],kk)
+    t=ix[T.query(C,k=k)[1]];n_=nz(nz(bn)[t].sum(1));return ((C[:,None]-X[t])*n_[:,None]).sum(-1).min(1),n_
+def tucked(P,d,F,uv,Wt,V,D,H,bf):      # the same shirt worn inside the trousers: gathered under the waistband, a little full above it
+    zt=H[I('thigh_L')][2]+.101*V[:,2].max()/1.76;ix=Y.reg(1,18,19);tw=np.clip((Wt[:,[i for i,x_ in enumerate(NB) if x_[:5] in('spine','pelvi','thigh')]].sum(1)-.5)/.4,0,1);d=d.copy();E=np.unique(np.sort(np.concatenate([F[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)
+    lim=np.interp(P[:,2],[zt-.03,zt+.002,zt+.018,zt+.05,zt+.16],[.0025,.0035,.014,.026,.09])
+    for j in range(len(d)):
+        X=V+D[j];T=cKDTree(X[ix])
+        for _ in range(3):g_,n_=skin_gap(P+d[j],X,bf,T,ix);d[j]-=n_*(np.clip(g_-lim,0,.2)*tw)[:,None]
+    k=(P[F][:,:,2].max(1)>zt-.040)|(tw[F].max(1)<=0);F=F[k];uv=uv[k];u=np.unique(F);r=np.full(len(P),-1);r[u]=np.arange(len(u));return P[u],d[:,u],r[F],uv,Wt[u]
+def waist_belt(s,X,V,D,H):      # laid round the waistband of whichever trousers stand out most, on every person
+    import acc;zt=H[I('thigh_L')][2]+.090*V[:,2].max()/1.76-.0215;n=44;t=np.arange(n)/n*2*np.pi;U=np.stack([np.sin(t),-np.cos(t),0*t],-1);bt=[X[k]['m'][0] for k in('jeans','chinos','shorts') if k in X];out=[]
+    from scipy.ndimage import gaussian_filter1d as G1
+    for Dj in [0*D[0]]+list(range(len(D))):
+        r=np.zeros(n);ct=None
+        for b in bt:
+            Q=b['P']+(0 if not np.isscalar(Dj) else b['D'][Dj]);Q=Q[np.abs(Q[:,2]-zt)<.024];c=np.array([0,(Q[:,1].min()+Q[:,1].max())/2,0]) if ct is None else ct;ct=c;q=Q-c;a=np.arctan2(q[:,0],-q[:,1]);ra=np.hypot(q[:,0],q[:,1])
+            for i in range(n):k=np.abs((a-t[i]+np.pi)%(2*np.pi)-np.pi)<.11;r[i]=max(r[i],ra[k].max() if k.any() else 0)
+        r=np.maximum(r,G1(r,1.,mode='wrap'));C=ct+U*(r[:,None]+.0012);C[:,2]=zt;T_=np.roll(C,-1,0)-np.roll(C,1,0);N=nz(np.cross(T_,[0,0,1.]));N*=np.sign((N*U).sum(1))[:,None];out.append(acc.belt(C,N))
+    o=out[0];P=o['P'];bb=bt[0];i=cKDTree(bb['P']).query(P,k=6)[1];w=bb['W'][i].mean(1);return P,o['F'],o['U'],w/w.sum(1,keepdims=True),np.stack([q['P']-P for q in out[1:]])
 def parts(s):
     Z=np.load(W+f'people_{s}.npz');V,H,D=Z['V'],Z['H'],Z['D'];n=len(V);R=cells();X={};hides=[];L={}
     def put(name,kind,P,F,U,Wt,dl,fab,cell,N=None,lod=1000,w=None,hide=None,**q):    # U per corner, in the cell
@@ -108,7 +143,7 @@ def parts(s):
     hd=np.clip((V[:,2]-H[I('neck')][2])/.06,0,1)+.8*np.isin(np.arange(n),Y.reg(9,10,*range(64,104)));put('body','body',V,np.array(F),np.array(U),weights(Y.WB,Y.WW),D[:,:n],'skin',None,lod=4200,w=np.clip(hd*.55,0,1))
     # the garments
     for g in GAR[s]+SHOE:
-        b=g.split(':')[0];z=np.load(W+f'cl_{s}_{b}.npz');P,Fq=z['P'],z['F'];uv=z['uv'].reshape(-1,4,2).copy();uv[...,1]=1-uv[...,1];src=z['src'];E=np.unique(np.sort(np.concatenate([Fq[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)[:,None];d=D[:,src]
+        PK=[];b=g.split(':')[0];z=np.load(W+f'cl_{s}_{b}.npz');P,Fq=z['P'],z['F'];uv=z['uv'].reshape(-1,4,2).copy();uv[...,1]=1-uv[...,1];src=z['src'];E=np.unique(np.sort(np.concatenate([Fq[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)[:,None];d=D[:,src]
         if b in('shirt','sweat','jacket'):      # (no pouch of cloth hangs under a forearm: at most this far off the arm, all round)
             gw=weights(z['b'],z['w']);al=gw[:,[i for i,x_ in enumerate(NB) if x_[:8]=='lowerarm' or x_[:4]=='hand']].sum(1);ab=np.where(np.isin(np.arange(n),Y.reg(*[r_ for r_ in range(0,64)]))&(weights(Y.WB,Y.WW)[:n][:,[i for i,x_ in enumerate(NB) if x_[:8]=='lowerarm' or x_[:4]=='hand']].sum(1)>.3))[0];tb=cKDTree(V[ab]);P=P.copy()
             for _ in range(4):
@@ -156,18 +191,25 @@ def parts(s):
                 f=np.clip(g_-.017,0,.08)*.9*side*np.clip((tw-.5)/.4,0,1)*np.clip((ua-.045-C[:,2])/.05,0,1)
                 for _ in range(10):a=np.zeros(len(f));np.add.at(a,E[:,0],f[E[:,1]]);np.add.at(a,E[:,1],f[E[:,0]]);f=np.minimum(.5*f+.5*a/dg[:,0],np.clip(g_-.015,0,1))
                 d[j]-=n_*f[:,None]
+        W_=weights(z['b'],z['w'])
+        for tk in ((0,1) if b in TUCK[s] and ':' not in g else (0,)):
+            P1,d1,F1,U1,W1=P,d,Fq,uv,W_
+            if tk:P1,d1,F1,U1,W1=tucked(P,d,Fq,uv,W_,V,D[:,:n],H,bf)
+            if str(z['kind'])!='shoes':P1,d1,F1,U1,W1=turned(P1,d1,F1,U1,W1,.0011 if str(z['fab'])=='lycra' else .0032 if str(z['fab']) in('fleece','denim') else .0022)
+            PK.append((P1,d1,F1,U1,W1))
         hid_=z['hide'].copy()
         if str(z['kind']) in('top','dress'):hid_[tr_[np.minimum(np.linalg.norm(V[tr_]-ap,axis=1),np.linalg.norm(V[tr_]-ap*[-1,1,1],axis=1))<.052]]=True      # (covered by any top: that skin is taken out)
-        Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
-        put(g.replace(':','_'),str(z['kind']),P,Ft,Ut,weights(z['b'],z['w']),d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=hid_,lod=max(260,int(len(Ft)*.30)),**q)
+        for tk,(P,d,Fq,uv,W_) in enumerate(PK):
+          Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
+          put(g.replace(':','_')+('_in' if tk else ''),str(z['kind']),P,Ft,Ut,W_,d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=hid_,lod=max(260,int(len(Ft)*.30)),**q)
     # (any top hangs outside any trousers or skirt, on every person)
     def nrm(Q,F):
         o=np.zeros_like(Q);k=np.cross(Q[F[:,1]]-Q[F[:,0]],Q[F[:,2]]-Q[F[:,0]])
         for i in range(3):np.add.at(o,F[:,i],k)
         return nz(o)
     bt=[x['m'][0] for x in X.values() if x['kind']=='bottom']
-    for x in X.values():
-        if x['kind']!='top':continue
+    for xn,x in X.items():
+        if x['kind']!='top' or xn.endswith('_in'):continue
         m=x['m'][0];lowp=np.where(m['P'][:,2]<max(b['P'][:,2].max() for b in bt)+.01)[0]
         if not len(lowp):continue      # (a cropped top that ends above every waistband)
         F_=m['F'];E_=np.unique(np.sort(np.concatenate([F_[:,[0,1]],F_[:,[1,2]],F_[:,[2,0]]]),1),axis=0);de=np.maximum(np.bincount(E_.ravel(),minlength=len(m['P'])),1)
@@ -182,6 +224,7 @@ def parts(s):
                 for _ in range(6):
                     a=np.zeros(len(r));np.add.at(a,E_[:,0],f[E_[:,1]]);np.add.at(a,E_[:,1],f[E_[:,0]]);f=.4*f+.6*a/de
                 f*=np.clip((m['P'][lowp,2].max()+.16-m['P'][:,2])/.14,0,1);f*=np.clip((m['W'][:,[i for i,x_ in enumerate(NB) if x_[:5] in('spine','pelvi','thigh')]].sum(1)-.5)/.4,0,1);m['D'][j]+=nrm(C_,F_)*f[:,None]
+    P_,F_,U_,w_,d_=waist_belt(s,X,V,D[:,:n],H);put('belt','belt',P_,F_,U_,w_,d_,'leather','acc',lod=150)
     # eyes, lashes
     E_=json.load(open(W+'eye.json'));ev=np.array(E_['V'])*.0118;ef=E_['F'];eu=np.array(E_['uv']);eu[:,1]=1-eu[:,1];P=[];F=[];U=[];w=[];dl=[]
     for k,S_ in enumerate('LR'):

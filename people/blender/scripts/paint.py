@@ -43,7 +43,14 @@ def garment(s,n,pr=None):
         if np.abs(np.sort(np.stack([U0[a],U1[a]]),0)-np.sort(np.stack([U0[b],U1[b]]),0)).max()>1e-4:sd[a]=sd[b]=True
     em=np.concatenate([P[F[:,i]]+P[F[:,(i+1)%4]] for i in range(4)])/2;D=lambda m:ND.distance_transform_edt(~line(U0[m],U1[m]))*mpp if m.any() else np.full((S,S),9.)
     J=lambda b:H[__import__('body').I(b)];zt=P[:,2].max();up=em[:,2]>J('thigh_L')[2]+.28;nd=np.linalg.norm(em-J('neck'),axis=1)
-    dn=D(isb&up&(nd<.19)) if kind!='bottom' else D(isb&(em[:,2]>J('thigh_L')[2]));dh=D(isb&~(up&(nd<.19)) if kind!='bottom' else isb&(em[:,2]<=J('thigh_L')[2]));ds=D(sd);x,y,zz=X[...,0],X[...,1],X[...,2]
+    dn=D(isb&up&(nd<.19)) if kind!='bottom' else D(isb&(em[:,2]>J('thigh_L')[2]))
+    cut_=np.zeros(len(key),bool)
+    if ((z['part']>=100)&(z['part']<900)).any() and kind!='bottom':      # (a sleeve's piece meets the body's: no seam there; the sleeve is set in at the shoulder's own line)
+        sv_=(z['part']>=100)&(z['part']<900);nq=len(F)
+        for a,b in zip(o[same],o[same+1]):
+            if sv_[a%nq]!=sv_[b%nq]:cut_[a]=cut_[b]=True
+    dh=D(isb&~(up&(nd<.19)) if kind!='bottom' else isb&(em[:,2]<=J('thigh_L')[2]));ds=D(sd&~cut_);x,y,zz=X[...,0],X[...,1],X[...,2]
+    if cut_.any():su=J('upperarm_L');ah=np.abs((np.abs(x)-su[0]-.012)+.10*(zz-su[2]));ds=np.minimum(ds,np.where(zz>su[2]-.17,ah,9.))
     yy,xx=np.mgrid[0:S,0:S]*mpp;h=np.zeros((S,S));alb=np.ones((S,S,3));dye=np.ones((S,S));ro=np.full((S,S),dict(jersey=.86,denim=.84,poplin=.78,twill=.80,fleece=.93,viscose=.66,linen=.88,lycra=.55)[fab])
     bump=lambda d,w:np.exp(-(d/w)**2);step=lambda d,a,w=.0006:1/(1+np.exp(-(d-a)/w))
     dash=lambda u,p=.0032:(np.sin(u/p*2*np.pi)>-.45).astype(float);ang=(xx+yy)*.7071;st=np.zeros((S,S))      # (stitches)
@@ -90,6 +97,7 @@ def garment(s,n,pr=None):
             r=np.hypot(x,zz-(zv-.02-.088*i));b=pl*(r<.0056);h+=.0022*b*np.sqrt(np.clip(1-(r/.0056)**2,0,1))-.0012*b*(np.hypot(np.abs(x)-.0012,np.abs(zz-(zv-.02-.088*i))-.0012)<.0007);k=(b*.9)[...,None];alb=alb*(1-k)+np.array((.86,.84,.78))*k;dye*=1-b*.85;ro=ro*(1-b)+.3*b;alb*=(1-.35*bump(np.where(pl,r,9)-.0066,.0012))[...,None]
         cx=(.085 if s=='M' else .07);zc=J('spine03')[2]-.01;bx=np.maximum(np.abs(x-cx)-.052,np.maximum(zz-(zc+.06),zc-.065-zz+.12*np.abs(x-cx)*0));d=np.where(fr,np.abs(bx),9);h+=.0008*np.where(fr,step(-bx,0),0)*(s=='M');stitch(d+np.where(bx>0,9,0),.003,only=1. if s=='M' else 0.)
     if n=='jacket':
+        fw_=J('hand_L')-J('lowerarm_L');ta=((np.dstack([np.abs(x),y,zz])-J('lowerarm_L'))@fw_)/(fw_@fw_);onarm=np.abs(x)>J('upperarm_L')[0]+.05;za=P[np.abs(P[:,0])<.1][:,2].min();rb=np.where(onarm,ta>.86,zz<za+.055)*1.;rb=ND.gaussian_filter(rb,1.);tt_=np.where(onarm,np.arctan2(y-J('lowerarm_L')[1]-fw_[1]*ta,np.abs(x)-J('lowerarm_L')[0]-fw_[0]*ta)*.042,np.arctan2(x,-(y-J('pelvis')[1]))*.17);h+=rb*(.0011*np.sin(tt_/.0046*2*np.pi)-.0008);alb*=(1-.16*rb)[...,None];ro=ro*(1-rb)+.93*rb
         pl=fr;d=np.where(pl,np.abs(x),9);h+=.0016*(1-step(d,.020));stitch(d,.020);m=(d<.0045)*1.;tk=(np.sin(zz/.0028*2*np.pi)*np.sign(x)>0)*m;h+=.0016*tk-.001*m;k=m[...,None];alb=alb*(1-k)+(.16+.5*tk[...,None])*np.array((1.,.95,.85))*k;dye*=1-m;ro=ro*(1-m)+.35*m
         pc=(np.abs(x)-.105)*.94-(zz-(J('thigh_L')[2]+.07))*.34;d=np.where(pl&(np.abs(zz-J('thigh_L')[2]-.07)<.075),np.abs(pc),9);h-=.002*bump(d,.002);stitch(d,.008);alb*=(1-.45*bump(d,.0018))[...,None];stitch(ds,.005)
     # prints, drawn on the body's own measure so that they run across the seams
