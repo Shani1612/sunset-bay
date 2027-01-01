@@ -128,8 +128,24 @@ def parts(s):
                 for _ in range(2):
                     C=P+d[j];T=cKDTree(X_).query(C,k=8)[1];nn_=nz(bn[T].sum(1));gap=((C[:,None]-X_[T[:,:4]])*nn_[:,None]).sum(-1).min(1);d[j]+=nn_*np.clip(lo-gap,0,.03)[:,None]
                     if str(z['kind'])=='bottom':d[j]-=nn_*(np.clip(gap-.009,0,.01)*bk)[:,None]
+        if str(z['kind']) in('top','dress'):      # (over the chest the cloth spans smoothly, it never clings to the skin's relief)
+            tr_=Y.reg(1);tz=H[I('spine03')][2];q_=tr_[(V[tr_,0]>.04)&(V[tr_,2]>tz-.09)&(V[tr_,2]<tz+.09)];ap=V[q_[V[q_,1].argmin()]];r_=np.minimum(np.linalg.norm(P-ap,axis=1),np.linalg.norm(P-ap*[-1,1,1],axis=1));kw=np.clip((.095-r_)/.045,0,1)[:,None]
+            for j in range(len(d)):
+                C=P+d[j];C0=C.copy()
+                for _ in range(40):a=np.zeros_like(C);np.add.at(a,E[:,0],C[E[:,1]]);np.add.at(a,E[:,1],C[E[:,0]]);C=C+(a/dg-C)*.6*kw
+                # (then out again, as one soft dome, until all of it stands 7 mm clear of the skin)
+                X_=V+D[j,:n];bq=np.zeros_like(X_);kk=np.cross(X_[bf[:,1]]-X_[bf[:,0]],X_[bf[:,2]]-X_[bf[:,0]])
+                for i in range(3):np.add.at(bq,bf[:,i],kk)
+                bq=nz(bq);n_=nz(nn);tb=cKDTree(X_)
+                for _ in range(3):
+                    T=tb.query(C,k=10)[1];g_=((C[:,None]-X_[T])*nz(bq[T].sum(1))[:,None]).sum(-1).min(1);f=np.clip(.007-g_,0,.03)*(kw[:,0]>0)
+                    for it in range(14):a=np.zeros(len(f));np.add.at(a,E[:,0],f[E[:,1]]);np.add.at(a,E[:,1],f[E[:,0]]);a/=dg[:,0];f=np.maximum(f,a) if it<8 else .5*f+.5*a
+                    C=C+n_*f[:,None]
+                d[j]=C-P
+        hid_=z['hide'].copy()
+        if str(z['kind']) in('top','dress'):hid_[tr_[np.minimum(np.linalg.norm(V[tr_]-ap,axis=1),np.linalg.norm(V[tr_]-ap*[-1,1,1],axis=1))<.052]]=True      # (covered by any top: that skin is taken out)
         Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
-        put(g.replace(':','_'),str(z['kind']),P,Ft,Ut,weights(z['b'],z['w']),d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=z['hide'],lod=max(260,int(len(Ft)*.30)),**q)
+        put(g.replace(':','_'),str(z['kind']),P,Ft,Ut,weights(z['b'],z['w']),d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=hid_,lod=max(260,int(len(Ft)*.30)),**q)
     # (any top hangs outside any trousers or skirt, on every person)
     def nrm(Q,F):
         o=np.zeros_like(Q);k=np.cross(Q[F[:,1]]-Q[F[:,0]],Q[F[:,2]]-Q[F[:,0]])
