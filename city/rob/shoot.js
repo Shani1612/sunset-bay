@@ -1,4 +1,4 @@
-// What a shot does (?rob=1): where it goes (the houses' outlines, the shops' furniture, cars, people, posts, the ground), its marks, flash, smoke,
+// What a shot does (off with ?rob=0): where it goes (the houses' outlines, the shops' furniture, cars, people, posts, the ground), its marks, flash, smoke,
 // brass and sound. Nothing here looks at the scene's meshes: on a phone their points are gone once the graphics card has them.
 (function(){'use strict';
 const T=THREE;let E=null;const V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v;

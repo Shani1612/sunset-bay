@@ -121,6 +121,19 @@ assert s.count(a) == 1, a
 t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'carmel', 'carmel.js'), encoding='utf-8').read()
 assert '</script' not in t
 s = s.replace(a, '<script>\n' + t + '\n</script>')
+# guns, the police and the robberies: their code goes into the page, and the guns come as base64 text too
+i = s.index("<script>if(!/[?&]rob=0/"); j = s.index("</script>\n", i); t = ''
+for n in re.findall(r'src="rob/(\w+)\.js"', s[i:j]):
+    c = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'rob', n + '.js'), encoding='utf-8').read()
+    assert '</script' not in c
+    if n == 'guns':
+        assert c.count("L.load('assets/guns/'") == 1
+        c = c.replace("L.load(", "((u,f,p,bad)=>E.dev('b64File')(u).then(b=>L.parse(b,'assets/',f,bad)).catch(bad||console.error))(", 1)
+    if n == 'police':      # (the officers' bodies)
+        assert c.count("L.load('assets/npc/'") == 1
+        c = c.replace("L.load(", "((u,f,p,bad)=>E.dev('b64File')(u).then(b=>L.parse(b,'assets/npc/',f,bad)).catch(bad||console.error))(", 1)
+    t += '<script>if(!/[?&]rob=0/.test(location.search)){' + c + '}\n</script>\n'
+s = s[:i] + t + s[j + len("</script>\n"):]
 # the cars' and the buses' rigs go into the page
 for n in ('car', 'bus'):
     a = '<script src="../%s/%s_rig.js"></script>' % (n, n)

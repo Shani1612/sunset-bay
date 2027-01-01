@@ -1,4 +1,4 @@
-// Robbing together (?rob=1): what guns, shots, police and money need to tell the other players. The host's city runs the police, after everybody;
+// Robbing together (off with ?rob=0): what guns, shots, police and money need to tell the other players. The host's city runs the police, after everybody;
 // a guest sees them, is shot at and arrested by them, and tells the host of their own crimes. Why it is so: ROBBERY_LOG.md.
 (function(){'use strict';
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),clamp=(v,a,b)=>v<a?a:v>b?b:v,num=(v,a,b)=>clamp(+v||0,a,b);let E=null,clock=0;const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n));

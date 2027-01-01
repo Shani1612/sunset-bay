@@ -1,4 +1,4 @@
-// The guns as things (?rob=1): loading the four models (blender/make_guns.py), their sizes and manners, a gun in somebody's hands.
+// The guns as things (off with ?rob=0): loading the four models (blender/make_guns.py), their sizes and manners, a gun in somebody's hands.
 // In a gun's own axes x is toward the muzzle, y up, z to the shooter's right; its origin is in the fist that holds it.
 (function(){'use strict';
 const T=THREE;

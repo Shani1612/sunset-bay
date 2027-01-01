@@ -1,4 +1,4 @@
-// The police (?rob=1): how much he is wanted (0 to 5 stars), patrol cars that come by the city's real streets on the game's own cars' physics,
+// The police (off with ?rob=0): how much he is wanted (0 to 5 stars), patrol cars that come by the city's real streets on the game's own cars' physics,
 // officers on foot, being seen and getting away, road blocks, the arrest and the station. Why it is so: ROBBERY_LOG.md.
 (function(){'use strict';
 const T=THREE,G=window.ROBG,S=window.ROBS,H=window.ROBH,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,wrap=a=>Math.atan2(Math.sin(a),Math.cos(a)),pick=a=>a[Math.floor(Math.random()*a.length)];let E=null;

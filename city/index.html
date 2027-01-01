@@ -200,7 +200,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -10107,7 +10107,7 @@ function startGame(){
 }
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
-// guns, the police, robbing shops (rob/rob.js): only with ?rob=1
+// guns, the police, robbing shops (rob/rob.js): off with ?rob=0
 if(window.ROB)ROB.init({MOBILE,LITE,isBus,riding:()=>!!(BUSRIDE||JSR||GETS),mapOn:()=>BM.on,scene,camera,renderer,player,keys,touch,mobLoader,clamp,lerp,rigFK,worldTurn,legTo,$,flash,addMoney,fst,peds,ALLCARS,CARS,TLVS,TLVST,TLVR,TLVD:()=>TLVD,TILLS,SOLIDS,MP,NIGHT,
   hour:gameHour,clock:()=>clock,AC:()=>AC,dst:()=>AC.destination,panner,setPos,puff,groundY,tlvInside,tlvInPolyXZ,tlvShop3At,walkersNear,nearWalkers,carCircles,solidsNear,postsNear,eY,
   hurt,flee,scare,knock,strike,goDown,letGo,knockPlayer,standUp,spawnPed,removePed,dent,look,playing:()=>state==='play'&&!paused,money:()=>money,setMoney:v=>{money=0;addMoney(v);},camYaw:()=>camYaw,camKick(y,p){camYaw+=y;camPitch=clamp(camPitch-p,-0.6,1.1);},dev:s=>eval(s)});

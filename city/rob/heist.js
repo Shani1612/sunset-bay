@@ -1,4 +1,4 @@
-// Robbing a shop (?rob=1): any shop with a counter and a seller, any time. A gun on the seller: the hands go up, the drawer opens, and notes go
+// Robbing a shop (off with ?rob=0): any shop with a counter and a seller, any time. A gun on the seller: the hands go up, the drawer opens, and notes go
 // into a bag for as long as the gun stays on them. Why it is so: ROBBERY_LOG.md.
 (function(){'use strict';
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v;let E=null;const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n));

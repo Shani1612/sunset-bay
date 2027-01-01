@@ -1,4 +1,4 @@
-// How a gun is held (?rob=1): one more layer on the bones after the walk and the fights (fightPose in index.html). The gun's place comes first, in
+// How a gun is held (off with ?rob=0): one more layer on the bones after the walk and the fights (fightPose in index.html). The gun's place comes first, in
 // the body's own space (x to the left, y up, z ahead); then the trunk, the head, the arms to it (two bones and an elbow's way), the hands, the fingers.
 // The stances, and their times, are read off GTA VI's own film (ROBBERY_LOG.md): ready low across the chest, aiming with the stock in the shoulder
 // and the right elbow out, a pistol in both hands ahead of the eyes.

@@ -1,4 +1,4 @@
-// Guns, the police and robbing shops (?rob=1): the player's side of the guns: what he has, drawing, aiming, shooting, loading, the screen's signs,
+// Guns, the police and robbing shops (off with ?rob=0): the player's side of the guns: what he has, drawing, aiming, shooting, loading, the screen's signs,
 // keys and buttons. What it is made of and why is in ROBBERY_LOG.md; the other parts: guns.js, hold.js, shoot.js.
 (function(){'use strict';
 const T=THREE,G=window.ROBG,H=window.ROBH,S=window.ROBS,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,KEY='sb-rob';let E=null;

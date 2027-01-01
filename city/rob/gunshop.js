@@ -1,4 +1,4 @@
-// The gun shop (?rob=1): the bicycle shop by the square with everything of a bicycle taken out of it, the four guns on its walls, boxes of rounds on
+// The gun shop (off with ?rob=0): the bicycle shop by the square with everything of a bicycle taken out of it, the four guns on its walls, boxes of rounds on
 // its bench and its counter, and at the counter a list to buy from.
 (function(){'use strict';
 const T=THREE,G=window.ROBG,V=(x,y,z)=>new T.Vector3(x,y,z);const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n));let E=null,S=null,done=null,box=null,open=false;
