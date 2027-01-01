@@ -7,3 +7,5 @@ A="-fsSL -A game-asset-builder/1.0"
 [ -f dl/hbm.zip ] || curl $A -o dl/hbm.zip https://download.blender.org/demo/asset-bundles/human-base-meshes/human-base-meshes-bundle-v1.4.1.zip
 ls hbm/*/human_base_meshes_bundle.blend >/dev/null 2>&1 || unzip -qo dl/hbm.zip -d hbm
 [ -x bl/blender ] || { mkdir -p bl; curl $A https://download.blender.org/release/Blender5.3/blender-5.3.1-linux-x64.tar.xz | tar -xJ -C bl --strip-components=1; }
+#  - MakeHuman's MPFB2: shape targets, its base mesh and weights (assets CC0)
+[ -d dl/mpfb2 ] || git clone -q --depth 1 https://github.com/makehumancommunity/mpfb2 dl/mpfb2

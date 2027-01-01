@@ -13,9 +13,9 @@ def reg(*k):a=np.unique(F[np.isin(FS,k)]);return a[a>=0]
 def heads(s):
     J=JJ[s];return np.array([J[b[2]] if b[2] else (0,0,0) for b in BN.B],float)
 # the spec: each sex's standing proportions from the sculpt's (along the bone, across it)
-PROP={'M':{'thigh':(1.105,1.005),'calf':(1.10,1.005),'head':(.975,.975),'spine':(.985,1)},'F':{'thigh':(1.085,1),'calf':(1.085,1),'head':(1.0,1.0),'spine':(.985,1),'hand':(.915,.94)}}
-MIX={'M':{'full':.15,'soft':.4,'waist_w':.95,'hip_w':.05},'F':{'full':.15,'soft':.25,'waist_w':.9,'hip_w':.5}}
-SIZE={'M':.995,'F':.962}      # (the sculpts are athletes: a little softer, as people in a street)
+PROP={'M':{'thigh':(1.13,1.005),'calf':(1.12,1.005),'head':(.985,.985),'spine':(.975,1),'hand':(.965,.97)},'F':{'thigh':(1.13,1),'calf':(1.125,1),'head':(1.02,1.02),'spine':(.985,1),'hand':(.915,.94)}}
+MIX={'M':{'full':.15,'soft':.4,'waist_w':.95,'hip_w':.05},'F':{'full':.15,'soft':.25,'waist_w':1.0,'hip_w':.85}}
+SIZE={'M':.988,'F':.946}      # (the sculpts are athletes: a little softer, as people in a street)
 def propor(V,H,P):
     """scales whole bones: P name (or start of a name): (along, across)"""
     n=len(BN.NAMES);R=np.zeros((n,3));R[:]=H;out=np.zeros_like(V);M=[None]*n

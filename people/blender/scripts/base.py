@@ -64,7 +64,7 @@ def joints(s):
         J['thigh_'+S]=f(g*abs(c[0])*1.02,c[1]+.004,waist-.055*k);J['calf_'+S]=kn;J['foot_'+S]=an+f(0,-.006,.006)
         b_=lp(V,ft,to);J['toes_'+S]=b_;T=reg(V,[to]);J['toe_tip_'+S]=reg(V,[46 if S=='L' else 36]).mean(0)
         J['eye_'+S]=out[f'eye{s}{S}']
-    J['crotch']=f(0,0,V[(np.abs(V[:,0])<.02)&(np.abs(V[:,1]-.02)<.035)&(V[:,2]<waist)][:,2].min());m=reg(V,[7,8]);J['mouth']=m.mean(0);J['jaw']=f(0,eL[:,1].min()-.004,eL[:,2].min()+.012)
+    p18=reg(V,[18]);J['crotch']=f(0,0,p18[np.abs(p18[:,0])<.004][:,2].min());m=reg(V,[7,8]);J['mouth']=m.mean(0);J['jaw']=f(0,eL[:,1].min()-.004,eL[:,2].min()+.012)
     return J
 JJ={s:{n:[round(float(x),5) for x in p] for n,p in joints(s).items()} for s in 'MF'}
 json.dump(JJ,open(W+'joints.json','w'),indent=1);np.savez(W+'base.npz',**out)
