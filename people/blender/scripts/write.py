@@ -53,6 +53,17 @@ def skeleton(s):
             else:pt=o
         nf=max(len(v) for v in cl.values());t0=acc(j,B,pt).astype(float).copy();full=lambda t:np.repeat(t,nf,0) if len(t)==1 else t if len(t)==nf else t[np.minimum(np.arange(nf)*len(t)//nf,len(t)-1)]
         t1=t0*leg;t1[:,2]+=dh;N0=jo['nodes'];a=low(cl,full(t0),lambda x:x.get('translation',[0,0,0]),Ro,0,O);N0=N;b=low(cl,full(t1),lambda x:x.get('translation',[0,0,0]),R,0,J);f=an['name'] in('Lie','Lounge','Tread','GetUp','FallBack');e=0 if f else float(a.min()*leg-b.min());t1[:,2]+=e;info.append((an['name'],round(e,3)))
+        if an['name'] in('Sit','SitPhone'):      # (on a seat 45 cm high, as the clip was made for: the hips at its height, the longer thighs a little raised, the shins as they were)
+            hipd,kn={'M':(.027,.016),'F':(-.049,.049)}[s];t1[:,2]+=hipd;chn={}
+            for c in an['channels']:
+                if c['target']['path']=='rotation':chn[N[c['target']['node']]['name']]=an['samplers'][c['sampler']]['output']
+            pn={c:x['name'] for x in N for c in [N[k]['name'] for k in x.get('children',[])]}
+            def wrot(n):
+                q=cl.get(n);M=np.broadcast_to(qm(N[name[n]].get('rotation',[0,0,0,1]) if q is None else q[0]),(nf,3,3)) if q is None or len(q)!=nf else qm(q);return wrot(pn[n])@M if n in pn and n!='Rig' else M
+            for S_ in('_L','_R'):
+                th,ca='thigh'+S_,'calf'+S_;Rp=wrot(pn[th]);Rt=wrot(th);v_=np.einsum('nij,j->ni',Rt,np.array(N[name[ca]]['translation']));r_=np.hypot(v_[:,1],v_[:,2]);f0=np.arcsin(v_[:,1]/r_);al=-(np.arcsin(np.clip((v_[:,1]+kn)/r_,-1,1))-f0);co,si=np.cos(al),np.sin(al);z_=0*al;A=np.stack([np.stack([z_+1,z_,z_],-1),np.stack([z_,co,-si],-1),np.stack([z_,si,co],-1)],-2);tr_=lambda m:np.swapaxes(m,-1,-2);Mt=tr_(Rp)@Rt;Mc=tr_(Rt)@wrot(ca)
+                for n,M in((th,tr_(Rp)@A@Rt),(ca,tr_(Rt)@tr_(A)@Rt@Mc)):
+                    o=chn[n];AC=j['accessors'][o];vv=j['bufferViews'][AC['bufferView']];of=vv.get('byteOffset',0)+AC.get('byteOffset',0);old_=acc(j,B,o).astype(float);Q=np.array([mq(m) for m in M])[:len(old_)];Q*=np.where((Q*(old_/np.linalg.norm(old_,axis=1,keepdims=True))).sum(1)<0,-1,1)[:,None];k={5126:1,5122:32767,5120:127}[AC['componentType']];y=(Q*k if k==1 else np.round(Q*k)).astype(CT[AC['componentType']][0]);B[of:of+y.nbytes]=y.tobytes()
         A_=j['accessors'][pt];v=j['bufferViews'][A_['bufferView']];x=t1.astype(np.float32);B[v.get('byteOffset',0)+A_.get('byteOffset',0):][:0];o=v.get('byteOffset',0)+A_.get('byteOffset',0);B[o:o+x.nbytes]=x.tobytes()
         if 'min' in A_:A_['min'],A_['max']=x.min(0).tolist(),x.max(0).tolist()
     # the bind
