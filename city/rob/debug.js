@@ -1,0 +1,27 @@
+// The Debug game (the button under Play; off with ?rob=0): a game alone with every gun, rounds without end, and a jump to any place, from a list or
+// from the big map. Nothing of it is saved: the regular game's guns and money stay as they were.
+(function(){'use strict';
+let E=null,B=null,M=null,go=null,veil=null;const D=s=>E.dev(s),dev={on:false,start,tick,jump,menu,get going(){return !!go;},init(e){E=e;const b=E.$('dbg');b.hidden=false;b.addEventListener('click',start);}};window.ROBD=dev;
+function start(){const b=E.$('dbg');if(dev.on||b.disabled||E.playing())return;dev.on=ROB.debug=true;D("mpSetMode('solo')");D('startGame')();for(const k of ROBG.ORDER)ROB.give(k);ui();E.flash('Debug: כל הרובים אצלך','#8dff9a');}
+// ---- the button, the list of places, and "jump here" on the big map
+function ui(){const st=document.createElement('style');st.textContent=`#dB{position:fixed;right:18px;top:132px;z-index:5;background:#0b1018b8;color:#fff;border:2px solid #ffffff60;border-radius:20px;min-height:44px;padding:0 16px;font:800 15px var(--font);cursor:pointer;direction:rtl}body.touch #dB{left:12px;right:auto;top:98px}body.mapon #dB{display:none}
+#dM{position:fixed;inset:0;z-index:30;background:#0008;display:flex;align-items:center;justify-content:center;direction:rtl}#dM[hidden]{display:none}#dM>div{background:#0f1622f2;color:#fff;border-radius:18px;padding:16px;width:min(640px,calc(100vw - 24px));max-height:calc(100vh - 24px);overflow:auto;box-sizing:border-box;font:600 15px var(--font);touch-action:pan-y}#dM h2{margin:0 0 4px;font:900 20px var(--font)}#dM p{margin:0 0 12px;opacity:.8}#dM .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}#dM button{min-height:44px;border-radius:12px;border:1px solid #fff4;background:#ffffff1a;color:#fff;font:700 15px var(--font);cursor:pointer;padding:6px 8px}#dM button:hover{background:#ffffff33}#dM .m{background:var(--orange);color:#2a1400;border:0}
+#bigmap #dJ{position:absolute;left:50%;bottom:max(30px,env(safe-area-inset-bottom));transform:translateX(-50%);width:auto;height:48px;border-radius:24px;padding:0 24px;font:800 17px/1 var(--font);background:var(--orange);color:#2a1400;direction:rtl}#bigmap #dJ[hidden]{display:none}
+#dV{position:fixed;inset:0;z-index:20;background:#05080d;color:#fff;display:flex;align-items:center;justify-content:center;font:800 24px var(--font);direction:rtl}#dV[hidden]{display:none}`;document.head.appendChild(st);
+  const mk=(t,id,p,x)=>{const d=document.createElement(t);d.id=id;if(x)d.textContent=x;(p||document.body).appendChild(d);return d;};
+  B=mk('button','dB',0,E.MOBILE?'⚡ השתגרות':'⚡ השתגרות (F2)');B.type='button';B.addEventListener('click',()=>{B.blur();menu(true);});veil=mk('div','dV',0,'משתגר…');veil.hidden=true;
+  M=mk('div','dM');M.hidden=true;M.addEventListener('click',e=>{const b=e.target.closest('button');if(!b){if(e.target===M)menu(false);return;}menu(false);if(b.dataset.m)D('mapOpen')();else if(b.at)jump(b.at[0],b.at[1]);});
+  const J=mk('button','dJ',E.$('bigmap'),'⚡ השתגר לכאן');J.type='button';J.hidden=true;J.addEventListener('click',e=>{e.stopPropagation();const G=D('BM').goal;if(!G)return;go={x:G.x,z:G.z,t:0};D('BM').goal=null;J.hidden=true;D('mapClose')();});setInterval(()=>{J.hidden=!(E.mapOn()&&D('BM').goal)||!!go;},150);
+  addEventListener('keydown',e=>{if(e.code==='F2'||e.code==='Escape'&&!M.hidden){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat&&E.playing()&&!E.mapOn())menu(M.hidden);}},true);}
+function places(){const T=E.TLVD(),L=[],p=(n,e,x,z)=>L.push([n,e,x,z]);if(ROB.gunO)p('חנות הנשק','🔫',...ROB.gunO.outside);const s=ROBP.station;p('תחנת המשטרה','🚓',...(s?s.at:[94.5,-1047]));const d=T&&T.dz&&T.dz.entrances&&T.dz.entrances[0];if(d)p('דיזנגוף סנטר','🛍️',d.x,d.z);p('חוף הים','🏖️',D('tlvShoreAt(0)')+25,0);for(const [x,z,e,n] of D('MAPL'))p(n,e,x,z);return L;}
+function menu(on){if(!M||on&&(go||ROB.menu||ROBP.busy))return;if(!on&&M.hidden)return;M.hidden=!on;ROB.menu=on;if(!on)return;E.keys.clear();ROB.W.fire=ROB.W.aimKey=false;try{document.exitPointerLock();}catch(e){}
+  M.innerHTML='<div><h2>לאן להשתגר?</h2><p>בוחרים מקום, או מסמנים כל נקודה במפה.</p><div class="g"><button type="button" class="m" data-m="1">🗺️ לבחור במפה</button></div></div>';const g=M.querySelector('.g');for(const [n,e,x,z] of places()){const b=document.createElement('button');b.type='button';b.textContent=e+' '+n;b.at=[x,z];g.appendChild(b);}}
+// ---- the jump: out of whatever he is in, over there under a dark screen until the houses round him are in, then to the free ground nearest
+function jump(x,z){if(!go)go={x,z,t:0};}
+function off(p){if(D('GETS'))return false;if(p.car){const c=p.car;c.v=c.vx=c.vz=0;D('exitCar')();}if(D('JSR'))D('leaveJetSki')();if(D('BUSRIDE'))D('busLeave')();return !p.car&&!E.riding();}
+function put(p,x,z){p.x=x;p.z=z;p.y=E.groundY(x,z);p.vy=0;p.spd=0;p.push=null;}
+function tick(dt){if(!dev.on)return;const p=E.player;for(const k of ROBG.ORDER){const o=ROB.W.own[k];if(o)o.res=Math.max(o.res,999);}if(!go||E.mapOn())return;
+  if(!go.on){if(ROBP.busy){go=null;return;}if(p.down>0||!off(p)){go.t+=dt;if(go.t>5)go=null;return;}go.on=true;go.t=0;ROBP.clear(true);veil.hidden=false;}
+  go.t+=dt;E.keys.clear();E.touch.x=E.touch.y=0;put(p,go.x,go.z);const wait=E.TLVS.tiles.some(t=>t.st<2&&go.x>t.x0-60&&go.x<t.x0+t.s+60&&go.z>t.z0-60&&go.z<t.z0+t.s+60);
+  if(go.t>.5&&!wait||go.t>12){const q=D('tlvStart')(go.x,go.z);put(p,q[0],q[1]);D('lookT=2;camPitch=.12');go=null;veil.hidden=true;}}
+})();

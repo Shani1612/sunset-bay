@@ -60,6 +60,7 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #mpCopyStatus{font-size:12px!important}
 #play{font:900 24px var(--font);padding:12px 56px;border-radius:40px;border:0;background:var(--orange);color:#2a1400;cursor:pointer;box-shadow:0 6px 20px #0005}
 #gfx{font:600 14px var(--font);padding:7px 16px;margin-top:10px;border-radius:20px;border:1px solid #fff6;background:#0003;color:#fff;cursor:pointer}
+#dbg{font:700 15px var(--font);min-height:40px;padding:6px 20px;border-radius:20px;border:1px solid #fff9;background:#0006;color:#fff;cursor:pointer}#dbg[hidden]{display:none}#dbg:disabled{opacity:.45;cursor:default}
 #play:disabled{opacity:.45;cursor:default}
 #err{color:#ffe0d8;max-width:540px;text-shadow:0 1px 4px #000}
 #gpuw{color:#fff;background:#1d2430e6;border-radius:12px;padding:12px 16px;max-width:560px;font:500 15px/1.55 var(--font);margin-top:12px}
@@ -80,7 +81,7 @@ body.touch #help{display:none}
 #mapwrap::after{content:'מפה ⤢';position:absolute;top:6px;right:8px;font:800 12px var(--font);color:#fff;background:#0008;border-radius:8px;padding:2px 7px}
 #bigmap{position:fixed;inset:0;z-index:40;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--font)}
 #bigmap[hidden]{display:none}
-body.maponly #mpName,body.maponly #mpModes,body.maponly #gq,body.maponly #mpCreated,body.maponly #play,body.maponly #start p,body.maponly #bmX,body.maponly #bmMe{display:none}
+body.maponly #mpName,body.maponly #mpModes,body.maponly #gq,body.maponly #mpCreated,body.maponly #play,body.maponly #dbg,body.maponly #start p,body.maponly #bmX,body.maponly #bmMe{display:none}
 #bmGo{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:8px;direction:rtl;max-width:calc(100% - 20px);overflow-x:auto}
 body.maponly #bmGo{display:flex}
 #bigmap #bmGo button{width:auto;height:44px;border-radius:22px;padding:0 16px;font:700 15px/1 var(--font);white-space:nowrap;flex:none}
@@ -182,6 +183,7 @@ body.touch #mpLog{bottom:300px}
   <div id="mpCreated" hidden><span>קוד החדר שלך</span><strong id="mpCode"></strong><button id="mpCopy" type="button">העתק קישור הזמנה</button><span id="mpCopyStatus" aria-live="polite"></span></div>
   <input id="mpRoom" hidden maxlength="4" inputmode="numeric" autocomplete="off" placeholder="קוד חדר (למשל: 4821)">
   <button id="play" disabled>שחק</button>
+  <button id="dbg" type="button" disabled hidden title="משחק לבד עם כל הרובים והשתגרות, בלי שמירה">Debug game</button>
   <div id="gq" role="group" aria-label="איכות הגרפיקה"><span>גרפיקה</span><button type="button" data-q="auto">אוטומטי</button><button type="button" data-q="low">נמוך</button><button type="button" data-q="mid">בינוני</button><button type="button" data-q="high">גבוה</button></div>
   <button id="gfx" type="button" hidden></button>
   <div id="err" hidden></div>
@@ -200,7 +202,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -9960,7 +9962,7 @@ function mpAvatars(dt,now){
 let gameReady=false,mpMode='solo';
 function mpUpdatePlay(){
   const validRoom=/^\d{4}$/.test($('mpRoom').value.trim());
-  $('play').disabled=!gameReady||!mpMode||(mpMode==='join'&&!validRoom);
+  $('dbg').disabled=!gameReady;$('play').disabled=!gameReady||!mpMode||(mpMode==='join'&&!validRoom);
 }
 function mpSetMode(mode){
   mpMode=mode;

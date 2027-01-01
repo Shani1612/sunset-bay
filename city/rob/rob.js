@@ -5,12 +5,13 @@ const T=THREE,G=window.ROBG,H=window.ROBH,S=window.ROBS,V=(x,y,z)=>new T.Vector3
 const W={own:{},cur:null,want:null,cool:0,fire:false,once:false,aimKey:false,hip:0,up:0,side:0,back:0,t:0,wheel:false,pump:0,lastShot:-9,spread:0,hit:0};
 const ROB=window.ROB={on:true,W,aiming:false,aimW:0,yaw:0,crime(){},ticks:[],snd:(...a)=>S.snd(...a),
   shop(o){ROBN.data(o);},offer,
-  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.ROBN,window.ROBP,window.ROBX,window.ROBM])if(m){m.init(e);ROB.ticks.push(m.tick);}},
+  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.ROBN,window.ROBP,window.ROBX,window.ROBM,window.ROBD])if(m){m.init(e);ROB.ticks.push(m.tick);}},
   show(k,x,y,z){return G.load(k).then(()=>{const g=G.make(k);g.g.position.set(x,y,z);E.scene.add(g.g);ROB.shown=g;return g;});},      // (a test: a gun on its own)
   give,take,save,draw,fire,reload,magFall,magIn,shootFrom,hurtMan,blast,works,map(mk,px,pz){const m=(x,z,c,r,lim)=>{if(lim&&Math.hypot(x-px,z-pz)>420)return;mk(x,z,c,r);};if(ROBP.map)ROBP.map(m);if(window.ROBX&&ROBX.map)ROBX.map(m);},armed:()=>!!(E.player.gun&&E.player.gun.G),tick};
 // ---- what he has, and his money, kept between visits
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY));}catch(e){}ROB.data=d||{};W.own=d&&d.own||{};for(const k in W.own)if(!G.KINDS[k])delete W.own[k];if(!Object.keys(W.own).length)W.own={pistol:{in:17,res:51}};}
-function save(){const d=ROB.data;d.own=W.own;d.m=E.money();try{localStorage.setItem(KEY,JSON.stringify(d));}catch(e){}}
+function save(){if(ROB.debug)return;      // (the Debug game leaves no trace)
+  const d=ROB.data;d.own=W.own;d.m=E.money();try{localStorage.setItem(KEY,JSON.stringify(d));}catch(e){}}
 function give(k,res){const K=G.KINDS[k],o=W.own[k];if(o)o.res+=res||K.pack;else W.own[k]={in:K.mag,res:res===undefined?K.pack:res};G.load(k);save();ammo();}
 function take(){for(const k in W.own)delete W.own[k];draw(null);save();}
 // ---- a gun into the hand, or the one in it away
