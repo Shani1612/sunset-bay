@@ -71,3 +71,12 @@ def sheet(out,paths,cols,tags=None,w=None):
     o=bpy.data.images.new('sheet',S.shape[1],S.shape[0]);o.pixels=S[::-1].ravel();o.filepath_raw=out;o.file_format='JPEG' if out.endswith('jpg') else 'PNG';o.save();bpy.data.images.remove(o)
 def body(at,out,views=((0,0),(35,0),(90,0),(180,0)),light='noon',**k):
     room(light);P=[shot(f'{W}/r/_{i}.png',at,az=a,el=e,**k) for i,(a,e) in enumerate(views)];sheet(out,P,len(P))
+def cloth(f,dye):
+    """a garment's three pictures (paint.py) and its dye: the same sums as the game's shader"""
+    m=bpy.data.materials.new('cloth');m.use_nodes=True;t=m.node_tree;b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED')
+    def tex(k,data):
+        i=t.nodes.new('ShaderNodeTexImage');i.image=bpy.data.images.load(f+'_'+k+'.png',check_existing=True)
+        if data:i.image.colorspace_settings.name='Non-Color'
+        s=t.nodes.new('ShaderNodeSeparateColor');t.links.new(i.outputs[0],s.inputs[0]);return i.outputs[0],s.outputs
+    d,_=tex('d',0);_,M=tex('m',1);n,N=tex('n',1);x=t.nodes.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type='MULTIPLY';x.inputs[7].default_value=(*[c*1.22 for c in dye],1);t.links.new(M[1],x.inputs[0]);t.links.new(d,x.inputs[6]);t.links.new(x.outputs[2],b.inputs['Base Color']);t.links.new(N[2],b.inputs['Roughness'])
+    c=t.nodes.new('ShaderNodeCombineColor');t.links.new(N[0],c.inputs[0]);t.links.new(N[1],c.inputs[1]);c.inputs[2].default_value=.97;k=t.nodes.new('ShaderNodeNormalMap');t.links.new(c.outputs[0],k.inputs['Color']);t.links.new(k.outputs[0],b.inputs['Normal']);b.inputs['Specular IOR Level'].default_value=.35;b.inputs['Sheen Weight'].default_value=.15;return m
