@@ -1,0 +1,87 @@
+// =====================================================================================================
+// the new people (people/blender/scripts), only with ?people=new or ?studio=people until they have passed every check.
+// The same joined mesh and draw call as before (ppMerge, ppMat in index.html); here: who they are, their skin's shader,
+// what moves on a living face, and the studio. Loaded before the game: everything it needs of it is passed in.
+// =====================================================================================================
+window.PP2=(()=>{
+  const q=new URLSearchParams(location.search),studio=q.get('studio')==='people';if(q.get('people')!=='new'&&!studio)return null;
+  const P={studio,dir:'assets/people2/',list:'assets/people2/npcs.json',tex:'pq_'};
+  const H=n=>{let t=(n*2654435761)>>>0;return ()=>{t=t+0x6D2B79F5|0;let a=Math.imul(t^t>>>15,1|t);a=a+Math.imul(a^a>>>7,61|a)^a;return ((a^a>>>14)>>>0)/4294967296;};};
+  // who walks about: thirty of each, each seed its own face, build, age, hair and clothes
+  P.TEN={F:[],M:[]};for(let i=0;i<30;i++){P.TEN.F.push(1009+i*37);P.TEN.M.push(2003+i*41);}
+  const DYE={
+    top:['#f1efe9','#f1efe9','#e4ded0','#1b1c20','#1b1c20','#22304a','#5f7f72','#9c3a2c','#c58f35','#3f6c93','#6f7d48','#b86a54','#51466b','#8fb0c4','#284f3e','#c2ad8c','#6c2433','#a7a9ab','#54585e'],
+    shirt:['#eef0f1','#eef0f1','#c9d8e6','#a9bfd4','#e2d4c0','#d9c4c0','#2a3446','#5f6f5a','#b9a27c'],
+    jacket:['#2a2d33','#39435a','#4b513d','#6a5440','#1c1d20','#7a7f86'],
+    dress:['#22242a','#a5483a','#d8cbb2','#3f5f80','#5f7350','#c08d3c','#74384f','#e5dfd2','#7f97ad'],
+    denim:['#3a5480','#2d4064','#22304a','#6c89b0','#1e2026','#4a4e56','#8ea6c0'],
+    cloth:['#a8916d','#8a775a','#454c3c','#272b33','#63666a','#cbbfa8','#35435a','#6b4f3a'],
+    sneak:['#f0efea','#f0efea','#dcdad3','#2b2d32','#6f819a','#a89890','#b9564a'],leather:['#4c3020','#241b18','#161617','#7a4c30','#9a7c5c'],sandal:['#46301f','#1b1a1a','#7f5c3a','#ab927a'],
+    swim:['#1d2430','#b8322c','#1f6f8c','#d9a12f','#2f5d46','#6b3a6e','#c9563c','#2b4a86'],hat:['#23252b','#dcd6c8','#34445e','#8e3a33','#5f6a4f'],bag:['#3b4048','#6e583e','#47513f','#23252b','#7e3932','#a78c60']};
+  // (linear: how strands of each colour look, people/blender/scripts/look.py)
+  const HC={black:[.020,.015,.013],dark:[.046,.029,.020],brown:[.105,.060,.033],light:[.21,.125,.066],blond:[.42,.28,.145],red:[.24,.080,.030],grey:[.32,.31,.30],white:[.62,.61,.59]};
+  const IRIS={dark:[.20,.105,.05],brown:[.42,.22,.10],hazel:[.50,.38,.18],green:[.38,.45,.27],blue:[.36,.50,.62],grey:[.46,.50,.52]};
+  const W={M:{top:{tee:24,tee_stripes:6,tank:5,shirt:10,shirts:15,shirts_check:9,sweat:4,jacket:4},bottom:{jeans:34,shorts:34,chinos:24}},
+    F:{top:{tee:16,tee_stripes:7,tank:17,crop:9,shirt:7,shirts:9,shirts_floral:6,sweat:3,jacket:2,dress:9,dressl:8,dressl_floral:7},bottom:{jeans:30,leggings:13,shorts:9,dshorts:14,skirt:11,skirtl:13}}};
+  // (by age: who wears her hair how)
+  const HR={M:{y:{crop:22,volume:18,medium:12,buzz:12,shortcurl:12,afro:5,bun:3,straight:2,curly:3},m:{crop:26,volume:12,buzz:20,medium:6,shortcurl:8,halfbald:14,bald:8},o:{crop:20,halfbald:38,buzz:14,bald:16,volume:8}},
+    F:{y:{straight:22,wavy:22,ponytail:16,highpony:12,curly:10,bun:9,braid:8,bob:6,afro:4},m:{straight:16,wavy:20,bob:18,ponytail:14,bun:10,curly:9,medium:6},o:{bob:34,medium:30,volume:20,bun:10}}};
+  const BASE=[.80,.64,.54],EM=[1.50,2.10,2.75],EH=[.10,.52,.42];
+  P.skinRGB=(mel,bl)=>BASE.map((b,i)=>b*Math.exp(-(mel*EM[i]+bl*(1-.45*mel)*EH[i])));
+  const LOOKS={};
+  P.look=(L,sex,X)=>{
+    const key=sex+L.seed+(L.swim?'s':'')+(L.cold?'c':'');let Q=LOOKS[key];
+    if(!Q){
+      const who=X.who,r=H(L.seed*2+(sex==='F'?1:0)),pk=a=>a[Math.floor(r()*a.length)],w=o=>{let s=0;for(const k in o)s+=o[k];s*=r();for(const k in o)if((s-=o[k])<0)return k;return Object.keys(o)[0];};
+      // (one of the modelled people, a fifth to a third mixed in of another)
+      const a=Math.floor(r()*who.length),b=Math.floor(r()*who.length),m=who[a],sh={};sh['p'+a]=1;if(b!==a){const k=.18+.17*r();sh['p'+a]=1-k;sh['p'+b]=k;}
+      const age=m.age,old=Math.max(0,Math.min(1,(age-44)/28)),org=m.org,mel=org==='ethio'?.66+.24*r():org==='med'?.20+.24*r():org==='east'?.14+.16*r():org==='asia'?.15+.13*r():.05+.16*r(),bl=.42+.22*r();
+      const ag=age<33?'y':age<57?'m':'o';let hair=w(HR[sex][ag]);if(org==='ethio'&&r()<.75)hair=sex==='M'?pk(['buzz','shortcurl','afro']):pk(['afro','curly','bun','braid']);if(!X.parts[hair])hair=null;
+      const gr=(age-42)/30,hk=r()<gr?(r()<gr*.6?'white':'grey'):org==='ethio'||org==='asia'?'black':sex==='F'&&r()<.16?pk(['blond','red','light']):mel<.16?pk(['brown','light','dark','blond']):pk(['black','dark','dark','brown']),hc=HC[hk];
+      let top=w(W[sex].top),bot=w(W[sex].bottom);if(age>60&&/crop|dshorts|tank|leggings/.test(top+bot)){top=sex==='F'?pk(['shirts','dressl_floral','tee']):'shirts';bot=sex==='F'?pk(['skirtl','jeans']):'chinos';}
+      const dress=/^dress/.test(top);let shoe=/chinos/.test(bot)&&!dress?(r()<.55?'leather':'sneakers'):dress||/skirt/.test(bot)?pk(['sandals','sandals','sneakers','flips']):/shorts/.test(bot)?pk(['sneakers','sandals','flips','flips']):r()<.84?'sneakers':'sandals';
+      const beard=sex==='M'&&X.parts.beard?(r()<.24?'beard':r()<.05?'tash':null):null,stub=sex==='M'?(beard?.95:r()<.6?.25+.6*r():.10):0,g=r(),gl=g<.13&&X.parts.glasses?'glasses':g<.32&&X.parts.shades?'shades':null;
+      let hat=null;const hr=r();if(hr<(sex==='M'?.13:.06)&&X.parts.cap&&!/afro|bun|curl|highpony/.test(hair||''))hat='cap';else if(sex==='M'&&hr>.93&&X.parts.kippa&&!/afro|shortcurl|medium/.test(hair||''))hat='kippa';
+      const br=r(),bag=br<.11&&X.parts.backpack?'backpack':br<(sex==='F'?.34:.20)&&X.parts.crossbag?'crossbag':br<.40&&sex==='F'&&X.parts.tote?'tote':null;
+      const dk=/^(shirt$|shirts$)/.test(top)?'shirt':top==='jacket'?'jacket':dress?'dress':'top',light=/stripes|check|floral/.test(top);
+      let C={top:light?pk(['#f1efe9','#f1efe9','#e8e0cc','#d5dee2']):pk(DYE[dk]),bottom:/jeans|dshorts/.test(bot)?pk(DYE.denim):/skirt/.test(bot)?pk(DYE.dress):bot==='leggings'?pk(['#1b1c20','#1b1c20','#2d3346','#45364a']):pk(DYE.cloth),shoes:shoe==='sneakers'?pk(DYE.sneak):shoe==='leather'?pk(DYE.leather):pk(DYE.sandal),bag:pk(DYE.bag),hat:hat==='kippa'?pk(['#17181c','#232c44','#e6e3da']):pk(DYE.hat),glasses:gl==='shades'?pk(['#101012','#33200f','#101012']):pk(['#101012','#4d301c','#7c7c80'])};
+      if(L.swim){top=sex==='M'?'none':X.parts.onepiece?(r()<.7?'onepiece':pk(['dress','tank'])):pk(['dress','tank','crop']);bot=sex==='M'?'trunks':/dress|onepiece/.test(top)?'none':'dshorts';shoe='none';const c=pk(DYE.swim);C.top=sex==='F'&&top==='onepiece'?c:C.top;if(sex==='M')C.bottom=c;}
+      const isD=/^(dress|onepiece)/.test(top);const lin={};for(const k in C)lin[k]=P.lin(C[k]);const rgb=P.skinRGB(mel,bl),sk='#'+rgb.map(v=>Math.round(255*(v<.0031308?v*12.92:1.055*Math.pow(v,1/2.4)-.055)).toString(16).padStart(2,'0')).join('');
+      Q=LOOKS[key]={v2:true,sex,skin:'n',mel,bl,old,age,sh,dye:[L.swim&&sex==='M'?sk:C.top,isD?(L.swim?sk:C.top):C.bottom,shoe==='none'?sk:C.shoes],parts:['body','eyes','lashes',top,isD?'none':bot,shoe,hair,beard,hat,gl,L.swim?null:bag].filter((x,i)=>i<6||x),bald:!hair,lin,hc,
+        tone:rgb.map((v,i)=>v/[.46,.26,.18][i]),sk:[mel*255,bl*255,old*255],eye:IRIS[mel>.5?'dark':pk(mel<.2?['brown','green','blue','hazel','grey']:['dark','brown','brown','hazel'])].map(x=>x*1.25),stub,h:Math.max(.9,Math.min(1.09,m.h*(1+(r()-.5)*.05))),
+        crowd:sex==='F'?(dress||/skirt/.test(bot)?'_b':/shorts/.test(bot)?'_c':'_a'):/shorts|trunks/.test(bot)?'_b':/chinos/.test(bot)||/shirt/.test(top)?'_c':'_a',g:[null,null],use:0};
+    }
+    [L.shirt,L.pants,L.shoes]=Q.dye;L.lin=null;return L.pp=Q;
+  };
+  // ---- the skin: one neutral map a sex, coloured by melanin and blood (people/blender/scripts/skin.py, look.py: the same sums)
+  P.SKIN=`if(pk==1.0){vec3 c=texture2DGradEXT(ppSD,vUv,pdx,pdy).rgb,m=texture2DGradEXT(ppSM,vUv,pdx,pdy).rgb,o3=texture2DGradEXT(ppSO,vUv,pdx,pdy).rgb;pn=mix(texture2DGradEXT(ppSN,vUv,pdx,pdy).rgb,o3,vT.b);vec3 hc=vH.rgb*vH.rgb*1.5;
+    float me=clamp(vT.r*(0.55+0.9*c.b)+(c.b-0.5)*0.10,0.0,1.3),bl=clamp(vT.g*c.g*2.0,0.0,3.0)*(1.0-0.45*vT.r);
+    vec3 a=vec3(0.80,0.64,0.54)*exp(-(me*vec3(1.50,2.10,2.75)+bl*vec3(0.10,0.52,0.42)))*(0.5+c.r);a*=1.0-vT.b*0.10*(c.b*2.0-0.8);
+    float k=m.r*vH.a*0.62;a=mix(a,hc*0.55+a*0.16,k);k=min(m.g*1.2*vT.a,0.96);a=mix(a,hc*0.9+a*0.06,k);k=min(m.b*1.15,0.93);a=mix(a,hc*0.75+a*0.03,k);diffuseColor.rgb=a;ppSkin=1.0;}`;
+  // the joined material's shader, changed where hair and eyes are drawn: strands' edges by coverage (MSAA), their two highlights along the strand
+  P.frag=f=>{const R=(a,b)=>{if(!f.includes(a))throw new Error('people2: '+a.slice(0,40));f=f.replace(a,b);};
+    R('if(m.r*(1.0+lv*0.22)<0.46+(pk==2.0?vT.a*0.45:0.0))discard;','float ha=m.r*(1.0+lv*0.20)-(pk==2.0?vT.a*0.35:0.0);ha=clamp((ha-0.38)/max(fwidth(ha),0.08)+0.5,0.0,1.0);if(ha<0.06)discard;diffuseColor.a=ha;ppDp=m.b;');
+    R('float ppSkin=0.0','vec3 ppT=vec3(0.0,1.0,0.0);float ppDp=1.0;float ppSkin=0.0');
+    R('normal=normalize(S*l','ppT=normalize(T);if(pk==2.0)normal*=faceDirection;normal=normalize(S*l');
+    R('#include <lights_fragment_end>',`#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS>0
+    if(pk==2.0){vec3 E=reflectedLight.directDiffuse/max(material.diffuseColor,vec3(0.012)),hL=directionalLights[0].direction,hH=normalize(hL+geometry.viewDir);float sh=(ppDp-0.5)*0.22;
+      float a=dot(normalize(ppT+normal*(0.05+sh)),hH),b=dot(normalize(ppT-normal*(0.10-sh)),hH),s1=pow(max(0.0,1.0-a*a),60.0),s2=pow(max(0.0,1.0-b*b),9.0);
+      reflectedLight.directSpecular=E*(vec3(0.030)*s1+sqrt(material.diffuseColor)*0.16*s2)*ppDp;reflectedLight.indirectSpecular*=0.35;reflectedLight.indirectDiffuse*=0.55+0.55*ppDp;}
+    #endif
+`);return f;};
+  // ---- the studio (?studio=people, tools/test/people_studio.js): a grey room high over the sea with a centimetre grid, people in a row, three lights
+  // D evaluates in the game. o: who [[sex,seed,look changes],...], h the hour, clip, t, cams [[x,y,z],[tx,ty,tz],fov], gap
+  P.studioMake=(D,o)=>{
+    const S=P.S||(P.S={y:420,x:-1500,z:0,L:[]}),T3=window.THREE,sc=D('scene');
+    if(!S.room){const c=document.createElement('canvas');c.width=c.height=1000;const x=c.getContext('2d');x.fillStyle='#85888c';x.fillRect(0,0,1000,1000);for(let i=0;i<=100;i++){x.fillStyle=i%50===0?'#3d3f42':i%10===0?'#5b5e62':'#7b7e82';const w=i%50===0?3:i%10===0?2:1;x.fillRect(i*10-w/2,0,w,1000);x.fillRect(0,i*10-w/2,1000,w);}
+      const t=new T3.CanvasTexture(c);t.wrapS=t.wrapT=T3.RepeatWrapping;t.encoding=T3.sRGBEncoding;t.anisotropy=8;const gm=t.clone();gm.needsUpdate=true;gm.repeat.set(30,30);const bm=t.clone();bm.needsUpdate=true;bm.repeat.set(30,6);
+      const g=S.room=new T3.Group(),f=new T3.Mesh(new T3.PlaneGeometry(30,30),new T3.MeshStandardMaterial({map:gm,roughness:.95}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;g.add(f);S.back=new T3.Mesh(new T3.PlaneGeometry(30,6),new T3.MeshStandardMaterial({map:bm,roughness:.95}));S.back.position.set(0,3,-2.2);g.add(S.back);g.position.set(S.x,S.y,S.z);T3.Object3D.prototype.add.call(sc,g);}      // (at once: not through the queue that warms new things)
+    for(const p of S.L)sc.remove(p.g);S.L=[];const gap=o.gap||.85,n=o.who.length;
+    o.who.forEach(([sex,seed,ch],i)=>{const T=D('NPC_T').find(t=>t.info.mod===sex),L={seed,tid:T.id,female:sex==='F'};if(ch)Object.assign(L,ch.L||{});
+      if(ch&&ch.Q){const Q=P.look(L,sex,D('PPL').H[sex]);Object.assign(Q,ch.Q);if(ch.P)Q.parts=ch.P;Q.g=[null,null];}
+      D('PPL').left=9;const p=D('makeNPC')({T,look:L});p.g.position.set(S.x+(i-(n-1)/2)*gap,S.y,S.z);p.g.rotation.y=o.turn||0;D('npcLOD')(p,o.lod?50:0);p.g.traverse(m=>{m.frustumCulled=false;});S.L.push(p);
+      for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);if(P.live)P.live(p,0,{t:o.time||1,blink:o.blink});});
+    S.room.visible=true;return S.L.map(p=>p.Q.parts.join('+')+' h'+p.Q.h.toFixed(2)+' age'+p.Q.age+' tris'+p.lod[o.lod?1:0][0].geometry.index.count/3);};
+  return P;
+})();

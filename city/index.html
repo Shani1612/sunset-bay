@@ -198,6 +198,7 @@ body.touch #mpLog{bottom:300px}
 <script src="beach/ride.js"></script>
 <script src="beach/beach.js"></script>
 <script src="carmel/carmel.js"></script>
+<script src="people/people2.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
 <script>
@@ -1391,13 +1392,14 @@ function loadNPCs(info){
 // the street's people (blender/people): two skeletons, and a wardrobe of parts fitted to them (parts.bin)
 const ppBuf=url=>fetch(url).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' '+url);return r.arrayBuffer();});
 function ppLoad(id,info){
-  if(!PPL.p)PPL.p=ppBuf('assets/people/parts.bin').then(b=>{const n=new DataView(b).getUint32(0,true);PPL.H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));PPL.b=b.slice(4+n);});
-  Promise.all([PPL.p,ppBuf('assets/people/'+info.mod+'.glb')]).then(([,b])=>npcL.parse(b,'',g=>{
+  if(!PPL.p)PPL.p=ppBuf((PP2?PP2.dir:'assets/people/')+'parts.bin').then(b=>{const n=new DataView(b).getUint32(0,true);PPL.H=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,n)));PPL.b=b.slice(4+n);});
+  Promise.all([PPL.p,ppBuf((PP2?PP2.dir:'assets/people/')+info.mod+'.glb')]).then(([,b])=>npcL.parse(b,'',g=>{
     try{const T=npcTemplate(id,info,g);ppTemplate(T,PPL.H[info.mod]);NPC_T.push(T);npcArrived(T);}catch(e){console.warn('person '+id,e);}},e=>console.warn('person '+id,e))).catch(e=>console.warn('person '+id,e));
 }
 {const L=THREE.ImageLoader.prototype,l0=L.load;L.load=function(u,ok,pr,er){if(MOBILE)u=u.replace(/((?:conc_c|pp_detail|ctrsigns|stdecals))(\.\w+)$/,'$1_s$2');return l0.call(this,u,im=>{if(ok){if(gameReady&&im.decode)im.decode().then(()=>ok(im),()=>ok(im));else ok(im);}},pr,er);};}
 const PPL={p:null,H:null,b:null,mats:{},tex:{},left:2,lru:[]};
-function startNPCs(){new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
+function startNPCs(){if(PP2)new THREE.FileLoader().load(PP2.list,t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));
+  else new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
 let TLVKITG=null;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
 gltfL.load('assets/tlvkit.glb',g=>{TLVKITG=g;},undefined,e=>{console.warn('tlvkit',e);TLVKITG=false;});
@@ -6403,11 +6405,12 @@ const ppLin=h=>{const c=new THREE.Color(h).convertSRGBToLinear();return [c.r,c.g
 // a look's choices (kept on it): always the same for the same seed and sex
 // (the user's choice: only these ten people, five women and five men; any other seed becomes one of them, and everyone
 //  with the same seed shares one look and its joined geometry)
-const PP_TEN={F:[11,23,45,67,89],M:[12,34,56,78,91]},PP_LOOKS={};
+const PP_TEN=PP2?PP2.TEN:{F:[11,23,45,67,89],M:[12,34,56,78,91]},PP_LOOKS={};if(PP2)PP2.lin=ppLin;
 function ppLook(L,sex){
   if(L.pp&&L.pp.sex===sex)return L.pp;
   if(L.seed===undefined)L.seed=Math.floor(Math.random()*0xffffff);
   if(!PP_TEN[sex].includes(L.seed))L.seed=PP_TEN[sex][L.seed%PP_TEN[sex].length];
+  if(PP2)return PP2.look(L,sex,PPL.H[sex]);
   if(L.swim)return ppSwim(L,sex);
   const kept=PP_LOOKS[sex+L.seed];if(kept){[L.shirt,L.pants,L.shoes]=kept.dye;L.lin=null;return L.pp=kept;}
   const r=ppRng(L.seed*2+(sex==='F'?1:0)),P=a=>a[Math.floor(r()*a.length)],W=o=>{let s=0;for(const k in o)s+=o[k];s*=r();for(const k in o)if((s-=o[k])<0)return k;return Object.keys(o)[0];};
@@ -6455,7 +6458,7 @@ function ppMerge(T,Q,l){
   for(const R of run){
     const {p,e,map}=R,V=e.nv,Ps=ppArr(Int16Array,e.P,V*3),Ns=ppArr(Int8Array,e.N,V*3),Us=ppArr(Uint16Array,e.U,V*2),Ss=ppArr(Uint8Array,e.S,V*4),Ws=ppArr(Uint8Array,e.W,V*4),D=[];
     for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3),w*e.ds[j]]);}
-    const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
+    const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=skin&&Q.v2?Q.sk:c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
     const x0=p.cell,x1=Math.min(255,Math.round(e.rep)),x2=k==='lashes'||k==='beard'?255:0;
     let wy=9;if(k==='bottom'&&!Q.swim){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
     // (a beard thins out to its edge: the points on an edge of one triangle only)
@@ -6469,7 +6472,7 @@ function ppMerge(T,Q,l){
       if(R.tuck&&R.tuck[i]){x-=Ns[s]*5.5e-5;y-=Ns[s+1]*5.5e-5;w-=Ns[s+2]*5.5e-5;}
       pos[a]=x;pos[a+1]=y;pos[a+2]=w;nor[z]=Ns[s];nor[z+1]=Ns[s+1];nor[z+2]=Ns[s+2];uv[(b+o)*2]=Us[i*2];uv[(b+o)*2+1]=Us[i*2+1];
       for(let h=0;h<4;h++){si[z+h]=T.bmap[Ss[i*4+h]];sw[z+h]=Ws[i*4+h];}
-      aT[z]=cc[0];aT[z+1]=cc[1];aT[z+2]=cc[2];aT[z+3]=skin?(Q.bald?70:215):rim&&rim[i]?255:0;aX[z]=x0;aX[z+1]=x1;aX[z+2]=x2;aX[z+3]=kind;aH[z]=hc[0];aH[z+1]=hc[1];aH[z+2]=hc[2];aH[z+3]=skin?Q.stub*255:0;
+      aT[z]=cc[0];aT[z+1]=cc[1];aT[z+2]=cc[2];aT[z+3]=skin?(Q.v2?(Q.bald?(Q.old>0.3?60:90):255):Q.bald?70:215):rim&&rim[i]?255:0;aX[z]=x0;aX[z+1]=x1;aX[z+2]=x2;aX[z+3]=kind;aH[z]=hc[0];aH[z+1]=hc[1];aH[z+2]=hc[2];aH[z+3]=skin?Q.stub*255:0;
     }
     const m=R.f;for(let i=0;i<m;i++){const f=(R.keep?R.keep[i]:i)*3;for(let h=0;h<3;h++){const v=R.I[f+h];ix[q++]=b+(map?map[v]:v);}}
     b+=R.v;
@@ -6478,12 +6481,12 @@ function ppMerge(T,Q,l){
   A('position',pos,3);A('normal',nor,4,true);A('uv',uv,2,true);A('skinIndex',si,4);A('skinWeight',sw,4,true);A('aT',aT,4,true);A('aX',aX,4);A('aH',aH,4,true);G.setIndex(new THREE.BufferAttribute(ix,1));
   G.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0.9,0),1.5);return G;
 }
-function ppTex(n,sz){return PPL.tex[n]||(PPL.tex[n]=texL0.load('assets/tex/pp_'+n+(MOBILE&&n!=='detail'?'_s':'')+'.jpg',t=>{t.flipY=false;t.anisotropy=MOBILE?2:4;t.needsUpdate=true;stPhoneTex(t,1024);},undefined,e=>console.warn('people texture',n)));}
+function ppTex(n,sz){return PPL.tex[n]||(PPL.tex[n]=texL0.load('assets/tex/'+(PP2?PP2.tex:'pp_')+n+(MOBILE&&n!=='detail'?'_s':'')+'.jpg',t=>{t.flipY=false;t.anisotropy=MOBILE?2:4;t.needsUpdate=true;stPhoneTex(t,1024);},undefined,e=>console.warn('people texture',n)));}
 const texL0=new THREE.TextureLoader();
 const PP_FRAG=`uniform sampler2D ppM,ppN,ppSD,ppSM,ppSN,ppDet;varying vec4 vT,vX,vH;float ppSkin=0.0,ppRough=0.8;vec3 ppNor=vec3(0.0,0.0,1.0);
 vec3 ppLin3(vec3 c){return c*(c*(c*0.305306011+0.682171111)+0.012522878);}
 `;
-const PP_MAP=`vec2 pdx=dFdx(vUv),pdy=dFdy(vUv);float pk=floor(vX.w+0.5);vec3 pn;
+let PP_MAP=`vec2 pdx=dFdx(vUv),pdy=dFdy(vUv);float pk=floor(vX.w+0.5);vec3 pn;
   if(pk==1.0){vec3 c=ppLin3(texture2DGradEXT(ppSD,vUv,pdx,pdy).rgb),m=texture2DGradEXT(ppSM,vUv,pdx,pdy).rgb;pn=texture2DGradEXT(ppSN,vUv,pdx,pdy).rgb;vec3 hc=vH.rgb*vH.rgb*1.5;
     c*=vT.rgb*vT.rgb*1.5;c=mix(c,hc*0.75+c*0.10,m.g*vT.a);c=mix(c,hc*0.6+c*0.18,min(1.0,m.r*vH.a*1.25));c=mix(c,hc*0.30+c*0.10,min(0.95,m.b*1.45));diffuseColor.rgb=c;ppSkin=1.0;}
   else{vec3 c=ppLin3(texture2DGradEXT(map,vUv,pdx,pdy).rgb),m=texture2DGradEXT(ppM,vUv,pdx,pdy).rgb;pn=texture2DGradEXT(ppN,vUv,pdx,pdy).rgb;
@@ -6496,20 +6499,21 @@ const PP_MAP=`vec2 pdx=dFdx(vUv),pdy=dFdy(vUv);float pk=floor(vX.w+0.5);vec3 pn;
    if(ce<7.5&&fd>0.0){vec2 sz=vec2(0.25,0.5),o=vec2(mod(ce,4.0),floor(ce/4.0));vec3 t=texture2DGradEXT(ppDet,(o+0.003+fract(vUv*vX.y)*0.994)*sz,d1*sz,d2*sz).rgb;
      diffuseColor.rgb*=1.0+(t.b-0.5)*fd*(ppSkin>0.5?0.9:2.6);ppNor.xy+=(t.rg*2.0-1.0)*vec2(1.0,-1.0)*fd*(ppSkin>0.5?0.55:1.7);ppRough+=(0.5-t.b)*fd*0.35;}}
 `;
+if(PP2){const i=PP_MAP.indexOf('if(pk==1.0){'),j=PP_MAP.indexOf('ppSkin=1.0;}')+12;PP_MAP=PP_MAP.slice(0,i)+PP2.SKIN+PP_MAP.slice(j);}
 const PP_NOR=`{vec3 q0=dFdx(-vViewPosition),q1=dFdy(-vViewPosition);float sc=sign(pdy.t*pdx.s-pdx.t*pdy.s);vec3 S=(q0*pdy.t-q1*pdx.t)*sc,T=(-q0*pdy.s+q1*pdx.s)*sc;
   float l=max(dot(S,S),dot(T,T));if(l>0.0){l=inversesqrt(l);normal=normalize(S*l*ppNor.x*faceDirection+T*l*ppNor.y*faceDirection+normal);}}
 `;
 function ppMat(sx,skin){
   const k=sx+skin;if(PPL.mats[k])return PPL.mats[k];
   const m=new THREE.MeshStandardMaterial({name:'PP_'+k,map:ppTex('cloth_d'),roughness:1,metalness:0,side:THREE.DoubleSide,skinning:true});m.envMapIntensity=SKIN_SKY;
-  const U={ppM:{value:ppTex('cloth_m')},ppN:{value:ppTex('cloth_n')},ppSD:{value:ppTex('skin_'+k)},ppSM:{value:ppTex('skin_'+sx+'_m')},ppSN:{value:ppTex('skin_'+sx+'_n')},ppDet:{value:ppTex('detail')}};
+  const U={ppM:{value:ppTex('cloth_m')},ppN:{value:ppTex('cloth_n')},ppSD:{value:ppTex(PP2?'skin_'+sx+'_c':'skin_'+k)},ppSM:{value:ppTex('skin_'+sx+'_m')},ppSN:{value:ppTex('skin_'+sx+'_n')},ppDet:{value:ppTex('detail')}};if(PP2)U.ppSO={value:ppTex('skin_'+sx+'_o')};
   peopleLook(m,{skin:true});const f0=m.onBeforeCompile;
   m.extensions={derivatives:true,shaderTextureLOD:true};
   m.onBeforeCompile=sh=>{f0(sh);Object.assign(sh.uniforms,U);
     sh.vertexShader='attribute vec4 aT,aX,aH;varying vec4 vT,vX,vH;\n'+sh.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nvT=aT;vX=aX;vH=aH;');
-    let f=PP_FRAG+sh.fragmentShader;const a=f;f=f.replace('0.15)*directLight.color','0.22*ppSkin)*directLight.color');if(f===a)throw new Error('people: the skin light changed');
+    let f=(PP2?'uniform sampler2D ppSO;':'')+PP_FRAG+sh.fragmentShader;const a=f;f=f.replace('0.15)*directLight.color','0.22*ppSkin)*directLight.color');if(f===a)throw new Error('people: the skin light changed');
     f=f.replace('#include <map_fragment>',PP_MAP).replace('#include <roughnessmap_fragment>','float roughnessFactor=clamp(ppRough,0.08,1.0);').replace('#include <normal_fragment_maps>',PP_NOR).replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nif(pk==2.0)material.specularColor*=0.4;');
-    sh.fragmentShader=f;};
+    sh.fragmentShader=PP2?PP2.frag(f):f;};if(PP2)m.alphaToCoverage=!MOBILE;
   m.customProgramCacheKey=()=>'peopleMod';return PPL.mats[k]=m;
 }
 // (in the shadow maps the lashes and the beard's cards are left out)

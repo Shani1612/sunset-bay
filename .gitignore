@@ -10,3 +10,6 @@ tools/tlv/raw-*.pkl
 tools/tlv/bbox-*.json
 car/.cache/
 bus/.cache/
+tools/test/three/
+tools/test/three.min.js
+tools/test/cg/

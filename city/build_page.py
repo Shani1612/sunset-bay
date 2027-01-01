@@ -121,6 +121,12 @@ assert s.count(a) == 1, a
 t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'carmel', 'carmel.js'), encoding='utf-8').read()
 assert '</script' not in t
 s = s.replace(a, '<script>\n' + t + '\n</script>')
+# the new people's script (it does nothing without ?people=new or ?studio=people)
+a = '<script src="people/people2.js"></script>'
+assert s.count(a) == 1, a
+t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'people', 'people2.js'), encoding='utf-8').read()
+assert '</script' not in t
+s = s.replace(a, '<script>\n' + t + '\n</script>')
 # the cars' and the buses' rigs go into the page
 for n in ('car', 'bus'):
     a = '<script src="../%s/%s_rig.js"></script>' % (n, n)
