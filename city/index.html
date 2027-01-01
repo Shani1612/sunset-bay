@@ -6666,6 +6666,10 @@ function assignModels(){
   for(const e of PMODELS)if(e.q&&!want.has(e.q))releaseModel(e.q);
   for(const q of near)if(!q.pm)takeModel(q);
 }
+// (the new people's faces, city/people/people2.js: they look at the player who stands by them, or at the car that comes)
+function liveFace(p,q,dt,st){
+  const pl=player,c=pl.car,x=c?c.x:pl.x,z=c?c.z:pl.z,d=Math.hypot(x-q.x,z-q.z),own=st.act||q.kn||q.mode==='fight'||st.base==='Lie'||st.base==='Phone'||st.base==='SitPhone';
+  PP2.live(p,dt,{at:own||d>(c?9:4)||st.speed>2.2?null:[x,(pl.y||0)+(c?1.1:1.62),z],talk:st.base==='Talk',still:own});}
 function placePed(q,dt){
   const e=q.pm;if(!e){if(e)releaseModel(q);return;}
   const p=e.p;castShadows(e,p.g,q.dc<45);
@@ -6676,7 +6680,7 @@ function placePed(q,dt){
   // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
   if((q.mode==='led'||q.mode==='still')&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(q.mode==='still'){if(q.own.tl)p.g.quaternion.premultiply(q.own.tl);p.acc+=dt;if(!p.fresh&&(!p.g.visible||q.dc>18&&p.acc<0.08))return;q.own.pose(p.rsv,q,p.acc);p.acc=0;}else if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}      // (lying on the beach: the same, RIDE.lie)
   if(p.rsv){for(const [b,x,r] of p.rsv.sv){b.position.copy(x);b.quaternion.copy(r);}p.rsv=null;}
-  if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
+  if(animNPC(p,dt,st)){if(PP2&&q.dc<15)liveFace(p,q,dt,st);if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
   if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;

@@ -71,6 +71,30 @@ window.PP2=(()=>{
       reflectedLight.directSpecular=E*(vec3(0.030)*s1+sqrt(material.diffuseColor)*0.16*s2)*ppDp;reflectedLight.indirectSpecular*=0.35;reflectedLight.indirectDiffuse*=0.55+0.55*ppDp;}
     #endif
 `);return f;};
+  // ---- a living face, on the people near the camera: blinking (every 2 to 6 s), the eyes' small darts, looking at who comes near
+  // (within 4 m; a car within 9 m), the jaw while they talk, the chest's breath. p the model, after its clip's pose; o.at the place to look at
+  let V=null;const AX=(v,x,y,z)=>v.set(x,y,z);
+  P.live=(p,dt,o)=>{const T3=window.THREE;if(!V)V={a:new T3.Vector3(),b:new T3.Vector3(),q:new T3.Quaternion(),r:new T3.Quaternion(),m:new T3.Matrix4(),x:new T3.Vector3(1,0,0),y:new T3.Vector3(0,1,0)};
+    let F=p.lv;if(!F){F=p.lv={t:Math.random()*9,bt:1+Math.random()*4,bl:-1,dx:0,dy:0,dt:0,yaw:0,pit:0,ey:0,ep:0,lid:0,B:{},E:{}};let sk=null;p.root.traverse(m=>{if(!sk&&m.isSkinnedMesh)sk=m.skeleton;});
+      for(const n of ['head','jaw','eye_L','eye_R','lid_L','lid_R','spine03']){const b=p.root.getObjectByName(n);F.B[n]=b;if(b&&n!=='head'&&n!=='spine03')F.E[n]=b.quaternion.clone();}
+      F.K=new T3.Quaternion();V.m.copy(sk.boneInverses[sk.bones.indexOf(F.B.head)]).decompose(V.a,F.K,V.b);F.Ki=F.K.clone().invert();}
+    // (the mixer writes a bone only when its clip's value changes: what was added last time is taken off first)
+    for(const n of ['head','spine03']){const b=F.B[n],w=F['w'+n];if(w&&w[1].equals(b.quaternion))b.quaternion.copy(w[0]);if(b)F['w'+n]=[b.quaternion.clone(),null];}
+    F.t+=dt;const B=F.B,k=Math.min(1,dt*5),h=B.head;let yaw=0,pit=0;
+    if(o.at){h.getWorldPosition(V.a);const dx=o.at[0]-V.a.x,dy=o.at[1]-V.a.y-.06,dz=o.at[2]-V.a.z,d=Math.hypot(dx,dz);let a=Math.atan2(dx,dz)-p.g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));if(Math.abs(a)<1.75&&d>.3){yaw=Math.max(-.95,Math.min(.95,a));pit=Math.max(-.35,Math.min(.35,-Math.atan2(dy,d)));}}
+    // (the eyes first, the head after them and not all the way)
+    F.yaw+=(yaw*.72-F.yaw)*k*.7;F.pit+=(pit*.6-F.pit)*k*.7;if((F.dt-=dt)<0){F.dt=.5+Math.random()*2.2;const w=o.at?.03:.13;F.dx=(Math.random()-.5)*2*w;F.dy=(Math.random()-.5)*w;}
+    const e=Math.min(1,dt*22),cl=(v,m)=>Math.max(-m,Math.min(m,v));F.ey+=(cl(yaw-F.yaw+F.dx,.45)-F.ey)*e;F.ep+=(cl(pit-F.pit+F.dy,.25)-F.ep)*e;
+    if((F.bt-=dt)<0){F.bt=2+Math.random()*4;F.bl=0;}let s=0;if(F.bl>=0){F.bl+=dt;s=F.bl<.07?F.bl/.07:F.bl<.11?1:Math.max(0,1-(F.bl-.11)/.13);if(F.bl>.24)F.bl=-1;}if(o.blink!==undefined)s=o.blink;
+    const set=(n,ax,ay)=>{const b=B[n];if(!b)return;V.q.setFromAxisAngle(V.y,ay);V.r.setFromAxisAngle(V.x,ax);V.q.multiply(V.r);b.quaternion.copy(F.K).multiply(V.q).multiply(F.Ki).multiply(F.E[n]);};
+    set('eye_L',F.ep,F.ey);set('eye_R',F.ep,F.ey);const l=P.LID*s+(1-s)*Math.max(-.12,Math.min(.25,F.ep*.8));set('lid_L',l,0);set('lid_R',l,0);
+    const tk=o.talk?Math.max(0,Math.sin(F.t*9.3)*.5+Math.sin(F.t*14.9+1)*.35+Math.sin(F.t*3.1)*.3):0;F.j=(F.j||0)+((tk*.075)-(F.j||0))*Math.min(1,dt*18);set('jaw',F.j,0);
+    if(Math.abs(F.yaw)+Math.abs(F.pit)>.004&&!o.still){const w=h.parent;V.m.extractRotation(w.matrixWorld);V.q.setFromRotationMatrix(V.m);V.a.set(Math.cos(p.g.rotation.y),0,-Math.sin(p.g.rotation.y));
+      V.r.setFromAxisAngle(V.y,F.yaw);const R=V.r.multiply(new T3.Quaternion().setFromAxisAngle(V.a,F.pit)),Pi=V.q.clone().invert();h.quaternion.premultiply(Pi.multiply(R).multiply(V.q));}
+    if(B.spine03&&!o.still){V.r.setFromAxisAngle(V.x,Math.sin(F.t*1.55)*.007);B.spine03.quaternion.multiply(V.r);}
+    for(const n of ['head','spine03'])if(B[n])F['w'+n][1]=B[n].quaternion.clone();
+  };
+  P.LID=.62;
   // ---- the studio (?studio=people, tools/test/people_studio.js): a grey room high over the sea with a centimetre grid, people in a row, three lights
   // D evaluates in the game. o: who [[sex,seed,look changes],...], h the hour, clip, t, cams [[x,y,z],[tx,ty,tz],fov], gap
   P.studioMake=(D,o)=>{
@@ -82,7 +106,7 @@ window.PP2=(()=>{
     o.who.forEach(([sex,seed,ch],i)=>{const T=D('NPC_T').find(t=>t.info.mod===sex),L={seed,tid:T.id,female:sex==='F'};if(ch)Object.assign(L,ch.L||{});
       if(ch&&ch.Q){const Q=P.look(L,sex,D('PPL').H[sex]);Object.assign(Q,ch.Q);if(ch.P)Q.parts=ch.P;Q.g=[null,null];}
       D('PPL').left=9;const p=D('makeNPC')({T,look:L});p.g.position.set(S.x+(i-(n-1)/2)*gap,S.y,S.z);p.g.rotation.y=o.turn||0;D('npcLOD')(p,o.lod?50:0);p.g.traverse(m=>{m.frustumCulled=false;});S.L.push(p);
-      for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);if(P.live)P.live(p,0,{t:o.time||1,blink:o.blink});});
+      for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);p.g.updateMatrixWorld(true);P.live(p,0,{blink:o.blink});if(o.at)for(let n=0;n<90;n++){p.mixer.update(0);P.live(p,1/30,{at:[S.x+o.at[0],S.y+o.at[1],S.z+o.at[2]],blink:o.blink||0,talk:o.talk});p.g.updateMatrixWorld(true);}});
     S.room.visible=true;return S.L.map(p=>p.Q.parts.join('+')+' h'+p.Q.h.toFixed(2)+' age'+p.Q.age+' tris'+p.lod[o.lod?1:0][0].geometry.index.count/3);};
   return P;
 })();
