@@ -200,6 +200,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
+<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -7710,11 +7711,11 @@ function updatePlayer(dt){
   const lx=Math.sin(camYaw),lz=Math.cos(camYaw),rx=-Math.cos(camYaw),rz=Math.sin(camYaw);
   let mx=lx*fw+rx*st,mz=lz*fw+rz*st;const ml=Math.hypot(mx,mz);
   const run=keys.has('ShiftLeft')||keys.has('ShiftRight')||touch.run;
-  const lock=fight&&!run&&player.onGround,want=(ml>0.15?(run?3.75+0.95*smoothS(0.5,1.8,player.runT||0):1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:1);   // real speeds: a walk at 5 km/h, a run at 13.5, after a second or two at 17
+  const aim=!!(window.ROB&&ROB.aiming),lock=(fight&&!run||aim)&&player.onGround,want=(ml>0.15?(run&&!aim?3.75+0.95*smoothS(0.5,1.8,player.runT||0):1.4):0)*(player.act?(ACT[player.act.n]&&ACT[player.act.n].hurt?0.15:0.1):player.F&&player.F.block?0.45:lock?0.95:1);   // real speeds: a walk at 5 km/h, a run at 13.5, after a second or two at 17
   player.runT=run&&ml>0.15&&player.spd>2.5?(player.runT||0)+dt:0;
   player.spd+=(want-player.spd)*Math.min(1,dt*8);
   if(ml>0.15){mx/=ml;mz/=ml;if(!lock&&!(player.act&&ACT[player.act.n]))player.a=turnTo(player.a,Math.atan2(mx,mz),dt*10);player.wa=Math.atan2(mx,mz);}
-  if(lock){if(!player.act)player.a=turnTo(player.a,Math.atan2(player.F.tgt.x-player.x,player.F.tgt.z-player.z),dt*9);}else if(!player.act)player.wa=player.a;      // (facing whom he fights, he steps any way)
+  if(lock){if(!player.act)player.a=aim?turnTo(player.a,ROB.yaw,dt*16):turnTo(player.a,Math.atan2(player.F.tgt.x-player.x,player.F.tgt.z-player.z),dt*9);}else if(!player.act)player.wa=player.a;      // (facing whom he fights, he steps any way)
   const wa=player.wa===undefined?player.a:player.wa;player.mvx=Math.sin(wa)*player.spd;player.mvz=Math.cos(wa)*player.spd;player.x+=player.mvx*dt;player.z+=player.mvz*dt;
   collideCircle(player,0.32);
   for(const c of ALLCARS){if(c.hidden||Math.abs(c.x-player.x)>6||Math.abs(c.z-player.z)>6)continue;
@@ -7729,7 +7730,7 @@ function updatePlayer(dt){
       if(d<0.3&&d>1e-5){player.x+=ox/d*(0.3-d);player.z+=oz/d*(0.3-d);}}}
   // jumping
   const gy=groundY(player.x,player.z,player.y);
-  if(!keys.has('Space'))player.spHeld=false;else if(lock&&!FISTS){if(!player.spHeld){player.spHeld=true;dodge();}}else if(player.onGround&&!player.act&&!player.spHeld){player.vy=4.4;player.onGround=false;}
+  if(!keys.has('Space'))player.spHeld=false;else if(lock&&!FISTS&&!aim){if(!player.spHeld){player.spHeld=true;dodge();}}else if(player.onGround&&!player.act&&!player.spHeld){player.vy=4.4;player.onGround=false;}
   player.vy-=14*dt;player.y+=player.vy*dt;
   if(player.y<=gy){player.y=lerp(player.y,gy,0.5);if(player.vy<0){player.vy=0;player.onGround=true;}}
   if(player.y<gy)player.y=gy;
@@ -7984,7 +7985,7 @@ function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=
 const _aq=new Float64Array(4);
 function fightPose(p,e,dt,o){
   if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
-  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft||e.gun&&e.gun.G);
   if(!busy&&!(near&&!o.base))return;
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
@@ -7995,9 +7996,11 @@ function fightPose(p,e,dt,o){
     hurtFeet(r,e,F,dt,L,h,hurt);plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(hurt||(o.speed||0)<0.3)&&(F.guard>0.4||!!A||!!F.react||!!e.push||F.hw>0.02),hurt);}
   if(F&&!(F.doll&&!F.react)&&!(e.act&&ACT[e.act.n])&&!e.kn)bumpFeet(r,e,F,dt,L,h,!!F.sfOn);else if(F&&F.sf)F.sf=null;
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
+  if(e.gun&&e.gun.G)ROBH.hold(r,p,e,dt,o,L,h);      // (a gun in the hands: rob/hold.js)
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
-  {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}}
+  {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}
+    if(e.gun&&e.gun.G&&r.fin.length){if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;r.fin.forEach((f,k)=>f.b.quaternion.copy(f.o).slerp(f.q,Math.max(w,ROBH.finger(e,k))));}}
   if(busy){setFlex(p.flex);      // (the shirt's shape for hanging arms goes as the arms come up)
     rigFK(r,L,h);let d=0;for(const [a,b] of [[7,8],[15,16]]){const y=(r.X[a*3+1]-r.X[b*3+1])/Math.max(0.05,Math.hypot(r.X[a*3]-r.X[b*3],r.X[a*3+1]-r.X[b*3+1],r.X[a*3+2]-r.X[b*3+2]));d+=smoothS(0.75,0.97,y)/2;}
     if(d<0.98)for(const [m,i] of p.press)m.morphTargetInfluences[i]*=d;}
@@ -8563,7 +8566,7 @@ function fightTick(dt){
     const on=e===player?clock<player.guardT&&!player.car&&player.onGround&&!(player.down>0)&&player.spd<2.6&&(inFight()||player.act||clock<player.guardT-2):e.remote?e.grd&&!e.kn&&e.speed<2.6:e.mode==='fight'||e.puppet&&e.base==='Guard',sp=e===player?player.spd:e.speed||0;
     F.guard+=((on?1:0)-F.guard)*Math.min(1,dt*(on?9:4));if(F.guard<0.005)F.guard=0;F.gw+=((sp>0.25?1:0)-F.gw)*Math.min(1,dt*8);
     {const A=e.act&&ACT[e.act.n],f=F.doll&&!F.react||A&&A.aim?0:A&&A.blow?1:F.guard>0.3?0.92:F.block&&F.block!=='cower'?1:0;F.fist=(F.fist||0)+(f-(F.fist||0))*Math.min(1,dt*(f?14:5));}
-    let y=0,bk=false;const mx=e===player?player.mvx||0:F.mvx||0,mz=e===player?player.mvz||0:F.mvz||0,free=e===player?player.wa!==undefined&&(on||F.block):e.mode==='fight';
+    let y=0,bk=false;const mx=e===player?player.mvx||0:F.mvx||0,mz=e===player?player.mvz||0:F.mvz||0,free=e===player?player.wa!==undefined&&(on||F.block||!!(window.ROB&&ROB.aiming)):e.mode==='fight';
     if(free&&!e.act&&Math.hypot(mx,mz)>0.3){y=wrapA(Math.atan2(mx,mz)-e.a);if(Math.abs(y)>1.75){y=wrapA(y+Math.PI);bk=true;}y=clamp(y,-1.25,1.25);}F.back=bk;F.yaw+=(y-F.yaw)*Math.min(1,dt*10);if(Math.abs(F.yaw)<0.01)F.yaw=0;if(e!==player&&e.mode==='fight')F.mvx=F.mvz=0;
     const b=F.block?1:0;F.bw+=(b-F.bw)*Math.min(1,dt*(b?F.block==='cower'?7:16:9));};
   if(MP.on)for(const [,A] of MP.av)if(A.walker&&A.walker.F)each(A.walker);
@@ -8600,17 +8603,19 @@ function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>
 // on foot: near, medium (where one starts) and far, metres behind the shoulders, over the right one: at medium a person is 0.48 of the
 // screen's height a metre, the head at 0.37 from the top, the knees at the bottom, and stands at 0.39 of the width
 const FOOTCAM=[1.6,2.25,3.3],FOOTFOV=50;let camFoot=1,camWheel=0,camSide=0,camHid=false;
+// (aiming a gun: nearer, over the right shoulder; rob/rob.js)
+const aimW=()=>window.ROB?ROB.aimW:0,footDist=()=>lerp(FOOTCAM[camFoot],1.45,aimW()),footFov=()=>lerp(FOOTFOV,40,aimW());
 const camOnFoot=()=>!player.car&&!BUSRIDE&&!JSR;
 let camYaw=Math.PI,camPitch=0.14,camFar=false,lookT=0,FREECAM=null,STUDIO=null;   // (FREECAM: a test hook, the camera put where asked)
 let camOk=1;const camPos=new THREE.Vector3(),camTarget=new THREE.Vector3();
 let CAMLOOK=0;
 // the step to the right of the player's shoulders: as far as the picture asks, short of a wall, a pillar or a shop's shelf
-function camShoulder(S3R,dt){const d=FOOTCAM[camFoot],want=0.11*Math.min(camera.aspect,1.78)*d*2*Math.tan(FOOTFOV*Math.PI/360),rx=-Math.cos(camYaw),rz=Math.sin(camYaw),y=camTarget.y,own=[];
+function camShoulder(S3R,dt){const d=footDist(),want=lerp(0.11*Math.min(camera.aspect,1.78)*d*2*Math.tan(FOOTFOV*Math.PI/360),0.36,aimW()),rx=-Math.cos(camYaw),rz=Math.sin(camYaw),y=camTarget.y,own=[];
   const at=(x,z,f)=>{const l=TLVS.poly&&TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>=B.y0&&tlvInside(B,x,z)&&f(B));};
   at(player.x,player.z,B=>{own.push(B);return false;});let ok=want;
   for(let q=0.1;q<want+0.3;q+=0.1){const x=player.x+rx*q,z=player.z+rz*q;
     if(at(x,z,B=>!own.includes(B))||SOLIDS.some(s=>!s.open&&!s.thin&&x>s.x0&&x<s.x1&&z>s.z0&&z<s.z1)||S3R&&(!S3R.inner(x,z,0.05)||S3R.solids.some(w=>y<w.y0+w.h+0.15&&y>w.y0-0.1&&tlvInPolyXZ(x,z,w.ring)))){ok=clamp(q-0.4,0,want);break;}}
-  camSide=Math.min(ok,camSide+(ok-camSide)*Math.min(1,dt*5));camTarget.x+=rx*camSide;camTarget.z+=rz*camSide;}
+  camSide=Math.min(ok,camSide+(ok-camSide)*Math.min(1,dt*(aimW()>0?14:5)));camTarget.x+=rx*camSide;camTarget.z+=rz*camSide;}
 // (squeezed against a wall the camera is in the player's head: not drawn then)
 function camHide(){const m=player.model;if(!m||!m.g||!m.g.visible)return;const p=camera.position;if(Math.hypot(p.x-player.x,p.z-player.z)<0.42&&p.y<player.y+2){m.g.visible=false;camHid=true;}}
 function updateCamera(dt){if(camHid){camHid=false;if(!BUSRIDE&&player.model&&player.model.g)player.model.g.visible=true;}
@@ -8619,8 +8624,8 @@ function camMove(dt){
   if(FREECAM){camera.position.copy(FREECAM.p);camera.lookAt(FREECAM.t);if(player.model&&player.model.g)player.model.g.visible=!!FREECAM.show;
     const sx=Math.round(FREECAM.t.x),sz=Math.round(FREECAM.t.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
-  {const c=player.car,k=(c&&!JSR)?clamp(Math.abs(c.v)/40,0,1):-1,fv=camOnFoot()?FOOTFOV:k<0?60:50+10*k;   // (v60: in a car the view widens with speed)
-    if(Math.abs(camera.fov-fv)>0.01){camera.fov+=(fv-camera.fov)*Math.min(1,dt*2.5);camera.updateProjectionMatrix();}}
+  {const c=player.car,k=(c&&!JSR)?clamp(Math.abs(c.v)/40,0,1):-1,fv=camOnFoot()?footFov():k<0?60:50+10*k;   // (v60: in a car the view widens with speed)
+    if(Math.abs(camera.fov-fv)>0.01){camera.fov+=(fv-camera.fov)*Math.min(1,dt*(window.ROB&&camOnFoot()?14:2.5));camera.updateProjectionMatrix();}}
   // riding the train: over its roof, behind the car the player is in, turned the way it goes (unless looking round)
   
   // flying: behind the plane, turned its way (unless looking round); or in the cockpit, the pilot's eyes
@@ -8638,13 +8643,13 @@ function camMove(dt){
   const c=player.car;
   if(c){CAMLOOK+=(clamp(c.steer||0,-0.5,0.5)*2.4-CAMLOOK)*Math.min(1,dt*3);camTarget.set(c.x+Math.cos(c.a)*CAMLOOK,c.y+1.35,c.z-Math.sin(c.a)*CAMLOOK);
     if(lookT<=0&&Math.abs(c.v)>1.5){const want=c.v>=0?c.a:c.a+Math.PI;camYaw=turnTo(camYaw,want,dt*2.6);}}
-  else camTarget.set(player.x,player.y+1.45,player.z);   // (the player's shoulders: they are 1.75 m)
+  else camTarget.set(player.x,player.y+1.45+0.09*aimW(),player.z);   // (the player's shoulders: they are 1.75 m)
   lookT-=dt;
   // (in one of the mall's detailed shops: nearer, and walked out from the player toward where it would be, stopping
   // 0.25 m short of a wall or of furniture taller than it, under the ceiling: never in a wall or behind a shelf)
   const S3R=c?null:tlvShop3At(camTarget.x,camTarget.z,camTarget.y);
   if(!c)camShoulder(S3R,dt);
-  if(S3R){const dist=FOOTCAM[camFoot],cp=Math.cos(camPitch),ce=S3R.y+S3R.h-0.2;
+  if(S3R){const dist=footDist(),cp=Math.cos(camPitch),ce=S3R.y+S3R.h-0.2;
     const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=Math.min(camTarget.y+Math.sin(camPitch)*dist,ce),wz=camTarget.z-Math.cos(camYaw)*cp*dist;
     const n=Math.ceil(dist/0.1);let f=1;
     for(let k=1;k<=n;k++){const t=k/n,x=lerp(camTarget.x,wx,t),y=lerp(camTarget.y,wy,t),z=lerp(camTarget.z,wz,t);
@@ -8656,14 +8661,14 @@ function camMove(dt){
   // (inside the Center: under the ceiling of the floor one is on, and short of its walls, pillars and shops)
   const inA=!c&&TLVD.dzo&&TLVD.dzo.hullA&&CTR.g&&(player.y||0)<20&&tlvInPolyXZ(player.x,player.z,TLVD.dzo.hullA);
   const RM=c||!CTR.g?null:ctrRoom(player.x,(player.y||0)+0.4,player.z);
-  if(inA||RM||!c&&(ctrIndoors(player.x,player.y||0,player.z,true)||ctrIndoors(player.x,player.y||0,player.z))){const dist=FOOTCAM[camFoot],cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
+  if(inA||RM||!c&&(ctrIndoors(player.x,player.y||0,player.z,true)||ctrIndoors(player.x,player.y||0,player.z))){const dist=footDist(),cp=Math.cos(camPitch),py=player.y||0,F=[-4.86,-3.96,0.14,5.12,10.12,15.12].reduce((a,b)=>b<py+0.7?b:a,-4.86),top=py>F+0.5?1e9:F+(RM?RM[1]-0.25:inA?4:F>9?2.8:3.6);
     const wx=camTarget.x-Math.sin(camYaw)*cp*dist,wy=clamp(camTarget.y+Math.sin(camPitch)*dist,F+0.3,Math.min(top,inA?20.4:12.8)),wz=camTarget.z-Math.cos(camYaw)*cp*dist,hit=(x,y,z)=>{const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));return !!l&&l.some(B=>!B.off&&y<B.h&&y>B.y0&&x>B.x0-0.15&&x<B.x1+0.15&&z>B.z0-0.15&&z<B.z1+0.15&&tlvInside(B,x,z));};
     let f=1;const n=Math.ceil(dist/0.12);for(let k=2;k<=n;k++){const t=k/n;if(hit(lerp(camTarget.x,wx,t),lerp(camTarget.y,wy,t),lerp(camTarget.z,wz,t))){f=Math.max(0.12,(k-2)/n);break;}}
     camPos.set(lerp(camTarget.x,wx,f),lerp(camTarget.y,wy,f),lerp(camTarget.z,wz,f));camera.position.lerp(camPos,Math.min(1,dt*12));camera.lookAt(camTarget);
     const sx=Math.round(camTarget.x),sz=Math.round(camTarget.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
     sky.position.copy(camera.position);return;}
   const SU=c?null:shopAt(camTarget.x,camTarget.z);       // (in a shop: nearer, and kept in its room under its ceiling)
-  const dist=c?(camFar?11:7.4):FOOTCAM[camFoot],cp=Math.cos(camPitch);
+  const dist=c?(camFar?11:7.4):footDist(),cp=Math.cos(camPitch);
   const want=new THREE.Vector3(camTarget.x-Math.sin(camYaw)*cp*dist,camTarget.y+Math.sin(camPitch)*dist,camTarget.z-Math.cos(camYaw)*cp*dist);
   if(SU){let [s,t]=shopST(SU,want.x,want.z);s=clamp(s,SU.x0+0.14,SU.x1-0.14);t=clamp(t,SU.T+0.1,SU.back-0.14);
     want.set(SU.ax+SU.ux*s-SU.nx*t,clamp(want.y,SU.fl+0.4,SU.ce-0.14),SU.az+SU.uz*s-SU.nz*t);
@@ -10045,7 +10050,7 @@ function update(dt){
     _hitCar=c;nearWalkers(c.x,c.z,_hitWalker);}
   _hitCar=null;
   
-  updateCamera(dt);fightCam();
+  updateCamera(dt);fightCam();if(window.ROB)ROB.tick(dt);
   drvT-=dt;if(drvT<=0){drvT=0.4;updateDrivers();updateRiders();}
   placeCars(dt);animDrivers(dt);
   assignModels();for(const e of PMODELS)if(e.q)placePed(e.q,dt);
@@ -10097,6 +10102,10 @@ function startGame(){
 }
 $('play').addEventListener('click',startGame);
 requestAnimationFrame(frame);
+// guns, the police, robbing shops (rob/rob.js): only with ?rob=1
+if(window.ROB)ROB.init({MOBILE,LITE,isBus,riding:()=>!!(BUSRIDE||JSR||GETS),mapOn:()=>BM.on,scene,camera,renderer,player,keys,touch,mobLoader,clamp,lerp,rigFK,worldTurn,legTo,$,flash,addMoney,fst,peds,ALLCARS,CARS,TLVS,TLVST,TLVR,TLVD:()=>TLVD,TILLS,SOLIDS,MP,NIGHT,
+  hour:gameHour,clock:()=>clock,AC:()=>AC,dst:()=>AC.destination,panner,setPos,puff,groundY,tlvInside,tlvInPolyXZ,tlvShop3At,walkersNear,nearWalkers,carCircles,solidsNear,postsNear,eY,
+  hurt,flee,scare,knock,strike,goDown,letGo,knockPlayer,standUp,spawnPed,removePed,dent,look,playing:()=>state==='play'&&!paused,money:()=>money,setMoney:v=>{money=0;addMoney(v);},camYaw:()=>camYaw,camKick(y,p){camYaw+=y;camPitch=clamp(camPitch-p,-0.6,1.1);},dev:s=>eval(s)});
 // for automated checks
 window.__city={stLock,hw:{WX,SHORE,JSK,jsNear,enterJetSki,leaveJetSki,canLeaveJetSki,get JSR(){return JSR;},keys,MOB_STATS},warm:()=>WARM.q.length+CUBES.length+(DZ3G?0:1),TILLS,tillServe,tillIdle,tillFrame,player,stDbg:()=>TLVST.shops.concat(TLVST.mall||[]).filter(S=>S.pp&&S.pp.length).map(S=>({n:S.o.n,pp:S.pp.map(q=>[q.stRole,q.mode,q.base,+q.x.toFixed(1),+q.z.toFixed(1),q.carry?q.carry.userData.kind:0])})),get state(){return state;},tlv:TLVS,tlvStart,tlvDetail,prof:{makeCar,tlvPos,tlvLanesN,tlvGroundY,cullSets,updateLOD,updateSignals,CULL,CULLQ,TLVT,ALLCARS,peds,tlvLight,TLVR,get TLVD(){return TLVD;},tlvRoadAt,tlvInPoly,ITEMS,LODSETS},MP,mpSay,mpHash,mpFrame,dent,PUF,addMoney,get money(){return money;},start:startGame,player,cars:ALLCARS,peds,keys,touch,camera,renderer,scene,SIGNALS,CHUNKS,NPC_T,DRIVERS,knock,npcLOD,get npcIds(){return NPC_IDS;},get money(){return money;},light,enterCar,exitCar,nearestCar,freeCar,CARS,setLamps,boxHit,carBox,carSpec,SOLIDS,groundY,get skid(){return SKID;},setYaw(v){camYaw=v;lookT=2;},setPitch(v){camPitch=v;},freeCam(p,t,fov,show){if(!p){FREECAM=null;camera.fov=60;camera.updateProjectionMatrix();if(player.model&&player.model.g)player.model.g.visible=true;return;}
     FREECAM={p:new THREE.Vector3(...p),t:new THREE.Vector3(...t),show:!!show};camera.fov=fov||50;camera.updateProjectionMatrix();},step(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);nightFrame(1);renderer.shadowMap.needsUpdate=true;peopleShadowPass(shadowFocus());drawFrame();},setQuality(i,auto){qAuto=!!auto;setQuality(i);},frameRate,get quality(){return {level:QI,auto:qAuto,refresh:FT.refresh,fps:FT.fps,calls:FT.calls,QL};},ITEMS,BODIES,GEYSERS,REGIONS,knockOff,hitThings,startMove,hurtPlayer,MOVES,PMODELS,CROWD,standUp,knockPlayer,pedState,setNear(v){NPC_NEAR=v;},makeNPC,crowdBake,animNPC,assignModels,forceFar(v){FORCE_FAR=v;},setCarLod(v){CAR_LOD=v;},FARCAR,SHORE,BEACH_Z0,BEACH_Z1,tick(n,dt){dt=dt||1/60;for(let i=0;i<n;i++)update(dt);},PSH,peopleShadowPass,shadowFocus,UMB,CARS,enterCar,exitCar,strike,ACT,fst,fell,get money(){return money;},shopST,shopAt,studio(on){
