@@ -1,4 +1,4 @@
-# what people wear and carry besides clothes: cap, kippa, glasses, sunglasses, backpack, cross-body bag, watch (numpy and Pillow).
+# what people wear and carry besides clothes: cap, kippa, glasses, sunglasses, backpack, cross-body bag, watch, headphones, a phone (numpy and Pillow).
 #   PW=work python3 acc.py        -> acc_{M,F}.npz (points, faces, uv per corner, weights; head things in the sculpt's head space), tx/acc_{d,m,n}.png
 # Everything is measured off the body it sits on: the skull's own radius, the ears' tops, the shirt's surface.
 import os,sys,numpy as np
@@ -56,6 +56,22 @@ def glasses(h,shades):
         top=ears[ears[:,2]>ears[:,2].max()-.006].mean(0);rt=ears[:,0].min();A=np.array([[cx+a_+.001,wrap(cx+a_),ey[2]+.008],[cx+a_+.0045,wrap(cx+a_)+.004,ey[2]+.008],[rt+.004,(ey[1]+top[1])/2,ey[2]+.0075],[rt+.0045,top[1]-.008,top[2]+.0015],[rt+.0035,top[1]+.012,top[2]-.004],[rt+.001,top[1]+.021,top[2]-.024]])
         s=np.linspace(0,len(A)-1,20);from scipy.interpolate import PchipInterpolator;C=PchipInterpolator(np.arange(len(A)),A)(s);d,i=skin.query(C);gap=((C-V[i])*h.h.N[i]).sum(1);C[3:,0]+=np.clip(.0025-gap[3:],0,.008);C[:,0]=np.r_[C[:3,0],ND.gaussian_filter1d(C[3:,0],1.2)];m.tube(C*[sg,1,1],.0014,k=5,flat=1.7)
     x=np.linspace(-1,1,9);bx=cx-a_;m.tube(np.stack([x*bx,y0-.0012*(1-x**2)+0*x,ey[2]+.005+.004*(1-x**2)],1),.0016,k=5);return m.out()
+def headphones(h):      # the band over the crown, a cushion and a cup on each ear
+    m=Mesh();V=h.h.V;E=V[Y.reg(4,5)];E=E[E[:,0]>0];ec=E.mean(0);xo=np.percentile(E[:,0],97);t=np.linspace(-1,1,25);ax=nz(np.array([0,ec[1]-h.c[1],ec[2]-h.c[2]]));el=np.radians(-4+94*(1-np.abs(t)**1.25))
+    D=np.stack([np.sign(t)*np.cos(el),0*t+.10*np.sin(el),np.sin(el)],1);r=h.rad(D)+.017;C=h.c+nz(D)*r[:,None];k=np.clip((np.abs(t)-.62)/.38,0,1)[:,None];k=k*k*(3-2*k);tip=np.stack([np.sign(t)*(xo+.010),0*t+ec[1],0*t+ec[2]+.010],1);C=C*(1-k)+tip*k;C=ND.gaussian_filter1d(C,1.1,axis=0,mode='nearest');m.tube(C,.0042,k=6,flat=2.1)
+    a=np.arange(18)/18*2*np.pi
+    for sg in(1,-1):
+        for prof in(((-.016,.90),(-.010,1.04),(.000,1.04),(.003,.95)),((.003,.86),(.006,.90),(.016,.84),(.021,.62),(.022,.0))):
+            P=np.stack([np.stack([np.full(18,sg*(xo+x)),ec[1]+.031*f*np.cos(a),ec[2]+.037*f*np.sin(a)],1) for x,f in prof]);P=P if sg>0 else P[:,::-1];m.grid(P,np.broadcast_to(uv('plastic',np.array(.5),np.array(.5)),(len(P),19,2)),loop=True)
+    return m.out()
+def phone():      # a slab 72 x 150 x 8 mm, round corners: its middle at 0, the screen to +z; uv: the screen 0..1, the body below 0
+    a=np.arange(24)/24*2*np.pi;S_=lambda v:np.sign(v)*np.abs(v)**(2/7.);o=np.stack([S_(np.cos(a)),S_(np.sin(a))],1);P=[];U=[]
+    for s,z,u in((.0,.0040,1),(.94,.0040,1),(.94,.0040,0),(1,.0030,0),(1,-.0030,0),(.94,-.0040,0),(0,-.0040,0)):p=o*[.036,.075]*s if s<1 else o*[.036,.075];P.append(np.c_[p,np.full(24,z)]);U.append((o*s/.94*.5+.5) if u else np.full((24,2),-.5))
+    F=[]
+    for r in range(6):
+        if r==1:continue
+        for i in range(24):j=(i+1)%24;A,B,C,D=r*24+i,r*24+j,r*24+24+j,r*24+24+i;F+=[[A,D,C],[A,C,B]]
+    return dict(P=np.concatenate(P).round(5).ravel().tolist(),U=np.concatenate(U).round(3).ravel().tolist(),F=np.array(F).ravel().tolist())
 # ---- on the body: V the shared rest body, its shirt's surface
 class Body:
     def __init__(b,s):
@@ -125,7 +141,7 @@ if __name__=='__main__':
     paint()
     for s in 'MF':
         h=Head(s);b=Body(s);o={}
-        for n,kd,fb,f in(('cap','hat','twill',cap),('kippa','hat','twill',kippa),('glasses','glasses','none',lambda h:glasses(h,0)),('shades','glasses','none',lambda h:glasses(h,1))):
+        for n,kd,fb,f in(('cap','hat','twill',cap),('kippa','hat','twill',kippa),('glasses','glasses','none',lambda h:glasses(h,0)),('shades','glasses','none',lambda h:glasses(h,1)),('headphones','glasses','none',headphones)):
             q=f(h);w=np.zeros((len(q['P']),len(NB)));w[:,NB.index('head')]=1;o[n]=dict(q,P0=q['P'],P=fit.carry(s,q['P'],b.V),W=w,kind=kd,fab=fb,head=True)
         for n,kd,fb,f in(('backpack','bag','twill',backpack),('crossbag','bag','leather',crossbag),('watch','watch','none',watch)):o[n]=dict(f(b),kind=kd,fab=fb)
         np.savez(W+f'acc_{s}.npz',a=np.array(o,dtype=object));print(s,{k:len(v['F']) for k,v in o.items()})

@@ -6585,7 +6585,7 @@ function animNPC(p,dt,o){
   const W=p.A.Walk,R=p.A.Run;
   W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);if(gt){W.timeScale=gt.w;R.timeScale=gt.r;}
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
-  if(o.back)W.timeScale*=-1;fightRestore(p);if(gt)PP2.unpose(p);p.mixer.update(dt);if(gt)PP2.pose(p,(p.w.Idle||0)+(p.w.Walk||0)+(p.w.Run||0)*.4);
+  if(o.back)W.timeScale*=-1;fightRestore(p);if(gt)PP2.unpose(p);p.mixer.update(dt);if(gt)PP2.pose(p,(p.w.Idle||0)+(p.w.Walk||0)+(p.w.Run||0)*.4,(p.w.Phone||0)+(p.w.SitPhone||0));
   setPress(p);setFlex(p.flex);return true;
 }
 // ---- the hips' flex shapes on the shirt (export_player.py: HipFlex_L/R, weighted by each thigh's flexion from the
@@ -6682,6 +6682,7 @@ function placePed(q,dt){
   // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
   if((q.mode==='led'||q.mode==='still')&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(q.mode==='still'){if(q.own.tl)p.g.quaternion.premultiply(q.own.tl);p.acc+=dt;if(!p.fresh&&(!p.g.visible||q.dc>18&&p.acc<0.08))return;q.own.pose(p.rsv,q,p.acc);p.acc=0;}else if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}      // (lying on the beach: the same, RIDE.lie)
   if(p.rsv){for(const [b,x,r] of p.rsv.sv){b.position.copy(x);b.quaternion.copy(r);}p.rsv=null;}
+  if(PP2)PP2.phone(p,q.dc<25&&!st.act&&!q.kn&&!q.carry&&!q.hold&&(st.base==='Phone'||st.base==='SitPhone'));
   if(animNPC(p,dt,st)){if(PP2&&q.dc<15)liveFace(p,q,dt,st);if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
   if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)

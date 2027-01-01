@@ -126,7 +126,7 @@ def binary():
     for s in 'MF':
         leg=skeleton(s);X,hides=load(s);pm=json.loads(str(np.load(W+f'people_{s}.npz')['meta']));id_='m_a' if s=='M' else 'f_a';inf=json.loads(json.dumps(old_[id_]));H_=np.load(W+f'people_{s}.npz')['H'];inf['height']=round(float(H_[:,2].max()*0+np.load(W+f'people_{s}.npz')['V'][:,2].max()*SCALE),3);inf['hip']*=leg;inf['walk']['metres']*=leg;inf['run']['metres']*=leg
         for k in('sit_drop','lounge_drop','tread_neck'):inf['seat'][k]*=leg
-        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={})
+        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={},phone=acc_phone())
         for n,x in X.items():
             fab=x['fab'];q=dict(kind='top' if x['kind']=='dress' else x['kind'],bit=x.get('bit',-1),cell=CELL[fab] if n!='body' else 6,lod=[entry(m['P'],m['F'],m['U'],m['W'],m['D'],m['N'],TILE['skin'] if n=='body' else TILE[fab],m.get('B')) for m in x['m']])
             if x['kind']=='dress':q['dress']=1
@@ -142,6 +142,7 @@ def binary():
             h['parts']['crowd_'+v]=dict(kind='crowd',bit=-1,cell=8,lod=[entry(np.concatenate(P),np.concatenate(F),np.concatenate(U),np.concatenate(w),None,None,1.)])
         print(s,{k:[(e['nv'],e['nf'],e['rep']) for e in v['lod']] for k,v in h['parts'].items() if k in('body','jeans','tee','crop','crowd_a','crowd_b')})
     j=json.dumps(H,separators=(',',':')).encode();j+=b' '*(-len(j)%4);open(C+'people2/parts.bin','wb').write(struct.pack('<I',len(j))+j+bytes(buf));json.dump(IN,open(C+'people2/npcs.json','w'));print('parts.bin',round((len(j)+len(buf))/1e6,2),'MB')
+def acc_phone():import acc;return acc.phone()
 if __name__=='__main__':
     if sys.argv[1]=='crowd':[crowd(s) for s in 'MF']
     else:binary()
