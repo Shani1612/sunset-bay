@@ -1,0 +1,60 @@
+# the bodies as arrays: a mix of shapes, the spec's proportions, a pose. Used by every later stage (numpy only)
+import os,sys,json,numpy as np
+sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)));import bones as BN
+W=os.environ['PW']+'/';B=np.load(W+'base.npz');JJ=json.load(open(W+'joints.json'));_S=np.load(W+'shapes.npz') if os.path.exists(W+'shapes.npz') else {};_W=np.load(W+'weights.npz')
+F=B['faces'];FS=B['fs'];WB,WW=_W['b'],_W['w'];SHAPES=sorted({k[2:] for k in (_S.files if _S else []) if k[:2]=='M_'});I=BN.NAMES.index
+KIDS={b:[i for i,p in enumerate(BN.PAR) if p==BN.NAMES.index(b)] for b in BN.NAMES}
+_K={}
+def key(s,n):
+    k=s+'_'+n
+    if k not in _K:_K[k]=_S[k]
+    return _K[k]
+def reg(*k):a=np.unique(F[np.isin(FS,k)]);return a[a>=0]
+def heads(s):
+    J=JJ[s];return np.array([J[b[2]] if b[2] else (0,0,0) for b in BN.B],float)
+# the spec: each sex's standing proportions from the sculpt's (along the bone, across it)
+PROP={'M':{'thigh':(1.105,1.005),'calf':(1.10,1.005),'head':(.975,.975),'spine':(.985,1)},'F':{'thigh':(1.085,1),'calf':(1.085,1),'head':(1.0,1.0),'spine':(.985,1),'hand':(.915,.94)}}
+MIX={'M':{'full':.15,'soft':.4,'waist_w':.95,'hip_w':.05},'F':{'full':.15,'soft':.25,'waist_w':.9,'hip_w':.5}}
+SIZE={'M':.995,'F':.962}      # (the sculpts are athletes: a little softer, as people in a street)
+def propor(V,H,P):
+    """scales whole bones: P name (or start of a name): (along, across)"""
+    n=len(BN.NAMES);R=np.zeros((n,3));R[:]=H;out=np.zeros_like(V);M=[None]*n
+    for i,b in enumerate(BN.B):
+        p=BN.PAR[i];pr=next((v for k,v in P.items() if b[0].startswith(k)),(1,1));base=b[0][:-2] if b[0][-2:] in('_L','_R') else b[0]
+        if b[0][:3] in('jaw','eye','lid'):pr=next((v for k,v in P.items() if k=='head'),(1,1))
+        if any(b[0].startswith(f) for f in BN.F5):pr=P.get('hand',(1,1))
+        kid=next((c for c in KIDS[b[0]]),None);d=(H[kid]-H[i]) if kid is not None else np.array([0,0,1.]);d=d/(np.linalg.norm(d)+1e-9) if b[0]!='head' else np.array([0,0,1.])
+        M[i]=np.eye(3)*pr[1]+np.outer(d,d)*(pr[0]-pr[1])
+        if p>=0:R[i]=R[p]+M[p]@(H[i]-H[p])
+    for k in range(4):
+        b=WB[:,k];out+=WW[:,k:k+1]*(np.einsum('vij,vj->vi',np.stack(M)[b],V-H[b])+R[b])
+    return out,R
+def make(s,sh=None,prop=None,mix=True):
+    """-> points, bone heads, eyes' centres"""
+    V=B['V'+s].astype(float).copy();H=heads(s)
+    for n,w in {**(MIX[s] if mix else {}),**{k:v+(MIX[s].get(k,0) if mix else 0) for k,v in (sh or {}).items()}}.items():V+=key(s,n)*w
+    for S,k in (('L',2),('R',3)):      # (the eyeballs go with their lids)
+        r=reg(k);b=B['V'+s][r];d=np.linalg.norm(b-H[I('eye_'+S)],axis=1);r=r[d<np.sort(d)[30]];m=(V[r]-B['V'+s][r]).mean(0)
+        for b in ('eye_','lid_'):H[I(b+S)]+=m
+    P=dict(PROP[s]);P.update(prop or {});V,H=propor(V,H,P);V*=SIZE[s];H*=SIZE[s];z=V[:,2].min();V[:,2]-=z;H[1:,2]-=z;return V,H
+def rotm(ax,a):
+    ax=np.array(ax,float);ax/=np.linalg.norm(ax);K=np.array([[0,-ax[2],ax[1]],[ax[2],0,-ax[0]],[-ax[1],ax[0],0]]);return np.eye(3)+np.sin(a)*K+(1-np.cos(a))*K@K
+def pose(V,H,rot):
+    """rot: bone -> a world rotation matrix about its head (children follow)"""
+    n=len(BN.NAMES);M=[np.eye(3)]*n;T=[np.zeros(3)]*n
+    for i,b in enumerate(BN.B):
+        p=BN.PAR[i];P,t=(M[p],T[p]) if p>=0 else (np.eye(3),np.zeros(3));r=rot.get(b[0]);h=P@H[i]+t;m=P if r is None else r@P;M[i]=m;T[i]=h-m@H[i]
+    M=np.stack(M);T=np.stack(T);o=np.zeros_like(V)
+    for k in range(4):b=WB[:,k];o+=WW[:,k:k+1]*(np.einsum('vij,vj->vi',M[b],V)+T[b])
+    return o,np.einsum('nij,nj->ni',M,H)+T,M
+def joints(V,H,s):    # by name, for measure.py
+    J={b:H[i] for i,b in enumerate(BN.NAMES)};v0=B['V'+s]
+    for S in 'LR':
+        for f in BN.F5:    # (the tips move with the last bone)
+            a=np.array(JJ[s][f'{f}_tip_{S}']);J[f'{f}_tip_{S}']=V[np.linalg.norm(v0-a,axis=1).argmin()]
+    c=reg(22);J['chin']=V[c[V[c][:,2].argmin()]];p=reg(18);p=p[(np.abs(v0[p,0])<.004)&(v0[p,2]<.9)&(np.abs(v0[p,1]-.0)<.04)];J['crotch']=V[p[V[p][:,2].argmin()]];return J
+def stand(V,H):    # the legs together and the arms by the body, as one stands to be measured
+    r={}
+    for S,g in (('L',1),('R',-1)):
+        i,k,f=I('thigh_'+S),I('calf_'+S),I('foot_'+S);d=H[f]-H[i];r['thigh_'+S]=rotm((0,1,0),g*(np.arctan2(abs(d[0]),-d[2])-.02))
+    return pose(V,H,r)
