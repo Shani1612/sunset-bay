@@ -1398,7 +1398,7 @@ function ppLoad(id,info){
 }
 {const L=THREE.ImageLoader.prototype,l0=L.load;L.load=function(u,ok,pr,er){if(MOBILE)u=u.replace(/((?:conc_c|pp_detail|ctrsigns|stdecals))(\.\w+)$/,'$1_s$2');return l0.call(this,u,im=>{if(ok){if(gameReady&&im.decode)im.decode().then(()=>ok(im),()=>ok(im));else ok(im);}},pr,er);};}
 const PPL={p:null,H:null,b:null,mats:{},tex:{},left:2,lru:[]};
-function startNPCs(){if(PP2&&window.CML)CML.NY=PP2.NY;
+function startNPCs(){if(PP2)PP2.anim=animNPC;if(PP2&&window.CML)CML.NY=PP2.NY;
 if(PP2)new THREE.FileLoader().load(PP2.list,t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));
   else new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
@@ -6579,12 +6579,13 @@ function animNPC(p,dt,o){
   if(o.act&&p.A[o.act.n]){tgt[o.act.n]=1;const a=p.A[o.act.n];a.time=Math.min(o.act.t,a.getClip().duration-1e-3);}
   else if(o.base&&o.base!=='loco'&&p.A[o.base])tgt[o.base]=1;
   else{const sp=o.speed||0,r=sstep(2.6,3.6,sp),wk=sstep(0.12,0.7,sp)*(1-r);tgt.Run=r;tgt.Walk=wk;tgt.Idle=Math.max(0,1-r-wk);}
+  const gt=PP2&&p.Q&&PP2.gait(p,o.speed||0);if(gt&&tgt.Walk){tgt.Idle+=tgt.Walk*(1-gt.f);tgt.Walk*=gt.f;}
   const k=p.fresh?1:Math.min(1,dt*(o.act?16:o.base&&o.base!=='loco'?7:9));p.fresh=false;
   for(const n in p.A){p.w[n]+=((tgt[n]||0)-p.w[n])*k;p.A[n].setEffectiveWeight(p.w[n]);}
   const W=p.A.Walk,R=p.A.Run;
-  W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);
+  W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);if(gt){W.timeScale=gt.w;R.timeScale=gt.r;}
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
-  if(o.back)W.timeScale*=-1;fightRestore(p);p.mixer.update(dt);
+  if(o.back)W.timeScale*=-1;fightRestore(p);if(gt)PP2.unpose(p);p.mixer.update(dt);if(gt)PP2.pose(p,(p.w.Idle||0)+(p.w.Walk||0)+(p.w.Run||0)*.4);
   setPress(p);setFlex(p.flex);return true;
 }
 // ---- the hips' flex shapes on the shirt (export_player.py: HipFlex_L/R, weighted by each thigh's flexion from the

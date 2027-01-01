@@ -75,6 +75,16 @@ window.PP2=(()=>{
   // ---- a living face, on the people near the camera: blinking (every 2 to 6 s), the eyes' small darts, looking at who comes near
   // (within 4 m; a car within 9 m), the jaw while they talk, the chest's breath. p the model, after its clip's pose; o.at the place to look at
   let V=null;const AX=(v,x,y,z)=>v.set(x,y,z);
+  // the gait: how fast the planted foot goes back in each clip (measured, for a body of scale 1), so that it does not slide; the slow take
+  // shorter steps, the old shorter and quicker ones; and each one's own carriage, the old bent a little
+  const GV={M:[1.445,4.45],F:[1.405,4.13]};
+  P.gait=(p,v)=>{const Q=p.Q,g=p.gt||(p.gt={});if(g.Q!==Q){g.Q=Q;g.sc=p.root.getWorldScale(new window.THREE.Vector3()).y;const z=Math.sin(Q.age*12.9+Q.h*437.1)*43758.5;g.b=.16*Q.old+(z-Math.floor(z)-.45)*.07;}
+    const k=GV[p.T.info.mod],s=v/(k[0]*g.sc);g.f=Math.max(.5,Math.min(1,Math.sqrt(s)*(1-.24*Q.old)));g.w=Math.max(.5,Math.min(1.7,s/g.f));g.r=Math.max(.6,Math.min(1.5,v/(k[1]*g.sc)));return g;};
+  const PB=[['spine01',.45],['spine02',.55],['neck01',-.55]];
+  P.unpose=p=>{for(const a of p.gp||[])if(a[2]){a[0].quaternion.copy(a[2]);a[2]=null;}};
+  P.pose=(p,w)=>{const T3=window.THREE;if(!p.gp){let sk=null;p.root.traverse(m=>{if(!sk&&m.isSkinnedMesh)sk=m.skeleton;});p.gp=[];p.gq=[new T3.Quaternion(),new T3.Vector3(1,0,0)];
+      for(const [n,k] of PB){const b=p.root.getObjectByName(n),i=sk.bones.indexOf(b);if(i<0)continue;const K=new T3.Quaternion();sk.boneInverses[i].decompose(new T3.Vector3(),K,new T3.Vector3());p.gp.push([b,k,null,p.gq[1].clone().applyQuaternion(K)]);}}
+    const g=p.gt.b*w;for(const a of p.gp){a[2]=(a[4]||(a[4]=new T3.Quaternion())).copy(a[0].quaternion);a[0].quaternion.multiply(p.gq[0].setFromAxisAngle(a[3],g*a[1]));}};
   P.live=(p,dt,o)=>{const T3=window.THREE;if(!V)V={a:new T3.Vector3(),b:new T3.Vector3(),q:new T3.Quaternion(),r:new T3.Quaternion(),m:new T3.Matrix4(),x:new T3.Vector3(1,0,0),y:new T3.Vector3(0,1,0)};
     let F=p.lv;if(!F){F=p.lv={t:Math.random()*9,bt:1+Math.random()*4,bl:-1,dx:0,dy:0,dt:0,yaw:0,pit:0,ey:0,ep:0,lid:0,B:{},E:{}};let sk=null;p.root.traverse(m=>{if(!sk&&m.isSkinnedMesh)sk=m.skeleton;});
       for(const n of ['head','jaw','eye_L','eye_R','lid_L','lid_R','spine03']){const b=p.root.getObjectByName(n);F.B[n]=b;if(b&&n!=='head'&&n!=='spine03')F.E[n]=b.quaternion.clone();}
@@ -107,7 +117,7 @@ window.PP2=(()=>{
     o.who.forEach(([sex,seed,ch],i)=>{const T=D('NPC_T').find(t=>t.info.mod===sex),L={seed,tid:T.id,female:sex==='F'};if(ch)Object.assign(L,ch.L||{});
       if(ch&&(ch.Q||ch.P)){const Q=P.look(L,sex,D('PPL').H[sex]);Object.assign(Q,ch.Q||{});if(ch.P)Q.parts=ch.P;if(Q.parts.includes('beard'))Q.stub=1;Q.g=[null,null];}
       D('PPL').left=9;const p=D('makeNPC')({T,look:L});p.g.position.set(S.x+(i-(n-1)/2)*gap,S.y,S.z);p.g.rotation.y=o.turn||0;D('npcLOD')(p,o.lod?50:0);p.g.traverse(m=>{m.frustumCulled=false;});S.L.push(p);
-      for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);p.g.updateMatrixWorld(true);P.live(p,0,{blink:o.blink});if(o.at)for(let n=0;n<90;n++){p.mixer.update(0);P.live(p,1/30,{at:[S.x+o.at[0],S.y+o.at[1],S.z+o.at[2]],blink:o.blink||0,talk:o.talk});p.g.updateMatrixWorld(true);}});
+      for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);p.g.updateMatrixWorld(true);if(o.v){p.fresh=true;P.anim(p,1/60,{base:'loco',speed:o.v});for(let n=0;n<30+i*9;n++)P.anim(p,1/60,{base:'loco',speed:o.v});p.g.updateMatrixWorld(true);}P.live(p,0,{blink:o.blink});if(o.at)for(let n=0;n<90;n++){p.mixer.update(0);P.live(p,1/30,{at:[S.x+o.at[0],S.y+o.at[1],S.z+o.at[2]],blink:o.blink||0,talk:o.talk});p.g.updateMatrixWorld(true);}});
     S.room.visible=true;return S.L.map(p=>p.Q.parts.join('+')+' h'+p.Q.h.toFixed(2)+' age'+p.Q.age+' tris'+p.lod[o.lod?1:0][0].geometry.index.count/3);};
   return P;
 })();
