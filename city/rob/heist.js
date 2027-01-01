@@ -6,7 +6,7 @@ const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),c
 const CASH={kiosk:380,juice:420,icecream:480,books:340,barber:520,falafel:620,bakery:560,flowers:430,grocery:950,cafe:780,clothes:1150,shoes:1100,optics:1300,phones:1750,bikes:1200};
 const WAIT=8*60;          // (seconds until a robbed shop has money again)
 const key=S=>S.o.n+'|'+Math.round(S.x)+'|'+Math.round(S.z);let R=null,clock=0,aimT=0,tipT=0,bell=null;
-const X=window.ROBX={init(e){E=e;},tick,cash,get cur(){return R;},closed,map};
+const X=window.ROBX={init(e){E=e;},tick,cash,get cur(){return R;},closed,map,other(k,on){book()[k]=Date.now();if(on)for(const t of E.TILLS.list)if(key(t.S)===k){t.S.held=E.clock()+22;if(R&&R.S===t.S)continue;if(t.S.pp)guests(t.S);}}};
 // (the drawer fills through the day: little in the morning, most before closing)
 function cash(S){const h=E.hour(),k=h<7?.35:h<12?.55+.09*(h-7):h<17?1+.06*(h-12):h<23?1.35+.1*(h-17):.8;let n=0;for(const c of key(S))n=(n*31+c.charCodeAt(0))%997;return Math.round((CASH[S.o.kind]||600)*k*(.8+.4*n/997)/10)*10;}
 const book=()=>ROB.data.sh||(ROB.data.sh={});
@@ -19,7 +19,7 @@ let BG=null;function bagMesh(){if(!BG){const P=[[0,.002],[.085,.004],[.108,.03],
   const b=new T.Group(),s=new T.Mesh(BG.g,BG.m);s.castShadow=s.receiveShadow=true;b.add(s);const I=new T.InstancedMesh(BG.ng,BG.nm,26);I.count=0;const m=new T.Matrix4(),q=new T.Quaternion(),e=new T.Euler();for(let i=0;i<26;i++)I.setMatrixAt(i,m.compose(V(rnd(-.035,.035),.03+i*.0066,rnd(-.03,.03)),q.setFromEuler(e.set(-Math.PI/2+rnd(-.5,.5),rnd(-.5,.5),rnd(0,6.28))),V(1,1,1)));b.add(I);b.N=I;s.userData.noWait=I.userData.noWait=1;I.frustumCulled=false;return b;}
 // ---- begun: the gun is on the seller
 function begin(t){const S=t.S,q=S.seller,left=closed(S);R={T:t,S,q,t:0,ph:'up',max:left?0:cash(S),bag:0,n:0,off:0,again:left>0,x:S.x,z:S.z,alarm:null,bagM:null,kids:0};q.rob=R;q.hup=.01;E.fst(q);D('tillStop')(t);if(t.cust){const c=t.cust;t.cust=null;c.till=null;c.trig=null;if(t.end)t.end=null;}t.Q={t:0,E:[],end:1e9};
-  R.alarm=ROB.gunO===S.o?rnd(2,4):Math.random()<(R.again?.9:.36)?rnd(3.5,9):null;
+  ROBM.shop(key(S),1);R.alarm=ROB.gunO===S.o?rnd(2,4):Math.random()<(R.again?.9:.36)?rnd(3.5,9):null;
   E.flash(R.again?'שוב אתה?! אין פה יותר כסף!':['אל תירה! הכול שלך!','בבקשה, רק אל תירה!','קח הכול, קח!'][Math.floor(Math.random()*3)],'#ffd76a');ROB.crime('rob',S.x,S.z);guests(S);}
 // the customers: some drop where they are, some run out; those in the street near the door run too
 function guests(S){const o=S.o,out=o.outside&&{x:o.outside[0],z:o.outside[1]};for(const q of (S.pp||[]).slice()){if(q===S.seller||q.shotDead||q.stRole==='gone'||q.mode==='knocked')continue;if(q.stRole==='sit'){E.flee(q,S.x,S.z,10);continue;}if(q.stRole!=='cust')continue;if(q.till){q.till=null;q.trig=null;}
@@ -46,7 +46,7 @@ function grab(t){const S=t.S,m=Math.round(cash(S)*.7/10)*10;t.dr.to=1;D('tillSnd
 // ---- each frame
 let Hd=null,Hh='';function hud(s,f){if(!Hd){const st=document.createElement('style');st.textContent='#rB{position:fixed;left:50%;bottom:178px;transform:translateX(-50%);z-index:3;color:#fff;font:800 20px/1.3 var(--font);direction:rtl;text-align:center;text-shadow:0 1px 5px #000;pointer-events:none;white-space:nowrap}#rB[hidden]{display:none}#rB small{display:block;font:600 14px/1.3 var(--font);opacity:.9}#rB i{display:block;height:7px;width:230px;margin:6px auto 0;border-radius:4px;background:linear-gradient(90deg,#8dff9a var(--v),#0008 var(--v))}body.touch #rB{bottom:112px;font-size:17px}body.touch #rB i{width:150px}';document.head.appendChild(st);Hd=document.createElement('div');Hd.id='rB';document.body.appendChild(Hd);}if(Hh!==s){Hh=s;Hd.innerHTML=s;Hd.hidden=!s;}if(s&&f!==undefined)Hd.lastChild.style.setProperty('--v',Math.round(f*100)+'%');}
 function onHim(q,max){const p=E.player;if(!ROB.aiming)return false;if(ROB.over===q)return true;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz),a=Math.atan2(dx,dz)-ROB.yaw;return d<max&&Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<Math.atan2(.55,d);}
-function tick(dt){clock=E.clock();bellTick();const p=E.player,L=E.TILLS.list;for(const q of E.peds){if(q.ducks||q.duck>0)q.duck=clamp((q.duck||0)+(q.ducks&&q.mode==='still'?dt*3:-dt*3),0,1);if(q.hupT===0&&q.hup>0)q.hup=Math.max(0,q.hup-dt*3);}
+function tick(dt){clock=E.clock();bellTick();const p=E.player,L=E.TILLS.list;for(const q of E.peds){if(q.ducks||q.duck>0)q.duck=clamp((q.duck||0)+(q.ducks&&q.mode==='still'?dt*3:-dt*3),0,1);if(q.hupT===0&&q.hup>0)q.hup=Math.max(0,q.hup-dt*3);if(q.stRole==='seller'&&q.st&&q.st.held){if(clock<q.st.held){E.fst(q);q.hup=Math.min(1,(q.hup||0)+dt*3);}else{q.st.held=0;q.hupT=0;}}}
   if(!L)return;if(R){const t=R.T,q=R.q,a=t.a;R.t+=dt;R.S.nextC=clock+25;const d=Math.hypot(p.x-t.x,p.z-t.z);
     if(!E.peds.includes(q)||q.shotDead||!R.S.root||d>32||ROBP.busy){const dead=q.shotDead,b=R.bag;if(R.bagM&&b&&dead&&d<3.2){ROB.offer('bag',{t:'לקחת את השקית · ₪'+b,f:take});return;}if(dead&&d<12&&b){hud('');return;}ROB.offer('bag',null);hud('');over();return;}
     const on=onHim(q,9);R.off=on?0:R.off+dt;if(R.alarm!==null&&R.ph!=='up'&&(R.alarm-=dt)<0)press();
@@ -63,7 +63,7 @@ function tick(dt){clock=E.clock();bellTick();const p=E.player,L=E.TILLS.list;for
   const q=b&&b.S.seller;if(!b){hud('');aimT=0;ROB.offer('till',null);return;}const inside=E.tlvInPolyXZ(p.x,p.z,b.S.o.rect)||bd<3.2;
   if(q&&!q.shotDead&&E.peds.includes(q)&&q.mode!=='knocked'){ROB.offer('till',null);if(inside&&b.near&&b.a&&ROB.armed()&&onHim(q,8)){aimT+=dt;if(aimT>.3){aimT=0;begin(b);return;}}else aimT=0;
     // (he knows the face of whoever robbed him a little while ago)
-    if(inside&&closed(b.S)>0&&bd<6&&!b.S.known){b.S.known=clock;E.flash('המוכר זיהה אותך! הוא מתקשר למשטרה','#ff6b5e');const s=b.S;setTimeout(()=>{if(!q.shotDead&&E.peds.includes(q))ROB.crime('alarm',s.x,s.z);},4500);}
+    if(inside&&closed(b.S)>0&&bd<6&&!b.S.known&&!b.S.held&&!(b.S.heldBy)){b.S.known=clock;E.flash('המוכר זיהה אותך! הוא מתקשר למשטרה','#ff6b5e');const s=b.S;setTimeout(()=>{if(!q.shotDead&&E.peds.includes(q))ROB.crime('alarm',s.x,s.z);},4500);}
     if(!closed(b.S))b.S.known=0;if(inside&&ROB.armed()&&!ROB.aiming&&!closed(b.S)&&tipT<3&&!ROB.menu&&b.S.o!==ROB.gunO){hud('<small>כוון את הנשק אל המוכר כדי לשדוד</small>');}else hud('');}
   else{hud('');ROB.offer('till',b.S.seller&&b.S.seller.shotDead&&bd<1.9&&!closed(b.S)?{t:'לרוקן את הקופה',f:()=>grab(b)}:null);}}
 function map(){}

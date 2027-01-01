@@ -200,7 +200,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -9703,6 +9703,7 @@ function mpPeer(p,now){
   const u=pr.u===undefined?pr.p:pr.u;
   if(u!==A.last.u){A.last.u=u;mpReadPlayer(A,u,now);}
   if(pr.o!==A.last.o){A.last.o=pr.o;mpReadOwned(A,pr.o,now);}
+  if(window.ROB&&pr.r!==A.last.r){A.last.r=pr.r;ROBM.read(A,pr.r);}
   if(pr.h!==A.last.h){A.last.h=pr.h;mpReadHits(A,pr.h);}
   const rawName=pr.nm===undefined?pr.n:pr.nm;
   const nm=typeof rawName==='string'?rawName.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g,'').slice(0,20):'';
@@ -9774,6 +9775,7 @@ function mpSend(force){
   const P={j:MP.j,u:mpPlayerWrite(),o:mpOwnedWrite(),h:mpHitsWrite(),nm:MP.name||null,c:MP.col};
   if(MP.chat.s&&clock-MP.chat.t<8)P.ch={i:MP.chat.i,s:MP.chat.s};else P.ch=null;
   if(MP.isHost&&!MP.guest&&MP.ready&&mpAnyGuest())P.w=mpWorldWrite();else P.w=null;
+  if(window.ROB)P.r=ROBM.out();
   for(const k in P)if(P[k]==='')P[k]=null;
   const len=JSON.stringify(P).length;MP.stats.max=Math.max(MP.stats.max,len);
   if(len>4000&&P.w){P.w=null;}
