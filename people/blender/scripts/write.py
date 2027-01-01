@@ -107,7 +107,9 @@ def binary():
         if k in seen:return seen[k]
         while len(buf)%4:buf.append(0)
         seen[k]=o=len(buf);buf.extend(k);return o
-    def entry(P,F,U,Wt,D,N,cw,B=None):
+    def putd(a):      # (each number less the one before it, a component and a byte at a time: the same data, a third smaller once zipped)
+        a=np.ascontiguousarray(a);u=a.view(a.dtype.str.replace('i','u'));d=u.copy();d[1:]=u[1:]-u[:-1];x=d.T.copy().reshape(-1);return put(x.view(np.uint8).reshape(-1,x.itemsize).T.copy())
+    def entry(P,F,U,Wt,D,N,cw,B=None,fine=.00015):
         P=G(P);D=None if D is None else G(D);fn=np.cross(P[F[:,1]]-P[F[:,0]],P[F[:,2]]-P[F[:,0]])
         if N is None:
             N=np.zeros_like(P)
@@ -117,18 +119,18 @@ def binary():
         a3=np.linalg.norm(fn,axis=1);e1,e2=U[:,1]-U[:,0],U[:,2]-U[:,0];au=np.abs(e1[:,0]*e2[:,1]-e1[:,1]*e2[:,0]);g=(a3>0)&(au>1e-12);den=float(np.sqrt(a3[g].sum()/au[g].sum())) if g.any() else 1.
         w4=np.argsort(-Wt,1)[:,:4];ww=np.take_along_axis(Wt,w4,1);ww/=np.maximum(ww.sum(1,keepdims=True),1e-9);wq=np.floor(ww*255).astype(int);wq[:,0]+=255-wq.sum(1)
         if B is not None:o=np.argsort((B!=0).astype(int),kind='stable');ix=ix[o];B=B[o]
-        e=dict(nv=len(un),nf=len(ix),P=put((P[vi]*16000).round().astype(np.int16)),N=put((N[vi]*127).round().astype(np.int8)),U=put(un[:,1:].astype(np.uint16)),I=put(ix),S=put(w4[vi].astype(np.uint8)),W=put(wq[vi].astype(np.uint8)),B=put(B.astype(np.uint32)) if B is not None and B.any() else 0,rep=round(den/SCALE/cw,2),D=[],ds=[])
+        e=dict(nv=len(un),nf=len(ix),P=putd(((P[vi]*16000/(4 if fine>.0003 else 1)).round()*(4 if fine>.0003 else 1)).astype(np.int16)),N=putd((N[vi]*127).round().astype(np.int8)),U=putd(un[:,1:].astype(np.uint16)),I=putd(ix),S=put(w4[vi].astype(np.uint8)),W=put(wq[vi].astype(np.uint8)),B=put(B.astype(np.uint32)) if B is not None and B.any() else 0,rep=round(den/SCALE/cw,2),D=[],ds=[])
         for d in(D if D is not None else []):
             d=d[vi];mx=float(np.abs(d).max())
             if mx<3e-4:e['D'].append(0);e['ds'].append(0)
-            else:e['D'].append(put((d/mx*127).round().astype(np.int8)));e['ds'].append(mx/127)
+            else:st=max(mx/127,fine);e['D'].append(putd((d/st).round().astype(np.int8)));e['ds'].append(round(float(st),8))
         return e
     for s in 'MF':
         leg=skeleton(s);X,hides=load(s);pm=json.loads(str(np.load(W+f'people_{s}.npz')['meta']));id_='m_a' if s=='M' else 'f_a';inf=json.loads(json.dumps(old_[id_]));H_=np.load(W+f'people_{s}.npz')['H'];inf['height']=round(float(H_[:,2].max()*0+np.load(W+f'people_{s}.npz')['V'][:,2].max()*SCALE),3);inf['hip']*=leg;inf['walk']['metres']*=leg;inf['run']['metres']*=leg
         for k in('sit_drop','lounge_drop','tread_neck'):inf['seat'][k]*=leg
-        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={},phone=acc_phone())
+        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={},enc=1,phone=acc_phone())
         for n,x in X.items():
-            fab=x['fab'];q=dict(kind='top' if x['kind']=='dress' else x['kind'],bit=x.get('bit',-1),cell=CELL[fab] if n!='body' else 6,lod=[entry(m['P'],m['F'],m['U'],m['W'],m['D'],m['N'],TILE['skin'] if n=='body' else TILE[fab],m.get('B')) for m in x['m']])
+            fab=x['fab'];q=dict(kind='top' if x['kind']=='dress' else x['kind'],bit=x.get('bit',-1),cell=CELL[fab] if n!='body' else 6,lod=[entry(m['P'],m['F'],m['U'],m['W'],m['D'],m['N'],TILE['skin'] if n=='body' else TILE[fab],m.get('B'),.0004 if x['kind'] in('hair','beard') else .00015) for m in x['m']])
             if x['kind']=='dress':q['dress']=1
             if x.get('cards'):q['cards']=1
             if 'lift' in x:q['lift']=round(x['lift']*SCALE,4)

@@ -6443,22 +6443,24 @@ function ppSwim(L,sex){
     const sk='#'+new THREE.Color(...(b.skin==='d'?[0.16,0.08,0.05]:[0.46,0.26,0.18]).map((x,j)=>x*b.tone[j])).convertLinearToSRGB().getHexString();Q.dye=Q.dye.map(d=>d||sk);}
   [L.shirt,L.pants,L.shoes]=Q.dye;L.lin=null;return L.pp=Q;
 }
-const ppArr=(K,o,n)=>new K(PPL.b,o,n);
+const ppArr=(K,o,n,c)=>{const a=new K(PPL.b,o,n);if(c&&(PPL.enc===undefined?PPL.enc=!!(Object.values(PPL.H)[0].enc):PPL.enc)){const S=PPL.dec||(PPL.dec=new Set());if(!S.has(o)){S.add(o);ppUndo(a,o,c);}}return a;};
+// (people/blender/scripts/write.py putd: written as the steps between neighbours, a component and a byte at a time; undone in place on first use)
+function ppUndo(a,o,c){const w=a.BYTES_PER_ELEMENT,n=a.length,m=n/c,b=new Uint8Array(PPL.b,o,n*w).slice();for(let k=0;k<c;k++){let v=0;for(let i=0,j=k*m,t=k;i<m;i++,j++,t+=c){v+=w===1?b[j]:b[j]|b[j+n]<<8;a[t]=v;}}}
 // the parts joined: positions in the look's build, each corner its dye, fabric and hair colours
 function ppMerge(T,Q,l){
   const X=T.mod,ps=[];let bits=0,nv=0,nf=0;
   for(const n of Q.parts){const p=X.parts[n];if(!p)continue;if(p.bit>=0)bits|=1<<p.bit;const e=p.lod[l];if(e)ps.push([n,p,e]);}
   const run=[];
   for(const [n,p,e] of ps){
-    const I=ppArr(Uint16Array,e.I,e.nf*3);let keep=null,map=null,v=e.nv,f=e.nf,tuck=null;
+    const I=ppArr(Uint16Array,e.I,e.nf*3,3);let keep=null,map=null,v=e.nv,f=e.nf,tuck=null;
     if(e.B){const B=ppArr(Uint32Array,e.B,e.nf);keep=[];map=new Int32Array(e.nv).fill(-1);v=0;if(p.kind==='body')tuck=new Uint8Array(e.nv);
       for(let i=0;i<e.nf;i++){const hid=B[i]&bits;for(let k=0;k<3;k++){const c=I[i*3+k];if(hid){if(tuck)tuck[c]=1;}else if(map[c]<0)map[c]=v++;}if(!hid)keep.push(i);}f=keep.length;}
     run.push({n,p,e,I,keep,map,tuck,v,f,flat:!PP2&&p.kind==='hair'&&Q.lin.hat&&(Q.parts.includes('cap')||Q.parts.includes('bucket'))});nv+=v;nf+=f;}
   const pos=new Float32Array(nv*3),nor=new Int8Array(nv*4),uv=new Uint16Array(nv*2),si=new Uint8Array(nv*4),sw=new Uint8Array(nv*4),aT=new Uint8Array(nv*4),aX=new Uint8Array(nv*4),aH=new Uint8Array(nv*4),ix=nv>65535?new Uint32Array(nf*3):new Uint16Array(nf*3);
   const g2=x=>Math.max(0,Math.min(255,Math.round(Math.sqrt(x/1.5)*255))),hc=Q.hc.map(g2);let b=0,q=0;
   for(const R of run){
-    const {p,e,map}=R,V=e.nv,Ps=ppArr(Int16Array,e.P,V*3),Ns=ppArr(Int8Array,e.N,V*3),Us=ppArr(Uint16Array,e.U,V*2),Ss=ppArr(Uint8Array,e.S,V*4),Ws=ppArr(Uint8Array,e.W,V*4),D=[];
-    for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3),w*e.ds[j]]);}
+    const {p,e,map}=R,V=e.nv,Ps=ppArr(Int16Array,e.P,V*3,3),Ns=ppArr(Int8Array,e.N,V*3,3),Us=ppArr(Uint16Array,e.U,V*2,2),Ss=ppArr(Uint8Array,e.S,V*4),Ws=ppArr(Uint8Array,e.W,V*4),D=[];
+    for(let j=0;j<X.shapes.length;j++){const w=Q.sh[X.shapes[j]];if(w&&e.D[j])D.push([ppArr(Int8Array,e.D[j],V*3,3),w*e.ds[j]]);}
     const k=p.kind,skin=k==='body',hairy=k==='hair'||k==='beard',c=skin?Q.tone:hairy?Q.hc:k==='eyes'?Q.eye:k==='lashes'?[1,1,1]:Q.lin[k]||[1,1,1],cc=skin&&Q.v2?Q.sk:c.map(g2),kind=skin?1:k==='eyes'?3:hairy?2:p.cards?4:0;
     const x0=p.cell,x1=Math.min(255,Math.round(e.rep)),x2=k==='lashes'||k==='beard'?255:0;
     let wy=9;if(k==='bottom'&&!Q.swim){wy=-9;for(let i=1;i<V*3;i+=3)if(Ps[i]>wy)wy=Ps[i];wy=wy/16000-0.13;}       // (the waistband sits under the shirt)
@@ -6728,9 +6730,9 @@ function crowdBake(T){
   if(T.mod){for(const v of ['_a','_b','_c'])CROWD[T.id+v]=crowdSets(T,src,ppCrowdGeo(T,'crowd'+v),{tex,rows,W,R,nb});return null;}
   return crowdSets(T,src,sm.geometry,{tex,rows,W,R,nb});
 }
-function ppCrowdGeo(T,n){const e=T.mod.parts[n].lod[0],V=e.nv,g=new THREE.BufferGeometry(),P=ppArr(Int16Array,e.P,V*3),S=ppArr(Uint8Array,e.S,V*4),U=ppArr(Uint16Array,e.U,V*2),N=ppArr(Int8Array,e.N,V*3);
+function ppCrowdGeo(T,n){const e=T.mod.parts[n].lod[0],V=e.nv,g=new THREE.BufferGeometry(),P=ppArr(Int16Array,e.P,V*3,3),S=ppArr(Uint8Array,e.S,V*4),U=ppArr(Uint16Array,e.U,V*2,2),N=ppArr(Int8Array,e.N,V*3,3);
   g.setAttribute('position',new THREE.BufferAttribute(Float32Array.from(P,x=>x/16000),3));g.setAttribute('normal',new THREE.BufferAttribute(Float32Array.from(N,x=>x/127),3));g.setAttribute('uv',new THREE.BufferAttribute(Float32Array.from(U,x=>x/65535),2));
-  g.setAttribute('skinIndex',new THREE.BufferAttribute(Float32Array.from(S,x=>T.bmap[x]),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(Float32Array.from(ppArr(Uint8Array,e.W,V*4),x=>x/255),4));g.setIndex(new THREE.BufferAttribute(ppArr(Uint16Array,e.I,e.nf*3).slice(),1));return g;}
+  g.setAttribute('skinIndex',new THREE.BufferAttribute(Float32Array.from(S,x=>T.bmap[x]),4));g.setAttribute('skinWeight',new THREE.BufferAttribute(Float32Array.from(ppArr(Uint8Array,e.W,V*4),x=>x/255),4));g.setIndex(new THREE.BufferAttribute(ppArr(Uint16Array,e.I,e.nf*3,3).slice(),1));return g;}
 function crowdSets(T,src,g0,{tex,rows,W,R,nb}){
   const cap=peds.length+96,MOD=!!T.mod,TK=MOD?['aShirt','aPants','aShoes','aSkin','aHair']:['aShirt','aPants','aShoes'];
   const inject=(sh,normals)=>{
