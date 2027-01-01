@@ -304,7 +304,7 @@ const stand=()=>{const c=camera.position,b=C.busy(),R=MOBILE?26:70,n=POSE.map(()
 const half=p=>cl(p[4]-2.9,0.75,1.1),near1=(x,z)=>{let b=1e9,s=0;C.mid.forEach((p,i)=>{const d=(p[0]-x)*(p[0]-x)+(p[1]-z)*(p[1]-z);if(d<b){b=d;s=i*4;}});return s;};
 const go=q=>{const o=q.cml;let s=near1(q.x,q.z);const P=[],k=2+Math.floor(Math.random()*4);if(s>420)o.d=-1;if(s<14)o.d=1;for(let i=0;i<k;i++){s+=o.d*(4+Math.random()*3);if(s<8||s>428)break;const p=C.at(s),h=half(p),f=(o.d>0?1:-1)*(0.12+o.f*0.8)*h+(Math.random()-0.5)*0.5;P.push({x:p[0]-p[3]*f,z:p[1]+p[2]*f});}
   if(!P.length){o.d*=-1;const p=C.at(s+o.d*4);P.push({x:p[0],z:p[1]});}const e=P[P.length-1];q.mode='path';q.path=P;q.spd=o.v;q.after=()=>{if(Math.random()<0.45){let b=9,B0=null;for(const S of ST){if(S.kind!=='stall')break;if(!C.op[S.i])continue;const c=S.L((o.f-0.5)*1.2,3.02),d=Math.hypot(c[0]-e.x,c[1]-e.z);if(d<b){b=d;B0=[S,c];}}
-      if(B0&&b<4){q.path=[{x:B0[1][0],z:B0[1][1]}];q.after=()=>stopStill(q,Math.random()<0.6?'Look':'Talk',2.5+Math.random()*7,B0[0].a+Math.PI);return;}}go(q);};};
+      if(B0&&b<4){q.path=[{x:B0[1][0],z:B0[1][1]}];q.after=()=>stopStill(q,Math.random()<0.6||window.PP2?'Look':'Talk',2.5+Math.random()*7,B0[0].a+Math.PI);return;}}go(q);};};
 C.next=q=>{if(!q.cml)return false;go(q);return true;};
 // (deliveries: slow scooters in the lanes at the market's edges, up to its corner and back)
 const mopeds=(dt,pt)=>{const h=HOUR(),on=h>6.5&&h<23.5;MO.L.forEach((q,i)=>{if((q.w-=dt)<0){let ok=true;for(const w of WK)if(Math.hypot(w.x-q.x,w.z-q.z)<2.2)ok=false;if(Math.hypot(PL.x-q.x,PL.z-q.z)<2.4)ok=false;if(ok)q.s+=q.d*q.v*dt;if(q.s<7||q.s>Math.min(q.l,75)-1){q.s=cl(q.s,7,Math.min(q.l,75)-1);q.d*=-1;q.w=4+Math.random()*12;}}
@@ -323,7 +323,7 @@ let wt=0;const walkers=dt=>{if((wt-=dt)>0)return;wt=0.4;const c=camera.position,
   for(let n=0;WK.length<N&&n<(C.wi?2:12);n++){const s=s0+(C.wi?(Math.random()<0.5?-1:1)*(R*0.7+Math.random()*R*0.3):(Math.random()*2-1)*R);if(s<9||s>428)continue;const p=C.at(s),f=(Math.random()*2-1)*half(p),q=spawnPed(p[0]-p[3]*f,p[1]+p[2]*f,true);if(!q)break;q.y=GY;const r=Math.random();q.cml={d:Math.random()<0.5?1:-1,f:Math.random(),v:0.55+Math.random()*0.55,b:r<0.42?1:0,t:r>0.86?1:0,c:r>0.80&&r<=0.86&&(s<70||s>370)?1:0,ph:Math.random()*6};q.spd=q.cml.v;WK.push(q);go(q);}
   if(WK.length>=N*0.9)C.wi=true;if(!in0)C.wi=false;C.inM=C.inM<8;};
 let nt=0;const nearOnes=dt=>{if((nt-=dt)>0)return;nt=0.25;const c=camera.position,b=C.busy(),L=[];if(c.y<30)for(const o of PPL){if(!C.op[o.S.i]||o.h>b)continue;const d=Math.hypot(o.x-c.x,o.z-c.z);if(d<30)L.push([d,o]);}
-  if(STILL.near('cml',L,MOBILE?9:15,MOBILE?6:Q0()>=3?8:16,o=>({s:POSE[o.p][0],b:o.p<2?'Talk':POSE[o.p][1],y:GY})))C.refill=true;};
+  if(STILL.near('cml',L,MOBILE?9:15,MOBILE?6:Q0()>=3?8:16,o=>({s:POSE[o.p][0],b:o.p<2?(window.PP2?'Look':'Talk'):POSE[o.p][1],y:GY})))C.refill=true;};
 C.people=dt=>{if(!CR){crowd();if(!CR)return;}PU.value+=dt;walkers(dt);nearOnes(dt);C.mb=[];movers();if(C.refill){stand();C.refill=false;}
   // (what they carry: bags in the hand, a trolley pulled behind)
   let k=0,t=0,e=0;const pt=(M,i,x,y,z,a,s,T)=>{qt.setFromAxisAngle(YA,a);m4.compose(v3.set(x,y,z),qt,s3.set(s,s,s));put(M,i,m4.elements,0,T,L0,0);};for(const [x,z,a,ph] of (C.bags||[]).concat(C.mb)){if(k>=BG.cap)break;pt(BG,k++,x+Math.cos(a)*0.30,GY+0.74,z-Math.sin(a)*0.30,a,1,[...BGC[Math.floor(H(ph)*5)],ph]);}
