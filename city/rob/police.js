@@ -6,7 +6,7 @@ const T=THREE,G=window.ROBG,S=window.ROBS,H=window.ROBH,V=(x,y,z)=>new T.Vector3
 const LV=[null,{cars:1,men:2,gun:'pistol',deg:4.2,v:17},{cars:2,men:4,gun:'pistol',deg:3.6,v:20},{cars:4,men:6,gun:'pistol',deg:3.1,v:23,kill:1,ahead:1},{cars:5,men:8,gun:'smg',deg:3.3,v:26,kill:1,ahead:1},{cars:7,men:10,gun:'rifle',deg:2.6,v:29,kill:1,ahead:1,block:2}];
 // what was done: the least stars for it, and what it adds
 const CR={fire:[1,.10],shot:[1,.35],kill:[2,.55],cop:[2,.5],copkill:[3,.8],copcar:[2,.08],car:[1,.08],blast:[3,.5],rob:[2,.35],alarm:[2,.3],steal:[2,.1],aim:[1,0]};
-const P=window.ROBP={level:0,heat:0,seenT:-99,last:{x:0,z:0,y:0},units:[],men:[],calls:[],blocks:[],busy:null,init,tick,crime,bust,die,clear,route,map,paint,mirror,get station(){return STN;},snap};
+const P=window.ROBP={level:0,heat:0,seenT:-99,last:{x:0,z:0,y:0},units:[],men:[],calls:[],blocks:[],busy:null,init,tick,crime,bust,die,clear,route,map,paint,mirror,get station(){return STN;},snap,loadMen};
 const DMG={pistol:7,smg:5,rifle:8,shotgun:5};const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n));let K2={},pool=[],POL=[],seatD=[],STN=null,HOSP=null,clock=0,eyeI=0,routeT=0,hearT=0;
 function init(e){E=e;ROB.crime=crime;ROB.died=die;for(const k in G.KINDS)K2[k]=Object.assign({},G.KINDS[k],{dmg:DMG[k]});}
 // ---- the officers' two bodies (they are in the assets, and nobody in the city uses them): loaded when first needed

@@ -53,16 +53,16 @@ function sock(r,p,GM,n){const c=r.sk||(r.sk={}),key=GM.k+n;if(key in c)return c[
 const HS=1;
 // the hand bone's turn in a socket of a gun turned Q, and the wrist's place
 function atSock(hf,s,Q,P,hq,to,H){_H.copy(s.h).applyQuaternion(Q);_A.copy(s.a).applyQuaternion(Q);if(H)H.copy(_H);handQ(hf,_H,_A,hq);to.copy(s.w).applyQuaternion(Q).add(P);}
-// ---- the stances: the fist's place from the right shoulder, the muzzle's way, its top's way (STN: for each gun; low: the gun down, aimed at nothing,
+// ---- the stances: the fist's place from the right shoulder, the muzzle's way, its top's way (STN: for each gun; low: the gun down, aimed at nothing (lowN: for the wider people),
 // run: held close, load: up before the chest). aim: the sights before the eye (from the neck: across, up, along the aim), or the butt's place from the shoulder
 const UP=V(0,1,0),STN={
  pistol:{aim:[0.005,0.025,0.565],low:[-.035,-.505,.135, .10,-.93,.36, .10,.36,.93],run:[0.008,-0.303,0.242,0.149,-0.003,0.751,-0.209,0.98,0.031],load:[.085,-.115,.32, .36,.34,.87, -.40,1,-.2]},
  smg:{aim:[-0.055,-0.045,0.41],low:[-0.003,-0.313,0.253,0.598,-0.773,0.339,0.384,1.034,1.015],run:[0.026,-0.28,0.251,0.334,0.226,0.541,-0.338,0.661,0.5],load:[.05,-.175,.27, .34,.20,.92, -.42,1,0]},
  rifle:{aim:[0.055,0.055,0.15],low:[0.051,-0.28,0.298,0.517,-0.54,0.421,0.2,0.614,0.98],run:[0.065,-0.265,0.257,0.519,0.185,0.404,-0.339,0.115,0.494],load:[.08,-.145,.29, .34,.20,.92, -.42,1,0]},
- shotgun:{aim:[0.045,0.065,0.15],low:[0.088,-0.345,0.311,0.712,-0.65,0.85,-0.4,0.903,1.5],run:[0.044,-0.267,0.267,0.526,0.324,0.806,-0.352,0.493,0.643],load:[.12,-.14,.34, .34,.20,.92, -.42,1,0]}};
+ shotgun:{aim:[0.045,0.065,0.15],lowN:[.116,-.292,.354,.406,-.6,.424,-.803,.56,2.223],low:[0.088,-0.345,0.311,0.712,-0.65,0.85,-0.4,0.903,1.5],run:[0.044,-0.267,0.267,0.526,0.324,0.806,-0.352,0.493,0.643],load:[.12,-.14,.34, .34,.20,.92, -.42,1,0]}};
 function butt(o,I,x,y,z){const b=I.butt;basis(o.Q,o.D,o.U);o.P.set(x,y,z).sub(_d.set(b[0],b[1],b[2]).applyQuaternion(o.Q));}
 function stance(r,S,K,I,st,pit,o){const sh=px(r,15,_s),P=o.P,D=o.D,U=o.U;
-  if(st!=='aim'){const q=STN[K.k][st];P.set(sh.x+q[0],sh.y+q[1],sh.z+q[2]);D.set(q[3],q[4],q[5]);U.set(q[6],q[7],q[8]);return;}
+  if(st!=='aim'){const t=STN[K.k],q=r.T!=='hero'&&t[st+'N']||t[st];P.set(sh.x+q[0],sh.y+q[1],sh.z+q[2]);D.set(q[3],q[4],q[5]);U.set(q[6],q[7],q[8]);return;}
   const nk=px(r,4,_p),ce=Math.cos(pit),se=Math.sin(pit),q=STN[K.k].aim;
   if(!K.long){D.set(0,se,ce);U.set(0.02,1,0);P.set(nk.x+q[0],nk.y+q[1],nk.z).addScaledVector(D,q[2]);return;}
   D.set(0.012,se,ce);U.set(-0.05,1,0);if(I.butt)butt(o,I,sh.x+q[0],sh.y+q[1],sh.z+q[2]-0.09*Math.min(0,se));else P.set(nk.x+q[0],nk.y+q[1],nk.z).addScaledVector(D,q[2]);}
@@ -73,15 +73,15 @@ const NEW=()=>({P:V(),Q:new T.Quaternion(),D:V(),U:V(0,1,0)});
 const ARM=()=>({up:0.45});
 // ---- the layer itself. e.gun: {G the thing in the hand, aim 0..1, pit, run, kick, load {t,T,...}, trig, put 0..1: on its way to the body}
 function hold(r,p,e,dt,o,L,h){const g=e.gun;if(!g||!g.G)return;const K=g.G.K,I=g.G.info,GM=g.G.M,R=handOf(r,p,1),Lh=handOf(r,p,0),sR=sock(r,p,GM,'R'),sL=sock(r,p,GM,'L');if(!R||!Lh||!sR||!sL)return;
-  if(g.G.g.parent!==p.g)p.g.add(g.G.g);const S=g.S||(g.S={P:null,Q:new T.Quaternion(),aR:ARM(),aL:ARM(),f:{}}),A=NEW_A,pit=g.pit||0,near=e===E.player||!(e.dc>12);
-  const down=e.kn||e.down>0||e.F&&e.F.doll,up=down?0:1;S.w=(S.w===undefined?up:S.w)+(up-(S.w||0))*Math.min(1,dt*9);const w=S.w,put=smooth(0,1,g.put||0);
+  if(g.G.g.parent!==p.g)p.g.add(g.G.g);const S=r.hold||(r.hold={P:null,Q:new T.Quaternion(),aR:ARM(),aL:ARM(),lT:V(),lQ:new T.Quaternion(),lH:V()}),A=NEW_A,pit=g.pit||0,near=e===E.player||!(e.dc>12);
+  const down=e.kn||e.down>0||e.F&&e.F.doll,up=down?0:1;S.w=(S.w===undefined?up:S.w)+(up-(S.w||0))*Math.min(1,dt*9);if(S.g!==g){S.g=g;S.P=null;}g.S=S;const w=S.w,put=smooth(0,1,g.put||0);
   E.rigFK(r,L,h);
   // standing and aiming: the left foot ahead, the right one back and out, the knees a little bent
   {const k=smooth(0,1,g.aim||0)*w*(1-smooth(0.15,0.8,o.speed||0))*(o.ground===false?0:1);S.ft=(S.ft||0)+(k-(S.ft||0))*Math.min(1,dt*7);if(S.ft>0.01){const f=S.ft,X=r.X,l=[X[36],X[37],X[38]],q=[X[60],X[61],X[62]];h[1]-=0.035*f;h[2]+=0.01*f;E.rigFK(r,L,h);E.legTo(r,L,h,10,l[0]+0.03*f,l[1],l[2]+0.15*f);E.rigFK(r,L,h);E.legTo(r,L,h,18,q[0]-0.05*f,q[1],q[2]-0.13*f);E.rigFK(r,L,h);}}
   // the trunk: for a long gun the left shoulder comes ahead; bent with the aim; a shot pushes the right shoulder back
-  const ai=smooth(0,1,g.aim||0),ld=smooth(0,1,g.ld=clamp((g.ld||0)+(g.load&&(g.load.shells||g.load.t<g.load.T-0.2)?1:-1)*dt*5,0,1)),run=smooth(0,1,g.run||0)*(1-ai),kk=g.kick||0;
-  const ty=(K.long?-0.50*ai-0.20*(1-ai)*(1-run)-0.16*run:-0.12*ai)-(K.long?0.05:0.025)*kk*ai,tp=pit*0.62*ai-(K.long?0.10:0.06)*ai+(K.long?0.035:0.02)*kk*ai;
-  {const f=front(r,3,_a).clone(),y0=Math.atan2(f.x,f.z),p0=Math.asin(clamp(f.y,-1,1)),k=w*Math.max(ai,K.long?0.75:0.15,ld*0.8),dy=Math.atan2(Math.sin(ty-y0),Math.cos(ty-y0))*k,dp=(tp-p0)*w*Math.max(ai,0.3*(1-run));
+  const ai=smooth(0,1,g.aim||0),ld=smooth(0,1,g.ld=clamp((g.ld||0)+(g.load&&(g.load.shells||g.load.t<g.load.T-0.2)?1:-1)*dt*5,0,1)),run=smooth(0,1,g.run||0)*(1-ai),kk=S.kk=(S.kk||0)+((g.kick||0)-(S.kk||0))*Math.min(1,dt*((g.kick||0)>(S.kk||0)?48:60));
+  S.lg=S.lg===undefined?(K.long?1:0):S.lg+((K.long?1:0)-S.lg)*Math.min(1,dt*9);const ty=(S.lg*(-0.50*ai-0.20*(1-ai)*(1-run)-0.16*run)-(1-S.lg)*0.12*ai)-(K.long?0.05:0.025)*kk*ai,tp=pit*0.62*ai-(K.long?0.10:0.06)*ai+(K.long?0.035:0.02)*kk*ai;
+  {const f=front(r,3,_a).clone(),y0=Math.atan2(f.x,f.z),p0=Math.asin(clamp(f.y,-1,1)),k=w*Math.max(ai,lerp(0.15,0.75,S.lg),ld*0.8),dy=Math.atan2(Math.sin(ty-y0),Math.cos(ty-y0))*k,dp=(tp-p0)*w*Math.max(ai,0.3*(1-run));
     for(const [i,c] of [[1,0.3],[2,0.35],[3,0.35]]){_q.setFromAxisAngle(UP,dy*c);_q2.setFromAxisAngle(_d.set(Math.cos(ty),0,-Math.sin(ty)),-dp*c);_q.multiply(_q2);turnBone(r,L,h,i,_q.clone());}}
   // the gun's place: between the stances by their weights
   stance(r,S,K,I,'low',pit,A[0]);A[0].w=(1-ai)*(1-run);stance(r,S,K,I,'aim',pit,A[1]);A[1].w=ai;stance(r,S,K,I,'run',pit,A[2]);A[2].w=run;stance(r,S,K,I,'load',pit,A[3]);
@@ -108,7 +108,7 @@ function hold(r,p,e,dt,o,L,h){const g=e.gun;if(!g||!g.G)return;const K=g.G.K,I=g
   if(body>0){P.lerp(_bP,body);Q.slerp(_bQ,body);}
   _D.set(1,0,0).applyQuaternion(Q);_U.set(0,1,0).applyQuaternion(Q);_R.set(0,0,1).applyQuaternion(Q);
   // the left arm: to its own socket on the gun; with a pistol only while aiming or loading. In a reload it goes its own way
-  const c=g.load,two=K.long?1:Math.max(smooth(0.25,0.95,g.aim||0),ld),lw=g.one?0:w*two*(1-smooth(0,0.35,put));S.lw=lw;
+  const c=g.load,two=K.long?1:Math.max(smooth(0.25,0.95,g.aim||0),ld),lx=g.one?0:w*two*(1-smooth(0,0.6,g.put||0));S.lw=S.lw===undefined?lx:S.lw+clamp(lx-S.lw,-dt*6,dt*6);const lw=smooth(0,1,S.lw),off=g.putTo>0&&S.lk;
   if(lw>0.01){let roll=0;_lp.copy(sL.palm);if(g.pumpBack)_lp.x-=0.08*g.pumpBack;
     // (round a fore-end the hand turns to where the wrist is at ease; and comes nearer along it when the arm is too short)
     _hl.copy(sL.h);_al.copy(sL.a);_ml.copy(sL.m);if(K.long&&near){const X=r.X,e0=_e.set(X[24],X[25],X[26]);_b.copy(_lp).applyQuaternion(Q).add(P).sub(e0).normalize();_iq.copy(Q).invert();_b.applyQuaternion(_iq);let best=0,bc=1e9;const mx=I.butt?0.6:0.2;for(let i=-4;i<=4;i++){const a=i/4*mx,c0=Math.cos(a),s0=Math.sin(a),hy=sL.h.y*c0-sL.h.z*s0,hz=sL.h.y*s0+sL.h.z*c0,b=Math.acos(clamp(_b.x*sL.h.x+_b.y*hy+_b.z*hz,-1,1)),q=b*b+a*a*0.5;if(q<bc){bc=q;best=a;}}S.roll=(S.roll||0)+(best-(S.roll||0))*Math.min(1,dt*8);roll=S.roll;
@@ -116,7 +116,9 @@ function hold(r,p,e,dt,o,L,h){const g=e.gun;if(!g||!g.G)return;const K=g.G.K,I=g
     _lp.applyQuaternion(Q).add(P);_H.copy(_hl).applyQuaternion(Q);_A.copy(_al).applyQuaternion(Q);
     if(K.long){const X=r.X,l=(Math.hypot(X[24]-X[21],X[25]-X[22],X[26]-X[23])+Math.hypot(X[27]-X[24],X[28]-X[25],X[29]-X[26]))*1.03,d=Math.hypot(_lp.x-X[21],_lp.y-X[22],_lp.z-X[23])-0.085-l;S.sl=(S.sl||0)+(clamp(d*1.6,0,0.10)-(S.sl||0))*Math.min(1,dt*10);if(!g.pumpBack)_lp.addScaledVector(_D,-S.sl);}
     g.mg=0;g.rk=0;if(c){c.belt=c.belt||V();c.belt.copy(px(r,0,_x)).add(_d.set(0.165,0.045,0.115));G.loadHand(g,c,P,Q,_D,_U,_R,_lp,_H,_A,ld,sock(r,p,GM,'mag'));}
-    _hh.copy(_H).normalize();handQ(Lh,_H,_A,_hL);_ml.copy(Lh.m).applyQuaternion(_hL);_T.copy(_lp).addScaledVector(_hh,-PL[0]*Lh.len/0.122*(r.T==='hero'?1:0.78)).addScaledVector(_ml,-PL[2]);armTo(r,L,h,7,_T,K.long?_p1.set(0.55,-1,-0.05):_p1.set(0.7,-1,-0.1),_hL,lw,near?S.aL:null,_hh,dt);S.miss=px(r,9,_x).distanceTo(_T);}
+    _hh.copy(_H).normalize();handQ(Lh,_H,_A,_hL);_ml.copy(Lh.m).applyQuaternion(_hL);_T.copy(_lp).addScaledVector(_hh,-PL[0]*Lh.len/0.122*(r.T==='hero'?1:0.78)).addScaledVector(_ml,-PL[2]);
+    // (letting go: from where it held, not after the gun that goes over the shoulder)
+    if(off){_T.copy(S.lT);_hL.copy(S.lQ);_hh.copy(S.lH);}else{S.lT.copy(_T);S.lQ.copy(_hL);S.lH.copy(_hh);S.lk=true;}armTo(r,L,h,7,_T,K.long?_p1.set(0.55,-1,-0.05):_p1.set(0.7,-1,-0.1),_hL,lw,near?S.aL:null,_hh,dt);S.miss=px(r,9,_x).distanceTo(_T);}
   const s=g.G.g;s.position.copy(P);s.quaternion.copy(Q);s.visible=true;G.setParts(g.G,Math.max(g.slide||0,c&&c.slide||0),c?c.mag||0:0,g.trig||0,c&&c.at||null);}
 const _bQ=new T.Quaternion(),_bP=V(),_hh=V(),_hl=V(),_al=V(),_ml=V(),_iq=new T.Quaternion(),NEW_A=[NEW(),NEW(),NEW(),NEW()],_P=V(),_Q=new T.Quaternion(),_D=V(),_U=V(),_R=V(),_H=V(),_A=V(),_T=V(),_lp=V(),_p1=V(),_hR=new T.Quaternion(),_hL=new T.Quaternion();
 // both hands up beside the head, the palms ahead (e.hup 0..1: how far up)
@@ -139,7 +141,8 @@ let HOLS=null;function belt(p,G0,on){let o=p.belt;if(!on){if(o)o.visible=false;r
 // ---- the fingers: the right hand's as its socket says, the first one along the frame, on the trigger while aiming and pulled with the shot; the left's as its
 // own socket says, open on its way to the magazine, closed on it, and a pinch for the slide or the handle
 const _fq=new T.Quaternion();
-function fingers(r,e){const g=e.gun,S=g.S,GM=g.G.M,c=r.sk;if(!S||!c)return;const a=c[GM.k+'R'],t=c[GM.k+'R_trig'],l=c[GM.k+'L'],m=c[GM.k+'mag'];if(!a||!l)return;const w=S.w*(1-smooth(0.80,1,g.put||0)),tr=t?smooth(0.3,0.8,g.aim||0)*(0.86+0.14*(g.trig||0)):0,lw=smooth(0,0.8,S.lw||0);let i=0,j=0;const ld=!!g.load;S.op=(S.op||0)+((ld?1:0)-(S.op||0))*0.35;
+function fingers(r,e){const g=e.gun,S=g.S,GM=g.G.M,c=r.sk;if(!S||!c)return;const a=c[GM.k+'R'],t=c[GM.k+'R_trig'],l=c[GM.k+'L'],m=c[GM.k+'mag'];if(!a||!l)return;if(e!==E.player&&e.dc>14&&S.fw&&(S.fk=(S.fk||0)+1)%8)return;S.fw=true;      // (far off: the fingers only now and then)
+  const w=S.w*(1-smooth(0.80,1,g.put||0)),tr=t?smooth(0.3,0.8,g.aim||0)*(0.86+0.14*(g.trig||0)):0,lw=smooth(0,0.8,S.lw||0);let i=0,j=0;const ld=!!g.load;S.op=(S.op||0)+((ld?1:0)-(S.op||0))*0.35;
   for(const f of r.fin){if(f.sd==='R'){const k=j++;_fq.copy(a.f[k]);if(k<3&&t)_fq.slerp(t.f[k],tr);f.b.quaternion.copy(f.o).slerp(_fq,w);}
     else{const k=i++;_fq.copy(l.f[k]);if(S.op>0.01){const q=_r1.copy(f.o).slerp(f.q,f.t?0.15:0.28);if(m&&g.mg>0)q.slerp(m.f[k],g.mg);if(g.rk>0)q.slerp(_r2.copy(f.o).slerp(f.q,f.t?0.75:0.62),g.rk);_fq.slerp(q,S.op*(1-(g.rest||0)));}f.b.quaternion.copy(f.o).slerp(_fq,lw);}}}
 window.ROBH={STN,init(e){E=e;},hold,hands,duck,sling,belt,SH,fingers,basis,onBody};
