@@ -83,7 +83,10 @@ function tick(dt){const p=E.player;S.tick(dt);firesTick(dt);if(!E.playing())retu
     if(W.shake>.002){W.shake*=Math.exp(-dt*8);const c=E.camera;c.position.x+=rnd(-1,1)*W.shake*.05;c.position.y+=rnd(-1,1)*W.shake*.05;c.rotation.z+=rnd(-1,1)*W.shake*.012;}}
   // (who was shot dead stays down, and is gone when no one looks)
   W.dt=(W.dt||0)-dt;if(W.dt<0){W.dt=.5;for(const q of E.peds.slice())if(q.shotDead&&!q.cop){if(q.kn)q.kn.lie=1e9;q.deadT=(q.deadT||0)+.5;const dx=q.x-E.camera.position.x,dz=q.z-E.camera.position.z,l=Math.hypot(dx,dz);E.camera.getWorldDirection(_w);if(q.deadT>20&&(l>70||(dx*_w.x+dz*_w.z)/l<.3)||q.deadT>90)E.removePed(q);}}
-  for(const f of ROB.ticks)f(dt);signs(dt);}
+  back(p);for(const f of ROB.ticks)f(dt);signs(dt);}
+// the long gun last used goes on his back while another (or none) is in hand
+function back(p){const m=p.model;if(!m||!m.rig)return;if(W.cur&&G.KINDS[W.cur].long)W.lng=W.cur;let k=W.lng;if(!k||!W.own[k])k=W.lng=['rifle','shotgun','smg'].find(k=>W.own[k]);const on=k&&k!==W.cur&&k!==W.want&&!p.car&&!E.riding();if(on&&!G.model(k)){G.load(k);return;}
+  H.sling(m,on?(W.mk&&W.mk[k])||((W.mk=W.mk||{})[k]=G.make(k)):null);}
 // ---- the screen: the cross, the rounds, the wheel
 const el=(id,cls,par,html)=>{const d=document.createElement('div');if(id)d.id=id;if(cls)d.className=cls;if(html)d.innerHTML=html;(par||document.body).appendChild(d);return d;};let Q={};
 function hud(){const st=document.createElement('style');st.textContent=`#rX{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:3;direction:ltr}#rX[hidden]{display:none}#rX i{position:absolute;background:#fff;box-shadow:0 0 2px #000a;border-radius:1px}#rX.red i{background:#ff5147}

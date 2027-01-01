@@ -91,9 +91,16 @@ function hands(r,p,e,L,h){const R=handOf(r,p,1),l=handOf(r,p,0);if(!R||!l||e.kn)
 // down on the haunches, the back bent and the hands over the head (e.duck 0..1)
 function duck(r,p,e,L,h){const R=handOf(r,p,1),l=handOf(r,p,0);if(!R||!l||e.kn)return;const w=smooth(0,1,e.duck);E.rigFK(r,L,h);const X=r.X,a=[X[36],X[37],X[38]],b=[X[60],X[61],X[62]];h[1]-=.50*w;h[2]-=.10*w;E.rigFK(r,L,h);E.legTo(r,L,h,10,a[0]+.05*w,a[1],a[2]+.10*w);E.rigFK(r,L,h);E.legTo(r,L,h,18,b[0]-.05*w,b[1]+.03*w,b[2]-.16*w);E.rigFK(r,L,h);
   for(const i of [1,2,3]){_q.setFromAxisAngle(_d.set(1,0,0),.27*w);turnBone(r,L,h,i,_q.clone());}_q.setFromAxisAngle(_d.set(1,0,0),.35*w);turnBone(r,L,h,4,_q.clone());const hd=px(r,5,_s).clone();for(const s of [0,1]){const q=s?-1:1,to=V(hd.x+q*.10,hd.y+.10,hd.z-.02);_H.set(-q*.75,.35,-.2);_A.set(0,.2,1);handQ(s?R:l,_H,_A,_hR);armTo(r,L,h,s?15:7,to,_p1.set(q*1,-.1,.5),_hR.clone(),w);}}
+// the long gun he isn't holding: on his back, muzzle down to the left hip, on a strap over the right shoulder (it goes with the chest's own bone)
+let STRAP=null;function strap(){if(STRAP)return STRAP;const C=V(0,-.02,.055),n=V(.86,.50,0).normalize(),a=V(-.50,.86,0).normalize(),N=40,ps=[],ix=[];for(let i=0;i<=N;i++){const t=i/N*6.2832,c=Math.cos(t),s=Math.sin(t),k=Math.pow(Math.pow(Math.abs(c),2.5)+Math.pow(Math.abs(s),2.5),-1/2.5),q=C.clone().addScaledVector(a,c*k*(c>0?SH.up:SH.dn));q.z+=s*k*(s>0?SH.f-.028*Math.max(0,c*k):SH.b);
+    for(const e of [-.017,.017])ps.push(q.x+n.x*e,q.y+n.y*e,q.z);if(i<N){const b=i*2;ix.push(b,b+1,b+2,b+2,b+1,b+3);}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(ps,3));g.setIndex(ix);g.computeVertexNormals();return STRAP={g,m:new T.MeshStandardMaterial({color:0x040404,roughness:1,envMapIntensity:.25,side:T.DoubleSide})};}
+const SH={up:.222,dn:.30,f:.182,b:.145,P:[-.03,.10,-.105],D:[.50,-.86,.03],U:[-.86,-.50,0]};
+function sling(p,G0){const o=p.sling;if(o&&(!G0||o.userData.G!==G0)){if(o.parent)o.parent.remove(o);p.sling=null;}if(!G0||p.sling)return;const r=p.rig,b=p.root.getObjectByName('spine03');if(!b)return;const g=new T.Group();g.userData.G=G0;const s=strap();STRAP=null;const m=new T.Mesh(s.g,s.m);m.castShadow=true;const h=G0.g;
+  basis(h.quaternion,V(...SH.D),V(...SH.U));h.position.set(...SH.P).addScaledVector(V(...SH.D),{shotgun:.11,smg:.04}[G0.k]||0);h.visible=true;G.setParts(G0,0,0,0,null);g.add(m,h);g.quaternion.set(-r.R[12],-r.R[13],-r.R[14],r.R[15]);g.scale.setScalar(1/r.s);b.add(g);p.sling=g;}
 const NEW_A=[NEW(),NEW(),NEW(),NEW()],_P=V(),_Q=new T.Quaternion(),_D=V(),_U=V(),_R=V(),_H=V(),_A=V(),_T=V(),_lp=V(),_p1=V(),_hR=new T.Quaternion(),_hL=new T.Quaternion();
 // how far a finger is closed (k: its place in the list, 3 bones a finger, left hand first): the first finger on the trigger's side stays straighter
 const CL={R:[0.34,0.62,0.66,0.70,0.45],L:[0.52,0.55,0.58,0.6,0.35]},CP={R:[0.34,0.62,0.66,0.70,0.45],L:[0.55,0.6,0.62,0.64,0.4]};
 function finger(e,k){const g=e.gun,C=g.G.K.long?CL:CP,R=k>=15,f=Math.floor((k%15)/3),w=g.S?g.S.w:1;if(!R&&(g.one||!g.G.K.long&&(g.run||0)>0.5))return 0.25*w;let v=C[R?'R':'L'][f];if(R&&f===0)v=lerp(0.18,0.42,Math.max(g.trig||0,(g.aim||0)*0.6));return v*w;}
-window.ROBH={init(e){E=e;},hold,hands,duck,finger,basis};
+window.ROBH={init(e){E=e;},hold,hands,duck,sling,SH,finger,basis};
 })();
