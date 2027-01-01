@@ -33,8 +33,8 @@ def spec(n,s,V,H):
        'dressl':lambda:dict(T,cut=[chin,(c['hip']+.06*k)-z,collar(.095,-.018,1.15),vee(.10,.35),sl(al-.42)],ease=.009,size=1.03,kind='dress',fab='viscose',ext=(c['knee']-.17*k,.24,0)),
        'skirt':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='viscose',ext=(leg(.62),.34,0)),
        'skirtl':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='linen',ext=(c['knee']-.20*k,.26,0)),
-       'jeans':lambda:pants(.090,c['ank']-.028*k,ease=.008 if M else .004,size=1.03 if M else 1.01,fab='denim',stiff=2.5,loose=.013 if M else .006,hemr=(.090,.082) if M else (.078,.062)),
-       'chinos':lambda:pants(.092,c['ank']-.020*k,ease=.010,size=1.03,fab='twill',stiff=1.5,loose=.016,hemr=(.092,.080)),
+       'jeans':lambda:pants(.090,c['ank']-.028*k,ease=.008 if M else .004,size=1.03 if M else 1.01,fab='denim',stiff=2.5,loose=.013 if M else .006,hemr=(.088,.082) if M else (.076,.068)),
+       'chinos':lambda:pants(.092,c['ank']-.020*k,ease=.010,size=1.03,fab='twill',stiff=1.5,loose=.016,hemr=(.090,.084)),
        'shorts':lambda:pants(.090,leg(.80 if M else .42),ease=.010 if M else .006,size=1.03,fab='twill',loose=.022 if M else .014),
        'dshorts':lambda:pants(.090,leg(.30),ease=.005,size=1.01,fab='denim',stiff=2.5,loose=.010),
        'trunks':lambda:pants(.070,leg(.66),ease=.010,size=1.05,fab='viscose',loose=.026),
@@ -163,6 +163,8 @@ def solve(s,n,frames=36):
     Vc=V.copy()
     if g['kind']=='top':    # (room for the trousers' waist under a shirt)
         bn=np.zeros_like(V);e4=Y.F[(Y.F>=0).all(1)];bn=normals(V,e4);r_=.019*np.clip((c['hip']+.13-V[:,2])/.03,0,1)*np.isin(np.arange(len(V)),Y.reg(1,18,19,*LEG));V1=V1+bn*r_[:,None];Vc=V+bn*r_[:,None]
+    elif c['ank']>P[:,2].min():    # (and for the shoe under a trouser leg)
+        bn=normals(V,Y.F[(Y.F>=0).all(1)]);fx=H[I('foot_L')][1];r_=(.007+.012*np.clip((fx-V[:,1])/.03,0,1))*np.clip((.135-V[:,2])/.03,0,1);V1=V1+bn*r_[:,None];Vc=V+bn*r_[:,None]
     b=bpy.data.meshes.new('body');b.from_pydata(V1.tolist(),[],FL);bo=bpy.data.objects.new('body',b);sc.collection.objects.link(bo);bo.shape_key_add(name='a');k=bo.shape_key_add(name='b');k.data.foreach_set('co',Vc.astype(np.float32).ravel())
     for f,v in((1,0.),(3,0.),(20,1.)):k.value=v;k.keyframe_insert('value',frame=f)
     bo.modifiers.new('c','COLLISION');bo.collision.thickness_outer=.0035;bo.collision.cloth_friction=14;bo.collision.damping=.6

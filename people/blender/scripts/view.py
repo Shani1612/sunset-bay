@@ -31,6 +31,9 @@ for i,it in enumerate(L['items']):
                 col=x[1] if len(x)>1 else FAB[str(z['fab'])];t_=W+'tx/'+x[0]+('_'+x[2] if len(x)>2 else '');ok=os.path.exists(t_+'_d.png')
                 o=mesh('cl',z['P'] if ok else z['sP'],(z['F'] if ok else z['fF']).tolist(),S.cloth(t_,col) if ok else S._mat('cl_'+x[0],col,.9),0);obs.append(o)
                 if ok:u=o.data.uv_layers.new();u.data.foreach_set('uv',z['uv'].astype(np.float32).ravel())
+        lf=max([float(z['lift']) for z in wr if 'lift' in z.files]+[0])
+        for o in bpy.data.objects:
+            if 'ground' in o.name.lower() or 'floor' in o.name.lower():o.location.z=-lf
         for (P2,G),kd in zip(C,('bottom','top')):
             if kd in have or 'dress' in have:continue
             o=mesh('w',P2,G,S._mat('under',(.16,.165,.175),.95),1);x=o.modifiers.new('t','SOLIDIFY');x.thickness=.0025;x.offset=1;obs.append(o)
