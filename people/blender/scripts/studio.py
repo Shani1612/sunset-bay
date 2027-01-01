@@ -22,8 +22,21 @@ def skin(p):
         return i.outputs[0]
     t.links.new(tex(p['c'],0),b.inputs['Base Color']);t.links.new(tex(p['r'],1),b.inputs['Roughness']);n=t.nodes.new('ShaderNodeNormalMap');t.links.new(tex(p['n'],1),n.inputs['Color']);t.links.new(n.outputs[0],b.inputs['Normal'])
     b.inputs['Subsurface Weight'].default_value=.55;b.inputs['Subsurface Radius'].default_value=(1,.35,.18);b.inputs['Subsurface Scale'].default_value=.0045;b.inputs['Specular IOR Level'].default_value=.42;return m
+def hair(tex,col):
+    """cards of strands: cut by the picture's red, lit by its green and blue, darker at the root, a long highlight across"""
+    m=bpy.data.materials.new('hair');m.use_nodes=True;t=m.node_tree;b=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED');o=next(n for n in t.nodes if n.type=='OUTPUT_MATERIAL');i=t.nodes.new('ShaderNodeTexImage');i.image=bpy.data.images.load(tex,check_existing=True);i.image.colorspace_settings.name='Non-Color'
+    sp=t.nodes.new('ShaderNodeSeparateColor');t.links.new(i.outputs[0],sp.inputs[0]);uv=t.nodes.new('ShaderNodeUVMap');xy=t.nodes.new('ShaderNodeSeparateXYZ');t.links.new(uv.outputs[0],xy.inputs[0])
+    def M(op,a,b_):
+        n=t.nodes.new('ShaderNodeMath');n.operation=op
+        for k,x in enumerate((a,b_)):
+            if isinstance(x,(int,float)):n.inputs[k].default_value=x
+            else:t.links.new(x,n.inputs[k])
+        return n.outputs[0]
+    root=M('MINIMUM',M('ADD',M('MULTIPLY',M('SUBTRACT',1.,xy.outputs[1]),2.2),.42),1.);lum=M('MULTIPLY',M('MULTIPLY',M('ADD',M('MULTIPLY',sp.outputs[1],1.9),.3),M('ADD',M('MULTIPLY',sp.outputs[2],.55),.45)),root)
+    x=t.nodes.new('ShaderNodeVectorMath');x.operation='SCALE';x.inputs[0].default_value=col;t.links.new(lum,x.inputs['Scale']);t.links.new(x.outputs[0],b.inputs['Base Color']);b.inputs['Roughness'].default_value=.42;b.inputs['Anisotropic'].default_value=.85;b.inputs['Anisotropic Rotation'].default_value=.25;b.inputs['Specular IOR Level'].default_value=.45
+    tr=t.nodes.new('ShaderNodeBsdfTransparent');mx=t.nodes.new('ShaderNodeMixShader');t.links.new(M('GREATER_THAN',sp.outputs[0],.42),mx.inputs[0]);t.links.new(tr.outputs[0],mx.inputs[1]);t.links.new(b.outputs[0],mx.inputs[2]);t.links.new(mx.outputs[0],o.inputs[0]);return m
 def room(light='noon',grid=True,samples=24,engine='CYCLES'):
-    s=bpy.context.scene;s.render.engine=engine;s.cycles.device='CPU';s.cycles.samples=samples;s.cycles.use_denoising=True;s.cycles.max_bounces=5
+    s=bpy.context.scene;s.render.engine=engine;s.cycles.device='CPU';s.cycles.samples=samples;s.cycles.use_denoising=True;s.cycles.max_bounces=5;s.cycles.transparent_max_bounces=40
     s.render.threads_mode='AUTO';s.view_settings.view_transform='AgX';s.view_settings.look='None'
     for o in [o for o in s.objects if o.name.startswith('ST_')]:bpy.data.objects.remove(o)
     w=s.world or bpy.data.worlds.new('w');s.world=w;w.use_nodes=True;bg=next(n for n in w.node_tree.nodes if n.type=='BACKGROUND')

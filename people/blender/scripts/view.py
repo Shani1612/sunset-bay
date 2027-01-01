@@ -27,6 +27,8 @@ for i,it in enumerate(L['items']):
             for c in D[it['key']+'_eye']:
                 o=mesh('e',np.array(EY['V'])*er+c,EY['F'],eye);obs.append(o);u=o.data.uv_layers.new();u.data.foreach_set('uv',[x for p in o.data.polygons for v in p.vertices for x in EY['uv'][v]])
                 obs.append(mesh('c',np.array(EY['C'])*er+c,EY['G'],cor))
+        if it.get('hair'):
+            h=it['hair'];Z=np.load(W+'hair.npz') if 'Z' not in globals() else Z;HP=D[h['key']] if h.get('key') else Z[h['name']+'_P'];HF=Z[h['name']+'_F'];U=Z[h['name']+'_U'].copy();U[:,1]=1-U[:,1];o=mesh('h',HP,HF.tolist(),S.hair(W+'hair.png',h['col']));u=o.data.uv_layers.new();u.data.foreach_set('uv',U[HF.ravel()].astype(np.float32).ravel());o.data.normals_split_custom_set_from_vertices(Z[h['name']+'_N'].tolist());obs.append(o)
         if it['key']+'_lash' in D.files:q=D[it['key']+'_lash'];obs.append(mesh('l',q,[[i*5,i*5+1,i*5+3] for i in range(len(q)//5)]+[[i*5,i*5+3,i*5+2] for i in range(len(q)//5)]+[[i*5+2,i*5+3,i*5+4] for i in range(len(q)//5)],S._mat('lash',(.008,.006,.005),.6)))
         last=k
     P.append(S.shot(f'{W}r/_v{i}.png',it['at'],it.get('dist',3),it.get('az',0),it.get('el',0),it.get('lens',85),L.get('res',[300,400])))
