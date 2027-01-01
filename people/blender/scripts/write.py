@@ -115,7 +115,7 @@ def binary():
     for s in 'MF':
         leg=skeleton(s);X,hides=load(s);pm=json.loads(str(np.load(W+f'people_{s}.npz')['meta']));id_='m_a' if s=='M' else 'f_a';inf=json.loads(json.dumps(old_[id_]));H_=np.load(W+f'people_{s}.npz')['H'];inf['height']=round(float(H_[:,2].max()*0+np.load(W+f'people_{s}.npz')['V'][:,2].max()*SCALE),3);inf['hip']*=leg;inf['walk']['metres']*=leg;inf['run']['metres']*=leg
         for k in('sit_drop','lounge_drop','tread_neck'):inf['seat'][k]*=leg
-        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))],who=pm,info=inf,parts={})
+        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={})
         for n,x in X.items():
             fab=x['fab'];q=dict(kind='top' if x['kind']=='dress' else x['kind'],bit=x.get('bit',-1),cell=CELL[fab] if n!='body' else 6,lod=[entry(m['P'],m['F'],m['U'],m['W'],m['D'],m['N'],TILE['skin'] if n=='body' else TILE[fab],m.get('B')) for m in x['m']])
             if x['kind']=='dress':q['dress']=1

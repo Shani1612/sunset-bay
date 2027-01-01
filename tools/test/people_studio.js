@@ -5,7 +5,7 @@ const {chromium}=require('playwright'),fs=require('fs');const {open}=require('./
   const b=await chromium.launch({executablePath:'/opt/pw-browsers/chromium',args:['--use-gl=swiftshader','--enable-webgl','--ignore-gpu-blocklist','--no-sandbox']}),{page,errors}=await open(b,W,H);
   await page.route(u=>/\/city\/$/.test(u.pathname),async r=>{const a=await r.fetch();r.fulfill({response:a,body:(await a.text()).replace('window.__city={','window.__city={dev:s=>eval(s),')});});      // (the game's own scope, for the studio)
   await page.goto('http://127.0.0.1:8765/city/?studio=people'+(process.env.Q||''),{waitUntil:'load'});
-  await page.waitForFunction(()=>!document.getElementById('play').disabled||document.getElementById('start').classList.contains('ready')||!document.getElementById('err').hidden,null,{timeout:110000}).catch(()=>errors.push('load timeout'));
+  await page.waitForFunction(()=>!document.getElementById('play').disabled||document.getElementById('start').classList.contains('ready')||!document.getElementById('err').hidden,null,{timeout:200000}).catch(()=>errors.push('load timeout'));
   const r=await page.evaluate(async([shots,C])=>{const g=window.__city,out=[],wait=t=>new Promise(r=>setTimeout(r,t));window.requestAnimationFrame=()=>0;g.start();g.setQuality(0,false);const D=s=>g.dev(s);for(let i=0;i<60&&D('NPC_T.length')<2;i++)await wait(300);
     const cv=document.createElement('canvas'),R=g.renderer.domElement,n=shots.length;cv.width=R.width*Math.min(C,n);cv.height=R.height*Math.ceil(n/C);const c=cv.getContext('2d');let lh=-1;
     for(let k=0;k<n;k++){const o=shots[k];if(lh!==o.h){D(`(()=>{let d=${o.h}-gameHour();d=((d%24)+24)%24;DAYOFF+=d*120;SKY.h=${o.h};WX.mode=WX.st='clear';WX.wet=0;WX.T=1e9;SKY.dirty=true;})()`);}

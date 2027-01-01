@@ -126,8 +126,8 @@ def parts(s):
                 for i in range(3):np.add.at(bn,bf[:,i],kk)
                 bn=nz(bn)
                 for _ in range(2):
-                    C=P+d[j];T=cKDTree(X_).query(C,k=4)[1];gap=((C[:,None]-X_[T])*bn[T]).sum(-1).min(1);d[j]+=bn[T[:,0]]*np.clip(lo-gap,0,.03)[:,None]
-                    if str(z['kind'])=='bottom':d[j]-=bn[T[:,0]]*(np.clip(gap-.009,0,.01)*bk)[:,None]
+                    C=P+d[j];T=cKDTree(X_).query(C,k=8)[1];nn_=nz(bn[T].sum(1));gap=((C[:,None]-X_[T[:,:4]])*nn_[:,None]).sum(-1).min(1);d[j]+=nn_*np.clip(lo-gap,0,.03)[:,None]
+                    if str(z['kind'])=='bottom':d[j]-=nn_*(np.clip(gap-.009,0,.01)*bk)[:,None]
         Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
         put(g.replace(':','_'),str(z['kind']),P,Ft,Ut,weights(z['b'],z['w']),d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=z['hide'],lod=max(260,int(len(Ft)*.30)),**q)
     # (any top hangs outside any trousers or skirt, on every person)
@@ -159,16 +159,18 @@ def parts(s):
     put('eyes','eyes',np.concatenate(P),np.array(F),np.array(U),np.concatenate(w),np.concatenate(dl,1),'none','eye',lod=120)
     lp_,lf,lb=Y.lashes(s,V,H);nl=150 if s=='F' else 120;up_=np.concatenate([np.arange(0,nl,3),(nl+60)+np.arange(0,nl,3)]);lp_=np.concatenate([lp_[u*5:u*5+5] for u in up_]);lb=sum([list(lb[u*5:u*5+5]) for u in up_],[]);lf=[[a+i*5 for a in t] for i in range(len(up_)) for t in((0,1,3),(0,3,2),(2,3,4))];src=cKDTree(V).query(lp_)[1];x=np.zeros((len(lp_),len(NB)));x[np.arange(len(lp_)),np.array(lb)-1]=1;put('lashes','lashes',lp_,np.array(lf),np.full((len(lf),3,2),.5),x,D[:,src],'none','dark',lod=0,cards=1)
     # hair
-    HZ=np.load(W+'hair.npz');hw=np.zeros(len(NB));hw[NB.index('head')]=1;nk=H[I('neck')][2]
+    import acc;HD=acc.Head(s);HZ=np.load(W+'hair.npz');hw=np.zeros(len(NB));hw[NB.index('head')]=1;nk=H[I('neck')][2]
     for h in HAS[s]+(['beard','tash'] if f'{s}_beard_P' in HZ.files else []):
         P0,F0,U0,N0,C0=(HZ[f'{s}_{h}_{k}'] for k in 'PFUNC');ms=[];big=h in('straight','wavy','curly','bob','medium')
         for tr,rw in((9000 if big else 6500,10 if h in('curly','wavy') else 8 if big or h in('ponytail','highpony','braid','bun') else 4),(1300,6 if h=='curly' else 4)):
-            a,f,u,nn=reduce(P0,F0,U0,N0,C0,tr*(.4 if h in('beard','tash') else 1),rw);p=fit.carry(s,a,V);d=np.array([fit.carry(s,a,V+D[j][:n])-p for j in range(len(D))]);wt=np.tile(hw,(len(p),1));t=np.clip((H[I('head')][2]-.03-p[:,2])/.16,0,1)[:,None]*.75;wt*=1-t;wt[:,NB.index('neck')]+=t[:,0]*.45;wt[:,NB.index('spine03')]+=t[:,0]*.55;x,y,z=R['hair'];ms.append(dict(P=p,F=f,U=((u*.99+.005)*z+[x,y])[f]/4096,W=wt,D=d,N=nn))
+            a,f,u,nn=reduce(P0,F0,U0,N0,C0,tr*(.85 if h in('beard','tash') else 1),rw);p=fit.carry(s,a,V);d=np.array([fit.carry(s,a,V+D[j][:n])-p for j in range(len(D))]);
+            if h not in('beard','tash'):d=np.concatenate([d,[fit.carry(s,HD.flat(a,k_),V)-p for k_ in('cap','kippa')]])      # (two more shapes: the hair pressed down under a hat)
+            wt=np.tile(hw,(len(p),1));t=np.clip((H[I('head')][2]-.03-p[:,2])/.16,0,1)[:,None]*.75;wt*=1-t;wt[:,NB.index('neck')]+=t[:,0]*.45;wt[:,NB.index('spine03')]+=t[:,0]*.55;x,y,z=R['hair'];ms.append(dict(P=p,F=f,U=((u*.99+.005)*z+[x,y])[f]/4096,W=wt,D=d,N=nn))
         X[h]=dict(kind='beard' if h in('beard','tash') else 'hair',fab='none',m=ms)
     if os.path.exists(W+f'acc_{s}.npz'):
         A=np.load(W+f'acc_{s}.npz',allow_pickle=True)['a'].item()
         for k,a in A.items():
-            P=a['P'];src=cKDTree(V).query(P)[1];d=np.array([fit.carry(s,a['P0'],V+D[j][:n])-P for j in range(len(D))]) if a.get('head') else D[:,src]*.6
+            P=a['P'];src=cKDTree(V).query(P)[1];d=np.array([fit.carry(s,a['P0'],V+D[j][:n])-P for j in range(len(D))]) if a.get('head') else D[:,src]*.9
             put(k,a['kind'],P,a['F'],a['U'],a['W'],d,a['fab'],'acc',lod=max(120,len(a['F'])//3))
     np.savez(W+'lodin.npz',**L);subprocess.run([W+'bl/blender','-b','--python',os.path.dirname(os.path.abspath(__file__))+'/lod.py','--',W+'lodin.npz',W+f'lod_{s}.npz'],stdout=subprocess.DEVNULL,check=True) if 0 else None
     np.savez(W+f'lodin_{s}.npz',**L);import pickle;pickle.dump((X,hides),open(W+f'parts_{s}.pkl','wb'));print(s,len(X),'parts',len(hides),'hide sets',{k:[len(m['F']) for m in v['m']] for k,v in X.items()},flush=True)

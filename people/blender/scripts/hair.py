@@ -154,6 +154,7 @@ def styles(h):
      'braid':lambda:pulled(h,np.array(low)+[0,-.004,-.03],7)+braid(h,np.array(low)+[0,.002,-.028]),
      'bun':lambda:pulled(h,np.array(high)+[0,.006,-.02],8)+bun(h,np.array(high)+[0,.020,-.012]),
      'halfbald':lambda:crop(h,.016,.016,lift=.25,seed=13,mask=half)}
+    if h.s=='M':S['beard']=lambda:beard(h);S['tash']=lambda:beard(h,'tash')
     return S
 def bun(h,c,r=.029,n=52,seed=4):
     g=np.random.default_rng(seed);G=[];O=[];c=np.asarray(c,float)
@@ -165,6 +166,25 @@ def afro(h,L,seed=9,side=.8):
     for l,(sp,o) in enumerate(((.0135,.55),(.0118,.85),(.0122,1.))):
         g=np.random.default_rng(seed*10+l);P,N=h.roots(sp,seed*10+l,lo=-.001);t=topness(h,P,.11,.03);e=np.clip(h.line(P)/.03,.35,1);l_=L*o*(side+(1-side)*t)*e*(.85+.25*g.random(len(P)));d=nz(N*.9+nz(P-h.c)*.6+g.normal(0,.22,P.shape));k=7;s=np.linspace(0,1,k)[None,:,None];G=P[:,None]+d[:,None]*l_[:,None,None]*s+np.array([0,0,-.10])*l_[:,None,None]*s**2;G=wave(G,.0042*np.minimum(1,l_/.03),.024,seed+l,None,0.)
         R.append(cards(h,G,.017*(.8+.4*g.random(len(P)))*np.clip(l_/.035,.6,1.1),np.where(g.random(len(P))<.6,7,6),1,seed+l,1.5,taper=.9,root_w=.6))
+    return R
+def beard(h,kind='beard',seed=21):      # the beard and the moustache grow where the skin's own stubble is painted (skin_M_m's red)
+    from PIL import Image
+    M=np.asarray(Image.open(W+'skin_M_m.png').convert('RGB'),np.float32)[...,0]/255;import scipy.ndimage as ND;M=ND.gaussian_filter(M,5);M/=np.percentile(M[M>.05],80);at=np.load(W+'atlas.npz')['uv'];V=h.V;J=h.J;R=[];lip=J['chin'][2]+(J['eye_L'][2]-J['chin'][2])*.37
+    T=[];U=[];hd=np.zeros(len(V),bool);hd[Y.reg(17,22)]=True
+    for q,l in zip(Y.F,Y.B['loops']):
+        c=[int(v) for v in q if v>=0]
+        if hd[c].all():
+            for k in range(1,len(c)-1):T.append([c[0],c[k],c[k+1]]);U.append([at[l],at[l+k],at[l+k+1]])
+    T=np.array(T);U=np.array(U);ar=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1)
+    for l,(sp,off) in enumerate(((.0074,.0010),(.0078,.0022),(.0088,.0034)) if kind=='beard' else ((.0050,.0010),(.0056,.0022))):
+        g=np.random.default_rng(seed+l);i=g.choice(len(T),60000,p=ar/ar.sum());b=g.dirichlet([1,1,1],len(i));P=(V[T[i]]*b[...,None]).sum(1);N=nz((h.N[T[i]]*b[...,None]).sum(1));u=(U[i]*b[...,None]).sum(1);px=np.clip((u*M.shape[0]).astype(int),0,M.shape[0]-1);m=M[px[:,1],px[:,0]];mus=(P[:,2]>lip+.001)&(np.abs(P[:,0])<.034)&(P[:,1]<J['eye_L'][1]+.010)
+        k=(m>.45+.25*g.random(len(m)))&(mus if kind=='tash' else True);P,N,m,mus=P[k],N[k],m[k],mus[k];c=set();keep=[]
+        for j,p in enumerate(P):
+            t=tuple((p//(sp*.9)).astype(int))
+            if t not in c:c.add(t);keep.append(j)
+        P,N,m,mus=P[keep],N[keep],m[keep],mus[keep];dn=np.clip((lip-P[:,2])/.05,0,1)*np.clip((.055-np.abs(P[:,0]))/.03,0,1);L=np.where(mus,.013,(.013+.014*dn))*np.clip(m,.5,1)*(.8+.4*g.random(len(P)));sx=np.sign(P[:,0]+1e-6)
+        fl=lambda p,n,t,sx=sx,mus=mus:nz(proj(np.stack([np.where(mus,sx*1.1,-.15*sx),np.full(len(sx),-.10),-np.ones(len(sx))],1),n)+n*.35)
+        G=h.grow(P,N,L,fl,off,lift=.16,stiff=.4,grav=.1,n=2,cloth=0,seed=seed+l);R.append(cards(h,G,.0100*(.8+.4*g.random(len(P))),g.integers(4,6,len(P)),1,seed+l,.25,taper=.8,out=np.repeat(N[:,None],G.shape[1],1),v0=.25,v1=.98))
     return R
 if __name__=='__main__':
     import time;texture(W+'hair.png');o=dict(np.load(W+'hair.npz')) if len(sys.argv)>1 and os.path.exists(W+'hair.npz') else {}
