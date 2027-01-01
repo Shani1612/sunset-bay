@@ -7556,7 +7556,7 @@ function updatePed(q,dt){
   }else if(q.mode==='fight'){speed=updateFight(q,dt);
   }else if(q.mode==='led'){speed=q.led;      // (moved by whose they are: the beach's riders, the market's walkers)
   }else if(q.mode==='wait'){
-  }else if(q.mode==='still'){const T=q.task;if(q.mv)speed=sellStep(q,dt);T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0){if(T.done){q.task=null;q.base=null;T.done();}else standUp(q);}
+  }else if(q.mode==='still'){const T=q.task||(q.task={kind:'still',t:0,face:q.a});if(q.mv)speed=sellStep(q,dt);T.t-=dt;q.a=turnTo(q.a,T.face,dt*5);if(T.t<=0){if(T.done){q.task=null;q.base=null;T.done();}else standUp(q);}
   }else if(q.mode==='path'){
     const w=q.path[0];
     if(!w){q.mode='loop';if(q.after){const f=q.after;q.after=null;f();}}
@@ -8705,7 +8705,7 @@ let money=0;
 function addMoney(v){money=Math.max(0,money+v);$('money').textContent='₪'+money.toLocaleString('en-US');}
 let msgT=0;
 function flash(t,col){const m=$('msg');m.textContent=t;m.style.color=col||'#fff6ea';m.style.opacity=1;msgT=2.6;}
-const CAR_NAME={hatch:"האצ'בק",sedan:'סדאן',suv:'רכב פנאי',police:'ניידת'};
+const CAR_NAME={hatch:"האצ'בק",city:'רכב עירוני',sedan:'סדאן',wagon:'סטיישן',cross:'קרוסאובר',suv:'רכב פנאי',pickup:'טנדר',van:'מסחרית',coupe:'קופה',taxi:'מונית',police:'ניידת'};
 
 // =====================================================================================================
 // sound (made with WebAudio)
@@ -9130,7 +9130,7 @@ function updateHUD(dt){
     $('indL').classList.toggle('on',b&&(c.ind>0||h));$('indR').classList.toggle('on',b&&(c.ind<0||h));$('indH').classList.toggle('on',h&&b);}}
   const hb=$('hp');hb.hidden=!!player.car||player.hp>=99.5;if(!hb.hidden)hb.firstElementChild.style.width=player.hp.toFixed(1)+'%';
   if(player.car){const v=Math.round(Math.abs(player.car.v)*3.6),gr=player.car.gear;
-    sp.querySelector('.n').textContent=CAR_NAME[player.car.kind]+'  ·  '+(gr===-1?'R':gr===0?'N':'D'+gr);
+    sp.querySelector('.n').textContent=(player.car.cop?CAR_NAME.police:CAR_NAME[player.car.kind])+'  ·  '+(gr===-1?'R':gr===0?'N':'D'+gr);
     sp.querySelector('.v').firstChild.nodeValue=v;sp.querySelector('.bar i').style.width=Math.min(100,v/1.6)+'%';}
   
   if(JSR){const v=Math.round(Math.hypot(JSR.vx,JSR.vz)*3.6);sp.querySelector('.n').textContent='אופנוע ים';
