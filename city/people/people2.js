@@ -5,7 +5,7 @@
 // =====================================================================================================
 window.PP2=(()=>{
   const q=new URLSearchParams(location.search),studio=q.get('studio')==='people';if(q.get('people')!=='new'&&!studio)return null;
-  const P={studio,dir:'assets/people2/',list:'assets/people2/npcs.json',tex:'pq_'};
+  const P={studio,dir:'assets/people2/',list:'assets/people2/npcs.json',tex:'pq_',NY:{M:1.75,F:1.644}};      // (NY: the middle of the face, for the far people's painted faces)
   const H=n=>{let t=(n*2654435761)>>>0;return ()=>{t=t+0x6D2B79F5|0;let a=Math.imul(t^t>>>15,1|t);a=a+Math.imul(a^a>>>7,61|a)^a;return ((a^a>>>14)>>>0)/4294967296;};};
   // who walks about: thirty of each, each seed its own face, build, age, hair and clothes
   P.TEN={F:[],M:[]};for(let i=0;i<30;i++){P.TEN.F.push(1009+i*37);P.TEN.M.push(2003+i*41);}

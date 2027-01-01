@@ -1398,7 +1398,8 @@ function ppLoad(id,info){
 }
 {const L=THREE.ImageLoader.prototype,l0=L.load;L.load=function(u,ok,pr,er){if(MOBILE)u=u.replace(/((?:conc_c|pp_detail|ctrsigns|stdecals))(\.\w+)$/,'$1_s$2');return l0.call(this,u,im=>{if(ok){if(gameReady&&im.decode)im.decode().then(()=>ok(im),()=>ok(im));else ok(im);}},pr,er);};}
 const PPL={p:null,H:null,b:null,mats:{},tex:{},left:2,lru:[]};
-function startNPCs(){if(PP2)new THREE.FileLoader().load(PP2.list,t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));
+function startNPCs(){if(PP2&&window.CML)CML.NY=PP2.NY;
+if(PP2)new THREE.FileLoader().load(PP2.list,t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));
   else new THREE.FileLoader().load('assets/npc/npcs.json',t=>{try{loadNPCs(JSON.parse(t));}catch(e){console.warn('people',e);}},undefined,e=>console.warn('people',e));}
 // (Tel Aviv: its index and road graph in with the rest; its tiles as the camera comes near)
 let TLVKITG=null;      // (Tel Aviv's facade kit, blender/make_tlvkit.py)
