@@ -25,10 +25,10 @@ def spec(n,s,V,H):
     G={'tee':lambda:dict(T,cut=[chin,hem(.03),collar(.083,-.01,1.10),sl(al-.56)],ease=.014 if M else .007,size=1.07 if M else 1.02),
        'tank':lambda:dict(T,cut=[chin,hem(.015),collar(.098,-.022,1.28),sh(.148 if M else .128),sl(al+.02)],ease=.012 if M else .004,size=1.04 if M else 1.0),
        'crop':lambda:dict(T,cut=[chin,(c['waist']+.02*k)-z,collar(.092,-.018,1.2),sl(al-.28)],ease=.007,size=1.02),
-       'sweat':lambda:dict(T,cut=[chin,hem(.03),collar(.080,-.006,1.08),sl(fo-.97)],ease=.022 if M else .018,size=1.09,fab='fleece',stiff=2.,cuff=(.080,.046)),
-       'shirt':lambda:dict(T,cut=[chin,hem(.065),collar(.088,-.012,1.0),vee(.085,.36),sl(fo-.95)],ease=.012 if M else .010,size=1.07,fab='poplin',collar=.040,cuff=(.074,.046)),
+       'sweat':lambda:dict(T,cut=[chin,hem(.03),collar(.080,-.006,1.08),sl(fo-.97)],ease=.022 if M else .018,size=1.09,fab='fleece',stiff=2.,cuff=(.070,.044)),
+       'shirt':lambda:dict(T,cut=[chin,hem(.065),collar(.088,-.012,1.0),vee(.085,.36),sl(fo-.95)],ease=.012 if M else .010,size=1.07,fab='poplin',collar=.040,cuff=(.065,.043)),
        'shirts':lambda:dict(T,cut=[chin,hem(.055),collar(.088,-.012,1.0),vee(.095,.40),sl(al-.66)],ease=.015 if M else .011,size=1.08,fab='linen',collar=.041),
-       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.050,cuff=(.086,.058)),
+       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.050,cuff=(.074,.051)),
        'dress':lambda:dict(T,cut=[chin,(c['hip']+.02*k)-z,collar(.100,-.024,1.3),sh(.120),sl(al+.02)],ease=.005,size=1.02,kind='dress',fab='viscose',ext=(leg(.72),.30,0)),
        'dressl':lambda:dict(T,cut=[chin,(c['hip']+.06*k)-z,collar(.095,-.018,1.15),vee(.10,.35),sl(al-.42)],ease=.009,size=1.03,kind='dress',fab='viscose',ext=(c['knee']-.17*k,.24,0)),
        'skirt':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='viscose',ext=(leg(.62),.34,0)),
@@ -146,6 +146,17 @@ def unwrap(ob,F,P,parts):
     for e in bm.edges:
         if len(e.link_faces)==2 and parts[e.link_faces[0].index]!=parts[e.link_faces[1].index]:e.seam=True
     bm.to_mesh(ob.data);bm.free();bpy.context.view_layer.objects.active=ob;ob.select_set(True);bpy.ops.object.mode_set(mode='EDIT');bpy.ops.mesh.select_all(action='SELECT');bpy.ops.uv.unwrap(method='ANGLE_BASED',margin=.02);bpy.ops.uv.average_islands_scale();bpy.ops.uv.pack_islands(margin=.018,rotate=True);bpy.ops.object.mode_set(mode='OBJECT');a=np.empty(len(ob.data.loops)*2,np.float32);ob.data.uv_layers.active.data.foreach_get('uv',a);return a.reshape(-1,2)
+def yoke(o,t,g,X,H):      # (a top is cut to the shoulders and the upper chest, its room is lower down: no gathers hang from the neckline)
+    if g['kind'] not in('top','dress'):return
+    z0=H[I('upperarm_L')][2];w=np.clip((X[:,2]-(z0-.17))/.11,0,1);w=w*w*(3-2*w);v=o.vertex_groups.new(name='yoke');[v.add([int(i)],float(w[i]),'REPLACE') for i in np.where(w>0)[0]];t.vertex_group_shrink='yoke';t.shrink_max=.004
+def sleeves(X,X0,g,H,s,arm):      # (the cloth hung from arms held out: brought in to a sleeve's width all round, close at the cuff)
+    X=X.copy();f=1 if s=='M' else .88
+    for S in('_L','_R'):
+        A,B,C=(H[I(n+S)] for n in('upperarm','lowerarm','hand'));x0=abs(A[0])+.02
+        for P0,P1,t0,t1,r0,r1 in((A,B,.25,1.,g['cuff'][0]*f*1.12,g['cuff'][0]*f*.97),(B,C,0.,1.25,g['cuff'][0]*f*.97,g['cuff'][1]*f)):
+            d=P1-P0;t=(X0-P0)@d/(d@d);own=(np.sign(X0[:,0])==np.sign(A[0]))&(np.abs(X0[:,0])>x0)&(np.linalg.norm(X0-P0-np.outer(t,d),axis=1)<.14)&(t>t0)&(t<=t1)&arm      # (which cloth is this stretch of sleeve, as it was cut)
+            t2=np.clip((X-P0)@d/(d@d),t-.12,t+.12);ax=P0+np.outer(t2,d);q=X-ax;q=q-np.outer(q@d/(d@d),d);r=np.linalg.norm(q,axis=1);m=own;rm=r0+(r1-r0)*np.clip(t,0,1);k=np.where(r>rm,(rm+np.minimum((r-rm)*.12,.008))/np.maximum(r,1e-6),1.);k=1-(1-k)*np.clip((t-t0)/.2 if t0>0 else 1+0*t,0,1);X[m]=(ax+q*k[:,None])[m]
+    return X
 def solve(s,n,frames=36):
     s,g,c,V,H,F,u,P,E,dg,bd,B=cutout(s,n);G=slender(grown(P,F,E,dg,bd,g,c,u,V),u,H,V,g,s)
     hid=hides(V,c,g,u,F,bd);wb,ww=Y.WB[u],Y.WW[u];tag=np.zeros(len(F),int);u0=u
@@ -195,11 +206,12 @@ def solve(s,n,frames=36):
     if len(c.get('open',[])):w=np.maximum(w,np.clip(1.5-np.linalg.norm(fine0[:,None]-G[c['open']][None],axis=2).min(1)/.014,0,1)*.95)
     for i in np.where(w>0)[0]:vg.add([int(i)],float(w[i]),'REPLACE')
     if g['fab']!='lycra':
-        cl=o.modifiers.new('cl','CLOTH');t=cl.settings;st=g.get('stiff',1.);t.quality=6;t.mass=.22*st**.3;t.tension_stiffness=t.compression_stiffness=60*st;t.shear_stiffness=14*st;t.bending_stiffness=.35*st**1.6;t.tension_damping=t.compression_damping=12;t.air_damping=2.2;t.vertex_group_mass='pin';t.pin_stiffness=1.;t.shrink_min=1-g['size'];cs=cl.collision_settings;cs.collision_quality=2;cs.distance_min=.0035;cs.use_self_collision=False;cs.self_distance_min=.003;cs.self_friction=5;cl.point_cache.frame_end=frames
+        cl=o.modifiers.new('cl','CLOTH');t=cl.settings;st=g.get('stiff',1.);t.quality=6;t.mass=.22*st**.3;t.tension_stiffness=t.compression_stiffness=60*st;t.shear_stiffness=14*st;t.bending_stiffness=.35*st**1.6;t.tension_damping=t.compression_damping=12;t.air_damping=2.2;t.vertex_group_mass='pin';t.pin_stiffness=1.;t.shrink_min=1-g['size'];yoke(o,t,g,fine0,H);cs=cl.collision_settings;cs.collision_quality=2;cs.distance_min=.0035;cs.use_self_collision=False;cs.self_distance_min=.003;cs.self_friction=5;cl.point_cache.frame_end=frames
         for f in range(1,frames+1):sc.frame_set(f)
         e=o.evaluated_get(bpy.context.evaluated_depsgraph_get()).data;a=np.empty(len(e.vertices)*3,np.float32);e.vertices.foreach_get('co',a);fine=a.reshape(-1,3).astype(float)
     else:fine=fine0+0;  # (tights: no folds)
     if g['fab']=='lycra':fine=np.concatenate([G,fine0[len(G):]]) if False else fine0
+    if g.get('cuff'):ids=[I(q_+e_) for q_ in('upperarm','lowerarm','hand') for e_ in('_L','_R')];aw=(np.isin(wb,ids)*ww).sum(1);fine=sleeves(fine,fine0,g,H,s,np.concatenate([aw[np.linalg.norm(fine0[i_:i_+4000,None]-G[None],axis=2).argmin(1)] for i_ in range(0,nf,4000)])>.5)
     nc=len(G);ED=np.unique(np.sort(np.concatenate([FF[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0);df=np.maximum(np.bincount(ED.ravel(),minlength=nf),1)[:,None].astype(float);soft=smooth(fine.copy(),ED,df,1,a=.35)
     if g['fab']=='lycra':soft=fine
     mv=np.linalg.norm(fine-fine0,axis=1);print(s,n,'uv use',round(float(np.abs(np.cross(uv.reshape(-1,4,2)[:,2]-uv.reshape(-1,4,2)[:,0],uv.reshape(-1,4,2)[:,3]-uv.reshape(-1,4,2)[:,1])).sum()/2),2),'faces',len(F),'fine',len(FF),'moved mm',np.round(np.percentile(mv,[50,99])*1000,1),'hem z',np.round(fine[:,2].min(),3),flush=True)

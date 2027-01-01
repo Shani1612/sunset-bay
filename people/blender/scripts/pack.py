@@ -109,6 +109,11 @@ def parts(s):
     # the garments
     for g in GAR[s]+SHOE:
         b=g.split(':')[0];z=np.load(W+f'cl_{s}_{b}.npz');P,Fq=z['P'],z['F'];uv=z['uv'].reshape(-1,4,2).copy();uv[...,1]=1-uv[...,1];src=z['src'];E=np.unique(np.sort(np.concatenate([Fq[:,[i,(i+1)%4]] for i in range(4)]),1),axis=0);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)[:,None];d=D[:,src]
+        if b in('shirt','sweat','jacket'):      # (no pouch of cloth hangs under a forearm: at most this far off the arm, all round)
+            gw=weights(z['b'],z['w']);al=gw[:,[i for i,x_ in enumerate(NB) if x_[:8]=='lowerarm' or x_[:4]=='hand']].sum(1);ab=np.where(np.isin(np.arange(n),Y.reg(*[r_ for r_ in range(0,64)]))&(weights(Y.WB,Y.WW)[:n][:,[i for i,x_ in enumerate(NB) if x_[:8]=='lowerarm' or x_[:4]=='hand']].sum(1)>.3))[0];tb=cKDTree(V[ab]);P=P.copy()
+            for _ in range(4):
+                dd,T=tb.query(P,k=5);q_=V[ab][T].mean(1)-P;ex=np.clip(dd[:,0]-(.027 if b=='jacket' else .019),0,1)*.8*np.clip((al-.35)/.3,0,1);P+=nz(q_)*ex[:,None]
+                a_=np.zeros_like(P);np.add.at(a_,E[:,0],P[E[:,1]]);np.add.at(a_,E[:,1],P[E[:,0]]);P+=(a_/dg-P)*.3*(ex>0)[:,None]
         nn=np.zeros_like(P);k=np.cross(P[Fq[:,2]]-P[Fq[:,0]],P[Fq[:,3]]-P[Fq[:,1]])
         for i in range(4):np.add.at(nn,Fq[:,i],k)
         nn=nz(nn);d0=d
@@ -142,6 +147,15 @@ def parts(s):
                     for it in range(14):a=np.zeros(len(f));np.add.at(a,E[:,0],f[E[:,1]]);np.add.at(a,E[:,1],f[E[:,0]]);a/=dg[:,0];f=np.maximum(f,a) if it<8 else .5*f+.5*a
                     C=C+n_*f[:,None]
                 d[j]=C-P
+        if str(z['kind'])=='top':      # (the arms hang by the sides nearly always: the cloth there lies pressed to the body, on every person)
+            gw=weights(z['b'],z['w']);tw=gw[:,[i for i,x_ in enumerate(NB) if x_[:5] in('spine','pelvi','thigh')]].sum(1);ua=H[I('upperarm_L')][2];tv=Y.reg(1,18,19)
+            for j in range(len(d)):
+                C=P+d[j];X_=V+D[j,:n];bq=np.zeros_like(X_);kk=np.cross(X_[bf[:,1]]-X_[bf[:,0]],X_[bf[:,2]]-X_[bf[:,0]])
+                for i in range(3):np.add.at(bq,bf[:,i],kk)
+                bq=nz(bq);T=tv[cKDTree(X_[tv]).query(C,k=6)[1]];n_=nz(bq[T].sum(1));g_=((C[:,None]-X_[T])*n_[:,None]).sum(-1).min(1);side=np.clip((np.abs(n_[:,0])-.42)/.35,0,1);side=side*side*(3-2*side)
+                f=np.clip(g_-.017,0,.08)*.9*side*np.clip((tw-.5)/.4,0,1)*np.clip((ua-.045-C[:,2])/.05,0,1)
+                for _ in range(10):a=np.zeros(len(f));np.add.at(a,E[:,0],f[E[:,1]]);np.add.at(a,E[:,1],f[E[:,0]]);f=np.minimum(.5*f+.5*a/dg[:,0],np.clip(g_-.015,0,1))
+                d[j]-=n_*f[:,None]
         hid_=z['hide'].copy()
         if str(z['kind']) in('top','dress'):hid_[tr_[np.minimum(np.linalg.norm(V[tr_]-ap,axis=1),np.linalg.norm(V[tr_]-ap*[-1,1,1],axis=1))<.052]]=True      # (covered by any top: that skin is taken out)
         Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
@@ -154,7 +168,9 @@ def parts(s):
     bt=[x['m'][0] for x in X.values() if x['kind']=='bottom']
     for x in X.values():
         if x['kind']!='top':continue
-        m=x['m'][0];lowp=np.where(m['P'][:,2]<max(b['P'][:,2].max() for b in bt)+.01)[0];F_=m['F'];E_=np.unique(np.sort(np.concatenate([F_[:,[0,1]],F_[:,[1,2]],F_[:,[2,0]]]),1),axis=0);de=np.maximum(np.bincount(E_.ravel(),minlength=len(m['P'])),1)
+        m=x['m'][0];lowp=np.where(m['P'][:,2]<max(b['P'][:,2].max() for b in bt)+.01)[0]
+        if not len(lowp):continue      # (a cropped top that ends above every waistband)
+        F_=m['F'];E_=np.unique(np.sort(np.concatenate([F_[:,[0,1]],F_[:,[1,2]],F_[:,[2,0]]]),1),axis=0);de=np.maximum(np.bincount(E_.ravel(),minlength=len(m['P'])),1)
         for j in range(len(D)):
             for _ in range(2):      # (how far each point must go, spread softly over the cloth: no ridge along the waistband)
                 C_=m['P']+m['D'][j];C=C_[lowp];r=np.zeros(len(C_));Xb=V+D[j,:n];nb=nrm(Xb,np.array([[q[0],q[1],q[2]] for q in Y.F]))[cKDTree(Xb).query(C)[1]]      # (outward as the body is there: a waistband's rolled edge points anywhere)
@@ -165,7 +181,7 @@ def parts(s):
                     a=np.zeros(len(r));np.add.at(a,E_[:,0],f[E_[:,1]]);np.add.at(a,E_[:,1],f[E_[:,0]]);f=np.maximum(r,a/de)
                 for _ in range(6):
                     a=np.zeros(len(r));np.add.at(a,E_[:,0],f[E_[:,1]]);np.add.at(a,E_[:,1],f[E_[:,0]]);f=.4*f+.6*a/de
-                f*=np.clip((m['P'][lowp,2].max()+.16-m['P'][:,2])/.14,0,1);m['D'][j]+=nrm(C_,F_)*f[:,None]
+                f*=np.clip((m['P'][lowp,2].max()+.16-m['P'][:,2])/.14,0,1);f*=np.clip((m['W'][:,[i for i,x_ in enumerate(NB) if x_[:5] in('spine','pelvi','thigh')]].sum(1)-.5)/.4,0,1);m['D'][j]+=nrm(C_,F_)*f[:,None]
     # eyes, lashes
     E_=json.load(open(W+'eye.json'));ev=np.array(E_['V'])*.0118;ef=E_['F'];eu=np.array(E_['uv']);eu[:,1]=1-eu[:,1];P=[];F=[];U=[];w=[];dl=[]
     for k,S_ in enumerate('LR'):
