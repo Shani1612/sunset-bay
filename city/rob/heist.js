@@ -36,7 +36,7 @@ function press(){const t=R.T,a=t.a;R.alarm=null;R.rang=clock;if(a){a.H.R.g=D('tg
 // (the alarm's bell, from the shop, for a while)
 function ring(){const A=E.AC();if(!A)return;const o=A.createOscillator(),o2=A.createOscillator(),g=A.createGain(),l=A.createGain(),p=E.panner();o.type='square';o.frequency.value=2350;o2.type='square';o2.frequency.value=13;l.gain.value=.5;g.gain.value=0;const v=A.createGain();v.gain.value=.5;o2.connect(l);l.connect(v.gain);o.connect(v);v.connect(g);g.connect(p);o.start();o2.start();const e=A.currentTime+28;o.stop(e);o2.stop(e);bell={g,p,x:R.S.x,y:R.S.o.y+2.6,z:R.S.z,e};}
 function bellTick(){const A=E.AC();if(!bell||!A)return;if(A.currentTime>bell.e){bell.p.disconnect();bell=null;return;}const c=E.camera.position,d=Math.hypot(c.x-bell.x,c.z-bell.z);bell.g.gain.setTargetAtTime(.05*Math.pow(clamp(1-d/110,0,1),2),A.currentTime,.1);E.setPos(bell.p,bell.x,bell.y,bell.z);}
-function over(){const r=R,t=r.T,q=r.q;R=null;q.rob=null;q.hupT=0;for(const c of r.S.pp||[])if(c.ducks&&c.task)c.task.t=Math.min(c.task.t,rnd(3,7));if(t.Q&&t.Q.end===1e9){t.Q.E.length=0;t.Q.end=0;if(t.a){D('tillStop')(t);t.a.H.L.g=t.a.H.R.g=null;}t.dr.to=0;t.Q=null;t.cust=null;t.idleAt=clock+4;}
+function over(){const r=R,t=r.T,q=r.q;R=null;r.S.left=false;if(!OUT.includes(r.S))OUT.push(r.S);q.rob=null;q.hupT=0;for(const c of r.S.pp||[])if(c.ducks&&c.task)c.task.t=Math.min(c.task.t,rnd(3,7));if(t.Q&&t.Q.end===1e9){t.Q.E.length=0;t.Q.end=0;if(t.a){D('tillStop')(t);t.a.H.L.g=t.a.H.R.g=null;}t.dr.to=0;t.Q=null;t.cust=null;t.idleAt=clock+4;}
   if(r.bagM)r.T.g.remove(r.bagM);if(r.bag||r.took){book()[key(r.S)]=Date.now();ROB.save();}
   // (once he has gone, the seller calls, if nobody has yet)
   if(!q.shotDead&&!r.rang&&!r.again)setTimeout(()=>{if(!q.shotDead&&E.peds.includes(q)&&!ROBP.level)ROB.crime('alarm',r.S.x,r.S.z);},rnd(7000,13000));}
@@ -44,10 +44,11 @@ function take(){const m=R.bag;if(!m)return;R.bag=0;R.took=(R.took||0)+m;if(R.bag
 // a till with nobody behind it: the drawer by hand
 function grab(t){const S=t.S,m=Math.round(cash(S)*.7/10)*10;t.dr.to=1;D('tillSnd')(t,'open');const n=ROB.mpShare?ROB.mpShare(m,S):m;E.addMoney(n);book()[key(S)]=Date.now();E.flash('+₪'+n,'#8dff9a');ROB.crime('rob',S.x,S.z);ROB.save();}
 // ---- each frame
+const OUT=[];      // (robbed, and the robber not yet gone from there)
 let Hd=null,Hh='';function hud(s,f){if(!Hd){const st=document.createElement('style');st.textContent='#rB{position:fixed;left:50%;bottom:178px;transform:translateX(-50%);z-index:3;color:#fff;font:800 20px/1.3 var(--font);direction:rtl;text-align:center;text-shadow:0 1px 5px #000;pointer-events:none;white-space:nowrap}#rB[hidden]{display:none}#rB small{display:block;font:600 14px/1.3 var(--font);opacity:.9}#rB i{display:block;height:7px;width:230px;margin:6px auto 0;border-radius:4px;background:linear-gradient(90deg,#8dff9a var(--v),#0008 var(--v))}body.touch #rB{bottom:112px;font-size:17px}body.touch #rB i{width:150px}';document.head.appendChild(st);Hd=document.createElement('div');Hd.id='rB';document.body.appendChild(Hd);}if(Hh!==s){Hh=s;Hd.innerHTML=s;Hd.hidden=!s;}if(s&&f!==undefined)Hd.lastChild.style.setProperty('--v',Math.round(f*100)+'%');}
 function onHim(q,max){const p=E.player;if(!ROB.aiming)return false;if(ROB.over===q)return true;const dx=q.x-p.x,dz=q.z-p.z,d=Math.hypot(dx,dz),a=Math.atan2(dx,dz)-ROB.yaw;return d<max&&Math.abs(Math.atan2(Math.sin(a),Math.cos(a)))<Math.atan2(.55,d);}
 function tick(dt){clock=E.clock();bellTick();const p=E.player,L=E.TILLS.list;for(const q of E.peds){if(q.ducks||q.duck>0)q.duck=clamp((q.duck||0)+(q.ducks&&q.mode==='still'?dt*3:-dt*3),0,1);if(q.hupT===0&&q.hup>0)q.hup=Math.max(0,q.hup-dt*3);if(q.stRole==='seller'&&q.st&&q.st.held){if(clock<q.st.held){E.fst(q);q.hup=Math.min(1,(q.hup||0)+dt*3);}else{q.st.held=0;q.hupT=0;}}}
-  if(!L)return;if(R){const t=R.T,q=R.q,a=t.a;R.t+=dt;R.S.nextC=clock+25;const d=Math.hypot(p.x-t.x,p.z-t.z);
+  if(!L)return;for(let i=OUT.length-1;i>=0;i--)if(Math.hypot(OUT[i].x-p.x,OUT[i].z-p.z)>22){OUT[i].left=true;OUT[i].known=0;OUT.splice(i,1);}if(R){const t=R.T,q=R.q,a=t.a;R.t+=dt;R.S.nextC=clock+25;const d=Math.hypot(p.x-t.x,p.z-t.z);
     if(!E.peds.includes(q)||q.shotDead||!R.S.root||d>32||ROBP.busy){const dead=q.shotDead,b=R.bag;if(R.bagM&&b&&dead&&d<3.2){ROB.offer('bag',{t:'לקחת את השקית · ₪'+b,f:take});return;}if(dead&&d<12&&b){hud('');return;}ROB.offer('bag',null);hud('');over();return;}
     const on=onHim(q,9);R.off=on?0:R.off+dt;if(R.alarm!==null&&R.ph!=='up'&&(R.alarm-=dt)<0)press();
     // the hands: up at first, up again whenever he is scared with nothing to do
@@ -63,7 +64,7 @@ function tick(dt){clock=E.clock();bellTick();const p=E.player,L=E.TILLS.list;for
   const q=b&&b.S.seller;if(!b){hud('');aimT=0;ROB.offer('till',null);return;}const inside=E.tlvInPolyXZ(p.x,p.z,b.S.o.rect)||bd<3.2;
   if(q&&!q.shotDead&&E.peds.includes(q)&&q.mode!=='knocked'){ROB.offer('till',null);if(inside&&b.near&&b.a&&ROB.armed()&&onHim(q,8)){aimT+=dt;if(aimT>.3){aimT=0;begin(b);return;}}else aimT=0;
     // (he knows the face of whoever robbed him a little while ago)
-    if(inside&&closed(b.S)>0&&bd<6&&!b.S.known&&!b.S.held&&!(b.S.heldBy)){b.S.known=clock;E.flash('המוכר זיהה אותך! הוא מתקשר למשטרה','#ff6b5e');const s=b.S;setTimeout(()=>{if(!q.shotDead&&E.peds.includes(q))ROB.crime('alarm',s.x,s.z);},4500);}
+    if(inside&&closed(b.S)>0&&bd<6&&!b.S.known&&!b.S.held&&b.S.left){b.S.known=clock;E.flash('המוכר זיהה אותך! הוא מתקשר למשטרה','#ff6b5e');const s=b.S;setTimeout(()=>{if(!q.shotDead&&E.peds.includes(q))ROB.crime('alarm',s.x,s.z);},4500);}
     if(!closed(b.S))b.S.known=0;if(inside&&ROB.armed()&&!ROB.aiming&&!closed(b.S)&&tipT<3&&!ROB.menu&&b.S.o!==ROB.gunO){hud('<small>כוון את הנשק אל המוכר כדי לשדוד</small>');}else hud('');}
   else{hud('');ROB.offer('till',b.S.seller&&b.S.seller.shotDead&&bd<1.9&&!closed(b.S)?{t:'לרוקן את הקופה',f:()=>grab(b)}:null);}}
 function map(){}
