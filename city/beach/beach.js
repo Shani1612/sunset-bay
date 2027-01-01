@@ -295,7 +295,7 @@ const walkOn=q=>{const o=q.bch;if(o.end){o.dir*=-1;o.end=false;}const P=[];let z
   if(!P.length){o.dir*=-1;P.push({x:q.x,z:q.z+o.dir*0.5});}q.mode='path';q.path=P;q.after=()=>walkOn(q);};
 const walkers=()=>{const c=camera.position,h=HOUR(),k=h>16.5&&h<23?1:h>7&&h<=16.5?0.6:0.25,z0=cl(c.z,-2250,2230),nr=Math.abs(c.x-B.wall(z0))<170&&Math.abs(z0-c.z)<90&&c.y<90,N=nr?Math.round((MOBILE?20:64)*k):0,R=MOBILE?90:150;
   for(let i=WK.length-1;i>=0;i--){const q=WK[i];if(!PEDS().includes(q)){WK.splice(i,1);continue;}if(Math.abs(q.z-c.z)>R+35||WK.length>N+6){if(q.mode!=='path')continue;WK.splice(i,1);removePed(q);}}
-  for(let n=0;WK.length<N&&n<(B.wi?3:N);n++){const z=cl(c.z+(B.wi?(Math.random()<0.5?-1:1)*(R*0.75+Math.random()*R*0.25):(Math.random()*2-1)*R),-2250,2230),w=B.wall(z),W=Math.min(14,B.east(z)-w-5);if(W<3)continue;const q=spawnPed(w+W*0.6,z,true);if(!q)break;const run=Math.random()<0.24;q.bch={f:Math.random(),dir:Math.random()<0.5?1:-1};q.spd=run?3.2+Math.random()*0.8:1.0+Math.random()*0.6;if(run&&window.PP2)q.look.jog=true;WK.push(q);walkOn(q);}
+  for(let n=0;WK.length<N&&n<(B.wi?3:N);n++){const z=cl(c.z+(B.wi?(Math.random()<0.5?-1:1)*(R*0.75+Math.random()*R*0.25):(Math.random()*2-1)*R),-2250,2230),w=B.wall(z),W=Math.min(14,B.east(z)-w-5);if(W<3)continue;const q=spawnPed(w+W*0.6,z,true);if(!q)break;const run=Math.random()<0.24;q.bch={f:Math.random(),dir:Math.random()<0.5?1:-1};q.spd=run?3.2+Math.random()*0.8:1.0+Math.random()*0.6;WK.push(q);walkOn(q);}
   if(WK.length>=N)B.wi=true;if(!nr)B.wi=false;};
 B.next=q=>{if(!q.bch)return false;walkOn(q);return true;};
 let lt=0,fx=1e9,fz=0,fh=0;

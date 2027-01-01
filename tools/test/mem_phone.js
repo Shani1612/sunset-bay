@@ -30,7 +30,7 @@ const HOOK=()=>{const S=window.__mem={tex:0,buf:0,rb:0,T:new Map(),peak:0,big:[]
  const M=async l=>{await page.evaluate(()=>window.gc&&gc());const h=await cdp.send('Runtime.getHeapUsage');const r=await page.evaluate(()=>{const S=__mem,i=__city.renderer.info;return {tex:S.tex,buf:S.buf,rb:S.rb,peak:S.peak,n:i.memory,ab:performance.memory.usedJSHeapSize,st:(__city.dev('TLVST').shops||[]).filter(s=>s.root).map(s=>s.o.n)};});
   const f=v=>Math.round(v/1048576);console.log(l.padEnd(16),'GPU',f(r.tex+r.buf+r.rb),'(tex',f(r.tex),'buf',f(r.buf),'rb',f(r.rb),') peak',f(r.peak),'| JS',f(h.usedSize),'backing',f(h.backingStorageSize||0),'| textures',r.n.textures,'geos',r.n.geometries,'shops',r.st.join());return r;};
  await page.route(/\/city\/(index\.html)?\?/,async r=>{const q=await r.fetch();r.fulfill({response:q,body:(await q.text()).replace('window.__city={','window.__city={dev:s=>eval(s),')});});   // (the page's internals, for the test only)
- await page.goto('http://127.0.0.1:8765/city/?city=tlv'+(process.env.Q||''),{waitUntil:'load'});
+ await page.goto('http://127.0.0.1:8765/city/?city=tlv',{waitUntil:'load'});
  await page.waitForFunction(()=>document.getElementById('start').classList.contains('ready'),null,{timeout:120000});
  await page.evaluate(()=>{__city.start();document.getElementById('help').hidden=true;__city.tick(5,1/30);});await M('start');
  console.log(await page.evaluate(()=>[__mem.by(),__mem.top(14)]));
