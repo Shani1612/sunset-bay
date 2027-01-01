@@ -47,7 +47,8 @@ const _k=Array.from({length:9},()=>new T.Vector3());
 function loadHand(g,c,P,Q,D,U,R,lp,H,A,ld,ms){const M=g.G.M,I=M.info,t=c.t,L=(o,v)=>o.copy(v).applyQuaternion(Q).add(P),rest=_k[0].copy(lp),belt=_k[1].copy(c.belt);c.at=null;_iq.copy(Q).invert();
   if(g.G.k==='shotgun'){const q=I.load||[0.06,-0.02,0],port=L(_k[2],_w.set(q[0],q[1]-0.03,q[2])),inn=L(_k[3],_w.set(q[0]+0.035,q[1]-0.004,q[2])),u=c.t/c.T;
     path(lp,[[0,c.first?rest:inn],[0.34,belt],[0.72,port],[0.92,inn],[1,inn]],u);g.rk=0.9;g.rest=c.first?1-sm(0,0.15,u):0;H.copy(U).multiplyScalar(0.55).addScaledVector(D,0.7).addScaledVector(R,0.35);A.copy(D).multiplyScalar(0.6).addScaledVector(U,-0.5).addScaledVector(R,-0.6);
-    if(u>0.34&&u<0.90)c.at=c._at=(c._at||new T.Vector3()).copy(lp).sub(P).applyQuaternion(_iq).add(_w.set(0.03,0.012,0));return;}
+    if(u>0.34&&u<0.90){      // (the shell: between the thumb and the first finger)
+      _g.copy(H).normalize();_w.copy(A).addScaledVector(_g,-A.dot(_g)).normalize();c.at=c._at=(c._at||new T.Vector3()).copy(lp).sub(P).addScaledVector(_w,0.030);_w.cross(_g);c.at.addScaledVector(_w,0.022).applyQuaternion(_iq);}return;}
   const T0=TL[g.G.k],d=_g.set(I.magdir[0],I.magdir[1],I.magdir[2]).normalize(),mg=ms?ms.palm:M.magG,W=L(_k[2],mg),O=L(_k[3],_w.copy(mg).addScaledVector(d,0.17)),C=L(_k[4],_w.copy(M.pull)),B=L(_k[5],_w.copy(M.pull).add(new T.Vector3(I.slide,0,0))),e=c.T;
   if(g.G.k==='pistol')path(lp,[[0,rest],[T0.belt,belt],[T0.near,O],[T0.inn,W],[T0.rack0,C],[T0.rack1,B],[T0.rack2,_k[6].copy(B).addScaledVector(D,-0.03)],[e,rest]],t);
   else path(lp,[[0,rest],[T0.pull,W],[T0.out,O],[T0.belt,belt],[T0.near,O],[T0.inn,W],[T0.rack0,C],[T0.rack1,B],[T0.rack2,_k[6].copy(B).addScaledVector(D,-0.03)],[e,rest]],t);

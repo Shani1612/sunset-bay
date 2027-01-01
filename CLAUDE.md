@@ -14,7 +14,8 @@ A browser open-world game: `city/index.html` (three.js r128, one big script), mo
 The game is Tel Aviv at real scale and nothing else (notes in `city/CLAUDE.md`): the streets, Dizengoff Center, the street
 shops one walks into, the modular people (`blender/people/`), cars and buses, the beach and jet skis, weather and night,
 multiplayer, and guns, the police and free robbery of shops (`city/rob/*.js`, off with `?rob=0`; why it is so: `ROBBERY_LOG.md`; the guns:
-`blender/make_guns.py`). The earlier games (an invented city, highway, trains, airport, farms, their police and robberies) were deleted from the code,
+`blender/make_guns.py`; how guns are held: the sockets in each gun's file, `blender/guns/hold.py`, `city/rob/hold.js`, `WEAPON_HOLD_LOG.md`, and the test page
+`?studio=hold`). The earlier games (an invented city, highway, trains, airport, farms, their police and robberies) were deleted from the code,
 the assets, the scripts and the tests; only the git history has them. `city/assets/streetbits.glb` holds the few of their
 models still used (lamp, traffic light, hydrant, bin, bench, shrubs, palms) and has no script of its own.
 
@@ -83,3 +84,6 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 
 ## חזרה להתנגשויות הקודמות
 אם המשתמש כותב 'תחזיר להתנגשויות הקודמות', תחזיר את כל הקוד של ההתנגשויות עם אנשים למצב שב-hash שב-BUMP_LOG.md, תמחק את כל מה שנוסף במשימה הזו, ותעשה commit ו-push. (הדרך: git revert לכל ה-commits שמתחילים ב-`bump:`, מהחדש לישן, בלי force push ובלי reset. אחרי זה למחוק את הסעיף הזה.)
+
+## חזרה להחזקה הקודמת
+אם המשתמש כותב 'תחזיר להחזקה הקודמת': git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-`hold:` (המצב הקודם הוא ה-commit `1352ca3f59214415fde3ce47c69602774d091f5d`), בלי force push ובלי reset ובלי לגעת ב-commits אחרים. לבדוק שהמשחק עולה ועובד, לעשות push, ואז למחוק את הסעיף הזה.

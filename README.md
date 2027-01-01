@@ -1016,4 +1016,5 @@ footpaths keep the cobbles and the open ground its large slabs.
 ## Guns, the police and robbing shops (`city/rob/`)
 On in the regular game, off with `?rob=0`. `guns.js` the four models (`blender/make_guns.py`, `city/assets/guns/`), `hold.js` how a gun is held,
 `shoot.js` what a shot does, `rob.js` the player's side and the screen, `gunshop.js`, `police.js` the stars, the cars and the officers, `heist.js`
-robbing a shop, `net.js` several players. The story of it, the decisions and the checks: `ROBBERY_LOG.md` (Hebrew).
+robbing a shop, `net.js` several players. The story of it, the decisions and the checks: `ROBBERY_LOG.md` (Hebrew). How guns are
+held (the sockets in the gun files, the fingers, the stances, the test page `?studio=hold`): `WEAPON_HOLD_LOG.md`.
