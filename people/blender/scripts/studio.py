@@ -7,6 +7,12 @@ def _mat(name,col,rough=.9):
     m=bpy.data.materials.get(name) or bpy.data.materials.new(name);m.use_nodes=True
     p=next(n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED');p.inputs['Base Color'].default_value=(*col,1);p.inputs['Roughness'].default_value=rough;return m
 def clay():return _mat('clay',(.42,.30,.24),.55)
+def eyes(tex,iris):
+    """the white with the iris (its colour laid over the grey picture), and the clear cornea"""
+    m=bpy.data.materials.new('eye');m.use_nodes=True;t=m.node_tree;p=next(n for n in t.nodes if n.type=='BSDF_PRINCIPLED');i=t.nodes.new('ShaderNodeTexImage');i.image=bpy.data.images.load(tex);x=t.nodes.new('ShaderNodeMix');x.data_type='RGBA';x.blend_type='MULTIPLY'
+    x.inputs[7].default_value=(*[min(1,c*1.25) for c in iris],1);i.image.alpha_mode='CHANNEL_PACKED';t.links.new(i.outputs[0],x.inputs[6]);t.links.new(i.outputs[1],x.inputs[0]);t.links.new(x.outputs[2],p.inputs['Base Color']);p.inputs['Roughness'].default_value=.35
+    c=bpy.data.materials.new('cornea');c.use_nodes=True;t=c.node_tree;o=next(n for n in t.nodes if n.type=='OUTPUT_MATERIAL');a=t.nodes.new('ShaderNodeBsdfTransparent');g=t.nodes.new('ShaderNodeBsdfGlossy');g.inputs['Roughness'].default_value=.03;f=t.nodes.new('ShaderNodeFresnel');f.inputs[0].default_value=1.38;k=t.nodes.new('ShaderNodeMixShader')
+    t.links.new(f.outputs[0],k.inputs[0]);t.links.new(a.outputs[0],k.inputs[1]);t.links.new(g.outputs[0],k.inputs[2]);t.links.new(k.outputs[0],o.inputs[0]);return m,c
 def room(light='noon',grid=True,samples=24,engine='CYCLES'):
     s=bpy.context.scene;s.render.engine=engine;s.cycles.device='CPU';s.cycles.samples=samples;s.cycles.use_denoising=True;s.cycles.max_bounces=5
     s.render.threads_mode='AUTO';s.view_settings.view_transform='AgX';s.view_settings.look='None'

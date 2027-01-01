@@ -8,8 +8,7 @@ def mesh(n,V,F,m,sub=0):
     me.polygons.foreach_set('use_smooth',[True]*len(me.polygons))
     if sub:x=o.modifiers.new('s','SUBSURF');x.levels=x.render_levels=sub
     return o
-eye=S._mat('eyew',(.75,.72,.68),.12);ir=S._mat('iris',(.09,.05,.025),.1);P=[];last=None;obs=[]
-us=B['eyeM'].astype(float);uc=(us.max(0)+us.min(0))/2
+EY=json.load(open(W+'eye.json'));eye,cor=S.eyes(W+'eye.png',L.get('iris',(.30,.155,.075)));P=[];last=None;obs=[]
 for i,it in enumerate(L['items']):
     k=(it['npz'],it['key'])
     if k!=last:
@@ -19,11 +18,10 @@ for i,it in enumerate(L['items']):
         for P2,G in C:
             o=mesh('w',P2,G,S._mat('under',(.16,.165,.175),.95),1);x=o.modifiers.new('t','SOLIDIFY');x.thickness=.0025;x.offset=1;obs.append(o)
         if it['key']+'_eye' in D.files:
+            er=it.get('er',.0121)
             for c in D[it['key']+'_eye']:
-                e=(us-uc)*it.get('eyek',1)+c;f=[[int(v) for v in q if v>=0] for q in B['eyeF']];o=mesh('e',e,f,eye);o.data.materials.append(ir);obs.append(o)
-                y=np.array([e[q].mean(0) for q in f]);
-                for p,z in zip(o.data.polygons,np.hypot(y[:,0]-c[0],y[:,2]-c[2])):
-                    if z<.0058 and y[p.index,1]<c[1]:p.material_index=1
+                o=mesh('e',np.array(EY['V'])*er+c,EY['F'],eye);obs.append(o);u=o.data.uv_layers.new();u.data.foreach_set('uv',[x for p in o.data.polygons for v in p.vertices for x in EY['uv'][v]])
+                obs.append(mesh('c',np.array(EY['C'])*er+c,EY['G'],cor))
         last=k
     P.append(S.shot(f'{W}r/_v{i}.png',it['at'],it.get('dist',3),it.get('az',0),it.get('el',0),it.get('lens',85),L.get('res',[300,400])))
 S.sheet(L['out'],P,L['cols']);print('SHEET',L['out'])
