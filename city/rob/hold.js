@@ -59,7 +59,7 @@ const UP=V(0,1,0),STN={
  pistol:{aim:[0.005,0.025,0.565],low:[-.035,-.505,.135, .10,-.93,.36, .10,.36,.93],run:[0.008,-0.303,0.242,0.149,-0.003,0.751,-0.209,0.98,0.031],load:[.085,-.115,.32, .36,.34,.87, -.40,1,-.2]},
  smg:{aim:[-0.055,-0.045,0.41],low:[-0.003,-0.313,0.253,0.598,-0.773,0.339,0.384,1.034,1.015],run:[0.026,-0.28,0.251,0.334,0.226,0.541,-0.338,0.661,0.5],load:[0.103,-0.141,0.312,0.252,0.124,0.891,-0.911,1.035,0.104]},
  rifle:{aim:[0.055,0.055,0.15],low:[0.051,-0.28,0.298,0.517,-0.54,0.421,0.2,0.614,0.98],run:[0.065,-0.265,0.257,0.519,0.185,0.404,-0.339,0.115,0.494],load:[0.089,-0.132,0.296,0.323,0.064,0.844,-0.667,1.607,-0.018]},
- shotgun:{aim:[0.045,0.065,0.15],lowN:[.116,-.292,.354,.406,-.6,.424,-.803,.56,2.223],low:[0.073,-0.344,0.277,0.791,-0.42,1.067,-0.662,2.081,2.744],run:[0.044,-0.267,0.267,0.526,0.324,0.806,-0.352,0.493,0.643],load:[0.096,-0.136,0.405,0.339,0.233,0.646,-0.751,1.461,0.179]}};
+ shotgun:{aim:[0.045,0.065,0.15],lowN:[.116,-.292,.354,.406,-.6,.424,-.803,.56,2.223],low:[0.081,-0.285,0.268,0.641,-0.565,0.92,-1.162,2.148,3.425],run:[0.036,-0.256,0.279,0.279,0.109,0.761,0.134,0.67,0.801],load:[0.105,-0.142,0.394,0.325,0.329,0.792,-0.965,1.927,0.404]}};
 function butt(o,I,x,y,z){const b=I.butt;basis(o.Q,o.D,o.U);o.P.set(x,y,z).sub(_d.set(b[0],b[1],b[2]).applyQuaternion(o.Q));}
 function stance(r,S,K,I,st,pit,o){const sh=px(r,15,_s),P=o.P,D=o.D,U=o.U;
   if(st!=='aim'){const t=STN[K.k],q=r.T!=='hero'&&t[st+'N']||t[st];P.set(sh.x+q[0],sh.y+q[1],sh.z+q[2]);D.set(q[3],q[4],q[5]);U.set(q[6],q[7],q[8]);return;}
@@ -101,7 +101,7 @@ function hold(r,p,e,dt,o,L,h){const g=e.gun;if(!g||!g.G)return;const K=g.G.K,I=g
     if(K.long&&ai>0.01){const t=I.butt?1:0.45;_q.setFromAxisAngle(_d.set(1,0,0),0.15*ai*w*t);turnBone(r,L,h,4,_q.clone());_q.setFromAxisAngle(_d.set(1,0,0),-0.10*ai*w*t);turnBone(r,L,h,5,_q.clone());_q.setFromAxisAngle(want,0.22*ai*w*t);turnBone(r,L,h,5,_q.clone());}}
   // the right arm: the hand to its socket. With a pistol down by his side a part of the walk's own swing stays
   const free=K.long||e.one?0:(1-ai)*(1-ld)*(1-put)*lerp(0.22*smooth(0.3,1.2,o.speed||0),0.35,run),wr=w*(1-free);atSock(R,sR,Q,P,_hR,_T,_hh);
-  S.aR.up=lerp(0.45,K.k==='shotgun'?0.68:0.55,ai);S.aR.dn=K.long&&ai>0.3?0.70:0;      // (the elbow of a long gun: out and down, about half way)
+  S.aR.up=lerp(0.45,K.k==='shotgun'?0.80:0.55,ai);S.aR.dn=K.long&&ai>0.3?0.70:0;      // (the elbow of a long gun: out and down, about half way)
   armTo(r,L,h,15,_T,K.long?_p1.set(-0.85,lerp(-1,-0.62,ai),-0.30):_p1.set(lerp(-0.35,-0.62,ai),lerp(-0.25,-1,ai),lerp(-1,-0.1,ai)),_hR,wr,near?S.aR:null,_hh,dt);
   // the gun is in that hand now, wherever the arm brought it
   const hq=wq(r,17,_hq),ho=px(r,17,_x);_H.copy(R.h).applyQuaternion(hq);_A.copy(R.a).applyQuaternion(hq);_m.makeBasis(sR.h,sR.a,_c.crossVectors(sR.h,sR.a));_q.setFromRotationMatrix(_m).invert();_m.makeBasis(_H,_A,_c.crossVectors(_H,_A));Q.setFromRotationMatrix(_m).multiply(_q);P.copy(sR.w).applyQuaternion(Q).negate().add(ho);

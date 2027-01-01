@@ -20,6 +20,22 @@ def right(slope, at, bend, thumb, tang, side, tpt, yaw=.30):
     return f
 
 
+def neck(hero, npc, web=(-.030, .030, .004)):
+    """a stock with no pistol grip: the palm on its right side, level, so that the forearm comes from below as on a rifle (never from over the top);
+    hero, npc: the slope of the hand, of its knuckles, the turn inward, and the palm's place"""
+    def f(H, F, face, k):
+        s1, s2, yaw, at = hero if H.hero else npc; tip = H.pad['index', 2]
+        def g(across):
+            fr = frame([np.cos(s1) * np.cos(yaw), np.sin(s1) * np.cos(yaw), np.sin(yaw)], [np.sin(s2), np.cos(s2), -.15], H.det); X = np.zeros(21); X[0:4] = [.12, .10, .05, .02]
+            for i in range(1, 4): X[i * 4:i * 4 + 4] = [.85, .95, .5, 0]
+            X[16:21] = [.1, .1, .1, across, 0]; W = [(H.pad[q, 1], 0, .8, None) for q in ('middle', 'ring', 'pinky')] + [(H.pad[q, 2], 0, 1., None) for q in ('middle', 'ring', 'pinky')]
+            W += [(H.pad['thumb', 2], 0, .7, None), (H.pad['thumb', 2], 0, .3, np.array([.01, .036, -.016])), (H.palm, 0, 1.1, None), (H.web, 0, .45, np.array(web)), (tip, 0, .6, np.array([.085, .022, .016]))]
+            return solve(H, F, fr, (np.array(at), np.array([.098, 0, .024])), X, W, ALL, wr=6, log='right')
+        S = min((g(t) for t in (.1, -.4)), key=lambda S: S['cost'])
+        S2 = solve(H, F, S['Q'].T, (S['w'], np.zeros(3)), S['X'], [(tip, 0, 1.2, face + [0.0035, 0, 0.002])], I('index'), wr=60, log='trigger'); S2['w'] = S['w']; S2['Q'] = S['Q']; return S, S2
+    return f
+
+
 def under(at, h=(.50, .30, .80), a=(1, 0, -.45), bend=(.75, .75, .4), thumb=(.1, .1, .1, .2, 0), tpt=None, stay=1):
     """the left hand under a fore-end: the palm beneath it, the fingers up its right side, the thumb up the left"""
     def f(H, F, face, k):
@@ -57,4 +73,4 @@ HOLDS = {
     'pistol': dict(R=right(.10, (-.008, -.006, .004), (.85, .95, .5), (.1, .1, .1, .55, 0), (-.036, .030, .0), (.070, .030, .016), (.020, .030, -.020), yaw=.20), L=over((.006, -.024, -.034), tpt=(.058, .032, -.022)), mag=magazine()),
     'smg': dict(R=right(-.18, (-.002, -.002, .004), (.85, .95, .5), TH, (-.030, .034, .0), (.075, .040, .018), (.020, .030, -.020)), L=under((.150, .030, 0), tpt=(.160, .068, -.030), stay=4), mag=magazine()),
     'rifle': dict(R=right(-.12, (-.004, -.002, .004), (.85, .95, .5), TH, (-.030, .038, .0), (.085, .058, .016), (.026, .030, -.016)), L=under((.262, .062, 0), tpt=(.285, .092, -.028), stay=2), mag=magazine(up=.3)),
-    'shotgun': dict(R=right(.45, (-.010, .002, .004), (.85, .95, .5), TH, (-.020, .032, .0), (.100, .022, .018), (.030, .034, -.016), yaw=.25), L=under((.322, -.006, 0), tpt=(.340, .026, -.026), stay=2))}
+    'shotgun': dict(R=neck((.25, .12, .05, (-.01, -.014, .018)), (.12, 0, .15, (-.01, -.012, .016))), L=under((.322, -.006, 0), tpt=(.340, .026, -.026), stay=2))}

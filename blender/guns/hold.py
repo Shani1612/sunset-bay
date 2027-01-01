@@ -21,7 +21,7 @@ def load(path):
 class Hand:
     """the skin of one hand in its own frame (metres, the wrist at 0), its joints, and which joint moves which point"""
     def __init__(s, path, side):
-        obs = load(path); arm = [o for o in obs if o.type == 'ARMATURE'][0]; B = arm.data.bones; W = np.array(arm.matrix_world)
+        s.hero = path.endswith('player.glb'); obs = load(path); arm = [o for o in obs if o.type == 'ARMATURE'][0]; B = arm.data.bones; W = np.array(arm.matrix_world)
         P = lambda n: (W @ np.append(np.array(B[n + side].head_local), 1))[:3]; s.w0 = P('hand')
         h = un(P('middle01') - s.w0); a = P('index01') - P('pinky01'); a = un(a - h * a.dot(h)); m = np.cross(a, h)
         if (P('thumb03') - s.w0).dot(m) < 0: m = -m
