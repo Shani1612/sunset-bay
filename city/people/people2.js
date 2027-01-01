@@ -61,6 +61,7 @@ window.PP2=(()=>{
   // the joined material's shader, changed where hair and eyes are drawn: strands' edges by coverage (MSAA), their two highlights along the strand
   P.frag=f=>{const R=(a,b)=>{if(!f.includes(a))throw new Error('people2: '+a.slice(0,40));f=f.replace(a,b);};
     R('if(m.r*(1.0+lv*0.22)<0.46+(pk==2.0?vT.a*0.45:0.0))discard;','float ha=m.r*(1.0+lv*0.20)-(pk==2.0?vT.a*0.35:0.0);ha=clamp((ha-0.38)/max(fwidth(ha),0.08)+0.5,0.0,1.0);if(ha<0.06)discard;diffuseColor.a=ha;ppDp=m.b;');
+    R('diffuseColor.rgb=mix(vT.rgb*vT.rgb*0.62,diffuseColor.rgb*0.9,0.7);','diffuseColor.rgb=mix(vT.rgb*vT.rgb*1.5,diffuseColor.rgb*1.5,0.6)+vec3(0.010,0.007,0.005);');
     R('float ppSkin=0.0','vec3 ppT=vec3(0.0,1.0,0.0);float ppDp=1.0;float ppSc=0.0;float ppSkin=0.0');
     R('normal=normalize(S*l','ppT=normalize(T);if(pk==2.0)normal*=faceDirection;normal=normalize(S*l');
     R('if(pk==2.0)material.specularColor*=0.4;','if(pk==2.0)material.specularColor*=0.4;material.specularColor*=1.0-0.9*ppSc;');
@@ -104,7 +105,7 @@ window.PP2=(()=>{
       const g=S.room=new T3.Group(),f=new T3.Mesh(new T3.PlaneGeometry(30,30),new T3.MeshStandardMaterial({map:gm,roughness:.95}));f.rotation.x=-Math.PI/2;f.receiveShadow=true;g.add(f);S.back=new T3.Mesh(new T3.PlaneGeometry(30,6),new T3.MeshStandardMaterial({map:bm,roughness:.95}));S.back.position.set(0,3,-2.2);g.add(S.back);g.position.set(S.x,S.y,S.z);T3.Object3D.prototype.add.call(sc,g);}      // (at once: not through the queue that warms new things)
     for(const p of S.L)sc.remove(p.g);S.L=[];const gap=o.gap||.85,n=o.who.length;
     o.who.forEach(([sex,seed,ch],i)=>{const T=D('NPC_T').find(t=>t.info.mod===sex),L={seed,tid:T.id,female:sex==='F'};if(ch)Object.assign(L,ch.L||{});
-      if(ch&&ch.Q){const Q=P.look(L,sex,D('PPL').H[sex]);Object.assign(Q,ch.Q);if(ch.P)Q.parts=ch.P;if(Q.parts.includes('beard'))Q.stub=1;Q.g=[null,null];}
+      if(ch&&(ch.Q||ch.P)){const Q=P.look(L,sex,D('PPL').H[sex]);Object.assign(Q,ch.Q||{});if(ch.P)Q.parts=ch.P;if(Q.parts.includes('beard'))Q.stub=1;Q.g=[null,null];}
       D('PPL').left=9;const p=D('makeNPC')({T,look:L});p.g.position.set(S.x+(i-(n-1)/2)*gap,S.y,S.z);p.g.rotation.y=o.turn||0;D('npcLOD')(p,o.lod?50:0);p.g.traverse(m=>{m.frustumCulled=false;});S.L.push(p);
       for(const k in p.A)p.A[k].setEffectiveWeight(k===(o.clip||'Idle')?1:0);const a=p.A[o.clip||'Idle'];a.time=(o.t===undefined?.3:o.t)*a.getClip().duration+(o.same?0:i*.13);a.timeScale=0;p.mixer.update(0);p.g.updateMatrixWorld(true);P.live(p,0,{blink:o.blink});if(o.at)for(let n=0;n<90;n++){p.mixer.update(0);P.live(p,1/30,{at:[S.x+o.at[0],S.y+o.at[1],S.z+o.at[2]],blink:o.blink||0,talk:o.talk});p.g.updateMatrixWorld(true);}});
     S.room.visible=true;return S.L.map(p=>p.Q.parts.join('+')+' h'+p.Q.h.toFixed(2)+' age'+p.Q.age+' tris'+p.lod[o.lod?1:0][0].geometry.index.count/3);};

@@ -76,10 +76,10 @@ def people(s):
     np.savez_compressed(f,D=np.array(out),V=V0,H=H0,meta=json.dumps(meta));print(s,'people',len(out),'largest mm',round(np.abs(out).max()*1000),flush=True)
 def weights(b,w):
     X=np.zeros((len(b),len(BN.NAMES)));np.add.at(X,(np.repeat(np.arange(len(b)),b.shape[1]),b.ravel()),w.ravel());X[:,1]+=X[:,0];X=X[:,1:];return X/X.sum(1,keepdims=True)
-def reduce(P,F,U,N,C_,tris,rows,seed=1):    # hair: fewer cards, fewer bends, wider strands
+def reduce(P,F,U,N,C_,tris,rows,seed=1,wmax=2.6):    # hair: fewer cards, fewer bends, wider strands
     nc=int(F[0][2]-F[0][1]);n=np.bincount(C_);st=np.concatenate([[0],np.cumsum(n)])[:-1];m=len(n);L=[];g=np.random.default_rng(seed);rk=np.array([min(rows,a//nc) for a in n]);tot=(rk-1).sum()*2;keep=np.ones(m,bool);z=max(1.,tot/tris)
     if z>1:keep=g.random(m)<1/z
-    wd=min(z**.62,2.6);oP=[];oU=[];oN=[];oF=[];b=0
+    wd=min(z**.62,wmax);oP=[];oU=[];oN=[];oF=[];b=0
     for c in np.where(keep)[0]:
         k=n[c]//nc;r=np.round(np.linspace(0,k-1,rk[c])).astype(int)
         for q,(A,o) in enumerate(((P,oP),(U,oU),(N,oN))):
@@ -178,8 +178,8 @@ def parts(s):
     import acc;HD=acc.Head(s);HZ=np.load(W+'hair.npz');hw=np.zeros(len(NB));hw[NB.index('head')]=1;nk=H[I('neck')][2]
     for h in HAS[s]+(['beard','tash'] if f'{s}_beard_P' in HZ.files else []):
         P0,F0,U0,N0,C0=(HZ[f'{s}_{h}_{k}'] for k in 'PFUNC');ms=[];big=h in('straight','wavy','curly','bob','medium')
-        for tr,rw in((9000 if big else 6500,10 if h in('curly','wavy') else 8 if big or h in('ponytail','highpony','braid','bun') else 4),(1300,6 if h=='curly' else 4)):
-            a,f,u,nn=reduce(P0,F0,U0,N0,C0,tr*(.85 if h in('beard','tash') else 1),rw);p=fit.carry(s,a,V);d=np.array([fit.carry(s,a,V+D[j][:n])-p for j in range(len(D))]);
+        for tr,rw in((9000 if big else 6500,10 if h in('curly','wavy') else 8 if big or h in('ponytail','highpony','braid','bun') else 2 if h in('buzz','beard','tash','halfbald') else 3 if h=='crop' else 4),(1300,6 if h=='curly' else 2 if h in('buzz','beard','tash','halfbald') else 3 if h=='crop' else 4)):
+            a,f,u,nn=reduce(P0,F0,U0,N0,C0,tr*(.85 if h in('beard','tash') else 1),rw,wmax=1.35 if tr>2000 and h in('buzz','crop','beard','tash','halfbald') else 2.6);p=fit.carry(s,a,V);d=np.array([fit.carry(s,a,V+D[j][:n])-p for j in range(len(D))]);
             if h not in('beard','tash'):d=np.concatenate([d,[fit.carry(s,HD.flat(a,k_),V)-p for k_ in('cap','kippa')]])      # (two more shapes: the hair pressed down under a hat)
             wt=np.tile(hw,(len(p),1));t=np.clip((H[I('head')][2]-.03-p[:,2])/.16,0,1)[:,None]*.75;wt*=1-t;wt[:,NB.index('neck')]+=t[:,0]*.45;wt[:,NB.index('spine03')]+=t[:,0]*.55;x,y,z=R['hair'];ms.append(dict(P=p,F=f,U=((u*.99+.005)*z+[x,y])[f]/4096,W=wt,D=d,N=nn))
         X[h]=dict(kind='beard' if h in('beard','tash') else 'hair',fab='none',m=ms)

@@ -27,8 +27,8 @@ def spec(n,s,V,H):
        'crop':lambda:dict(T,cut=[chin,(c['waist']+.02*k)-z,collar(.092,-.018,1.2),sl(al-.28)],ease=.007,size=1.02),
        'sweat':lambda:dict(T,cut=[chin,hem(.03),collar(.080,-.006,1.08),sl(fo-.97)],ease=.022 if M else .018,size=1.09,fab='fleece',stiff=2.,cuff=(.080,.046)),
        'shirt':lambda:dict(T,cut=[chin,hem(.065),collar(.088,-.012,1.0),vee(.085,.36),sl(fo-.95)],ease=.012 if M else .010,size=1.07,fab='poplin',collar=.040,cuff=(.074,.046)),
-       'shirts':lambda:dict(T,cut=[chin,hem(.055),collar(.088,-.012,1.0),vee(.095,.40),sl(al-.66)],ease=.015 if M else .011,size=1.08,fab='linen',collar=.042),
-       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.055,cuff=(.086,.058)),
+       'shirts':lambda:dict(T,cut=[chin,hem(.055),collar(.088,-.012,1.0),vee(.095,.40),sl(al-.66)],ease=.015 if M else .011,size=1.08,fab='linen',collar=.041),
+       'jacket':lambda:dict(T,cut=[chin,hem(.045),collar(.094,-.012,1.0),vee(.11,.42),sl(fo-.99)],ease=.024,size=1.07,fab='twill',stiff=3.,collar=.050,cuff=(.086,.058)),
        'dress':lambda:dict(T,cut=[chin,(c['hip']+.02*k)-z,collar(.100,-.024,1.3),sh(.120),sl(al+.02)],ease=.005,size=1.02,kind='dress',fab='viscose',ext=(leg(.72),.30,0)),
        'dressl':lambda:dict(T,cut=[chin,(c['hip']+.06*k)-z,collar(.095,-.018,1.15),vee(.10,.35),sl(al-.42)],ease=.009,size=1.03,kind='dress',fab='viscose',ext=(c['knee']-.17*k,.24,0)),
        'skirt':lambda:pants(.100,c['hip']-.0*k,ease=.004,size=1.02,fab='viscose',ext=(leg(.62),.34,0)),
@@ -131,7 +131,7 @@ def extend(s,g,c,V,G,F,wb,ww,src,bd,B):    # a skirt under the waist, a collar o
         l=max(L,key=lambda l:G[l][:,2].max());p=G[l];i=p[:,2].argmin();l=l[i:]+l[:i];flip=turn(l)==False;p=G[l];nk=c['neck'];h=g['collar'];lo=p[:,2].min();t=np.clip((p[:,2]-lo-.004)/.05,0,1)[:,None]
         o=p-np.array([0,nk[1],0]);o[:,2]=0;o=nz(o);up=np.array([0,0,1.]);w=(np.array([wb[j] for j in l]),np.array([ww[j] for j in l]));sr=[src[j] for j in l];ids=l
         fw=nz(np.stack([np.sign(p[:,0])*np.ones(len(p)),-.35*np.ones(len(p)),0*t[:,0]],1));o=nz(o*t+fw*(1-t))
-        for a_,b_ in((.60,-.003),(.98,.001),(.92,.011),(.35,.019),(-.40,.026)):
+        for a_,b_ in((.52,-.002),(.90,.000),(.89,.008),(.30,.0145),(-.52,.0225)):
             Q=p+(up*h*a_*t+o*b_*t)+o*(h*.45*(1-a_)*(1-t)*.9+.003*(a_<.9))*(1-t)*np.clip((p[:,2:3]-lo)/.01,0,1);ids=row(Q,None,w,sr,2,ids)
     F2=np.array(FF);E=np.sort(np.concatenate([F2[:,[i,(i+1)%4]] for i in range(4)]),1);E,ct=np.unique(E,axis=0,return_counts=True);P=np.array(P);dg=np.maximum(np.bincount(E.ravel(),minlength=len(P)),1)[:,None].astype(float)
     return P,F2,np.array(wb),np.array(ww),np.array(src),E,dg,np.unique(E[ct==1]),E[ct==1],np.array(tag)

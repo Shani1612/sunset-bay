@@ -139,8 +139,8 @@ def merge(R):
 def styles(h):
     J=h.J;zt=J['top'][2];cy=h.cy;low=[0,cy+.098,zt-.140];high=[0,cy+.088,zt-.042]
     half=lambda P:(lambda a,z:(a>58)&(z<.66+.10*np.clip((a-90)/60,0,1)))(*h.polar(P))
-    S={'buzz':lambda:crop(h,.012,.010,lift=.30,sp=(.0105,.0105,.016),w=.8,seed=1),
-     'crop':lambda:crop(h,.036,.026,lift=.30,seed=2,w=.95),
+    S={'buzz':lambda:crop(h,.012,.010,lift=.26,sp=(.0080,.0078,.0100),w=.60,seed=1),
+     'crop':lambda:crop(h,.036,.026,lift=.28,sp=(.0102,.0094,.0098),seed=2,w=.72),
      'volume':lambda:crop(h,.058,.027,fwd=-.75,lift=.58,seed=3,mess=.10,sp=(.0120,.0110,.014),w=1.1),
      'medium':lambda:crop(h,.085,.055,fwd=-.8,lift=.42,seed=4,mess=.16,sp=(.0120,.0112,.013),w=1.25,wv=.0035),
      'bob':lambda:long_(h,.150,part=-.014,seed=5,vol=1.15,n=10,cut=.012,frame=.75,back=.15),
@@ -153,7 +153,7 @@ def styles(h):
      'highpony':lambda:pulled(h,high,6)+tail(h,np.array(high)+[0,.010,.006],[0,.8,.75],.30,seed=8,wavy=.005)+[ring(h,np.array(high)+[0,.011,.006],[0,.8,.7])],
      'braid':lambda:pulled(h,np.array(low)+[0,-.004,-.03],7)+braid(h,np.array(low)+[0,.002,-.028]),
      'bun':lambda:pulled(h,np.array(high)+[0,.006,-.02],8)+bun(h,np.array(high)+[0,.020,-.012]),
-     'halfbald':lambda:crop(h,.016,.016,lift=.25,seed=13,mask=half)}
+     'halfbald':lambda:crop(h,.016,.016,lift=.25,sp=(.0085,.0082,.0100),w=.66,seed=13,mask=half)}
     if h.s=='M':S['beard']=lambda:beard(h);S['tash']=lambda:beard(h,'tash')
     return S
 def bun(h,c,r=.029,n=52,seed=4):
@@ -176,15 +176,15 @@ def beard(h,kind='beard',seed=21):      # the beard and the moustache grow where
         if hd[c].all():
             for k in range(1,len(c)-1):T.append([c[0],c[k],c[k+1]]);U.append([at[l],at[l+k],at[l+k+1]])
     T=np.array(T);U=np.array(U);ar=np.linalg.norm(np.cross(V[T[:,1]]-V[T[:,0]],V[T[:,2]]-V[T[:,0]]),axis=1)
-    for l,(sp,off) in enumerate(((.0074,.0010),(.0078,.0022),(.0088,.0034)) if kind=='beard' else ((.0050,.0010),(.0056,.0022))):
+    for l,(sp,off) in enumerate(((.0060,.0010),(.0062,.0022),(.0070,.0034)) if kind=='beard' else ((.0050,.0010),(.0056,.0022))):
         g=np.random.default_rng(seed+l);i=g.choice(len(T),60000,p=ar/ar.sum());b=g.dirichlet([1,1,1],len(i));P=(V[T[i]]*b[...,None]).sum(1);N=nz((h.N[T[i]]*b[...,None]).sum(1));u=(U[i]*b[...,None]).sum(1);px=np.clip((u*M.shape[0]).astype(int),0,M.shape[0]-1);m=M[px[:,1],px[:,0]];mus=(P[:,2]>lip+.001)&(np.abs(P[:,0])<.034)&(P[:,1]<J['eye_L'][1]+.010)
         k=(m>.45+.25*g.random(len(m)))&(mus if kind=='tash' else True);P,N,m,mus=P[k],N[k],m[k],mus[k];c=set();keep=[]
         for j,p in enumerate(P):
             t=tuple((p//(sp*.9)).astype(int))
             if t not in c:c.add(t);keep.append(j)
-        P,N,m,mus=P[keep],N[keep],m[keep],mus[keep];dn=np.clip((lip-P[:,2])/.05,0,1)*np.clip((.055-np.abs(P[:,0]))/.03,0,1);L=np.where(mus,.013,(.013+.014*dn))*np.clip(m,.5,1)*(.8+.4*g.random(len(P)));sx=np.sign(P[:,0]+1e-6)
+        P,N,m,mus=P[keep],N[keep],m[keep],mus[keep];dn=np.clip((lip-P[:,2])/.05,0,1)*np.clip((.055-np.abs(P[:,0]))/.03,0,1);L=np.where(mus,.010,(.0085+.012*dn))*np.clip(m,.5,1)*(.8+.4*g.random(len(P)));sx=np.sign(P[:,0]+1e-6)
         fl=lambda p,n,t,sx=sx,mus=mus:nz(proj(np.stack([np.where(mus,sx*1.1,-.15*sx),np.full(len(sx),-.10),-np.ones(len(sx))],1),n)+n*.35)
-        G=h.grow(P,N,L,fl,off,lift=.16,stiff=.4,grav=.1,n=2,cloth=0,seed=seed+l);R.append(cards(h,G,.0100*(.8+.4*g.random(len(P))),g.integers(4,6,len(P)),1,seed+l,.25,taper=.8,out=np.repeat(N[:,None],G.shape[1],1),v0=.25,v1=.98))
+        G=h.grow(P,N,L,fl,off,lift=.16,stiff=.4,grav=.1,n=2,cloth=0,seed=seed+l);R.append(cards(h,G,.0076*(.8+.4*g.random(len(P))),g.integers(4,6,len(P)),1,seed+l,.25,taper=.8,out=np.repeat(N[:,None],G.shape[1],1),v0=.38,v1=1.))
     return R
 if __name__=='__main__':
     import time;texture(W+'hair.png');o=dict(np.load(W+'hair.npz')) if len(sys.argv)>1 and os.path.exists(W+'hair.npz') else {}
