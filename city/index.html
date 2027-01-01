@@ -8604,9 +8604,9 @@ function updateHealth(dt){if(!(player.down>0)&&player.hp<100&&clock-player.hitT>
 // =====================================================================================================
 // camera: behind the player, mouse to look around; behind the car when driving
 // =====================================================================================================
-// on foot: near, medium (where one starts) and far, metres behind the shoulders, over the right one: at medium a person is 0.48 of the
+// on foot: near, medium and far (where one starts: the whole person in view), metres behind the shoulders, over the right one: at medium a person is 0.48 of the
 // screen's height a metre, the head at 0.37 from the top, the knees at the bottom, and stands at 0.39 of the width
-const FOOTCAM=[1.6,2.25,3.3],FOOTFOV=50;let camFoot=1,camWheel=0,camSide=0,camHid=false;
+const FOOTCAM=[1.6,2.25,3.3],FOOTFOV=50;let camFoot=2,camWheel=0,camSide=0,camHid=false;
 // (aiming a gun: nearer, over the right shoulder; rob/rob.js)
 const aimW=()=>window.ROB?ROB.aimW:0,footDist=()=>lerp(FOOTCAM[camFoot],1.45,aimW()),footFov=()=>lerp(FOOTFOV,40,aimW());
 const camOnFoot=()=>!player.car&&!BUSRIDE&&!JSR;
