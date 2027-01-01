@@ -5,7 +5,7 @@ const T=THREE,G=window.ROBG,H=window.ROBH,S=window.ROBS,V=(x,y,z)=>new T.Vector3
 const W={own:{},cur:null,want:null,cool:0,fire:false,once:false,aimKey:false,hip:0,up:0,side:0,back:0,t:0,wheel:false,pump:0,lastShot:-9,spread:0,hit:0};
 const ROB=window.ROB={on:true,W,aiming:false,aimW:0,yaw:0,crime(){},ticks:[],snd:(...a)=>S.snd(...a),
   shop(o){ROBN.data(o);},offer,
-  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.ROBN,window.ROBP,window.ROBX,window.ROBM,window.ROBD])if(m){m.init(e);ROB.ticks.push(m.tick);}},
+  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.ROBN,window.ROBP,window.ROBX,window.ROBM,window.ROBD,window.HOLDST])if(m){m.init(e);if(m.tick)ROB.ticks.push(m.tick);}},
   show(k,x,y,z){return G.load(k).then(()=>{const g=G.make(k);g.g.position.set(x,y,z);E.scene.add(g.g);ROB.shown=g;return g;});},      // (a test: a gun on its own)
   give,take,save,draw,fire,reload,magFall,magIn,shootFrom,hurtMan,blast,works,map(mk,px,pz){const m=(x,z,c,r,lim)=>{if(lim&&Math.hypot(x-px,z-pz)>420)return;mk(x,z,c,r);};if(ROBP.map)ROBP.map(m);if(window.ROBX&&ROBX.map)ROBX.map(m);},armed:()=>!!(E.player.gun&&E.player.gun.G),tick};
 // ---- what he has, and his money, kept between visits
@@ -15,9 +15,10 @@ function save(){if(ROB.debug)return;      // (the Debug game leaves no trace)
 function give(k,res){const K=G.KINDS[k],o=W.own[k];if(o)o.res+=res||K.pack;else W.own[k]={in:K.mag,res:res===undefined?K.pack:res};G.load(k);save();ammo();}
 function take(){for(const k in W.own)delete W.own[k];draw(null);save();}
 // ---- a gun into the hand, or the one in it away
-function draw(k){const p=E.player;if(k&&!W.own[k]||k===W.cur&&!W.want)return;W.want=k;if(p.gun&&p.gun.load)p.gun.load=null;const go=()=>{if(W.want!==k)return;W.want=null;W.cur=k;if(p.gun&&p.gun.G)p.gun.G.g.parent&&p.gun.G.g.parent.remove(p.gun.G.g);
-    p.gun=k?{G:W.mk&&W.mk[k]||((W.mk=W.mk||{})[k]=G.make(k)),aim:0,run:0,pit:0,kick:0,trig:0,slide:0,at:V(0,0,0),t:0}:null;if(k)snd('draw');W.cool=0.3;ammo();};
-  if(!k)go();else{E.fst(p);G.load(k).then(go);}}
+// (the one in the hand goes to its place on the body first, and the new one comes from its own: rob.js says when, hold.js how)
+function draw(k){const p=E.player;if(k&&!W.own[k])return;if(k===W.cur){if(W.sw){W.sw=null;W.want=null;if(p.gun)p.gun.putTo=0;}return;}W.want=k;W.sw={k,ok:!k};if(p.gun&&p.gun.load)p.gun.load=null;if(p.gun&&p.gun.G)p.gun.putTo=1;if(k){const s=W.sw;E.fst(p);G.load(k).then(()=>{s.ok=true;});}if(!p.gun||!p.gun.G||p.car)swap();}
+function swap(){const p=E.player,s=W.sw;if(!s||!s.ok)return;const k=s.k;W.sw=null;{W.want=null;if(p.gun&&p.gun.G&&!p.gun.G.K.long)H.belt(p.model,p.gun.G,true);W.pcur=W.cur;W.cur=k;if(p.gun&&p.gun.G&&p.gun.G.g.parent===p.model.g)p.model.g.remove(p.gun.G.g);
+    p.gun=k?{G:W.mk&&W.mk[k]||((W.mk=W.mk||{})[k]=G.make(k)),aim:0,run:0,pit:0,kick:0,trig:0,slide:0,at:V(0,0,0),t:0,put:1,putTo:0}:null;if(k)snd('draw');W.cool=0.3;ammo();back(p);}}
 function snd(n){S.snd(n);}
 // ---- the trigger
 const _f=V(0,0,0),_o=V(0,0,0),_d=V(0,0,0),_m=V(0,0,0),_r=V(0,0,0),_u=V(0,0,0),_w=V(0,0,0),_mw=new T.Matrix4(),UP=V(0,1,0);
@@ -55,7 +56,8 @@ function panic(x,z,r){for(const q of E.peds){if(q.cop||q.puppet||q.mode==='ride'
 function fire(){const p=E.player,g=p.gun;if(!g||!g.G||g.load&&!(g.load.shells&&g.load.n>0))return false;const K=g.G.K,o=W.own[g.G.k];if(W.cool>0)return false;if(g.load){g.load=null;}
   if(o.in<=0){W.cool=.25;if(o.res>0)reload();else{snd('dry');}return false;}
   o.in--;W.cool=60/K.rpm;W.lastShot=E.clock();gunWorld(g);E.camera.getWorldDirection(_f);_o.copy(E.camera.position);const t0=Math.max(.2,(p.x-_o.x)*_f.x+(p.y+1.4-_o.y)*_f.y+(p.z-_o.z)*_f.z+.25),deg=(K.spread[0]+(K.spread[1]-K.spread[0])*(1-ROB.aimW))*(1+W.spread*.8)+(p.spd>1?.5:0);
-  const r=shootFrom(_o,_f,K,deg,p,{t0,from:V(p.x-Math.cos(p.a)*.16,p.y+1.45,p.z+Math.sin(p.a)*.16)});if(r){W.hit=r==='kill'?.34:.2;W.kill=r==='kill';snd('hit');}
+  // (from the muzzle to where the cross is; when a wall stands between the shoulder and the muzzle, the shoulder's side of it gets the bullet)
+  const sh=V(p.x-Math.cos(p.a)*.16,p.y+1.45,p.z+Math.sin(p.a)*.16),bl=_m.clone().sub(sh),ml=bl.length(),bk=S.trace(sh,bl.divideScalar(ml||1),ml,{not:p,player:false}),r=shootFrom(_o,_f,K,deg,p,{t0,from:bk.kind==='none'||bk.t>=ml-.02?_m.clone():sh});if(r){W.hit=r==='kill'?.34:.2;W.kill=r==='kill';snd('hit');}
   S.flashAt(_m,_d,K);S.shotSound(g.G.k,_m,true);if(!K.pump){const q=g.G.info.eject;S.eject(V(q[0],q[1],q[2]).applyMatrix4(g.G.g.matrixWorld),_r,_u,_d,K.cal,_w.set(p.mvx||0,0,p.mvz||0));}else W.pump=.001;
   g.kick=1;g.shotT=0;g.trig=1;W.up+=K.kick[0];W.side+=rnd(-1,1)*K.kick[1];W.spread=Math.min(1,W.spread+.22);W.shake=Math.max(W.shake||0,K.pellets?.24:.07);ROB.crime('fire',p.x,p.z);if(!(W.pan>0)){W.pan=.5;panic(p.x,p.z,45);}if(ROB.mpFire)ROB.mpFire(g.G.k);ammo();return true;}
 function reload(){const p=E.player,g=p.gun;if(!g||!g.G||g.load)return;const K=g.G.K,o=W.own[g.G.k];if(o.in>=K.mag||o.res<=0)return;
@@ -63,22 +65,22 @@ function reload(){const p=E.player,g=p.gun;if(!g||!g.G||g.load)return;const K=g.
 function magFall(g){if(g!==E.player.gun){return;}const m=g.G.parts.mag;gunWorld(g);const q=new T.Quaternion();g.G.g.getWorldQuaternion(q);const d=g.G.info.magdir,p=V(d[0],d[1],d[2]).multiplyScalar(.17).add(m.userData.p0).applyMatrix4(g.G.g.matrixWorld);S.dropMesh(m,p,q,_u.clone().multiplyScalar(-1.1));}
 function magIn(g){snd('magin');if(g!==E.player.gun)return;const o=W.own[g.G.k],n=Math.min(g.G.K.mag-o.in,o.res);o.in+=n;o.res-=n;ammo();save();}
 // ---- the gun's own clockwork, for anybody's hands: the kick, the slide, the pump, the reload
-function works(g,dt){const K=g.G.K;g.t+=dt;g.kick*=Math.exp(-dt*(K.long?13:15));if(g.kick<.004)g.kick=0;g.trig=Math.max(0,(g.trig||0)-dt*9);if(g.shotT!==undefined){g.shotT+=dt;if(K.pump){const t=g.shotT-.26;g.slide=t<0?0:t<.16?t/.16:t<.24?1:Math.max(0,1-(t-.24)/.16);g.pumpBack=g.slide;if(g.slide===0&&t>.3)g.shotT=undefined;}
+function works(g,dt){const K=g.G.K;g.t+=dt;if(g.put===undefined)g.put=1;g.put+=clamp((g.putTo||0)-g.put,-dt/0.30,dt/0.28);g.kick*=Math.exp(-dt*(K.long?13:15));if(g.kick<.004)g.kick=0;g.trig=Math.max(0,(g.trig||0)-dt*9);if(g.shotT!==undefined){g.shotT+=dt;if(K.pump){const t=g.shotT-.26;g.slide=t<0?0:t<.16?t/.16:t<.24?1:Math.max(0,1-(t-.24)/.16);g.pumpBack=g.slide;if(g.slide===0&&t>.3)g.shotT=undefined;}
       else{const t=g.shotT/K.slideT;g.slide=t<.35?t/.35:Math.max(0,1-(t-.35)/.65);if(t>1){g.slide=0;g.shotT=undefined;}}}}
 // ---- each frame, after the camera
 function tick(dt){const p=E.player;S.tick(dt);firesTick(dt);if(!E.playing())return;if(!ROB.started){ROB.started=true;if(ROB.data.m!==undefined)E.setMoney(ROB.data.m);save();}
-  W.t+=dt;W.cool-=dt;W.pan=(W.pan||0)-dt;W.spread=Math.max(0,W.spread-dt*2.2);const g=p.gun,free=!p.car&&!E.riding()&&!(p.down>0)&&!p.act;
-  if(g&&g.G){const K=g.G.K,o=W.own[g.G.k];if(!o){draw(null);return;}g.G.g.visible=free||p.down>0;const wantAim=free&&(W.aimKey||W.aimTog)&&!W.wheel,hip=free&&(W.fire||W.hip>0);if(W.fire||W.once)W.hip=.9;W.hip-=dt;ROB.aiming=wantAim||hip;
-    const A=ROB.aiming?1:0;g.aim+=clamp(A-g.aim,-dt*4.2,dt*(hip&&!wantAim?8:5));g.run+=clamp((p.spd>2.4&&!A?1:0)-g.run,-dt*5,dt*4);ROB.aimW+=((wantAim?1:0)-ROB.aimW)*Math.min(1,dt*11);if(ROB.aimW<.003&&!wantAim)ROB.aimW=0;
+  W.t+=dt;W.cool-=dt;W.pan=(W.pan||0)-dt;W.spread=Math.max(0,W.spread-dt*2.2);const free=!p.car&&!E.riding()&&!(p.down>0)&&!p.act;if(p.gun&&p.gun.G){if(!W.own[p.gun.G.k]){draw(null);p.gun.put=1;}if(W.sw&&(p.gun.put>=1||!free))swap();}const g=p.gun;
+  if(g&&g.G){const K=g.G.K,o=W.own[g.G.k];g.G.g.visible=free||p.down>0;const wantAim=free&&(W.aimKey||W.aimTog)&&!W.wheel,hip=free&&(W.fire||W.hip>0);if(W.fire||W.once)W.hip=.9;W.hip-=dt;ROB.aiming=wantAim||hip;
+    const A=ROB.aiming&&!W.sw&&g.put<0.5?1:0;g.aim+=clamp(A-g.aim,-dt*4.2,dt*(hip&&!wantAim?8:5));g.run+=clamp((p.spd>2.4&&!A?1:0)-g.run,-dt*5,dt*4);ROB.aimW+=((wantAim?1:0)-ROB.aimW)*Math.min(1,dt*11);if(ROB.aimW<.003&&!wantAim)ROB.aimW=0;
     // where the cross points: he turns to it, the barrel up or down to it
     const c=E.camera;c.getWorldDirection(_f);if(ROB.aiming){const t0=Math.max(.2,c.position.distanceTo(_w.set(p.x,p.y+1.5,p.z))),h=S.trace(c.position,_f,120,{t0,not:p,fast:true}),sx=p.x-Math.cos(p.a)*.16,sz=p.z+Math.sin(p.a)*.16,dx=h.p.x-sx,dz=h.p.z-sz,d=Math.hypot(dx,dz),cy=Math.atan2(_f.x,_f.z);ROB.over=h.kind==='person'||h.kind==='head'?h.o:null;
         ROB.yaw=d>1.6?Math.atan2(dx,dz):cy;const y=Math.atan2(Math.sin(ROB.yaw-cy),Math.cos(ROB.yaw-cy));ROB.yaw=cy+clamp(y,-.3,.3);const pt=d>1.2?Math.atan2(h.p.y-(p.y+1.5),d):Math.asin(_f.y);g.pit+=(clamp(pt,-.95,.95)-g.pit)*Math.min(1,dt*22);}else{g.pit*=Math.exp(-dt*6);ROB.over=null;}
     works(g,dt);if(K.pump&&W.pump>0){W.pump+=dt;if(W.pump>.30&&!W.pumped){W.pumped=true;snd('pump');gunWorld(g);const q=g.G.info.eject;S.eject(V(q[0],q[1],q[2]).applyMatrix4(g.G.g.matrixWorld),_r,_u,_d,K.cal,null);}if(W.pump>.75){W.pump=0;W.pumped=false;}}
     // the reload goes on; the shotgun's, shell after shell
     if(g.load){const L=g.load;if(!free)g.load=null;else{L.t+=dt;if(L.shells){if(L.t>=L.T*.9&&!L.got){L.got=true;o.in++;o.res--;L.n++;snd('insert');ammo();}if(L.t>=L.T){if(o.in<K.mag&&o.res>0&&!W.fire){L.t-=L.T;L.first=false;L.got=false;}else{g.load=null;g.shotT=.2;snd('pump');W.cool=.45;save();}}}else if(L.t>=L.T)g.load=null;}}
-    if((W.fire&&K.auto||W.once)&&free&&g.aim>.82&&!W.wheel){if(fire()||W.cool<=0)W.once=false;}if(W.once&&(W.onceT=(W.onceT||0)+dt)>.7){W.once=false;}if(!W.once)W.onceT=0;
+    if((W.fire&&K.auto||W.once)&&free&&g.aim>.82&&!W.wheel&&!(g.put>.05)){if(fire()||W.cool<=0)W.once=false;}if(W.once&&(W.onceT=(W.onceT||0)+dt)>.7){W.once=false;}if(!W.once)W.onceT=0;
     if(o.in<=0&&o.res>0&&!g.load&&W.cool<-.12&&free)reload();g.at.set(p.x,p.y+1.3,p.z);}
-  else{ROB.aiming=false;ROB.aimW*=Math.exp(-dt*9);if(ROB.aimW<.003)ROB.aimW=0;}
+  else{if(W.sw)swap();ROB.aiming=false;ROB.aimW*=Math.exp(-dt*9);if(ROB.aimW<.003)ROB.aimW=0;}
   // the camera's kick: up at once, and most of it back by itself
   {const u=W.up*Math.min(1,dt*26);W.up-=u;const s=W.side*Math.min(1,dt*26);W.side-=s;W.back+=u*.62;const b=E.clock()-W.lastShot>.09?W.back*Math.min(1,dt*6.5):0;W.back-=b;if(u||s||b)E.camKick(s*Math.PI/180,(u-b)*Math.PI/180);
     if(W.shake>.002){W.shake*=Math.exp(-dt*8);const c=E.camera;c.position.x+=rnd(-1,1)*W.shake*.05;c.position.y+=rnd(-1,1)*W.shake*.05;c.rotation.z+=rnd(-1,1)*W.shake*.012;}}
@@ -86,8 +88,8 @@ function tick(dt){const p=E.player;S.tick(dt);firesTick(dt);if(!E.playing())retu
   W.dt=(W.dt||0)-dt;if(W.dt<0){W.dt=.5;for(const q of E.peds.slice())if(q.shotDead&&!q.cop){if(q.kn)q.kn.lie=1e9;q.deadT=(q.deadT||0)+.5;const dx=q.x-E.camera.position.x,dz=q.z-E.camera.position.z,l=Math.hypot(dx,dz);E.camera.getWorldDirection(_w);if(q.deadT>20&&(l>70||(dx*_w.x+dz*_w.z)/l<.3)||q.deadT>90)E.removePed(q);}}
   back(p);for(const f of ROB.ticks)f(dt);signs(dt);}
 // the long gun last used goes on his back while another (or none) is in hand
-function back(p){const m=p.model;if(!m||!m.rig)return;if(W.cur&&G.KINDS[W.cur].long)W.lng=W.cur;let k=W.lng;if(!k||!W.own[k])k=W.lng=['rifle','shotgun','smg'].find(k=>W.own[k]);const on=k&&k!==W.cur&&k!==W.want&&!p.car&&!E.riding();if(on&&!G.model(k)){G.load(k);return;}
-  H.sling(m,on?(W.mk&&W.mk[k])||((W.mk=W.mk||{})[k]=G.make(k)):null);}
+function back(p){const m=p.model;if(!m||!m.rig)return;const Ls=W.longs||(W.longs=['smg','shotgun','rifle']);if(W.cur&&G.KINDS[W.cur].long&&Ls[2]!==W.cur){Ls.splice(Ls.indexOf(W.cur),1);Ls.push(W.cur);}const on=!p.car&&!E.riding();let k=null;for(const q of Ls)if(W.own[q]&&q!==W.cur)k=q;const mk=k=>(W.mk&&W.mk[k])||((W.mk=W.mk||{})[k]=G.make(k));
+  if(on&&k&&!G.model(k)){G.load(k);k=null;}H.sling(m,on&&k?mk(k):null);const ps=on&&W.own.pistol;if(ps&&!G.model('pistol')){G.load('pistol');return;}H.belt(m,ps&&W.cur!=='pistol'?mk('pistol'):null,!!ps);}
 // ---- the screen: the cross, the rounds, the wheel
 const el=(id,cls,par,html)=>{const d=document.createElement('div');if(id)d.id=id;if(cls)d.className=cls;if(html)d.innerHTML=html;(par||document.body).appendChild(d);return d;};let Q={};
 function hud(){const st=document.createElement('style');st.textContent=`#rX{position:fixed;left:50%;top:50%;width:0;height:0;pointer-events:none;z-index:3;direction:ltr}#rX[hidden]{display:none}#rX i{position:absolute;background:#fff;box-shadow:0 0 2px #000a;border-radius:1px}#rX.red i{background:#ff5147}

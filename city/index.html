@@ -202,7 +202,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/studio.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -7779,11 +7779,11 @@ const _t4=new Float64Array(16),_t3=new Float64Array(12);
 const THUMB=[[0.75,0.6,0.28],[0.62,0.72,-0.32],[0.12,0.3,-0.95]];
 function fistOf(root,sk){const out=[],V=()=>new THREE.Vector3(),M=new THREE.Matrix4(),s=V(),bind=b=>{const i=sk.bones.indexOf(b);if(i<0)return null;const x={p:V(),q:new THREE.Quaternion()};M.copy(sk.boneInverses[i]).invert().decompose(x.p,x.q,s);x.q.normalize();return x;};
   for(const sd of ['L','R']){const bn=(n,k)=>root.getObjectByName(n+'0'+k+'_'+sd),B=n=>{const b=bn(n,1);return b?bind(b):null;},H=root.getObjectByName('hand_'+sd),hb=H&&bind(H),I=B('index'),K=B('pinky'),D=B('middle');if(!hb||!I||!K||!D)continue;
-    const h=D.p.clone().sub(hb.p).normalize(),a=I.p.clone().sub(K.p);a.addScaledVector(h,-a.dot(h)).normalize();const m=V().crossVectors(a,h);if(V().set(0,0,1).applyQuaternion(I.q).dot(m)*FSG<0)m.negate();const ax=V().crossVectors(h,m);
+    const h=D.p.clone().sub(hb.p).normalize(),a=I.p.clone().sub(K.p);a.addScaledVector(h,-a.dot(h)).normalize();const m=V().crossVectors(a,h);if(V().set(0,0,1).applyQuaternion(I.q).dot(m)*FSG<0)m.negate();const ax=V().crossVectors(h,m);out[sd]={h,a,m};
     for(const n of ['index','middle','ring','pinky','thumb']){let up=null;for(let k=1;k<4;k++){const b=bn(n,k);if(!b)break;const w=bind(b),d=V().set(0,1,0).applyQuaternion(w.q),q=new THREE.Quaternion();
       if(n==='thumb'){const t=THUMB[k-1];q.setFromUnitVectors(d,V().addScaledVector(h,t[0]).addScaledVector(m,t[1]).addScaledVector(a,t[2]).normalize());}
       else{q.setFromUnitVectors(d,h);q.premultiply(new THREE.Quaternion().setFromAxisAngle(ax,[1.4,3.05,4.15][k-1]));}
-      q.multiply(w.q);const pq=up||bind(b.parent).q;out.push({b,q:pq.clone().invert().multiply(q),o:new THREE.Quaternion(),t:n==='thumb'});up=q;}}}
+      q.multiply(w.q);const pq=up||bind(b.parent).q;out.push({b,q:pq.clone().invert().multiply(q),o:new THREE.Quaternion(),t:n==='thumb',w:w.q,pq:bind(b.parent).q,k,sd});up=q;}}}
   return out;}
 let FSG=1;
 function rigOf(p){
@@ -8004,7 +8004,7 @@ function fightPose(p,e,dt,o){
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
   {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}
-    if(e.gun&&e.gun.G&&r.fin.length){if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;r.fin.forEach((f,k)=>f.b.quaternion.copy(f.o).slerp(f.q,Math.max(w,ROBH.finger(e,k))));}}
+    if(e.gun&&e.gun.G&&r.fin.length){if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;ROBH.fingers(r,e);}}
   if(busy){setFlex(p.flex);      // (the shirt's shape for hanging arms goes as the arms come up)
     rigFK(r,L,h);let d=0;for(const [a,b] of [[7,8],[15,16]]){const y=(r.X[a*3+1]-r.X[b*3+1])/Math.max(0.05,Math.hypot(r.X[a*3]-r.X[b*3],r.X[a*3+1]-r.X[b*3+1],r.X[a*3+2]-r.X[b*3+2]));d+=smoothS(0.75,0.97,y)/2;}
     if(d<0.98)for(const [m,i] of p.press)m.morphTargetInfluences[i]*=d;}
