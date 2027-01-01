@@ -200,7 +200,7 @@ body.touch #mpLog{bottom:300px}
 <script src="carmel/carmel.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(/[?&]rob=1/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -2284,6 +2284,7 @@ function tlvStreetShops(){const D=TLVD&&TLVD.st;if(!D||!D.shops)return;
     let x=0,z=0;for(const p of o.rect){x+=p[0]/4;z+=p[1]/4;}
     {const B={o:o.o,f,W:o.W,D:o.D};for(let i=Math.floor((x-14)/32);i<=Math.floor((x+14)/32);i++)for(let j=Math.floor((z-14)/32);j<=Math.floor((z+14)/32);j++){const k=i+'|'+j;if(!TLVST.boxes.has(k))TLVST.boxes.set(k,[]);TLVST.boxes.get(k).push(B);}}
     if(!o.id){TLVST.U.value[2*i].set(o.o[0],o.o[1],f[0],f[1]);TLVST.U.value[2*i+1].set(o.W/2+0.2,o.D+0.3,o.y+o.h+0.45,1);}      // (the ten of the first street, cut out of their walls in the walls' shader)
+    if(window.ROB)ROB.shop(o);
     TLVST.shops.push({o,i,x,z,y:o.y,h:o.h,root:null,busy:false,R:null,spin:null});});
   stAprons();stFarLoad();}
 // (the strip of ground from the sidewalk to a shop that stands back from it: paved like the sidewalk)
@@ -6673,8 +6674,8 @@ function placePed(q,dt){
   // (on a bicycle or a scooter: set against it, city/beach/ride.js; what the bones had is given back after)
   if((q.mode==='led'||q.mode==='still')&&q.own&&q.own.pose){if(!p.rsv)p.rsv=RIDE.rig(p.root,p.T.info.mod),p.rsv.sv=p.rsv.sv||Object.values(p.rsv.b).map(b=>[b,b.position.clone(),b.quaternion.clone()]);const sm=p.T.mod.parts[p.Q.parts[5]];p.rsv.k=1/PEOPLE_S;p.rsv.y=p.rsv.lift=sm&&sm.lift||0;if(q.mode==='still'){if(q.own.tl)p.g.quaternion.premultiply(q.own.tl);p.acc+=dt;if(!p.fresh&&(!p.g.visible||q.dc>18&&p.acc<0.08))return;q.own.pose(p.rsv,q,p.acc);p.acc=0;}else if(dt===0||p.fresh)q.own.pose(p.rsv,q);p.fresh=false;return;}      // (lying on the beach: the same, RIDE.lie)
   if(p.rsv){for(const [b,x,r] of p.rsv.sv){b.position.copy(x);b.quaternion.copy(r);}p.rsv=null;}
-  if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near)tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
-  if(!q.sit&&!(q.till&&q.till.near)&&!p.tsv)fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
+  if(animNPC(p,dt,st)){if(q.till&&q.trig&&q.till.near&&!(q.hup>0))tillPose(q,p);if(q.st&&!q.sit&&Math.abs(q.x-player.x)<14&&Math.abs(q.z-player.z)<14)doorHands(q,p,dt,q.carry||q.hold?{R:1}:null);}
+  if(!q.sit&&(q.hup>0||!(q.till&&q.till.near)&&!p.tsv))fightPose(p,q,dt,{speed:st.speed||0,base:q.base,ground:q.mode!=='ride'});
   placeShopperCarry(q);   // (bent only on a fresh clip pose: never twice)
   if(p.A.Walk&&(st.speed||0)>0.1)q.ph=(p.A.Walk.time/p.A.Walk.getClip().duration)%1;
 }
@@ -6957,6 +6958,7 @@ function makeVis(kind){
   if(paint.userData.roofY)paint.userData.roofY.value=carRoof(kind).glassTop;
   const doorPaint=paint.userData.U?carEnv(carPaintLook(new THREE.MeshPhysicalMaterial({roughness:0.32,metalness:0.45,clearcoat:1,clearcoatRoughness:0.09}),paint.userData.U,
     new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]))):paint;
+  if(window.ROBP){ROBP.paint(paint);if(doorPaint!==paint){doorPaint.userData.pol=paint.userData.pol;ROBP.paint(doorPaint,new THREE.Vector3(X.door_hinge[0],X.door_hinge[1],X.door_hinge[2]));}}
   const add=(parts,parent,pt)=>{for(const q of parts){if(q.name==='Plate')continue;   // (the game draws its own plates there)
     const m=new THREE.Mesh(q.geo,q.name==='Paint'?(pt||paint):q.name==='Lamps'?lamp.mat:q.name==='Glass'?glass:q.mat);m.userData.body=q.name==='Paint';m.userData.noSh=q.name==='Lamps';m.castShadow=!q.mat.transparent&&q.name!=='Lamps';m.receiveShadow=true;parent.add(m);}};
   const near=new THREE.Group(),far=new THREE.Group();bodyG.add(near,far);
@@ -7254,14 +7256,14 @@ function removePed(q){
 }
 // drivers: a few seated people go to the traffic cars nearest the camera
 const DRIVERS=[];
-function hasDriver(c){return c.mode==='ai'||c.mode==='puppet'&&!c.pk&&!c.drv;}
+function hasDriver(c){return c.mode==='ai'||c.cop&&c.crew>0&&!c.boom||c.mode==='puppet'&&!c.pk&&!c.drv;}
 function updateDrivers(){
   if(!NPC_T.length)return;
   if(DRIVERS.length<CAR_POOL&&NPC_T.some(T=>civIds().includes(T.id))){const C=civIds(),p=makePed({T:pick(NPC_T.filter(T=>C.includes(T.id)))});p.g.visible=false;DRIVERS.push({p,car:null,look:{t:0,a:0,want:0}});}
   const near=ALLCARS.filter(c=>hasDriver(c)&&c.vis).map(c=>({c,d:Math.hypot(c.x-camera.position.x,c.z-camera.position.z)}))
     .sort((a,b)=>a.d-b.d).slice(0,DRIVERS.length).map(e=>e.c);
   for(const d of DRIVERS)if(d.car&&(!near.includes(d.car)||!hasDriver(d.car))){d.car.driver=null;d.car=null;unseat(d.p);d.p.g.visible=false;}
-  for(const c of near)if(!c.driver){const d=DRIVERS.find(d=>!d.car);if(!d)break;d.car=c;c.driver=d;seatPerson(d.p,c);}
+  for(const c of near)if(!c.driver){const d=DRIVERS.find(d=>!d.car&&!d.cop===!c.cop);if(!d)continue;d.car=c;c.driver=d;seatPerson(d.p,c);}
   for(const d of DRIVERS)if(d.car&&d.p.npc)npcLOD(d.p,Math.hypot(d.car.x-camera.position.x,d.car.z-camera.position.z));
 }
 // passengers (a computer): in about every third car near by someone sits beside the driver, the people of the street sitting as on a bench
@@ -7985,7 +7987,7 @@ function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=
 const _aq=new Float64Array(4);
 function fightPose(p,e,dt,o){
   if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
-  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft||e.gun&&e.gun.G);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft||e.gun&&e.gun.G||e.hup>0||e.duck>0);
   if(!busy&&!(near&&!o.base))return;
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
@@ -7996,7 +7998,7 @@ function fightPose(p,e,dt,o){
     hurtFeet(r,e,F,dt,L,h,hurt);plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(hurt||(o.speed||0)<0.3)&&(F.guard>0.4||!!A||!!F.react||!!e.push||F.hw>0.02),hurt);}
   if(F&&!(F.doll&&!F.react)&&!(e.act&&ACT[e.act.n])&&!e.kn)bumpFeet(r,e,F,dt,L,h,!!F.sfOn);else if(F&&F.sf)F.sf=null;
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
-  if(e.gun&&e.gun.G)ROBH.hold(r,p,e,dt,o,L,h);      // (a gun in the hands: rob/hold.js)
+  if(e.gun&&e.gun.G)ROBH.hold(r,p,e,dt,o,L,h);if(e.hup>0)ROBH.hands(r,p,e,L,h);if(e.duck>0)ROBH.duck(r,p,e,L,h);      // (a gun in the hands: rob/hold.js)
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
   {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}
@@ -8836,7 +8838,8 @@ function drawMap(){
   {const mk=(x,z,col,r)=>{const dx=x-px,dz=z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
       k=Math.min(1,(W/2-16)/Math.max(1e-6,Math.abs(u)),(H/2-16)/Math.max(1e-6,Math.abs(v)));m.fillStyle=col;m.strokeStyle='#000';m.lineWidth=3;m.beginPath();m.arc(W/2+u*k,H/2+v*k,r,0,7);m.fill();m.stroke();};
     
-    if(MP.on)for(const [,A] of MP.av)if(A.cur)mk(A.cur.x,A.cur.z,MP_COLS[A.col]||'#fff',9);}
+    if(MP.on)for(const [,A] of MP.av)if(A.cur)mk(A.cur.x,A.cur.z,MP_COLS[A.col]||'#fff',9);
+    if(window.ROB)ROB.map(mk,px,pz);}
   mapGoal(m,W,H,S,ang);
   
   const ha=((JSR?JSR.a:player.car?player.car.a:player.a));

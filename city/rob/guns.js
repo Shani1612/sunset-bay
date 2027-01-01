@@ -18,8 +18,8 @@ function load(k){const K=KINDS[k];if(MODEL[k])return MODEL[k];return MODEL[k]=ne
     M.magG=k==='shotgun'?null:mid('mag',B=>new T.Vector3((B.min.x+B.max.x)/2,lerp(B.min.y,B.max.y,0.3),0));if(M.magG&&k==='rifle')M.magG.x=mid('mag',B=>new T.Vector3(lerp(B.min.x,B.max.x,0.6),0,0)).x;
     M.pull=k==='pistol'?mid('slide',B=>new T.Vector3(B.min.x+0.022,B.max.y-0.004,0)):k==='shotgun'?null:mid('charge',B=>B.getCenter(new T.Vector3()));M.icon=icon(P.far.geometry);MODEL[k].m=M;ok(M);},undefined,e=>{delete MODEL[k];no(e);});});}
 // its outline from the side, white, for the screen
-function icon(g){const A=g.attributes.position,I=g.index,c=document.createElement('canvas');g.computeBoundingBox();const B=g.boundingBox,w=B.max.x-B.min.x,h=B.max.y-B.min.y,S=250/w;c.width=256;c.height=Math.ceil(h*S)+6;const x=c.getContext('2d');x.fillStyle=x.strokeStyle='#fff';x.lineWidth=2.6;x.beginPath();
-  for(let i=0;i<I.count;i+=3){for(let k=0;k<3;k++){const v=I.getX(i+k);x[k?'lineTo':'moveTo']((A.getX(v)-B.min.x)*S+3,(B.max.y-A.getY(v))*S+3);}x.closePath();}x.fill();x.stroke();return c.toDataURL();}
+function icon(g){const A=g.attributes.position,I=g.index,c=document.createElement('canvas');g.computeBoundingBox();const B=g.boundingBox,w=B.max.x-B.min.x,h=B.max.y-B.min.y,S=250/w;c.width=256;c.height=Math.ceil(h*S)+6;const x=c.getContext('2d');x.fillStyle=x.strokeStyle='#fff';x.lineWidth=2.6;
+  for(let i=0;i<I.count;i+=3){x.beginPath();for(let k=0;k<3;k++){const v=I.getX(i+k);x[k?'lineTo':'moveTo']((A.getX(v)-B.min.x)*S+3,(B.max.y-A.getY(v))*S+3);}x.closePath();x.fill();x.stroke();}return c.toDataURL();}
 const model=k=>MODEL[k]&&MODEL[k].m||null;
 // a gun to hold: near, its parts (they move); far, one light mesh
 function make(k){const M=model(k);if(!M)return null;const g=new T.Group(),near=new T.Group(),parts={};

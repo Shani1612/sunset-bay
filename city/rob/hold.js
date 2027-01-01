@@ -86,9 +86,14 @@ function hold(r,p,e,dt,o,L,h){const g=e.gun;if(!g||!g.G)return;const K=g.G.K,I=g
   const hq=wq(r,17,_hq),ho=px(r,17,_x);if(w*(1-free)<0.995){_a.copy(R.h).applyQuaternion(hq);_b.copy(R.a).applyQuaternion(hq);_H.copy(_a).multiplyScalar(Math.cos(sl)).addScaledVector(_b,Math.sin(sl));_A.copy(_b).multiplyScalar(Math.cos(sl)).addScaledVector(_a,-Math.sin(sl));basis(_q2.clone(),_H,_A);Q.copy(basis(new T.Quaternion(),_H.clone(),_A.clone()));}
   P.copy(R.c).applyQuaternion(hq).add(ho).addScaledVector(_D.set(1,0,0).applyQuaternion(Q),0.004);
   const s=g.G.g;s.position.copy(P);s.quaternion.copy(Q);s.visible=true;G.setParts(g.G,Math.max(g.slide||0,c&&c.slide||0),c?c.mag||0:0,g.trig||0,c&&c.at||null);}
+// both hands up beside the head, the palms ahead (e.hup 0..1: how far up)
+function hands(r,p,e,L,h){const R=handOf(r,p,1),l=handOf(r,p,0);if(!R||!l||e.kn)return;const w=smooth(0,1,e.hup);E.rigFK(r,L,h);const sh=(e.ph||0)*6.28,t=performance.now()/1000;for(const s of [0,1]){const a=s?15:7,S0=px(r,a,_s),q=s?-1:1,to=V(S0.x+q*0.17,S0.y+0.30+0.012*Math.sin(t*2.1+sh+s),S0.z+0.10);_H.set(q*0.10,1,-0.06);_A.set(-q,0.1,0);handQ(s?R:l,_H,_A,_hR);armTo(r,L,h,a,to,_p1.set(q*1,-0.75,-0.25),_hR.clone(),w);}}
+// down on the haunches, the back bent and the hands over the head (e.duck 0..1)
+function duck(r,p,e,L,h){const R=handOf(r,p,1),l=handOf(r,p,0);if(!R||!l||e.kn)return;const w=smooth(0,1,e.duck);E.rigFK(r,L,h);const X=r.X,a=[X[36],X[37],X[38]],b=[X[60],X[61],X[62]];h[1]-=.50*w;h[2]-=.10*w;E.rigFK(r,L,h);E.legTo(r,L,h,10,a[0]+.05*w,a[1],a[2]+.10*w);E.rigFK(r,L,h);E.legTo(r,L,h,18,b[0]-.05*w,b[1]+.03*w,b[2]-.16*w);E.rigFK(r,L,h);
+  for(const i of [1,2,3]){_q.setFromAxisAngle(_d.set(1,0,0),.27*w);turnBone(r,L,h,i,_q.clone());}_q.setFromAxisAngle(_d.set(1,0,0),.35*w);turnBone(r,L,h,4,_q.clone());const hd=px(r,5,_s).clone();for(const s of [0,1]){const q=s?-1:1,to=V(hd.x+q*.10,hd.y+.10,hd.z-.02);_H.set(-q*.75,.35,-.2);_A.set(0,.2,1);handQ(s?R:l,_H,_A,_hR);armTo(r,L,h,s?15:7,to,_p1.set(q*1,-.1,.5),_hR.clone(),w);}}
 const NEW_A=[NEW(),NEW(),NEW(),NEW()],_P=V(),_Q=new T.Quaternion(),_D=V(),_U=V(),_R=V(),_H=V(),_A=V(),_T=V(),_lp=V(),_p1=V(),_hR=new T.Quaternion(),_hL=new T.Quaternion();
 // how far a finger is closed (k: its place in the list, 3 bones a finger, left hand first): the first finger on the trigger's side stays straighter
 const CL={R:[0.34,0.62,0.66,0.70,0.45],L:[0.52,0.55,0.58,0.6,0.35]},CP={R:[0.34,0.62,0.66,0.70,0.45],L:[0.55,0.6,0.62,0.64,0.4]};
 function finger(e,k){const g=e.gun,C=g.G.K.long?CL:CP,R=k>=15,f=Math.floor((k%15)/3),w=g.S?g.S.w:1;if(!R&&(g.one||!g.G.K.long&&(g.run||0)>0.5))return 0.25*w;let v=C[R?'R':'L'][f];if(R&&f===0)v=lerp(0.18,0.42,Math.max(g.trig||0,(g.aim||0)*0.6));return v*w;}
-window.ROBH={init(e){E=e;},hold,finger,basis};
+window.ROBH={init(e){E=e;},hold,hands,duck,finger,basis};
 })();
