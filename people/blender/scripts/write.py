@@ -32,6 +32,10 @@ def skeleton(s):
         if n in name and p and n!='pelvis':N[name[n]]['translation']=[float(v) for v in R[p].T@(J(n)-J(p))]
         if n not in name:      # (the living face: jaw, eyes, lids)
             N.append(dict(name=n,translation=[float(v) for v in R[p].T@(J(n)-J(p))],rotation=mq(R[p].T@R[n])));name[n]=len(N)-1;N[name[p]].setdefault('children',[]).append(name[n])
+    V_=np.load(W+f'people_{s}.npz');hp=G(hem_at(V_['V'],V_['H']))
+    for n,_ in HEM:N.append(dict(name=n,translation=[float(v) for v in R['pelvis'].T@(hp-J('pelvis'))],rotation=mq(R['pelvis'].T)));name[n]=len(N)-1;N[name['pelvis']].setdefault('children',[]).append(name[n])
+    hq=G(hen_at(V_['V'],V_['H']))
+    for n,_ in HEM2:N.append(dict(name=n,translation=[float(v) for v in hq-hp]));name[n]=len(N)-1;N[name[n.replace('hen_','hem_')]].setdefault('children',[]).append(name[n])
     for x in N:x.pop('scale',None)
     # every clip: the hips at the new legs' height, the soles on the ground as they were
     so=lambda P:{q+S_:P(q+S_)*[1,0,1]+(np.array([0,0,-.05]) if q=='foot' else 0) for S_ in('_L','_R') for q in('foot','toes')}
@@ -68,9 +72,9 @@ def skeleton(s):
         if 'min' in A_:A_['min'],A_['max']=x.min(0).tolist(),x.max(0).tolist()
     # the bind
     sk=j['skins'][0];names=[N[i]['name'] for i in sk['joints']];
-    for n in('jaw','eye_L','eye_R','lid_L','lid_R'):sk['joints'].append(name[n]);names.append(n)
+    for n in['jaw','eye_L','eye_R','lid_L','lid_R']+[q for q,_ in HEM+HEM2]:sk['joints'].append(name[n]);names.append(n)
     ib=np.zeros((len(names),4,4),np.float32)
-    for k,n in enumerate(names):m=np.eye(4);m[:3,:3]=R[n] if n!='root' else Wr['root'][0];m[:3,3]=J(n) if n!='root' else 0;ib[k]=np.linalg.inv(m).T
+    for k,n in enumerate(names):m=np.eye(4);hb=n[:4] in('hem_','hen_');m[:3,:3]=np.eye(3) if hb else R[n] if n!='root' else Wr['root'][0];m[:3,3]=hq if n[:4]=='hen_' else hp if hb else J(n) if n!='root' else 0;ib[k]=np.linalg.inv(m).T
     while len(B)%4:B.append(0)
     j['bufferViews'].append(dict(buffer=0,byteOffset=len(B),byteLength=ib.nbytes));B+=ib.tobytes();j['accessors'].append(dict(bufferView=len(j['bufferViews'])-1,componentType=5126,count=len(names),type='MAT4'));sk['inverseBindMatrices']=len(j['accessors'])-1
     t=dh+O('pelvis')[1]*leg;N[name['pelvis']]['translation']=[0.,float(-J('pelvis')[2]),float(J('pelvis')[1])];j['buffers'][0]['byteLength']=len(B);e=j['asset'].get('extras',{})
@@ -128,11 +132,12 @@ def binary():
     for s in 'MF':
         leg=skeleton(s);X,hides=load(s);pm=json.loads(str(np.load(W+f'people_{s}.npz')['meta']));id_='m_a' if s=='M' else 'f_a';inf=json.loads(json.dumps(old_[id_]));H_=np.load(W+f'people_{s}.npz')['H'];inf['height']=round(float(H_[:,2].max()*0+np.load(W+f'people_{s}.npz')['V'][:,2].max()*SCALE),3);inf['hip']*=leg;inf['walk']['metres']*=leg;inf['run']['metres']*=leg
         for k in('sit_drop','lounge_drop','tread_neck'):inf['seat'][k]*=leg
-        IN[id_]=inf;h=H[s]=dict(bones=NB,shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={},enc=1,phone=acc_phone())
+        IN[id_]=inf;h=H[s]=dict(bones=NB+[q for q,_ in HEM+HEM2],shapes=[f'p{i}' for i in range(len(pm))]+['cap','kippa'],who=pm,info=inf,parts={},enc=1,phone=acc_phone())
         for n,x in X.items():
             fab=x['fab'];q=dict(kind='top' if x['kind']=='dress' else x['kind'],bit=x.get('bit',-1),cell=CELL[fab] if n!='body' else 6,lod=[entry(m['P'],m['F'],m['U'],m['W'],m['D'],m['N'],TILE['skin'] if n=='body' else TILE[fab],m.get('B'),.0004 if x['kind'] in('hair','beard') else .00015) for m in x['m']])
             if x['kind']=='dress':q['dress']=1
             if x.get('cards'):q['cards']=1
+            if x.get('hem'):q['hem']=x['hem']
             if 'lift' in x:q['lift']=round(x['lift']*SCALE,4)
             h['parts'][n]=q
         K=pickle.load(open(W+f'crowd_{s}.pkl','rb'));L=np.load(W+f'crowd_{s}.npz')
@@ -140,7 +145,7 @@ def binary():
             P=[];F=[];U=[];w=[];b=0
             for n,(Wt,sl) in K.items():
                 if n[0]!=v:continue
-                f=L[n+'.F'];P.append(L[n+'.P']);F.append(f+b);U.append(np.full((len(f),3,2),[(sl+.5)/8,.5]));w.append((Wt[L[n+'.fi']]*L[n+'.bw'][...,None]).sum(1));b+=len(P[-1])
+                f=L[n+'.F'];P.append(L[n+'.P']);F.append(f+b);U.append(np.full((len(f),3,2),[(sl+.5)/8,.5]));Wt=np.pad(Wt,((0,0),(0,len(NB)+12-Wt.shape[1])));w.append((Wt[L[n+'.fi']]*L[n+'.bw'][...,None]).sum(1));b+=len(P[-1])
             h['parts']['crowd_'+v]=dict(kind='crowd',bit=-1,cell=8,lod=[entry(np.concatenate(P),np.concatenate(F),np.concatenate(U),np.concatenate(w),None,None,1.)])
         print(s,{k:[(e['nv'],e['nf'],e['rep']) for e in v['lod']] for k,v in h['parts'].items() if k in('body','jeans','tee','crop','crowd_a','crowd_b')})
     j=json.dumps(H,separators=(',',':')).encode();j+=b' '*(-len(j)%4);open(C+'people2/parts.bin','wb').write(struct.pack('<I',len(j))+j+bytes(buf));json.dump(IN,open(C+'people2/npcs.json','w'));print('parts.bin',round((len(j)+len(buf))/1e6,2),'MB')

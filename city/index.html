@@ -6587,7 +6587,7 @@ function animNPC(p,dt,o){
   const W=p.A.Walk,R=p.A.Run;
   W.timeScale=clamp((o.speed||0)/p.T.vWalk,0.7,1.35);R.timeScale=clamp((o.speed||0)/p.T.vRun,0.7,1.5);if(gt){W.timeScale=gt.w;R.timeScale=gt.r;}
   if(p.w.Walk>0.01&&p.w.Run>0.01){const [a,b]=p.w.Run>p.w.Walk?[R,W]:[W,R];b.time=a.time/a.getClip().duration*b.getClip().duration;}
-  if(o.back)W.timeScale*=-1;fightRestore(p);if(gt)PP2.unpose(p);p.mixer.update(dt);if(gt)PP2.pose(p,(p.w.Idle||0)+(p.w.Walk||0)+(p.w.Run||0)*.4,(p.w.Phone||0)+(p.w.SitPhone||0));
+  if(o.back)W.timeScale*=-1;fightRestore(p);if(gt)PP2.unpose(p);p.mixer.update(dt);if(gt)PP2.pose(p,(p.w.Idle||0)+(p.w.Walk||0)+(p.w.Run||0)*.4,(p.w.Phone||0)+(p.w.SitPhone||0)),PP2.hem(p,dt,o);
   setPress(p);setFlex(p.flex);return true;
 }
 // ---- the hips' flex shapes on the shirt (export_player.py: HipFlex_L/R, weighted by each thigh's flexion from the

@@ -7,6 +7,20 @@ from scipy.spatial import cKDTree
 import body as Y,bones as BN,gen,fit
 W=os.environ['PW']+'/';C='/'.join(os.path.abspath(__file__).split('/')[:-4])+'/city/assets/';I=Y.I;nz=lambda v:v/(np.linalg.norm(v,axis=-1,keepdims=True)+1e-12);SCALE=1.9/1.75
 NB=[n for n in BN.NAMES if n!='root']
+# six bones round the waist that no clip moves: the game swings them, and a hem, a skirt and a jacket hang on them. Name, and where it stands (0 in front, to the person's left)
+HEM=[('hem_FL',35),('hem_L',90),('hem_BL',145),('hem_BR',-145),('hem_R',-90),('hem_FR',-35)];HEM2=[(n.replace('hem_','hen_'),a) for n,a in HEM]      # (and a second ring at the knees, for what is longer)
+def hen_at(V,H):p=hem_at(V,H);p[2]=H[I('calf_L')][2];return p
+def hem_at(V,H):return np.array([0,H[I('thigh_L')][1],H[I('thigh_L')][2]+.11*V[:,2].max()/1.76])
+def hemmed(P,Wt,V,H,kind,ext):      # a cloth's share on them: all of a skirt, a little of a shirt's edge
+    p=hem_at(V,H);k=V[:,2].max()/1.76;tw=np.clip((Wt[:,[i for i,x_ in enumerate(NB) if x_[:5] in('spine','pelvi','thigh','calf_')]].sum(1)-.5)/.4,0,1);h=p[2]-P[:,2];sm=lambda t:(lambda t:t*t*(3-2*t))(np.clip(t,0,1))
+    f=sm((h-.05*k)/(.19*k)) if ext else .30*sm((h+.01*k)/(.16*k));f=f*tw;az=np.degrees(np.arctan2(P[:,0],-(P[:,1]-p[1])));A=np.array([a for _,a in HEM],float);w=np.zeros((len(P),6))
+    d=np.abs((az[:,None]-A+180)%360-180);o=np.argsort(d,1)[:,:2];r=np.arange(len(P));a,b=d[r,o[:,0]],d[r,o[:,1]];w[r,o[:,0]]=b/(a+b);w[r,o[:,1]]=a/(a+b)
+    # (at most two others beside them: four bones a point)
+    K=Wt.copy();lo=np.argsort(-K,1)[:,2:];np.put_along_axis(K,lo,np.where(f[:,None]>.01,0,np.take_along_axis(K,lo,1)),1);K/=K.sum(1,keepdims=True);X_=np.concatenate([K*(1-f)[:,None],w*f[:,None]],1)
+    pr=None;g_=sm((H[I('calf_L')][2]+.05*k-P[:,2])/(.11*k))[:,None] if ext else 0*f[:,None];X_=np.concatenate([X_[:,:len(NB)],X_[:,len(NB):]*(1-g_),X_[:,len(NB):]*g_],1)
+    if ext:      # (how far out it hangs there, at rest: three heights, six ways round)
+        hm=h[f>.5].max();pr=dict(h=[round(float(hm*q*SCALE),4) for q in(.5,.75,.97)],R=[[round(float(np.percentile(R_,40)*SCALE),4) if len(R_:=np.hypot(P[:,0],P[:,1]-p[1])[(np.abs(h-hm*q)<.05)&(np.abs((az-a_+180)%360-180)<24)]) else .15 for a_ in A] for q in(.5,.75,.97)],E=[[round(float(np.percentile(np.hypot(P[:,0],P[:,1]-p[1])[(np.abs(h-hm*q)<.05)&(np.abs(np.abs(az)-a_)<16)],30)*SCALE),4) for a_ in(15,165)] for q in(.5,.75,.97)])      # (E: the same over the legs themselves, in front and behind)
+    return X_,pr
 # who there is: age and build, spread out; the faces come from the seed
 WHO={'M':[(3,22,-.35),(11,27,.05),(21,31,.35),(34,36,-.1),(47,43,.6),(52,52,.25),(68,63,.1),(74,74,-.2),(85,24,.15),(96,29,-.5),(103,39,.0),(118,48,-.15)],
      'F':[(5,20,-.3),(14,24,.0),(23,28,.3),(37,33,-.15),(41,38,.55),(58,47,.1),(66,58,.35),(79,71,.0),(82,26,-.5),(91,30,.1),(109,42,-.2),(112,35,.75)]}
@@ -159,7 +173,7 @@ def parts(s):
                 d=d*.5+.5*a/dg
             k=np.maximum(((d0-d)*nn).sum(-1,keepdims=True),0);d=d+nn*k*.9
         if str(z['kind'])!='shoes':    # (on every person at least 6 mm outside the skin under it: a waistband the flesh came through)
-            bf=np.array([[q[0],q[1],q[2]] for q in Y.F]);wz=H[I('spine01')][2];lo=np.where(P[:,2]<wz+.06,.013,.006) if str(z['kind'])=='top' else .006      # (a top over the waistband, the waistband close to the waist)
+            bf=np.array([[q[0],q[1],q[2]] for q in Y.F]);wz=H[I('spine01')][2];lo=np.where(P[:,2]<wz+.06,.013,.006) if str(z['kind'])=='top' else np.where(P[:,2]>P[:,2].max()-.07,.0105,.006) if float(z['hemz'])>0 and str(z['kind'])=='bottom' else .006      # (a top over the waistband, the waistband close to the waist)
             bk=np.clip((P[:,2]-P[:,2].max()+.09)/.03,0,1)
             for j in range(len(d)):
                 X_=V+D[j,:n];bn=np.zeros_like(X_);kk=np.cross(X_[bf[:,1]]-X_[bf[:,0]],X_[bf[:,2]]-X_[bf[:,0]])
@@ -167,7 +181,7 @@ def parts(s):
                 bn=nz(bn)
                 for _ in range(2):
                     C=P+d[j];T=cKDTree(X_).query(C,k=8)[1];nn_=nz(bn[T].sum(1));gap=((C[:,None]-X_[T[:,:4]])*nn_[:,None]).sum(-1).min(1);d[j]+=nn_*np.clip(lo-gap,0,.03)[:,None]
-                    if str(z['kind'])=='bottom':d[j]-=nn_*(np.clip(gap-.009,0,.01)*bk)[:,None]
+                    if str(z['kind'])=='bottom':d[j]-=nn_*(np.clip(gap-(.0125 if float(z['hemz'])>0 else .009),0,.01)*bk)[:,None]
         if str(z['kind']) in('top','dress'):      # (over the chest the cloth spans smoothly, it never clings to the skin's relief)
             tr_=Y.reg(1);tz=H[I('spine03')][2];q_=tr_[(V[tr_,0]>.04)&(V[tr_,2]>tz-.09)&(V[tr_,2]<tz+.09)];ap=V[q_[V[q_,1].argmin()]];r_=np.minimum(np.linalg.norm(P-ap,axis=1),np.linalg.norm(P-ap*[-1,1,1],axis=1));kw=np.clip((.095-r_)/.045,0,1)[:,None]
             for j in range(len(d)):
@@ -200,7 +214,10 @@ def parts(s):
         hid_=z['hide'].copy()
         if str(z['kind']) in('top','dress'):hid_[tr_[np.minimum(np.linalg.norm(V[tr_]-ap,axis=1),np.linalg.norm(V[tr_]-ap*[-1,1,1],axis=1))<.052]]=True      # (covered by any top: that skin is taken out)
         for tk,(P,d,Fq,uv,W_) in enumerate(PK):
-          Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else {}
+          if str(z['kind']) in('top','dress','bottom') and (str(z['kind'])!='bottom' or float(z['hemz'])>0) and not tk:
+            W_,pr=hemmed(P,W_,V,H,str(z['kind']),float(z['hemz'])>0)
+          else:pr=None
+          Ft,Ut=tri(Fq,uv);q=dict(lift=float(z['lift'])) if g in SHOE else dict(hem=pr) if pr else {}
           put(g.replace(':','_')+('_in' if tk else ''),str(z['kind']),P,Ft,Ut,W_,d,str(z['fab']),g if g in SHOE else f'{s}_{g.replace(":","_")}',hide=hid_,lod=max(260,int(len(Ft)*.30)),**q)
     # (any top hangs outside any trousers or skirt, on every person)
     def nrm(Q,F):
