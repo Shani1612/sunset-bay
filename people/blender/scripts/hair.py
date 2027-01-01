@@ -72,7 +72,7 @@ def cards(h,G,w,strip,ncross=1,seed=0,roll=.35,taper=.75,out=None,root_w=.8,v0=0
 # ---- the styles. Each returns a list of layers of cards (see cards()); +x is the person's left, -y the front
 def proj(v,n):return v-(v*n).sum(-1,keepdims=True)*n
 def topness(h,P,a=.060,b=.022):return np.clip((P[:,2]-(h.J['top'][2]-a))/(a-b),0,1)
-def crop(h,top=.028,side=.010,fwd=1.,lift=.35,seed=1,swirl=.25,sp=(.0122,.0108,.0120),mask=None,w=1.,mess=.05,nap=.006,part=None,back=0.):
+def crop(h,top=.028,side=.010,fwd=1.,lift=.35,seed=1,swirl=.25,sp=(.0122,.0108,.0120),mask=None,w=1.,mess=.05,nap=.006,part=None,back=0.,wv=0.):
     """short hair: forward (or back) from the crown on top, down at the sides, shorter towards the edge"""
     R=[]
     for l,(s_,strip,off) in enumerate(zip(sp,((0,1),(1,2),(2,3,4)),(.0022,.0045,.0065))):
@@ -81,7 +81,8 @@ def crop(h,top=.028,side=.010,fwd=1.,lift=.35,seed=1,swirl=.25,sp=(.0122,.0108,.
             up=nz(p-crown)*[.55,1,1]+sw+np.array([0,-fwd,0]) if fwd>0 else np.array([.25,-fwd,.55])+0*p
             if part is not None:up=np.stack([np.sign(P[:,0]-part)*1.,np.full(len(P),-.25+back),np.full(len(P),.25)],1)
             sd=np.stack([0*t,np.where(P[:,1]<h.cy,-.18,.05),-np.ones(len(t))],1);return nz(proj(nz(up)*t[:,None]+sd*(1-t[:,None]),n)+1e-9)
-        G=h.grow(P,N,L,f,off+.35*lift*L*t,lift=lift*(.35+.65*t[:,None]),stiff=.45,grav=.05,n=4 if top<.035 else 6,seed=l);G+=g.normal(0,mess*.06,(len(P),1,3))*np.linspace(0,1,G.shape[1])[None,:,None]*(.3+t[:,None,None])
+        G=h.grow(P,N,L,f,off+.35*lift*L*t,lift=lift*(.35+.65*t[:,None]),stiff=.45,grav=.05,n=4 if top<.035 else 6 if top<.07 else 9,seed=l);G+=g.normal(0,mess*.06,(len(P),1,3))*np.linspace(0,1,G.shape[1])[None,:,None]*(.3+t[:,None,None])
+        if wv:G=wave(G,np.full(len(P),wv),.06,seed+l,np.floor(P[:,0]/.02)*1.7+np.floor(P[:,1]/.03))
         wd=(.0135,.0110,.0085)[l]*w*(.8+.4*g.random(len(P)))*(.72+.28*t)*np.where(h.line(P)<.008,.7,1);st=np.array(strip)[g.integers(0,len(strip),len(P))];st=np.where(h.line(P)<.007,4+(g.random(len(P))<.5),st);v1=np.clip(.25+L/.06,.3,1.);v0=np.clip(1-L/.075,.05,.62)[:,None,None];R.append(cards(h,G,wd,st,1,seed+l,.22+.2*l,taper=.6,v0=v0,v1=1.))
     return R
 def wave(G,R_,pitch,seed,lock=None,start=.15):      # the guides wound as curls: lock: curls shared by neighbours
@@ -95,7 +96,10 @@ def long_(h,length=.33,part=.006,wavy=0.,pitch=.10,seed=3,vol=1.,back=.35,sp=(.0
         # (it ends on a line across the back, longer at the front)
         drop=P[:,2]-(h.J['chin'][2]-(length-.13));L=np.clip(drop,.06,1)*(1+.10*t)+.045*t+.05*fr*t;L*=1-np.abs(g.normal(0,cut+.03*l,len(P)))
         def f(p,n,u,sg=sg,fr=fr,t=t):
-            low=np.clip((h.J['top'][2]-.030-p[:,2])/.06,0,1)[:,None];a=np.stack([sg*1.,.25+frame*.55*fr,0*sg+.10],1);face=np.clip((h.J['eye_L'][1]+.060-p[:,1])/.03,0,1)*(p[:,2]>h.J['chin'][2]-.02);b=np.stack([.16*sg*(p[:,2]>h.J['chin'][2]+.06)-.05*sg*(p[:,2]<h.J['chin'][2]),back*.35+face*.9*frame,-np.ones(len(sg))],1);return nz(proj(nz(a)*(1-low)+b*low,n)+b*.12*low)
+            low=np.clip((h.J['top'][2]-.030-p[:,2])/.06,0,1)[:,None];a=np.stack([sg*1.,.25+frame*.55*fr,0*sg+.10],1);face=np.clip((h.J['eye_L'][1]+.060-p[:,1])/.03,0,1)*(p[:,2]>h.J['chin'][2]-.02);b=np.stack([.07*sg*(p[:,2]>h.J['chin'][2]+.06)-.05*sg*(p[:,2]<h.J['chin'][2]),back*.35+face*.9*frame,-np.ones(len(sg))],1);
+            # (past the jaw it hangs: in front of the shoulder or behind it, and in towards the neck)
+            dn=np.clip((h.J['chin'][2]+.035-p[:,2])/.05,0,1)[:,None];x=np.abs(p[:,0]);ahead=P[:,1]<h.cy-.005;c=np.stack([-sg*np.clip((x-.055)/.05,-.1,1)*.75,np.where(ahead,-.42,.38)*np.clip((x-.03)/.04,0,1)*(p[:,2]>h.J['chin'][2]-.12),-np.ones(len(sg))],1)
+            return nz((proj(nz(a)*(1-low)+b*low,n)+b*.12*low)*(1-dn)+nz(c)*dn)
         off=(.003,.0068,.0105)[l]*vol+.004*vol*t;G=h.grow(P,N,L,f,off,lift=.30+.12*vol,stiff=.42,grav=.55,n=n,cloth=.016+.004*l,hug=.8,seed=l)
         if wavy:
             lk=(np.floor(P[:,0]/.028)*2.1+np.floor(P[:,1]/.03)*1.3+np.floor(P[:,2]/.05)*.7) if curl_lock else None;G=wave(G,wavy*(.8+.4*g.random(len(P))),pitch,seed+l,lk)
@@ -104,7 +108,7 @@ def long_(h,length=.33,part=.006,wavy=0.,pitch=.10,seed=3,vol=1.,back=.35,sp=(.0
 def pulled(h,tie,seed=5,sp=(.0135,.016),off=(.0032,.0055)):      # hair combed tight to a tie
     R=[];tie=np.asarray(tie,float)
     for l in range(2):
-        g=np.random.default_rng(seed*10+l);P,N=h.roots(sp[l],seed*10+l,lo=-.0005);k=9;t=np.linspace(0,1,k)[None,:,None];end=tie+g.normal(0,.0055,(len(P),3));G=P[:,None]*(1-t)+end[:,None]*t;q=G.reshape(-1,3);j=h.st.query(q)[1];v=h.V[h.skull[j]];n_=h.N[h.skull[j]];sd=((q-v)*n_).sum(1);tt=np.repeat(t[0,:,0][None],len(P),0).ravel();o=off[l]*np.minimum(1,tt*3)+.008*np.clip((tt-.75)/.25,0,1)-.0015*(tt==0);q=q+n_*(o-sd)[:,None]*np.where(tt<.9,1,(1-tt)/.1)[:,None];G=q.reshape(G.shape)
+        g=np.random.default_rng(seed*10+l);P,N=h.roots(sp[l],seed*10+l,lo=-.0005);k=12;t=np.linspace(0,1,k)[None,:,None];end=tie+g.normal(0,.0055,(len(P),3));G=P[:,None]*(1-t)+end[:,None]*t;q=G.reshape(-1,3);j=h.st.query(q)[1];v=h.V[h.skull[j]];n_=h.N[h.skull[j]];sd=((q-v)*n_).sum(1);tt=np.repeat(t[0,:,0][None],len(P),0).ravel();o=off[l]*np.clip(.35+tt*5,0,1)+.008*np.clip((tt-.75)/.25,0,1);q=q+n_*(o-sd)[:,None]*np.where(tt<.9,1,(1-tt)/.1)[:,None];G=q.reshape(G.shape)
         for _ in range(2):G[:,1:-1]=G[:,1:-1]*.5+.25*(G[:,:-2]+G[:,2:])
         ed=h.line(P)<.007;R.append(cards(h,G,(.0165,.012)[l]*np.where(ed,.7,1),np.where(ed,np.where(g.random(len(P))<.5,4,3),g.integers(0,3,len(P))+l),1,seed+l,.10+.1*l,taper=.45))
     return R
@@ -138,11 +142,11 @@ def styles(h):
     S={'buzz':lambda:crop(h,.012,.010,lift=.30,sp=(.0105,.0105,.016),w=.8,seed=1),
      'crop':lambda:crop(h,.036,.026,lift=.30,seed=2,w=.95),
      'volume':lambda:crop(h,.058,.027,fwd=-.75,lift=.58,seed=3,mess=.10,sp=(.0120,.0110,.014),w=1.1),
-     'medium':lambda:long_(h,.145,part=.018,wavy=.0045,pitch=.085,seed=4,vol=1.25,n=10,cut=.05,frame=1.05),
+     'medium':lambda:crop(h,.085,.055,fwd=-.8,lift=.42,seed=4,mess=.16,sp=(.0120,.0112,.013),w=1.25,wv=.0035),
      'bob':lambda:long_(h,.150,part=-.014,seed=5,vol=1.15,n=10,cut=.012,frame=.75,back=.15),
      'straight':lambda:long_(h,.36,part=.004,seed=6),
      'wavy':lambda:long_(h,.37,part=-.012,wavy=.0085,pitch=.105,seed=7,vol=1.3,n=20,cut=.03),
-     'curly':lambda:long_(h,.265,part=.010,wavy=.0105,pitch=.040,seed=8,vol=2.3,n=30,cut=.07,strips=((6,0),(6,7),(7,7)),wd=(.020,.019,.018),curl_lock=False),
+     'curly':lambda:long_(h,.265,part=.010,wavy=.0095,pitch=.056,seed=8,vol=2.1,n=34,cut=.07,strips=((6,0),(6,7),(7,7)),wd=(.020,.019,.018),curl_lock=False),
      'afro':lambda:afro(h,.066),
      'shortcurl':lambda:afro(h,.034,seed=12,side=.45),
      'ponytail':lambda:pulled(h,low)+tail(h,np.array(low)+[0,.008,.002],[0,1,-.1],.26)+[ring(h,np.array(low)+[0,.010,0],[0,1,-.2])],
@@ -151,16 +155,16 @@ def styles(h):
      'bun':lambda:pulled(h,np.array(high)+[0,.006,-.02],8)+bun(h,np.array(high)+[0,.020,-.012]),
      'halfbald':lambda:crop(h,.016,.016,lift=.25,seed=13,mask=half)}
     return S
-def bun(h,c,r=.030,n=34,seed=4):
+def bun(h,c,r=.029,n=52,seed=4):
     g=np.random.default_rng(seed);G=[];O=[];c=np.asarray(c,float)
     for i in range(n):
-        ax=nz(np.array([g.normal(0,.5),1.,g.normal(.2,.5)]));a=nz(np.cross(ax,g.normal(size=3)));b=np.cross(ax,a);t=np.linspace(0,1,12)*g.uniform(3.2,5.5)+g.uniform(0,6);la=g.uniform(-.8,.8);o=(np.cos(t)[:,None]*a+np.sin(t)[:,None]*b)*np.cos(la)+ax*np.sin(la);o=nz(o);G.append(c+o*r*[1.1,.8,1.05]*g.uniform(.93,1.05));O.append(o)
+        ax=nz(np.array([g.normal(0,.5),1.,g.normal(.2,.5)]));a=nz(np.cross(ax,g.normal(size=3)));b=np.cross(ax,a);t=np.linspace(0,1,12)*g.uniform(3.2,5.5)+g.uniform(0,6);la=g.uniform(-1.3,1.3);o=(np.cos(t)[:,None]*a+np.sin(t)[:,None]*b)*np.cos(la)+ax*np.sin(la);o=nz(o);G.append(c+o*r*[1.1,.8,1.05]*g.uniform(.93,1.05));O.append(o)
     return [cards(h,np.stack(G),.016,g.integers(0,3,n),1,seed,.1,taper=.7,out=np.stack(O))]
 def afro(h,L,seed=9,side=.8):
     R=[]
-    for l,(sp,o) in enumerate(((.0145,.55),(.0135,.85),(.0150,1.))):
+    for l,(sp,o) in enumerate(((.0135,.55),(.0118,.85),(.0122,1.))):
         g=np.random.default_rng(seed*10+l);P,N=h.roots(sp,seed*10+l,lo=-.001);t=topness(h,P,.11,.03);e=np.clip(h.line(P)/.03,.35,1);l_=L*o*(side+(1-side)*t)*e*(.85+.25*g.random(len(P)));d=nz(N*.9+nz(P-h.c)*.6+g.normal(0,.22,P.shape));k=7;s=np.linspace(0,1,k)[None,:,None];G=P[:,None]+d[:,None]*l_[:,None,None]*s+np.array([0,0,-.10])*l_[:,None,None]*s**2;G=wave(G,.0042*np.minimum(1,l_/.03),.024,seed+l,None,0.)
-        R.append(cards(h,G,.024*(.8+.4*g.random(len(P)))*np.clip(l_/.035,.55,1.1),np.where(g.random(len(P))<.6,7,6),1,seed+l,1.5,taper=.9,root_w=.6))
+        R.append(cards(h,G,.017*(.8+.4*g.random(len(P)))*np.clip(l_/.035,.6,1.1),np.where(g.random(len(P))<.6,7,6),1,seed+l,1.5,taper=.9,root_w=.6))
     return R
 if __name__=='__main__':
     import time;texture(W+'hair.png');o=dict(np.load(W+'hair.npz')) if len(sys.argv)>1 and os.path.exists(W+'hair.npz') else {}

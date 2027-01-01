@@ -59,7 +59,7 @@ def main(s):
     yf=Y-seam[:,1].min();cheek=np.interp(Y,[seam[:,1].min(),seam[:,1].max(),J['head'][1]-.012],[sz+.004,sz+.006,sz+.062]);jl=np.interp(Y,[chin[1],J['head'][1]],[chin[2]-.022,chin[2]-.006])
     beard=S(-.006,.006,cheek-Z)*S(-.014,.004,Z-jl)*(Y<J['head'][1]+.004);mous=S(.0,.004,dz-hu*.9)*S(0,.005,(tip[2]-.013)-Z)*(1-S(xm*1.0,xm*1.35,X))*front;side_=S(-.004,.004,hl_*H+chin[2]+.02-Z)*((az>68)&(az<88))*S(0,.02,Z-sz-.03);soul=1-.75*bl([xm*.55,ly.max()*0+seam[:,1].min(),sz-.016],.008)
     stub=np.clip(np.maximum(np.maximum(beard,mous*.95),side_)*soul*(1-lip)*(1-ear)*head*(1-S(-.002,.002,-dz+0)*0),0,1);stub*=np.clip(1-lip*1.5,0,1)
-    dots=cells(.00105,41);hairdot=(1-S(.16,.34,dots))*.75+.25;rs=stub*hairdot;gs=scalp*(.55+.45*(1-S(.2,.42,cells(.0012,42))))
+    dots=cells(.00105,41);hairdot=(1-S(.16,.34,dots))*.75+.25;rs=stub*hairdot;gs=scalp*(.78+.22*(1-S(.2,.42,cells(.0012,42))))
     # eyebrows, hair by hair: drawn in the picture, each from its root along the brow's own flow
     hp=np.argwhere(head);tr=cKDTree(np.stack([X[head],Y[head],Z[head]],1));px=lambda p:hp[tr.query(p)[1]][...,::-1].astype(float)
     bim=Image.new('L',(4160,4160));d=ImageDraw.Draw(bim);hw=.0 if s=='M' else .0012;cnt=900 if s=='M' else 620
