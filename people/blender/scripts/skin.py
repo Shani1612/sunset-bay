@@ -42,12 +42,13 @@ def main(s):
     ck=np.array([eye[0]*1.18,eye[1]+.006,eye[2]-.036]);bd+=.17*bl(ck,.021)+.26*bl(tip+[.006,.008,.002],.014)+.10*bl(tip+[.014,.02,-.002],.010)+.07*bl([0,chin[1]-.01,chin[2]+.016],.018)+.05*bl([eye[0],eye[1],eye[2]+.055],.03)
     ear=np.isin(R,(4,5))&ok;bd+=.24*ear;L-=.03*ear
     lid=np.exp(-(np.linalg.norm(np.stack([X,Y,Z],-1)-eye,axis=-1)/.0185)**4)*ok;bd+=.16*lid;me+=.05*lid;under=bl([eye[0]-.006,eye[1]-.008,eye[2]-.016],.0105,(1.5,2,.8));bd+=.08*under;me+=.16*under;L-=.030*under
+    rv=B['ringL'].astype(float);rv[rv<0]=9;rv[np.unique(F[fs==2])]=np.minimum(rv[np.unique(F[fs==2])],0);rg=np.full((N,N),9.);rg[ok]=(rv[VI[T[:,:3]]]*bw[ok]).sum(1);wl=1-S(.35,1.15,rg);bd+=.34*wl;L-=.10*wl;ll=np.exp(-((rg-1.3)/.55)**2)*S(-.002,.002,Z-eye[2]);L-=.11*ll;me+=.14*ll;uq=(1-S(2.5,5,rg))*S(-.001,.003,Z-eye[2]);me+=.16*uq;L-=.05*uq;bd+=.05*uq      # (the wet edge of the lids, and the lashes' dark roots)
     for k in('lowerarm_L','calf_L'):r_=.05 if k[0]=='l' else .07;bd+=.13*bl(J[k]+[0,.03 if k[0]=='l' else -.045,0],r_*.8);me+=.07*bl(J[k]+[0,.03 if k[0]=='l' else -.045,0],r_)
     for f in('index','middle','ring','pinky','thumb'):
         for i,r_ in((1,.011),(2,.009),(3,.007)):q=J[f'{f}0{i}_L'];bd+=.16*bl(q,r_);me+=.10*bl(q,r_*.8)
         bd+=.13*bl(J[f'{f}_tip_L'],.012)
     bd+=.20*bl(J['toes_L'],.05)+.10*bl(J['foot_L']+[0,.05,-.05],.04)
-    frk=cells(.0055,11);face=np.clip(bl([eye[0]*.8,eye[1],eye[2]-.02],.05)+bl([.15,.03,J['upperarm_L'][2]],.12),0,1);keep=noise(.011,12)>.35;me+=.55*(1-S(.10,.17,frk))*face*keep*.55;me+=.9*(1-S(.035,.05,cells(.055,13)))      # (freckles, a few moles)
+    frk=cells(.0048,11);face=np.clip(bl([eye[0]*.8,eye[1],eye[2]-.02],.05)+bl([.15,.03,J['upperarm_L'][2]],.12),0,1);keep=noise(.011,12)>.35;me+=.34*(1-S(.06,.15,frk))*face*keep*.55;me+=.9*(1-S(.035,.05,cells(.055,13)))      # (freckles, a few moles)
     L=np.where(lip>0,L*(1-lip*.15)+lip*.0,L);bd=bd*(1-lip)+lip*(1.02+.05*mid);me=me*(1-lip)+lip*.66
     wr=J['hand_L'];vein=np.zeros((N,N))      # (veins on the back of the hand and inside the wrist: a little cooler)
     zone=bl((wr+J['middle01_L'])/2,.055)+bl(wr*[1,1,1]+[-.02,0,.05],.05);v1=np.abs(noise(.021,21,1));vein=(1-S(.02,.22,v1))*np.clip(zone,0,1);bd-=.10*vein;L-=.018*vein
@@ -91,7 +92,16 @@ def main(s):
         return h*1000      # mm
     # millimetres a texel, from the map itself
     dx=np.linalg.norm(np.gradient(P,axis=1),axis=-1);mmt=np.median(dx[head])*1000;mmb=np.median(dx[ok&~head])*1000;px_mm=np.where(head,mmt,mmb);print(s,'mm a texel: head %.2f body %.2f'%(mmt,mmb))
-    ro=.50+.02*low-.10*bl([0,eye[1],eye[2]+.055],.035)-.12*bl(tip+[0,.006,.004],.016)+.05*bl(ck,.025)-.13*lip-.05*lid+.05*(~head)+.03*fine;
+    plate=np.zeros((N,N))      # (the nails: on the back of the fingers' and toes' last regions, where the sculpt has its own plate)
+    nv=np.zeros((N,N,3));gx_,gy_=np.gradient(P,axis=1),np.gradient(P,axis=0);nv=np.cross(gy_,gx_);nv/=np.linalg.norm(nv,axis=-1,keepdims=True)+1e-12;nv*=-np.sign(nv[bl(tip,.006)>.5][:,1].mean());print(s,'nose normal',nv[bl(tip,.006)>.5].mean(0).round(2))
+    hb=np.cross(J['middle01_L']-J['hand_L'],J['index01_L']-J['pinky01_L']);hb/=np.linalg.norm(hb);hb*=np.sign(hb[0])      # (the back of the hand looks away from the body)
+    for f in('index','middle','ring','pinky','thumb'):
+        t_,b_=J[f'{f}_tip_L'],J[f'{f}03_L'];u=(t_-b_)/np.linalg.norm(t_-b_);d=hb-(hb@u)*u
+        if f=='thumb':d=np.cross(u,np.cross(J['index01_L']-J['thumb01_L'],u));d=hb*.55-d/np.linalg.norm(d)*.45-(hb*.55@u)*u
+        d/=np.linalg.norm(d);q=P-t_;al=q@u;sd=q@np.cross(u,d);w_=.0068 if f=='thumb' else .0044 if f=='pinky' else .0053;l_=.0125 if f=='thumb' else .0100;e_=((sd/w_)**2)**1.3+(np.abs(al+l_*.52+.0006)/(l_*.52))**2.6;plate=np.maximum(plate,(1-S(.82,1.06,e_))*(nv@d>.35)*np.isin(R,range(64,84)))
+    print(s,'nail texels',int((plate>.5).sum()),'max',float(plate.max()),'back of the hand',hb.round(2));
+    L=L+plate*.055;bd=bd*(1-plate*.25)+plate*.06;me=me*(1-.35*plate)
+    ro=.50+.02*low-.10*bl([0,eye[1],eye[2]+.055],.035)-.12*bl(tip+[0,.006,.004],.016)+.05*bl(ck,.025)-.20*plate-.13*lip-.05*lid+.05*(~head)+.03*fine;
     sv=lambda a,f,m='RGB':Image.fromarray((np.clip(a,0,1)*255+.5).astype(np.uint8),m).save(W+f)
     for k,old in(('n',0),('o',1)):
         h=relief(old);gy,gx=np.gradient(h);gx,gy=gx/px_mm,gy/px_mm;st=G(ok.astype(np.float32),1.2)>.985;gx,gy=gx*st,gy*st

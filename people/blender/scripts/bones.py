@@ -8,5 +8,5 @@ for S in 'LR':
 B+=[('neck','spine03','neck','head'),('head','neck','head','top')]
 for S in 'LR':B+=[('thigh_'+S,'pelvis','thigh_'+S,'calf_'+S),('calf_'+S,'thigh_'+S,'calf_'+S,'foot_'+S),('foot_'+S,'calf_'+S,'foot_'+S,'toes_'+S),('toes_'+S,'foot_'+S,'toes_'+S,'toe_tip_'+S)]
 BODY=[b[0] for b in B]
-B+=[('jaw','head','jaw','chin'),('eye_L','head','eye_L',None),('eye_R','head','eye_R',None),('lid_L','head','eye_L',None),('lid_R','head','eye_R',None)]
+B+=[('jaw','head','jaw','chin'),('eye_L','head','eye_L',None),('eye_R','head','eye_R',None),('lid_L','head','lid_L',None),('lid_R','head','lid_R',None)]
 NAMES=[b[0] for b in B];PAR=[NAMES.index(b[1]) if b[1] else -1 for b in B]

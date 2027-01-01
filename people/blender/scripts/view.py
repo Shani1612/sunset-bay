@@ -23,7 +23,7 @@ for i,it in enumerate(L['items']):
         for P2,G in C:
             o=mesh('w',P2,G,S._mat('under',(.16,.165,.175),.95),1);x=o.modifiers.new('t','SOLIDIFY');x.thickness=.0025;x.offset=1;obs.append(o)
         if it['key']+'_eye' in D.files:
-            er=it.get('er',.0121)
+            er=it.get('er',.0118)
             for c in D[it['key']+'_eye']:
                 o=mesh('e',np.array(EY['V'])*er+c,EY['F'],eye);obs.append(o);u=o.data.uv_layers.new();u.data.foreach_set('uv',[x for p in o.data.polygons for v in p.vertices for x in EY['uv'][v]])
                 obs.append(mesh('c',np.array(EY['C'])*er+c,EY['G'],cor))

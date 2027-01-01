@@ -13,7 +13,7 @@ def eye(n=28):
     m=len(V)-1;ring=np.r_[np.repeat(np.arange(len(r)),n)];rad=np.r_[r[ring],0];k=np.r_[ring,0]
     # the picture: the iris takes the middle, the white what is round it (by the angle from the front)
     ang=np.degrees(np.arccos(np.clip(-V[:,1]/np.linalg.norm(V,axis=1),-1,1)));d=np.where(k<=5,rad/IR*.25,.25+(ang-29)/75*.25);a=np.arctan2(V[:,2],V[:,0]);uv=np.stack([.5+np.cos(a)*d,.5+np.sin(a)*d],1);uv[m]=.5
-    t=np.radians([6,14,22,29,34,38]);h=np.r_[1.075,1.062,1.038,1.01,1.0025,.996];C,G=rings(np.sin(t)*h,-np.cos(t)*h,n);C[-1]=[0,-1.077,0];return (V,F,uv),(C,G)
+    t=np.radians([6,14,22,29,34,38]);h=np.r_[1.045,1.038,1.024,1.008,1.0025,.996];C,G=rings(np.sin(t)*h,-np.cos(t)*h,n);C[-1]=[0,-1.046,0];return (V,F,uv),(C,G)
 def texture(path,n=512,seed=3):
     from PIL import Image
     g=np.random.default_rng(seed);y,x=(np.mgrid[0:n,0:n]+.5)/n-.5;r=np.hypot(x,y)*4;a=np.arctan2(-y,x);t=(a/(2*np.pi))%1      # r: 1 at the iris' edge, 2 at the back

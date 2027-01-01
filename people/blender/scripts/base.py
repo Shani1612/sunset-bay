@@ -63,9 +63,19 @@ def joints(s):
         g=1 if S=='L' else -1;c=lp(V,t,a);kn=lp(V,a,l);an=lp(V,l,ft)
         J['thigh_'+S]=f(g*abs(c[0])*1.02,c[1]+.004,waist-.055*k);J['calf_'+S]=kn;J['foot_'+S]=an+f(0,-.006,.006)
         b_=lp(V,ft,to);J['toes_'+S]=b_;T=reg(V,[to]);J['toe_tip_'+S]=reg(V,[46 if S=='L' else 36]).mean(0)
-        J['eye_'+S]=out[f'eye{s}{S}']
+        J['eye_'+S]=out[f'eye{s}{S}'];J['lid_'+S]=J['eye_'+S]+f(0,-.0016,-.0030)      # (the lid turns about a point lower than the ball's middle: it has to clear the cornea)
     p18=reg(V,[18]);J['crotch']=f(0,0,p18[np.abs(p18[:,0])<.004][:,2].min());m=reg(V,[7,8]);J['mouth']=m.mean(0);J['jaw']=f(0,eL[:,1].min()-.004,eL[:,2].min()+.012)
     return J
 JJ={s:{n:[round(float(x),5) for x in p] for n,p in joints(s).items()} for s in 'MF'}
 json.dump(JJ,open(W+'joints.json','w'),indent=1);np.savez(W+'base.npz',**out)
 for n in ('pelvis','spine01','spine02','spine03','neck','head','clavicle_L','upperarm_L','lowerarm_L','hand_L','index01_L','index02_L','index_tip_L','thumb01_L','thigh_L','calf_L','foot_L','toes_L','chin','top','crotch','eye_L'):print(n,JJ['M'][n],JJ['F'][n])
+# the rings round each eye, from the lid's inner edge (0) out over the lid (1, 2, ...): the lids' weights, lashes and redness use them
+Ad=defaultdict(set)
+for ek in E:a,b=tuple(ek);Ad[a].add(b);Ad[b].add(a)
+for S,r in (('L',2),('R',3)):
+    rs=set(np.unique(F[fs==r]).tolist());ring=np.full(len(fs)*2,-1)[:len(out['VM'])];cur={v for v in rs if any(w not in rs for w in Ad[v])};seen=set(rs)
+    for i in range(9):
+        ring[sorted(cur)]=i;cur={w for v in cur for w in Ad[v]}-seen;seen|=cur
+    out['ring'+S]=ring      # (lidring)
+    for i in range(9):q=(out['VM'][ring==i]-np.array(JJ['M']['eye_'+S]))*1000;print(S,i,len(q),'z %.1f..%.1f x %.1f..%.1f r %.1f'%(q[:,2].min(),q[:,2].max(),q[:,0].min(),q[:,0].max(),np.linalg.norm(q,axis=1).mean())) if S=='L' else 0
+np.savez(W+'base.npz',**out)

@@ -53,7 +53,8 @@ fr=np.clip((J['jaw'][1]+.012-V[:,1])/.03,0,1);nk=np.clip((V[:,2]-(J['chin'][2]-.
 xm=np.abs(V[seam,0]).max();low=pts([22])&(V[:,2]>mid[2]-.02)&(V[:,1]<V[seam,1].max());jw[low]=np.maximum(jw[low],np.clip((xm*1.05-np.abs(V[low,0]))/(xm*.35),0,1));jw[pts([8])]=1;jw[pts([7])]=0;jk=jw.copy()
 up_=pts([17])&(V[:,2]>mid[2]-.004)&(np.abs(V[:,0])<xm*.9)&(V[:,1]<V[seam,1].max());jw[up_]=0;jw=smooth(jw[:,None],3)[:,0];jw[pts([8])&~pts([22])]=1;jw[pts([7])]=0;jw[up_]*=.15;jw[low&(np.abs(V[:,0])<xm*.6)]=1
 for S in 'LR':
-    e=J['eye_'+S];r=np.linalg.norm(V-e,axis=1);z=V[:,2]-e[2];fz=(V[:,1]<e[1]);L=np.clip((.0215-r)/.007,0,1)*np.clip((z+.0005)/.0025,0,1)*fz*pts([2 if S=='L' else 3]);X*=(1-L)[:,None];X[:,I('lid_'+S)]+=L
+    ring=B['ring'+S];e=J['eye_'+S];q=V-e;r0=ring==0;xs=q[r0];a_,b_=xs[xs[:,0].argmin()],xs[xs[:,0].argmax()];zc=np.interp(q[:,0],[a_[0],b_[0]],[a_[2],b_[2]])      # (the line between the eye's corners)
+    L=np.array([1,1,.97,.72,.38,.12,0,0,0,0])[ring]*np.clip((q[:,2]-zc+.0006)/.0030,0,1);X*=(1-L)[:,None];X[:,I('lid_'+S)]+=L
 X[:,I('head')]-=0;X*=(1-jw)[:,None];X[:,I('jaw')]+=jw
 # four bones a point
 o4=np.argsort(-X,1)[:,:4];w=np.take_along_axis(X,o4,1);w/=w.sum(1,keepdims=True);np.savez(W+'weights.npz',b=o4.astype(np.uint8),w=w.astype(np.float32))

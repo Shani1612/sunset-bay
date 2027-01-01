@@ -28,7 +28,7 @@ def lips(s,V1):
     u,d=np.interp(V[:,0],X,U),np.interp(V[:,0],X,D);gap=np.clip(u-d+.0011,0,.007)*np.clip((xm*1.10-np.abs(V[:,0]))/(xm*.14),0,1);low=np.clip(jw*2-.5,0,1)
     f=np.where(low>.5,np.exp(-(np.clip(d-V[:,2],0,1)/.0085)**2),np.exp(-(np.clip(V[:,2]-u,0,1)/.0075)**2))*(V[:,1]<V[seam,1].max()+.02)
     o=np.zeros_like(V);o[:,2]=gap*f*(low*.56-(1-low)*.48);return o
-LID={'M':(14,7),'F':(14,6)}      # (degrees: the upper lid hangs lower than in the sculpt and the lower stands higher, so that both touch the iris)
+LID={'M':(7,4),'F':(4,3)}      # (degrees: the upper lid hangs lower than in the sculpt and the lower stands higher, so that both touch the iris)
 def propor(V,H,P):
     """scales whole bones: P name (or start of a name): (along, across)"""
     n=len(BN.NAMES);R=np.zeros((n,3));R[:]=H;out=np.zeros_like(V);M=[None]*n
@@ -52,20 +52,16 @@ def make(s,sh=None,prop=None,mix=True):
         for b in ('eye_','lid_'):H[I(b+S)]+=m
     for S in 'LR':
         w=(WW*(WB==I('lid_'+S))).sum(1)[:,None];c=H[I('lid_'+S)];ld=(sh or {}).get('lid',0)
-        q=V-c;r=np.linalg.norm(q,axis=1);lw=(np.clip((.021-r)/.006,0,1)*np.clip((-.0005-q[:,2])/.003,0,1)*(q[:,1]<0)*np.isin(np.arange(len(V)),reg(2 if S=='L' else 3,17)))[:,None]
+        q=V-c;r=np.linalg.norm(q,axis=1);g_=B['ring'+S];zc=q[g_==0][:,2].mean();lw=(np.array([1,1,.8,.5,.25,.1,0,0,0,0])[g_]*np.clip((zc-q[:,2]-.001)/.003,0,1))[:,None]
         V+=w*(q@rotm((1,0,0),np.radians(LID[s][0]+ld)).T-q)+lw*(q@rotm((1,0,0),-np.radians(LID[s][1]+ld*.3)).T-q)
     P=dict(PROP[s]);P.update(prop or {});V,H=propor(V,H,P);V*=SIZE[s];H*=SIZE[s];z=V[:,2].min();V[:,2]-=z;H[1:,2]-=z;return V,H
 def lashes(s,V,H,seed=5):
     """each lash a thin curved blade of two triangles, rooted on the lids' edge: points, faces, (bone of each point)"""
     g=np.random.default_rng(seed);P=[];F_=[];K=[]
     for S,rg in (('L',2),('R',3)):
-        v0=B['V'+s].astype(float);c0=np.array(JJ[s]['eye_'+S]);c=H[I('eye_'+S)];r=reg(rg);q=v0[r]-c0;d=np.linalg.norm(q,axis=1);sg=1 if S=='L' else -1
+        c=H[I('eye_'+S)];sg=1 if S=='L' else -1;rr=np.where(B['ring'+S]==1)[0];q=V[rr]-c;zc=q[:,2].mean()
         for up in (1,-1):
-            m=(q[:,1]<-.003)&(q[:,2]*up>-.004)&(d<.0150);rr=r[m];qq=q[m];E=[]
-            for b in np.linspace(-.0125,.0125,15):
-                k=np.abs(qq[:,0]-b)<.0016
-                if k.any():i=np.where(k)[0];E.append(rr[i[np.argmin(qq[i,2]*up-.35*qq[i,1]*-1)]])
-            E=list(dict.fromkeys(E));L=V[E];n=(150 if s=='F' else 120) if up>0 else 60;t=np.sort(g.random(n))*(len(L)-1);i=np.minimum(t.astype(int),len(L)-2);root=L[i]+(L[i+1]-L[i])*(t-i)[:,None]
+            k=(q[:,2]-zc)*up>-.0012;E=rr[k][np.argsort(q[k][:,0])];L=V[E];n=(150 if s=='F' else 120) if up>0 else 60;t=np.sort(g.random(n))*(len(L)-1);i=np.minimum(t.astype(int),len(L)-2);root=L[i]+(L[i+1]-L[i])*(t-i)[:,None]
             for o in root:
                 u=np.clip((o[0]-c[0])*sg/.012,-1,1);le=((.0088 if s=='F' else .0070) if up>0 else .0042)*(.72+.28*np.clip(u+.55,0,1))*g.uniform(.75,1.1);dr=np.array([sg*(.18+.55*u)+g.normal(0,.10),-1,.18*up+g.normal(0,.06)]);dr/=np.linalg.norm(dr);cu=np.array([0,0,1.])*up
                 a=o+np.array([0,-.0004,0]);b_=a+dr*le*.55+cu*le*.16;e=a+dr*le*.88+cu*le*.52;w=np.array([1,0,0])*.00011;j=len(P);P+=[a-w,a+w,b_-w*.8,b_+w*.8,e];F_+=[[j,j+1,j+3],[j,j+3,j+2],[j+2,j+3,j+4]];K+=[I('lid_'+S) if up>0 else I('head')]*5
