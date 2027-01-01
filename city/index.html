@@ -6466,7 +6466,7 @@ function ppMerge(T,Q,l){
     for(let i=0;i<V;i++){
       const o=map?map[i]:i;if(o<0)continue;const a=(b+o)*3,z=(b+o)*4,s=i*3;let x=Ps[s]/16000,y=Ps[s+1]/16000,w=Ps[s+2]/16000;
       for(const [d,m] of D){x+=d[s]*m;y+=d[s+1]*m;w+=d[s+2]*m;}
-      if(y>wy){const m=8.5e-5*Math.min(1,(y-wy)/0.05);x-=Ns[s]*m;w-=Ns[s+2]*m;}
+      if(y>wy){const m=(PP2?2e-5:8.5e-5)*Math.min(1,(y-wy)/0.05);x-=Ns[s]*m;w-=Ns[s+2]*m;}
       if(R.flat){       // (hair pressed flat under a hat)
         x-=Ns[s]*3.4e-5;y-=Ns[s+1]*3.4e-5;w-=Ns[s+2]*3.4e-5;}
       if(R.tuck&&R.tuck[i]){x-=Ns[s]*5.5e-5;y-=Ns[s+1]*5.5e-5;w-=Ns[s+2]*5.5e-5;}

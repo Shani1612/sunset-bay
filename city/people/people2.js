@@ -57,12 +57,13 @@ window.PP2=(()=>{
   P.SKIN=`if(pk==1.0){vec3 c=texture2DGradEXT(ppSD,vUv,pdx,pdy).rgb,m=texture2DGradEXT(ppSM,vUv,pdx,pdy).rgb,o3=texture2DGradEXT(ppSO,vUv,pdx,pdy).rgb;pn=mix(texture2DGradEXT(ppSN,vUv,pdx,pdy).rgb,o3,vT.b);vec3 hc=vH.rgb*vH.rgb*1.5;
     float me=clamp(vT.r*(0.55+0.9*c.b)+(c.b-0.5)*0.10,0.0,1.3),bl=clamp(vT.g*c.g*2.0,0.0,3.0)*(1.0-0.45*vT.r);
     vec3 a=vec3(0.80,0.64,0.54)*exp(-(me*vec3(1.50,2.10,2.75)+bl*vec3(0.10,0.52,0.42)))*(0.5+c.r);a*=1.0-vT.b*0.10*(c.b*2.0-0.8);
-    float k=m.r*vH.a*0.62;a=mix(a,hc*0.55+a*0.16,k);k=min(m.g*1.2*vT.a,0.96);a=mix(a,hc*0.9+a*0.06,k);k=min(m.b*1.15,0.93);a=mix(a,hc*0.75+a*0.03,k);diffuseColor.rgb=a;ppSkin=1.0;}`;
+    float k=m.r*vH.a*0.62;a=mix(a,hc*0.55+a*0.16,k);k=min(m.g*1.9*vT.a,0.97);a=mix(a,hc*0.8+a*0.03,k);ppSc=k;pn.b=mix(pn.b,1.0,k);k=min(m.b*1.15,0.93);a=mix(a,hc*0.75+a*0.03,k);diffuseColor.rgb=a;ppSkin=1.0;}`;
   // the joined material's shader, changed where hair and eyes are drawn: strands' edges by coverage (MSAA), their two highlights along the strand
   P.frag=f=>{const R=(a,b)=>{if(!f.includes(a))throw new Error('people2: '+a.slice(0,40));f=f.replace(a,b);};
     R('if(m.r*(1.0+lv*0.22)<0.46+(pk==2.0?vT.a*0.45:0.0))discard;','float ha=m.r*(1.0+lv*0.20)-(pk==2.0?vT.a*0.35:0.0);ha=clamp((ha-0.38)/max(fwidth(ha),0.08)+0.5,0.0,1.0);if(ha<0.06)discard;diffuseColor.a=ha;ppDp=m.b;');
-    R('float ppSkin=0.0','vec3 ppT=vec3(0.0,1.0,0.0);float ppDp=1.0;float ppSkin=0.0');
+    R('float ppSkin=0.0','vec3 ppT=vec3(0.0,1.0,0.0);float ppDp=1.0;float ppSc=0.0;float ppSkin=0.0');
     R('normal=normalize(S*l','ppT=normalize(T);if(pk==2.0)normal*=faceDirection;normal=normalize(S*l');
+    R('if(pk==2.0)material.specularColor*=0.4;','if(pk==2.0)material.specularColor*=0.4;material.specularColor*=1.0-0.9*ppSc;');
     R('#include <lights_fragment_end>',`#include <lights_fragment_end>
     #if NUM_DIR_LIGHTS>0
     if(pk==2.0){vec3 E=reflectedLight.directDiffuse/max(material.diffuseColor,vec3(0.012)),hL=directionalLights[0].direction,hH=normalize(hL+geometry.viewDir);float sh=(ppDp-0.5)*0.22;
