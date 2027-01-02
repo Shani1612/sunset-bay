@@ -197,6 +197,15 @@ def shed(s, b):                                                                #
     for i in range(-14, 15):
         for j in range(-8, 9): p = c + u * i * 13 + v * j * 11; (i + j) % 2 == 0 and g.buffer(-3).contains(Point(p).buffer(2.5)) and s.boxat(p, tuple(u), (-2.4, -.8), (2.4, .8), H - .5, H - .15, '#dfeaee', 'met')
     s.roofkit(g, H - .5, rg, 2600)
+def onwall(s, p0, d, o_):                                                      # (pieces on a wall: along a0..a1, out from t0 to t, y0..y1; only the faces one can see)
+    n = (-d[1] * o_, d[0] * o_); pt = lambda a, t, y: (p0[0] + d[0] * a + n[0] * t, y, p0[1] + d[1] * a + n[1] * t)
+    def quad(v, c, m): v = v if o_ > 0 else v[::-1]; s.face(v, c, m, [(0, 0), (1, 0), (1, 1), (0, 1)])
+    def bx(a0, a1, t, y0, y1, c, m='plain', t0=0):
+        c = hexc(c); quad([pt(a0, t, y0), pt(a0, t, y1), pt(a1, t, y1), pt(a1, t, y0)][::-1], c, m)
+        if t - t0 > .1:
+            quad([pt(a0, t0, y0), pt(a0, t0, y1), pt(a0, t, y1), pt(a0, t, y0)][::-1], c, m); quad([pt(a1, t, y0), pt(a1, t, y1), pt(a1, t0, y1), pt(a1, t0, y0)][::-1], c, m); quad([pt(a0, t, y1), pt(a0, t0, y1), pt(a1, t0, y1), pt(a1, t, y1)][::-1], c, m)
+            if y0 > 1.5 and t - t0 > .3: quad([pt(a0, t, y0), pt(a1, t, y0), pt(a1, t0, y0), pt(a0, t0, y0)][::-1], c * .8, m)
+    return bx
 def hangar(s, b):                                                              # (a great door of sliding leaves on one end, an arched roof)
     g = poly(b); G = b['g']; m = g.minimum_rotated_rectangle; C = np.array(m.exterior.coords)[:4]; e = C[1] - C[0]; f = C[3] - C[0]; (e, f, o) = (e, f, C[0]) if np.hypot(*e) >= np.hypot(*f) else (f, e, C[0]); L, W = np.hypot(*e), np.hypot(*f); u, v = e / L, f / W; h = b['g1'] + max(11, min(b['h'], 17)); rise = W * .09; N = 12; P = lambda a, t: tuple(o + u * a + v * t); arc = lambda t: h + rise * math.sin(pi * t / W)
     cc = u[0] * v[1] - u[1] * v[0] > 0
@@ -204,7 +213,28 @@ def hangar(s, b):                                                              #
         t0, t1 = W * i / N, W * (i + 1) / N; q = [P(0, t0), P(L, t0), P(L, t1), P(0, t1)]; y = [arc(t0), arc(t0), arc(t1), arc(t1)]; V = [(p[0], k, p[1]) for p, k in zip(q, y)]; s.face(V[::-1] if cc else V, W3, 'seam', ([(0, t0 / 4), (L / 4, t0 / 4), (L / 4, t1 / 4), (0, t1 / 4)])[::-1 if cc else 1])
         for a, k in ((0, 0), (L, 1)): p, r = P(a, t0), P(a, t1); V = [(p[0], h, p[1]), (r[0], h, r[1]), (r[0], arc(t1), r[1]), (p[0], arc(t0), p[1])]; s.face(V if bool(k) != cc else V[::-1], W3 * .95, 'corr', [(t0 / 3, 0), (t1 / 3, 0), (t1 / 3, .5), (t0 / 3, .5)])
     s.wall(Polygon([P(0, 0), P(L, 0), P(L, W), P(0, W)]), G - .6, h, 'corr')
-    for k in range(8): a = L * (.06 + .88 * k / 8); s.boxat(P(a, W), tuple(u), (0, -.1 if k % 2 else -.25) if cc else (0, -.3), (L * .108, .35 if k % 2 else .5), b['g1'], h - 1.6, '#aeb8bd' if k % 2 else '#c3cbce', 'met'); s.boxat(P(a, W), tuple(u), (L * .01, .3), (L * .098, .54), h - 5, h - 3, '#26363f', 'met')
+    # (its other walls: a concrete foot, a frame every bay, a row of high windows, a colour's line, doors for people, pipes from the gutter)
+    rg = random.Random(b['id']); col = rg.choice(['#3f6f95', '#7a848a', '#4b7a63', '#a5573c']); base = b['g1']
+    for p0, d, ln, door in ((P(0, 0), u, L, 0), (P(0, 0), v, W, 1), (P(L, 0), v, W, 2)):
+        nn = np.array((-d[1], d[0])); o_ = -1 if nn @ (np.array(P(L / 2, W / 2)) - np.array(p0)) > 0 else 1; bx = onwall(s, p0, d, o_)
+        bx(0, ln, .06, G - .6, base + 1.1, '#9b9a95'); bx(0, ln, .05, h - 1.7, h - 1.0, col); n = max(2, round(ln / 7.5)); w = ln / n
+        for k in range(n + 1): a = min(max(k * w, .2), ln - .2); bx(a - .16, a + .16, .24, base + 1.1, h - .1, '#b4bcbf', 'met')
+        for k in range(n):
+            if h - base > 9: bx(k * w + .7, k * w + w - .7, .09, h - 4.3, h - 2.5, '#22313a', 'met'); [bx(k * w + .7 + (w - 1.4) * q / 3 - .03, k * w + .7 + (w - 1.4) * q / 3 + .03, .13, h - 4.3, h - 2.5, '#c3c8c9') for q in range(4)]
+            if k % 4 == 1: bx(k * w + 2, k * w + 3.1, .12, base, base + 2.2, '#4c585e'); bx(k * w + 1.7, k * w + 3.4, 1.0, base + 2.45, base + 2.55, '#aab0b2', 'met')
+            if k % 4 == 3 and w > 6: bx(k * w + 1.2, k * w + 5.2, .1, base, base + 4.2, '#8d979c'); [bx(k * w + 1.2, k * w + 5.2, .14, base + q * .6, base + q * .6 + .05, '#6e787d') for q in range(1, 7)]
+        if not door: bx(-.3, ln + .3, .38, h - .12, h + .1, '#aeb6b8', 'met')
+    # (the great door: eight leaves on two rails, each a frame with cross-bars and a row of panes, a small door in one of them)
+    d = u; p0 = P(0, W); nn = np.array((-d[1], d[0])); o_ = -1 if nn @ (np.array(P(L / 2, W / 2)) - np.array(p0)) > 0 else 1; bx = onwall(s, p0, d, o_)
+    D0, D1, w = L * .05, L * .95, L * .9 / 8; H1 = h - 1.6; bx(D0 - .3, D1 + .3, .75, H1, H1 + .55, '#8d979c', 'met'); bx(D0 - .3, D1 + .3, .7, G - .4, base + .05, '#8b8a86'); bx(0, L, .05, H1 + .75, h - .1, col)
+    for a0, a1 in ((0, D0 - .3), (D1 + .3, L)): bx(a0, a1, .06, G - .6, base + 1.1, '#9b9a95')
+    for k in range(8):
+        a = D0 + k * w; t = .5 if k % 2 else .25; c = '#aab5ba' if k % 2 else '#b9c2c5'; bx(a, a + w - .04, t, base + .05, H1, c, 'met'); e = t + .06; n = max(2, round((H1 - base) / 2.6))
+        for q in (a, a + w - .26): bx(q, q + .22, e, base + .05, H1, '#8c979d', 'met', t)
+        for q in range(n + 1): y = base + .05 + (H1 - base - .25) * q / n; bx(a + .22, a + w - .26, e, y, y + .16, '#8c979d', 'met', t)
+        y = base + .05 + (H1 - base - .25) * (n - 2) / n + .35; m_ = max(2, round(w / 1.5)); ww = (w - .9) / m_
+        for q in range(m_): bx(a + .45 + q * ww, a + .45 + q * ww + ww - .14, t + .03, y, y + 1.5, '#1f2f38', 'met', t)
+        if k == 2: bx(a + w / 2 - .5, a + w / 2 + .5, t + .05, base + .08, base + 2.15, '#55636a', 'plain', t)
 def punched(s, r, y0, n, wide):                                              # (rows of windows, each with its sill; a tall glass strip by the stairs)
     for a, e in zip(r, r[1:] + r[:1]):
         L = math.dist(a, e); d = np.subtract(e, a) / max(L, .01)
