@@ -47,7 +47,7 @@ def houses(all_=False):
     for h in O:
         if h['kind'] not in ('yes', 'building'): continue
         p = h['g'].representative_point(); z = {Z[q][0] for q in ZT.query(p, 'intersects')}; a = h['g'].area; k = None
-        if F.contains(p): k = 'public' if a < 400 or h['h'] > 9 else 'hangar'
+        if F.contains(p): k = 'office' if a < 400 or h['h'] > 9 else 'hangar'
         elif 'yard' in z: k = 'industrial' if h['h'] < 13 or a > 1500 else 'office'
         elif 'trade' in z: k = 'office' if h['h'] > 7 and a < 2500 else 'warehouse'
         elif 'farm' in z and (a > 180 or 'yes' == h['kind'] and h['h'] < 4.5): k = 'barn'

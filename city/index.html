@@ -3665,7 +3665,7 @@ function tlvDetail(t,ms){
           if(KIT)P('AC',s+0.4,ya-0.05,0,1,1);else tlvBox(D,ax,az,ux,uz,nx,nz,s,s+0.8,0,0.28,ya,ya+0.55,P7,AC,'k',[st.fh,0.8,71,W],[[0,0],[0.8,0],[0.8,0.55],[0,0.55]]);}
       }
       // (the ground floor's wall, between its windows: old plaster, grime, notices, a spray can's tags)
-      if(!pilR&&(st.type===0||st.type===2)&&TLVSTG)for(let i=0;i<=nb;i++){const s=clamp(0.5+i*bx,0.75,L-0.75),q=tlvH(ax>1311?i*7+'g'+k+'_'+b.id+'q':b.id+'g'+k+'_'+i);if(q>(ax>1311?0.3:0.62))continue;const wd=Math.min(1.5,0.46*bx);
+      if(!pilR&&(st.type===0||st.type===2)&&TLVSTG)for(let i=0;i<=nb;i++){const s=clamp(0.5+i*bx,0.75,L-0.75),q=tlvH(ax>1311?i*7+'g'+k+'_'+b.id+'q':b.id+'g'+k+'_'+i);if(q>(ax>1311?0.3:0.62)||q<0.25&&/^ap/.test(b.id))continue;const wd=Math.min(1.5,0.46*bx);
         if(q<0.13)P('@'+(22+Math.floor(q*46)),s,y0+1.25,0.025,wd,wd*0.8);else if(q<0.25)P('@'+(q<0.2?20:21),s,y0+1.5,0.025,Math.min(1.2,wd),1.25);else if(q<0.36)P('@'+(11+Math.floor((q-0.25)*81)),s,y0+1.6,0.025,0.46,0.62);
         else if(q<0.47)P('@28',s,y0+st.fh-0.75,0.022,wd*1.2,1.4);else P('@'+(q<0.55?29:30),s,y0+0.35+q,0.02,wd,wd*0.9);}
       if(!pilR&&st.type===0)for(let i=0;i<nb;i++)if(rnd()<0.15){const s=0.5+i*bx+0.15;
