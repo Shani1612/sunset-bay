@@ -1,5 +1,5 @@
 """The field's vehicles and the bus shelter, made anew with the details one sees from a few metres: rounded edges, tyres on rims, cabs with doors, mirrors
-and lamps, rails, hoses, hatches. Metres; x forward, y up. Used by make_airport_kit.py --new (city/assets/new/airport/kit.glb)."""
+and lamps, rails, hoses, hatches. Metres; x forward, y up. Used by make_airport_kit.py (city/assets/airport/kit.glb)."""
 import math
 import numpy as np
 from mb import MB, hexc

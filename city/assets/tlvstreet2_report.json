@@ -27,11 +27,11 @@
   "texel": 0.6
  },
  "Cafe": {
-  "triangles": 1628,
+  "triangles": 2236,
   "size": [
-   2.64,
-   2.64,
-   2.701
+   2.661,
+   2.661,
+   2.781
   ],
   "texel": 0.7
  },
@@ -54,13 +54,22 @@
   "texel": 0.55
  },
  "BusStop": {
-  "triangles": 996,
+  "triangles": 3468,
   "size": [
-   3.8,
-   1.5,
-   2.58
+   3.82,
+   1.6,
+   2.595
   ],
   "texel": 0.45
+ },
+ "BusStop_g": {
+  "triangles": 36,
+  "size": [
+   3.55,
+   0.01,
+   1.84
+  ],
+  "texel": 0.05
  },
  "StopPost": {
   "triangles": 252,
@@ -70,15 +79,6 @@
    2.9
   ],
   "texel": 1.0
- },
- "FicusTrunk": {
-  "triangles": 2394,
-  "size": [
-   1.351,
-   1.303,
-   2.62
-  ],
-  "texel": 0.9
  },
  "AdPanel": {
   "triangles": 360,

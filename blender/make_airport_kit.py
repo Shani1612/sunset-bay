@@ -5,7 +5,7 @@ import bpy, math, os, random, sys
 import numpy as np
 from PIL import Image, ImageDraw
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE + '/airport'); from mb import MB, mat, image, export, hexc
-NEW = '--new' in sys.argv; OUT = HERE + ('/../city/assets/new/airport/' if NEW else '/../city/assets/airport/');      # (--new: the vehicles and the shelter of airport/field.py, the kit alone)
+KIT = '--kit' in sys.argv; OUT = HERE + '/../city/assets/airport/';      # (--kit: the kit alone, without the trees' pictures)
 RD = sys.argv[sys.argv.index('--renders') + 1] if '--renders' in sys.argv else None
 bpy.ops.wm.read_factory_settings(use_empty=True); pi = math.pi; GAL = '#a8adb0'; M = {}; OB = []
 M['ap'] = mat('ap', .62); M['ap_met'] = mat('ap_met', .42, .75); M['ap_gl'] = mat('ap_gl', .08, .2); M['ap_lit'] = mat('ap_lit', .5); M['ap_body'] = mat('ap_body', .32, .15)      # (ap_lit: shines at night; ap_body: takes the instance's colour)
@@ -203,12 +203,11 @@ def treeob(n, ic, ib, H, trunk, blobs, cards, size, hang, seed, lean=.4):       
     me.normals_split_custom_set(N_); OB.append(o); return o
 TR = [treeob('euc', 0, 5, 15, (.34, 5), [((1.2, 9, .4), (2.4, 2.6, 2.3)), ((-1.5, 10.5, -.6), (2.2, 2.8, 2.2)), ((.3, 12.8, .5), (2.2, 2.2, 2.1)), ((.2, 8, -1.8), (1.8, 1.8, 1.7))], 230, 2.0, .9, 3), treeob('oli', 1, 6, 5, (.3, 1.5), [((.8, 3.2, .3), (1.7, 1.4, 1.6)), ((-.9, 3.4, -.4), (1.7, 1.4, 1.6))], 150, 1.2, .1, 8, .25), treeob('cit', 2, 6, 3.4, (.1, .7), [((0, 1.9, 0), (1.55, 1.45, 1.55))], 84, 1.1, .1, 4, .08), treeob('pin', 3, 6, 11, (.24, 5), [((.7, 7.4, .3), (2.5, 1.5, 2.3)), ((-.9, 8.7, -.4), (2.3, 1.5, 2.2)), ((.1, 10, .1), (1.7, 1.2, 1.7))], 190, 1.6, 0, 12, .5), treeob('cyp', 4, 6, 11, (.14, .6), [((0, 2.6, 0), (.85, 2.3, .85)), ((0, 5.2, 0), (.8, 2.8, .8)), ((0, 8, 0), (.55, 2.8, .55))], 130, 1.35, -.9, 6, .05)]
 treeob('bush', 2, 6, 1.5, (.05, .25), [((.2, .75, .1), (.95, .65, .9)), ((-.4, .6, -.3), (.7, .5, .7))], 34, .85, .05, 11, .05)
-if NEW:
-    import field
-    for n, f in field.ALL.items():
-        o = next(o for o in OB if o.name == n); OB.remove(o); bpy.data.objects.remove(o); o = f().ob(n, M, 42); o.name = n; OB.append(o); o.data.calc_loop_triangles(); print('[field]', n, len(o.data.loop_triangles))
+import field                                                                # (the vehicles and the shelter: airport/field.py)
+for n, f in field.ALL.items():
+    o = next(o for o in OB if o.name == n); OB.remove(o); bpy.data.objects.remove(o); o = f().ob(n, M, 42); o.name = n; OB.append(o); o.data.calc_loop_triangles(); print('[field]', n, len(o.data.loop_triangles))
 export(OUT + 'kit.glb', OB)
-if NEW: sys.exit(0)
+if KIT: sys.exit(0)
 for o in OB: print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), end='; ')
 print(os.path.getsize(OUT + 'kit.glb') // 1024, 'KB')
 # ---- pictures of the trees for afar: 5 x 2 cells of 256 px (fic, jac, pla, euc, pin / cyp, oli, cit, palm, -), front, no light but the sky's

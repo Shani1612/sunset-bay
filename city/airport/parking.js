@@ -1,8 +1,8 @@
 // The airport's car parks (PARKING_LOG.md): what one drives up inside the houses of many storeys, the barriers that rise, the parked cars, those that come and go,
 // the signs and the lights. The places: tools/tlv/airport/parking.py (assets/airport/parking.json.txt); the models: blender/make_parking.py (pkit.glb, pg_*.glb).
-// Loaded with the airport's own things, when one comes near. Only with ?airport=1 (or ?parking=1) until every check has passed; ?parking=0 leaves it out; ?studio=parking is its test page.
+// Loaded with the airport's own things, when one comes near. ?parking=0 leaves it out; ?studio=parking is its test page.
 (()=>{'use strict';if(!window.AP||!AP.on||!AP.S)return;
-const A=AP,T=THREE,S=A.S,P=A.PK={on:/[?&](airport=1|parking=1|studio=(parking|models))/.test(location.search)&&!/[?&]parking=0/.test(location.search),J:null,gar:[],gates:[],lots:[],want:new Set(),vis:[],cl:[]};if(!P.on)return;
+const A=AP,T=THREE,S=A.S,P=A.PK={on:!/[?&]parking=0/.test(location.search),J:null,gar:[],gates:[],lots:[],want:new Set(),vis:[],cl:[]};if(!P.on)return;
 let G=null,KIT=null,mob=false,M=null,t=0;const cl=(v,a,b)=>v<a?a:v>b?b:v,H=(a,b)=>{let h=(a*374761393+(b||0)*668265263+1)|0;h=(h^(h>>>13))*1274126177|0;return ((h^(h>>>16))>>>0)/4294967296;};
 const inR=(x,z,R)=>{let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;},box=R=>{let a=1e9,b=1e9,c=-1e9,d=-1e9;for(const [x,z] of R){a=Math.min(a,x);b=Math.min(b,z);c=Math.max(c,x);d=Math.max(d,z);}return [a,b,c,d];},inB=(x,z,B,m)=>x>B[0]-m&&z>B[1]-m&&x<B[2]+m&&z<B[3]+m;
 P.tops={value:[0,1,2].map(()=>new T.Vector3(0,0,-1e3))};const COLS=[0xe9eaea,0xe9eaea,0xdfe1e2,0x9a9fa3,0x8c9196,0x2b2d31,0x1b1c1f,0x3b4c66,0x7c1d1d,0x5d6a73,0xb9b2a2,0x24496b],DENS={w28217313:.82,w198217610:.7,w198153588:.35,w198212659:.72};

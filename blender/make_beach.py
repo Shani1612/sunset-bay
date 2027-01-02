@@ -1,7 +1,7 @@
 """The beach and the sea, for the game: made here with blender/propkit.py (shapes, materials, one baked texture set),
-exported to city/assets/new/beach.glb.
+exported to city/assets/beach.glb.
 
-    python blender/make_beach.py -- [city/assets/new/beach.glb] [--renders DIR] [--size 2048]
+    python blender/make_beach.py -- [city/assets/beach.glb] [--renders DIR] [--size 2048]
 
   Lounger     a sun lounger: teak slats on a white frame, its back raised 43 degrees about a hinge 0.45 m behind
               its middle, its bed 0.35 m up (the people's Lounge animation is fitted to these), legs into the sand
@@ -27,7 +27,7 @@ from propkit import Build, RX, RY, RZ
 from mathutils import Vector
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = os.path.abspath(A[0] if A and not A[0].startswith('--') else 'city/assets/new/beach.glb')
+OUT = os.path.abspath(A[0] if A and not A[0].startswith('--') else 'city/assets/beach.glb')
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
 SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
 K.SPEC['inox'] = ('#b4b9bb', 0.34, 0.45, 'plain'); K.SPEC['alu_m'] = ('#c6cacb', 0.38, 0.35, 'plain'); K.SPEC['hatch_g'] = ('#7f8a8c', 0.6, 0.0, 'plain')      # (metals that show light without a sky of their own to mirror)
