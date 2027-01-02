@@ -145,5 +145,5 @@ function fingers(r,e){const g=e.gun,S=g.S,GM=g.G.M,c=r.sk;if(!S||!c)return;const
   const w=S.w*(1-smooth(0.80,1,g.put||0)),tr=t?smooth(0.3,0.8,g.aim||0)*(0.86+0.14*(g.trig||0)):0,lw=smooth(0,0.8,S.lw||0);let i=0,j=0;const ld=!!g.load;S.op=(S.op||0)+((ld?1:0)-(S.op||0))*0.35;
   for(const f of r.fin){if(f.sd==='R'){const k=j++;_fq.copy(a.f[k]);if(k<3&&t)_fq.slerp(t.f[k],tr);f.b.quaternion.copy(f.o).slerp(_fq,w);}
     else{const k=i++;_fq.copy(l.f[k]);if(S.op>0.01){const q=_r1.copy(f.o).slerp(f.q,f.t?0.15:0.28);if(m&&g.mg>0)q.slerp(m.f[k],g.mg);if(g.rk>0)q.slerp(_r2.copy(f.o).slerp(f.q,f.t?0.75:0.62),g.rk);_fq.slerp(q,S.op*(1-(g.rest||0)));}f.b.quaternion.copy(f.o).slerp(_fq,lw);}}}
-window.ROBH={STN,init(e){E=e;},hold,hands,duck,sling,belt,SH,fingers,basis,onBody};
+window.ROBH={STN,init(e){E=e;},hold,hands,duck,sling,belt,SH,fingers,basis,onBody,armTo,handOf,handQ};
 })();

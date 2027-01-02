@@ -5,7 +5,7 @@ const T=THREE,G=window.ROBG,H=window.ROBH,S=window.ROBS,V=(x,y,z)=>new T.Vector3
 const W={own:{},cur:null,want:null,cool:0,fire:false,once:false,aimKey:false,hip:0,up:0,side:0,back:0,t:0,wheel:false,pump:0,lastShot:-9,spread:0,hit:0};
 const ROB=window.ROB={on:true,W,aiming:false,aimW:0,yaw:0,crime(){},ticks:[],snd:(...a)=>S.snd(...a),
   shop(o){ROBN.data(o);},offer,
-  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.ROBN,window.ROBP,window.ROBX,window.ROBM,window.ROBD,window.HOLDST])if(m){m.init(e);if(m.tick)ROB.ticks.push(m.tick);}},
+  init(e){E=e;ROB.E=e;Object.assign(ROB,{blast,carShot,hurtMan});G.init(e);H.init(e);S.init(e);load();hud();input();for(const k in W.own)G.load(k);for(const m of [window.GORE,window.ROBN,window.ROBP,window.ROBX,window.ROBM,window.ROBD,window.HOLDST,window.GOREST])if(m){m.init(e);if(m.tick)ROB.ticks.push(m.tick);}},
   show(k,x,y,z){return G.load(k).then(()=>{const g=G.make(k);g.g.position.set(x,y,z);E.scene.add(g.g);ROB.shown=g;return g;});},      // (a test: a gun on its own)
   give,take,save,draw,fire,reload,magFall,magIn,shootFrom,hurtMan,blast,works,map(mk,px,pz){const m=(x,z,c,r,lim)=>{if(lim&&Math.hypot(x-px,z-pz)>420)return;mk(x,z,c,r);};if(ROBP.map)ROBP.map(m);if(window.ROBX&&ROBX.map)ROBX.map(m);},armed:()=>!!(E.player.gun&&E.player.gun.G),tick};
 // ---- what he has, and his money, kept between visits
@@ -26,12 +26,12 @@ function gunWorld(g){const s=g.G.g;s.updateWorldMatrix(true,false);const e=s.mat
 function cone(d,a){const r=a*Math.sqrt(Math.random())*Math.PI/180,t=Math.random()*6.283;_w.set(d.z,0,-d.x).normalize();const b=V(0,0,0).crossVectors(d,_w);return d.clone().addScaledVector(_w,Math.cos(t)*r).addScaledVector(b,Math.sin(t)*r).normalize();}
 // one shot's bullets from a place, along a way; by: who shot. Used by everyone who shoots
 function shootFrom(O,D,K,deg,by,o){o=o||{};const n=K.pellets||1;let got=null;for(let i=0;i<n;i++){const d=cone(D,n>1?Math.max(deg,K.spread[0]):deg),h=S.trace(O,d,K.pellets?45:180,{t0:o.t0||0,not:by,player:by!==E.player,car:o.car});if(h.kind==='none'||h.kind==='far')continue;
-    if(o.from){const L=V(0,0,0).copy(h.p).sub(o.from),l=L.length();L.divideScalar(l||1);if(l>0.6){const P=h.p.clone(),k=h.kind,nn=h.n.clone(),ob=h.o,t=h.t,b=S.trace(o.from,L,l-0.12,{not:by,player:by!==E.player,car:o.car});if(b.kind==='none'||b.t>l-0.25){h.p.copy(P);h.kind=k;h.n.copy(nn);h.o=ob;h.t=t;}}}
-    if(h.t<120&&(n===1||i%2===0||h.kind==='person'||h.kind==='head'))S.hitFx(h,d);S.mark(h,n>1?0.65:1);
+    if(o.from){const L=V(0,0,0).copy(h.p).sub(o.from),l=L.length();L.divideScalar(l||1);if(l>0.6){const P=h.p.clone(),k=h.kind,nn=h.n.clone(),ob=h.o,t=h.t,zn=[h.zone,h.side,h.bone,h.out],b=S.trace(o.from,L,l-0.12,{not:by,player:by!==E.player,car:o.car});if(b.kind==='none'||b.t>l-0.25){h.p.copy(P);h.kind=k;h.n.copy(nn);h.o=ob;h.t=t;[h.zone,h.side,h.bone,h.out]=zn;}}}
+    const gz=GORE.on&&/^(person|head)$/.test(h.kind)&&h.o!==E.player&&!h.o.remote&&E.peds.includes(h.o);if(!gz&&h.t<120&&(n===1||i%2===0||h.kind==='person'||h.kind==='head'))S.hitFx(h,d);S.mark(h,n>1?0.65:1);
     const kd=h.kind,dist=h.p.distanceTo(E.camera.position);if(i<2&&dist<28&&kd!=='none')setTimeout(()=>S.snd(/glass/.test(kd)?'glass':kd==='car'||kd==='post'?'metal':'wall',null,1-dist/30),0);
-    if(kd==='person'||kd==='head'){if(hurtMan(h.o,K.dmg*(kd==='head'?3.2:1)*(K.pellets?Math.max(.35,1-h.t/40):1),d,by,kd==='head'))got=got==='kill'?got:h.o.hp<=0?'kill':'hit';}
+    if(gz)GORE.hit(h,d,K,by,h.p.distanceTo(o.from||O));else if(kd==='person'||kd==='head'){if(hurtMan(h.o,K.dmg*(kd==='head'?3.2:1)*(K.pellets?Math.max(.35,1-h.t/40):1),d,by,kd==='head'))got=got==='kill'?got:h.o.hp<=0?'kill':'hit';}
     else if(kd==='car'||kd==='carglass'){carShot(h.o,K.dmg,h.p.clone(),by);}}
-  return got;}
+  if(GORE.on){const r=GORE.flush();if(r&&got!=='kill')got=r;}return got;}
 function hurtMan(q,dmg,d,by,head){if(!q||q.shotDead)return false;const me=by===E.player;if(q===E.player){if(q.down>0)return false;q.hp=Math.max(0,q.hp-dmg);q.hitT=E.clock();ROB.hurtT=.5;if(q.hp<=0){ROB.died&&ROB.died();E.knockPlayer(d.x,d.z,2.4,4);}return true;}
   if(q.remote){if((me||by&&by.cop)&&ROB.mpShot)ROB.mpShot(q,dmg,d);return true;}if(me&&ROBM.ped(q,dmg,d)){ROB.crime(/^p_pol/.test(q.look&&q.look.tid||'')?'cop':'shot',q.x,q.z);return true;}if(q.puppet)return false;
   if(me)ROB.crime(q.cop?'cop':'shot',q.x,q.z);if(ROB.onHurt&&ROB.onHurt(q,dmg,d,by))return true;E.hurt(q,me?E.player:null,dmg);
@@ -52,7 +52,7 @@ function blast(c){ROBM.boom(c);c.boom=true;c.health=0;c.wreck=true;const p=V(c.x
   W.shake=Math.max(W.shake||0,clamp(1-d/40,0,1));const hit=(q,y)=>{const dx=q.x-c.x,dz=q.z-c.z,l=Math.hypot(dx,dz);if(l<7&&Math.abs(y-(c.y||0))<3)hurtMan(q,150*(1-l/7.5),V(dx/(l||1),0,dz/(l||1)),c.by||null);};for(const q of E.peds)if(q.mode!=='ride')hit(q,E.eY(q));if(!E.player.car)hit(E.player,E.player.y);else if(E.player.car===c)hurtMan(E.player,200,V(0,0,1),null);
   for(const o of E.ALLCARS)if(o!==c&&!o.hidden&&Math.hypot(o.x-c.x,o.z-c.z)<6)carShot(o,260,V(o.x,1,o.z),null);panic(c.x,c.z,70);ROB.crime('blast',c.x,c.z);}
 // everyone who hears it runs
-function panic(x,z,r){for(const q of E.peds){if(q.cop||q.puppet||q.mode==='ride'||q.mode==='knocked'||q.shotDead||q.stRole==='seller'||q.till&&q.till.a&&q.till.a.q===q)continue;const d=Math.hypot(q.x-x,q.z-z);if(d<r&&!(q.fleeT>3))E.flee(q,x,z,rnd(7,13));}if(ROB.onPanic)ROB.onPanic(x,z,r);}
+function panic(x,z,r){for(const q of E.peds){if(q.cop||q.puppet||q.mode==='ride'||q.mode==='knocked'||q.shotDead||q.stRole==='seller'||q.till&&q.till.a&&q.till.a.q===q)continue;const d=Math.hypot(q.x-x,q.z-z);if(d<r&&!(q.fleeT>3))E.flee(q,x,z,rnd(7,13));}if(GORE.on)GORE.panic(x,z,r);if(ROB.onPanic)ROB.onPanic(x,z,r);}
 function fire(){const p=E.player,g=p.gun;if(!g||!g.G||g.load&&!(g.load.shells&&g.load.n>0))return false;const K=g.G.K,o=W.own[g.G.k];if(W.cool>0)return false;if(g.load){g.load=null;}
   if(o.in<=0){W.cool=.25;if(o.res>0)reload();else{snd('dry');}return false;}
   o.in--;W.cool=60/K.rpm;W.lastShot=E.clock();gunWorld(g);E.camera.getWorldDirection(_f);_o.copy(E.camera.position);const t0=Math.max(.2,(p.x-_o.x)*_f.x+(p.y+1.4-_o.y)*_f.y+(p.z-_o.z)*_f.z+.25),deg=(K.spread[0]+(K.spread[1]-K.spread[0])*(1-ROB.aimW))*(1+W.spread*.8)+(p.spd>1?.5:0);

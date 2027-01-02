@@ -10,7 +10,7 @@ function boxRay(O,D,x0,y0,z0,x1,y1,z1,t0,t1){const r=_r;r.a=t0;r.b=t1;r.ax=-1;r.
 function ringRay(O,D,R,y0,y1,t0,best,hit){for(let k=0;k<R.length;k++){const a=R[k],c=R[(k+1)%R.length],ex=c[0]-a[0],ez=c[1]-a[1],den=D.x*ez-D.z*ex;if(Math.abs(den)<1e-9)continue;const qx=a[0]-O.x,qz=a[1]-O.z,t=(qx*ez-qz*ex)/den;if(t<t0||t>=best)continue;const u=(qx*D.z-qz*D.x)/den;if(u<0||u>1)continue;const y=O.y+D.y*t;if(y<y0||y>y1)continue;
     best=t;const L=Math.hypot(ex,ez);let nx=ez/L,nz=-ex/L;if(nx*D.x+nz*D.z>0){nx=-nx;nz=-nz;}hit(t,nx,nz);}return best;}
 const CARH={bus:3.1,sherut:2.6,van:2.0,suv:1.75,cross:1.62,pickup:1.8};
-function trace(O,D,max,o){o=o||{};const h=H;h.t=max;h.kind='none';h.o=null;const t0=o.t0||0,set=(t,k,nx,ny,nz,ob)=>{h.t=t;h.kind=k;h.n.set(nx,ny,nz);h.o=ob||null;};
+function trace(O,D,max,o){o=o||{};const h=H;h.t=max;h.kind='none';h.o=null;h.zone='';const t0=o.t0||0,set=(t,k,nx,ny,nz,ob)=>{h.t=t;h.kind=k;h.n.set(nx,ny,nz);h.o=ob||null;};
   // the houses and the shops' walls, by the 32 m cells on the way
   _seen.clear();const L2=Math.hypot(D.x,D.z)||1e-6;{let x=O.x,z=O.z,i=Math.floor(x/32),j=Math.floor(z/32);const sx=D.x>0?1:-1,sz=D.z>0?1:-1;let tx=Math.abs(D.x)<1e-9?1e9:((i+(sx>0?1:0))*32-x)/D.x,tz=Math.abs(D.z)<1e-9?1e9:((j+(sz>0?1:0))*32-z)/D.z;const ax=Math.abs(32/(D.x||1e-9)),az=Math.abs(32/(D.z||1e-9));let t=0;
     for(let n=0;n<14&&t<h.t;n++){const l=E.TLVS.poly&&E.TLVS.poly.get(i+'|'+j);if(l)for(const B of l){if(B.off||_seen.has(B))continue;_seen.add(B);if(boxRay(O,D,B.x0,B.y0-0.2,B.z0,B.x1,B.h+0.1,B.z1,t0,h.t)<0)continue;
@@ -27,7 +27,7 @@ function trace(O,D,max,o){o=o||{};const h=H;h.t=max;h.kind='none';h.o=null;const
   // people: the legs and the trunk a post, the head a ball
   const man=(q,x,y,z)=>{const dx=x-O.x,dz=z-O.z,al=(dx*D.x+dz*D.z)/L2;if(al<0||al>h.t*L2+1)return;const c=Math.abs(dx*D.z-dz*D.x)/L2;if(c>0.5)return;const low=q.kn||q.mode==='knocked'?0.35:q.duck||q.crouch?1.15:1.78,t=(al-Math.sqrt(Math.max(0,0.06-c*c)))/L2;if(t<t0||t>=h.t)return;const yy=O.y+D.y*t-y;
       if(c<0.25&&yy>0.02&&yy<low-0.25||low<0.5&&c<0.45&&yy>-0.05&&yy<low)set(t,'person',-D.x,0,-D.z,q);else if(c<0.13&&yy>=low-0.27&&yy<low+0.02)set(t,'head',-D.x,0,-D.z,q);};
-  if(!o.noPeople)for(const q of E.peds){if(q===o.not||q.mode==='ride'||q.hidden)continue;if(Math.abs(q.x-O.x)>h.t+1||Math.abs(q.z-O.z)>h.t+1)continue;man(q,q.x,E.eY(q),q.z);}
+  if(!o.noPeople)for(const q of E.peds){if(q===o.not||q.mode==='ride'||q.hidden)continue;if(Math.abs(q.x-O.x)>h.t+1||Math.abs(q.z-O.z)>h.t+1)continue;if(GORE.on){const z=GORE.zone(q,O,D,t0,h.t);if(z&&z.t<h.t){set(z.t,z.z==='head'?'head':'person',-D.x,-D.y,-D.z,q);h.zone=z.z;h.side=z.s;h.bone=z.i;h.out=z.out;}else if(!z&&(q.kn||q.mode==='knocked')&&!q.pm)man(q,q.x,E.eY(q),q.z);continue;}man(q,q.x,E.eY(q),q.z);}
   if(o.player&&E.player!==o.not&&!E.player.car)man(E.player,E.player.x,E.player.y,E.player.z);
   if(E.MP.on&&!o.noPeople)for(const [,A] of E.MP.av)if(A.walker&&!A.carOn)man(A.walker,A.walker.x,E.eY(A.walker),A.walker.z);
   // posts, trunks
@@ -74,7 +74,7 @@ function dotsTick(dt){if(!PT.m)return;const g=PT.m.geometry,P=g.attributes.posit
 function flashAt(p,d,K){const s=K.pellets?0.85:K.long?0.6:0.5;dot(p.x+d.x*0.05,p.y+d.y*0.05,p.z+d.z*0.05,{T:0.05,s:0.5*s,r:1,g:0.62,b:0.22,a:0.85,k:-1});dot(p.x+d.x*0.07,p.y+d.y*0.07,p.z+d.z*0.07,{T:0.045,s:0.16*s,r:1,g:0.95,b:0.75,a:1,k:-1});
   for(let i=1;i<5;i++)dot(p.x+d.x*0.07*i*s,p.y+d.y*0.07*i*s,p.z+d.z*0.07*i*s,{T:0.04,s:(0.17-0.03*i)*s,r:1,g:0.75,b:0.35,a:0.9,k:-1});
   for(let i=0;i<(K.pellets?7:3);i++){const v=rnd(1,K.pellets?5:3);dot(p.x,p.y,p.z,{vx:d.x*v+rnd(-.3,.3),vy:d.y*v+rnd(-.1,.4),vz:d.z*v+rnd(-.3,.3),T:rnd(0.5,K.pellets?1.5:0.9),s:0.08,s1:rnd(0.35,0.6)*s,r:.62,g:.62,b:.64,a:K.pellets?0.32:0.17,k:1+Math.random()*50,dr:3.5,gr:-0.3});}}
-function hitFx(h,D){const p=h.p,n=h.n,kd=h.kind;if(kd==='person'||kd==='head'){for(let i=0;i<5;i++)dot(p.x,p.y,p.z,{vx:-D.x*rnd(.2,1.1)+rnd(-.5,.5),vy:rnd(-.2,.7),vz:-D.z*rnd(.2,1.1)+rnd(-.5,.5),T:rnd(.2,.4),s:.03,s1:.13,r:.30,g:.02,b:.02,a:.55,k:1+Math.random()*50,gr:3});return;}
+function hitFx(h,D){const p=h.p,n=h.n,kd=h.kind;if(kd==='person'||kd==='head'){if(GORE.on&&GORE.mode==='off')return;for(let i=0;i<5;i++)dot(p.x,p.y,p.z,{vx:-D.x*rnd(.2,1.1)+rnd(-.5,.5),vy:rnd(-.2,.7),vz:-D.z*rnd(.2,1.1)+rnd(-.5,.5),T:rnd(.2,.4),s:.03,s1:.13,r:.30,g:.02,b:.02,a:.55,k:1+Math.random()*50,gr:3});return;}
   const metal=/^car$|post/.test(kd),gl=/glass/.test(kd);
   if(metal)for(let i=0;i<9;i++)dot(p.x,p.y,p.z,{vx:n.x*rnd(1,5)+rnd(-2.5,2.5),vy:n.y*rnd(1,5)+rnd(-1,3),vz:n.z*rnd(1,5)+rnd(-2.5,2.5),T:rnd(.12,.35),s:.022,r:1,g:.78,b:.4,k:-1,gr:9});
   if(gl)for(let i=0;i<12;i++)dot(p.x,p.y,p.z,{vx:n.x*rnd(.5,3)+rnd(-1,1),vy:rnd(-.3,1.6),vz:n.z*rnd(.5,3)+rnd(-1,1),T:rnd(.3,.7),s:.016,r:.85,g:.95,b:1,a:.9,gr:9});

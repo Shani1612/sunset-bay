@@ -48,9 +48,9 @@ canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
 #bar i{display:block;height:100%;width:0;background:var(--orange);transition:width .2s}
 #status{font:700 16px var(--font);text-shadow:0 1px 4px #0008}
 #mpModes{display:flex;gap:10px}
-#gq{display:flex;gap:6px;align-items:center;font:600 14px var(--font);text-shadow:0 1px 4px #0008}
-#gq button{font:600 14px var(--font);min-height:36px;padding:6px 14px;border-radius:18px;border:1px solid #fff6;background:#0003;color:#fff;cursor:pointer}
-#gq button.active{background:#fff;color:#18324e}
+#gq,#gg{display:flex;gap:6px;align-items:center;font:600 14px var(--font);text-shadow:0 1px 4px #0008}
+#gq button,#gg button{font:600 14px var(--font);min-height:36px;padding:6px 14px;border-radius:18px;border:1px solid #fff6;background:#0003;color:#fff;cursor:pointer}
+#gq button.active,#gg button.active{background:#fff;color:#18324e}
 #mpModes button,#mpCreated button{font:800 16px var(--font);padding:9px 18px;border:2px solid #ffffffa0;border-radius:24px;background:#ffffffd9;color:#18324e;cursor:pointer}
 #mpModes button.active{background:var(--orange);border-color:#fff}
 #mpCreated{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;padding:8px 14px;border:1px solid #ffffff90;border-radius:18px;background:#0004;color:#fff;max-width:min(100%,520px)}
@@ -81,7 +81,7 @@ body.touch #help{display:none}
 #mapwrap::after{content:'מפה ⤢';position:absolute;top:6px;right:8px;font:800 12px var(--font);color:#fff;background:#0008;border-radius:8px;padding:2px 7px}
 #bigmap{position:fixed;inset:0;z-index:40;direction:ltr;touch-action:none;user-select:none;-webkit-user-select:none;font-family:var(--font)}
 #bigmap[hidden]{display:none}
-body.maponly #mpName,body.maponly #mpModes,body.maponly #gq,body.maponly #mpCreated,body.maponly #play,body.maponly #dbg,body.maponly #start p,body.maponly #bmX,body.maponly #bmMe{display:none}
+body.maponly #mpName,body.maponly #mpModes,body.maponly #gq,body.maponly #gg,body.maponly #mpCreated,body.maponly #play,body.maponly #dbg,body.maponly #start p,body.maponly #bmX,body.maponly #bmMe{display:none}
 #bmGo{position:absolute;bottom:max(26px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:none;gap:8px;direction:rtl;max-width:calc(100% - 20px);overflow-x:auto}
 body.maponly #bmGo{display:flex}
 #bigmap #bmGo button{width:auto;height:44px;border-radius:22px;padding:0 16px;font:700 15px/1 var(--font);white-space:nowrap;flex:none}
@@ -209,7 +209,7 @@ body.touch #mpLog{bottom:300px}
 <script src="studio_models.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
-<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/studio.js"><\/script><script src="rob/rob.js"><\/script>');</script>
+<script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/damage.js"><\/script><script src="rob/gore.js"><\/script><script src="rob/gorestudio.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/studio.js"><\/script><script src="rob/rob.js"><\/script>');</script>
 <script>
 (function(){
 const $=id=>document.getElementById(id);
@@ -6669,7 +6669,7 @@ function setPalette(p,L){
 }
 function releaseModel(q){const e=q.pm;if(!e)return;
   if(e.p.npc&&e.p.A.Walk)q.ph=(e.p.A.Walk.time/e.p.A.Walk.getClip().duration)%1;
-  e.q=null;e.p.g.visible=false;q.pm=null;}
+  if(e.p.gore)GORE.unwear(e.p);e.q=null;e.p.g.visible=false;q.pm=null;}
 function takeModel(q){
   if(!NPC_T.length)return false;
   if(!q.look.tid)pickType(q);
@@ -6683,11 +6683,12 @@ function takeModel(q){
   e.q=q;q.pm=e;const p=e.p;setPalette(p,q.look);p.colors={shirt:q.look.shirt,pants:q.look.pants,shoes:q.look.shoes,female:T.female};if(e.p.Q&&!e.p.Q.use)e.p.Q.use=1;
   p.fresh=true;p.g.visible=true;
   for(const n of ['Walk','Run'])if(p.A[n])p.A[n].time=(q.ph||0)*p.A[n].getClip().duration;
+  if(q.gr)GORE.wear(q);      // (shot before: his wounds with him)
   return true;
 }
 function assignModels(){
   const cx=camera.position.x,cz=camera.position.z,R=NPC_NEAR,near=[];PPL.left=MOBILE?1:3;
-  for(const q of peds){q.dc=Math.hypot(q.x-cx,q.z-cz);if(q.mode!=='ride'&&q.dc<R+(q.pm?2:0))near.push(q);}
+  for(const q of peds){q.dc=Math.hypot(q.x-cx,q.z-cz);if(q.mode!=='ride'&&q.dc<R+(q.pm?2:0)+(q.gr?60:0))near.push(q);}
   near.sort((a,b)=>a.dc-b.dc);if(near.length>PED_POOL)near.length=PED_POOL;
   const want=new Set(near);
   for(const e of PMODELS)if(e.q&&!want.has(e.q))releaseModel(e.q);
@@ -7954,7 +7955,7 @@ class Doll{
       for(const [b,sg,r0,r1,r2] of [[c,1,a0,a1,a2],[p,-1,b0,b1,b2]]){const k=b*3,f=s*sg*this.im[b];x[k]+=n0*f;x[k+1]+=n1*f;x[k+2]+=n2*f;this.turn(null,0,b,(r1*n2-r2*n1)*s,(r2*n0-r0*n2)*s,(r0*n1-r1*n0)*s,sg);}}}
   // what is near: the ground under each point, walls and posts, cars (once a frame)
   world(){const P=this.planes;P.length=0;const cars=[];nearCars(this.x[0],this.x[2],c=>{if(!c.hidden&&Math.hypot(c.x-this.x[0],c.z-this.x[2])<c.len/2+2.2)cars.push(c);});
-    for(let b=0;b<ND;b++){const k=b*3,x=this.x[k],y=this.x[k+1],z=this.x[k+2],R=this.rad[b];
+    for(let b=0;b<ND;b++){if(this.off&&this.off.has(b))continue;const k=b*3,x=this.x[k],y=this.x[k+1],z=this.x[k+2],R=this.rad[b];
       const gy=groundY(x,z,y);this.a0[b].forEach((a,i)=>{const t=_t3;qRot(t,0,this.q,b*4,...a);P.push([b,a,0,1,0,groundY(x+t[0],z+t[2],y+0.25),R,1]);});
       const o={x,z,y:Math.max(gy+0.02,y-0.1)};collideCircle(o,R+0.02);if(this.cars)carOut(o,R);const dx=o.x-x,dz=o.z-z,d=Math.hypot(dx,dz);if(d>1e-4&&d<0.9){const nx=dx/d,nz=dz/d;for(const a of this.a0[b])P.push([b,a,nx,0,nz,nx*(o.x)+nz*(o.z)-R-0.02,R,0]);}
       for(const c of cars){const fx=Math.sin(c.a),fz=Math.cos(c.a);for(const a of this.a0[b]){const t=_t3;qRot(t,0,this.q,b*4,...a);const px=x+t[0]-c.x,py=y+t[1]-(c.y||0),pz=z+t[2]-c.z,l=px*fx+pz*fz,s=px*fz-pz*fx,cab=Math.abs(l+c.len*0.05)<c.len*0.27,H=isBus(c.kind)?3:cab?1.42:0.92,hl=c.len/2;
@@ -8003,7 +8004,7 @@ class Doll{
 // =====================================================================================================
 // (how high somebody stands: with no height of their own, on the ground there, which on the promenade is metres up)
 const eY=e=>e.y===undefined?groundY(e.x,e.z):e.y;
-const DOLL_MAX=MOBILE?3:6,DOLL_R=30;let DOLLS=0;
+let DOLL_MAX=MOBILE?3:6,DOLL_R=30,DOLLS=0;      // (more of them, and further off, with rob/gore.js)
 function fst(e){return e.F||(e.F={lay:[],cur:null,guard:0,gw:0,st:100,stT:-9,poise:0,doll:null,dw:0,react:null,snap:null,look:null,lw:0,lq:new Float64Array([0,0,0,1]),fold:0,knee:0,kneeS:0,leanX:0,leanZ:0,stop:0,block:false,bw:0,yaw:0,ik:0,fh:[0,0],inv:0});}
 const eRig=e=>e===player?player.model&&rigOf(player.model):e.pm?rigOf(e.pm.p):e.rigP?rigOf(e.rigP):null;
 function dollOff(e){if(e.F&&e.F.doll){e.F.doll=null;DOLLS--;}}
@@ -8016,7 +8017,7 @@ function axisQ(o,x,y,z,a){const s=Math.sin(a/2);o[0]=x*s;o[1]=y*s;o[2]=z*s;o[3]=
 const _aq=new Float64Array(4);
 function fightPose(p,e,dt,o){
   if(!FD.data)return;const r=rigOf(p);if(!r)return;const F=e.F,near=e===player||(e.dc===undefined?0:e.dc)<(MOBILE?9:16);
-  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft||e.gun&&e.gun.G||e.hup>0||e.duck>0);
+  const busy=F&&(F.lay.length||F.guard>0.005||F.doll||F.snap||F.lw>0.01||F.look||F.bs||F.sf||F.sfOn||e.act&&ACT[e.act.n]||F.yaw||F.bw>0.01||F.fold||F.knee||F.ft||e.gun&&e.gun.G||e.hup>0||e.duck>0||e.gr&&e.gr.on);
   if(!busy&&!(near&&!o.base))return;
   if(!r.base)r.base=new Float64Array(NB*4+3);
   for(let i=0;i<NB;i++)r.B[i].quaternion.toArray(r.base,i*4);r.B[0].position.toArray(r.base,NB*4);r.held=true;
@@ -8027,7 +8028,7 @@ function fightPose(p,e,dt,o){
     hurtFeet(r,e,F,dt,L,h,hurt);plantFeet(r,e,F,dt,L,h,!e.kn&&!(A&&A.noLook)&&(hurt||(o.speed||0)<0.3)&&(F.guard>0.4||!!A||!!F.react||!!e.push||F.hw>0.02),hurt);}
   if(F&&!(F.doll&&!F.react)&&!(e.act&&ACT[e.act.n])&&!e.kn)bumpFeet(r,e,F,dt,L,h,!!F.sfOn);else if(F&&F.sf)F.sf=null;
   if(!(F&&(F.doll&&!F.react)))footIK(r,e,F,dt,L,h,near,o);
-  if(e.gun&&e.gun.G)ROBH.hold(r,p,e,dt,o,L,h);if(e.hup>0)ROBH.hands(r,p,e,L,h);if(e.duck>0)ROBH.duck(r,p,e,L,h);      // (a gun in the hands: rob/hold.js)
+  if(e.gun&&e.gun.G)ROBH.hold(r,p,e,dt,o,L,h);if(e.hup>0)ROBH.hands(r,p,e,L,h);if(e.duck>0)ROBH.duck(r,p,e,L,h);if(e.gr&&e.gr.on)GORE.pose(r,p,e,L,h,dt);      // (a gun in the hands: rob/hold.js)
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
   {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}
@@ -8074,7 +8075,7 @@ function fightLayers(r,e,F,dt,o,L,h){
   // physics: over a blow the muscles hold the pose loosely; down, they let go
   const D=F.doll;if(D){D.r=r;const X=F.react;
     if(X){rigFK(r,L,h);D.aim(e);X.t+=sd;const k=clamp(X.t/X.T,0,1);D.k=X.k0+(0.16-X.k0)*k*k;D.pin=1;if(sd>0)D.step(Math.min(sd,1/30));D.pose(e,_LB,_hb,L);const w=1-smoothS(0.5,1,k);for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,_LB,i,w);for(let c=0;c<3;c++)h[c]+=(_hb[c]-h[c])*w;if(k>=1){F.react=null;dollOff(e);}}
-    else{if(D.bl){const u=smoothS(0.06,0.55,D.t);for(let i=0;i<D.rel.length;i++)qMix(D.rel[i],0,D.bl.a[i],0,D.bl.b[i],0,u);if(u>=1)D.bl=null;}D.k=D.limp?0.003:D.lay?Math.max(0.004,0.02*(1-D.lay/0.9)):D.bl?0.11:0.03;if(D.lay){D.lay+=sd;D.damp=0.4+9*smoothS(0.35,1.5,D.lay);}if(!D.asleep&&sd>0){const n=sd>0.022?2:1;for(let i=0;i<n;i++)D.step(sd/n);}D.pose(e,_LB,_hb,L);L.set(_LB);h.set(_hb);}}
+    else{if(D.bl){const u=smoothS(0.06,0.55,D.t);for(let i=0;i<D.rel.length;i++)qMix(D.rel[i],0,D.bl.a[i],0,D.bl.b[i],0,u);if(u>=1)D.bl=null;}D.k=D.dead?(D.limp?0.0015:0.0015+0.03*(1-smoothS(0.12,0.55,D.t))):D.limp?0.003:D.lay?Math.max(0.004,0.02*(1-D.lay/0.9)):D.bl?0.11:0.03;if(D.lay){D.lay+=sd;D.damp=D.dead?0.4+6*smoothS(1,2.6,D.lay):0.4+9*smoothS(0.35,1.5,D.lay);}if(!D.asleep&&sd>0){const n=sd>0.022?2:1;for(let i=0;i<n;i++)D.step(sd/n);}D.pose(e,_LB,_hb,L);L.set(_LB);h.set(_hb);}}
 }
 const _bt={x:0,y:0,z:0};
 function blowAim(r,e,F,A,L,h){const M=ACT[A.n],T=A.tg||F.tgt,c=clipFor(r,M.c,A.mir);if(!T||!c||c.by===undefined)return;const w=smoothS(A.hit-0.16,A.hit-0.02,A.t)*(1-smoothS(A.hit+0.05,A.hit+0.26,A.t));if(w<=0)return;
@@ -8250,7 +8251,7 @@ function downStep(e,dt){const F=fst(e),K=e.kn,D=F.doll;if(F.stop>0)return;K.t+=d
   if(K.doll){if(K.ph!=='up'){e.x=D.x[0];e.z=D.x[2];const g=groundY(e.x,e.z,D.x[1]);if(e===player||e.y!==undefined)e.y=g;if(!K.th&&D.x[7]-g<0.42){K.th=1;D.bl=null;D.goal(true);{const u=_t3;qRot(u,0,D.q,8,0,0,1);if(u[1]<-0.2)D.J.forEach((j,i)=>{if(j.c===9||j.c===11)D.rel[i]=axisQ(new Float64Array(4),1,0,0,0.12);else if(j.c===8||j.c===10)D.rel[i]=axisQ(new Float64Array(4),0,0,1,(j.c===8?1:-1)*0.12);});}      // (face down, the shins do not stand in the air)
     D.lay=0.01;bodyFall(e,D);}}
     if(K.ph==='fall'&&(D.still>0.3||D.lay>1.3&&D.fast<1.6||K.t>4.5)){K.ph='lie';K.t=0;D.limp=true;}
-    else if(K.ph==='lie'){if(D.still>0.5||D.lay>2.4&&D.fast<0.8)D.asleep=true;if(K.t>=K.lie)rise(e);}
+    else if(K.ph==='lie'){if(D.still>0.5||D.lay>(D.dead?4:2.4)&&D.fast<0.8)D.asleep=true;if(K.t>=K.lie)rise(e);}
     else if(K.ph==='up'&&!e.act)risen(e);
     if(K.ph==='up'&&e.act){actStep(e,dt);collideCircle(e,0.3);if(!e.act)risen(e);}
     return;}
@@ -10064,6 +10065,7 @@ let UPD_FRAME=0,_hitCar=null;const _circ3=[{x:0,z:0},{x:0,z:0},{x:0,z:0}];
 function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||Math.abs(q.x-c.x)>4||Math.abs(q.z-c.z)>4)return;
   for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
+  if(window.GOREST)dt*=GOREST.ST.slow;
   clock+=dt;hornT-=dt;alarmTick();updateSound(dt);if(player.car){indCancel(player.car);}puffs(dt);
   buildGrids();AP.tick(dt,camera.position.x,camera.position.z);tlvTiles();tlvCellsVis();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}

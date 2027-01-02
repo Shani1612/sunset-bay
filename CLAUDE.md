@@ -100,3 +100,9 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 
 ## חזרה למודלים הקודמים
 אם המשתמש כותב 'תחזיר למודלים הקודמים': git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-`models:` (המצב הקודם הוא ה-commit `201cbc1`), בלי force push ובלי reset ובלי לגעת ב-commits אחרים (החניונים, `parking:`, נשארים). לבדוק שהמשחק עולה ועובד, לעשות push, ואז למחוק את הסעיף הזה. מה נעשה ולמה: `MODELS_LOG.md`.
+
+## דם, פצעים ותלישה
+מה כל נשק עושה לגוף: כל המספרים ב-`city/rob/damage.js`. הקוד: `city/rob/gore.js` (אזורי פגיעה לפי עצמות, פצעים, דם, תלישה, נפילה), משטחי החתך: `blender/make_gore.py`. עמוד הבדיקה: `?studio=damage` (גם מהקוד: `GOREST`), מטריצת הבדיקות: `tools/test/gore_matrix.js`. מה נעשה ולמה: `DAMAGE_LOG.md`.
+
+## חזרה לפגיעות הקודמות
+אם המשתמש כותב 'תחזיר לפגיעות הקודמות': git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-`gore:` (המצב הקודם הוא ה-commit `adf5ee0`), בלי force push ובלי reset ובלי לגעת ב-commits אחרים. לבדוק שהמשחק עולה ועובד, לעשות push, ואז למחוק את שני הסעיפים האלה.
