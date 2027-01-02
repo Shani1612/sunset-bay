@@ -3,7 +3,7 @@
 verges, markings, bridges, tunnels, barriers, the railway, and the ground shaped round them. By squares of 500 m -> raw-ap/cells/I_J.pkl
 A surface is {group: [vertices n x 3, triangles m x 3, extra n x k or None]}, in the game's metres.
 python tools/tlv/airport/surf.py [I_J ...]   (4 processes, about 5 minutes for all)"""
-import collections as C, math, os, pickle, sys, time
+import collections as C, json, math, os, pickle, sys, time
 import mapbox_earcut as ec, numpy as np, shapely
 from multiprocessing import Pool
 from scipy import ndimage as nd
@@ -42,6 +42,7 @@ class Net:
             if len([1 for k, _ in L if E[k]['kind'] == 'road']) >= 3 and sig.query(Point(s.nodes[n]), 'dwithin', 14).size: s.sig.add(n)
         s.X = [(g, r) for r, g in pt('crossing') if dict(r.get('source_tags') or []).get('crossing') != 'unmarked']; s.XT = shapely.STRtree([g for g, r in s.X])
         LU = [(r, g) for r, g in ap.layer('land_use')]; s.town = [g for r, g in LU if r['class'] in ('residential', 'commercial', 'industrial', 'retail', 'education', 'school', 'university', 'hospital')]; s.TT = shapely.STRtree(s.town)
+        f = os.path.join(ap.RAW, 'blds.json'); s.GR = shapely.union_all([Polygon(b['o']).buffer(3.5, join_style='mitre') for b in json.load(open(f)) if b['k'] == 'gate']) if os.path.exists(f) else Polygon()      # (a checkpoint's forecourt: all under its roof is paved)
         s.B = [g for r, g in ap.layer('building')]; s.BT = shapely.STRtree(s.B)
         s.lots = [(r, g) for r, g in I if r['class'] == 'parking' and g.geom_type in ('Polygon', 'MultiPolygon')]; s.LT = shapely.STRtree([g for r, g in s.lots])
         s.air = airside.make(); s.PT = shapely.STRtree([g for g, _ in s.air['paint']]); shapely.prepare(s.air['all'])
@@ -244,7 +245,7 @@ def cell(ij):
     A = A.difference(gp.difference(U([E[k]['band'] for k in gr]))); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
     A = level(A, gr, bx, sl) if gr else A
     lots = U([N.lots[q][1].buffer(0) for q in N.LT.query(big) if dict(N.lots[q][0].get('source_tags') or []).get('parking', 'surface') in ('surface', 'yes', 'street_side', 'lane')]); rail = U([E[k]['band'] for k in ks if E[k]['kind'] == 'rail' and E[k]['lev'] == 0])
-    air = clip_(N.air['all'], big); lots = lots.difference(U([A, house, rail, air]))
+    air = clip_(N.air['all'], big); lots = lots.difference(house).union(clip_(N.GR, big)).difference(U([A, rail, air]))
     # ---- the pavements and their kerbs
     W = U([E[k]['line'].buffer(E[k]['hw'] + E[k]['walk'], cap_style='flat') for k in gr if E[k]['walk']] + [A.intersection(Point(N.nodes[n]).buffer(1)).buffer(0) for n in ()])
     nob = U([E[k]['band'].buffer(1) for k in gr if E[k]['sh'] != (0, 0)] + [rail.buffer(1)]); W = W.union(W.buffer(2).buffer(-2)).difference(U([A, house.buffer(.05), nob, lots])); W = U([p for p in flatp(W.buffer(-.35).buffer(.35)) if p.area > 4]).difference(A)

@@ -2,7 +2,7 @@
 in the game's own metres; forms from photographs (the list in AIRPORT_LOG.md). Walls' pictures are baked here from modelled pieces (airport/tiles.py), the
 shade in corners and under roofs is baked into the vertices. No airline's or company's sign or emblem: only the airport's own name.
 tools/test/bvenv/bin/python -B blender/make_airport.py [--renders DIR] [--fast]"""
-import bpy, json, math, os, random, sys
+import bpy, json, math, os, pickle, random, sys
 import numpy as np, shapely, shapely.ops
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely import affinity
@@ -155,7 +155,22 @@ def canopy(s, b):
     g = poly(b); G = b['g1']; h = 5 if b['h'] <= 5 or g.area < 3000 else 8; s.slab(g, G + h, G + h + .45, 'white', hexc('#d9dcdc'), mt='seam'); u = np.array(edge(g)); c = np.array(g.centroid.coords[0]); m = g.minimum_rotated_rectangle; L = max(LineString(m.exterior.coords[:2]).length, LineString(m.exterior.coords[1:3]).length); W = m.area / L; v = np.array((-u[1], u[0]))
     for i in range(-int(L // 2 // 11), int(L // 2 // 11) + 1):
         for j in ([0] if W < 9 else [-W / 2 + 2, W / 2 - 2]): p = c + u * i * 11 + v * j; g.contains(Point(p)) and s.tube([(p[0], G - .4, p[1]), (p[0], G + h, p[1])], .17, '#b9bebf', 8, 'met', False)
-def gate(s, b): canopy(s, b); return; u = np.array(edge(poly(b))); c = np.array(poly(b).centroid.coords[0]); [s.boxat(c + u * i, tuple(u), (-.9, -1.6), (.9, 1.6), b['g1'], b['g1'] + 2.5, '#dfe0da') or s.boxat(c + u * i, tuple(u), (-.95, -1.65), (.95, 1.65), b['g1'] + 1.1, b['g1'] + 2.1, '#1d2a31', 'met') for i in (-10, 0, 10)]
+def gate(s, b):                                                                # (a checkpoint's roof: columns round its edge, wherever no lane runs, a deep fascia, lights under it)
+    g = poly(b); G = b['g1']; h = 5; s.slab(g, G + h, G + h + .6, 'white', hexc('#d9dcdc'), mt='seam'); u = np.array(edge(g)); s.slab(g.buffer(.06).difference(g.buffer(-.25)), G + h - .12, G + h + .78, 'plain', hexc('#39566b'), mt='plain')
+    A = []; x0, z0, x1, z1 = g.bounds
+    for i in range(int(x0 // 500), int(x1 // 500) + 1):
+        for j in range(int(z0 // 500), int(z1 // 500) + 1): f = f'{ROOT}/tools/tlv/raw-ap/cells/{i}_{j}.pkl'; A.append(pickle.load(open(f, 'rb'))['A'])
+    A = shapely.union_all(A).buffer(.75); r = g.buffer(-.7).exterior; last = None; P = []
+    for q in np.arange(0, r.length, .5):
+        p = r.interpolate(q)
+        if not A.contains(p) and all(p.distance(o) > 6.5 for o in P): P.append(p)
+    for p in P:
+        s.tube([(p.x, G - 1.2, p.y), (p.x, G + h, p.y)], .16, '#c3c8c9', 10, 'met', False); s.tube([(p.x, G - 1.2, p.y), (p.x, G + .95, p.y)], .2, '#e0b21c', 10, 'plain', False)
+    c = np.array(g.centroid.coords[0]); v = np.array((-u[1], u[0]))
+    for i in range(-4, 5):
+        for j in (-1, 0, 1):
+            t = c + u * i * 6 + v * j * 7
+            if g.buffer(-1.2).contains(Point(t)): s.boxat(t, tuple(u), (-.75, -.16), (.75, .16), G + h - .07, G + h + .02, '#ffffff', 'lit')
 def station(s, b):                                                             # (an island platform: stone edge with its yellow line, a seamed roof on columns with lights under it, benches, the name on boards, two glass heads of the stairs up to the hall)
     g = poly(b); y = b['g']; p = y + 1.06; s.slab(g, y - .6, p, 'stone', hexc('#bdb8ad'), mt='plain'); u = np.array(edge(g)); v = np.array((-u[1], u[0])); m = g.minimum_rotated_rectangle; c = np.array(m.centroid.coords[0]); q = np.array(m.exterior.coords); a = np.hypot(*(q[1] - q[0])), np.hypot(*(q[2] - q[1])); L, W = max(a), min(a); W = g.area / L
     for z0, z1, col, up in ((.7, .95, '#e3b51d', .006), (.0, .35, '#d9d6cd', .006)):
