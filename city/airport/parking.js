@@ -67,7 +67,7 @@ const unlit=L=>{G.LAMPF.list=G.LAMPF.list.filter(l=>!L.includes(l));};function g
 const beep=(q,f,d,ty,v)=>{const c=G.camera.position,r=Math.hypot(c.x-q.x,c.y-q.y,c.z-q.z);if(r<45)G.tone(f,d,ty,v/(1+r*r*.006));};
 // (who waits before it, who is under it; it rises for one who stopped, and comes down when nobody is there)
 function gateStep(q,dt){let wait=null,under=false,near=false;const [ux,uz]=q.u,[nx,nz]=q.n,lat0=(q.hw+q.c+q.iw/2)/2;G.nearCars(q.x,q.z,o=>{if(o.hidden||Math.abs((o.y||0)-q.y)>2.2)return;const dx=o.x-q.x,dz=o.z-q.z,al=dx*ux+dz*uz,la=dx*nx+dz*nz;if(Math.abs(la)>q.hw+.7)return;const c=Math.sin(o.a)*ux+Math.cos(o.a)*uz,hl=o.len/2*Math.abs(c)+o.hw*Math.sqrt(Math.max(0,1-c*c));if(al-hl<.55&&al+hl>-.45)under=true;if(al+hl>-9&&al-hl<1.2)near=true;
-    if(c>.55&&al+hl<=1.1&&al-hl<-1.5&&al+hl>-6.2&&Math.abs(o.v)<.9)wait=o;});
+    if(c>.3&&al+hl<=1.1&&al-hl<-1.5&&al+hl>-6.2&&Math.abs(o.v)<.9)wait=o;});
   const me=G.PL(),mine=wait&&wait===me.car;if(wait&&!q.open){q.t+=dt;if(mine&&!q.said){q.said=1;G.flash(q.ty==='chk'?'בידוק ביטחוני. רגע אחד…':q.k==='in'?(q.lot&&(q.lot.fee||q.lot.w)?'קח כרטיס…':'קורא את הלוחית…'):'בודק תשלום…','#ffe08a');beep(q,880,.09,'sine',.07);}
     if(q.t>(q.ty==='chk'?2.3:mine?1.1:1.5)){q.open=1;q.t=0;q.hold=0;beep(q,1180,.14,'sine',.08);if(mine)enter(q);}}else if(!q.open)q.t=0;if(!wait&&!q.open)q.said=0;
   if(q.open){if(under)q.went=1;q.hold=under||(near&&!q.went)?0:(q.hold||0)+dt;if(q.hold>(q.went?.55:3)){q.open=0;q.went=0;q.said=0;q.t=0;beep(q,300,.2,'sawtooth',.02);}}

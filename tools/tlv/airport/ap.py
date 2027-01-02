@@ -49,3 +49,8 @@ def garages():                                                           # name 
     return _q
 def inside_garage(g, t):                                                 # (an aisle up on a storey, or in the house)
     lv = str(t.get('level', '0')); up = lv not in ('0', '') and t.get('service') == 'parking_aisle'; q = g.interpolate(.5, normalized=True); return any(G.contains(q) for G in garages().values()) or up and any(G.distance(q) < 15 for G in garages().values())
+
+def parkways(w=1.5):                                                        # (the strips, 2w wide, the car parks' drivers go by: nothing else may stand on them; storeys left out)
+    import json, shapely; from shapely.geometry import LineString
+    f = os.path.join(OUT, 'parking.json.txt'); T = json.load(open(f))['trips'] if os.path.exists(f) else []
+    return shapely.STRtree([LineString([p[:2] for p in q[k]]).buffer(w) for q in T if not q.get('gar') for k in 'io' if len(q[k]) > 1])

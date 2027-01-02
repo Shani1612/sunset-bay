@@ -124,7 +124,10 @@ t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'carmel', 'carmel.j
 assert '</script' not in t
 s = s.replace(a, '<script>\n' + t + '\n</script>')
 # the airport: its code goes into the page, its models and its one picture come as base64 text
-for n in ('airport', 'stuff', 'studio'):
+a = '<script src="studio_models.js"></script>\n'      # (the models' studio is for the work here only: it reads the plain files)
+assert s.count(a) == 1, a
+s = s.replace(a, '')
+for n in ('airport', 'stuff', 'studio', 'parking', 'studio_parking'):
     a = '<script src="airport/%s.js"></script>' % n
     assert s.count(a) == 1, a
     t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'airport', n + '.js'), encoding='utf-8').read()

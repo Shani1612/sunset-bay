@@ -188,6 +188,10 @@ def walls(G, N):
             q = []
             for i, p in enumerate(P): a, b = np.array(P[max(0, i - 1)][:2]), np.array(P[min(len(P) - 1, i + 1)][:2]); v = (b - a) / np.hypot(*(b - a)); q.append((*(np.array(p[:2]) + np.array([-v[1], v[0]]) * sg * (r['w'] / 2 + .12)), p[2]))
             for a, b in list(zip(q, q[1:]))[int('c' not in r and abs(P[0][2] - G['y']) < .1):]:      # (its very foot is open: cars turn in there)
+                if 'c' not in r and abs(P[0][2] - G['y']) < .1:                # (and the parapet begins only where the ramp is some .4 m up)
+                    t0 = (P[0][2] + .4 - a[2]) / (b[2] - a[2]) if b[2] - a[2] > .01 else (1 if b[2] < P[0][2] + .4 else 0)
+                    if t0 >= 1: continue
+                    if t0 > 0: a = tuple(a[k] + (b[k] - a[k]) * t0 for k in range(3))
                 m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); y = (a[2] + b[2]) / 2
                 if any(abs(d['y'] - y) < 1.2 and (Polygon(d['o'], d.get('h') or []).buffer(.1).contains(Point(m))) for d in G['dk'][1:]) or 'c' in r and any(LineString([p[:2] for p in PP]).buffer(2.4, cap_style='flat').contains(Point(m)) and abs(PP[0][2] - y) < .8 for a_, L in N.out.items() for b_, PP, w_, e_ in L if (str(a_).startswith('t1') or str(b_).startswith('t1')) and not ('u' in str(a_)[2:3] and 'u' in str(b_)[2:3] or 'd' in str(a_)[2:3] and str(b_)[2:3] in 'de')): continue
                 W.append([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1]), r1(a[2]), r1(b[2]), -1])
@@ -247,6 +251,18 @@ def lots(N):
         z = [(q[0][5:], [r1(q[1].x), r1(q[1].y)]) for q in zone if o['g'].buffer(5).contains(q[1])]; o['z'] = z; P.append(o)
     return P
 # ---- the barriers
+def lead(l, s, d, need=7.5):                                               # (an estimated barrier: moved along its road by up to 8 m, until the road before it is straight for a car's length and more)
+    L = l.length; hd = lambda q: np.subtract(l.interpolate(min(q + .5, L)).coords[0], l.interpolate(max(q - .5, 0)).coords[0]); best = (-1, s)
+    for m in np.arange(0, 8.1, .5):
+        for e in (d, -d):
+            t = s + m * e
+            if not 3 <= t <= L - 3: continue
+            h = hd(t); h = h / np.hypot(*h); q = 0
+            while q < need and 0 < t - d * q < L: q += .5
+            while q > 0 and np.dot(h, hd(t - d * q * .999) / np.hypot(*hd(t - d * q * .999))) < .96: q -= .5
+            if q >= need: return t
+            if q > best[0] + .4: best = (q, t)
+    return best[1]
 def gates(N, L):
     F = ap.region()[0].buffer(160); I = []; band = [l.buffer(e['w'] / 2, cap_style='flat') for l, e in zip(N.L, N.E)]; BT = shapely.STRtree(band); G = []; LT = [(o, o['g']) for o in L]
     CP = {'4fc53': 'שער גפן', '477b4': 'שער ברוש', 'f4876': 'עמדת זיהוי לוחיות'}; BJ = {b['id'][2:7]: b for b in json.load(open(os.path.join(ap.RAW, 'blds.json')))}; chk = [(CP[k], Polygon(BJ[k]['o']), BJ[k]) for k in CP]
@@ -298,7 +314,7 @@ def gates(N, L):
         D = [(k, s, ins, min([N.L[q].distance(N.L[k].interpolate(s)) for q in N.T.query(N.L[k].interpolate(s).buffer(150)) if N.E[q]['c'] not in ('service', 'track')] or [150])) for k, s, ins in X]; D.sort(key=lambda a: a[3]); use = []
         for k, s, ins, d in D:
             p = N.L[k].interpolate(s)
-            if len(use) < 3 and all(p.distance(q) > 14 for q in use): use.append(p); e = N.E[k]; s2 = s - 5 if ins else s + 5; Lk = N.L[k].length; s2 = min(max(s2, 8), Lk - 8) if Lk > 17 else Lk / 2; [lane(k, s2, 0 if e['one'] else e['lw'] / 2, d_, src='est', est=1, ty='bar', n=None) for d_ in ((1,) if e['one'] else (1, -1))]
+            if len(use) < 3 and all(p.distance(q) > 14 for q in use): use.append(p); e = N.E[k]; s2 = s - 5 if ins else s + 5; Lk = N.L[k].length; s2 = min(max(s2, 8), Lk - 8) if Lk > 17 else Lk / 2; [lane(k, lead(N.L[k], s2, d_), 0 if e['one'] else e['lw'] / 2, d_, src='est', est=1, ty='bar', n=None) for d_ in ((1,) if e['one'] else (1, -1))]
     # which way each leads: into a car park, or out of one
     nm = [(o['i'], o['g']) for o in L] + [(k, g) for k, g in ap.garages().items()]; T = shapely.STRtree([g for _, g in nm])
     for q in G:

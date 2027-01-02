@@ -49,6 +49,15 @@ for i, g in enumerate(J['gates']):                                          # th
     for k in TT.query(s, 'dwithin', g['iw'] / 2 + .75):
         t = ok[k]; f = t[0].project(Point(at(0, c))); y = np.interp(f, np.r_[0, np.cumsum([math.dist(a[:2], b[:2]) for a, b in zip(*(lambda P: (P, P[1:]))(t[3]['i'] if k % 2 == 0 else t[3]['o']))])], [p[2] for p in (t[3]['i'] if k % 2 == 0 else t[3]['o'])])
         if abs(y - g['y']) < 2.5: bad.append((f'barrier {i}', "a way over its island", t[2], g['src'], round(t[0].distance(s), 2))); break
+f = os.path.join(R, 'tools/tlv/raw-ap/props.pkl')                           # the map's fences and walls (props.py), off every way
+if os.path.exists(f):
+    import pickle; FL = [LineString([q[:2], q[3:5]]) for c in pickle.load(open(f, 'rb')).values() for q in c.get('fence', []) if q[:2] != q[3:5]]; FT = shapely.STRtree(FL); seen = set()
+    for i, t in enumerate(J['trips']):
+        if t.get('gar'): continue
+        for k in 'io':
+            w = LineString([p[:2] for p in t[k]]).buffer(1.1)
+            for q in FT.query(w, 'intersects'):
+                if q not in seen: seen.add(q); m = FL[q].centroid; bad.append((t['l'], 'a fence across it', i, k, round(m.x, 1), round(m.y, 1)))
 n = {}
 for b in bad: n[b[:2]] = n.get(b[:2], 0) + 1
 if '-v' in sys.argv: [print(b) for b in bad[:60]]

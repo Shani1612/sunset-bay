@@ -1,7 +1,7 @@
 """The beach and the sea, for the game: made here with blender/propkit.py (shapes, materials, one baked texture set),
-exported to city/assets/beach.glb.
+exported to city/assets/new/beach.glb.
 
-    python blender/make_beach.py -- city/assets/beach.glb [--renders DIR] [--size 2048]
+    python blender/make_beach.py -- [city/assets/new/beach.glb] [--renders DIR] [--size 2048]
 
   Lounger     a sun lounger: teak slats on a white frame, its back raised 43 degrees about a hinge 0.45 m behind
               its middle, its bed 0.35 m up (the people's Lounge animation is fitted to these), legs into the sand
@@ -27,9 +27,10 @@ from propkit import Build, RX, RY, RZ
 from mathutils import Vector
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
-OUT = os.path.abspath(A[0] if A and not A[0].startswith('--') else 'city/assets/beach.glb')
+OUT = os.path.abspath(A[0] if A and not A[0].startswith('--') else 'city/assets/new/beach.glb')
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
 SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
+K.SPEC['inox'] = ('#b4b9bb', 0.34, 0.45, 'plain'); K.SPEC['alu_m'] = ('#c6cacb', 0.38, 0.35, 'plain'); K.SPEC['hatch_g'] = ('#7f8a8c', 0.6, 0.0, 'plain')      # (metals that show light without a sky of their own to mirror)
 BACK = 43.0                        # the lounger's back, degrees (city/index.html LOUNGER_BACK)
 
 
@@ -149,46 +150,51 @@ def deck_chair(key):
 
 
 def lifeguard():
-    b = Build('Lifeguard')
-    W, D, H0 = 3.0, 2.6, 2.4
-    for sx in (-1, 1):                                                               # the legs and braces
-        for sy in (-1, 1):
-            b.cyl(0.07, 0.07, H0 + 0.6, 'galv', at=(sx * (W / 2 - 0.15), sy * (D / 2 - 0.15), -0.6), segs=12)
-        b.tube([(sx * (W / 2 - 0.15), -(D / 2 - 0.15), 0.3), (sx * (W / 2 - 0.15), D / 2 - 0.15, H0 - 0.2)], 0.035, 'galv', segs=8)
-    b.box((W + 0.6, D + 0.4, 0.15), 'wood_grey', at=(0, -0.2, H0), bevel=0.02)       # the deck (a porch in front)
+    """A lifeguards' hut on steel legs: boarded walls, sliding windows in frames on three sides, a lean roof that hangs over a railed deck, a real stair, horns, a flag, a rescue board"""
+    b = Build('Lifeguard'); W, D, H0, T = 3.0, 2.3, 2.4, 0.15; X, Y = 1.85, 1.75; F = H0 + T; y0, y1 = -0.95, D - 0.95      # (the hut from y0, the front, to y1; the deck 2X by 2Y)
     for sx in (-1, 1):
-        b.box((0.06, D, 1.9), 'paint_white', at=(sx * (W / 2 - 0.03), 0.2, H0 + 0.15), bevel=0.01)
-    b.box((W, 0.06, 1.9), 'paint_white', at=(0, D / 2 + 0.17, H0 + 0.15), bevel=0.01)
-    b.box((W, 0.06, 0.9), 'paint_white', at=(0, -D / 2 + 0.23, H0 + 0.15), bevel=0.01)   # front wall under the window
-    b.box((W - 0.1, 0.05, 0.75), 'glass_dark', at=(0, -D / 2 + 0.23, H0 + 1.05), bevel=0.005)   # the windows
-    for sx in (-1, 1):
-        b.box((0.05, D - 0.6, 0.6), 'glass_dark', at=(sx * (W / 2 - 0.03), 0.2, H0 + 1.1), bevel=0.005)
-    b.box((W + 0.5, D + 0.6, 0.12), 'paint_red', at=(0, 0.1, H0 + 2.05), bevel=0.03)    # the roof
-    b.box((W + 0.3, D + 0.4, 0.12), 'paint_white', at=(0, 0.1, H0 + 2.17), bevel=0.03)
-    # the porch's rail
-    b.tube([(-W / 2 - 0.25, -D / 2 - 0.35, H0 + 0.15), (-W / 2 - 0.25, -D / 2 - 0.35, H0 + 1.1), (W / 2 + 0.25, -D / 2 - 0.35, H0 + 1.1),
-            (W / 2 + 0.25, -D / 2 - 0.35, H0 + 0.15)], 0.025, 'paint_white', segs=8, bend=0.05)
-    # the ramp
-    b.box((1.0, 3.6, 0.08), 'wood_grey', at=(W / 2 + 0.9, 1.0, 0.0), rot=RX(-34), bevel=0.01)
-    b.cyl(0.03, 0.03, 4.2, 'paint_white', at=(-W / 2 - 0.2, -D / 2 - 0.3, H0 + 0.15), segs=8)   # the flag pole
-    b.box((0.02, 0.6, 0.4), 'canvas_red', at=(-W / 2 - 0.2, -D / 2, H0 + 3.85))
-    ob = b.done()
-    ob['r'] = 2.2
-    return ob
+        for sy in (-1, 1): b.cyl(0.075, 0.075, H0 + 0.6, 'paint_white', at=(sx * 1.45, sy * 1.35, -0.6), segs=14); b.cyl(0.14, 0.14, 0.05, 'inox', at=(sx * 1.45, sy * 1.35, H0 - 0.19), segs=14)
+        b.tube([(sx * 1.45, -1.35, 0.25), (sx * 1.45, 1.35, H0 - 0.25)], 0.028, 'paint_white', segs=8); b.tube([(sx * 1.45, 1.35, 0.25), (sx * 1.45, -1.35, H0 - 0.25)], 0.028, 'paint_white', segs=8); b.box((0.1, 2 * Y - 0.1, 0.14), 'paint_white', at=(sx * 1.45, 0, H0 - 0.14), bevel=0.01)
+    b.tube([(-1.45, 1.35, 0.25), (1.45, 1.35, H0 - 0.25)], 0.028, 'paint_white', segs=8); b.tube([(1.45, 1.35, 0.25), (-1.45, 1.35, H0 - 0.25)], 0.028, 'paint_white', segs=8)
+    n = 24; [b.box((2 * X / n - 0.012, 2 * Y, 0.045), 'wood_grey', at=(-X + (i + .5) * 2 * X / n, 0, F - 0.045), bevel=0.006, segs=1) for i in range(n)]; [b.box((2 * X, 0.05, 0.13), 'wood_grey', at=(0, s * (Y - 0.025), F - 0.17), bevel=0.008) for s in (-1, 1)]; [b.box((0.05, 2 * Y - 0.1, 0.13), 'wood_grey', at=(s * (X - 0.025), 0, F - 0.17), bevel=0.008) for s in (-1, 1)]
+    ym = (y0 + y1) / 2; H = 2.02                                                     # the walls: lapped boards up to the sill, posts and glass above, boards behind
+    def boards(a, c, z0, z1, o):
+        k = round((z1 - z0) / 0.145); h = (z1 - z0) / k; L = math.hypot(c[0] - a[0], c[1] - a[1]); al = abs(c[0] - a[0]) > abs(c[1] - a[1]); m = ((a[0] + c[0]) / 2, (a[1] + c[1]) / 2)
+        for i in range(k): b.box((L, 0.05, h - 0.007) if al else (0.05, L, h - 0.007), 'paint_white', at=(m[0], m[1], z0 + i * h), bevel=0.01, segs=1, rot=RX(o * 3) if al else RY(-o * 3))
+    boards((-W / 2, y1), (W / 2, y1), F, F + H, -1); boards((-W / 2, y0), (W / 2, y0), F, F + 0.87, 1); boards((-W / 2, y0), (-W / 2, y1), F, F + 0.87, 1); boards((W / 2, y0), (W / 2, y1 - 0.95), F, F + 0.87, -1)
+    b.box((W - 0.1, D - 0.1, 0.06), 'paint_white', at=(0, ym, F + H)); b.box((W - 0.16, D - 0.16, 0.98), 'water_dark', at=(0, ym, F + 0.9))      # (the dim room behind the glass)
+    for s in (-1, 1):
+        for y in (y0, y1): b.box((0.11, 0.11, H), 'paint_white', at=(s * W / 2, y, F), bevel=0.012)
+    for z in (0.87, 1.86): b.box((W + 0.1, 0.1, 0.07), 'paint_white', at=(0, y0, F + z), bevel=0.01); [b.box((0.1, D, 0.07), 'paint_white', at=(s * W / 2, ym, F + z), bevel=0.01) for s in (-1, 1)]
+    for i in range(3): x = -1 + i; b.box((0.9, 0.02, 0.9), 'glass_dark', at=(x * 0.97, y0 + (0.01 if i % 2 else -0.012), F + 0.95)); [b.box((0.045, 0.045, 0.92), 'alu_m', at=(x * 0.97 + q * 0.465, y0 - 0.01, F + 0.94), bevel=0.006) for q in (-1, 1)]
+    for s in (-1, 1): [b.box((0.02, 0.98, 0.9), 'glass_dark', at=(s * (W / 2 + 0.005), ym - 0.55 + q * 1.04, F + 0.95)) for q in ((0, 1) if s < 0 else (0,))]; [b.box((0.045, 0.045, 0.92), 'alu_m', at=(s * (W / 2 + 0.01), ym - 1.06 + q * 1.04, F + 0.94), bevel=0.006) for q in range(3)]
+    b.box((0.05, 0.84, 1.92), 'paint_blue', at=(W / 2 + 0.01, y1 - 0.5, F + 0.02), bevel=0.01); b.box((0.012, 0.5, 0.5), 'glass_dark', at=(W / 2 + 0.04, y1 - 0.5, F + 1.2)); b.tube([(W / 2 + 0.03, y1 - 0.18, F + 0.95), (W / 2 + 0.085, y1 - 0.18, F + 0.98), (W / 2 + 0.085, y1 - 0.18, F + 1.1), (W / 2 + 0.03, y1 - 0.18, F + 1.13)], 0.011, 'inox', segs=6)
+    b.box((W + 0.9, D + 1.1, 0.07), 'paint_white', at=(0, ym - 0.2, F + H + 0.17), bevel=0.012, rot=RX(5)); b.box((W + 0.94, 0.05, 0.16), 'paint_blue', at=(0, y0 - 0.77, F + H + 0.02), bevel=0.01); b.box((W + 0.94, 0.05, 0.14), 'paint_blue', at=(0, y1 + 0.36, F + H + 0.19), bevel=0.01)
+    for i in range(14): b.box((0.03, D + 1.06, 0.022), 'paint_white', at=(-1.82 + i * 0.28, ym - 0.2, F + H + 0.238), rot=RX(5))      # (the roof's ribs)
+    R = [(X - 0.05, 0.62, F), (X - 0.05, -Y + 0.05, F), (-X + 0.05, -Y + 0.05, F), (-X + 0.05, Y - 0.05, F), (X - 0.05, Y - 0.05, F)]      # the deck's rail, open at the stair
+    for z, r in ((1.02, 0.026), (0.68, 0.014), (0.36, 0.014)): b.tube([(p[0], p[1], F + z) for p in R], r, 'paint_white', segs=8, bend=0.04)
+    for p, q in zip(R, R[1:]): k = max(1, round(math.dist(p, q) / 1.0)); [b.cyl(0.022, 0.022, 1.02, 'paint_white', at=(p[0] + (q[0] - p[0]) * i / k, p[1] + (q[1] - p[1]) * i / k, F), segs=8) for i in range(k + 1)]
+    sx0, st = X + 0.02, 11                                                            # the stair, straight down beside the deck
+    for s in (0.72, 1.5): b.tube([(sx0, s, F - 0.1), (sx0 + 2.35, s, -0.1)], 0.045, 'paint_white', segs=8)
+    for i in range(st): b.box((0.27, 0.78, 0.04), 'wood_grey', at=(sx0 + 0.08 + i * 2.2 / st, 1.11, F - 0.22 - i * (F - 0.1) / st), bevel=0.006)
+    for s in (0.72, 1.5): b.tube([(sx0 - 0.05, s, F + 1.0), (sx0 + 0.1, s, F + 0.98), (sx0 + 2.25, s, 0.95)], 0.022, 'paint_white', segs=8); [b.cyl(0.018, 0.018, 0.98, 'paint_white', at=(sx0 + 0.1 + t * 2.1, s, (F - 0.1) * (1 - t) - 0.02), segs=8) for t in (0.33, 0.66, 1.0)]
+    b.cyl(0.03, 0.022, 4.3, 'paint_white', at=(-X + 0.05, -Y + 0.05, F), segs=10); import bmesh                                   # the flag, waving
+    pts = [[b.bm.verts.new((-X + 0.05 + 0.05 * math.sin(u * 7 + v), -Y + 0.07 + 0.75 * u, F + 3.72 + 0.5 * v - 0.1 * u * u)) for u in [k / 8 for k in range(9)]] for v in (0, 0.5, 1)]; fs = [b.bm.faces.new((A_[i], A_[i + 1], B_[i + 1], B_[i])) for A_, B_ in zip(pts, pts[1:]) for i in range(8)]; b._set(fs, 'canvas_red')
+    for s in (-1, 1): b.tube([(s * 1.2, y0 - 0.3, F + H + 0.2), (s * 1.2, y0 - 0.3, F + H + 0.5)], 0.02, 'inox', segs=6); b.lathe([(0.03, 0), (0.05, 0.1), (0.09, 0.2), (0.17, 0.27), (0.16, 0.265), (0.03, 0.12)], 'plastic_grey', segs=18, at=(s * 1.2, y0 - 0.25, F + H + 0.5), rot=RX(95))      # (the loudspeaker horns)
+    loft(b, [(-1.3, 0, 0, 0.1, 0.03), (-1.1, 0, 0, 0.24, 0.05), (-0.3, 0, 0, 0.3, 0.06), (0.7, 0, 0, 0.26, 0.055), (1.2, 0, 0.05, 0.12, 0.035), (1.32, 0, 0.09, 0.03, 0.015)], 'plastic_yellow', 18, 2.6); vs = list(b.bm.verts)[-18 * 6:]
+    for v in vs: x, y, z = v.co; v.co = (-1.72 - z, x - 0.2, 1.35 + y)                                # (the rescue board, leaning on the legs)
+    b.lathe([(0.27 + 0.065 * math.cos(a), 0.065 * math.sin(a)) for a in [2 * math.pi * k / 10 for k in range(11)]], 'paint_orange', segs=26, at=(0.9, -Y + 0.0, F + 0.55), rot=RX(90)); [b.box((0.145, 0.15, 0.1), 'paint_white', at=(0.9 + 0.27 * math.cos(a), -Y, F + 0.5 + 0.27 * math.sin(a)), bevel=0.02, rot=None) for a in (0, math.pi / 2, math.pi, 3 * math.pi / 2)]
+    ob = b.done(); ob['r'] = 2.2; return ob
 
 
 def shower():
-    b = Build('Shower')
-    b.box((0.9, 0.9, 0.06), 'concrete', at=(0, 0, -0.02), bevel=0.01)
-    b.box((0.5, 0.5, 0.02), 'steel', at=(0, 0, 0.04), bevel=0.004)                  # the grate
-    b.cyl(0.05, 0.05, 2.35, 'steel', at=(0, 0.25, 0.04), segs=16)
-    b.tube([(0, 0.25, 2.35), (0, 0.25, 2.45), (0, 0.05, 2.45)], 0.025, 'steel', segs=10, bend=0.08)
-    b.cyl(0.08, 0.06, 0.04, 'steel', at=(0, 0.02, 2.4), segs=16)
-    b.cyl(0.02, 0.02, 0.12, 'steel', at=(0, 0.25, 0.5), segs=8, rot=RX(90))
-    b.box((0.06, 0.05, 0.08), 'steel', at=(0, 0.13, 1.1), bevel=0.01)              # the push button
-    ob = b.done()
-    ob['r'] = 0.45
-    return ob
+    """A beach shower: two heads on a steel column, a foot tap, push buttons, a tiled basin with its slotted grate"""
+    b = Build('Shower'); b.box((1.5, 1.5, 0.07), 'concrete', at=(0, 0, -0.04), bevel=0.012); [b.box((0.9, 0.05, 0.012), 'inox', at=(0, -0.34 + k * 0.075, 0.03), bevel=0.003) for k in range(8)]; b.box((0.98, 0.64, 0.006), 'water_dark', at=(0, -0.08, 0.029))
+    b.cyl(0.11, 0.11, 0.012, 'inox', at=(0, 0.45, 0.03), segs=20); [b.cyl(0.011, 0.011, 0.014, 'hatch_g', at=(0.085 * math.cos(a), 0.45 + 0.085 * math.sin(a), 0.04), segs=6) for a in (0.8, 2.4, 3.9, 5.5)]; b.cyl(0.057, 0.057, 2.28, 'inox', at=(0, 0.45, 0.04), segs=20); b.ball(0.057, 'inox', at=(0, 0.45, 2.32), sub=2)
+    for s in (-1, 1):
+        b.tube([(s * 0.03, 0.45, 2.18), (s * 0.2, 0.42, 2.28), (s * 0.3, 0.12, 2.26), (s * 0.3, 0.1, 2.16)], 0.016, 'inox', segs=10, bend=0.08); b.lathe([(0.0, 0.04), (0.03, 0.035), (0.075, 0.01), (0.078, 0.0), (0.0, -0.004)], 'inox', segs=20, at=(s * 0.3, 0.1, 2.12)); b.cyl(0.026, 0.026, 0.03, 'inox', at=(s * 0.06, 0.42, 1.12), segs=14, rot=RY(s * 90)); b.cyl(0.018, 0.016, 0.018, 'plastic_black', at=(s * 0.09, 0.42, 1.12), segs=12, rot=RY(s * 90))
+    b.tube([(0, 0.41, 0.42), (0, 0.3, 0.42), (0, 0.27, 0.36)], 0.014, 'inox', segs=8, bend=0.03); b.cyl(0.022, 0.022, 0.03, 'inox', at=(0, 0.4, 0.58), segs=12, rot=RX(90)); b.box((0.15, 0.004, 0.21), 'plastic_white', at=(0, 0.392, 1.45), bevel=0.002); b.box((0.11, 0.003, 0.03), 'paint_blue', at=(0, 0.389, 1.6))
+    ob = b.done(); ob['r'] = 0.45; return ob
 
 
 def buoy():
@@ -252,32 +258,30 @@ def turned(ob):
 
 
 def sailboat():
-    b = Build('Sailboat')
-    hull(b, 7.5, 2.5, 0.75, 'hull_white', 'teak', keel=0.25, sheer=0.12)
-    b.box((2.2, 2.6, 0.45), 'hull_white', at=(0, -0.4, 0.05), bevel=0.08)            # the cabin
-    b.box((1.6, 0.05, 0.18), 'glass_dark', at=(0, 0.9, 0.22), bevel=0.02)
-    b.box((0.3, 1.2, 1.1), 'antifoul', at=(0, -0.2, -1.6), bevel=0.05)               # the keel
-    b.cyl(0.07, 0.05, 9.5, 'alu', at=(0, 0.8, 0.0), segs=12)                         # the mast
-    b.cyl(0.05, 0.05, 3.2, 'alu', at=(0, 0.8, 1.1), segs=10, rot=RX(-90))            # the boom (aft)
-    import bmesh
-    bm = b.bm
-    before = set(bm.faces)                                                           # the mainsail (a little full)
-    pts = [[bm.verts.new((0.12 * math.sin(math.pi * u) * (1 - v), 0.8 - 3.1 * u * (1 - v * 0.95), 1.15 + 8.1 * v)) for u in (0.0, 0.25, 0.5, 0.75, 1.0)]
-           for v in (0.0, 0.25, 0.5, 0.75, 0.98)]
-    for A_, B_ in zip(pts[:-1], pts[1:]):
-        for i in range(4):
-            bm.faces.new((A_[i], A_[i + 1], B_[i + 1], B_[i]))
-    b._set([f for f in bm.faces if f not in before], 'sail')
-    before = set(bm.faces)                                                           # the jib
-    jib = [bm.verts.new(p) for p in ((0, 3.6, 0.6), (0, 0.85, 8.6), (0.15, 1.3, 0.7))]
-    bm.faces.new(jib)
-    b._set([f for f in bm.faces if f not in before], 'sail')
-    b.tube([(0, 3.65, 0.55), (0, 0.8, 9.45), (0, -3.7, 0.5)], 0.008, 'steel', segs=5, bend=0.01)   # the stays
-    b.tube([(-1.15, -3.0, 0.4), (-1.2, 1.5, 0.35), (-0.4, 3.3, 0.45)], 0.015, 'steel', segs=6, bend=0.3)   # the rails
-    b.tube([(1.15, -3.0, 0.4), (1.2, 1.5, 0.35), (0.4, 3.3, 0.45)], 0.015, 'steel', segs=6, bend=0.3)
-    ob = turned(b.done(sharp=50))
-    ob['len'] = 7.5
-    return ob
+    """A 7.5 m yacht under sail: a fair hull with its boot line, a coachroof with windows, a cockpit, lifelines on stanchions, battened sails"""
+    b = Build('Sailboat'); L, B = 7.5, 2.5; n = 26; T_ = [k / n for k in range(n + 1)]
+    def e(t): return B / 2 * (0.74 + 0.26 * math.sin(math.pi * min(1, t / 0.9) ** 0.8)) * (1 - max(0, (t - 0.42) / 0.58) ** 2.2), -L / 2 + L * t, 0.42 + 0.28 * max(0, t - 0.3) ** 1.6
+    E = [e(t) for t in T_]
+    def sec(t, x, y, z, s, a0, a1): kz = -0.42 + 0.4 * max(0, (t - 0.6) / 0.4) ** 2 + 0.24 * max(0, 1 - t / 0.25) ** 2; return [(s * x * math.cos(a) ** 0.55 if a < 1.57 else 0, y + (0.35 * max(0, t - 0.85) / 0.15) * (1 - math.sin(a)) * 0.6, z + (kz - z) * math.sin(a)) for a in [a0 + (a1 - a0) * k / 7 for k in range(8)]]
+    for s in (-1, 1):
+        shell(b, [sec(t, *q, s, 0, 0.78) for t, q in zip(T_, E)], 'hull_white'); shell(b, [sec(t, *q, s, 0.78, 0.86) for t, q in zip(T_, E)], 'hull_blue'); shell(b, [sec(t, *q, s, 0.86, math.pi / 2) for t, q in zip(T_, E)], 'antifoul')
+        b.tube([(s * (x + 0.005), y, z + 0.01) for x, y, z in E], 0.022, 'teak', segs=6, bend=0); G = [E[k] for k in (1, 6, 11, 16, 21)]
+        for x, y, z in G: b.cyl(0.011, 0.011, 0.58, 'inox', at=(s * (x - 0.06), y, z), segs=6)
+        for h in (0.57, 0.3): b.tube([(s * (x - 0.06), y, z + h) for x, y, z in G], 0.005, 'inox', segs=4, bend=0)
+    shell(b, [[(-x, y, z), (-x * 0.5, y, z + 0.035), (0, y, z + 0.045), (x * 0.5, y, z + 0.035), (x, y, z)] for x, y, z in E], 'teak'); q = E[0]; V = sec(0, *q, 1, 0, math.pi / 2) + sec(0, *q, -1, 0, math.pi / 2)[::-1][1:]; b._set([b.bm.faces.new([b.bm.verts.new(p) for p in V])], 'hull_white', False)
+    R = [(-1.0, 0.74, 0.30), (-0.9, 0.76, 0.33), (0.3, 0.70, 0.33), (1.3, 0.56, 0.26), (1.75, 0.42, 0.12), (1.9, 0.3, 0.02)]; loft(b, [(y, 0, 0.47 + h / 2, w, h / 2) for y, w, h in R], 'hull_white', 24, 4.5)      # the coachroof, its windows
+    for s in (-1, 1): [b.box((0.012, l, 0.13), 'glass_dark', at=(s * (0.745 - 0.03 * k), y, 0.58), bevel=0.004, rot=RZ(s * (3 + 3 * k))) for k, (y, l) in enumerate(((-0.45, 0.7), (0.42, 0.6)))]; b.tube([(s * 0.5, -0.7, 0.8), (s * 0.5, -0.6, 0.86), (s * 0.44, 0.7, 0.86), (s * 0.44, 0.8, 0.8)], 0.014, 'teak', segs=6); b.box((0.34, 2.1, 0.2), 'hull_white', at=(s * 0.78, -2.2, 0.42), bevel=0.05); b.box((0.28, 1.9, 0.05), 'canvas_white', at=(s * 0.78, -2.2, 0.62), bevel=0.02)
+    b.box((0.55, 0.02, 0.42), 'teak', at=(0, -0.93, 0.48), bevel=0.005); b.box((1.1, 2.1, 0.02), 'teak', at=(0, -2.2, 0.425)); b.tube([(0, -3.3, 0.45), (0, -2.95, 0.85), (0, -2.2, 0.95)], 0.018, 'teak', segs=8); b.box((0.6, 0.5, 0.05), 'glass_dark', at=(0, 1.05, 0.73), bevel=0.015)
+    for s in (-1, 1): b.tube([(s * 0.95, -3.55, 0.45), (s * 0.95, -3.6, 1.0), (s * 0.3, -3.72, 1.0)], 0.013, 'inox', segs=6); b.tube([(s * 0.42, 2.9, 0.55), (s * 0.3, 3.35, 1.08), (0, 3.75, 1.12)], 0.013, 'inox', segs=6, bend=0.1)
+    b.cyl(0.062, 0.042, 9.4, 'alu_m', at=(0, 0.8, 0.5), segs=14); b.cyl(0.045, 0.045, 3.1, 'alu_m', at=(0, 0.8, 1.45), segs=10, rot=RX(91.5)); [b.tube([(-0.55, 0.72, 5.3), (0, 0.8, 5.35), (0.55, 0.72, 5.3)], 0.017, 'alu_m', segs=6)]
+    g = lambda v: 3.0 * (1 - v ** 1.25) + 0.12; nu, nv = 8, 14; import bmesh
+    P = [[b.bm.verts.new((0.30 * math.sin(math.pi * (u / nu) ** 0.8) * (1 - 0.6 * v / nv) + 0.10 * v / nv * u / nu, 0.72 - g(v / nv) * u / nu, 1.56 + 7.9 * v / nv + 0.08 * u / nu * (1 - v / nv))) for u in range(nu + 1)] for v in range(nv + 1)]; fs = [b.bm.faces.new((A_[i], A_[i + 1], B_[i + 1], B_[i])) for A_, B_ in zip(P, P[1:]) for i in range(nu)]; b._set(fs, 'sail')
+    for v in (3, 6, 9, 12): b.tube([tuple(P[v][u].co) for u in range(2, nu + 1)], 0.012, 'canvas_white', segs=5, bend=0)
+    a, t, c = Vector((0, 3.72, 0.95)), Vector((0, 0.9, 8.7)), Vector((0.55, 0.35, 1.2)); m = 10; J = []
+    for v in range(m + 1): k = v / m; l = a.lerp(t, k); r = c.lerp(t, k); J.append([b.bm.verts.new(l.lerp(r, u / 6) + Vector((0.32 * math.sin(math.pi * u / 6) * (1 - k), 0, 0))) for u in range(7)])
+    b._set([b.bm.faces.new((A_[i], A_[i + 1], B_[i + 1], B_[i])) for A_, B_ in zip(J, J[1:]) for i in range(6)], 'sail')
+    b.tube([(0, 3.75, 0.8), (0, 0.8, 9.6)], 0.007, 'inox', segs=4); b.tube([(0, 0.8, 9.85), (0, -3.72, 0.95)], 0.006, 'inox', segs=4); [b.tube([(s * 1.12, 0.6, 0.45), (s * 0.55, 0.72, 5.3), (0, 0.8, 9.6)], 0.006, 'inox', segs=4, bend=0) for s in (-1, 1)]; b.tube([(0, -2.1, 1.38), (0, -2.1, 0.6)], 0.012, 'canvas_white', segs=5)
+    ob = turned(b.done(sharp=50)); ob['len'] = 7.5; return ob
 
 
 def loft(b, secs, key, seg=24, p=2.6):
@@ -372,15 +376,25 @@ def jetski():
 
 
 def kayak():
-    b = Build('Kayak')
-    hull(b, 3.6, 0.75, 0.3, 'plastic_yellow', 'plastic_yellow', keel=0.0, sheer=0.12)
-    b.box((0.45, 0.55, 0.06), 'plastic_black', at=(0, -0.2, -0.08), bevel=0.05)      # the seat well
-    b.tube([(-1.05, 0.2, 0.18), (1.05, 0.2, 0.18)], 0.015, 'alu', segs=6)            # the paddle across it
-    for sx in (-1, 1):
-        b.box((0.18, 0.04, 0.42), 'plastic_black', at=(sx * 1.1, 0.2, 0.08), bevel=0.02, rot=RY(90))
-    ob = turned(b.done(sharp=50))
-    ob['len'] = 3.6
-    return ob
+    """A sit-on-top kayak: a moulded shell with a raised rim, a foot well and a seat, a backrest, hatches, carrying loops, the paddle with curved blades"""
+    b = Build('Kayak'); L = 3.6; n = 24; T_ = [k / n for k in range(n + 1)]; seg = 20
+    w = lambda t: 0.385 * max(0.02, math.sin(math.pi * min(1, max(0, t))) ** 0.62); zt = lambda t: 0.06 + 0.15 * abs(2 * t - 1) ** 2.6; zb = lambda t: -0.15 + 0.2 * abs(2 * t - 1) ** 3.2; rows = []
+    well = lambda t: max(0, min(1, (t - 0.27) / 0.05, (0.76 - t) / 0.05))
+    for t in T_:
+        y = -L / 2 + L * t; W = w(t); d = 0.15 * well(t); z = zt(t); r = []
+        for u in (-0.66, -0.58, -0.3, 0, 0.3, 0.58, 0.66, 0.8, 0.93, 1.0): r.append((u * W, y, z + 0.02 * (1 - u * u) - (d if abs(u) < 0.6 else 0) + (0.02 if 0.6 < abs(u) < 0.9 else 0)))
+        for a in [math.pi * k / 10 for k in range(1, 10)]: r.append((math.copysign(abs(math.cos(a)) ** 0.7, math.cos(a)) * W, y, z + (zb(t) - z) * math.sin(a) ** 0.75))
+        r += [(-W, y, z), (-0.93 * W, y, z + 0.02), (-0.8 * W, y, z + 0.022)]; rows.append(r)
+    R = [[b.bm.verts.new(p) for p in r] for r in rows]; m = len(R[0]); F = [b.bm.faces.new((A_[k], A_[(k + 1) % m], B_[(k + 1) % m], B_[k])) for A_, B_ in zip(R, R[1:]) for k in range(m)] + [b.bm.faces.new(R[0]), b.bm.faces.new(R[-1])]; import bmesh; bmesh.ops.recalc_face_normals(b.bm, faces=F); b._set(F, 'plastic_yellow', True)
+    b.box((0.40, 0.40, 0.05), 'plastic_black', at=(0, -0.28, -0.07), bevel=0.03); b.box((0.40, 0.07, 0.34), 'plastic_black', at=(0, -0.55, 0.0), bevel=0.03, rot=RX(14)); [b.tube([(s * 0.2, -0.5, 0.2), (s * 0.31, 0.05, 0.1)], 0.008, 'rubber', segs=5) for s in (-1, 1)]
+    for y in (1.15, -1.2): b.cyl(0.13, 0.13, 0.03, 'plastic_black', at=(0, y, zt(0.5 + y / L) + 0.012), segs=22, bevel=0.008); b.tube([(0.03, y, zt(0.5 + y / L) + 0.05), (-0.03, y, zt(0.5 + y / L) + 0.05)], 0.01, 'plastic_grey', segs=6)
+    for s in (-1, 1): b.tube([(-0.04, s * 1.68, zt(0.5 + s * 1.68 / L)), (0, s * 1.75, zt(0.98) + 0.07), (0.04, s * 1.68, zt(0.5 + s * 1.68 / L))], 0.011, 'rubber', segs=6); [b.tube([(s * 0.2, y - 0.09, 0.0), (s * 0.2, y + 0.09, 0.0)], 0.03, 'plastic_black', segs=8) for y in (0.5,)]; b.tube([(s * 0.33, -0.95, 0.13), (-s * 0.0, -0.8, 0.16), (s * 0.0, -1.0, 0.16)], 0.006, 'rubber', segs=4)
+    A_ = Vector((-1.08, 0.28, 0.24)); C = Vector((1.08, 0.16, 0.24)); d = (C - A_).normalized(); b.tube([tuple(A_), tuple(C)], 0.0145, 'plastic_black', segs=10)
+    for s, P in ((-1, A_), (1, C)):
+        rr = []
+        for k in range(8): u = k / 7; h = 0.085 * math.sin(math.pi * (0.12 + 0.76 * u)) ** 0.6; p = P + d * s * (u * 0.45 - 0.03); rr.append([(p.x, p.y - 0.03 * u * s * 0 + 0.03 * (q * q) , p.z + q * h) for q in (-1, -0.5, 0, 0.5, 1)])
+        shell(b, rr, 'plastic_orange'); shell(b, [[(x, y + 0.006, z) for x, y, z in r] for r in rr], 'plastic_orange')
+    ob = turned(b.done(sharp=50)); ob['len'] = 3.6; return ob
 
 
 def breakwater():
@@ -399,19 +413,28 @@ def breakwater():
 
 
 def ship():
-    b = Build('Ship')
-    hull(b, 120.0, 20.0, 8.0, 'hull_red', 'paint_grey', keel=1.0, sheer=1.5)
-    b.box((18.0, 12.0, 12.0), 'paint_white', at=(0, -46.0, 0.0), bevel=0.4)          # the bridge at the stern
-    b.box((3.0, 3.0, 8.0), 'paint_black', at=(0, -50.0, 11.0), bevel=0.3)
-    R = random.Random(3)
-    cols = ['paint_blue', 'paint_red', 'paint_green', 'paint_orange', 'paint_grey', 'paint_white']
-    for i in range(7):                                                               # the containers
-        for j in range(6):
-            for k in range(2 + R.randrange(2)):
-                b.box((2.4, 12.0, 2.5), cols[R.randrange(len(cols))], at=(-7.5 + j * 3.0, -30.0 + i * 13.0, k * 2.6), bevel=0.05)
-    ob = turned(b.done(sharp=40))
-    ob['len'] = 120.0
-    return ob
+    """A feeder container ship for the horizon: a flared bow, its red bottom, a bridge with rows of windows and wings, a funnel, cranes, stacked containers"""
+    b = Build('Ship'); L, B = 120.0, 20.0; n = 24; T_ = [k / n for k in range(n + 1)]
+    e = lambda t, k: B / 2 * min(1, 0.78 + t * 2.2) * (1 - max(0, (t - (0.72 if k else 0.62)) / (0.28 if k else 0.38)) ** (2.2 if k else 1.7)); zt = lambda t: 5.0 + 3.2 * max(0, (t - 0.8) / 0.2) ** 1.2; yy = lambda t, h: -L / 2 + L * t + (3.5 * (h + 3) / 8 if t > 0.9 else 0) * (t - 0.9) * 10
+    for s in (-1, 1):
+        for z0, z1, key in ((-3.0, 0.2, 'hull_red'), (0.2, 99, 'hull_blue')): shell(b, [[(s * (e(t, 0) + (e(t, 1) - e(t, 0)) * max(0, min(1, (z + 3) / 8))), yy(t, z), z) for z in (z0, (z0 + min(z1, zt(t))) / 2, min(z1, zt(t)))] for t in T_], key)
+        b.tube([(s * (e(t, 1) - 0.1), yy(t, zt(t)), zt(t) + 0.9) for t in T_[16:]], 0.12, 'paint_white', segs=5, bend=0)
+    shell(b, [[(-e(t, 1), yy(t, zt(t)), zt(t)), (e(t, 1), yy(t, zt(t)), zt(t))] for t in T_], 'paint_green'); x = e(0, 1); b._set([b.bm.faces.new([b.bm.verts.new(p) for p in ((-x, -60, -3), (x, -60, -3), (x, -60, 5), (-x, -60, 5))])], 'hull_blue', False)
+    for k in range(5): w = 15.0 - 0.4 * k; b.box((w, 9.5 - 0.5 * k, 2.55), 'paint_white', at=(0, -49, 5 + 2.6 * k), bevel=0.12); b.box((w + 0.9, 10.2 - 0.5 * k, 0.16), 'paint_white', at=(0, -49, 7.5 + 2.6 * k)); [b.box((0.9, 0.06, 0.9), 'glass_dark', at=(-w / 2 + 1.4 + i * (w - 2.8) / 7, -44.24 - 0.25 * k, 6.1 + 2.6 * k)) for i in range(8) if k < 4]; [b.box((0.06, 0.9, 0.9), 'glass_dark', at=(s * (w / 2 + 0.01), -51.5 + i * 2.2, 6.1 + 2.6 * k)) for i in range(3) for s in (-1, 1) if k < 4]
+    b.box((20.5, 4.5, 0.3), 'paint_white', at=(0, -46.6, 18)); b.box((20.0, 3.6, 2.2), 'paint_white', at=(0, -46.8, 18.2), bevel=0.15); b.box((19.4, 0.1, 1.0), 'glass_dark', at=(0, -44.97, 19.0)); b.box((21, 4.4, 0.25), 'paint_white', at=(0, -46.8, 20.4), bevel=0.05); b.tube([(0, -47, 20.6), (0, -47, 27)], 0.25, 'paint_white', segs=6); b.box((3.4, 0.3, 0.3), 'paint_white', at=(0, -46.8, 24.5)); b.box((2.6, 0.25, 0.35), 'paint_grey', at=(0, -46.5, 26.0))
+    b.box((4.2, 5, 12), 'hull_blue', at=(0, -55.5, 5), bevel=0.5); b.box((4.25, 5.05, 1.6), 'paint_white', at=(0, -55.5, 13.2), bevel=0.3); [b.cyl(0.45, 0.45, 2.2, 'paint_black', at=(q, -55.5, 16.5), segs=10) for q in (-0.9, 0.9)]
+    for s in (-1, 1): b.box((2.2, 7.0, 2.4), 'paint_orange', at=(s * 8.6, -50, 11), bevel=0.8)      # (the lifeboats)
+    R = random.Random(3); cols = ['paint_blue', 'paint_red', 'paint_green', 'paint_orange', 'paint_grey', 'paint_white']
+    for i in range(6):
+        y = -35.5 + i * 13.2
+        for j in range(7):
+            if abs(-7.8 + j * 2.6) + 1.3 > e((y + 6 + 60) / L, 1): continue
+            top = R.choice((2, 3, 3, 4)) if i < 5 else 2
+            for k in range(top): b.box((2.44, 12.19, 2.55), cols[R.randrange(6)], at=(-7.8 + j * 2.6, y, 6.0 + k * 2.6), bevel=0.06, segs=1)
+        b.box((17.5, 0.5, 1.2), 'paint_grey', at=(0, y - 6.5, 5.0))
+    for y in (-15.7, 23.9): b.box((1.6, 0.9, 19), 'paint_white', at=(-8.9, y, 5), bevel=0.2); b.tube([(-8.9, y, 22.5), (7, y + 0.1, 24.5)], 0.45, 'paint_white', segs=6); b.tube([(-8.9, y, 24.2), (6.5, y + 0.1, 24.7)], 0.1, 'paint_black', segs=4)
+    b.cyl(0.35, 0.2, 9, 'paint_white', at=(0, 54, 8), segs=8); [b.cyl(0.8, 0.8, 1.4, 'paint_grey', at=(s * 2.2, 52, 7.4), segs=10) for s in (-1, 1)]
+    ob = turned(b.done(sharp=40)); ob['len'] = 120.0; return ob
 
 
 def craft(obs, sc):

@@ -18,7 +18,7 @@ def houses(all_=False):
         J = [json.load(open(f))] if f != 'azt' else [json.loads(v) for v in json.load(open(os.path.join(ap.ROOT, 'city/assets/tlv/azt.json.txt'))).values()]
         for t in J: old += [Polygon([(x / 10, z / 10) for x, z in q['o']]).buffer(0) for q in t['buildings'] if max(p[1] for p in q['o']) > 16000]
     from blds import T3; GT = shapely.STRtree([Point(q['x'], q['z']) for q in json.load(open(os.path.join(ap.OUT, 'parking.json.txt')))['gates'] if q['ty'] == 'bar']); FE = ap.region()[0]; shapely.prepare(FE)
-    OT = shapely.STRtree(old); E = ap.raw('net'); roads = shapely.STRtree([LineString(e['P']) for e in E]); parts = shapely.STRtree([g for r, g in ap.layer('building_part')]); BP = ap.layer('building_part'); skip = {} if all_ else model_sites(); O = []; n = C.Counter()
+    PW = ap.parkways(1.45); OT = shapely.STRtree(old); E = ap.raw('net'); roads = shapely.STRtree([LineString(e['P']) for e in E]); parts = shapely.STRtree([g for r, g in ap.layer('building_part')]); BP = ap.layer('building_part'); skip = {} if all_ else model_sites(); O = []; n = C.Counter()
     for r, g in ap.layer('building'):
         g = g.buffer(0); c = g.representative_point() if not g.is_empty else Point(0, 0)
         if g.is_empty or not R.contains(c) or g.area < 12 or OT.query(c, 'intersects').size: continue
@@ -28,6 +28,10 @@ def houses(all_=False):
             e = E[k]
             if e['k'] != 'rail' and e['c'] not in ('service', 'track') and not e['tn'] and not e['br'] and LineString(e['P']).intersection(g).length > 2: bad = 1
         if bad and not (all_ or 'ap' + r['id'][:10] in skip): n['on a road'] += 1; continue
+        if g.area < 400 and r['id'][:5] not in T3 and PW.query(g, 'intersects').size:      # (a booth or a shed that juts into a car park's way: cut back from it)
+            f = g.difference(shapely.union_all(PW.geometries[PW.query(g, 'intersects')])); f = max(getattr(f, 'geoms', [f]), key=lambda q: q.area, default=f); n['off a car park\'s way'] += 1
+            if f.area < 8: continue
+            g = f
         if not (r['id'][:5] in T3 or FE.contains(c)):                               # (the footprints, many of them traced by a machine, overlap narrow streets by a metre or two: cut back to the kerb)
             q = [roads.geometries[k].buffer(E[k]['w'] / 2 + E[k]['sh'][1] + .5, cap_style='flat') for k in roads.query(g, 'dwithin', 9) if E[k]['k'] != 'rail' and not (E[k]['tn'] or E[k]['br'] or E[k]['lay']) and E[k]['c'] not in ('service', 'track')]
             if q:

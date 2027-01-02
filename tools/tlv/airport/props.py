@@ -61,8 +61,9 @@ def main():
             if A and B and math.hypot(x1 - x0, z1 - z0) < 700: y0, y1 = DT([(x0, z0), (x1, z1)]); O[int((x0 + x1) / 2 // CELL), int((z0 + z1) / 2 // CELL)]['wire'].append([x0, z0, float(y0) + A[1], x1, z1, float(y1) + B[1], nc if A[2] == 'pylon' else 2, A[0], B[0]])
     # ---- fences: what the map has, and the airfield's own, with its gates where a road goes through
     roads = shapely.union_all([E[k]['band'].buffer(.8) for k in road if fence.boundary.distance(E[k]['line']) < 2]); F = [(fence.boundary.difference(roads), 3.2, 0)] + [(g, 2.2 if r['class'] == 'fence' else 2, 1 if r['class'] == 'fence' else 2) for r, t, g in I if r['class'] in ('fence', 'wall', 'retaining_wall') and R.intersects(g)]
+    W = ap.parkways(); F = [(g.boundary if 'Polygon' in g.geom_type else g, h, kind) for g, h, kind in F]      # (no fence stands across a car park's way in or out)
     for g, h, kind in F:
-        g = g.boundary if 'Polygon' in g.geom_type else g
+        g = g.difference(shapely.union_all(W.geometries[W.query(g, 'intersects')])) if W.query(g, 'intersects').size else g
         if kind: g = g.difference(shapely.union_all([E[road[c]]['band'].buffer(.5) for c in RT.query(g, 'intersects')])) if RT.query(g, 'intersects').size else g
         for l in surf.lines(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g):
             X = surf.dens(l.coords, 10); Y = DT(X)
