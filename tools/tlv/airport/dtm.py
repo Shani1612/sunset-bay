@@ -34,6 +34,8 @@ def main():
         for q in json.load(open(f))['buildings']:
             if q['o'][0][1] > 16000: keep.append(shapely.Polygon([(x / 10, z / 10) for x, z in q['o']]).buffer(10))
     keep = shapely.union_all(keep); d = nd.distance_transform_edt(1 - rast([keep], touch=True)) * S; s = np.clip(d / 300, 0, 1); s = s * s * (3 - 2 * s); G = (G - E0) * s
+    for k, g in ap.garages().items():                                      # (a car park of many storeys stands on level ground)
+        q = rast([g.buffer(12)], touch=True); y = float(G[q > 0].mean()); w = np.clip(1 - nd.distance_transform_edt(1 - q) * S / 30, 0, 1); w = w * w * (3 - 2 * w); G = G * (1 - w) + y * w; print('level ground', k, round(y, 2))
     np.save(os.path.join(ap.RAW, 'dtm.npy'), G.astype(np.float32)); json.dump({'E0': E0}, open(os.path.join(ap.RAW, 'dtm.json'), 'w')); ap.save('keep', keep)
     at = lambda x, z: round(float(G[int((z - ap.GZ0) / S), int((x - ap.GX0) / S)]), 1)
     for n, p in (('runway 08', (7790, 7252)), ('runway 26', (11783, 6539)), ('runway 12', (8736, 7028)), ('runway 30', (11393, 8643)), ('runway 03', (10565, 9016)), ('runway 21', (11897, 6599))): print(n, 'real', round(at(*p) + E0, 1), 'game', at(*p))

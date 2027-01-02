@@ -1,6 +1,8 @@
 """A small mesh builder for the airport's models: the game's metres (x, y up, z), a colour a vertex (sRGB in, linear out), one material a part."""
 import bpy, math, numpy as np
-def hexc(h): h = h.lstrip('#'); h = h if len(h) == 6 else ''.join(q * 2 for q in h); c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]); return np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
+def hexc(h):
+    if not isinstance(h, str): return np.asarray(h)
+    h = h.lstrip('#'); h = h if len(h) == 6 else ''.join(q * 2 for q in h); c = np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)]); return np.where(c < .04045, c / 12.92, ((c + .055) / 1.055) ** 2.4)
 class MB:
     def __init__(s): s.P = {}                                               # material -> [verts, faces, colours, uvs]
     def part(s, m): return s.P.setdefault(m, [[], [], [], []])

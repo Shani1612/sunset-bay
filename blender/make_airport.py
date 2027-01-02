@@ -150,23 +150,12 @@ def tower(s, b):                                                              # 
 def oldtower(s, b):
     G = b['g']; g = poly(b); c = np.array(g.centroid.coords[0]); u = edge(g); q = lambda w: Polygon([c + np.array(u) * x * w + np.array((-u[1], u[0])) * z * w for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))]); s.wall(q(3.7), G - .5, G + 28, 'conc', W3 * 1.25); s.slab(q(4.6), G + 28, G + 31, 'conc', W3 * 1.25); s.wall(q(4.63), G + 29, G + 30.3, 'cw'); s.slab(q(5.4), G + 31, G + 31.3, 'white', W3 * .9)
     at = (c[0], G, c[1]); s.lathe([(4.3, 31.3), (4.3, 32.4)], '#e6e5dc', 8, 'white', at=at); s.lathe([(4.3, 32.4), (5.3, 35.6)], '#22343d', 8, 'met', at=at); s.lathe([(5.3, 35.6), (5.8, 35.7), (5.8, 36.3), (0, 36.6)], '#e6e5dc', 8, 'white', at=at); s.boxat(c, u, (-2, -2), (2, 2), G + 36.4, G + 38.4, '#b3422c'); [s.tube([(c[0] + x, G + 36.4, c[1] + z), (c[0] + x, G + 36.4 + h, c[1] + z)], .05, '#b3422c', 5, 'plain') for x, z, h in ((2.6, 2.6, 5), (-2.6, 2.6, 4), (2.6, -2.6, 3.4), (0, 0, 6))]
-def garage(s, b, ramp=False):                                                 # (open decks on columns, low walls, stair towers)
-    g = poly(b); G = b['g1']; n = 4
-    if g.area > 20000: n = 1
-    for k in range(1, n + 1):
-        y = G + 3.05 * k; s.slab(g, y - .35, y, 'conc', mt='conc'); w = g.difference(g.buffer(-.18)); s.slab(w, y, y + 1.05, 'conc', W3 * 1.08, under=False)
-    s.flat(g, G + .06, 'conc', W3 * .6); u = edge(g); c = np.array(g.centroid.coords[0]); v = np.array((-u[1], u[0])); u = np.array(u)
-    for i in range(-30, 31):
-        for j in range(-20, 21): p = c + u * (i * 8) + v * (j * 8); (g.buffer(-.5).contains(Point(p)) and s.boxat(p, tuple(u), (-.3, -.3), (.3, .3), G - .4, G + 3.05 * n, W3, 'conc'))
-    if not ramp:
-        m = np.array(g.minimum_rotated_rectangle.exterior.coords)[:4]; inn = g.buffer(-4.4)
-        for p in (m[0], m[2]): q = np.array(shapely.ops.nearest_points(inn, Point(p))[0].coords[0]); s.boxat(q, tuple(u), (-3.2, -3.2), (3.2, 3.2), G - .4, G + 3.05 * n + 3.6, W3, 'stone'); s.boxat(q, tuple(u), (-1.2, -3.26), (1.2, 3.26), G + .5, G + 3.05 * n + 2.6, W3, 'cw')
-        [s.boxat(c + u * i + v * j, tuple(u), (-.1, -.1), (.1, .1), G + 3.05 * n, G + 3.05 * n + 5.5, '#c9cdcd', 'met') for i in range(-56, 57, 28) for j in (-14, 14) if g.contains(Point(c + u * i + v * j))]
+# (the car parks of many storeys, their raised walks and the barriers: make_parking.py)
 def canopy(s, b):
     g = poly(b); G = b['g1']; h = 5 if b['h'] <= 5 or g.area < 3000 else 8; s.slab(g, G + h, G + h + .45, 'white', hexc('#d9dcdc'), mt='seam'); u = np.array(edge(g)); c = np.array(g.centroid.coords[0]); m = g.minimum_rotated_rectangle; L = max(LineString(m.exterior.coords[:2]).length, LineString(m.exterior.coords[1:3]).length); W = m.area / L; v = np.array((-u[1], u[0]))
     for i in range(-int(L // 2 // 11), int(L // 2 // 11) + 1):
         for j in ([0] if W < 9 else [-W / 2 + 2, W / 2 - 2]): p = c + u * i * 11 + v * j; g.contains(Point(p)) and s.tube([(p[0], G - .4, p[1]), (p[0], G + h, p[1])], .17, '#b9bebf', 8, 'met', False)
-def gate(s, b): canopy(s, b); u = np.array(edge(poly(b))); c = np.array(poly(b).centroid.coords[0]); [s.boxat(c + u * i, tuple(u), (-.9, -1.6), (.9, 1.6), b['g1'], b['g1'] + 2.5, '#dfe0da') or s.boxat(c + u * i, tuple(u), (-.95, -1.65), (.95, 1.65), b['g1'] + 1.1, b['g1'] + 2.1, '#1d2a31', 'met') for i in (-10, 0, 10)]
+def gate(s, b): canopy(s, b); return; u = np.array(edge(poly(b))); c = np.array(poly(b).centroid.coords[0]); [s.boxat(c + u * i, tuple(u), (-.9, -1.6), (.9, 1.6), b['g1'], b['g1'] + 2.5, '#dfe0da') or s.boxat(c + u * i, tuple(u), (-.95, -1.65), (.95, 1.65), b['g1'] + 1.1, b['g1'] + 2.1, '#1d2a31', 'met') for i in (-10, 0, 10)]
 def station(s, b):                                                             # (an island platform: stone edge with its yellow line, a seamed roof on columns with lights under it, benches, the name on boards, two glass heads of the stairs up to the hall)
     g = poly(b); y = b['g']; p = y + 1.06; s.slab(g, y - .6, p, 'stone', hexc('#bdb8ad'), mt='plain'); u = np.array(edge(g)); v = np.array((-u[1], u[0])); m = g.minimum_rotated_rectangle; c = np.array(m.centroid.coords[0]); q = np.array(m.exterior.coords); a = np.hypot(*(q[1] - q[0])), np.hypot(*(q[2] - q[1])); L, W = max(a), min(a); W = g.area / L
     for z0, z1, col, up in ((.7, .95, '#e3b51d', .006), (.0, .35, '#d9d6cd', .006)):
@@ -240,7 +229,7 @@ def t1(s, b):                                                                 # 
         p = np.array(a) - np.array((-d[1], d[0])) * .08; s.quad(tuple(p + d * 2), tuple(p + d * (L - 2)), Y, Y + 4.2, 'cw', v0=Y); s.boxat(a, d, (1, -6.5), (L - 1, .1), Y + 4.3, Y + 4.75, '#e4e7e6', 'white'); [s.tube([(*(a + d * k - np.array((-d[1], d[0])) * 5.8)[:1], Y - .3, (a + d * k - np.array((-d[1], d[0])) * 5.8)[1]), (*(a + d * k - np.array((-d[1], d[0])) * 5.8)[:1], Y + 4.3, (a + d * k - np.array((-d[1], d[0])) * 5.8)[1])], .16, '#dfe2e2', 8, 'white', False) for k in np.arange(3, L - 2, 8)]; [s.boxat(np.array(a) + d * k, d, (-.14, -.5), (.14, 0), Y + 4.8, H + .8, '#f1f2ef', 'white') for k in np.arange(3, L - 2, 3)]
     for t in (-110, -40, 30, 100):
         p = c + u * t; q = Point(p).buffer(16, 4).intersection(g); q.area > 300 and (s.wall(q, H, H + 4, 'cw', v0=H), s.slab(q.buffer(1.2), H + 4, H + 4.5, 'white', hexc('#dfe2e2'), mt='seam'))
-FN = dict(station=station, hall=hall, core=core, dish=dish, pier=pier, tower=tower, oldtower=oldtower, garage=garage, ramp=lambda s, b: garage(s, b, True), canopy=canopy, gate=gate, shed=shed, hangar=hangar, office=office, t1=t1, flats=flats)
+FN = dict(station=station, hall=hall, core=core, dish=dish, pier=pier, tower=tower, oldtower=oldtower, garage=lambda s, b: 0, ramp=lambda s, b: 0, canopy=canopy, gate=gate, shed=shed, hangar=hangar, office=office, t1=t1, flats=flats)
 def bake(o):                                                                  # (the sky's shade into the vertices)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 8 if FAST else 32; w = bpy.data.worlds.new('A'); sc.world = w; w.light_settings.distance = 9; me = o.data; col = me.color_attributes['Col']; base = np.zeros(len(me.loops) * 4, np.float32); col.data.foreach_get('color', base); ao = me.color_attributes.new('AO', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ao
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; sc.render.bake.target = 'VERTEX_COLORS'; bpy.ops.object.bake(type='AO'); a = np.zeros(len(me.loops) * 4, np.float32); ao.data.foreach_get('color', a); a = a.reshape(-1, 4); b = base.reshape(-1, 4); b[:, :3] *= (.35 + .65 * np.clip(a[:, :1] * 1.15, 0, 1)); col.data.foreach_set('color', b.ravel()); me.color_attributes.remove(ao); me.color_attributes.active_color = me.color_attributes['Col']

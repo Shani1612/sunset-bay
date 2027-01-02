@@ -2,7 +2,7 @@
 // Copernicus heights, Sentinel-2's colours), by squares of 500 m: a square is fetched, built a few milliseconds a frame, and dropped again when one has driven
 // on. In the city and far from it nothing of this is fetched but the list of the squares. On with ?airport=1 (or ?studio=airport, its test page).
 window.AP=(()=>{
-const A={on:!/[?&](airport=0|studio=(?!airport))/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','green','deckr','rwy','taxi','shd','apron'];
+const A={on:!/[?&](airport=0|studio=(?!airport|parking))/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','green','deckr','rwy','taxi','shd','apron'];
 let G=null,busy=0;const key=(x,z)=>Math.floor(x/CELL)+'|'+Math.floor(z/CELL),cl=(v,a,b)=>v<a?a:v>b?b:v;
 const inR=(x,z,R)=>{let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
 // the old city's ground reaches to x 3400, z 3100; in there the new ground stands only inside the area's own outline
@@ -109,13 +109,13 @@ function farMesh(){const f=A.D.far,n=f.w*f.h,P=new Float32Array(n*3),C1=new Floa
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(P,3));g.setAttribute('color',new T.BufferAttribute(C1,3));g.setAttribute('col2',new T.BufferAttribute(C2,3));g.setAttribute('uv',new T.BufferAttribute(new Float32Array(n*2),2));g.setIndex(I);g.computeVertexNormals();const m=new T.Mesh(g,mats().terr);m.matrixAutoUpdate=false;m.name='ap_far';return m;}
 // each frame: what comes in, a few ms of building, what goes
 let cool=0;
-A.tick=(dt,x,z)=>{if(!A.on||!A.D)return;if(A.S)A.S.tick(dt,x,z);const R=G.MOBILE?900:1450,OUT=R+450;
+A.tick=(dt,x,z)=>{if(!A.on||!A.D)return;if(A.S)A.S.tick(dt,x,z);if(A.PK&&A.PK.tick)A.PK.tick(dt,x,z);const R=G.MOBILE?900:1450,OUT=R+450;
   if(z<1630-R){if(A.n&&(cool-=dt)<0){cool=.4;for(const c of A.cells.values())if(c.st){if(c.st===3)drop(c);}A.n=0;if(A.far){A.far.visible=false;if(G.SKYL.land)G.SKYL.land.position.y=0;}}return;}
   if(A.gen){const t0=performance.now();let c=A.gen;try{while(performance.now()-t0<A.ms){if(c.gen.next().done){c.st=3;c.gen=null;A.gen=null;A.n++;A.warm=true;break;}}}catch(e){console.warn('airport '+c.i+'_'+c.j,e);drop(c);c.st=4;A.gen=null;}A.tb=Math.max(A.tb||0,performance.now()-t0);return;}
   let b=null,bd=R,worst=null,wd=OUT;for(const c of A.cells.values()){const d=Math.hypot(Math.max(c.x-x,0,x-c.x-CELL),Math.max(c.z-z,0,z-c.z-CELL));c.d=d;if(c.st===0&&d<bd){b=c;bd=d;}else if(c.st===3){if(d>wd){worst=c;wd=d;}else{const s=d<160;for(const k of ['conc','steel'])if(c.ms[k])c.ms[k].castShadow=s&&!G.MOBILE;if(c.ms.steel)c.ms.steel.visible=d<700;if(c.ms.paint)c.ms.paint.visible=d<900;if(c.ms.kerb2)c.ms.kerb2.visible=d<300;if(c.ms.kerb)c.ms.kerb.visible=d<700;}}}
-  if(worst)drop(worst);if(bd<R&&!A.kit){A.kit=1;const im=new Image();Promise.all([G.kit('assets/airport/kit.glb'),new Promise((r,j)=>{im.onload=r;im.onerror=j;G.pic('assets/airport/trees.png').then(u=>im.src=u);})]).then(([g])=>A.S.models(g,im)).catch(e=>console.warn('airport kit',e));}if(!A.far&&bd<R){A.far=farMesh();G.scene.add(A.far);}if(A.far){A.far.visible=true;if(G.SKYL.land)G.SKYL.land.position.y=-40;}
+  if(worst)drop(worst);if(bd<R&&!A.kit){A.kit=1;const im=new Image();Promise.all([G.kit('assets/airport/kit.glb'),new Promise((r,j)=>{im.onload=r;im.onerror=j;G.pic('assets/airport/trees.png').then(u=>im.src=u);}),A.PK&&A.PK.on&&A.PK.load(G)]).then(([g])=>A.S.models(g,im)).catch(e=>console.warn('airport kit',e));}if(!A.far&&bd<R){A.far=farMesh();G.scene.add(A.far);}if(A.far){A.far.visible=true;if(G.SKYL.land)G.SKYL.land.position.y=-40;}
   for(const c of A.cells.values())if(c.buf){c.gen=build(c,c.buf);c.buf=null;A.gen=c;break;}
   if(b&&busy<2){b.st=1;busy++;load(b).then(q=>{b.buf=q;b.st=2;}).catch(e=>{console.warn('airport '+b.i+'_'+b.j,e);b.st=4;}).finally(()=>busy--);}};
 A.terrY=terrY;
-A.idle=()=>!A.on||!A.gen&&!busy&&![...A.cells.values()].some(c=>c.st===1||c.st===2||c.st===0&&!(c.d>=(G.MOBILE?900:1450)));
+A.idle=()=>!A.on||(!A.PK||!A.PK.idle||A.PK.idle())&&!A.gen&&!busy&&![...A.cells.values()].some(c=>c.st===1||c.st===2||c.st===0&&!(c.d>=(G.MOBILE?900:1450)));
 return A;})();

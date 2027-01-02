@@ -17,11 +17,12 @@ def houses(all_=False):
     for f in glob.glob(os.path.join(ap.ROOT, 'city/assets/tlv/t_*.json.txt')) + ['azt']:
         J = [json.load(open(f))] if f != 'azt' else [json.loads(v) for v in json.load(open(os.path.join(ap.ROOT, 'city/assets/tlv/azt.json.txt'))).values()]
         for t in J: old += [Polygon([(x / 10, z / 10) for x, z in q['o']]).buffer(0) for q in t['buildings'] if max(p[1] for p in q['o']) > 16000]
-    from blds import T3; FE = ap.region()[0]; shapely.prepare(FE)
+    from blds import T3; GT = shapely.STRtree([Point(q['x'], q['z']) for q in json.load(open(os.path.join(ap.OUT, 'parking.json.txt')))['gates'] if q['ty'] == 'bar']); FE = ap.region()[0]; shapely.prepare(FE)
     OT = shapely.STRtree(old); E = ap.raw('net'); roads = shapely.STRtree([LineString(e['P']) for e in E]); parts = shapely.STRtree([g for r, g in ap.layer('building_part')]); BP = ap.layer('building_part'); skip = {} if all_ else model_sites(); O = []; n = C.Counter()
     for r, g in ap.layer('building'):
         g = g.buffer(0); c = g.representative_point() if not g.is_empty else Point(0, 0)
         if g.is_empty or not R.contains(c) or g.area < 12 or OT.query(c, 'intersects').size: continue
+        if GT.query(g, 'contains').size: n['a roof over barriers'] += 1; continue      # (drawn by city/airport/parking.js, with the barriers)
         bad = 0
         for k in roads.query(g, 'dwithin', 1.2):                            # (a house on a road: not built, unless the road goes through or under it)
             e = E[k]

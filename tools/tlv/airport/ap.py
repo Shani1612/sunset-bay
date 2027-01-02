@@ -35,3 +35,17 @@ def region():                                                            # the a
         A = next(g for r, g in layer('infrastructure') if r['class'] == 'international_airport')
         _r = A, unary_union([A.buffer(3000), shapely.LineString(ROUTE).buffer(900)]).difference(shapely.box(-5000, -5000, 1160, 1640)).difference(shapely.box(1160, -5000, 20000, 1722))
     return _r
+# ---- the three car parks of many storeys (OpenStreetMap's way): their outline and their own aisles are taken out of the roads' net: parking.py lays the storeys
+GAR = {'kerem': 'w198217608', 'pardes': 'w30678354', 't1': 'w30678190'}
+def osm(i, n='building'): return next(g for r, g in layer(n) if str(r['sources'][0]['record_id']).startswith(i + '@'))
+_q = None
+def garages():                                                           # name -> outline, with the strip of its outer ramps
+    global _q
+    if _q is None:
+        _q = {k: osm(i).buffer(0) for k, i in GAR.items()}
+        for k, d in (('kerem', -13.6), ('pardes', 13.6)):
+            m = _q[k].minimum_rotated_rectangle; c = np.array(m.exterior.coords); e = max((c[1] - c[0], c[2] - c[1]), key=lambda a: np.hypot(*a)); u = e / np.hypot(*e); u = u if u[1] < 0 else -u; n = np.array([-u[1], u[0]]); o = np.array(m.centroid.coords[0]); W = lambda a: [tuple(o + u * s + n * t) for s, t in a]
+            _q[k] = unary_union([_q[k], shapely.Polygon(W([(-62, -26), (-62, -42), (55, -42), (55, -26)] if d < 0 else [(-65, 17), (-65, 32), (53, 32), (53, 17)]))])
+    return _q
+def inside_garage(g, t):                                                 # (an aisle up on a storey, or in the house)
+    lv = str(t.get('level', '0')); up = lv not in ('0', '') and t.get('service') == 'parking_aisle'; q = g.interpolate(.5, normalized=True); return any(G.contains(q) for G in garages().values()) or up and any(G.distance(q) < 15 for G in garages().values())

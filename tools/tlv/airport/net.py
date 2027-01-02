@@ -39,6 +39,7 @@ def read():
             if 'construction' in t and t.get('highway') == 'construction' or t.get('railway') in ('construction', 'proposed', 'abandoned', 'disused'): continue
             p = shapely.ops.substring(g, a, b, normalized=True)
             if p.length < .05 or not RP.intersects(p.interpolate(.5, normalized=True)): continue
+            if not rail and c == 'service' and ap.inside_garage(p, t): continue      # (parking.py's)
             if not t:                                                         # (a way whose tags did not come: what Overture itself keeps of them)
                 miss[c] += 1; fl = [v for q in (s.get('rail_flags' if rail else 'road_flags') or []) if not q.get('between') or q['between'][0] <= mid <= q['between'][1] for v in q['values']]; lv = [q['value'] for q in s.get('level_rules') or [] if not q.get('between') or q['between'][0] <= mid <= q['between'][1]]
                 if 'is_under_construction' in fl: continue
