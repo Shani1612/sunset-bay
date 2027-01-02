@@ -201,6 +201,7 @@ body.touch #mpLog{bottom:300px}
 <script src="beach/beach.js"></script>
 <script src="carmel/carmel.js"></script>
 <script src="airport/airport.js"></script>
+<script src="airport/stuff.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
 <script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/studio.js"><\/script><script src="rob/rob.js"><\/script>');</script>
@@ -1020,6 +1021,7 @@ function solidsNear(x,z){
 const POSTS=new Map();
 const pkey=(x,z)=>Math.floor(x/8)+'|'+Math.floor(z/8);
 function addPost(x,z,r){const k=pkey(x,z);if(!POSTS.has(k))POSTS.set(k,[]);const p={x,z,r};POSTS.get(k).push(p);return p;}
+function cutPost(p){const l=POSTS.get(pkey(p.x,p.z)),i=l?l.indexOf(p):-1;if(i>=0)l.splice(i,1);}
 // (y: below the street, in the Ayalon's bed, only its own posts)
 function postsNear(x,z,y){const lo=y<-2,out=[],cx=Math.floor(x/8),cz=Math.floor(z/8);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=POSTS.get((cx+a)+'|'+(cz+b));if(l)for(const p of l)if(!p.dead&&(y===undefined||!!p.lo===lo))out.push(p);}return out;}
 // push a circle out of the solids and posts; returns the push normal (or null)
@@ -1078,6 +1080,7 @@ const gltfL=new THREE.GLTFLoader(manager);
 const draco=new THREE.DRACOLoader();draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
 gltfL.setDRACOLoader(draco);
 const texL=new THREE.TextureLoader(manager);
+const gltfA=(u,ok,bad)=>{const L=new THREE.GLTFLoader();L.setDRACOLoader(draco);L.load(u,ok,undefined,bad);};      // (not the loading bar's: models that come in during the game)
 // ---- phones: their memory (a few GB, shared with the GPU) can't hold the models' textures at full size (about
 // 1.5 GB): each comes in at most 1024 px (colour) or 512 px (normal, roughness and the rest), and the loader's copy
 // of a model's texture is let go once the GPU has it. The city's geometry likewise (freeOnUpload)
@@ -1438,7 +1441,7 @@ let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
       .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null)),AP.on?fetch('assets/airport/index.json.txt').then(r=>r.ok?r.json():null).catch(()=>null):null))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml,apd])=>{AP.init(apd,{scene,camera,TLVR,TLVS,TEX,MATS,MOBILE,NIGHT,texMat,streetAOMat,gunzip,addLine,cutLine,addPost,tileDrop:tlvTileDrop,instanced,lodInstanced,mobLoader:()=>mobLoader,WETU,PL:()=>player,WX});TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});BCH.player=player;if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml,apd])=>{AP.init(apd,{scene,camera,TLVR,TLVS,TEX,MATS,MOBILE,NIGHT,texMat,streetAOMat,gunzip,addLine,cutLine,addPost,tileDrop:tlvTileDrop,instanced,lodInstanced,SKYL,LAMPF,cutPost,kit:u=>new Promise((a,b)=>gltfA(u,a,b)),pic:u=>Promise.resolve(u),treeParts:n=>{const P=n==='Palm1'?tpl(BITSG.scene,n,false):tpl(TLVTRG.scene,n,false);return P.parts.map(p=>({...p,mat:MATS['sway|'+p.name]||cityMat(p.name,p.mat)}));},WETU,PL:()=>player,WX});TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});BCH.player=player;if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG||!BCH.glb)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -3490,6 +3493,7 @@ function tlvBuildings(t,J){
     const rings=[b.o].concat(b.holes||[]).map(R=>R.map(([x,z])=>[x/10,z/10]));
     if(!(b.h>(b.roofOnly?b.h-0.3:b.base)))continue;
     if(TLVLMH&&TLVLMH.has(b.id)){if(first&&!(TLVDZH&&TLVDZH.has(b.id)))tlvSolid(rings,b.h,b.base);continue;}   // (a landmark's model stands here instead)
+    if(b.gh){if(first&&b.gh===1)tlvSolid(rings,b.h,b.base,b.G||0);continue;}      // (one of the airport's own models stands here: airport/stuff.js)
     let full=0;if(CT[b.id]!==undefined){if(!TLVST.hosts.get(b.id)||b.base>1){if(first)tlvSolid(rings,b.h,b.base);continue;}full=b.h;b=Object.assign({},b,{h:Math.min(b.h,7.4),lv:2});}   // (a tower of the model's: here only its shops' floor)
     const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A],stH=TLVST.hosts.get(b.id);
     if(stH)st.pil=false;      // (a street shop's host: no pilotis)
@@ -3556,7 +3560,7 @@ function yardStep(){const R=MOBILE?260:760;let b=null;for(const t of TLVS.tiles)
       S.cap=cap;S.yard=true;[S.hi,S.lo].forEach((a,k)=>{for(const im of a){im.instanceMatrix=new THREE.InstancedBufferAttribute(new Float32Array(cap[k]*16),16);im.userData.noWait=true;}});return S;});}
   const H=(x,z,k)=>{const v=Math.sin(x*12.9898+z*78.233+k*37.719)*43758.5453;return v-Math.floor(v);},T=[],clear=(x,z)=>{let best=9;const l=TLVS.poly.get(Math.floor(x/32)+'|'+Math.floor(z/32));if(l)for(const B of l){if(x<B.x0-4||x>B.x1+4||z<B.z0-4||z>B.z1+4)continue;if(tlvInside(B,x,z))return 0;
       for(const P of B.rings)for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length],dx=c[0]-a[0],dz=c[1]-a[1],q=dx*dx+dz*dz,u=q?clamp(((x-a[0])*dx+(z-a[1])*dz)/q,0,1):0;best=Math.min(best,Math.hypot(a[0]+dx*u-x,a[1]+dz*u-z));}}return best;};      // (how far from the nearest wall)
-  for(const o of b.bs){if(o.st.type!==0||o.b.base>0.5)continue;const P=o.R0;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<4)continue;const nx=(c[1]-a[1])/L,nz=-(c[0]-a[0])/L;
+  for(const o of b.bs){if(o.st.type!==0||o.b.base>0.5||b.ap&&o.b.h<5)continue;const P=o.R0;for(let i=0;i<P.length;i++){const a=P[i],c=P[(i+1)%P.length],L=Math.hypot(c[0]-a[0],c[1]-a[1]);if(L<4)continue;const nx=(c[1]-a[1])/L,nz=-(c[0]-a[0])/L;
       for(let s=2.5;s<L;s+=5){const h=H(a[0]+s,a[1],i);if(h<0.18)continue;const d=1.2+1.6*H(a[1],s,i),q=s+(h-0.5)*2,x=a[0]+(c[0]-a[0])/L*q+nx*d,z=a[1]+(c[1]-a[1])/L*q+nz*d;
         if(T.some(t=>Math.hypot(t[0]-x,t[2]-z)<3.5)||tlvRoadAt(x,z,4.6)||azOn(x,z)||x>40&&x<220&&z>180&&z<390||TLVST.shops.some(S=>Math.hypot(S.x-x,S.z-z)<S.o.W/2+7)||postsNear(x,z).some(p=>Math.hypot(p.x-x,p.z-z)<3))continue;
         const m=clear(x,z);if(m<1.05)continue;T.push([x,groundY(x,z,1),z,H(x,z,2)*6.28,h<0.75?0:h<0.92?1:2,Math.min(0.90,0.36+m*0.17)*(0.85+0.3*H(x,z,3)),Math.min(1.75,Math.max(0.7,(o.y1*(0.62+0.55*H(x,z,5)))/8.4))]);}}}      // (in a narrow gap a slim one)

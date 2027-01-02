@@ -37,3 +37,10 @@
 3. **בונה כבישים נפרד** (`tools/tlv/airport/net.py`, `surf.py`) עם המספרים של `road_rules.py`: הבונה של העיר עובד במישור שטוח ולא מכיר גובה אמיתי. המיקום רק מ-OSM, עד 1 מ' החלקה.
 4. **גובה הכבישים** נפתר כבעיה אחת לכל הכבישים: קרוב לקרקע, בלי שבירות, וגשר לפחות 6 מ' מעל כביש ו-7.2 מ' מעל מסילה.
 5. **גובה בניינים:** תג גובה, אחרת קומות, אחרת מודל הגובה פחות הקרקע. המקרה האחרון משוער.
+
+## Stage 2: what stands on the ground, and the field's own buildings
+- **Airside** (`tools/tlv/airport/airside.py`): runway, taxiway, shoulder and apron areas, ICAO paint (numbers, thresholds, touchdown and aiming marks, centre and edge lines, holding lines), lights and signs, 18 stands with a bridge and 89 without.
+- **Props** (`props.py`): trees by the map's areas and rows, lamps, pylons and wires, fences, signs, car-park bays, signals, stops. Drawn by `city/airport/stuff.js`: near models in pools refilled as one moves (22 m), trees further off as pictures turned to the eye, one drawing a square.
+- **Buildings** (`tools/tlv/airport/blds.py` -> `blender/make_airport.py`): 89 houses on their exact outlines: terminal 3 (hall, connector, rotunda with its dish, four piers), the 102 m tower, the old tower, terminal 1, garages, gates, hangars, cargo halls, offices. Walls' pictures are baked once (`blender/airport/tiles.py`, `b_walls.glb`) and shared by all groups; shade is baked into the vertices.
+- Decided: no company's sign or emblem anywhere; only the airport's own name on terminal 3.
+- Found and put right: the city hides its nameless groups 360 m off, so squares vanished (they are named now); the old backdrop land at -0.35 m covered real ground lower than that (sunk while the area is in view); half the lane lines faced down (`pack.py` turns them up).

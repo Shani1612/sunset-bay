@@ -8,7 +8,7 @@ import mapbox_earcut as ec, numpy as np, shapely
 from multiprocessing import Pool
 from scipy import ndimage as nd
 from shapely.geometry import LineString, MultiPolygon, Point, Polygon, box
-import ap, net, road_rules as rr
+import airside, ap, net, road_rules as rr
 CELL, SL = 500, 20
 polys = lambda g: [p for p in (getattr(g, 'geoms', [g])) if p.geom_type == 'Polygon' and p.area > .02] if not g.is_empty else []
 lines = lambda g: [p for p in (getattr(g, 'geoms', [g])) if p.geom_type == 'LineString' and p.length > .05] if not g.is_empty else []
@@ -44,6 +44,7 @@ class Net:
         LU = [(r, g) for r, g in ap.layer('land_use')]; s.town = [g for r, g in LU if r['class'] in ('residential', 'commercial', 'industrial', 'retail', 'education', 'school', 'university', 'hospital')]; s.TT = shapely.STRtree(s.town)
         s.B = [g for r, g in ap.layer('building')]; s.BT = shapely.STRtree(s.B)
         s.lots = [(r, g) for r, g in I if r['class'] == 'parking' and g.geom_type in ('Polygon', 'MultiPolygon')]; s.LT = shapely.STRtree([g for r, g in s.lots])
+        s.air = airside.make(); s.PT = shapely.STRtree([g for g, _ in s.air['paint']]); shapely.prepare(s.air['all'])
         s.R = ap.region()[1]; s.DTM = np.load(os.path.join(ap.RAW, 'dtm.npy'))
         for e in E:
             u = e['kind'] == 'road' and e['sh'] == (0, 0) and e['c'] != 'service' and not (e['link'] and e['v'] >= 70)
@@ -90,6 +91,7 @@ class Sampler:                                                               # (
         if s.T is None or not len(X): return y
         i, j = s.T.query(shapely.points(X), 'intersects'); q = s.V[s.F[j]]; a, b, c = q[:, 0], q[:, 1], q[:, 2]; p = X[i]; d = (b[:, 2] - c[:, 2]) * (a[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (a[:, 2] - c[:, 2]) + 1e-12
         u = ((b[:, 2] - c[:, 2]) * (p[:, 0] - c[:, 0]) + (c[:, 0] - b[:, 0]) * (p[:, 1] - c[:, 2])) / d; v = ((c[:, 2] - a[:, 2]) * (p[:, 0] - c[:, 0]) + (a[:, 0] - c[:, 0]) * (p[:, 1] - c[:, 2])) / d; o = y.copy(); o[i] = u * a[:, 1] + v * b[:, 1] + (1 - u - v) * c[:, 1]; return o
+def clip_(g, b): return g.intersection(b) if g.intersects(b) else Polygon()
 def cap(w): return dict(cap_style='flat', join_style='mitre')
 WH, YE = 0, 1
 def marks(k, E, near, sig, bx):                                             # a road's painted lines: [(line, width, colour, dash on, dash off)]
@@ -174,7 +176,7 @@ def cell(ij):
         if isinstance(q, tuple): _, p, r, h = q; c = p.buffer(h + r * 1.7 + 3); l = A.intersection(c); clos.append(l.buffer(r, quad_segs=6).buffer(-r, quad_segs=6).intersection(c))
     A = U([A] + clos).simplify(.03); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
     lots = U([N.lots[q][1].buffer(0) for q in N.LT.query(big) if dict(N.lots[q][0].get('source_tags') or []).get('parking', 'surface') in ('surface', 'yes', 'street_side', 'lane')]); rail = U([E[k]['band'] for k in ks if E[k]['kind'] == 'rail' and E[k]['lev'] == 0])
-    lots = lots.difference(U([A, house, rail]))
+    air = clip_(N.air['all'], big); lots = lots.difference(U([A, house, rail, air]))
     # ---- the pavements and their kerbs
     W = U([E[k]['line'].buffer(E[k]['hw'] + E[k]['walk'], cap_style='flat') for k in gr if E[k]['walk']] + [A.intersection(Point(N.nodes[n]).buffer(1)).buffer(0) for n in ()])
     nob = U([E[k]['band'].buffer(1) for k in gr if E[k]['sh'] != (0, 0)] + [rail.buffer(1)]); W = W.union(W.buffer(2).buffer(-2)).difference(U([A, house.buffer(.05), nob, lots])); W = U([p for p in flatp(W.buffer(-.35).buffer(.35)) if p.area > 4]).difference(A)
@@ -195,10 +197,14 @@ def cell(ij):
     def onterr(name, g, up, s=10):
         v, f = tri(clip(g), bx, s)
         if len(f): V = np.c_[v[:, 0], tsample(terr, bx, v) + up, v[:, 1]]; M.add(name, V, f); gm.setdefault(name, []).append((V, f))
-    onterr('lot', lots.difference(W), .26); onterr('dirt', dirt.difference(U([W, lots, house])), .3)
+    onterr('lot', lots.difference(W), .26); onterr('dirt', dirt.difference(U([W, lots, house, air])), .3)
+    for n_ in ('shd', 'apron', 'taxi', 'rwy') if not air.is_empty else (): onterr(n_, clip_(N.air[n_], Bx), .3)
+    for g_ in (lots, air):                                                   # (their edge, down to the ground)
+        for l in lines(shapely.line_merge(g_.boundary) if g_.boundary.geom_type == 'MultiLineString' else g_.boundary):
+            for h in lines(l.intersection(Bx)): X = dens(h.coords, 10); y = tsample(terr, bx, X); cw = g_.contains(Point(off(X, .05)[len(X) // 2])); M.strip('kerb2', np.c_[X[:, 0], y - .3, X[:, 1]], np.c_[X[:, 0], y + (.26 if g_ is lots else .3), X[:, 1]], flip=cw)
     # ---- the verge: gravel from the asphalt's or the pavement's edge down to the ground
     hard = U([A, W]); ver = hard.boundary.difference(U([lots.buffer(.3), house.buffer(.3)])) if gr else Polygon()
-    V0 = hard.buffer(1.5, join_style='round', quad_segs=2).difference(U([hard, lots, rail])) if gr else Polygon(); v, f = tri(clip(V0), bx)
+    V0 = hard.buffer(1.5, join_style='round', quad_segs=2).difference(U([hard, lots, rail, air])) if gr else Polygon(); v, f = tri(clip(V0), bx)
     if len(f):
         hb = hard.boundary; shapely.prepare(hb); d = shapely.distance(hb, shapely.points(v)); y = height(v, gr); w = W.buffer(.05); iw = shapely.contains_xy(W.buffer(.1), v) if not W.is_empty else np.zeros(len(v), bool); M.add('verge', np.c_[v[:, 0], y + np.where(iw, .15, 0) - np.clip(d / 1.5, 0, 1) * .55, v[:, 1]], f)
     # ---- the bridges: what joins at one height is one deck
@@ -292,6 +298,9 @@ def cell(ij):
                 isp = b.dtype.kind == 'i'; v = a if isp else np.concatenate([a, b]); y = height(v, [k]); ys = smp(v, y) if smp else y; y = np.where(np.abs(ys - y) < .5, ys, y) + .015; V = np.c_[v[:, 0], y, v[:, 1]]; X = np.full((len(v), 1), col)
                 if isp: cr = (v[b[:, 1], 0] - v[b[:, 0], 0]) * (v[b[:, 2], 1] - v[b[:, 0], 1]) - (v[b[:, 1], 1] - v[b[:, 0], 1]) * (v[b[:, 2], 0] - v[b[:, 0], 0]); b[cr > 0] = b[cr > 0][:, ::-1]; M.add('paint', V, b, X)
                 else: m = len(a); i = np.arange(m - 1); M.add('paint', V, np.concatenate([np.c_[i, i + 1, i + m], np.c_[i + 1, i + m + 1, i + m]]), X)
+    for q in N.PT.query(Bx, 'intersects') if not air.is_empty else ():
+        g, col = N.air['paint'][q]; v, f = tri(clip(g), bx, 10)
+        if len(f): M.add('paint', np.c_[v[:, 0], tsample(terr, bx, v) + .33, v[:, 1]], f, np.full((len(v), 1), col))
     # ---- barriers along the fast roads: a steel rail outside, a concrete wall between the two ways
     busy = U([E[k]['band'].buffer(.5) for k in ks if E[k]['kind'] != 'dirt' and E[k]['lev'] == 0])
     for k in gr:
