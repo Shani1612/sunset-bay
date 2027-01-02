@@ -283,8 +283,9 @@ def cell(ij):
             for n in (E[k]['i'], E[k]['j']):
                 for q, _ in N.at[n]:
                     if q not in seen and q in todo and E[q]['lay'] == E[k]['lay'] and E[q]['kind'] == E[k]['kind']: seen.add(q); S.append(q)
-        kd = E[k0]['kind']; D = U([E[k]['line'].buffer(E[k]['ht'] + .45, cap_style='flat') for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); D = D.difference(gp.difference(U([E[k]['band'] for k in S]))) if kd == 'road' else D; D = level(D, S, bx, sl) if kd == 'road' else D; th = 1.3
-        ends = U([LineString([off(E[k]['P'], -E[k]['ht'] - 1)[z], off(E[k]['P'], E[k]['ht'] + 1)[z]]).buffer(.3) for k in S for z, n in ((0, E[k]['i']), (-1, E[k]['j'])) if any(q not in S for q, _ in N.at[n]) or len(N.at[n]) == 1])
+        kd = E[k0]['kind']; D = U([E[k]['line'].buffer(E[k]['ht'] + (1.3 if E[k]['kind'] == 'road' and E[k]['ht'] < 2.3 and E[k]['c'] != 'service' else .45), cap_style='flat')      # (a deck of one lane has a shoulder)
+            for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); D = D.difference(gp.difference(U([E[k]['band'] for k in S]))) if kd == 'road' else D; D = level(D, S, bx, sl) if kd == 'road' else D; th = 1.3
+        ends = U([LineString([off(E[k]['P'], -E[k]['ht'] - 2)[z], off(E[k]['P'], E[k]['ht'] + 2)[z]]).buffer(.3) for k in S for z, n in ((0, E[k]['i']), (-1, E[k]['j'])) if any(q not in S for q, _ in N.at[n]) or len(N.at[n]) == 1])
         top = U([E[k]['band'] for k in S]) if kd == 'rail' else D
         lay('deckr' if kd == 'rail' else 'asph', D, 0, S); v, f = tri(clip(D), bx, sl)
         if not len(f): continue
@@ -391,7 +392,7 @@ def cell(ij):
         e = E[k]
         if not e['big'] and not (e['link'] and e['sh'] != (0, 0)): continue
         for sg, d in ((1, e['hw'] + e['sh'][1] + .55), (-1, e['hw'] + e['sh'][0] + .55)):
-            l = LineString(off(e['P'], sg * (d + e.get('dl', 0)))); g = l.difference(busy); med = False
+            l = LineString(off(e['P'], sg * (d + e.get('dl', 0)))); g = l.difference(busy); md = [q for n in (e['i'], e['j']) for q, _ in N.at[n] if q != k and E[q]['kind'] == 'road' and len(N.at[n]) > 2 and E[q]['lev'] == 0]; g = g.difference(U([E[q]['band'].buffer(2.6) for q in md])) if md else g; med = False      # (where two roads part, the rail begins behind the painted nose, not at its tip)
             for h in lines(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g):
                 if h.length < 8: continue
                 if sg < 0 and e['one'] and not e['link']: med = any(q != k and E[q]['one'] and E[q]['r'] == e['r'] and E[q]['lev'] == 0 for q in N.T.query(h.interpolate(.5, normalized=True), 'dwithin', 24))

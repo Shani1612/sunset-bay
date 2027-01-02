@@ -1,0 +1,17 @@
+// Pictures from the airport's own studio page (?studio=airport), with the draw calls and triangles of each.
+// node tools/test/ap_studio.js tools/test OUT.. place place ...      a place: a name of studio.js's list (t3, tower, r26 ...), or i_j / i_j_top, a square seen from its road / from above.  NIGHT=1, W, H
+const { chromium } = require('playwright'), fs = require('fs'), D = process.argv[2], T = D + '/three/package/examples/js', O = process.argv[3], W = +process.env.W || 960, H = +process.env.H || 540;
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox', '--disable-dev-shm-usage'] }), page = await (await b.newContext({ viewport: { width: W, height: H } })).newPage(), E = [];
+  page.on('pageerror', e => E.push(e.message));
+  for (const [re, f] of [['**/three.js/r128/three.min.js', D + '/three.min.js'], ['**/loaders/GLTFLoader.js', T + '/loaders/GLTFLoader.js'], ['**/utils/SkeletonUtils.js', T + '/utils/SkeletonUtils.js'], ['**/loaders/DRACOLoader.js', T + '/loaders/DRACOLoader.js']]) await page.route(re, r => r.fulfill({ path: f, contentType: 'application/javascript' }));
+  await page.route('**/libs/draco/**', r => { const f = r.request().url().split('/').pop(); r.fulfill({ path: T + '/libs/draco/' + f, contentType: f.endsWith('.wasm') ? 'application/wasm' : 'application/javascript' }); }); await page.route(/fonts\.(googleapis|gstatic)/, r => r.abort());
+  await page.route(u => /\/city\/$/.test(u.pathname), async r => { const a = await r.fetch(); r.fulfill({ response: a, body: (await a.text()).replace('window.__city={', 'window.__city={dev:s=>eval(s),') }); });
+  await page.goto('http://127.0.0.1:8765/city/?studio=airport&rob=0&warm=2000', { waitUntil: 'commit' }); await page.waitForFunction(() => window.__city && (document.getElementById('start').classList.contains('ready') || !document.getElementById('err').hidden), null, { timeout: 110000 });
+  fs.mkdirSync(O, { recursive: true }); await page.waitForFunction(() => window.APST && APST.S.on, null, { timeout: 60000 }); const dev = s => page.evaluate(s => window.__city.dev(s), s);
+  await dev(`typeof setQuality==='function'?0:0`); if (process.env.NIGHT === '1') await page.evaluate(() => APST.light(21.5));
+  for (const k of process.argv.slice(4)) { const m = k.match(/^(\d+)_(\d+)(_top)?$/), t = Date.now();
+    await page.evaluate(([k, m]) => { AP.ms = 400; m ? APST.sq(+m[1], +m[2], m[3] ? 'top' : 'road') : APST.go(k); }, [k, m]); let ok = 0;
+    while (Date.now() - t < 100000 && ok < 4) { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); ok = await page.evaluate(() => AP.idle() && !APST.S.want) ? ok + 1 : 0; }
+    await dev(`window.apC=null;{const f=renderer.render,i=renderer.info;i.autoReset=false;i.reset();requestAnimationFrame(()=>{i.reset();requestAnimationFrame(()=>{window.apC=[i.render.calls,i.render.triangles];i.autoReset=true;});});}0`); await page.waitForFunction(() => window.apC, null, { timeout: 30000 }).catch(() => 0);
+    await page.screenshot({ path: `${O}/${k}${process.env.NIGHT === '1' ? '_n' : ''}.jpg`, type: 'jpeg', quality: 82 }); console.log(k, JSON.stringify(await page.evaluate(() => window.apC)), ((Date.now() - t) / 1000).toFixed(0) + ' s', ok ? '' : 'not all came'); }
+  console.log('errors', JSON.stringify(E.slice(0, 5))); await b.close(); process.exit(E.length ? 1 : 0); })();

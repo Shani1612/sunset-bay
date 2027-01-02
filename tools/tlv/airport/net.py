@@ -3,7 +3,7 @@
 ROADS_RULES.md: road_rules.py) and its height. -> raw-ap/net.pkl
 Heights: one least-squares problem for all the roads together: near the ground's real height, no sharp vertical bend, shared at the
 junctions, a bridge 6 m over the road below and 7.2 over a railway."""
-import collections as C, json, math, os
+import heapq, collections as C, json, math, os
 import numpy as np, scipy.sparse as sp, scipy.sparse.linalg as sl, shapely
 from scipy import ndimage as nd
 from shapely.geometry import LineString, Point
@@ -150,6 +150,34 @@ def cityjoin(E):                                                           # (wh
                 e['P'] = resample(P, 4)
         out.append(e)
     print('joins with the old city', sorted(k for k in J2 if k[0] == 'c')); return out
+def stacked(E, G, step=10.):
+    """Where the lanes of two roads of different layers lie over one another along their way: [(upper, lower, point)]. Not where the two part or meet: within 160 m by road."""
+    at = C.defaultdict(list); out = []
+    for e, g in zip(E, G): at[e['i']].append((e['j'], g.length)); at[e['j']].append((e['i'], g.length))
+    def dist(n, lim=160.):
+        D = {n: 0.}; H = [(0., 0, n)]; c = 0
+        while H:
+            d, _, m = heapq.heappop(H)
+            if d > D[m]: continue
+            for o, l in at[m]:
+                if d + l < D.get(o, lim): D[o] = d + l; c += 1; heapq.heappush(H, (d + l, c, o))
+        return D
+    hw = np.array([e['w'] / 2 for e in E]); lane = [g.buffer(max(.5, w - .6), cap_style='flat') for g, w in zip(G, hw)]; T = shapely.STRtree(lane); memo = {}
+    for a, b in T.query(lane, predicate='intersects').T:
+        e, f = E[a], E[b]
+        if e['lay'] <= f['lay'] or {e['i'], e['j']} & {f['i'], f['j']} or 'track' in (e['type'], f['type']) or not (e['br'] or f['tn']): continue
+        o = lane[a].intersection(lane[b]); near = []
+        for n in (e['i'], e['j']):
+            if n not in memo: memo[n] = dist(n)
+        for p in getattr(o, 'geoms', [o]):
+            if p.geom_type != 'Polygon' or p.area < 1: continue
+            s = [G[a].project(Point(c)) for c in p.exterior.coords]
+            for t in np.linspace(min(s), max(s), int((max(s) - min(s)) // step) + 2):
+                q = G[a].interpolate(t); u = G[b].project(q)
+                if G[b].distance(q) > hw[a] + hw[b] - 1: continue
+                if min(da + memo[n].get(m, 1e9) + db for n, da in ((e['i'], t), (e['j'], G[a].length - t)) for m, db in ((f['i'], u), (f['j'], G[b].length - u))) < 160: continue
+                out.append((int(a), int(b), q))
+    return out
 def heights(E, level=False):
     idx = {}; X = []; n = 0
     for e in E:
@@ -196,6 +224,16 @@ def heights(E, level=False):
         for p in getattr(q, 'geoms', [q]):
             p = p.centroid; i = lambda e, l: min(int(l.project(p) / e['ds']), len(e['I']) - 2); t = lambda e, l: l.project(p) / e['ds'] - i(e, l)
             ia, ib, ta, tb = i(e, G[a]), i(f, G[b]), min(1, t(e, G[a])), min(1, t(f, G[b])); over.append(((e['I'][ia], e['I'][ia + 1], f['I'][ib], f['I'][ib + 1]), (1 - ta, ta, tb - 1, -tb), 7.2 if f['k'] == 'rail' else 6.2, a, b))
+    st = 0
+    for a, b, p in stacked(E, G):                                          # (and where one runs along over the other, as the terminal's decks do: over it all the way)
+        e, f = E[a], E[b]; i = lambda e, l: min(int(l.project(p) / e['ds']), len(e['I']) - 2); ia, ib = i(e, G[a]), i(f, G[b]); ta, tb = min(1, G[a].project(p) / e['ds'] - ia), min(1, G[b].project(p) / f['ds'] - ib)
+        over.append(((e['I'][ia], e['I'][ia + 1], f['I'][ib], f['I'][ib + 1]), (1 - ta, ta, tb - 1, -tb), 7.2 if f['k'] == 'rail' else 5.6, a, b)); st += 1
+    print('held one over another along their way', st)
+    for k, e in enumerate(E):                                              # (a bridge is drawn tight between what holds it, not swinging up and down like a spline; and it never goes under the ground)
+        if not e['br'] or e['k'] == 'rail': continue
+        for a, b in zip(e['I'], e['I'][1:]): add((a, b), (1, -1), 0, 4 / math.sqrt(max(e['ds'], 3)))
+        up = 5.4 * max(0, min(e['lay'], 3) - 1); q = int(up / .06 / max(e['ds'], 1))      # (the map's layer 2 is a second storey, 3 a third; the first and last 90 m of each storey are its ramp)
+        for j, a in enumerate(e['I'][2:-2]): over.append(((a, a, a, a), (1, 0, 0, 0), g[a] + .4 + (up if q <= j < len(e['I']) - 4 - q else 0), k, k))
     if level:                                                              # (two roads that cross on the ground, and the map has no node there: one surface)
         lane = [g.buffer(e['w'] / 2 + .2, cap_style='flat') for g, e in zip(G, E)]; TL = shapely.STRtree(lane); yat = lambda e, l, p: np.interp(l.project(p), np.r_[0, np.cumsum(np.hypot(*np.diff(e['P'], axis=0).T))], e['y']); m = 0
         for a, b in TL.query(lane, predicate='intersects').T:              # (and so wherever their lanes lie over one another)
@@ -226,6 +264,7 @@ def heights(E, level=False):
             for k in range(len(s)):                                       # (once pulled it stays so: else it springs back in the next round)
                 if (id(e), k) in pull: rw += [q, q]; cl += [I[k], I[k + 1]]; vl += [-9, 9]; rh.append(9 * pull[id(e), k] * lim * .92 * e['ds']); q += 1
         M = sp.csr_matrix((vl, (rw, cl)), shape=(q, n)); h = sl.spsolve((M.T @ M + sp.eye(n) * 1e-9).tocsc(), M.T @ np.array(rh)); gap = [np.dot(h[list(o[0])], o[1]) for o in over]; act = {k for k, o in enumerate(over) if gap[k] < o[2] + .02 or k in act and gap[k] < o[2] + .05}
+    q = [k for k, o in enumerate(over) if o[3] != o[4]]; over = [over[k] for k in q]; gap = [gap[k] for k in q]
     print('least room under a bridge', round(min(gap), 2), 'under 5.5 m:', sum(v < 5.5 for v in gap), 'steepest', {k: round(max(np.abs(np.diff(h[e['I']])).max() / max(e['ds'], 2) for e in E if e['k'] == k), 3) for k in set(e['k'] for e in E)}, 'off the ground by', np.percentile(h - g, [1, 10, 50, 90, 99]).round(1))
     for o, v in sorted(zip(over, gap), key=lambda q: q[1])[:8]: print('  ', round(v, 1), [(E[i]['type'], E[i]['name'], E[i]['lay']) for i in o[3:]], X[o[0][0]].round())
     for e in E:

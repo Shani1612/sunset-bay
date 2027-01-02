@@ -42,13 +42,26 @@ def houses(all_=False):
             n['surface model'] += 1; X = np.array(shapely.get_coordinates(shapely.segmentize(g, 8))); X = np.vstack([X, c.coords[0]]); h = float(np.percentile(at(dsm, X) - at(D, X), 80)); a = g.area
             h *= 1.25 if a < 900 else 1.05; h = min(max(h, 3.2 if a < 60 else 4), 9.5 if a < 260 else 14 if a < 420 else 34 if a < 1500 else 20)
         hh = at(D, np.array(g.exterior.coords)) - E0; G = float(np.min(hh)); O.append(dict(g=g, h=round(float(h), 1), lv=int(lv) if lv else 0, kind=cl, G=G, id='ap' + r['id'][:10], name=(r['names'] or {}).get('primary'), base=net.num(t.get('min_height'), 0) or 0, gh=2 if t.get('amenity') == 'fuel' else skip.get('ap' + r['id'][:10], 0), roof=t.get('roof:shape'), col=t.get('building:colour'), ro=cl == 'roof'))
-    print('houses', len(O), dict(n)); return O
+    # a house the map calls only 'yes': by the ground it stands on, so an industrial area has no blocks of flats with shops
+    F = ap.region()[0].buffer(150); Z = [(('yard' if r['class'] in ('industrial', 'railway', 'quarry', 'construction', 'depot', 'landfill') else 'trade' if r['class'] in ('commercial', 'retail') else 'farm'), g.buffer(0)) for r, g in ap.layer('land_use') if r['class'] in ('industrial', 'railway', 'quarry', 'construction', 'depot', 'landfill', 'commercial', 'retail', 'farmland', 'farmyard', 'orchard', 'greenhouse_horticulture', 'animal_keeping')]; ZT = shapely.STRtree([g for _, g in Z]); nz = C.Counter()
+    for h in O:
+        if h['kind'] not in ('yes', 'building'): continue
+        p = h['g'].representative_point(); z = {Z[q][0] for q in ZT.query(p, 'intersects')}; a = h['g'].area; k = None
+        if F.contains(p): k = 'public' if a < 400 or h['h'] > 9 else 'hangar'
+        elif 'yard' in z: k = 'industrial' if h['h'] < 13 or a > 1500 else 'office'
+        elif 'trade' in z: k = 'office' if h['h'] > 7 and a < 2500 else 'warehouse'
+        elif 'farm' in z and (a > 180 or 'yes' == h['kind'] and h['h'] < 4.5): k = 'barn'
+        if k: h['kind'] = k; nz[k] += 1
+    print('houses', len(O), dict(n), dict(nz)); return O
 def model_sites():                                                          # (where the Blender models stand: the map's own blocks there are not drawn)
     f = os.path.join(ap.RAW, 'blds.json'); return {b['id']: 2 if b['k'] in ('canopy', 'ramp', 'gate', 'garage') else 1 for b in json.load(open(f))} if os.path.exists(f) else {}
 def colour():                                                               # the ground's colours from Sentinel-2, spring and summer; roofs and roads smoothed out of them
-    o = []
+    o = []; from affine import Affine; import rasterio.features as rf; W = None; rd = [LineString(e['P']).buffer(e['w'] / 2 + 1) for e in ap.raw('net') if e['k'] not in ('service', 'local') or e['br']]
     for n in ('mar', 'aug'):
-        a = np.load(os.path.join(ap.RAW, f's2_{n}.npy')).astype(np.float32); a = np.stack([nd.gaussian_filter(a[..., k], .6) for k in range(3)], 2); o.append(np.pad(a, ((0, 1), (0, 1), (0, 0)), 'edge'))
+        a = np.load(os.path.join(ap.RAW, f's2_{n}.npy')).astype(np.float32); 
+        if W is None: W = 1. - np.clip(nd.uniform_filter(rf.rasterize([(g, 1) for g in [b['g'] for b in houses()] + rd if not g.is_empty], out_shape=(a.shape[0] * 5, a.shape[1] * 5), transform=Affine(2, 0, ap.GX0, 0, 2, ap.GZ0)).astype(np.float32), 9)[2::5, 2::5] * 1.6, 0, .995)
+        b1, b2 = ((nd.gaussian_filter(W, s), [nd.gaussian_filter(a[..., k] * W, s) for k in range(3)]) for s in (.7, 4)); t = np.clip(b1[0] / .35, 0, 1); a = np.stack([t * b1[1][k] / np.maximum(b1[0], 1e-4) + (1 - t) * b2[1][k] / np.maximum(b2[0], 1e-4) for k in range(3)], 2); l = a.mean(-1, keepdims=True); a = a * np.minimum(1, (168 + .25 * (l - 168)) / np.maximum(l, 1))      # (roofs and roads are left out and filled from the ground beside them; and no ground is as white as a bright roof)
+        o.append(np.pad(a, ((0, 1), (0, 1), (0, 0)), 'edge'))
     return o
 def q16(a, s): return np.round(np.asarray(a) * s).astype(np.int64)
 def enc(a, t): d = np.diff(np.asarray(a, np.int64), prepend=0); return d.astype(t, casting='unsafe').tobytes()      # (differences, wrapping round)

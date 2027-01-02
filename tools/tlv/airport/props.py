@@ -88,6 +88,10 @@ def main():
     A = np.load(os.path.join(ap.RAW, 's2_aug.npy')).astype(float); gr = A[..., 1] - np.maximum(A[..., 0], A[..., 2]); dark = A.mean(-1); farm = shapely.union_all([g for r, g in ap.layer('land_use') if r['class'] in ('farmland', 'meadow', 'pitch', 'orchard') and g.intersects(R)] + [air.buffer(120), fence.buffer(-80)]); shapely.prepare(farm); J, K = np.nonzero((gr > 4) & (dark < 105))
     X = np.c_[ap.GX0 + K * 10 + 5, ap.GZ0 + J * 10 + 5] + rg.uniform(-4, 4, (len(J), 2)); X = X[shapely.contains_xy(R, X) & ~shapely.contains_xy(farm, X)]; X = X[rg.random(len(X)) < .62]
     for x, z in X: free(x, z, 1.3) and tr(int(rg.choice([0, 0, 0, 1, 2, 2, 3, 5, 8])), x, z)
+    town = [g for r, g in ap.layer('land_use') if r['class'] in ('residential', 'farmyard', 'village') and g.intersects(R)]; town = shapely.union_all([g.buffer(0) for g in town]); shapely.prepare(town)      # (gardens: a pixel of 10 m mixes the tree with its roof, so a weaker green counts; the barer the picture, the fewer)
+    J, K = np.nonzero((gr > -6) & (dark < 128) & ~((gr > 4) & (dark < 105))); X = np.c_[ap.GX0 + K * 10 + 5, ap.GZ0 + J * 10 + 5] + rg.uniform(-5, 5, (len(J), 2)); q = shapely.contains_xy(town, X) & shapely.contains_xy(R, X) & ~shapely.contains_xy(farm, X) & (rg.random(len(X)) < np.clip((gr[J, K] + 8) / 22, .1, .55)); n0 = sum(len(d['tree']) for d in O.values())
+    for x, z in X[q]: free(x, z, 1.2) and tr(int(rg.choice([0, 1, 2, 2, 5, 6, 7, 7, 8])), x, z)
+    print('garden trees', sum(len(d['tree']) for d in O.values()) - n0)
     # ---- a car park's bays: on both sides of its aisles; some of them taken
     lots = [(t, g.buffer(0)) for (r, g) in N.lots for t in [ap.tags(r)] if t.get('parking', 'surface') in ('surface', 'yes', 'street_side', 'lane') and g.intersects(R)]; OC = C.defaultdict(list)
     for t, g in lots:
@@ -141,6 +145,9 @@ def main():
         if k in ('stop', 'bench', 'bin', 'hyd') and RT.query(c, 'dwithin', .1).size:      # (on the asphalt as we lay it: to its edge, or not at all)
             x = np.array(c.coords[0]) - np.array(q.coords[0]); x = x / np.hypot(*x) if np.hypot(*x) > .05 else np.array([1., 0]); c = Point(np.array(q.coords[0]) + x * (e['hw'] + e['sh'][1] + .9))
             if RT.query(c, 'dwithin', .1).size: continue
+        if k in ('lift', 'booth') and RT.query(c, 'dwithin', .3 if k == 'lift' else 1.2).size:      # (the map marks a barrier in the lane's middle: its post stands at the edge)
+            i = min(len(e['P']) - 2, int(np.searchsorted(e['S'], s))); u = e['P'][i + 1] - e['P'][i]; u = u / (np.hypot(*u) + 1e-9); r = .35 if k == 'lift' else 1.3; c = next((Point(w) for o in (0, .5, 1, 2, 3) for sg in (1, -1) for w in [np.array(q.coords[0]) + np.array([-u[1], u[0]]) * sg * (e['hw'] + r + o)] if not RT.query(Point(w), 'dwithin', r - .05).size), None)
+            if c is None: continue
         put(k, c.x, c.y, y, math.atan2(q.y - c.y, q.x - c.x), round(math.sqrt(g.area / math.pi), 1))
     # ---- the airfield: lights, signs, stands
     for x, z, k, h in N.air['lights']: put('al', x, z, k, h)
@@ -196,6 +203,15 @@ def extras(N, O, put, free, road, RT, I, DT):                              # wha
     for r in range(20, 400, 15):
         c = [(11461 + r * math.cos(i * .4), 9329 + r * math.sin(i * .4)) for i in range(16)]; c = [p for p in c if clear(Point(p).buffer(9)) and not N.air['all'].intersects(Point(p).buffer(9))]
         if c: X('radar', *c[0], 0); print('radar', c[0]); break
+    # the taxis' rank: the one-way service lane along the arrivals
+    k = min((k for k in road if E[k]['c'] == 'service' and E[k]['one'] and not E[k]['lev'] and 90 < E[k]['line'].length < 200), key=lambda k: E[k]['line'].distance(Point(9175, 8680))); e = E[k]; P = surf.dens(e['line'].coords, 1); D = np.gradient(P, axis=0); D /= np.hypot(*D.T)[:, None] + 1e-9; n = 0
+    for sg in (1, -1):
+        q = P + np.c_[-D[:, 1], D[:, 0]] * sg * (e['hw'] + 1.15); ok = [not RT.query(Point(c), 'dwithin', .95).size or all(road[int(z)] == k for z in RT.query(Point(c), 'dwithin', .95)) for c in q]; s = 8.
+        while s < len(P) - 8 and n < 18:
+            if all(ok[int(s) - 2:int(s) + 3]): i = int(s); X('taxi', *q[i], math.atan2(D[i][1], D[i][0])); n += 1; s += 5.9
+            else: s += 1
+        if n > 5: break
+    print('taxis', n)
     # guard posts inside the airfield's fence, by the gates the roads make in it
     F = ap.region()[0]; G = []
     for k in road:

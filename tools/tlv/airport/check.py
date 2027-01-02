@@ -57,6 +57,11 @@ def main(v=False):
             ye, yf = (float(np.interp(q['line'].project(p), q['S'], q['y'])) for q in (e, f)); d = abs(ye - yf); hi, lo = (e, f) if ye > yf else (f, e)
             if min(p.distance(Point(c)) for q in (e, f) for c in (q['P'][0], q['P'][-1])) < 1 or d < .35 and NB(e) & NB(f) or d < .35 and (e['lay'] == f['lay'] == 0) and ('rail' in (e['kind'], f['kind']) or 'service' in (e['c'], f['c'])): continue      # (a level crossing; a yard's lanes that the map lets cross)
             if d < (4.6 if hi['kind'] == lo['kind'] == 'road' and not (e['c'] == 'service' or f['c'] == 'service') else 2.4 if lo['kind'] == 'road' and (e['c'] == 'service' or f['c'] == 'service') else 4.6): err('no room under a bridge', p.x, p.y, '%s over %s %.1f m' % (hi['type'], lo['type'], d))
+    # 3b. and where one runs along over the other, there is the same room all the way
+    import net; EE = [e for e in E if e['kind'] in ('road', 'rail')]; last = None
+    for a, b, p in net.stacked([dict(e, type=e['c'], lay=e['lay']) for e in EE], [e['line'] for e in EE]):
+        e, f = EE[a], EE[b]; d = float(np.interp(e['line'].project(p), e['S'], e['y']) - np.interp(f['line'].project(p), f['S'], f['y']))
+        if d < 4.4 and (a, b) != last: err('two decks run into one another', p.x, p.y, '%s %s over %s, %.1f m' % (e['c'], e['name'] if 'name' in e else '', f['c'], d)); last = (a, b)
     # 4. nothing stands on a road: houses, lamps, trees, signs, hoardings, guard posts
     KB = [k for k in road if not (E[k]['tn'])]; BT = shapely.STRtree([E[k]['line'].buffer(max(1., E[k]['hw'] - .35), cap_style='flat') for k in KB])
     for b in pack.houses():
@@ -66,7 +71,7 @@ def main(v=False):
             if e['lev'] or e['br'] or e['c'] in ('service', 'track'): continue
             if BT.geometries[c].intersection(b['g']).area > 3: err('a house on a road', *BT.geometries[c].intersection(b['g']).centroid.coords[0], '%s %.0f m2 %s' % (e['type'], BT.geometries[c].intersection(b['g']).area, b['id'])); break
     for d in ap.raw('props').values():
-        for k in ('lamp', 'tree', 'scrub', 'pole', 'pylon', 'sign', 'extra', 'sig', 'stop', 'bench'):
+        for k in ('lamp', 'tree', 'scrub', 'pole', 'pylon', 'sign', 'extra', 'sig', 'stop', 'bench', 'lift', 'booth'):
             for q in d.get(k, []):
                 if k == 'extra' and q[2] == 'canopy': continue                 # (its own service road runs under it)
                 for c in BT.query(Point(q[0], q[1]), 'intersects'):

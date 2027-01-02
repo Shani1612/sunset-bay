@@ -22,6 +22,14 @@ def main():
         n = b['name'] or ''
         k = k or ('t1' if n == 'טרמינל 1' else 'garage' if b['kind'] == 'parking' else 'hangar' if b['kind'] == 'hangar' or 'תחזוקה' in n else 'canopy' if b['ro'] and g.area < 3500 else 'shed' if g.area > 2400 and not (b['lv'] or 0) >= 3 else 'office')
         H = surf.dtm(np.array(g.exterior.coords)); O.append(dict(id=b['id'], k=k, name=n, o=[[round(x, 2), round(z, 2)] for x, z in g.exterior.coords[:-1]], holes=[[[round(x, 2), round(z, 2)] for x, z in r.coords[:-1]] for r in g.interiors if shapely.Polygon(r).area > 20], g=round(float(H.min()), 2), g1=round(float(H.max()), 2), h=HT.get(k, round(min(max(b['h'], 7), 22), 1)), lv=b['lv']))
+    for r, g in ap.layer('infrastructure'):                                  # (the station under the terminal's roads: its platform, at the rails' height)
+        if r['class'] != 'platform' or g.geom_type != 'Polygon' or g.area < 900 or not F.contains(g.centroid): continue
+        y = min(((LineString(e['P']).distance(g), float(np.interp(LineString(e['P']).project(g.centroid), np.r_[0, np.cumsum(np.hypot(*np.diff(e['P'], axis=0).T))], e['y']))) for e in E if e['k'] == 'rail'))[1]
+        O.append(dict(id='apst%d' % g.area, k='station', name='נתב"ג', o=[[round(x, 2), round(z, 2)] for x, z in g.exterior.coords[:-1]], holes=[], g=round(y, 2), g1=round(y, 2), h=4.4, lv=1))
     hall = next(o for o in O if o['k'] == 'hall'); hp = shapely.Polygon(hall['o']); hall['roads'] = [[round(float(v), 2) for p, y in zip(e['P'], e['y']) for v in (*p, y)] for l, e in roads if l.distance(hp) < 30 and l.length > 30]
+    A, Z = np.array([9028.96, 8509.91]), np.array([9183.63, 8604.78]); u = (Z - A) / np.hypot(*(Z - A)); n = np.array([-u[1], u[0]]); UP = [(LineString(e['P']), e) for e in E if e['lay'] == 3 and e['br'] and e['k'] != 'rail']; hall['deck'] = []
+    for f in (.2, .5, .8):                                                   # (the footbridges: at the departures road's height, as long as it is to its kerb)
+        a = A + u * np.hypot(*(Z - A)) * f; l, e, x = min(((l, e, l.intersection(LineString([a, a + n * 70]))) for l, e in UP if l.intersects(LineString([a, a + n * 70]))), key=lambda q: q[2].distance(shapely.Point(a))); x = x if x.geom_type == 'Point' else x.geoms[0]; hall['deck'].append([round(float(np.interp(l.project(x), np.r_[0, np.cumsum(np.hypot(*np.diff(e['P'], axis=0).T))], e['y'])) + .15, 2), round(x.distance(shapely.Point(a)) - e['w'] / 2 - .3, 1)])
+    print('footbridges', hall['deck'])
     json.dump(O, open(os.path.join(ap.RAW, 'blds.json'), 'w'), ensure_ascii=False); import collections; print(len(O), collections.Counter(o['k'] for o in O)); print([(round(shapely.LineString([(r[i], r[i + 1]) for i in range(0, len(r), 3)]).distance(hp)), round(r[2], 1), round(r[-1], 1), len(r)) for r in hall['roads']])
 if __name__ == '__main__': main()
