@@ -126,7 +126,7 @@ body.touch #mpLog{bottom:300px}
 <body>
 <canvas id="c"></canvas>
 <div id="bigmap" hidden><canvas id="bmC"></canvas><div class="bmT" id="bmT"></div>
-  <div class="bmB"><button id="bmIn" title="הגדלה">+</button><button id="bmOut" title="הקטנה">−</button><button id="bmN" title="צפון למעלה"><span id="bmNi" style="display:block;font-size:20px">▲</span></button><button id="bmMe" title="חזרה אליי">◎</button></div>
+  <div class="bmB"><button id="bmIn" title="הגדלה">+</button><button id="bmOut" title="הקטנה">−</button><button id="bmN" title="צפון למעלה"><span id="bmNi" style="display:block;font-size:20px">▲</span></button><button id="bmAp" title="נתב״ג" hidden>✈️</button><button id="bmMe" title="חזרה אליי">◎</button></div>
   <div id="bmGo"></div>
   <button id="bmX" title="סגירה (M)">✕</button><div class="bmA">© OpenStreetMap contributors (ODbL) · גובה בניינים: עיריית תל אביב-יפו</div></div>
 <div id="hud" hidden>
@@ -201,6 +201,7 @@ body.touch #mpLog{bottom:300px}
 <script src="beach/beach.js"></script>
 <script src="carmel/carmel.js"></script>
 <script src="airport/airport.js"></script>
+<script src="airport/map.js"></script>
 <script src="airport/stuff.js"></script>
 <script src="airport/parking.js"></script>
 <script src="airport/studio.js"></script>
@@ -5102,7 +5103,7 @@ function tlvMapTile(i,j,probe){const key=i+'|'+j,T=TLVR.tiles.get(key);
   m.fillStyle='#e6d2a2';m.beginPath();m.moveTo(x0-10,z0-10);for(let z=z0-10;z<=z0+260;z+=5)m.lineTo(tlvShoreAt(z)+tlvBeachW(z),z);m.lineTo(x0-10,z0+260);m.fill();
   m.fillStyle='#3f97c4';m.beginPath();m.moveTo(x0-10,z0-10);for(let z=z0-10;z<=z0+260;z+=5)m.lineTo(tlvShoreAt(z),z);m.lineTo(x0-10,z0+260);m.fill();
   m.fillStyle='#8fbf6a';for(const A of TLVD.index.park||[]){const o=tlvM(A.o);m.beginPath();o.forEach((p,k)=>k?m.lineTo(p[0],p[1]):m.moveTo(p[0],p[1]));m.fill();}
-  m.lineCap='round';m.lineJoin='round';
+  AP.MP.tile(m,x0,z0);m.lineCap='round';m.lineJoin='round';
   for(const pass of [0,1])for(const e of TLVR.edges){if(!e.draw)continue;let in_=false;for(const p of e.P)if(p[0]>x0-60&&p[0]<x0+310&&p[1]>z0-60&&p[1]<z0+310){in_=true;break;}if(!in_)continue;
     m.strokeStyle=pass?'#8d9096':'#d6cfbf';m.lineWidth=pass?e.w:e.w+(e.side?6:0);m.beginPath();e.P.forEach((p,k)=>k?m.lineTo(p[0],p[1]):m.moveTo(p[0],p[1]));m.stroke();}
   for(const w of TLVD.roads.walk||[]){const P=tlvM(w.p);if(!P.some(p=>p[0]>x0-30&&p[0]<x0+280&&p[1]>z0-30&&p[1]<z0+280))continue;
@@ -8864,7 +8865,7 @@ function drawMap(){
   const m=mapC;m.save();m.fillStyle='#8d9096';m.fillRect(0,0,W,H);
   m.translate(W/2,H/2);m.rotate(ang);m.scale(S,S);m.translate(-px,-pz);           // the camera's forward is up
   const F=(c,r)=>{m.fillStyle=c;m.fillRect(r.x0,r.z0,r.x1-r.x0,r.z1-r.z0);};
-  tlvMapLayer(m,S);
+  if(pz>1150)AP.MP.load();tlvMapLayer(m,S);
   m.restore();
   // the job's marker (kept inside the frame), and the player's arrow
   {const mk=(x,z,col,r)=>{const dx=x-px,dz=z-pz,u=(dx*Math.cos(ang)-dz*Math.sin(ang))*S,v=(dx*Math.sin(ang)+dz*Math.cos(ang))*S,
@@ -8899,7 +8900,8 @@ const mapEase=t=>t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
 // the map's own camera: over (x, z) on the ground, d metres away, turned by yaw, pit above the level; far off it comes to look
 // straight down
 function mapPose(p,q){const P=BM.pit+(1.545-BM.pit)*smoothS(900,2700,BM.d),h=Math.cos(P)*BM.d;
-  p.set(BM.x-Math.sin(BM.yaw)*h,Math.max(3,Math.sin(P)*BM.d),BM.z-Math.cos(BM.yaw)*h);_mo.position.copy(p);_mo.up.set(0,1,0);_mo.lookAt(BM.x,0,BM.z);q.copy(_mo.quaternion);}
+  const y=BM.gy=AP.MP.gy(BM.x,BM.z);
+  p.set(BM.x-Math.sin(BM.yaw)*h,y+Math.max(3,Math.sin(P)*BM.d),BM.z-Math.cos(BM.yaw)*h);_mo.position.copy(p);_mo.up.set(0,1,0);_mo.lookAt(BM.x,y,BM.z);q.copy(_mo.quaternion);}
 const mapCam=o=>{o.p.copy(camera.position);o.q.copy(camera.quaternion);o.fov=camera.fov;o.near=camera.near;o.far=camera.far;return o;};
 function mapCamTo(o){camera.position.copy(o.p);camera.quaternion.copy(o.q);if(camera.fov!==o.fov||camera.near!==o.near||camera.far!==o.far){camera.fov=o.fov;camera.near=o.near;camera.far=o.far;camera.updateProjectionMatrix();}camera.updateMatrixWorld();}
 function mapCam0(){if(BM.cam){mapCamTo(BM.cam);mapShow();}}        // (played together the game goes on under the map: its own camera, for its own step)
@@ -8918,9 +8920,9 @@ function mapOpen(){if(BM.on||!TLVD||state!=='play')return;
   BM.cam=mapCam({p:new THREE.Vector3(),q:new THREE.Quaternion()});BM.show={sc:sky.scale.x,SC:[SC.left,SC.near,SC.far],LS:LAMPF.S,QI,bias:sun.shadow.normalBias};
   BM.x=player.x;BM.z=player.z;BM.yaw=camYaw;BM.pit=0.96;BM.d=MOBILE?300:330;BM.ld=BM.vx=BM.vz=BM.vy=BM.vp=0;BM.k=0;BM.fill=1.6;BM.p.clear();BM.L=null;BM.fly={t:0,T:1.2,to:1};BM.cand=null;BM.hud=0;BM.lt=0;BM.lab=new Map();
   if(MOBILE){renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1));resize();}
-  mapFx();mapRoute();BM.fx.visible=true;$('bigmap').hidden=false;document.body.classList.add('mapon');mapText();}
+  AP.MP.open();$('bmAp').hidden=!AP.on;mapFx();mapRoute();BM.fx.visible=true;$('bigmap').hidden=false;document.body.classList.add('mapon');mapText();}
 // the page of the map alone (?map=1, or window.SB_MAP): straight to the map, buttons to the known places
-const MAPGO=[['כיכר דיזנגוף',12,-10,330],['דיזנגוף סנטר',85,296,380],['עזריאלי',1665,390,620],['איילון והשלום',1830,470,420],['החוף',-560,60,420],['כל העיר',560,120,2600]];
+const MAPGO=[['כיכר דיזנגוף',12,-10,330],['דיזנגוף סנטר',85,296,380],['עזריאלי',1665,390,620],['איילון והשלום',1830,470,420],['החוף',-560,60,420],['כל העיר',560,120,2600],['נתב״ג',9250,8350,1700]];
 function mapGo(x,z,d){if(BM.fly)return;BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;const D=Math.hypot(x-BM.x,z-BM.z);BM.fly={t:0,T:clamp(0.9+D/1500,0.9,2.2),to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[x,z,d,wrapA(Math.PI-BM.yaw),0.96],up:clamp(D/1500,0,0.8)};}
 // ?roads=1: the roads from above with their rules drawn over them: each road's line (blue; the low ones orange), its lanes' borders (yellow), its kerbs
 // (light blue), where its own lines end and a junction or a taper begins (green), and in red what tools/tlv/roads_check.py found (roads_faults.json)
@@ -8941,7 +8943,7 @@ function mapOnly(){state='play';$('start').hidden=true;player.model&&player.mode
   for(const [n,x,z,d] of MAPGO){const b=document.createElement('button');b.textContent=n;b.addEventListener('click',e=>{e.stopPropagation();mapGo(x,z,MOBILE?d*0.9:d);});$('bmGo').appendChild(b);}}
 function mapClose(){if(MAPONLY||!BM.on||BM.fly&&BM.fly.to===0)return;BM.p.clear();BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;keys.clear();
   const t=BM.fly?BM.fly.T-BM.fly.t:0;BM.fly={t:0,T:1.2-Math.min(0.6,Math.max(0,t)*0.5),to:0,p:camera.position.clone(),q:camera.quaternion.clone(),fov:camera.fov,k:BM.k};}
-function mapEnd(){const S=BM.show;BM.on=false;BM.fly=null;BM.k=0;if(BM.solo){mapBack(BM.snap);paused=BM.was;}BM.snap=null;BM.solo=false;mapCamTo(BM.cam);BM.cam=null;
+function mapEnd(){const S=BM.show;AP.MP.close();BM.on=false;BM.fly=null;BM.k=0;if(BM.solo){mapBack(BM.snap);paused=BM.was;}BM.snap=null;BM.solo=false;mapCamTo(BM.cam);BM.cam=null;
   sky.scale.setScalar(S.sc);sky.position.copy(camera.position);SC.left=SC.bottom=-(SC.right=SC.top=-S.SC[0]);SC.near=S.SC[1];SC.far=S.SC[2];SC.updateProjectionMatrix();sun.shadow.normalBias=S.bias;
   LAMPF.S=S.LS;LAMPF.x=1e9;PP.U.mapK.value=PP.U.tilt.value=0;SKY.dirty=true;renderer.shadowMap.autoUpdate=QUAL.se===1;renderer.shadowMap.needsUpdate=true;
   const sx=Math.round(player.x),sz=Math.round(player.z);sun.target.position.set(sx,0,sz);sun.position.set(sx+SUN.x*260,SUN.y*260,sz+SUN.z*260);
@@ -8999,9 +9001,9 @@ function mapFrame(dt){
       camera.position.set(F.p.x+(o.p.x-F.p.x)*e,F.p.y+(o.p.y-F.p.y)*h,F.p.z+(o.p.z-F.p.z)*e);camera.quaternion.copy(F.q).slerp(o.q,e);camera.fov=F.fov+(o.fov-F.fov)*e;BM.k=F.k*(1-e);}
     if(u>=1){BM.fly=null;mapView();}
   }else{mapMove(dt);mapView();}
-  const cy=camera.position.y;camera.near=clamp(cy*0.02,0.2,12);camera.far=2600+4400*smoothS(10,120,cy);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  const cy=camera.position.y;camera.near=clamp(cy*0.02,0.2,12);camera.far=2600+4400*smoothS(10,120,cy)+Math.max(0,BM.d-3300)*2;camera.updateProjectionMatrix();camera.updateMatrixWorld();
   // the city's life: the traffic round the place looked at (alone: the game itself waits)
-  mapBlocks();
+  mapBlocks();AP.MP.tick(BM.x,BM.z,BM.d);
   if(BM.solo){clock+=dt;buildGrids();BM.fill-=dt;BM.tt=(BM.tt||0)-dt;if(BM.tt<=0){BM.tt=BM.fill>0?0.06:0.3;tlvTraffic();tlvParkedCars();}
     sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
     for(const c of ALLCARS)if(c.mode==='ai'&&!c.hidden)tlvDrive(c,dt);
@@ -9027,18 +9029,20 @@ function mapMove(dt){const s=BM.d*0.9*dt,K=k=>keys.has(k)?1:0,ax=K('ArrowRight')
   // (the zoom: towards where the wheel turned, eased)
   if(Math.abs(BM.ld)>1e-4){const q=BM.ld*(1-Math.exp(-9*dt));BM.ld-=q;mapDolly(Math.exp(q),BM.zx,BM.zy);}
   mapClamp();}
-function mapClamp(){BM.d=clamp(BM.d,60,MAP_MAX);BM.pit=clamp(BM.pit,0.42,1.5);const ap=AP.on?1:0;BM.x=clamp(BM.x,-1250,ap&&BM.z>-200?15400:2350);BM.z=clamp(BM.z,-1470,ap?13300:1640);}
-function mapDolly(k,cx,cy){const d0=BM.d;let a=null;if(cx!==undefined)a=mapAt(cx,cy);BM.d=clamp(BM.d*k,60,MAP_MAX);const f=1-BM.d/d0;if(a){BM.x+=(a.x-BM.x)*f;BM.z+=(a.z-BM.z)*f;}}
+const mapMax=()=>AP.on?8000:MAP_MAX;
+function mapClamp(){BM.d=clamp(BM.d,60,mapMax());BM.pit=clamp(BM.pit,0.42,1.5);const ap=AP.on?1:0;BM.x=clamp(BM.x,-1250,ap&&BM.z>-200?15400:2350);BM.z=clamp(BM.z,-1470,ap?13300:1640);}
+function mapDolly(k,cx,cy){const d0=BM.d;let a=null;if(cx!==undefined)a=mapAt(cx,cy);BM.d=clamp(BM.d*k,60,mapMax());const f=1-BM.d/d0;if(a){BM.x+=(a.x-BM.x)*f;BM.z+=(a.z-BM.z)*f;}}
 function mapZoom(k,cx,cy){if(BM.fly)return;BM.ld=clamp(BM.ld-Math.log(k),-2.5,2.5);BM.zx=cx;BM.zy=cy;}
 // (the ground under a point of the screen, by the map's camera now; null when it looks over the horizon)
 function mapAt(cx,cy){mapPose(_mo.position,_mq);_mo.quaternion.copy(_mq);_mo.fov=MAP_FOV;_mo.aspect=innerWidth/innerHeight;_mo.near=1;_mo.far=9000;_mo.updateProjectionMatrix();_mo.updateMatrixWorld();
-  _mw.set(cx/innerWidth*2-1,1-cy/innerHeight*2,0.5).unproject(_mo).sub(_mo.position);if(_mw.y>-0.02*_mw.length())return null;const t=-_mo.position.y/_mw.y;return {x:_mo.position.x+_mw.x*t,z:_mo.position.z+_mw.z*t};}
+  _mw.set(cx/innerWidth*2-1,1-cy/innerHeight*2,0.5).unproject(_mo).sub(_mo.position);if(_mw.y>-0.02*_mw.length())return null;const t=((BM.gy||0)-_mo.position.y)/_mw.y;return {x:_mo.position.x+_mw.x*t,z:_mo.position.z+_mw.z*t};}
 function mapMe(){if(BM.fly)return;BM.vx=BM.vz=BM.vy=BM.vp=BM.ld=0;const D=Math.hypot(player.x-BM.x,player.z-BM.z);BM.fly={t:0,T:clamp(0.7+D/1800,0.7,1.8),to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[player.x,player.z,MOBILE?300:330,0,0.96],up:clamp(D/1500,0,0.8)};}
 function mapNorth(){if(BM.fly)return;BM.vy=0;BM.fly={t:0,T:0.6,to:2,a:[BM.x,BM.z,BM.d,BM.yaw,BM.pit],b:[BM.x,BM.z,BM.d,wrapA(Math.PI-BM.yaw),BM.pit],up:0};}
 function mapTap(cx,cy){if(MAPONLY)return;const G=BM.goal;if(G){const p=mapPx(G.x,0,G.z);if(p&&Math.hypot(p[0]-cx,p[1]-cy)<28){BM.goal=null;mapRoute();mapText();return;}}
-  const a=mapAt(cx,cy);if(!a||a.x<tlvShoreAt(a.z)-5||a.x>1330||a.z<-1480||a.z>1650)return;BM.goal={x:a.x,z:a.z};BM.gt=performance.now();mapRoute();mapText();}
+  const a=mapAt(cx,cy);if(!a||a.x<tlvShoreAt(a.z)-5||(a.x>1330||a.z<-1480||a.z>1650)&&!(AP.MP.J&&AP.owns(a.x,a.z)&&a.x<16500&&a.z<14500))return;BM.goal={x:a.x,z:a.z};BM.gt=performance.now();mapRoute();mapText();}
 // ---- the way along the roads: the shortest over the street graph (with the one-ways, in a car)
-function mapNear(x,z){let b=null,bd=1e9;for(const e of TLVR.edges){if(e.a===e.b)continue;const P=e.P,no=e.s0===undefined;let s=0;for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1e-6,t=clamp(((x-a[0])*ux+(z-a[1])*uz)/(L*L),0,1),d=Math.hypot(a[0]+ux*t-x,a[1]+uz*t-z)+(e.type==='service'?25:0);
+const mapAdj=k=>{const n=TLVR.nodes[k],a=AP.MP.adj.get(k);return n?a?n.e.concat(a):n.e:a||[];};      // (the streets at a crossing, with those of the way to the airport: airport/map.js)
+function mapNear(x,z){let b=null,bd=1e9;for(const l of [TLVR.edges,AP.MP.E])for(const e of l){if(e.ap&&(Math.abs(e.P[0][0]-x)>e.L+bd||Math.abs(e.P[0][1]-z)>e.L+bd))continue;if(e.a===e.b)continue;const P=e.P,no=e.s0===undefined;let s=0;for(let i=1;i<P.length;i++){const a=P[i-1],c=P[i],ux=c[0]-a[0],uz=c[1]-a[1],L=Math.hypot(ux,uz)||1e-6,t=clamp(((x-a[0])*ux+(z-a[1])*uz)/(L*L),0,1),d=Math.hypot(a[0]+ux*t-x,a[1]+uz*t-z)+(e.type==='service'?25:0);
       if(!no&&d<bd){bd=d;b={e,s:s+L*t};}s+=L;}if(!e.gl)e.gl=s;}return b;}
 function mapCut(e,s0,s1){const O=[tlvAt(e,s0).slice(0,2)],a=Math.min(s0,s1),b=Math.max(s0,s1),M=[];let s=0;for(let i=1;i<e.P.length-1;i++){s+=Math.hypot(e.P[i][0]-e.P[i-1][0],e.P[i][1]-e.P[i-1][1]);if(s>a+0.5&&s<b-0.5)M.push([e.P[i][0],e.P[i][1]]);}
   if(s1<s0)M.reverse();return O.concat(M,[tlvAt(e,s1).slice(0,2)]);}
@@ -9047,14 +9051,14 @@ function mapRoute(){BM.way=null;const G=BM.goal,pt=BM.fx&&BM.fx.way;if(G){BM.wx=
     P=[[player.x,player.z],...(P||[]),[G.x,G.z]];const Q=[P[0]];for(const p of P){const q=Q[Q.length-1];if(Math.hypot(p[0]-q[0],p[1]-q[1])>0.8)Q.push(p);}
     let L=0;for(let i=1;i<Q.length;i++)L+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);BM.way={P:Q,L};}
   mapWayMesh();}
-function mapDijk(A,B,ow){const can=(e,d)=>!ow||e.s0===undefined||tlvLanesN(e,d)>0,N=TLVR.nodes,D=new Map(),from=new Map(),H=[];
+function mapDijk(A,B,ow){const can=(e,d)=>!ow||e.s0===undefined||tlvLanesN(e,d)>0,D=new Map(),from=new Map(),H=[];
   const push=(k,d,f)=>{if(D.has(k)&&D.get(k)<=d)return;D.set(k,d);from.set(k,f);let i=H.length;H.push([d,k]);while(i){const p=(i-1)>>1;if(H[p][0]<=H[i][0])break;[H[p],H[i]]=[H[i],H[p]];i=p;}};
   const pop=()=>{const r=H[0],l=H.pop();if(H.length){H[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=H.length)break;if(c+1<H.length&&H[c+1][0]<H[c][0])c++;if(H[i][0]<=H[c][0])break;[H[c],H[i]]=[H[i],H[c]];i=c;}}return r;};
   if(A.e===B.e&&can(A.e,B.s>=A.s?1:-1))return mapCut(A.e,A.s,B.s);
   const a=A.e,b=B.e;if(can(a,1))push(a.b,a.gl-A.s,null);if(can(a,-1))push(a.a,A.s,null);let best=1e9,end=null;
   while(H.length){const [d,k]=pop();if(d>D.get(k))continue;if(d>=best)break;
     if(k===b.a&&can(b,1)&&d+B.s<best){best=d+B.s;end=[k,0];}if(k===b.b&&can(b,-1)&&d+b.gl-B.s<best){best=d+b.gl-B.s;end=[k,b.gl];}
-    for(const e of N[k].e){if(e.a===e.b||!e.gl)continue;if(e.a===k&&can(e,1))push(e.b,d+e.gl*(e.type==='service'?3:1),[k,e,1]);if(e.b===k&&can(e,-1))push(e.a,d+e.gl*(e.type==='service'?3:1),[k,e,-1]);}}
+    for(const e of mapAdj(k)){if(e.a===e.b||!e.gl)continue;if(e.a===k&&can(e,1))push(e.b,d+e.gl*(e.type==='service'?3:1),[k,e,1]);if(e.b===k&&can(e,-1))push(e.a,d+e.gl*(e.type==='service'?3:1),[k,e,-1]);}}
   if(!end)return null;const S=[];let k=end[0],last=k;while(from.get(k)){const f=from.get(k);S.push(f);k=f[0];}S.reverse();
   let P=mapCut(a,A.s,k===a.b&&can(a,1)?a.gl:0);for(const [,e,dir] of S)P=P.concat(mapCut(e,dir>0?0:e.gl,dir>0?e.gl:0));return P.concat(mapCut(b,end[1],B.s));}
 // ---- what stands on the map: the player's arrow and ring, the goal's pillar of light, the way's flowing line
@@ -9074,22 +9078,22 @@ function mapFx(){if(BM.fx)return;const g=BM.fx=new THREE.Group(),U=BM.U={t:{valu
   const ag=new THREE.ExtrudeGeometry(sh,{depth:0.28,bevelEnabled:true,bevelThickness:0.08,bevelSize:0.1,bevelSegments:2}).rotateX(Math.PI/2);ag.rotateY(0);
   g.ar=add(ag,mat('varying vec3 vN;void main(){vN=normalize(mat3(modelMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}','varying vec3 vN;void main(){float l=0.55+0.45*max(0.0,vN.y);gl_FragColor=vec4(mix(vec3(0.0,0.36,0.75),vec3(0.80,0.97,1.0),l*l)*(0.95+0.1*glow),1.0);}',{},{depthTest:false,side:THREE.FrontSide}),25);
   // (the end of the built city: a mist over the ground past it, in the haze's colour)
-  g.mist=add(new THREE.PlaneGeometry(16000,16000).rotateX(-Math.PI/2).translate(0,3,0),mat('varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
-    'uniform vec3 fc;uniform float k;varying vec2 vP;void main(){vec2 a=vec2(max(vP.x-'+(TLVD&&TLVD.az?'2420.0':'1240.0')+',-2600.0-vP.x),max(vP.y-1600.0,-mix(1420.0,'+(TLVD&&TLVD.az?'660.0':'1420.0')+',smoothstep(1250.0,1600.0,vP.x))-vP.y)),b=max(a,0.0);float d=length(b);gl_FragColor=vec4(fc,smoothstep(0.0,620.0,d)*k);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',{fc:{value:scene.fog.color},k:U.k},{toneMapped:true}),4);
+  g.mist=add(new THREE.PlaneGeometry(44000,44000).rotateX(-Math.PI/2).translate(0,3,0),mat('varying vec2 vP;void main(){vP=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+    'uniform vec3 fc;uniform float k;varying vec2 vP;void main(){vec2 a=vec2(max(vP.x-'+(TLVD&&TLVD.az?'2420.0':'1240.0')+',-2600.0-vP.x),max(vP.y-1600.0,-mix(1420.0,'+(TLVD&&TLVD.az?'660.0':'1420.0')+',smoothstep(1250.0,1600.0,vP.x))-vP.y)),b=max(a,0.0);float d=length(b);'+(AP.on?'vec2 c=max(max(vec2(200.0,1560.0)-vP,vP-vec2(16800.0,14800.0)),0.0);d=min(d,length(c));':'')+'gl_FragColor=vec4(fc,smoothstep(0.0,620.0,d)*k);\n#include <tonemapping_fragment>\n#include <encodings_fragment>\n}',{fc:{value:scene.fog.color},k:U.k},{toneMapped:true}),4);
   scene.add(g);mapWayMesh();}
 function mapWayMesh(){const g=BM.fx;if(!g||!g.way)return;const W=BM.way;for(const m of g.way)m.visible=!!W;if(!W){BM.wayN=0;return;}
   // (the corners rounded, then a point every few metres, on the road's own height)
   let P=W.P;for(let r=0;r<2;r++){const O=[P[0]];for(let i=1;i<P.length-1;i++){const a=P[i-1],b=P[i],c=P[i+1],la=Math.hypot(b[0]-a[0],b[1]-a[1]),lc=Math.hypot(c[0]-b[0],c[1]-b[1]),k=Math.min(la,lc,r?3:9)*0.35;O.push([b[0]+(a[0]-b[0])/la*k,b[1]+(a[1]-b[1])/la*k],[b[0]+(c[0]-b[0])/lc*k,b[1]+(c[1]-b[1])/lc*k]);}O.push(P[P.length-1]);P=O;}
   const Q=[];for(let i=1;i<P.length;i++){const a=P[i-1],b=P[i],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/12));for(let j=0;j<n;j++)Q.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n]);}Q.push(P[P.length-1]);
-  const n=Q.length,p=[],nr=[],sd=[],ds=[],I=[];let s=0;for(let i=0;i<n;i++){const a=Q[Math.max(0,i-1)],b=Q[Math.min(n-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L,y=Math.max(0,groundY(Q[i][0],Q[i][1],0)||0)+0.9;if(i)s+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);
+  const n=Q.length,p=[],nr=[],sd=[],ds=[],I=[];let s=0;for(let i=0;i<n;i++){const a=Q[Math.max(0,i-1)],b=Q[Math.min(n-1,i+1)],L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,nx=-(b[1]-a[1])/L,nz=(b[0]-a[0])/L,ag=AP.MP.gy(Q[i][0],Q[i][1]),y=ag?ag+3.2:Math.max(0,groundY(Q[i][0],Q[i][1],0)||0)+0.9;if(i)s+=Math.hypot(Q[i][0]-Q[i-1][0],Q[i][1]-Q[i-1][1]);
     for(const q of [-1,1]){p.push(Q[i][0],y,Q[i][1]);nr.push(nx,nz);sd.push(q);ds.push(s);}if(i){const o=i*2;I.push(o-2,o-1,o,o-1,o+1,o);}}
   const G=new THREE.BufferGeometry();G.setAttribute('position',new THREE.Float32BufferAttribute(p,3));G.setAttribute('nr',new THREE.Float32BufferAttribute(nr,2));G.setAttribute('sd',new THREE.Float32BufferAttribute(sd,1));G.setAttribute('ds',new THREE.Float32BufferAttribute(ds,1));G.setIndex(I);
   g.way[0].geometry.dispose();for(const m of g.way)m.geometry=G;BM.wayS=s;BM.wayT=performance.now();}
-function mapFxTick(){const g=BM.fx,U=BM.U,d=camera.position.distanceTo(_mv.set(BM.x,0,BM.z)),k=BM.k;U.t.value=(performance.now()/1000)%600;U.k.value=k;U.glow.value=1+0.9*Math.max(0,NIGHT.n);U.w.value=Math.max(3.4,d*0.013);U.len.value=Math.max(45,d*0.22);U.gone.value=BM.way?BM.wayS*Math.min(1,(performance.now()-BM.wayT)/900):0;
+function mapFxTick(){const g=BM.fx,U=BM.U,d=camera.position.distanceTo(_mv.set(BM.x,BM.gy||0,BM.z)),k=BM.k;U.t.value=(performance.now()/1000)%600;U.k.value=k;U.glow.value=1+0.9*Math.max(0,NIGHT.n);U.w.value=Math.max(3.4,d*0.013);U.len.value=Math.max(45,d*0.22);U.gone.value=BM.way?BM.wayS*Math.min(1,(performance.now()-BM.wayT)/900):0;
   const px=JSR?JSR.x:player.x,pz=JSR?JSR.z:player.z,pa=JSR?JSR.a:player.car?player.car.a:player.a,py=(player.y||0),s=Math.max(0.01,d*0.021*smoothS(0.15,0.8,k));
   g.ar.position.set(px,py+2.4+s*0.5,pz);g.ar.rotation.y=pa;g.ar.scale.setScalar(s);g.pr.position.set(px,py+0.4,pz);g.pr.scale.setScalar(s*3.1);g.ar.visible=g.pr.visible=k>0.1&&!MAPONLY;
   if(!BM.solo&&BM.goal&&Math.hypot(player.x-BM.wx,player.z-BM.wz)>25){mapRoute();BM.wayT=0;mapText();}
-  const G=BM.goal;g.pil.visible=g.gr.visible=!!G;if(G){const q=Math.min(1,(performance.now()-(BM.gt||0))/600),h=1-Math.pow(1-q,3);g.pil.position.set(G.x,0,G.z);g.pil.scale.set(d*0.0085+1,Math.max(1,(d*0.36+70)*h*k*(1-0.75*smoothS(1200,2600,BM.d))),d*0.0085+1);g.gr.position.set(G.x,0.6,G.z);g.gr.scale.setScalar(d*0.05*k+0.01);}}
+  const G=BM.goal;g.pil.visible=g.gr.visible=!!G;if(G){const q=Math.min(1,(performance.now()-(BM.gt||0))/600),h=1-Math.pow(1-q,3);const gy=AP.MP.gy(G.x,G.z);g.pil.position.set(G.x,gy,G.z);g.pil.scale.set(d*0.0085+1,Math.max(1,(d*0.36+70)*h*k*(1-0.75*smoothS(1200,2600,BM.d))),d*0.0085+1);g.gr.position.set(G.x,gy+(gy?2.6:0.6),G.z);g.gr.scale.setScalar(d*0.05*k+0.01);}}
 // ---- the names and the small pictures, always facing: a layer of their own over the picture
 function mapPx(x,y,z){_mw.set(x,y,z).project(camera);return _mw.z<1&&_mw.z>-1?[(_mw.x+1)/2*innerWidth,(1-_mw.y)/2*innerHeight]:null;}
 BM.sp=new Map();
@@ -9099,11 +9103,11 @@ function mapSp(kind,text,em){const key=kind+text+em;let S=BM.sp.get(key);if(S)re
   if(text){m.font=f;m.textAlign='center';m.textBaseline='middle';m.direction='rtl';m.lineJoin='round';const y=h-fs*0.68-3;m.strokeStyle=kind==='s'?'rgba(16,30,48,.82)':'rgba(10,24,44,.78)';m.lineWidth=kind==='h'?6:4;m.strokeText(text,w/2,y);m.fillStyle=kind==='s'?'#fff6d8':'#fff';m.fillText(text,w/2,y);}
   S={c,w,h,ay:ic?R*2+9:h/2};if(BM.sp.size>400)BM.sp.clear();BM.sp.set(key,S);return S;}
 function mapPick(){const L=BM.lab,d=BM.d,W=innerWidth,H=innerHeight,box=BM.ui||(BM.ui=['#bigmap .bmB','#bmX','#bmT','#bigmap .bmA'].map(q=>{const b=document.querySelector(q).getBoundingClientRect();return [b.left,b.top,b.right,b.bottom];})),used={};box.length=4;for(const q of L.values())q.on=0;
-  const put=(key,x,y,z,kind,t,e,op)=>{const p=mapPx(x,y,z);if(!p||p[0]<0||p[0]>W||p[1]<0||p[1]>H)return false;const S=mapSp(kind,t,e),x0=p[0]-S.w/2,y0=p[1]-S.ay,g=kind==='h'?10:4;if(x0<4||x0+S.w>W-4||y0<4||y0+S.h>H-4)return false;
+  const put=(key,x,y,z,kind,t,e,op)=>{y+=AP.MP.gy(x,z);const p=mapPx(x,y,z);if(!p||p[0]<0||p[0]>W||p[1]<0||p[1]>H)return false;const S=mapSp(kind,t,e),x0=p[0]-S.w/2,y0=p[1]-S.ay,g=kind==='h'?10:4;if(x0<4||x0+S.w>W-4||y0<4||y0+S.h>H-4)return false;
     for(const b of box)if(x0<b[2]+g&&x0+S.w>b[0]-g&&y0<b[3]+g&&y0+S.h>b[1]-g)return false;box.push([x0,y0,x0+S.w,y0+S.h]);let q=L.get(key);if(!q)L.set(key,q={a:0});q.x=x;q.y=y;q.z=z;q.S=S;q.on=op;return true;};
   {const p=mapPx(player.x,0,player.z);if(p)box.push([p[0]-24,p[1]-24,p[0]+24,p[1]+24]);if(BM.goal){const g=mapPx(BM.goal.x,0,BM.goal.z);if(g)box.push([g[0]-12,g[1]-90,g[0]+12,g[1]+14]);}}
-  const hood=smoothS(480,760,d);if(hood>0.05)for(const [x,z,n] of MAPN)put('h'+n,x,30,z,'h',n,'',hood);
-  if(d<1900){const big=MAPL.map(q=>[q[0],q[1],q[2],q[3]]);for(const p of mapPlaces())if(p.big)big.unshift([p.x,p.z,p.e,p.n]);let n=0;for(const [x,z,e,t] of big){if(n>=(MOBILE?6:18))break;if(put('b'+t,x,22,z,'b',d<1250?t:'',e,1-0.2*smoothS(1200,1900,d)))n++;}}
+  const hood=smoothS(480,760,d);if(d>3200)put('hTA',300,30,0,'h','תל אביב','',1);if(hood>0.05)for(const [x,z,n] of (d>3200?[]:MAPN).concat(AP.MP.hood))put('h'+n,x,30,z,'h',n,'',hood);
+  if(d<1900){const big=MAPL.map(q=>[q[0],q[1],q[2],q[3]]);for(const p of mapPlaces())if(p.big)big.unshift([p.x,p.z,p.e,p.n]);for(const q of AP.MP.lab)if(q[4]||d<900)big.push(q);let n=0;for(const [x,z,e,t] of big){if(n>=(MOBILE?6:18))break;if(put('b'+t,x,22,z,'b',d<1250?t:'',e,1-0.2*smoothS(1200,1900,d)))n++;}}
   const st=1-smoothS(760,980,d);if(st>0.05){const c=[],R=d*1.5;for(const q of TLVR.names){const D=Math.hypot(q.x-BM.x,q.z-BM.z);if(D<R&&!/^[\d\s]+$|\(/.test(q.n))c.push([D,q]);}c.sort((a,b)=>a[0]-b[0]);let n=0,mx=MOBILE?9:24;const gap=d*0.55;
     // (those already up first, so they stay as the map moves)
     c.sort((a,b)=>(L.has('s'+b[1].n+b[1].x)?1:0)-(L.has('s'+a[1].n+a[1].x)?1:0)||a[0]-b[0]);
@@ -9138,7 +9142,7 @@ function mapDraw(){if(!BM.on)return;const cv=$('bmC'),dpr=BM.dpr=Math.min(2,wind
     const now=performance.now(),h=hist.filter(k=>now-k[0]<90);if(h.length>1){const T=Math.max(0.016,(now-h[0][0])/1000),S=[1,2,3,4].map(i=>h.reduce((s,k)=>s+k[i],0)/T),v=Math.hypot(S[0],S[1]),mx=BM.d*3,f=v>mx?mx/v:1;BM.vx=S[0]*f;BM.vz=S[1]*f;BM.vy=clamp(S[2],-4,4);BM.vp=clamp(S[3],-2,2);}};
   c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
   c.addEventListener('wheel',e=>{e.preventDefault();mapZoom(Math.exp(-clamp(e.deltaY*(e.deltaMode===1?30:1),-240,240)*0.0016),e.clientX,e.clientY);},{passive:false});
-  $('bmIn').addEventListener('click',()=>mapZoom(1.6));$('bmOut').addEventListener('click',()=>mapZoom(1/1.6));$('bmMe').addEventListener('click',mapMe);$('bmN').addEventListener('click',mapNorth);$('bmX').addEventListener('click',mapClose);
+  $('bmIn').addEventListener('click',()=>mapZoom(1.6));$('bmOut').addEventListener('click',()=>mapZoom(1/1.6));$('bmMe').addEventListener('click',mapMe);$('bmAp').addEventListener('click',()=>mapGo(9250,8350,MOBILE?1500:1700));$('bmN').addEventListener('click',mapNorth);$('bmX').addEventListener('click',mapClose);
   $('mapwrap').addEventListener('click',e=>{e.stopPropagation();mapOpen();});}
 // (the goal on the small map, at its edge when it is further, with the way left; reached: gone)
 function mapGoal(m,W,H,S,ang){const G=BM.goal;if(!G)return;const dx=G.x-player.x,dz=G.z-player.z,d=Math.hypot(dx,dz);if(d<10){BM.goal=null;flash('הגעת ליעד','#9fe3ff');return;}

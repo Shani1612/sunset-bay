@@ -184,13 +184,13 @@ P.tick=(dt,x,z)=>{if(!P.J||!S.ready)return;t+=dt;const t0=performance.now(),inz=
     for(const c of A.cells.values())if(c.PK)for(const o of c.PK)o.visible=c.d<(mob?220:380);}
   // (the tubes' light on the cars and the people of the storey one is in)
   if(slow===.25){const c=G.camera.position,r=room(c.x,c.y-1,c.z),k=r?r[2].dk.findIndex(d=>d.y===r[0]):-1,id=r?r[2].id+k:'';if(id!==(P.lid||'')){P.lid=id;if(P.lin)unlit(P.lin);P.lin=null;if(r){P.lin=r[2].dk[k].b.filter((b,i)=>i%5===2).map(b=>[b.x+Math.cos(b.a)*2,r[0],b.z+Math.sin(b.a)*2,1.1,1.06,.97,15]);G.LAMPF.list.push(...P.lin);}G.LAMPF.key='';}}
+  // the paint, a little a frame
+  const MS=A.ms>50?A.ms:1.5;while((JB.g||P.jobs.length)&&performance.now()-t0<MS){if(!JB.g){JB.j=P.jobs.shift();JB.g=paint(JB.j);}let r;do r=JB.g.next();while(!r.done&&performance.now()-t0<MS);if(!r.done)break;const o=r.value,j=JB.j;JB.g=null;if(!o)continue;if(j.c&&j.c.st!==3){drop(o);continue;}G.scene.add(o);o.traverse(q=>q.userData.noWait=A.warm);if(j.c)(j.c.PK||(j.c.PK=[])).push(o);else{j.g.pm=o;j.g.pj=0;}}
   if(!inz)return;for(const q of P.act||[])gateStep(q,dt);
   // the arms and the lights
   const L=(P.act||[]).slice().sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z)).slice(0,40),{arm,root,lens}=P.im;L.forEach((q,i)=>{const [X,Z]=q.at(0,q.c);Q.setFromAxisAngle(UP,-q.a).multiply(Q2.setFromAxisAngle(XX,-q.phi));V.set(X,q.g0+.99,Z);SV.set(1,1,1);root.setMatrixAt(i,MX.compose(V,Q,SV));V.add(new T.Vector3(0,0,.3).applyQuaternion(Q));SV.set(1,1,q.len-.3);arm.setMatrixAt(i,MX.compose(V,Q,SV));
     Q.setFromAxisAngle(UP,-q.a);SV.set(1,1,1);const go=q.phi>1.15,c=q.iw>=1.3?q.c-.3:q.c,[lx,lz]=q.at(.62-.088,c);for(const e of [0,1]){lens.setMatrixAt(i*2+e,MX.compose(V.set(lx,q.g0+.15+(e?2.03:2.2),lz),Q,SV));RC.setRGB(...(e?(go?[.1,1,.25]:[.01,.06,.02]):(go?[.07,.01,.01]:[1,.06,.03])));lens.instanceColor.setXYZ(i*2+e,RC.r,RC.g,RC.b);}});
   for(const [o,k] of [[arm,1],[root,1],[lens,2]]){o.count=L.length*k;o.visible=L.length>0;o.instanceMatrix.needsUpdate=true;}lens.instanceColor.needsUpdate=true;
-  // the paint, a little a frame
-  const MS=A.ms>50?A.ms:1.5;while((JB.g||P.jobs.length)&&performance.now()-t0<MS){if(!JB.g){JB.j=P.jobs.shift();JB.g=paint(JB.j);}let r;do r=JB.g.next();while(!r.done&&performance.now()-t0<MS);if(!r.done)break;const o=r.value,j=JB.j;JB.g=null;if(!o)continue;if(j.c&&j.c.st!==3){drop(o);continue;}G.scene.add(o);o.traverse(q=>q.userData.noWait=A.warm);if(j.c)(j.c.PK||(j.c.PK=[])).push(o);else{j.g.pm=o;j.g.pj=0;}}
   if((vt-=dt)<0){vt=P.vis.length<4?.25:1.6;visitors(x,z);P.seed=P.seed||P.vis.length>=6?1:0;}lifts(dt);P.ms=Math.max((P.ms||0)*.995,performance.now()-t0);};
 // (a guard at each checkpoint's booth: the game's own people, standing)
 function guards(C,d){for(const q of C.g){const on=d<130&&q.iw>=1.3;if(on&&!q.ped){const [x,z]=q.at(-4.55,q.c+.1),p=G.spawnPed(x,z,true);if(!p)continue;q.ped=p;p.y=q.g0+.15;G.stopStill(p,'Idle',1e9,Math.atan2(-q.u[0]*.6+q.n[0]*.8,-q.u[1]*.6+q.n[1]*.8));}else if(!on&&q.ped&&d>170){G.removePed(q.ped);q.ped=null;}}}

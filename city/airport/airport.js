@@ -116,6 +116,6 @@ A.tick=(dt,x,z)=>{if(!A.on||!A.D)return;if(A.S)A.S.tick(dt,x,z);if(A.PK&&A.PK.ti
   if(worst)drop(worst);if(bd<R&&!A.kit){A.kit=1;const im=new Image();Promise.all([G.kit('assets/airport/kit.glb'),new Promise((r,j)=>{im.onload=r;im.onerror=j;G.pic('assets/airport/trees.png').then(u=>im.src=u);}),A.PK&&A.PK.on&&A.PK.load(G),G.newm&&G.kit('assets/new/airport/pcars.glb')]).then(([g,,,pc])=>A.S.models(g,im,pc)).catch(e=>console.warn('airport kit',e));}if(!A.far&&bd<R){A.far=farMesh();G.scene.add(A.far);}if(A.far){A.far.visible=true;if(G.SKYL.land)G.SKYL.land.position.y=-40;}
   for(const c of A.cells.values())if(c.buf){c.gen=build(c,c.buf);c.buf=null;A.gen=c;break;}
   if(b&&busy<2){b.st=1;busy++;load(b).then(q=>{b.buf=q;b.st=2;}).catch(e=>{console.warn('airport '+b.i+'_'+b.j,e);b.st=4;}).finally(()=>busy--);}};
-A.terrY=terrY;
+A.terrY=terrY;A.farY=farY;A.lin=lin;A.mats=mats;
 A.idle=()=>!A.on||(!A.PK||!A.PK.idle||A.PK.idle())&&!A.gen&&!busy&&![...A.cells.values()].some(c=>c.st===1||c.st===2||c.st===0&&!(c.d>=(G.MOBILE?900:1450)));
 return A;})();
