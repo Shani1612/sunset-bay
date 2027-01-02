@@ -276,6 +276,25 @@ def cell(ij):
     V0 = hard.buffer(1.5, join_style='round', quad_segs=2).difference(U([hard, lots, rail, air])) if gr else Polygon(); v, f = tri(clip(V0), bx, sl)
     if len(f):
         hb = hard.boundary; shapely.prepare(hb); d = shapely.distance(hb, shapely.points(v)); y = height(v, gr); w = W.buffer(.05); iw = shapely.contains_xy(W.buffer(.1), v) if not W.is_empty else np.zeros(len(v), bool); M.add('verge', np.c_[v[:, 0], y + np.where(iw, .15, 0) - np.clip(d / 1.5, 0, 1) * .55, v[:, 1]], f)
+    # ---- the islands that are planted: in every roundabout, and between the streets by the terminals and in the office park (grass, shrubs, palms)
+    if gr:
+        over = U([E[k]['band'].buffer(1.5) for k in ks if E[k]['lev'] == 1] + [rail.buffer(2), lots.buffer(.3), house.buffer(.5), W]); ZN = ((8700, 8300, 9600, 9000), (11150, 8900, 11750, 9450), (12400, 9200, 13700, 10500))
+        for g in flatp(A):
+            for q in g.interiors:
+                h = Polygon(q); x0, z0, x1, z1 = h.bounds; c = h.centroid
+                if not 14 < h.area < 3200 or max(x1 - x0, z1 - z0) > 66 or not (4 * np.pi * h.area / h.length ** 2 > .8 and h.area > 30 or any(a < c.x < d and b < c.y < e for a, b, d, e in ZN)): continue
+                h = h.buffer(-.25).difference(over).buffer(-.3).buffer(.3); v, f = tri(clip(h), bx, 4)
+                if not len(f): continue
+                y = np.maximum(height(v, gr) + .07, tsample(terr, bx, v) + .07); M.add('green', np.c_[v[:, 0], y, v[:, 1]], f)
+                for l in lines(h.boundary.intersection(Bx)): X = dens(l.coords, 6); y = np.maximum(height(X, gr), tsample(terr, bx, X)) + .07; cw = h.contains(Point(off(X, .05)[len(X) // 2])); M.strip('kerb2', np.c_[X[:, 0], y - .3, X[:, 1]], np.c_[X[:, 0], y + .02, X[:, 1]], flip=cw)
+                rn = np.random.default_rng(int(abs(c.x * 7 + c.y * 13))); i1, i2 = h.buffer(-1.3), h.buffer(-2.2); pl = []
+                for x, z in ((x, z) for x in np.arange(x0, x1, 13.) for z in np.arange(z0, z1, 13.)) if h.area > 90 else ((c.x, c.y),):
+                    p = Point(x + 5, z + 5) if h.area > 90 else Point(x, z)
+                    if i2.contains(p): pl.append(p); Bx.contains(p) and props.append(('plant', 'tree', p.x, p.y, 8 if rn.random() < .6 else 6))
+                for x in np.arange(x0, x1, 3.1):
+                    for z in np.arange(z0, z1, 3.1):
+                        p = Point(x + rn.uniform(-.7, .7), z + rn.uniform(-.7, .7)); k_ = rn.random() < .45
+                        if k_ and i1.contains(p) and all(p.distance(t) > 1.5 for t in pl) and Bx.contains(p): props.append(('plant', 'extra', p.x, p.y, 'bush', None, round(float(rn.uniform(0, 6.2)), 2), round(float(rn.uniform(.45, .8)), 2)))
     # ---- the bridges: what joins at one height is one deck
     todo = [k for k in ks if E[k]['lev'] == 1 and E[k]['kind'] != 'dirt']; seen = set()
     for k0 in todo:

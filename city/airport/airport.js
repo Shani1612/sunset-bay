@@ -2,7 +2,7 @@
 // Copernicus heights, Sentinel-2's colours), by squares of 500 m: a square is fetched, built a few milliseconds a frame, and dropped again when one has driven
 // on. In the city and far from it nothing of this is fetched but the list of the squares. On with ?airport=1 (or ?studio=airport, its test page).
 window.AP=(()=>{
-const A={on:/[?&](airport=1|studio=airport)/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','deckr','rwy','taxi','shd','apron'];
+const A={on:/[?&](airport=1|studio=airport)/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','green','deckr','rwy','taxi','shd','apron'];
 let G=null,busy=0;const key=(x,z)=>Math.floor(x/CELL)+'|'+Math.floor(z/CELL),cl=(v,a,b)=>v<a?a:v>b?b:v;
 const inR=(x,z,R)=>{let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
 // the old city's ground reaches to x 3400, z 3100; in there the new ground stands only inside the area's own outline
@@ -37,7 +37,7 @@ function mats(){if(A.M)return A.M;const M=A.M={},S=o=>new T.MeshStandardMaterial
    diffuseColor.rgb=c*clamp(k,.35,2.1);}`);};M.terr.customProgramCacheKey=()=>'apterr';}
   M.asph=tar(G.streetAOMat(G.texMat('asphalt_light',0.88),false,'road'));M.asph.color.setRGB(0.62,0.62,0.63);M.asph.polygonOffset=true;M.asph.polygonOffsetFactor=-1;M.asph.polygonOffsetUnits=-1;
   M.lot=tar(G.streetAOMat(G.texMat('asphalt_light',0.9),false,'road'));M.lot.color.setRGB(0.72,0.71,0.7);M.walk=G.streetAOMat(G.texMat('pavers',0.86),false);M.walk.color.setRGB(0.80,0.775,0.74);M.kerb=G.texMat('curb',0.75);M.kerb2=S({color:0x827f77,roughness:.85});
-  M.verge=S({map:tx.sand.albedo,color:0x6f685b,roughness:1});M.dirt=S({map:tx.sand.albedo,color:0xb9a184,roughness:1});M.ball=S({map:tx.sand.albedo,color:0x8a8580,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
+  M.verge=S({map:tx.sand.albedo,color:0x6f685b,roughness:1});M.green=S({map:(tx.tlvgrass||tx.grass).albedo,color:0x9fb07a,roughness:1});M.dirt=S({map:tx.sand.albedo,color:0xb9a184,roughness:1});M.ball=S({map:tx.sand.albedo,color:0x8a8580,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});
   // (terminal 3's front: the lamps in the canopy's ceiling light the kerb of the upper road, and those under its deck the lower one. Its front runs from (9029, 8510), 181 m)
   const CURB='vec3 cw=cameraPosition-vViewPosition*mat3(viewMatrix);vec2 cq=cw.xz-vec2(9029.,8509.9);float ca=dot(cq,vec2(.8524,.5229)),cb=dot(cq,vec2(-.5229,.8524));totalEmissiveRadiance+=diffuseColor.rgb*vec3(1.,.86,.66)*.85*lampK*smoothstep(-25.,5.,ca)*(1.-smoothstep(176.,206.,ca))*smoothstep(-6.,0.,cb)*(1.-smoothstep(16.,44.,cb))*smoothstep(11.,13.,cw.y)*(.8+.2*cos(ca*.70));';
   // (beyond the ground picture of the lamps' light, 160 m round the player: what lamps and masts give on the whole)
@@ -59,7 +59,7 @@ diffuseColor.rgb*=g*vec3(1.02,1.,.965);}`).replace('#include <emissivemap_fragme
     for(const [k,c] of [['rwy',.56],['taxi',.95],['shd',1.15]]){M[k]=tar(G.streetAOMat(G.texMat('asphalt_light',.9),false,'road'));M[k].color.setRGB(c,c,c*1.01);}for(const k of ['rwy','taxi','shd','apron']){M[k].polygonOffset=true;M[k].polygonOffsetFactor=-1;M[k].polygonOffsetUnits=-1;}}
   nl(M.apron,.42);nl(M.taxi,.1);
   for(const k of ['conc','steel','paint','kerb2'])M[k].side=T.FrontSide;return M;}
-const UVS={apron:15,rwy:12,taxi:12,shd:12,asph:12,lot:12,walk:6,kerb:2,verge:5,dirt:5,ball:3},PC=[[.86,.86,.84],[.85,.55,.05],[.05,.05,.05],[.75,.08,.05],[.08,.2,.6]];
+const UVS={apron:15,rwy:12,taxi:12,shd:12,asph:12,lot:12,walk:6,kerb:2,verge:5,green:4,dirt:5,ball:3},PC=[[.86,.86,.84],[.85,.55,.05],[.05,.05,.05],[.75,.08,.05],[.08,.2,.6]];
 // ---- a square's file: fetched, unpacked, then built by steps
 async function load(c){const t=await fetch(`assets/airport/c_${c.i}_${c.j}.txt`).then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}),s=atob(t),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return G.gunzip(u);}
 function* build(c,buf){const M=mats(),L=new Uint32Array(buf,0,1)[0],J=JSON.parse(new TextDecoder().decode(new Uint8Array(buf,4,L)));let o=4+L;yield;

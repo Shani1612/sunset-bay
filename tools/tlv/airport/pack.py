@@ -9,7 +9,7 @@ from scipy import ndimage as nd
 from shapely.geometry import LineString, Point, Polygon, box
 import ap, net, surf
 CELL = 500
-FLAT = {'asph', 'walk', 'kerb', 'lot', 'dirt', 'verge', 'deckr', 'apron', 'rwy', 'taxi', 'shd'}                            # (what one stands on)
+FLAT = {'asph', 'walk', 'kerb', 'lot', 'dirt', 'verge', 'green', 'deckr', 'apron', 'rwy', 'taxi', 'shd'}                            # (what one stands on)
 def houses(all_=False):
     import glob
     R = ap.region()[1]; shapely.prepare(R); dsm = np.load(os.path.join(ap.RAW, 'dsm.npy')); E0 = json.load(open(os.path.join(ap.RAW, 'dtm.json')))['E0']; D = np.load(os.path.join(ap.RAW, 'dtm.npy')) + E0
@@ -78,11 +78,13 @@ def one(a):
     T = c['terr']; body.append(enc(q16(T, 100).ravel(), np.int16) + b'\0\0'); iz, ix = (z0 - ap.GZ0) // 10, (x0 - ap.GX0) // 10
     for a_, st in ((MAR, 1), (AUG, 1)): W = a_[max(iz, 0):iz + 51:st, max(ix, 0):ix + 51:st]; W = np.pad(W, ((0, 51 - W.shape[0]), (0, 51 - W.shape[1]), (0, 0)), 'edge'); W = np.clip(W / 4, 0, 63).astype(np.int64); body += [enc(W[..., k].ravel(), np.uint8) + b'\0\0\0' for k in range(3)]
     wl = []; pier = []; rail = []
+    own = {k: list(L) for k, L in PR.get((I, J), {}).items()}
     for p in c['props']:
+        if p[0] == 'plant': own.setdefault(p[1], []).append(tuple(p[2:])); continue
         if p[0] == 'wall': _, X, y, h = p; S = LineString(np.c_[X, np.broadcast_to(y, len(X))]).simplify(.15).coords; wl.append([round(float(h), 2)] + [round(float(v), 1) for q in S for v in (q[0] - x0, q[1] - z0, q[2])])
         elif p[0] == 'pier': pier.append([round(float(v), 1) for v in (*(np.mean(p[1], 0) - [x0, z0]), p[2], p[3])])
         elif p[0] == 'rail': S = LineString(np.c_[p[1], p[2]]).simplify(.3).coords; rail.append([round(float(v), 1) for q in S for v in (q[0] - x0, q[1] - z0, q[2])])
-    head['p'] = props(PR.get((I, J), {}), x0, z0); head['w'] = wl; head['pi'] = pier; head['ra'] = rail; h = json.dumps(head, ensure_ascii=False, separators=(',', ':')).encode(); h += b' ' * (-(len(h)) % 4); B = np.array([len(h)], np.uint32).tobytes() + h + b''.join(body); z = base64.b64encode(gzip.compress(B, 9, mtime=0)); open(os.path.join(ap.OUT, f'c_{I}_{J}.txt'), 'wb').write(z); return len(z)
+    head['p'] = props(own, x0, z0); head['w'] = wl; head['pi'] = pier; head['ra'] = rail; h = json.dumps(head, ensure_ascii=False, separators=(',', ':')).encode(); h += b' ' * (-(len(h)) % 4); B = np.array([len(h)], np.uint32).tobytes() + h + b''.join(body); z = base64.b64encode(gzip.compress(B, 9, mtime=0)); open(os.path.join(ap.OUT, f'c_{I}_{J}.txt'), 'wb').write(z); return len(z)
 E0_ = [0]; PR = {}
 def props(p, x0, z0):                                                       # (decimetres from the square's corner; heights in decimetres; angles in hundredths)
     d = lambda v, o=0: int(round((v - o) * 10)); o = {}
