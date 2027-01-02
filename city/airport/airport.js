@@ -1,8 +1,8 @@
 // Ben Gurion airport, where it really is, the road there from the Ayalon and all that lies round it (AIRPORT_LOG.md). The data: tools/tlv/airport (OpenStreetMap,
 // Copernicus heights, Sentinel-2's colours), by squares of 500 m: a square is fetched, built a few milliseconds a frame, and dropped again when one has driven
-// on. In the city and far from it nothing of this is fetched but the list of the squares. On with ?airport=1 (or ?studio=airport, its test page).
+// on. In the city and far from it nothing of this is fetched but the list of the squares. Off for now, at the owner's wish: on only with ?airport=1 (or ?studio=airport and ?studio=parking, its test pages).
 window.AP=(()=>{
-const A={on:!/[?&](airport=0|studio=(?!airport|parking))/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','green','deckr','rwy','taxi','shd','apron'];
+const A={on:/[?&](airport=1|studio=(airport|parking))/.test(location.search),cells:new Map(),edges:[],D:null,far:null,ms:4,n:0,groups:{}},T=THREE,CELL=500,FLAT=['asph','walk','kerb','lot','dirt','verge','green','deckr','rwy','taxi','shd','apron'];
 let G=null,busy=0;const key=(x,z)=>Math.floor(x/CELL)+'|'+Math.floor(z/CELL),cl=(v,a,b)=>v<a?a:v>b?b:v;
 const inR=(x,z,R)=>{let c=false;for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])c=!c;}return c;};
 // the old city's ground reaches to x 3400, z 3100; in there the new ground stands only inside the area's own outline
