@@ -43,6 +43,8 @@ def main():
             s = (i + .5) * Lg / max(1, m); a, b = np.array(e['line'].interpolate(max(0, s - .5)).coords[0]), np.array(e['line'].interpolate(min(Lg, s + .5)).coords[0]); u = (b - a) / (np.hypot(*(b - a)) + 1e-9); n = np.array([-u[1], u[0]]); p = (a + b) / 2; y = float(np.interp(s, e['S'], e['y']))
             for sg in ((1, -1) if wide and fast else (1,) if e['one'] or not wide else (1 if i % 2 else -1,)):
                 q = p + n * sg * (d if sg > 0 or e['walk'] else e['hw'] + e['sh'][0] + 1.1)
+                c0, c1, c2 = (np.array(e['line'].interpolate(min(Lg, max(0, s + k))).coords[0]) for k in (-9, 0, 9)); bend = math.atan2((c1 - c0)[0] * (c2 - c1)[1] - (c1 - c0)[1] * (c2 - c1)[0], (c1 - c0) @ (c2 - c1))
+                if abs(bend) > .3 and bend * sg > 0: continue                  # (never on the inside of a sharp bend: there a car's side sweeps over the kerb)
                 if crowd(*q, 15) or not e['lev'] and any(E[road[c]] is not e and E[road[c]]['lev'] == e['lev'] for c in RT.query(Point(q), 'dwithin', .25)) or BT.query(Point(q), 'dwithin', .6).size: continue
                 G[int(q[0] // 20), int(q[1] // 20)].append(tuple(q)); put('lamp', *q, y + (.15 if e['walk'] else 0) - (0 if e['lev'] or e['walk'] else .35), math.atan2(-n[1] * sg, -n[0] * sg), h)
     # ---- power: towers, poles, the lines between them
