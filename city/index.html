@@ -1080,7 +1080,7 @@ const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','pla
 const TEX={};
 const manager=new THREE.LoadingManager();
 // (the models made anew, MODELS_LOG.md: only with ?models=1 until every check has passed; the studio shows the former ones beside them, as assets/before/...)
-const NEWM=/[?&](models=1|studio=models)/.test(location.search)?new Set(['tlvkit.glb','tlvstreet.glb','tlvstreet2.glb']):null;
+const NEWM=/[?&](models=1|studio=models)/.test(location.search)?new Set(['tlvkit.glb','tlvstreet.glb','tlvstreet2.glb','airport/kit.glb']):null;
 if(NEWM)for(const m of [manager,THREE.DefaultLoadingManager])m.setURLModifier(u=>{const i=u.indexOf('assets/');if(i<0)return u;const f=u.slice(i+7);return f.startsWith('before/')?u.slice(0,i+7)+f.slice(7):NEWM.has(f)?u.slice(0,i+7)+'new/'+f:u;});
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
 const gltfL=new THREE.GLTFLoader(manager);
