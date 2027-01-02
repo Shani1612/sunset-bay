@@ -69,6 +69,8 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
    `gzip -9 | base64 -w0` into `PUB/assets/X.glb.txt` (the page unpacks it; plain base64 works too).
    The people (`assets/npc/*.glb`) have no Draco: base64 them as they are. The copy step drops their all-zero morph
    targets' sparse block, and three.js r128 then reads those targets as null and the person fails to load.
+   All of it at once: `tools/test/pub.sh PUB`, then `tools/test/pub_small.py PUB` (numpy, zopfli): Draco for the big geometry, the airport's squares
+   sixteen in a file, denser packing. Without the second step the version is over the host's 256 MB and 512 files; it prints both.
 3. Check it: serve PUB on port 8766 and run `node tools/test/cg_built.js $D`. Expect `errors []`.
 4. Publish with `root=PUB`. Send only the changed `assets/*.glb.txt` files in `files`, with `contentType: text/plain`;
    the files already published stay. List the published files first, and never use `overwrite_unread`.

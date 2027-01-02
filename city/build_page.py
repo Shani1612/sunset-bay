@@ -29,6 +29,8 @@ print('ok', len(s))
 anchor = "gltfL.setDRACOLoader(draco);"
 assert s.count(anchor) == 1
 loader = anchor + """
+// (the geometry of the big models is packed with Draco: its decoder comes as the page's own text, tools/test/pub_small.py)
+draco.setDecoderConfig({type:'js'});draco._loadLibrary=()=>b64File('assets/draco').then(b=>new TextDecoder().decode(b));
 // (published page) a file as base64 text, most of them packed with gzip: its bytes. Browsers without DecompressionStream
 // (before Safari 16.4) unpack it with gunz
 function gunz(s){let p=10,f=s[3],B=0,n=0,o=0;if(f&4)p+=2+s[p]+(s[p+1]<<8);if(f&8)while(s[p++]);if(f&16)while(s[p++]);if(f&2)p+=2;
@@ -97,7 +99,7 @@ s = s.replace(a, "'data:image/png;base64,%s'" % base64.b64encode(open(os.path.jo
 a = "const $=id=>document.getElementById(id);\n"
 assert s.count(a) == 1, a
 s = s.replace(a, a + '''(()=>{const get=window.fetch.bind(window);window.fetch=(u,o)=>{const p=get(u,o);if(typeof u!=='string'||!/^assets\\/.*(\\.json\\.txt|\\/tiles\\.txt)$/.test(u))return p;
-  return p.then(r=>!r.ok?r:r.text().then(t=>{if(!t.startsWith('H4sI'))return new Response(t);return b64Bytes(t.trim()).then(b=>
+  return p.then(r=>!r.ok?r:r.text().then(t=>{if(!/^(H4sI|~\\d+:)/.test(t))return new Response(t);return b64Bytes(t.trim()).then(b=>
     typeof DecompressionStream==='undefined'?new Response(gunz(b)):new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))));}));};})();
 ''')
 # the graphics' code goes into the page
@@ -127,10 +129,16 @@ for n in ('airport', 'stuff', 'studio'):
     assert s.count(a) == 1, a
     t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'airport', n + '.js'), encoding='utf-8').read()
     assert '</script' not in t
+    if n == 'airport':      # (its squares come sixteen in a file, a line each, the low bytes before the high ones: tools/test/pub_small.py)
+        i = t.index('async function load(c){'); j = t.index('\n', i); q = """const PK=new Map();
+async function load(c){const k=(c.i>>2)+'_'+(c.j>>2);let p=PK.get(k);if(p)PK.delete(k);else p=fetch('assets/airport/p_'+k+'.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();});PK.set(k,p);p.catch(()=>PK.delete(k));if(PK.size>6)PK.delete(PK.keys().next().value);
+  const t=await p,h='\\n'+c.i+'_'+c.j+' ',i=t.indexOf(h);if(i<0)throw new Error('square '+h);const B=await G.gunzip(await G.b64Bytes(t.slice(i+h.length,t.indexOf('\\n',i+1)))),u=new Uint8Array(B),o=4+new Uint32Array(B,0,1)[0],m=(u.length-o)>>1,x=u.slice(o,o+2*m);
+  for(let q=0,w=o;q<m;q++){u[w++]=x[q];u[w++]=x[m+q];}return B;}"""
+        assert 'G.gunzip(u)' in t[i:j]; t = t[:i] + q + t[j:]
     s = s.replace(a, '<script>\n' + t + '\n</script>')
 a = "kit:u=>new Promise((a,b)=>gltfA(u,a,b)),pic:u=>Promise.resolve(u),"
 assert s.count(a) == 1, a
-s = s.replace(a, "kit:u=>new Promise((a,b)=>loadB64st(u,a,null,b)),pic:u=>fetch(u+'.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).then(t=>'data:image/png;base64,'+t.trim()),")
+s = s.replace(a, "b64Bytes,kit:u=>new Promise((a,b)=>loadB64st(u,a,null,b)),pic:u=>fetch(u+'.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).then(t=>'data:image/png;base64,'+t.trim()),")
 # guns, the police and the robberies: their code goes into the page, and the guns come as base64 text too
 i = s.index("<script>if(!/[?&]rob=0/"); j = s.index("</script>\n", i); t = ''
 for n in re.findall(r'src="rob/(\w+)\.js"', s[i:j]):
