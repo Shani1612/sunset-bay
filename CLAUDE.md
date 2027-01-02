@@ -38,6 +38,7 @@ frame (`cubeLater`) in the screen's own encoding, so they need no shaders of the
 (`?studio=airport`: מצלמה חופשית וקפיצה למקומות). הכול נבנה מהמפה, לא ביד, לפי הסדר (ב-`tools/tlv/airport/`): `fetch.py` (הורדה ל-`raw-ap`, לא ב-git) → `dtm.py` → `net.py` → `blds.py` → `props.py` →
 `surf.py` (2.5 דקות) → `pack.py`, והבניינים ב-`blender/make_airport.py` ו-`make_airport_kit.py`. לפני commit: `check.py -v` עד 0 שגיאות, ונסיעה במשחק: `tools/test/ap_drive.js`.
 המספרים של הכבישים הם של `road_rules.py`. מה נעשה ולמה: `AIRPORT_LOG.md`.
+החניונים, המחסומים ושערי הבידוק: `parking.py` (אחרי `blds.py`, לפני `props.py`) ו-`parking_check.py` עד 0 שגיאות, `blender/make_parking.py`, `city/airport/parking.js`, עמוד הבדיקה `?studio=parking`, נסיעות: `tools/test/park_drive.js`. מה נעשה ולמה: `PARKING_LOG.md`.
 
 ## Test tools (`tools/test/`)
 Run these once:
