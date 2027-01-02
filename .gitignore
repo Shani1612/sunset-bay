@@ -10,3 +10,4 @@ tools/tlv/raw-*.pkl
 tools/tlv/bbox-*.json
 car/.cache/
 bus/.cache/
+tools/tlv/raw-ap/

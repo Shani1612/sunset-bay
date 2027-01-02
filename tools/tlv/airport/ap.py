@@ -1,0 +1,37 @@
+"""The airport project: what its tools share. The game's metres (origin: Dizengoff Square, tools/tlv/origin.json), the raw data
+(tools/tlv/raw-ap, not in git: fetch.py brings it again) and the area: the road there and 3 km round the airport's fence."""
+import json, math, os, pickle, sys
+import numpy as np, shapely
+from shapely.ops import unary_union
+HERE = os.path.dirname(os.path.abspath(__file__)); TLV = os.path.dirname(HERE); ROOT = os.path.dirname(os.path.dirname(TLV))
+RAW = os.path.join(TLV, 'raw-ap'); OUT = os.path.join(ROOT, 'city', 'assets', 'airport'); sys.path.insert(0, TLV)
+O = json.load(open(os.path.join(TLV, 'origin.json'))); KX = O['mLon'] * math.cos(math.radians(O['lat0'])); KZ = O['mLat']
+BB = (34.775, 31.94, 34.955, 32.075)                                    # what is fetched, degrees
+GX0, GZ0, GX1, GZ1 = 0, 500, 17000, 15000                                # the height grid, the game's metres
+def m(g): return shapely.transform(g, lambda c: (c - [O['lon0'], O['lat0']]) * [KX, -KZ])
+def xz(lon, lat): return (lon - O['lon0']) * KX, (O['lat0'] - lat) * KZ
+def raw(n): return pickle.load(open(os.path.join(RAW, n + '.pkl'), 'rb'))
+def save(n, o): pickle.dump(o, open(os.path.join(RAW, n + '.pkl'), 'wb'))
+_g = {}
+def layer(n):                                                            # [(record, its shape in metres)]
+    if n not in _g:
+        R = raw(n); G = m(shapely.from_wkb([r['geometry'] for r in R])); _g[n] = list(zip(R, G))
+    return _g[n]
+_t = None
+def tags(r, k='way'):                                                    # a record's OSM tags (from the planet file)
+    global _t
+    if _t is None: _t = raw('tags')
+    for s in r['sources']:
+        i = s['record_id']
+        if i and s['dataset'] == 'OpenStreetMap':
+            t = _t[{'w': 'way', 'r': 'relation', 'n': 'node'}[i[0]]].get(int(i[1:].split('@')[0])) if i[0] != 'n' else None
+            if t: return dict(t['tags'])
+    return dict(r.get('source_tags') or [])
+ROUTE = [(1230, 1700), (1000, 2200), (1250, 2900), (1500, 3600), (2800, 4700), (4000, 6000), (5000, 7000), (7000, 8700), (9000, 9300)]
+_r = None
+def region():                                                            # the area, less the city that is there already
+    global _r
+    if _r is None:
+        A = next(g for r, g in layer('infrastructure') if r['class'] == 'international_airport')
+        _r = A, unary_union([A.buffer(3000), shapely.LineString(ROUTE).buffer(900)]).difference(shapely.box(-5000, -5000, 1160, 1640)).difference(shapely.box(1160, -5000, 20000, 1722))
+    return _r

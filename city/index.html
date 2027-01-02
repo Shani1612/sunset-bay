@@ -200,6 +200,7 @@ body.touch #mpLog{bottom:300px}
 <script src="beach/ride.js"></script>
 <script src="beach/beach.js"></script>
 <script src="carmel/carmel.js"></script>
+<script src="airport/airport.js"></script>
 <script src="../car/car_rig.js"></script>
 <script src="../bus/bus_rig.js"></script>
 <script>if(!/[?&]rob=0/.test(location.search))document.write('<script src="rob/guns.js"><\/script><script src="rob/hold.js"><\/script><script src="rob/shoot.js"><\/script><script src="rob/gunshop.js"><\/script><script src="rob/police.js"><\/script><script src="rob/heist.js"><\/script><script src="rob/net.js"><\/script><script src="rob/debug.js"><\/script><script src="rob/studio.js"><\/script><script src="rob/rob.js"><\/script>');</script>
@@ -1025,10 +1026,12 @@ function postsNear(x,z,y){const lo=y<-2,out=[],cx=Math.floor(x/8),cz=Math.floor(
 // walls and barriers along the highway's curves: segments (8 m at most) in a 16 m grid, each only for what is near
 // its own height (from y+lo to y+hi: not for what passes over or under it)
 const LSOL=new Map();let _lsStamp=0;
+function cutLine(L){for(const k of L.ks){const l=LSOL.get(k),i=l?l.indexOf(L):-1;if(i>=0)l.splice(i,1);}}      // (a far square's walls, when it goes: airport/airport.js)
+async function gunzip(u){if(typeof DecompressionStream==='undefined')return window.gunz(u).buffer;return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();}
 function addLine(ax,az,bx,bz,hw,y,lo,hi){const len=Math.hypot(bx-ax,bz-az);if(len<0.01)return;
-  const L={ax,az,ux:(bx-ax)/len,uz:(bz-az)/len,len,hw,y0:y+lo,y1:y+hi,mx:(ax+bx)/2,mz:(az+bz)/2,st:0};
+  const L={ax,az,ux:(bx-ax)/len,uz:(bz-az)/len,len,hw,y0:y+lo,y1:y+hi,mx:(ax+bx)/2,mz:(az+bz)/2,st:0,ks:[]};
   for(let i=Math.floor((Math.min(ax,bx)-hw)/16);i<=Math.floor((Math.max(ax,bx)+hw)/16);i++)
-    for(let j=Math.floor((Math.min(az,bz)-hw)/16);j<=Math.floor((Math.max(az,bz)+hw)/16);j++){const k=i+'|'+j;if(!LSOL.has(k))LSOL.set(k,[]);LSOL.get(k).push(L);}}
+    for(let j=Math.floor((Math.min(az,bz)-hw)/16);j<=Math.floor((Math.max(az,bz)+hw)/16);j++){const k=i+'|'+j;if(!LSOL.has(k))LSOL.set(k,[]);LSOL.get(k).push(L);L.ks.push(k);}return L;}
 function linesNear(x,z,y,fn){const st=++_lsStamp,cx=Math.floor(x/16),cz=Math.floor(z/16);
   for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=LSOL.get((cx+a)+'|'+(cz+b));if(l)for(const L of l){if(L.st===st||y<L.y0||y>L.y1)continue;L.st=st;fn(L);}}}
 function collideCircle(o,r){
@@ -1434,8 +1437,8 @@ function farLoad(url,ok,bad){if(!TLVST.L)stLoader();TLVST.L.load(url,g=>{g.parse
 let TLVD=null;
 for(const e of document.querySelectorAll('.tlvAttr'))e.hidden=false;manager.itemStart('tlv');
   Promise.all(['index','roads'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>{if(!r.ok)throw new Error('tlv '+n+' '+r.status);return r.json();}))
-      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null))))   // (the landmarks' places: not needed to start)
-    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml])=>{TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});BCH.player=player;if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
+      .concat(['lm','dz','dz_shops3','street_shops','city_shops','dzout','az','azs','azr','towers','bus','beach','carmel'].map(n=>fetch('assets/tlv/'+n+'.json.txt').then(r=>r.ok?r.json():null).catch(()=>null)),AP.on?fetch('assets/airport/index.json.txt').then(r=>r.ok?r.json():null).catch(()=>null):null))   // (the landmarks' places: not needed to start)
+    .then(([index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml,apd])=>{AP.init(apd,{scene,camera,TLVR,TLVS,TEX,MATS,MOBILE,NIGHT,texMat,streetAOMat,gunzip,addLine,cutLine,addPost,tileDrop:tlvTileDrop,instanced,lodInstanced,mobLoader:()=>mobLoader,WETU,PL:()=>player,WX});TLVD={index,roads,lm,dz,dz3,st,cs,dzo,az,azs,azr,towers,bus,bch,cml};if(cml){if(cs&&cs.shops)cs.shops.push(...cml.shop);CML.init(cml,{scene,camera,MATS,WETU,NIGHT,HOUR:gameHour,DAY:gameDay,MOBILE,ctrPose,ppCrowdGeo,NPC_T,spawnPed,stopStill,removePed,PEDS:()=>peds,tlvSolid,tlvRoadAt,TLVST,addPost,AUD:()=>AC,Q0:()=>QI,PL:player,setPos,panner,groundY,STILL});}BCH.init(bch,{SEA_Y,MATS,WETU,TLVR,TLVD,scene,instanced,lodInstanced,addPost,addLine,groundY,shoreX,ctrPose,ppCrowdGeo,NPC_T,spawnPed,removePed,PEDS:()=>peds,camera,HOUR:gameHour,tlvCell,tlvTriUp,tlvInPolyXZ,tlvRoadAt,triNew,triCells,BWL,CULLQ,MOBILE,CML,STILL,postsNear});BCH.player=player;if(azr&&azr.park)index.park=azr.park;ctrData();tlvStreetInit();}).catch(e=>fail(e)).finally(()=>manager.itemEnd('tlv'));
 manager.onLoad=()=>{if(loadFailed||TLVD===null||TLVKITG===null||TLVSTG===null||TLVTRG===null||TLVLMG===null||TLVLMDG===null||DZSQG===null||!PLAYERGLB||!BITSG||!SIGG||!CARSG||!BEACHG||!BCH.glb)return;
   // the Hebrew lettering is drawn on canvases: wait (briefly) for the web font
   const font=document.fonts&&document.fonts.load?document.fonts.load('900 40px Heebo').catch(()=>{}):Promise.resolve();
@@ -1595,6 +1598,7 @@ function tlvWorld(){
   try{ctrSolids();}catch(e){console.warn('center walls',e);}
   try{azSolids();}catch(e){console.warn('azrieli walls',e);}
   try{tlvStreetShops();}catch(e){console.warn('tlv street shops',e);}
+  AP.start();
 }
 // ---- the landmarks (blender/make_tlvlandmarks.py): the Azrieli towers and the Shalom Meir Tower (assets/tlvlm.glb),
 // the Jaffa Clock Tower and Dizengoff Square's fountain (assets/tlvlmd.glb), all standing where they are (made in
@@ -3191,11 +3195,12 @@ function tlvSolid(rings,h,base,y0){   // (y0: the floor it stands on, for the ma
       if(!TLVS.poly.has(k))TLVS.poly.set(k,[]);TLVS.poly.get(k).push(B);}}
 }
 function tlvTileD(t,x,z){const dx=Math.max(t.x0-x,0,x-(t.x0+t.s)),dz=Math.max(t.z0-z,0,z-(t.z0+t.s));return Math.hypot(dx,dz);}
+function tlvTileDrop(t){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}if(t.kq)TLVS.kitDirty=true;if(t.yt)yardDrop(t);t.near=t.far=t.D=t.J=t.bs=t.rg=t.dq=t.Dc=t.kq=null;t.st=0;}
 function tlvTiles(){
   const x=camera.position.x,z=camera.position.z,DR=tlvDR();let best=null,bd=null;
   for(const t of TLVS.tiles){t.d=tlvTileD(t,x,z);
     if(t.st===2){
-      if(t.d>(MOBILE?1020:1300)){for(const m of [t.near,t.far,t.D])if(m){scene.remove(m);m.geometry.dispose();}if(t.kq)TLVS.kitDirty=true;if(t.yt)yardDrop(t);t.near=t.far=t.D=t.J=t.bs=t.rg=t.dq=t.Dc=t.kq=null;t.st=0;continue;}
+      if(t.d>(MOBILE?1020:1300)){tlvTileDrop(t);continue;}
       if(t.near){t.near.visible=t.d<=600;t.near.castShadow=t.d<=400;}if(t.far)t.far.visible=t.d>600;
       if(t.d>DR+60){if(t.D){scene.remove(t.D);t.D.geometry.dispose();t.D=null;}if(t.kq){t.kq=null;TLVS.kitDirty=true;}t.dq=null;t.Dc=null;}
       else if(t.bs){if(t.D)t.D.castShadow=!MOBILE&&t.d<=150;
@@ -3213,7 +3218,7 @@ function tlvTiles(){
 }
 // (a tile's data: its own file; the Azrieli side's small ones, az_I_J, are together in one, kept as text and read afresh each time)
 let AZT=null;
-function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});if(!/^az_/.test(t.f))return get(t.f).then(tlvOrient);
+function tlvTileJ(t){if(t.ap)return Promise.resolve(tlvOrient(t.ap));const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});if(!/^az_/.test(t.f))return get(t.f).then(tlvOrient);
   if(!AZT){AZT=get('azt');AZT.catch(()=>{AZT=null;});}return AZT.then(A=>{if(!A[t.f])throw new Error('not in azt');return tlvOrient(JSON.parse(A[t.f]));});}
 // (every outline round the same way, its holes the other: a fifth of the city's houses came from the municipality the other way round, so their walls faced
 // inwards and from the street one saw through them into their back walls, their windows hanging in the air)
@@ -3488,7 +3493,7 @@ function tlvBuildings(t,J){
     let full=0;if(CT[b.id]!==undefined){if(!TLVST.hosts.get(b.id)||b.base>1){if(first)tlvSolid(rings,b.h,b.base);continue;}full=b.h;b=Object.assign({},b,{h:Math.min(b.h,7.4),lv:2});}   // (a tower of the model's: here only its shops' floor)
     const st=tlvStyle(b,tlvArea(rings[0])),C=st.tint,W=st.W,Gs=b.h>25?[A,F]:[A],stH=TLVST.hosts.get(b.id);
     if(stH)st.pil=false;      // (a street shop's host: no pilotis)
-    const y1=b.h,y0=b.roofOnly?b.h-0.3:b.base,code=(ty,fl)=>ty+8*((fl||0)|(st.stone?16:0)),R0=rings[0],n0=R0.length;
+    const gr=b.G||0,y1=b.h+gr,y0=(b.roofOnly?b.h-0.3:b.base)+gr,code=(ty,fl)=>ty+8*((fl||0)|(st.stone?16:0)),R0=rings[0],n0=R0.length;
     // (an arcade: the ground floor behind columns on a main street, as along Ibn Gabirol)
     const arc=!stH&&st.main&&st.type===0&&st.floors>=3&&!b.part&&tlvH(b.id+'arc')<0.45&&R0.some(([ax,az],k)=>{const [cx,cz]=R0[(k+1)%n0],L=Math.hypot(cx-ax,cz-az);
       return L>=3&&tlvMainNear((ax+cx)/2,(az+cz)/2,(cz-az)/L,-(cx-ax)/L);});
@@ -3525,7 +3530,7 @@ function tlvBuildings(t,J){
         if(b.roofOnly||b.base>0.5)tlvTri3(G,P.map(([x,z])=>[x,y0,z]),[0,-1,0],[st.fh,0,7,W],C);}}
     if(!b.roofOnly){let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(const [x,z] of R0){x0=Math.min(x0,x);x1=Math.max(x1,x);z0=Math.min(z0,z);z1=Math.max(z1,z);}
       t.bs.push({b,st,R0,pilR,y0,y1,yr,cx:(x0+x1)/2,cz:(z0+z1)/2,r:Math.hypot(x1-x0,z1-z0)/2});}
-    if(first&&!b.roofOnly)tlvSolid(stH?tlvNotch(rings,stH):rings,full||b.h,b.base);
+    if(first&&!b.roofOnly)tlvSolid(stH?tlvNotch(rings,stH):rings,(full||b.h)+gr,b.base,gr);
   }
   const mk=(G,far)=>{if(!G.p.length)return null;const m=new THREE.Mesh(tlvGeo(G),TLVS.mat);m.receiveShadow=true;m.castShadow=!far&&t.d<=400;m.visible=far?t.d>600:t.d<=600;m.userData.noWait=true;scene.add(m);return m;};      // (never waits: its windows and balconies would hang in the air)
   t.near=mk(A,false);t.far=mk(F,true);t.J=J;t.rg=roofFarList(t.bs);TLVS.kitDirty=true;
@@ -3762,7 +3767,7 @@ function tlvShoreAt(z){const C=TLVR.coast;if(!C)return SHORE;const f=clamp((z-C.
 function tlvBeachW(z){const C=TLVR.coast;if(!C)return 60;const i=clamp(Math.round((z-C.z0)/C.dz),0,C.n-1);return C.bw[i];}
 function tlvSandY(d,bw){return TLVD.bch?BCH.sandY(d,bw):d>=bw?0:d>=0?SEA_Y*(1-d/bw):Math.max(SEA_Y-4,SEA_Y+d*0.04);}
 function tlvGroundY(x,z,hint){
-  if(!TLVR.coast)return 0;
+  if(!TLVR.coast)return 0;if(AP.on&&z>1630){const y=AP.groundY(x,z,hint);if(y!==null)return y;}
   if(x>1165){const y=azGround(x,z,hint);if(y!==null)return y;}
   {const l=TLVR.br.get(Math.floor(x/16)+'|'+Math.floor(z/16));let best=null;
     if(l)for(const S of l){const t=clamp(((x-S.ax)*S.ux+(z-S.az)*S.uz)/S.L,0,1),px=S.ax+S.ux*S.L*t,pz=S.az+S.uz*S.L*t;
@@ -4087,7 +4092,7 @@ function tlvGround(){
     const bw=tlvBeachW(z);dsea.forEach((d,k)=>{P.push(sx+d,Math.max(SEA_Y,d>0?tlvSandY(d,bw)+0.03:SEA_Y),z);Sd.push(d);U.push((sx+d)/14,z/14);});
     if(row){const a=(row-1)*dsea.length,b=row*dsea.length;for(let k=0;k<dsea.length-1;k++)Ix.push(a+k,a+k+1,b+k+1,a+k,b+k+1,b+k);}row++;}
   for(let z=Z0;z<Z1;z+=dz){const z2=z+dz,s1=tlvShoreAt(z),s2=tlvShoreAt(z2),w1=tlvBeachW(z),w2=tlvBeachW(z2);
-    const xa=s1+w1,xb=s2+w2;if(TLVD.az&&z>=-950&&z<1720){tlvQuadUp(land,[xa,0,z],[1160,0,z],[1160,0,z2],[xb,0,z2]);tlvQuadUp(land,[2600,0,z],[X1,0,z],[X1,0,z2],[2600,0,z2]);}else tlvQuadUp(land,[xa,0,z],[X1,0,z],[X1,0,z2],[xb,0,z2]);
+    const xa=s1+w1,xb=s2+w2;if(TLVD.az&&z>=-950&&z<1720){tlvQuadUp(land,[xa,0,z],[1160,0,z],[1160,0,z2],[xb,0,z2]);tlvQuadUp(land,[2600,0,z],[X1,0,z],[X1,0,z2],[2600,0,z2]);}else{let a=xa,b=xb;for(const [u,v] of AP.cut(z+dz/2)){if(u>Math.max(a,b))tlvQuadUp(land,[a,0,z],[u,0,z],[u,0,z2],[b,0,z2]);if(v>a)a=b=v;}if(X1>a)tlvQuadUp(land,[a,0,z],[X1,0,z],[X1,0,z2],[b,0,z2]);}
     for(let k=1;k<ds.length;k++){const d0=ds[k-1],d1=ds[k],f=(d,w)=>d<=0?d:d>1?w:d*Math.min(w,TLVD.bch?36:w);      // (close where the sand curves, so that who lies on it lies on it)
      
       const a0=f(d0,w1),a1=f(d1,w1),b0=f(d0,w2),b1=f(d1,w2);
@@ -4859,7 +4864,7 @@ function tlvTraffic(){
   // (the Ayalon has a count of its own, and is seen from its bridges a long way: cars on it to 430 m on a computer, dense)
   const RM=BM.solo||MOBILE?R:Math.max(430,R),mway=c=>c.td.e&&c.td.e.type==='motorway';let n=0,nm=0,NM=0;for(const c of TLVT.cars){if(c.hidden)continue;const w=mway(c);if(Math.hypot(c.x-cx,c.z-cz)>(w?RM:R)+110)tlvRetire(c);else if(w)nm++;else n++;}
   if(!BM.solo)busTraffic(cx,cz,MOBILE?R+60:R,!TLVT.init);
-  const near=[],nearM=[];for(const e of TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
+  const near=[],nearM=[];for(const e of AP.edges.length?TLVT.drive.concat(AP.edges):TLVT.drive){const m=e.P[Math.floor(e.P.length/2)];let d=Math.hypot(m[0]-cx,m[1]-cz);if(e.L>250)for(let i=0;i<e.P.length;i+=4)d=Math.min(d,Math.max(91,Math.hypot(e.P[i][0]-cx,e.P[i][1]-cz)));
     const mw=e.type==='motorway';if(d<(mw?RM:R)&&d>(TLVT.init?90:0)){if(mw){for(let i=0;i<e.L*tlvLanesN(e,e.lf?1:-1);i+=90)nearM.push(e);NM+=Math.min(MOBILE?6:90,e.L/7.5);}else if(MOBILE){near.push(e);if(e.L>250)near.push(e,e);}
       // (by the length of its lanes, the main streets the busiest)
       else for(let i=Math.max(1,Math.round(e.L*((e.lf||0)+(e.lb||0))/90*(/^(trunk|primary|secondary)/.test(e.type)?3:/^tertiary/.test(e.type)?1.6:0.7)));i>0;i--)near.push(e);}}
@@ -10034,7 +10039,7 @@ function _hitWalker(q){const c=_hitCar;if(!q.ped||q.puppet||q.mode==='knocked'||
   for(const o of _circ3)if(Math.hypot(q.x-o.x,q.z-o.z)<c.hw+0.3){knock(q,c);break;}}
 function update(dt){
   clock+=dt;hornT-=dt;alarmTick();updateSound(dt);if(player.car){indCancel(player.car);}puffs(dt);
-  buildGrids();tlvTiles();tlvCellsVis();
+  buildGrids();AP.tick(dt,camera.position.x,camera.position.z);tlvTiles();tlvCellsVis();
   sigT-=dt;if(sigT<=0){sigT=0.2;updateSignals();}
   const _fr=(++UPD_FRAME)&3,_cx=camera.position.x,_cz=camera.position.z;
   for(const c of ALLCARS){
