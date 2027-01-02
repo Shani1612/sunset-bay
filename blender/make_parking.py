@@ -132,6 +132,7 @@ def house(G):
         for (p, q, n0, n1) in zip(P, P[1:], N_, N_[1:]):
             A = lambda e, dy, p_, n_: (p_[0] + n_[0] * e, p_[2] + dy, p_[1] + n_[1] * e); E0, E1 = w, w
             b.face([A(-w, .0, p, n0), A(-w, 0, q, n1), A(w, 0, q, n1), A(w, 0, p, n0)][::-1], flo * .95, 'pk_floor'); b.face([A(-w, -.26, p, n0), A(-w, -.26, q, n1), A(w, -.26, q, n1), A(w, -.26, p, n0)], con * .8, 'pk_conc')
+            if (cen and p[2] == q[2]) or (not cen and p is P[0] and abs(p[2] - Y) < .1): continue      # (level with the storey: open, and so is the first ramp's foot)
             for e in (-1, 1): z0, z1 = e * w, e * (w + .24); b.face([A(z1, -.26, p, n0), A(z1, -.26, q, n1), A(z1, .95, q, n1), A(z1, .95, p, n0)][::(1 if e < 0 else -1)][::-1], hexc('#c9c5ba'), 'pk_conc'); b.face([A(z0, 0, p, n0), A(z0, 0, q, n1), A(z0, .95, q, n1), A(z0, .95, p, n0)][::(-1 if e < 0 else 1)][::-1], hexc('#c9c5ba'), 'pk_conc'); b.face([A(z0, .95, p, n0), A(z0, .95, q, n1), A(z1, .95, q, n1), A(z1, .95, p, n0)][::(1 if e < 0 else -1)][::-1], hexc('#d3cfc4'), 'pk_conc'); b.face([A(z0 - e * .012, .5, p, n0), A(z0 - e * .012, .5, q, n1), A(z0 - e * .012, .68, q, n1), A(z0 - e * .012, .68, p, n0)][::(-1 if e < 0 else 1)][::-1], hexc(YEL))
         if cen:
             c = r['c']; R = c[2]; top = max(p[2] for p in P)

@@ -126,7 +126,7 @@ def t1(N):
     ia = min(range(M), key=lambda i: math.dist(LP[i], A.coords[0])); ib = min(range(M), key=lambda i: math.dist(LP[i], B.coords[0])); ic, id_ = [min(range(M), key=lambda i: math.dist(LP[i], q)) for q in cross.coords]
     sgn = lambda c, l: np.sign(sum((a[0] - c[0]) * (b[1] - c[1]) - (a[1] - c[1]) * (b[0] - c[0]) for a, b in zip(l.coords, l.coords[1:]) if math.dist(a, c) < 9))
     # up: in at the map's point, one turn a storey, off towards the round at each
-    d = sgn(cu, up); t0 = ang(cu, (11631.6, 9330.2)); te = ang(cu, (11641.6, 9340.4)); f = ((te - t0) * d) % (2 * math.pi); T_ = np.r_[np.arange(0, f + 2 * math.pi * 4, math.pi / 12), f + 2 * math.pi * 4, f + 2 * math.pi * 4 + .35, f + 2 * math.pi * 4 + .7]; yq = np.interp(T_, [.0, .15] + [f + 2 * math.pi * k for k in range(1, 5)], [0, 0] + [H * k for k in range(1, 5)]); uh = [(*ring(cu, t0 + d * t), Y + y) for t, y in zip(T_, yq)]; out['ramps'].append(dict(w=4.4, p=uh, c=[*cu, R]))
+    d = sgn(cu, up); t0 = ang(cu, (11631.6, 9330.2)); te = ang(cu, (11641.6, 9340.4)); f = ((te - t0) * d) % (2 * math.pi); T_ = np.r_[np.arange(0, f + 2 * math.pi * 4, math.pi / 12), f + 2 * math.pi * 4, f + 2 * math.pi * 4 + np.arange(.2, 1.3, .2)]; yq = np.interp(T_, [.0, .15] + [f + 2 * math.pi * k for k in range(1, 5)], [0, 0] + [H * k for k in range(1, 5)]); uh = [(*ring(cu, t0 + d * t), Y + y) for t, y in zip(T_, yq)]; out['ramps'].append(dict(w=4.4, p=uh, c=[*cu, R]))
     pos = lambda t: (*ring(cu, t0 + d * t), Y + float(np.interp(t, T_, yq))); N.X['t1u'] = pos(0); gnd = [(*map(float, q), Y) for q in up.coords if math.dist(q, cu) > 7.6 and q[0] < 11634]; N.add(a_in, 't1u', [N.X[a_in]] + gnd + [pos(0)]); last = 't1u'; tl = 0; spur = []
     for k in range(1, 5):
         te_ = f + 2 * math.pi * k; N.add(last, f't1u{k}', [pos(t) for t in np.r_[np.arange(tl, te_, math.pi / 12), te_]]); last = f't1u{k}'; tl = te_; p = pos(te_)[:2]; q = (11651.8, 9337.9); N.add(last, ng(k, ia), [(*p, Y + H * k), (*q, Y + H * k), (*LP[ia], Y + H * k)]); spur.append(strip([p, q, LP[ia]], 4.6))
@@ -134,7 +134,7 @@ def t1(N):
     for a, b, q in ((N.near((11627.4, 9303.5), 9) or N.near((11621., 9306.6), 9), 'in', (11634., 9300.2)), (N.near((11627.2, 9318.2), 9) or N.near((11609.1, 9328.4), 12), 'in', (11640.9, 9310.6)), (N.near((11542.1, 9277.), 9), 'out', (11544., 9258.2)), (N.near((11484.8, 9252.5), 9) or N.near((11474.2, 9265.7), 9), 'out', (11487.5, 9250.5)), (N.near((11487.7, 9272.1), 9), 'out', (11494.6, 9264.4))):
         if a: i = min(range(M), key=lambda i: math.dist(LP[i], q)); P = [N.X[a], (*q, Y), (*LP[i], Y)]; N.add(a, ng(0, i), P) if b == 'in' else N.add(ng(0, i), a, P[::-1])
     # down: on at each storey, and off at the ground
-    d = sgn(cd, dn); t0 = ang(cd, (11530.1, 9274.8)); te = ang(cd, (11529.6, 9267.4)); f = ((te - t0) * d) % (2 * math.pi); T2 = np.arange(0, 2 * math.pi * 3 + f + 1e-6, math.pi / 12); T2 = np.r_[T2, 2 * math.pi * 3 + f]; yd = np.interp(T2, [2 * math.pi * k for k in range(4)] + [2 * math.pi * 3 + f - .1], [H * (4 - k) for k in range(4)] + [0]); ps2 = lambda t: (*ring(cd, t0 + d * t), Y + float(np.interp(t, T2, yd))); out['ramps'].append(dict(w=4.4, p=[ps2(t) for t in np.r_[-.85, -.4, T2]], c=[*cd, R]))
+    d = sgn(cd, dn); t0 = ang(cd, (11530.1, 9274.8)); te = ang(cd, (11529.6, 9267.4)); f = ((te - t0) * d) % (2 * math.pi); T2 = np.arange(0, 2 * math.pi * 3 + f + 1e-6, math.pi / 12); T2 = np.r_[T2, 2 * math.pi * 3 + f]; yd = np.interp(T2, [2 * math.pi * k for k in range(4)] + [2 * math.pi * 3 + f - .1], [H * (4 - k) for k in range(4)] + [0]); ps2 = lambda t: (*ring(cd, t0 + d * t), Y + float(np.interp(t, T2, yd))); out['ramps'].append(dict(w=4.4, p=[ps2(t) for t in np.r_[np.arange(-1.2, -.05, .2), T2]], c=[*cd, R]))
     for k in range(4, 0, -1):
         t = 2 * math.pi * (4 - k); nm = f't1d{k}'; N.X[nm] = ps2(t); q = (11530.4, 9266.); N.add(ng(k, ib), nm, [(*LP[ib], Y + H * k), (*q, Y + H * k), ps2(t)]); k < 4 and N.add(f't1d{k + 1}', nm, [ps2(v) for v in np.linspace(t - 2 * math.pi, t, 25)]); spur.append(strip([LP[ib], q, ps2(t)[:2]], 4.6)) if k == 4 else None
     N.X['t1e'] = ps2(T2[-1]); N.add('t1d1', 't1e', [ps2(v) for v in np.linspace(2 * math.pi * 3, T2[-1], 20)]); N.add('t1e', a_out, [ps2(T2[-1])] + [(*map(float, q), Y) for q in dn.coords[-6:-1]] + [N.X[a_out]])
@@ -187,7 +187,7 @@ def walls(G, N):
         for sg in (1, -1):
             q = []
             for i, p in enumerate(P): a, b = np.array(P[max(0, i - 1)][:2]), np.array(P[min(len(P) - 1, i + 1)][:2]); v = (b - a) / np.hypot(*(b - a)); q.append((*(np.array(p[:2]) + np.array([-v[1], v[0]]) * sg * (r['w'] / 2 + .12)), p[2]))
-            for a, b in zip(q, q[1:]):
+            for a, b in list(zip(q, q[1:]))[int('c' not in r and abs(P[0][2] - G['y']) < .1):]:      # (its very foot is open: cars turn in there)
                 m = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); y = (a[2] + b[2]) / 2
                 if any(abs(d['y'] - y) < 1.2 and (Polygon(d['o'], d.get('h') or []).buffer(.1).contains(Point(m))) for d in G['dk'][1:]) or 'c' in r and any(LineString([p[:2] for p in PP]).buffer(2.4, cap_style='flat').contains(Point(m)) and abs(PP[0][2] - y) < .8 for a_, L in N.out.items() for b_, PP, w_, e_ in L if (str(a_).startswith('t1') or str(b_).startswith('t1')) and not ('u' in str(a_)[2:3] and 'u' in str(b_)[2:3] or 'd' in str(a_)[2:3] and str(b_)[2:3] in 'de')): continue
                 W.append([r1(a[0]), r1(a[1]), r1(b[0]), r1(b[1]), r1(a[2]), r1(b[2]), -1])
@@ -396,12 +396,21 @@ def thin(P):                                                               # (wi
     for i, p in enumerate(P[1:], 1):
         if tuple(p) in S or math.dist(O[-1][:2], p[:2]) > 25 or abs(p[2] - O[-1][2]) > .5: O.append(p)
     if O[-1] != P[-1]: O.append(P[-1])
-    return O
+    D = np.r_[0, np.cumsum([math.dist(a[:2], b[:2]) for a, b in zip(P, P[1:])])]; K = sorted({P.index(p) for p in O}); go = True      # (and where the height bends: a ramp's foot and head)
+    while go:
+        go = False; yy = np.interp(D, D[K], [P[i][2] for i in K]); e = np.abs(yy - [p[2] for p in P]); i = int(np.argmax(e))
+        if e[i] > .12 and i not in K: K = sorted(K + [i]); go = True
+    return [P[i] for i in K]
 def main():
     N = Net(); GR = [t3('kerem', N), t3('pardes', N), t1(N)]
     for g in GR: g['w'] = walls(g, N); print(g['id'], 'y', g['y'], 'storeys', len(g['dk']), 'bays', [len(d['b']) for d in g['dk']], sum(len(d['b']) for d in g['dk']), 'of', g['cap'], 'columns', len(g['col']), 'walls', len(g['w']))
     L = lots(N); G = gates(N, L); T, rep = trips(N, L, GR, G)
     W = shapely.STRtree([LineString([p[:2] for p in q[k]]) for q in T for k in 'io'])
+    off = set()                                                             # (a barrier of ours that other ways would cross: not there after all)
+    for g in G:
+        u = np.array([math.cos(g['a']), math.sin(g['a'])]); c = np.array([g['x'], g['z']]) + np.array([-u[1], u[0]]) * (g['sh'] - g['hw'] - g['iw'] / 2)
+        if g['src'] == 'est' and len(W.query(LineString([c - u * 4.1, c + u * 1.6]), 'dwithin', g['iw'] / 2 + .75)): off.add((g['e'], g['s']))
+    print('barriers taken away', len(off)); G = [g for g in G if (g['e'], g['s']) not in off]
     own = {(r1(q['b'][0]), r1(q['b'][1]), q['g'] if q['gar'] else -1) for q in T}; n = 0      # (nor a bay in it)
     for dk, y, B in [(-1, None, o) for o in L] + [(k, d['y'], d) for q in GR for k, d in enumerate(q['dk'])]:
         PS = W if y is None else shapely.STRtree([LineString([p[:2] for p in h]) for q in T for k in 'io' for h in near_y(q[k], y)] or [Point(0, 0)]); m = len(B['b']); B['b'] = [b for b in B['b'] if (r1(b[0]), r1(b[1]), dk) in own or not len(PS.query(Point(b[0], b[1]), 'dwithin', 2.3))]; n += m - len(B['b'])

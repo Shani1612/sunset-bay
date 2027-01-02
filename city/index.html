@@ -4896,7 +4896,7 @@ function tlvTraffic(){
 // the parked cars: a spot every 6.2 m along each parking strip, most taken (by the spot's own draw), the nearest ones
 // filled from a pool as the camera moves
 function tlvParkedCars(){busInit();const cx=BM.solo?BM.x:camera.position.x,cz=BM.solo?BM.z:camera.position.z;
-  if(TLVT.pc&&Math.hypot(TLVT.pc[0]-cx,TLVT.pc[1]-cz)<40)return;TLVT.pc=[cx,cz];
+  if(TLVT.pc&&(AP.PK&&AP.PK.near&&cz>6000?Math.hypot(TLVT.pc[0]-cx,TLVT.pc[1]-cz,(TLVT.pc[2]-camera.position.y)*6)<AP.PK.near(cx,cz):Math.hypot(TLVT.pc[0]-cx,TLVT.pc[1]-cz)<40))return;TLVT.pc=[cx,cz,camera.position.y];
   const RP=MOBILE?130:[460,420,340,260,200][QI]||200,MAX=MOBILE?60:[330,280,220,150,110][QI]||110,sp=[];
   for(const e of TLVR.edges){if(!e.T||e.br||e.foot||!(e.pl||e.pr))continue;const m=e.P[Math.floor(e.P.length/2)];if(Math.hypot(m[0]-cx,m[1]-cz)>RP+e.L/2)continue;
     for(const sg of [1,-1]){const pk=sg>0?e.pr:e.pl;if(!pk)continue;const h=sg>0?e.hr:e.hl,o=sg*(h-pk/2),hd=e.one?(e.lf?1:-1):sg;
