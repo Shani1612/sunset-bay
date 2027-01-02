@@ -3,7 +3,7 @@
 (function(){'use strict';
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const LS='sb-gore',UP=V(0,1,0);let E=null,frame=0,now=0,M=0;const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n)),C=window.DMG;
-const G=window.GORE={on:/[?&](gore=1|studio=damage)/.test(location.search),mode:'full',init,zone,hit,flush,pose,tick,wear,unwear,splat,cut,gone:drop,clear,dash,told,dead,panic,scream,caps,stat:{},bodies:[],parts:[]};
+const G=window.GORE={on:!/[?&]gore=0/.test(location.search),mode:'full',init,zone,hit,flush,pose,tick,wear,unwear,splat,cut,gone:drop,clear,dash,told,dead,panic,scream,caps,stat:{},bodies:[],parts:[]};
 try{const m=localStorage.getItem(LS);if(/^(full|nocut|off)$/.test(m))G.mode=m;}catch(e){}
 G.set=m=>{G.mode=m;try{localStorage.setItem(LS,m);}catch(e){}};
 const most=k=>C.most[k][M],blood=()=>G.mode!=='off';
@@ -242,7 +242,7 @@ function spray(p,d,g,out,k){const far=p.distanceTo(E.camera.position),q=far>45?.
   const f=Math.round((2+g.mist*5)*k*q);for(let i=0;i<f;i++){const s=rnd(.4,2.6)*g.mist*(out?1:.5);ROBS.dot(p.x,p.y,p.z,{vx:d.x*s+rnd(-.35,.35),vy:d.y*s+rnd(-.2,.5),vz:d.z*s+rnd(-.35,.35),T:rnd(.16,.42),s:.025,s1:rnd(.10,.24)*(.6+g.mist*.5),r:.20,g:.010,b:.008,a:.42,k:1+Math.random()*50,gr:1.5,dr:4});}}
 // ---- 8. blood on the ground and the walls: every mark one plate of one draw, its shape reckoned in the shader; the pools a sheet that follows the ground
 const SHP=`float bH(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}float bn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bH(i),bH(i+vec2(1,0)),f.x),mix(bH(i+vec2(0,1)),bH(i+vec2(1,1)),f.x),f.y);}
-vec3 bCol(float age,float n){vec3 a=vec3(.036,.0016,.0012),b=vec3(.021,.0020,.0015),c=vec3(.015,.0042,.0029);float k=smoothstep(4.,40.,age);return mix(mix(a,b,k),c,smoothstep(40.,120.,age)*.7)*(.82+.36*n)*(1.+bN*5.);}      // (by night the eye is given a little more of it)
+vec3 bCol(float age,float n){vec3 a=vec3(.036,.0016,.0012),b=vec3(.021,.0020,.0015),c=vec3(.015,.0042,.0029);float k=smoothstep(4.,40.,age);return mix(mix(a,b,k),c,smoothstep(40.,120.,age)*.7)*(.82+.36*n)*(1.+bN*1.2);}      // (by night the eye is given a little more of it)
 `;
 const BU={bT:{value:0},bN:{value:0},bRain:{value:0}},SP={m:null,i:0,n:0};
 function look(m,vp,vm,body){m.onBeforeCompile=sh=>{Object.assign(sh.uniforms,BU);sh.vertexShader='uniform float bT;varying vec4 vB;varying vec4 vC;'+vp+'\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+vm);
@@ -305,7 +305,9 @@ function bodyTick(q,dt){const S=q.gr,F=q.F,B=F&&F.doll,K=q.kn;if(!E.peds.include
 function stumps(q,S,dt){for(const c of S.cuts){if(!c.cap||!c.cap.parent||!blood())continue;const t=now-c.t,big=c.k==='fingers'?.35:c.k==='hand'||c.k==='foot'?.7:1;if(t>14*big)continue;if(q.dc>40)continue;
     // (the heart's beats, weaker and weaker, then drops)
     const beat=Math.pow(Math.max(0,Math.sin(t*(q.shotDead?7.5:9.5))),3),f=Math.exp(-t/(2.1*big)),rate=(beat*120*f+5*Math.exp(-t/7))*big*(M?.5:1);c.sp+=rate*dt;if(c.sp<1)continue;c.cap.updateWorldMatrix(true,false);const e=c.cap.matrixWorld.elements;_v.set(e[12],e[13],e[14]);_w.set(e[8],e[9],e[10]).normalize();const v=.25+2.1*f*beat*big;while(c.sp>1){c.sp--;drip(_v.x+_w.x*.02+rnd(-.015,.015),_v.y+_w.y*.02+rnd(-.01,.01),_v.z+_w.z*.02+rnd(-.015,.015),_w.x*v+rnd(-.25,.25)*(.3+v*.3),_w.y*v+rnd(-.1,.3)*(.3+v*.4),_w.z*v+rnd(-.25,.25)*(.3+v*.3),rnd(.004,.0095));}}}
-function tick(dt){if(!G.on)return;frame++;now+=dt;BU.bT.value=now;if(!G.ready)prep();const t0=performance.now();try{BU.bRain.value=D('WX').rain||0;BU.bN.value=clamp(D('NIGHT').n,0,1);}catch(e){}
+// (the limbs of the people near are counted before they are shot, one model at a time)
+function ahead(){for(const q of E.peds){const p=q.pm&&q.pm.p;if(!p||p.lmb||!(q.dc<60))continue;const r=D('rigOf')(p);p.lmb=1;if(r){let n=0;for(const m of skins(p))if(!m.geometry.attributes.aLimb&&m.geometry.attributes.skinIndex.array){limbs(r,m);n++;}if(n)return;}}}
+function tick(dt){if(!G.on)return;frame++;now+=dt;BU.bT.value=now;if(!G.ready)prep();else if(E.player.gun&&!(frame%7))ahead();const t0=performance.now();try{BU.bRain.value=D('WX').rain||0;BU.bN.value=clamp(D('NIGHT').n,0,1);}catch(e){}
   for(const q of E.peds){const S=q.gr;if(!S)continue;if(q.pm&&q.pm.p.gore!==S)wear(q);if(S.U)paint(S);if(S.cuts.length)stumps(q,S,dt);
     if(q.puppet&&!S.pool&&S.w.length&&q.mode==='knocked'){S.kt=(S.kt||0)+dt;if(S.kt>3.5&&blood()){S.pool=true;pool(q.x,E.eY(q),q.z,.6,16);}}
     if(!S.dead){if(S.bleed>0&&(S.bleed-=dt)<=0){S.bleed=0;const h={q,p:V(q.x,E.eY(q)+1.1,q.z),d:V(Math.sin(q.a),0,Math.cos(q.a)),z:'belly',s:0,i:1,dist:60,g:C.other,K:{k:''}};q.hp=0;die(q,[h],h.d,.25,h);}
