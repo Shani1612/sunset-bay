@@ -61,3 +61,47 @@ The drive in the game found steps that the net's checker could not: the net was 
 - A road that bends up or down within 20 m was cut off by big triangles: in such squares the pieces are 10 m.
 - **Rule 9: no wall, rail or pier across a lane at a car's height.** First run: 144, among them a parapet along 340 m of the way to the departures, piers of one elevated road on another, and the side walls of two tunnels that part. Each wall is now cut where it would stand in a lane (`surf.clear`), and a pier looks at every road's height, not at the map's layer number.
 - A road that goes over into a narrower one does so over the length of ROADS_RULES.md 4, with its edge line and its guard rail (`surf.taper`, 96 places). Before, the rail began at once across the outer lane: that is where the car stuck on the way back.
+
+### Rule 3b: roads that run along over one another
+The drive back from the arrivals found two elevated roads inside one another, in front of terminal 3. The map has three storeys there (arrivals on the ground, public transport on layer 2, departures on layer 3), drawn 2 to 4 m apart and over 700 m long; their lines cross only twice, and the heights were held apart only at those two points. Between them one deck went from 13 to 28 m and through the other.
+- `net.stacked`: wherever the lanes of two roads of different layers lie over one another, and they do not meet within 160 m by road, the upper one is over the lower all the way (about 1,000 points in the region). The checker measures the same (rule 3b, 4.4 m).
+- A bridge is drawn tight between what holds it. Before, it swung like a spline. It never goes under the ground, and layers 2 and 3 are a second and a third storey (5.4 m each) but for the ramp at each end.
+- Now: arrivals 15 m, public transport 20.5 m, departures 26 m. The three footbridges into the hall take their height and length from the departures road itself.
+
+## Stage 3: what the pictures of the real place added
+Reference: photographs of the terminals, the towers, the piers, Airport City and Highway 1, and the Sentinel-2 pictures. Nothing of them is in the game; each was looked at and then modelled.
+1. Terminal 3's front: a glass wall standing back behind round stone columns, with a long roof bent like a wave on forked struts.
+2. Stone portals with tall dark slits on the hall's long sides, and a band of windows between them.
+3. Rows of raised skylights across the hall's roof.
+4. Glazed footbridges over the railway and the arrivals road to the departures storey.
+5. The rotunda with its white upturned dish on a ring of glass, and the seams in the dish.
+6. Piers: a service floor below, glass above, and a roof that arches up over the head.
+7. Boarding bridges: a fixed corridor, a round head, and a telescopic tunnel on a wheeled bogie.
+8. The control tower, 102 m: a ribbed shaft drawn in at its waist and opening to a crown, and the older tower beside it.
+9. Apron masts of 25 m, banded red and white.
+10. Terminal 1: long low wings with white ribs over the front.
+11. Airport City: stone and glass blocks of 4 to 6 floors with a stone corner tower and ribbon windows.
+12. The gantries of Highway 1: green boards in three languages with the lane's arrow.
+13. Noise walls by the homes along the highway, and concrete barriers in its middle.
+14. Lattice pylons in two sizes, with their wires, across the fields.
+15. Dry yellow grass, thistles and bushes on the verges; eucalyptus and cypress rows by the fields.
+16. Orange groves in rows, with dark low crowns.
+17. Guard posts on splayed legs inside the fence.
+18. Tug trains with covered carts, steps, belt loaders, fuel and catering lorries, and apron buses at the stands.
+19. The station under the terminal's roads: an island platform with a yellow line, a seamed roof on columns, and glass stair heads.
+20. The taxis' rank: white cars with a yellow roof light along the service lane of the arrivals.
+
+## Stage 4: the squares
+`AIRPORT_SQUARES.md` has all 450 squares: what the map has there, what stands in the game, errors, and what was seen. 436 were set beside the satellite's picture from above. That picture is a plan drawn from the same built files the game loads (roads, houses, trees, ground), not a picture from the game; pictures from the game were taken in chosen squares only.
+What the comparison changed:
+- Taxiways and shoulders were too dark: made paler. The ground beside big bright roofs was white: roofs and main roads are now left out of the ground's colour, and it is filled in from the open ground beside them.
+- Villages and suburbs had too few trees: 4,000 garden trees added where the picture is greener than a roof.
+- The map calls most houses only 'yes', so industrial areas and the airfield's huts looked like blocks of flats with shops. They now follow the land they stand on: industrial, trade, farm, airfield (2,450 houses).
+- Still unlike: new neighbourhoods south of Lod and east of Yehud that were still being built in the picture, and the new railway near (21,23), which has no track there either.
+
+### What the second round of drives found
+- The last piece of each test route ran the wrong way, so the car was sent through a wall: a fault of the test (`check.py`'s paths), not of the road.
+- A lamp or a tree on the road below stopped a car on the bridge above, for posts had no height. The airport's posts now carry their base and height (`postsNear` in `city/index.html`); the city's own are as they were.
+- Barriers stood in the middle of the lane with the arm down, as the map's point has them. The post is now at the kerb and the arm is up.
+- One-lane bridges had 0.45 m from the lane to the rail. They have a shoulder of 1.3 m now.
+- `ap_drive.js` says what the car is stuck on (`why`: wall, post or solid, with its heights).

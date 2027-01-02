@@ -114,7 +114,7 @@ function fill(n){const p=pool(n),x=S.at[0],z=S.at[1],t=TN.indexOf(n)>=0,R=t?S.ne
   if(L.length>p.cap)L.sort((a,b)=>a[0]-b[0]);const m=Math.min(p.cap,L.length);for(let i=0;i<m;i++){const q=L[i][1];Q.setFromAxisAngle(UP,q[3]);const s=q[4];if(n==='tank')SC.set(s,Math.min(s*.9,9),s);else SC.set(s,s,s);MX.compose(V.set(q[0],q[1],q[2]),Q,SC);for(const im of p.im){im.setMatrixAt(i,MX);if(im.instanceColor)im.setColorAt(i,COL.setHex(q[5]).convertSRGBToLinear());}}
   for(const im of p.im){im.count=m;im.visible=m>0;im.instanceMatrix.needsUpdate=true;if(im.instanceColor)im.instanceColor.needsUpdate=true;}
   // (what one can run into: only the near ones)
-  for(const o of p.posts||[])G.cutPost(o);p.posts=[];if(pr||t&&n!=='cit')for(let i=0;i<m;i++){const [d,q]=L[i];if(d<80){const o=G.addPost(q[0],q[2],pr||.28*q[4]);if(q[1]<-2)o.lo=1;p.posts.push(o);}}
+  for(const o of p.posts||[])G.cutPost(o);p.posts=[];if(pr||t&&n!=='cit')for(let i=0;i<m;i++){const [d,q]=L[i];if(d<80){const o=G.addPost(q[0],q[2],pr||.28*q[4]);o.yb=q[1];o.yh=t?4:8;p.posts.push(o);}}
   if(/^pcar|shelter|booth|tank|jetbridge/.test(n)){for(const o of p.lines||[])G.cutLine(o);p.lines=[];for(let i=0;i<m;i++){const [d,q]=L[i];if(d>70||n==='jetbridge')continue;const a=-q[3],h=n==='tank'?q[4]*.9:n==='shelter'?.15:n==='booth'?1:1.3,w=n==='tank'?q[4]*.9:n==='shelter'?2:n==='booth'?.9:.85,u=Math.cos(a),v=Math.sin(a);p.lines.push(/^pcar/.test(n)?G.addLine(q[0]-u*h,q[2]-v*h,q[0]+u*h,q[2]+v*h,w,q[1],-.2,1.4):G.addLine(q[0]+v*w,q[2]-u*w,q[0]-v*w,q[2]+u*w,h,q[1],-.2,2.4));}}}
 const COL=new T.Color();
 S.tick=(dt,x,z)=>{if(!S.ready)return;if((S.bt=(S.bt||0)+1)%20===0||S.bt<3)bldTick(x,z);

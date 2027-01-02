@@ -133,6 +133,8 @@ def main(v=False):
             for i, k in enumerate(p):
                 e = E[k]; f = E[p[i + 1]] if i + 1 < len(p) else None; fw = (e['j'] in (f['i'], f['j']) if f else at_ == e['i']) if e['lf'] else False
                 if f and e['i'] in (f['i'], f['j']) and e['j'] in (f['i'], f['j']): fw = bool(e['lf'])
+                if at_ is not None and e['i'] != e['j']: fw = at_ == e['i']       # (it goes on from where the last piece ended; so too for the last of all)
+                at_ = e['j'] if fw else e['i']
                 P = np.asarray(e['P'] if fw else e['P'][::-1]); D = np.gradient(P, axis=0); D /= np.hypot(*D.T)[:, None] + 1e-9; o = ((e['lf'] + e['lb']) - 1) * e['lw'] / 2; Q += [(*(a + np.array([-d[1], d[0]]) * o), min(e['v'], 110)) for a, d in zip(P, D)]
             Q = np.array(Q); l = np.r_[0, np.cumsum(np.hypot(*np.diff(Q[:, :2], axis=0).T))]; u = np.arange(0, l[-1], 2.); X = np.c_[np.interp(u, l, Q[:, 0]), np.interp(u, l, Q[:, 1])]; V = np.interp(u, l, Q[:, 2]) / 3.6; w = 5; X = np.c_[nd.gaussian_filter1d(X[:, 0], w, mode='nearest'), nd.gaussian_filter1d(X[:, 1], w, mode='nearest')]
             d1 = np.gradient(X, axis=0); d2 = np.gradient(d1, axis=0); c = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / (np.hypot(*d1.T) ** 3 + 1e-9); V = np.minimum(V, np.sqrt(2.6 / np.maximum(nd.maximum_filter1d(c, 9), 1e-4))); V = np.maximum(V, 4)

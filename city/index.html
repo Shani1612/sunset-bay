@@ -1024,7 +1024,7 @@ const pkey=(x,z)=>Math.floor(x/8)+'|'+Math.floor(z/8);
 function addPost(x,z,r){const k=pkey(x,z);if(!POSTS.has(k))POSTS.set(k,[]);const p={x,z,r};POSTS.get(k).push(p);return p;}
 function cutPost(p){const l=POSTS.get(pkey(p.x,p.z)),i=l?l.indexOf(p):-1;if(i>=0)l.splice(i,1);}
 // (y: below the street, in the Ayalon's bed, only its own posts)
-function postsNear(x,z,y){const lo=y<-2,out=[],cx=Math.floor(x/8),cz=Math.floor(z/8);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=POSTS.get((cx+a)+'|'+(cz+b));if(l)for(const p of l)if(!p.dead&&(y===undefined||!!p.lo===lo))out.push(p);}return out;}
+function postsNear(x,z,y){const lo=y<-2,out=[],cx=Math.floor(x/8),cz=Math.floor(z/8);for(let a=-1;a<=1;a++)for(let b=-1;b<=1;b++){const l=POSTS.get((cx+a)+'|'+(cz+b));if(l)for(const p of l)if(!p.dead&&(y===undefined||(p.yb===undefined?!!p.lo===lo:y>p.yb-1.6&&y<p.yb+p.yh)))out.push(p);}return out;}      // (yb, yh: the airport's posts stand at a height of their own)
 // push a circle out of the solids and posts; returns the push normal (or null)
 // walls and barriers along the highway's curves: segments (8 m at most) in a 16 m grid, each only for what is near
 // its own height (from y+lo to y+hi: not for what passes over or under it)

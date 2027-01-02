@@ -1018,3 +1018,11 @@ On in the regular game, off with `?rob=0`. `guns.js` the four models (`blender/m
 `shoot.js` what a shot does, `rob.js` the player's side and the screen, `gunshop.js`, `police.js` the stars, the cars and the officers, `heist.js`
 robbing a shop, `net.js` several players. The story of it, the decisions and the checks: `ROBBERY_LOG.md` (Hebrew). How guns are
 held (the sockets in the gun files, the fingers, the stances, the test page `?studio=hold`): `WEAPON_HOLD_LOG.md`.
+
+## Ben Gurion airport and the way to it (`city/airport/`)
+With `?airport=1`: terminal 3 and everything from the Ayalon to 3 km round the field, 98 km² at its real place, size and ground height.
+Built from the map by `tools/tlv/airport/` (the order is in `CLAUDE.md`), the buildings by `blender/make_airport.py` and the things by
+`blender/make_airport_kit.py`, into `city/assets/airport/` (450 squares of 500 m, loaded only near the player). `airport.js` the ground and roads,
+`stuff.js` trees, lamps, signs and buildings, `studio.js` the test page `?studio=airport`. Checks: `check.py -v` (0 errors) and
+`tools/test/ap_drive.js`. The story, the sources and the decisions: `AIRPORT_LOG.md`; square by square: `AIRPORT_SQUARES.md`.
+Ground colour: Copernicus Sentinel-2; heights: Copernicus DEM; map: OpenStreetMap, through Overture Maps.
