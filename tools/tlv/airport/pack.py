@@ -17,6 +17,7 @@ def houses(all_=False):
     for f in glob.glob(os.path.join(ap.ROOT, 'city/assets/tlv/t_*.json.txt')) + ['azt']:
         J = [json.load(open(f))] if f != 'azt' else [json.loads(v) for v in json.load(open(os.path.join(ap.ROOT, 'city/assets/tlv/azt.json.txt'))).values()]
         for t in J: old += [Polygon([(x / 10, z / 10) for x, z in q['o']]).buffer(0) for q in t['buildings'] if max(p[1] for p in q['o']) > 16000]
+    from blds import T3; FE = ap.region()[0]; shapely.prepare(FE)
     OT = shapely.STRtree(old); E = ap.raw('net'); roads = shapely.STRtree([LineString(e['P']) for e in E]); parts = shapely.STRtree([g for r, g in ap.layer('building_part')]); BP = ap.layer('building_part'); skip = {} if all_ else model_sites(); O = []; n = C.Counter()
     for r, g in ap.layer('building'):
         g = g.buffer(0); c = g.representative_point() if not g.is_empty else Point(0, 0)
@@ -26,13 +27,21 @@ def houses(all_=False):
             e = E[k]
             if e['k'] != 'rail' and e['c'] not in ('service', 'track') and not e['tn'] and not e['br'] and LineString(e['P']).intersection(g).length > 2: bad = 1
         if bad and not (all_ or 'ap' + r['id'][:10] in skip): n['on a road'] += 1; continue
+        if not (r['id'][:5] in T3 or FE.contains(c)):                               # (the footprints, many of them traced by a machine, overlap narrow streets by a metre or two: cut back to the kerb)
+            q = [roads.geometries[k].buffer(E[k]['w'] / 2 + E[k]['sh'][1] + .5, cap_style='flat') for k in roads.query(g, 'dwithin', 9) if E[k]['k'] != 'rail' and not (E[k]['tn'] or E[k]['br'] or E[k]['lay']) and E[k]['c'] not in ('service', 'track')]
+            if q:
+                f = g.difference(shapely.union_all(q))
+                if f.area < g.area - .5:
+                    f = max(getattr(f, 'geoms', [f]), key=lambda q: q.area, default=f); f = f.buffer(-.8, join_style='mitre').buffer(.8, join_style='mitre') if not f.is_empty else f; f = max(getattr(f, 'geoms', [f]), key=lambda q: q.area) if not f.is_empty else f
+                    if f.area < max(12, g.area * .45): n['mostly on a road'] += 1; continue
+                    n['cut back'] += 1; g = f
         t = ap.tags(r); cl = r['class'] or r['subtype'] or 'yes'; h = r['height'] or net.num(t.get('height')); lv = r['num_floors'] or net.num(t.get('building:levels')); g = max(getattr(g, 'geoms', [g]), key=lambda q: q.area).simplify(.25)
         if h: n['height tag'] += 1
         elif lv: n['levels'] += 1; h = lv * 3.1 + 1
         else:
             n['surface model'] += 1; X = np.array(shapely.get_coordinates(shapely.segmentize(g, 8))); X = np.vstack([X, c.coords[0]]); h = float(np.percentile(at(dsm, X) - at(D, X), 80)); a = g.area
             h *= 1.25 if a < 900 else 1.05; h = min(max(h, 3.2 if a < 60 else 4), 9.5 if a < 260 else 14 if a < 420 else 34 if a < 1500 else 20)
-        hh = at(D, np.array(g.exterior.coords)) - E0; G = float(np.min(hh)); O.append(dict(g=g, h=round(float(h), 1), lv=int(lv) if lv else 0, kind=cl, G=G, id='ap' + r['id'][:10], name=(r['names'] or {}).get('primary'), base=net.num(t.get('min_height'), 0) or 0, gh=skip.get('ap' + r['id'][:10], 0), roof=t.get('roof:shape'), col=t.get('building:colour'), ro=cl == 'roof'))
+        hh = at(D, np.array(g.exterior.coords)) - E0; G = float(np.min(hh)); O.append(dict(g=g, h=round(float(h), 1), lv=int(lv) if lv else 0, kind=cl, G=G, id='ap' + r['id'][:10], name=(r['names'] or {}).get('primary'), base=net.num(t.get('min_height'), 0) or 0, gh=2 if t.get('amenity') == 'fuel' else skip.get('ap' + r['id'][:10], 0), roof=t.get('roof:shape'), col=t.get('building:colour'), ro=cl == 'roof'))
     print('houses', len(O), dict(n)); return O
 def model_sites():                                                          # (where the Blender models stand: the map's own blocks there are not drawn)
     f = os.path.join(ap.RAW, 'blds.json'); return {b['id']: 2 if b['k'] in ('canopy', 'ramp', 'gate', 'garage') else 1 for b in json.load(open(f))} if os.path.exists(f) else {}
@@ -66,6 +75,8 @@ def props(p, x0, z0):                                                       # (d
     d = lambda v, o=0: int(round((v - o) * 10)); o = {}
     for k, L in p.items():
         if k == 'tree': o[k] = [q for t in range(9) for q in [[v for a in sorted([d(x, x0), d(z, z0)] for x, z, u in L if u == t) for v in a]]]
+        elif k == 'extra': o[k] = [[n, d(x, x0), d(z, z0), None if y is None else d(y), round(a * 100), s] for x, z, n, y, a, s in L]
+        elif k == 'scrub': o[k] = [[v for x, z, u in L if u == t for v in (d(x, x0), d(z, z0))] for t in (0, 1)]
         elif k == 'bay': o[k] = [v for x, z, a, c in L for v in (d(x, x0), d(z, z0), round(a * 100), c)]
         elif k == 'al': o[k] = [v for x, z, c, h in L for v in (d(x, x0), d(z, z0), c)]
         elif k == 'fence': o[k] = [v for x, z, y, a, c, b, h, t in L for v in (d(x, x0), d(z, z0), d(y), d(a, x0), d(c, z0), d(b), d(h), t)]

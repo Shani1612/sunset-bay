@@ -23,6 +23,13 @@ def main():
     # ---- lamps: the map's own, then along each lit road that has none near
     L0 = [(g.x, g.y) for r, t, g in I if r['class'] == 'street_lamp' and R.contains(g)]; taken = []; LT0 = shapely.STRtree([Point(p) for p in L0])
     def near_edge(x, z): q = N.T.query_nearest(Point(x, z)); return E[int(q[0])] if len(q) else None
+    L1 = []
+    for x, z in L0:                                                        # (a lamp the map has on the asphalt as we lay it: moved out to its edge)
+        if not free(x, z, .3) or RT.query(Point(x, z), 'intersects').size:
+            e = near_edge(x, z); s = e['line'].project(Point(x, z)); q = np.array(e['line'].interpolate(s).coords[0]); d = np.array([x, z]) - q; d = d / np.hypot(*d) if np.hypot(*d) > .05 else np.array([1., 0]); x, z = map(float, q + d * (e['hw'] + e['sh'][1] + 1))
+            if RT.query(Point(x, z), 'dwithin', .2).size: continue
+        L1.append((x, z))
+    L0 = L1
     for x, z in L0: e = near_edge(x, z); p = e['line'].interpolate(e['line'].project(Point(x, z))); put('lamp', x, z, float(DT((x, z))[0]) if e['lev'] else float(np.interp(e['line'].project(p), e['S'], e['y'])), math.atan2(p.y - z, p.x - x), 9 if e['big'] or e['link'] else 7); taken.append((x, z))
     from collections import defaultdict; G = defaultdict(list)
     for x, z in taken: G[int(x // 20), int(z // 20)].append((x, z))
@@ -58,6 +65,7 @@ def main():
         for l in surf.lines(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g):
             X = surf.dens(l.coords, 10); Y = DT(X)
             for i in range(len(X) - 1): m = (X[i] + X[i + 1]) / 2; (R.contains(Point(m)) and O[int(m[0] // CELL), int(m[1] // CELL)]['fence'].append([*X[i].tolist(), float(Y[i]), *X[i + 1].tolist(), float(Y[i + 1]), h, kind]))
+    extras(N, O, put, free, road, RT, I, DT)
     # ---- trees. kinds: 0 ficus, 1 jacaranda, 2 tipuana, 3 eucalyptus, 4 pine, 5 cypress, 6 olive, 7 orange, 8 palm
     T = C.defaultdict(list); tr = lambda k, x, z: T[int(x // 4), int(z // 4)] or (T[int(x // 4), int(z // 4)].append(1), put('tree', x, z, k))
     for r, g in ap.layer('land'):
@@ -101,7 +109,10 @@ def main():
         for q in d.split(';'): q = FIX.get(q.strip(), q.strip()); q in NM and q not in D and D.append(q)
         if not D or any(o[0] == D and math.hypot(o[1] - e['P'][0][0], o[2] - e['P'][0][1]) < 150 for o in done): continue
         done.append((D, *e['P'][0])); Lg = e['line'].length; s = min(12., Lg * .5); p = np.array(e['line'].interpolate(s).coords[0]); u = np.array(e['line'].interpolate(min(Lg, s + 1)).coords[0]) - p; u = u / (np.hypot(*u) + 1e-9); n = np.array([-u[1], u[0]]); y = float(np.interp(s, e['S'], e['y'])); tx_ = [[q, *NM[q]] for q in D[:3]]; rf = [q for q in (e['t'].get('destination:ref') or '').split(';') if q.strip().isdigit()][:2]
-        put('sign', *(p + n * (e['hw'] + e['sh'][1] + 2.2)), y, math.atan2(u[1], u[0]), dict(t=tx_, r=rf, w=0))
+        q = p + n * (e['hw'] + e['sh'][1] + 2.2); z_ = 0
+        while RT.query(Point(q), 'dwithin', 1).size and z_ < 12: q = q + n * .5; z_ += 1
+        if z_ == 12: continue
+        put('sign', *q, y, math.atan2(u[1], u[0]), dict(t=tx_, r=rf, w=0))
         up = [q for q, w in N.at[j] if w == 1 and E[q]['big'] and E[q]['lev'] >= 0]                            # (and over the fast road 250 m before its exit)
         if up and E[up[0]]['one']:
             f = E[up[0]]; z = f['line'].length - 250; seen = {up[0]}
@@ -117,23 +128,106 @@ def main():
             e = E[k]
             if e['kind'] != 'road' or not (e['lf'] if w == 1 else e['lb']) or e['c'] == 'service' or e['line'].length < 12: continue
             X = [max([E[q]['hw'] for q, _ in N.at[n] if q != k] or [4])]; s = min(X[0] + 7, e['line'].length * .6); s = e['line'].length - s if w == 1 else s; p = np.array(e['line'].interpolate(s).coords[0]); u = (np.array(e['line'].interpolate(min(e['line'].length, s + 1)).coords[0]) - p) * (1 if w == 1 else -1); u = u / (np.hypot(*u) + 1e-9); nr = np.array([-u[1], u[0]])
-            put('sig', *(p + nr * (e['hw'] + (e['sh'][1] if w == 1 else e['sh'][0]) + .7)), float(np.interp(s, e['S'], e['y'])) + (.15 if e['walk'] else 0), math.atan2(u[1], u[0]), k, int(w == 0))
+            q = p + nr * (e['hw'] + (e['sh'][1] if w == 1 else e['sh'][0]) + .7); z_ = 0
+            while RT.query(Point(q), 'dwithin', .15).size and z_ < 8: q = q + nr * .5; z_ += 1
+            if z_ == 8: continue
+            put('sig', *q, float(np.interp(s, e['S'], e['y'])) + (.15 if e['walk'] else 0), math.atan2(u[1], u[0]), k, int(w == 0))
     KD = dict(bus_stop='stop', bench='bench', waste_basket='bin', fire_hydrant='hyd', lift_gate='lift', gate='gate', water_tower='wtower', storage_tank='tank', communication_tower='mast', mobile_phone_tower='mast', fountain='fount', toll_booth='booth', silo='silo')
     for r, t, g in I:
         k = KD.get(r['class'])
         if not k or not R.intersects(g): continue
         c = g.centroid; e = near_edge(c.x, c.y); s = e['line'].project(c); q = e['line'].interpolate(s); d = q.distance(c); y = float(DT((c.x, c.y))[0]) if d > e['ht'] + 1 else float(np.interp(s, e['S'], e['y'])) + (.15 if e['walk'] else 0)
         if k == 'stop' and (d < e['hw'] + .2 or d > e['hw'] + 6): x = np.array(c.coords[0]) - np.array(q.coords[0]); x = x / np.hypot(*x) if d > .05 else np.array([1., 0]); m = np.array(q.coords[0]) + x * (e['hw'] + 1.6); c = Point(m)
+        if k in ('stop', 'bench', 'bin', 'hyd') and RT.query(c, 'dwithin', .1).size:      # (on the asphalt as we lay it: to its edge, or not at all)
+            x = np.array(c.coords[0]) - np.array(q.coords[0]); x = x / np.hypot(*x) if np.hypot(*x) > .05 else np.array([1., 0]); c = Point(np.array(q.coords[0]) + x * (e['hw'] + e['sh'][1] + .9))
+            if RT.query(c, 'dwithin', .1).size: continue
         put(k, c.x, c.y, y, math.atan2(q.y - c.y, q.x - c.x), round(math.sqrt(g.area / math.pi), 1))
     # ---- the airfield: lights, signs, stands
     for x, z, k, h in N.air['lights']: put('al', x, z, k, h)
     for k, x, z, h, s in N.air['signs']: put('as', x, z, h, k, s)
     for s in N.air['stands']: put('stand', *s['face'], math.atan2(s['u'][1], s['u'][0]), s['name'], *s['p'])
     for x, z, a, b in N.air['far']: put('rstand', x, z, math.atan2(b, a))
+    # ---- and nothing small is left on a lane, whatever put it there (a big pylon: only moved off it)
+    KL = [k for k in road if E[k]['kind'] == 'road' and not (E[k]['lev'] or E[k]['tn'] or E[k]['br'])]; AS = shapely.STRtree([E[k]['line'].buffer(E[k]['hw'] - .3, cap_style='flat') for k in KL]); cut = C.Counter()
+    for d in O.values():
+        for k in ('lamp', 'bench', 'stop', 'bin', 'hyd', 'scrub', 'tree', 'pole'):
+            if k in d: q = [v for v in d[k] if not AS.query(Point(v[0], v[1]), 'intersects').size]; cut[k] += len(d[k]) - len(q); d[k] = q
+        for v in d.get('pylon', []):
+            for c in AS.query(Point(v[0], v[1]), 'intersects'):
+                e = E[KL[c]]
+                if e['c'] in ('service', 'track'): continue
+                q = np.array(e['line'].interpolate(e['line'].project(Point(v[0], v[1]))).coords[0]); x = np.array(v[:2]) - q; x = x / (np.hypot(*x) + 1e-9); v[0], v[1] = map(float, q + x * (e['ht'] + 1.5)); cut['pylon moved'] += 1
+    print('taken off the lanes', dict(cut))
     O = {k: {a: b for a, b in v.items()} for k, v in O.items()}; pickle.dump(O, open(os.path.join(ap.RAW, 'props.pkl'), 'wb')); c = C.Counter()
     for v in O.values():
         for k, l in v.items(): c[k] += len(l)
     print(c); print(C.Counter(t[2] for v in O.values() for t in v.get('tree', [])))
+def extras(N, O, put, free, road, RT, I, DT):                              # what stands by itself: petrol stations, the field's radio aids, hoardings, noise walls, the roadside's bushes
+    E = N.E; R = N.R; g7 = np.random.default_rng(11); X = lambda k, x, z, a, s=1, y=None: put('extra', x, z, k, y, a, s); H = [(r, g) for r, g in ap.layer('building') if R.intersects(g)]; HT = shapely.STRtree([g for _, g in H]); S = []
+    clear = lambda g: not RT.query(g, 'intersects').size and not HT.query(g, 'intersects').size
+    def rect(x, z, a, x0, x1, z0, z1): return shapely.Polygon([(x + u * math.cos(a) - v * math.sin(a), z + u * math.sin(a) + v * math.cos(a)) for u, v in ((x0, z0), (x1, z0), (x1, z1), (x0, z1))])
+    # petrol stations: where the map draws the canopy itself (the house there is left out: fuel_ids), else at the place's point if there is room beside a road
+    for r, g in H:
+        if ap.tags(r).get('amenity') != 'fuel': continue
+        m = list(g.minimum_rotated_rectangle.exterior.coords); a, b = max(zip(m, m[1:]), key=lambda q: math.dist(*q)); t = math.atan2(b[1] - a[1], b[0] - a[0]); c = g.centroid
+        if not HT.query(rect(c.x, c.y, t, -6, 6, 9, 15), 'intersects').size <= 1: t += math.pi
+        X('canopy', c.x, c.y, t); S.append((c.x, c.y))
+    for r, g in ap.layer('place'):
+        if r.get('basic_category') != 'gas_station' or not R.contains(g) or any(math.hypot(g.x - x, g.y - z) < 130 for x, z in S): continue
+        q = RT.query_nearest(g); e = E[road[int(q[0])]]; s = e['line'].project(g); p, w = (np.array(e['line'].interpolate(min(e['line'].length, max(0, s + k))).coords[0]) for k in (-1, 1)); t = math.atan2(w[1] - p[1], w[0] - p[0]); best = None
+        for i in range(-10, 11):
+            for j in range(-10, 11):
+                x, z = g.x + i * 4, g.y + j * 4; d = math.hypot(i, j) * 4
+                if best and d >= best[0]: continue
+                for f in (t, t + math.pi):
+                    if clear(rect(x, z, f, -12, 12, -7, 16)): best = (d, x, z, f); break
+        if best: X('canopy', *best[1:]); S.append(best[1:3])
+    print('petrol stations', len(S))
+    # the field: a localizer 300 m past the far end of each runway with an instrument approach (12, 26, 21, 08), a wind sock by each touchdown, the radar by its building
+    for n, v in N.air['rw'].items():
+        a, b = np.array(v['a']), np.array(v['b']); u = (b - a) / np.hypot(*(b - a)); m = np.array([-u[1], u[0]]); t = math.atan2(u[1], u[0])
+        for p, d, f in ((b, u, t + math.pi), (a, -u, t)):
+            for k in (300, 260, 220, 180, 140, 340, 90):
+                q = p + d * k
+                if R.contains(Point(q)) and clear(rect(*q, f, -3, 3, -14, 14)): X('localizer', *q, f); break
+            for w in (95, -95, 120, -120, 70, -70):
+                q = p - d * 330 + m * w
+                if clear(Point(q).buffer(4)) and not N.air['all'].contains(Point(q)): X('sock', *q, 0); break
+    for r in range(20, 400, 15):
+        c = [(11461 + r * math.cos(i * .4), 9329 + r * math.sin(i * .4)) for i in range(16)]; c = [p for p in c if clear(Point(p).buffer(9)) and not N.air['all'].intersects(Point(p).buffer(9))]
+        if c: X('radar', *c[0], 0); print('radar', c[0]); break
+    # guard posts inside the airfield's fence, by the gates the roads make in it
+    F = ap.region()[0]; G = []
+    for k in road:
+        e = E[k]; q = F.boundary.intersection(e['line'])
+        for p in ([q] if q.geom_type == 'Point' else list(getattr(q, 'geoms', []))):
+            if p.geom_type != 'Point' or e['kind'] != 'road' or e['big'] or any(math.hypot(p.x - x, p.y - z) < 150 for x, z in G): continue
+            for i in range(24):
+                x, z = p.x + 13 * math.cos(i * .26), p.y + 13 * math.sin(i * .26)
+                if F.contains(Point(x, z)) and clear(Point(x, z).buffer(3)): X('watch', x, z, i * .26); G.append((p.x, p.y)); break
+    print('guard posts', len(G))
+    # along the fast roads: hoardings each 800 m or so; noise walls (4 m, kind 3) where homes stand within 60 m; bushes and dry grass on the verges
+    hm = [g for r, g in H if 60 < g.area < 2500 and (r.get('class') in ('residential', 'apartments', 'house', 'detached', 'semidetached_house', 'terrace') or not r.get('class') and g.area < 420)]; HM = shapely.STRtree(hm); nb = nw = ns = 0; BB = []; fld = F.buffer(40); shapely.prepare(fld)
+    for k in road:
+        e = E[k]
+        if e['kind'] != 'road' or not (e['big'] or e['link'] or e['k'] == 'arterial') or e['lev']: continue
+        P = surf.dens(e['line'].coords, 9); D = np.gradient(P, axis=0); D /= np.hypot(*D.T)[:, None] + 1e-9; n = np.c_[-D[:, 1], D[:, 0]]; S_ = np.r_[0, np.cumsum(np.hypot(*np.diff(P, axis=0).T))]; Y = np.interp(S_, e['S'], e['y']); ed_ = e['hw'] + e['sh'][1]; run = []
+        for i in range(len(P)):
+            for sg in ((1,) if e['one'] else (1, -1)):
+                for _ in range(2 if e['big'] or e['link'] else 1):
+                    d = ed_ + 2.2 + 12 * g7.random() ** 1.4; q = P[i] + n[i] * sg * d + D[i] * g7.uniform(-4, 4)
+                    if free(*q, 1.3) and not fld.contains(Point(q)): put('scrub', *q, int(g7.random() < .3)); ns += 1
+            if not e['big']: continue
+            q = P[i] + n[i] * (ed_ + 2.6); ok = e['t'].get('tunnel') != 'yes' and not RT.query(Point(q), 'dwithin', 1.5).size and not HT.query(Point(q), 'dwithin', 1).size and HM.query(Point(q), 'dwithin', 60).size > 1
+            if ok: run.append((*q, float(Y[i])))
+            if (not ok or i == len(P) - 1) and run:
+                if len(run) > 4:
+                    for a, b in zip(run, run[1:]): R.contains(Point(a[:2])) and (O[int((a[0] + b[0]) / 2 // CELL), int((a[1] + b[1]) / 2 // CELL)]['fence'].append([a[0], a[1], a[2] - .4, b[0], b[1], b[2] - .4, 4.2, 3]), nw := nw + 1)
+                run = []
+            if i % 6 == 3 and not any(math.hypot(P[i][0] - x, P[i][1] - z) < 800 for x, z in BB):
+                q = P[i] + n[i] * (ed_ + 11); t = math.atan2(-D[i][1], -D[i][0]) - .12
+                if R.contains(Point(q)) and clear(Point(q).buffer(7)) and not fld.contains(Point(q)): X('bill%d' % (len(BB) % 4), *q, t); BB.append(tuple(P[i])); nb += 1
+    print('hoardings', nb, 'noise walls', nw, 'scrub', ns)
 def ap_num(v):
     try: return float(str(v).split(';')[0])
     except ValueError: return 0

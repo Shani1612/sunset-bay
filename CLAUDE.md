@@ -33,6 +33,12 @@ frame (`cubeLater`) in the screen's own encoding, so they need no shaders of the
 4. להריץ את הבודק עד **0 שגיאות** לפני commit: `python tools/tlv/roads_check.py tools/tlv/raw-roads-dump.json -v`, ואחריו במשחק עצמו `tools/test/roads_check.sh`. תקלה מסוג חדש: קודם להוסיף אותה לבודק, ואז לתקן את החוק, לא את הכביש הבודד.
 5. לראות את הקווים, גבולות הנתיבים והשגיאות (באדום): `?roads=1`. מה נעשה ולמה: `ROADS_LOG.md`.
 
+## נתב"ג והדרך אליו (`?airport=1`)
+האזור שמדרום לעיר, מאיילון ועד 3 ק"מ סביב השדה, הוא עולם נפרד בגובה אמיתי: `city/airport/airport.js` (משבצות של 500 מ'), `stuff.js` (עצים, עמודים, שלטים, בניינים), `studio.js`
+(`?studio=airport`: מצלמה חופשית וקפיצה למקומות). הכול נבנה מהמפה, לא ביד, לפי הסדר (ב-`tools/tlv/airport/`): `fetch.py` (הורדה ל-`raw-ap`, לא ב-git) → `dtm.py` → `net.py` → `blds.py` → `props.py` →
+`surf.py` (2.5 דקות) → `pack.py`, והבניינים ב-`blender/make_airport.py` ו-`make_airport_kit.py`. לפני commit: `check.py -v` עד 0 שגיאות, ונסיעה במשחק: `tools/test/ap_drive.js`.
+המספרים של הכבישים הם של `road_rules.py`. מה נעשה ולמה: `AIRPORT_LOG.md`.
+
 ## Test tools (`tools/test/`)
 Run these once:
 - `tools/test/setup.sh`, which fetches three.js and makes a `bvenv` with bpy;

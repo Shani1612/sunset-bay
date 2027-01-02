@@ -121,6 +121,16 @@ assert s.count(a) == 1, a
 t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'carmel', 'carmel.js'), encoding='utf-8').read()
 assert '</script' not in t
 s = s.replace(a, '<script>\n' + t + '\n</script>')
+# the airport: its code goes into the page, its models and its one picture come as base64 text
+for n in ('airport', 'stuff', 'studio'):
+    a = '<script src="airport/%s.js"></script>' % n
+    assert s.count(a) == 1, a
+    t = open(os.path.join(os.path.dirname(os.path.abspath(src)), 'airport', n + '.js'), encoding='utf-8').read()
+    assert '</script' not in t
+    s = s.replace(a, '<script>\n' + t + '\n</script>')
+a = "kit:u=>new Promise((a,b)=>gltfA(u,a,b)),pic:u=>Promise.resolve(u),"
+assert s.count(a) == 1, a
+s = s.replace(a, "kit:u=>new Promise((a,b)=>loadB64st(u,a,null,b)),pic:u=>fetch(u+'.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).then(t=>'data:image/png;base64,'+t.trim()),")
 # guns, the police and the robberies: their code goes into the page, and the guns come as base64 text too
 i = s.index("<script>if(!/[?&]rob=0/"); j = s.index("</script>\n", i); t = ''
 for n in re.findall(r'src="rob/(\w+)\.js"', s[i:j]):
@@ -149,10 +159,10 @@ function busBytes(n){const full=n.endsWith('_lod0'),get=u=>fetch(u).then(r=>{if(
   return (full?get('assets/bus/'+n+'.txt'):busPack.then(t=>{const i=t.indexOf('\\n'+n+' ');if(i<0)throw new Error('bus '+n);return t.slice(i+n.length+2,t.indexOf('\\n',i+1));})).then(t=>b64Bytes(t.trim()))
     .then(b=>typeof DecompressionStream==='undefined'?gunz(b).buffer:new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).then(unshuf);}""" + s[j:]
 # the map's squares (some 120 small files): one file, a line each
-a = "function tlvTileJ(t){const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});"
+a = "function tlvTileJ(t){if(t.ap)return Promise.resolve(tlvOrient(t.ap));const get=f=>fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});"
 assert s.count(a) == 1
 s = s.replace(a, """let tilePack=null;
-function tlvTileJ(t){const get=f=>/^t_/.test(f)?(tilePack=tilePack||fetch('assets/tlv/tiles.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).catch(e=>{tilePack=null;throw e;})).then(q=>{const i=q.indexOf('\\n'+f+' ');if(i<0)throw new Error(f);return JSON.parse(q.slice(i+f.length+2,q.indexOf('\\n',i+1)));})
+function tlvTileJ(t){if(t.ap)return Promise.resolve(tlvOrient(t.ap));const get=f=>/^t_/.test(f)?(tilePack=tilePack||fetch('assets/tlv/tiles.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.text();}).catch(e=>{tilePack=null;throw e;})).then(q=>{const i=q.indexOf('\\n'+f+' ');if(i<0)throw new Error(f);return JSON.parse(q.slice(i+f.length+2,q.indexOf('\\n',i+1)));})
     :fetch('assets/tlv/'+f+'.json.txt').then(r=>{if(!r.ok)throw new Error(r.status);return r.json();});""")
 left = re.findall(r"gltfL\.load\([^,]*", s)
 assert not left, left   # (a model left out here would be missing from the page)

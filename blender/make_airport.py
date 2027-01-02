@@ -169,13 +169,13 @@ def canopy(s, b):
 def gate(s, b): canopy(s, b); u = np.array(edge(poly(b))); c = np.array(poly(b).centroid.coords[0]); [s.boxat(c + u * i, tuple(u), (-.9, -1.6), (.9, 1.6), b['g1'], b['g1'] + 2.5, '#dfe0da') or s.boxat(c + u * i, tuple(u), (-.95, -1.65), (.95, 1.65), b['g1'] + 1.1, b['g1'] + 2.1, '#1d2a31', 'met') for i in (-10, 0, 10)]
 TINT = ['#ffffff', '#f4ead8', '#e8eef0', '#f2f0e6', '#dfe6e4']
 def shed(s, b):                                                                # (a cargo or service hall: ribbed walls on a concrete foot, a row of shutters on its long sides, skylights, an office corner)
-    g = poly(b); G = b['g']; H = b['g1'] + max(8.5, min(b['h'], 15)); rg = random.Random(b['id']); t = hexc(rg.choice(TINT)); s.wall(g, G - .6, G + 1.6, 'conc'); s.wall(g, G + 1.6, H, 'corr', t); s.flat(g.buffer(-.3), H - .5, 'seam' if g.area < 9000 else 'roof', t); s.slab(g.difference(g.buffer(-.3)), H - .9, H + .35, 'white', hexc('#c5cacb'), under=False); r = ring(b['o']); u = np.array(edge(g)); stripe = rg.choice(['#3f6f95', '#7a8489', '#4f7f6a', '#a4643c'])
+    g = poly(b); G = b['g']; H = b['g1'] + max(5.5 if b.get('out') else 8.5, min(b['h'], 15)); dh = min(5, H - b['g1'] - 1.2); rg = random.Random(b['id']); t = hexc(rg.choice(TINT)); s.wall(g, G - .6, G + 1.6, 'conc'); s.wall(g, G + 1.6, H, 'corr', t); s.flat(g.buffer(-.3), H - .5, 'seam' if g.area < 9000 else 'roof', t); s.slab(g.difference(g.buffer(-.3)), H - .9, H + .35, 'white', hexc('#c5cacb'), under=False); r = ring(b['o']); u = np.array(edge(g)); stripe = rg.choice(['#3f6f95', '#7a8489', '#4f7f6a', '#a4643c'])
     for a, e in zip(r, r[1:] + r[:1]):
         L = math.dist(a, e); d = np.subtract(e, a) / max(L, .01)
         if L < 14: continue
         s.boxat(a, d, (0, -.05), (L, .05), H - 1.9, H - 1.1, stripe)
         if abs(d @ u) > .9:
-            for k in np.arange(4, L - 8, 9 if g.area > 5000 else 11): p = np.array(a) + d * k - np.array((-d[1], d[0])) * .07; s.quad(tuple(p), tuple(p + d * 5), b['g1'], b['g1'] + 5, 'door', v0=b['g1']); s.boxat(p, d, (-.3, -2.2), (5.3, 0), b['g1'] + 5.1, b['g1'] + 5.3, '#aab0b2', 'met')
+            for k in np.arange(4, L - 8, 9 if g.area > 5000 else 11): p = np.array(a) + d * k - np.array((-d[1], d[0])) * .07; s.quad(tuple(p), tuple(p + d * 5), b['g1'], b['g1'] + dh, 'door', v0=b['g1']); s.boxat(p, d, (-.3, -2.2), (5.3, 0), b['g1'] + dh + .1, b['g1'] + dh + .3, '#aab0b2', 'met')
         else: k0 = L * .1; p = np.array(a) - np.array((-d[1], d[0])) * .08; s.quad(tuple(p + d * k0), tuple(p + d * min(L - 2, k0 + 18)), G + 1.8, G + 6, 'cw', v0=G + 1.8)
     c = np.array(g.centroid.coords[0]); v = np.array((-u[1], u[0]))
     for i in range(-14, 15):
@@ -189,10 +189,37 @@ def hangar(s, b):                                                              #
         for a, k in ((0, 0), (L, 1)): p, r = P(a, t0), P(a, t1); V = [(p[0], h, p[1]), (r[0], h, r[1]), (r[0], arc(t1), r[1]), (p[0], arc(t0), p[1])]; s.face(V if bool(k) != cc else V[::-1], W3 * .95, 'corr', [(t0 / 3, 0), (t1 / 3, 0), (t1 / 3, .5), (t0 / 3, .5)])
     s.wall(Polygon([P(0, 0), P(L, 0), P(L, W), P(0, W)]), G - .6, h, 'corr')
     for k in range(8): a = L * (.06 + .88 * k / 8); s.boxat(P(a, W), tuple(u), (0, -.1 if k % 2 else -.25) if cc else (0, -.3), (L * .108, .35 if k % 2 else .5), b['g1'], h - 1.6, '#aeb8bd' if k % 2 else '#c3cbce', 'met'); s.boxat(P(a, W), tuple(u), (L * .01, .3), (L * .098, .54), h - 5, h - 3, '#26363f', 'met')
+def punched(s, r, y0, n, wide):                                              # (rows of windows, each with its sill; a tall glass strip by the stairs)
+    for a, e in zip(r, r[1:] + r[:1]):
+        L = math.dist(a, e); d = np.subtract(e, a) / max(L, .01)
+        if L < 4: continue
+        st, w = (4.8, 1.75) if wide else (3.2, .8); m = int((L - 1.2) // st); k0 = m // 2 if L > 26 else -1
+        for i in range(m):
+            q = np.array(a) + d * (L / 2 + (i - (m - 1) / 2) * st)
+            if i == k0: s.quad(tuple(q - d * 1.4 - np.array((-d[1], d[0])) * .08), tuple(q + d * 1.4 - np.array((-d[1], d[0])) * .08), y0 - .3, y0 + n * 3.6 - .5, 'cw', v0=y0); continue
+            for f in range(n):
+                y = y0 + 3.6 * f; s.quad(tuple(q - d * w - np.array((-d[1], d[0])) * .05), tuple(q + d * w - np.array((-d[1], d[0])) * .05), y + .95, y + 2.75, 'cw', v0=y); s.boxat(q, d, (-w - .1, -.16), (w + .1, .02), y + .84, y + .95, '#d9d4c6')
+def corner(s, r, y, H):                                                        # (a stone tower at the longest front's end, a little proud of it)
+    i = max(range(len(r)), key=lambda i: math.dist(r[i], r[(i + 1) % len(r)])); a, e = r[i], r[(i + 1) % len(r)]; d = np.subtract(e, a) / math.dist(a, e); n = np.array((-d[1], d[0])); P = [np.array(a) + d * x + n * z for x, z in ((-.3, -.6), (7.2, -.6), (7.2, 5), (-.3, 5))]; g = shapely.Polygon([tuple(p) for p in P]); g = shapely.geometry.polygon.orient(g, 1); s.wall(g, y, H, 'stone'); s.flat(g, H, 'white')
 def office(s, b):                                                             # (floors of window bands, a stone foot, a glass entrance, plant on the roof)
-    g = poly(b); G = b['g']; n = max(2, round(min(b['h'], 24) / 3.6)) if not b['lv'] else min(int(b['lv']), 8); H = b['g1'] + n * 3.6; rg = random.Random(b['id']); t = hexc(rg.choice(TINT)); m = 'cw' if rg.random() < .25 else 'ribbon'; s.wall(g, G - .6, b['g1'] + 3.6, 'stone'); s.wall(g, b['g1'] + 3.6, H, m, t, v0=b['g1'] + 3.6); s.wall(g, H, H + 1.1, 'panel'); s.flat(g, H, 'roof'); s.flat(g.difference(g.buffer(-.3)), H + 1.1, 'white'); s.roofkit(g, H, rg, 260); r = ring(b['o']); L = [math.dist(a, e) for a, e in zip(r, r[1:] + r[:1])]
+    g = poly(b); G = b['g']; n = max(2, round(min(b['h'], 60 if b.get('out') else 24) / 3.6)) if not b['lv'] else min(int(b['lv']), 22); H = b['g1'] + n * 3.6; rg = random.Random(b['id']); t = hexc(rg.choice(TINT)); q_ = rg.random(); m = 'cw' if q_ < .2 else 'ribbon' if q_ < .5 else 'stone' if q_ < .78 else 'white'; s.wall(g, G - .6, b['g1'] + 3.6, 'stone'); s.wall(g, b['g1'] + 3.6, H, m, t if m != 'white' else hexc('#f4f3ee'), v0=b['g1'] + 3.6)
+    if m in ('stone', 'white'): punched(s, ring(b['o']), b['g1'] + 3.6, n - 1, rg.random() < .5)      # (stone or plaster with windows of their own, as most of Airport City's houses)
+    elif q_ < .1 or .2 <= q_ < .3: corner(s, ring(b['o']), b['g1'], H + 1.6)
+    s.wall(g, H, H + 1.1, 'panel'); s.flat(g, H, 'roof'); s.flat(g.difference(g.buffer(-.3)), H + 1.1, 'white'); s.roofkit(g, H, rg, 260); r = ring(b['o']); L = [math.dist(a, e) for a, e in zip(r, r[1:] + r[:1])]
     for i in sorted(range(len(r)), key=lambda q: -L[q])[:2]:
         a, e = r[i], r[(i + 1) % len(r)]; d = np.subtract(e, a) / L[i]; p = np.array(a) - np.array((-d[1], d[0])) * .07; [s.quad(tuple(p + d * k), tuple(p + d * min(L[i], k + 3)), b['g1'] + .9, b['g1'] + 2.9, 'cw', v0=b['g1']) for k in np.arange(3, L[i] - 5, 5)]; q = np.array(a) + d * L[i] / 2; s.boxat(q, d, (-3.5, -3), (3.5, 0), b['g1'] + 3, b['g1'] + 3.3, '#dfe2e2', 'white'); s.boxat(q, d, (-3, -.14), (3, 0), b['g1'], b['g1'] + 2.9, '#14212a', 'met')
+def flats(s, b):                                                              # (a block of flats: floors of plaster with windows, balconies with glass rails in columns, a lobby, heaters and tanks on the roof)
+    g = poly(b); G = b['g']; Y = b['g1']; n = max(2, round(b['h'] / 3.1)) if not b['lv'] else int(b['lv']); H = Y + n * 3.1; rg = random.Random(b['id']); t = hexc(rg.choice(['#f4ecdc', '#efe6d2', '#f6f3ea', '#e9dcc0'])); r = ring(b['o']); s.wall(g, G - .6, Y + 3.1, 'stone'); s.wall(g, Y + 3.1, H, 'plain', hexc('#d8ccb4') * t); s.wall(g, H, H + 1, 'plain', hexc('#cfc3aa') * t); s.flat(g, H, 'roof'); s.flat(g.difference(g.buffer(-.25)), H + 1, 'white'); s.roofkit(g, H, rg, 120)
+    for a, e in zip(r, r[1:] + r[:1]):
+        L = math.dist(a, e); d = np.subtract(e, a) / max(L, .01)
+        if L < 3: continue
+        m = max(1, int(L // 3.4)); bal = {i for i in range(m) if L > 9 and i % 3 == 1}
+        for i in range(m):
+            q = np.array(a) + d * L * (i + .5) / m
+            for f in range(n):
+                y = Y + 3.1 * f
+                if i in bal and f: s.boxat(q, d, (-1.55, -1.5), (1.55, 0), y - .12, y + .08, '#d9d3c4'); s.boxat(q, d, (-1.55, -1.5), (1.55, -1.44), y + .08, y + 1.1, '#8ea4ab', 'met'); s.boxat(q, d, (-1.1, -.04), (1.1, .02), y + .1, y + 2.35, '#1d2a31', 'met')
+                else: s.boxat(q, d, (-.75, -.05), (.75, .02), y + .95, y + 2.3, '#1d2a31' if (i * 7 + f * 3 + len(r)) % 4 else '#b9b6ab', 'met'); s.boxat(q, d, (-.85, -.12), (.85, .02), y + .86, y + .95, '#e2ddd0'); (i + f * 2) % 5 == 0 and s.boxat(q, d, (1, -.4), (1.65, 0), y + .7, y + 1.25, '#d5d8d8')
 def t1(s, b):                                                                 # (terminal 1, the old one: a long low house in several wings, the front's white ribs and its canopy, the apron side's halls)
     g = poly(b); G = b['g']; Y = b['g1']; H = Y + 11.5; s.wall(g, G - .6, Y + 4.2, 'stone'); s.wall(g, Y + 4.2, H, 'ribbon', hexc('#f6f4ee'), v0=Y + 4.2); s.wall(g, H, H + 1.2, 'panel'); s.flat(g, H, 'roof'); s.flat(g.difference(g.buffer(-.4)), H + 1.2, 'white'); s.roofkit(g, H, random.Random(2), 420); r = ring(b['o']); u = np.array(edge(g)); c = np.array(g.centroid.coords[0]); v = np.array((-u[1], u[0]))
     for a, e in zip(r, r[1:] + r[:1]):
@@ -201,7 +228,7 @@ def t1(s, b):                                                                 # 
         p = np.array(a) - np.array((-d[1], d[0])) * .08; s.quad(tuple(p + d * 2), tuple(p + d * (L - 2)), Y, Y + 4.2, 'cw', v0=Y); s.boxat(a, d, (1, -6.5), (L - 1, .1), Y + 4.3, Y + 4.75, '#e4e7e6', 'white'); [s.tube([(*(a + d * k - np.array((-d[1], d[0])) * 5.8)[:1], Y - .3, (a + d * k - np.array((-d[1], d[0])) * 5.8)[1]), (*(a + d * k - np.array((-d[1], d[0])) * 5.8)[:1], Y + 4.3, (a + d * k - np.array((-d[1], d[0])) * 5.8)[1])], .16, '#dfe2e2', 8, 'white', False) for k in np.arange(3, L - 2, 8)]; [s.boxat(np.array(a) + d * k, d, (-.14, -.5), (.14, 0), Y + 4.8, H + .8, '#f1f2ef', 'white') for k in np.arange(3, L - 2, 3)]
     for t in (-110, -40, 30, 100):
         p = c + u * t; q = Point(p).buffer(16, 4).intersection(g); q.area > 300 and (s.wall(q, H, H + 4, 'cw', v0=H), s.slab(q.buffer(1.2), H + 4, H + 4.5, 'white', hexc('#dfe2e2'), mt='seam'))
-FN = dict(hall=hall, core=core, dish=dish, pier=pier, tower=tower, oldtower=oldtower, garage=garage, ramp=lambda s, b: garage(s, b, True), canopy=canopy, gate=gate, shed=shed, hangar=hangar, office=office, t1=t1)
+FN = dict(hall=hall, core=core, dish=dish, pier=pier, tower=tower, oldtower=oldtower, garage=garage, ramp=lambda s, b: garage(s, b, True), canopy=canopy, gate=gate, shed=shed, hangar=hangar, office=office, t1=t1, flats=flats)
 def bake(o):                                                                  # (the sky's shade into the vertices)
     sc = bpy.context.scene; sc.render.engine = 'CYCLES'; sc.cycles.samples = 8 if FAST else 32; w = bpy.data.worlds.new('A'); sc.world = w; w.light_settings.distance = 9; me = o.data; col = me.color_attributes['Col']; base = np.zeros(len(me.loops) * 4, np.float32); col.data.foreach_get('color', base); ao = me.color_attributes.new('AO', 'FLOAT_COLOR', 'CORNER'); me.color_attributes.active_color = ao
     bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; sc.render.bake.target = 'VERTEX_COLORS'; bpy.ops.object.bake(type='AO'); a = np.zeros(len(me.loops) * 4, np.float32); ao.data.foreach_get('color', a); a = a.reshape(-1, 4); b = base.reshape(-1, 4); b[:, :3] *= (.35 + .65 * np.clip(a[:, :1] * 1.15, 0, 1)); col.data.foreach_set('color', b.ravel()); me.color_attributes.remove(ao); me.color_attributes.active_color = me.color_attributes['Col']

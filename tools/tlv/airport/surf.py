@@ -50,13 +50,56 @@ class Net:
             u = e['kind'] == 'road' and e['sh'] == (0, 0) and e['c'] != 'service' and not (e['link'] and e['v'] >= 70)
             if u and not e.get('sw'): m = e['line'].interpolate(.5, normalized=True); u = bool(s.TT.query(m, 'intersects').size or s.BT.query(m, 'dwithin', 30).size)
             e['u'] = int(u and e.get('sw') != 'no'); e['walk'] = (2.2 if e['k'] in ('local',) else 3) if e['u'] else 0; e['ht'] = (max(e['sh']) if e['kind'] == 'road' else 0) + e['hw'] + e['walk']
+        s.taper(); s.LT_ = shapely.STRtree([e['lane'].buffer(.12) for e in s.E]); s.part(); s.GT = shapely.STRtree(s.gaps)
+    def taper(s):                                                          # (where a road goes over into a narrower one: not at once, but over the length the rules give, ROADS_RULES.md 4. e['dl']: how much wider each side is at each point)
+        s.tapers = 0
+        for n, L in s.at.items():
+            L = [q for q in L if s.E[q[0]]['kind'] == 'road']
+            if len(L) != 2 or L[0][0] == L[1][0]: continue
+            (a, x), (b, y) = L; e, f = s.E[a], s.E[b]
+            if e['one'] != f['one'] or e['round'] or f['round'] or e['lev'] != f['lev']: continue
+            if e['w'] > f['w']: e, f, x, y = f, e, y, x
+            q = (f['w'] - e['w']) / 2
+            if q < .25: continue
+            T = min(q * rr.TAPER.get(e['k'], 10), e['line'].length * .8); d = e['S'] if x == 0 else e['S'][-1] - e['S']; e['dl'] = np.maximum(e.get('dl', 0), q * np.clip(1 - d / max(T, .1), 0, 1)); s.tapers += 1
+        for e in s.E:
+            if 'dl' not in e: continue
+            poly = lambda l, r: Polygon(np.concatenate([off(e['P'], r), off(e['P'], l)[::-1]])).buffer(0); h = e['hw'] + e['dl']; l, r = e['sh']
+            e['lane'] = e['lane'].union(poly(-h, h)); e['band'] = e['band'].union(poly(-h - l, h + r)); e['ht'] += float(e['dl'].max())
+    def part(s):                                                           # (two roads side by side at different heights: the lesser one's edge is cut back, .4 m clear, and nothing is filled in between, or one sheet of asphalt would climb from the one to the other. A shoulder gives way to a lane)
+        import hashlib, inspect                                             # (kept between runs: it takes a minute and a half)
+        E = s.E; f_ = os.path.join(ap.RAW, 'part.pkl'); key = hashlib.md5(b''.join(E[k]['P'].tobytes() + E[k]['y'].tobytes() + repr((E[k]['w'], E[k]['lev'], E[k].get('sh'))).encode() for k in range(len(E))) + inspect.getsource(Net.part).encode()).hexdigest()
+        if os.path.exists(f_):
+            o = pickle.load(open(f_, 'rb'))
+            if o['key'] == key:
+                for k, g in o['band'].items(): E[k]['band'] = g
+                s.gaps, s.cuts = o['gaps'], o['cuts']; return
+        old = [e['band'] for e in E]; s.cuts = 0; s.gaps = []; yat = lambda e, P: np.interp(shapely.line_locate_point(e['line'], P), e['S'], e['y'])
+        for lev in (0, 1):
+            K = [k for k, e in enumerate(E) if e['kind'] == 'road' and e['lev'] == lev]; T = shapely.STRtree([E[k]['band'] for k in K])
+            for a, b in T.query(T.geometries, 'dwithin', 9).T:
+                e, f = E[K[a]], E[K[b]]
+                if a == b or lev and e['lay'] != f['lay'] or (f['r'], -f['w'], a) > (e['r'], -e['w'], b) or abs(e['y'].max() - f['y'].min()) < .3 and abs(f['y'].max() - e['y'].min()) < .3: continue      # (e: the lesser)
+                g = e['band'].buffer(4.5).intersection(f['band'].buffer(4.5))
+                if g.area < .05: continue
+                x0, z0, x1, z1 = g.bounds; X, Z = np.meshgrid(np.arange(x0, x1 + 1.5, 1.5), np.arange(z0, z1 + 1.5, 1.5)); P = shapely.points(np.c_[X.ravel(), Z.ravel()]); P = P[shapely.dwithin(P, g, .5)]
+                if not len(P): continue
+                dh = np.abs(yat(e, P) - yat(f, P)); bad = dh > .3
+                for n in {e['i'], e['j']} & {f['i'], f['j']}: bad &= ~(shapely.dwithin(P, Point(s.nodes[n]), e['hw'] + f['hw'] + 3) & (dh < .9))      # (at the junction they share they are one surface)
+                if not bad.any(): continue
+                z = shapely.union_all(shapely.buffer(P[bad], 1.6, quad_segs=2)); f['band'] = f['band'].difference(e['lane'].buffer(.4).difference(f['lane'].buffer(.4)).intersection(z)); e['band'] = e['band'].difference(f['band'].buffer(.4).intersection(z)); s.gaps.append(z); s.cuts += 1
+        pickle.dump(dict(key=key, band={k: e['band'] for k, e in enumerate(E) if e['band'] is not old[k]}, gaps=s.gaps, cuts=s.cuts), open(f_, 'wb'))
 N = None
 def height(X, ks):                                                         # the surface's height at the points X, from the roads ks that make it
     E = N.E; y = np.zeros(len(X)); w = np.zeros(len(X)); P = shapely.points(X)
     L = np.array([E[k]['line'] for k in ks]); T = shapely.STRtree(L); H = np.array([E[k]['ht'] for k in ks]); i, j = T.query(P, 'dwithin', 12); d = shapely.distance(P[i], L[j]) - H[j]; ok = d < 3; i, j, d = i[ok], j[ok], d[ok]
     s = shapely.line_locate_point(L[j], P[i]); v = np.zeros(len(i))
     for q in np.unique(j): m = j == q; e = E[ks[q]]; v[m] = np.interp(s[m], e['S'], e['y'])
-    u = 1 / (.3 + np.maximum(d, 0)) ** 2; np.add.at(y, i, u * v); np.add.at(w, i, u); bad = w == 0; y[~bad] /= w[~bad]
+    if len(i):                                                             # (one road is the point's own: the one whose asphalt it stands on. What lies at another height beside it has no say here)
+        B = np.array([E[k]['band'] for k in ks]); db = np.round(shapely.distance(P[i], B[j]), 1); bw = np.array([E[k]['hw'] + max(E[k]['sh'] if E[k]['kind'] == 'road' else (0, 0)) for k in ks])[j]; rel = (d + H[j]) / bw; db_ = shapely.distance(P[i], B[j]); o = np.lexsort((rel, db, i)); first = o[np.r_[True, i[o][1:] != i[o][:-1]]]; own = np.zeros(len(X)); own[i[first]] = v[first]
+        w_ = np.clip((.5 - np.abs(v - own[i])) / .2, 0, 1)
+    else: w_ = rel = db_ = np.zeros(0)
+    u = w_ / (.3 + db_) ** 2 * (1.4 - np.clip(rel, 0, 1)) ** 2; np.add.at(y, i, u * v); np.add.at(w, i, u); bad = w == 0; y[~bad] /= w[~bad]
     if bad.any():
         q, _ = T.query_nearest(P[bad], return_distance=True, all_matches=False); z = np.zeros(bad.sum())
         for a, b in q.T: e = E[ks[b]]; z[a] = np.interp(e['line'].project(P[bad][a]), e['S'], e['y'])
@@ -115,7 +158,7 @@ def marks(k, E, near, sig, bx):                                             # a 
         elif q['c'] != 'service' or not big: soft.append(q['lane'])
     cut = U(cut); soft = U(soft); o = []
     for d, wd, col, on, of, edge in L:
-        g = LineString(off(P, d)); g = g.difference(cut) if not cut.is_empty else g
+        g = LineString(off(P, d + math.copysign(1, d) * e['dl'] if edge and 'dl' in e else d)); g = g.difference(cut) if not cut.is_empty else g
         if edge and not soft.is_empty:
             x = g.intersection(soft); g = g.difference(soft)
             if e['one'] and big: o += [(h, .3, WH, 3, 1.5) for h in lines(shapely.line_merge(x) if x.geom_type == 'MultiLineString' else x) if h.length > 4]
@@ -159,10 +202,32 @@ def symbols(k, E, sig, cut, bx):                                            # th
                             G = ARROW if 'through' in m else ARR_T if 'right' in m else ARR_T * [-1, 1] if 'left' in m else None
                             if G is not None: put(G, (s - back) if end else L - (s - back), c if end else -c, u)
     return o
+def clear(l, yf, top, skip=()):                                             # (a wall's or a rail's line without what would stand across a lane, at a car's height. yf: its foot's height at points; top: how high it is)
+    E = N.E; cut = []
+    for k in N.LT_.query(l, 'intersects'):
+        e = E[k]
+        if k in skip or e['kind'] != 'road': continue
+        for h in lines(l.intersection(N.LT_.geometries[k])):
+            P = np.array([h.interpolate(t, normalized=True).coords[0] for t in np.linspace(.02, .98, 2 + int(h.length // 12))]); yr = np.interp(shapely.line_locate_point(e['line'], shapely.points(P)), e['S'], e['y']); yw = yf(P); b = (yw + top > yr + .2) & (yw < yr + 1.7)
+            if b.all(): cut.append(h.buffer(.05))
+            elif b.any():
+                for i in np.nonzero(b)[0]: cut.append(shapely.ops.substring(h, max(0, i - .6) / (len(b) - 1), min(1, (i + .6) / (len(b) - 1)), normalized=True).buffer(.05))
+    return lines(l.difference(U(cut))) if cut else [l]
+def level(A, gr, bx, sl):                                                    # (what is filled in between two roads, a corner's rounding say, and would be a steep face: left out)
+    E = N.E
+    for _ in range(5):
+        v, f = tri(crop(A, bx[0] - 20, bx[1] - 20, bx[2] + 20, bx[3] + 20), (bx[0] - 20, bx[1] - 20), sl)
+        if not len(f): break
+        y = height(v, gr); t = np.c_[v[:, 0], y, v[:, 1]][f]; c = np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]); bad = (np.hypot(c[:, 0], c[:, 2]) > .25 * np.abs(c[:, 1])) & (np.ptp(t[:, :, 1], axis=1) > .3)
+        q = U([Polygon(p).buffer(.02) for p in t[bad][:, :, [0, 2]]]).difference(U([E[k]['band'].buffer(.02) for k in gr]))
+        if q.area < .05: break
+        A = U(flatp(A.difference(q.buffer(.03))))
+    return A
 def cell(ij):
     I, J = ij; E = N.E; bx = (I * CELL, J * CELL, I * CELL + CELL, J * CELL + CELL); Bx = box(*bx); M = Mesh(); big = Bx.buffer(70, join_style='mitre')
     ks = [int(k) for k in N.T.query(big, 'intersects')]; R = N.R; gr = [k for k in ks if E[k]['kind'] == 'road' and E[k]['lev'] == 0]; props = []
     nn = [N.nk[q] for q in N.NT.query(big, 'intersects')]; sig = N.sig
+    bend = max([np.abs(e['y'][4:] - 2 * e['y'][2:-2] + e['y'][:-4]).max() for e in (E[k] for k in ks) if e['kind'] == 'road' and len(e['y']) > 8 and e['line'].intersects(Bx)], default=0); sl = 5 if bend > .5 else 10 if bend > .15 else SL      # (a road that bends up or down needs smaller pieces)
     # ---- the asphalt on the ground: one surface, its corners rounded
     A = U([E[k]['band'] for k in gr]); add = []
     for n in nn:
@@ -174,7 +239,8 @@ def cell(ij):
     clos = []
     for q in add:
         if isinstance(q, tuple): _, p, r, h = q; c = p.buffer(h + r * 1.7 + 3); l = A.intersection(c); clos.append(l.buffer(r, quad_segs=6).buffer(-r, quad_segs=6).intersection(c))
-    A = U([A] + clos).simplify(.03); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
+    A = U([A] + clos).simplify(.03); gp = U([N.gaps[q] for q in N.GT.query(big)]); A = A.difference(gp.difference(U([E[k]['band'] for k in gr]))); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
+    A = level(A, gr, bx, sl) if gr else A
     lots = U([N.lots[q][1].buffer(0) for q in N.LT.query(big) if dict(N.lots[q][0].get('source_tags') or []).get('parking', 'surface') in ('surface', 'yes', 'street_side', 'lane')]); rail = U([E[k]['band'] for k in ks if E[k]['kind'] == 'rail' and E[k]['lev'] == 0])
     air = clip_(N.air['all'], big); lots = lots.difference(U([A, house, rail, air]))
     # ---- the pavements and their kerbs
@@ -183,7 +249,8 @@ def cell(ij):
     kerb = W.intersection(A.buffer(.16)); walk = W.difference(A.buffer(.16))
     hk = [k for k in gr] or None; clip = lambda g: g.intersection(Bx)
     gm = {}
-    def lay(name, g, up, ks_, s=SL, X=None):
+    def lay(name, g, up, ks_, s=None, X=None):
+        s = s or sl
         v, f = tri(clip(g), bx, s)
         if not len(f): return
         y = (height(v, ks_) if ks_ else dtm(v)) + up; V = np.c_[v[:, 0], y, v[:, 1]]; M.add(name, V, f, X); gm.setdefault(name, []).append((V, f))
@@ -204,7 +271,7 @@ def cell(ij):
             for h in lines(l.intersection(Bx)): X = dens(h.coords, 10); y = tsample(terr, bx, X); cw = g_.contains(Point(off(X, .05)[len(X) // 2])); M.strip('kerb2', np.c_[X[:, 0], y - .3, X[:, 1]], np.c_[X[:, 0], y + (.26 if g_ is lots else .3), X[:, 1]], flip=cw)
     # ---- the verge: gravel from the asphalt's or the pavement's edge down to the ground
     hard = U([A, W]); ver = hard.boundary.difference(U([lots.buffer(.3), house.buffer(.3)])) if gr else Polygon()
-    V0 = hard.buffer(1.5, join_style='round', quad_segs=2).difference(U([hard, lots, rail, air])) if gr else Polygon(); v, f = tri(clip(V0), bx)
+    V0 = hard.buffer(1.5, join_style='round', quad_segs=2).difference(U([hard, lots, rail, air])) if gr else Polygon(); v, f = tri(clip(V0), bx, sl)
     if len(f):
         hb = hard.boundary; shapely.prepare(hb); d = shapely.distance(hb, shapely.points(v)); y = height(v, gr); w = W.buffer(.05); iw = shapely.contains_xy(W.buffer(.1), v) if not W.is_empty else np.zeros(len(v), bool); M.add('verge', np.c_[v[:, 0], y + np.where(iw, .15, 0) - np.clip(d / 1.5, 0, 1) * .55, v[:, 1]], f)
     # ---- the bridges: what joins at one height is one deck
@@ -216,20 +283,20 @@ def cell(ij):
             for n in (E[k]['i'], E[k]['j']):
                 for q, _ in N.at[n]:
                     if q not in seen and q in todo and E[q]['lay'] == E[k]['lay'] and E[q]['kind'] == E[k]['kind']: seen.add(q); S.append(q)
-        kd = E[k0]['kind']; D = U([E[k]['line'].buffer(E[k]['ht'] + .45, cap_style='flat') for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); th = 1.3
+        kd = E[k0]['kind']; D = U([E[k]['line'].buffer(E[k]['ht'] + .45, cap_style='flat') for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); D = D.difference(gp.difference(U([E[k]['band'] for k in S]))) if kd == 'road' else D; D = level(D, S, bx, sl) if kd == 'road' else D; th = 1.3
         ends = U([LineString([off(E[k]['P'], -E[k]['ht'] - 1)[z], off(E[k]['P'], E[k]['ht'] + 1)[z]]).buffer(.3) for k in S for z, n in ((0, E[k]['i']), (-1, E[k]['j'])) if any(q not in S for q, _ in N.at[n]) or len(N.at[n]) == 1])
         top = U([E[k]['band'] for k in S]) if kd == 'rail' else D
-        lay('deckr' if kd == 'rail' else 'asph', D, 0, S); v, f = tri(clip(D), bx)
+        lay('deckr' if kd == 'rail' else 'asph', D, 0, S); v, f = tri(clip(D), bx, sl)
         if not len(f): continue
         y = height(v, S); M.add('conc', np.c_[v[:, 0], y - th, v[:, 1]], f[:, ::-1])
         rim = D.boundary.difference(ends)
         for l in lines(shapely.line_merge(rim) if rim.geom_type == 'MultiLineString' else rim):
-            for h in lines(l.intersection(Bx)):
+            for h in (q for w in lines(l.intersection(Bx)) for q in clear(w, lambda P: height(P, S), 1.05)):
                 X = dens(h.coords, 8); y = height(X, S); inn = np.array([shapely.get_coordinates(p)[0] for p in shapely.ops.nearest_points(shapely.MultiPoint(X), X)[:0]]) if 0 else None
                 ccw = D.contains(Point(off(X, .1)[len(X) // 2])); i_ = off(X, .28 if ccw else -.28); Y = lambda q, a: np.c_[q[:, 0], y + a, q[:, 1]]; ph = 1.05
                 M.strip('conc', Y(X, -th), Y(X, ph), flip=ccw); M.strip('conc', Y(X, ph), Y(i_, ph), flip=ccw); M.strip('conc', Y(i_, ph), Y(i_, 0), flip=ccw); props.append(('wall', X, y, ph))
         for k in S:                                                         # the piers, none on a road below
-            e = E[k]; g = e['line']; L = g.length; low = [q for q in ks if E[q]['lay'] < e['lay'] and q not in S]; bad = U([E[q]['band'].buffer(1.2) for q in low])
+            e = E[k]; g = e['line']; L = g.length; low = [q for q in ks if q not in S and E[q]['kind'] != 'dirt']; LB = [E[q]['band'].union(E[q]['lane']).buffer(1.2) for q in low]; LB = shapely.STRtree(LB)
             m = int(L // 24)
             for i in range(1, m + 1):
                 s = L * i / (m + 1)
@@ -237,7 +304,8 @@ def cell(ij):
                     p = g.interpolate(s + dv)
                     a, b = g.interpolate(max(0, s + dv - 1)).coords[0], g.interpolate(min(L, s + dv + 1)).coords[0]; t = np.subtract(b, a); t = t / (np.hypot(*t) + 1e-9); nr = np.array([-t[1], t[0]]); hw = e['hw'] * .62
                     Q = Polygon([np.array(p.coords[0]) + t * u * .6 + nr * v_ * hw for u, v_ in ((-1, -1), (1, -1), (1, 1), (-1, 1))])
-                    if not Q.intersects(bad): break
+                    yq = float(np.interp(g.project(p), e['S'], e['y'])); c_ = Q.centroid
+                    if not any(np.interp(E[low[q]]['line'].project(c_), E[low[q]]['S'], E[low[q]]['y']) < yq - 1.2 for q in LB.query(Q, 'intersects')): break
                 else: continue
                 if not Bx.contains(p): continue
                 yt = float(np.interp(g.project(p), e['S'], e['y'])) - th; yb = float(tsample(terr, bx, np.array(p.coords))[0]) - 1
@@ -245,21 +313,37 @@ def cell(ij):
                 c = np.array(Q.exterior.coords)[:-1]
                 for z in range(4): a, b = c[z], c[(z + 1) % 4]; M.add('conc', [(a[0], yb, a[1]), (b[0], yb, b[1]), (b[0], yt, b[1]), (a[0], yt, a[1])], [(0, 2, 1), (0, 3, 2)])
                 props.append(('pier', c, yb, yt))
-    # ---- the tunnels: walls, a ceiling, a headwall
+    # ---- the tunnels: walls, a ceiling, a headwall. None of it comes up through a road that passes over: kept .15 under that road's surface
+    def cover(X, lay):
+        X = np.asarray(X, float); t = np.full(len(X), 1e9); i, j = CT.query(shapely.points(X), 'intersects') if len(CK) else ((), ())
+        for q in np.unique(j):
+            e = E[CK[q]]
+            if e['lay'] <= lay: continue
+            m = i[j == q]; t[m] = np.minimum(t[m], np.interp(shapely.line_locate_point(e['line'], shapely.points(X[m])), e['S'], e['y']) - .15)
+        return t
+    CK = [k for k in ks if E[k]['lev'] == 0 and E[k]['kind'] == 'road']; CT = shapely.STRtree([E[k]['line'].buffer(E[k]['ht'] + .6, cap_style='flat') for k in CK])
     for k in ks:
         e = E[k]
         if e['lev'] != -1 or e['kind'] == 'dirt' or e['lay'] == 0: continue
-        B = e['line'].buffer(e['ht'] + .4, cap_style='flat'); lay('asph' if e['kind'] == 'road' else 'deckr', B, 0, [k]); v, f = tri(clip(B), bx)
-        if len(f): M.add('conc', np.c_[v[:, 0], height(v, [k]) + 5.4, v[:, 1]], f[:, ::-1])
+        B = e['line'].buffer(e['ht'] + .4, cap_style='flat'); lay('asph' if e['kind'] == 'road' else 'deckr', B, 0, [k]); v, f = tri(clip(B), bx, sl)
+        if len(f): M.add('conc', np.c_[v[:, 0], np.minimum(height(v, [k]) + 5.4, cover(v, e['lay'])), v[:, 1]], f[:, ::-1])
         for sg in (-1, 1):
-            h = lines(LineString(off(e['P'], sg * (e['ht'] + .4))).intersection(Bx))
-            for l in h: X = np.array(l.coords); y = height(X, [k]); M.strip('conc', np.c_[X[:, 0], y - .1, X[:, 1]], np.c_[X[:, 0], y + 5.4, X[:, 1]], flip=sg > 0); props.append(('wall', X, y, 5.4))
+            h = [q for w in lines(LineString(off(e['P'], sg * (e['ht'] + .4))).intersection(Bx)) for q in clear(w, lambda P: height(P, [k]), 5.4, (k,))]
+            for l in h:
+                X = dens(l.coords, 3); y = height(X, [k]); t = np.minimum(y + 5.4, cover(X, e['lay'])); M.strip('conc', np.c_[X[:, 0], y - .1, X[:, 1]], np.c_[X[:, 0], np.maximum(t, y - .1), X[:, 1]], flip=sg > 0); i0 = 0
+                for i in range(1, len(X)):                                 # (what stops a car: runs of one height)
+                    hh = min(t[i0:i + 1] - y[i0:i + 1])
+                    if i == len(X) - 1 or i - i0 >= 8 or abs(min(t[i] - y[i], t[i + 1] - y[i + 1]) - hh) > .3:
+                        if hh > 1.2: props.append(('wall', X[i0:i + 1], y[i0:i + 1], float(hh)))
+                        i0 = i
         for z, d in ((0, 1), (-1, -1)):
             p = e['P'][z]
             if not Bx.contains(Point(p)) or any(E[q]['lev'] == -1 and q != k for q, _ in N.at[e['i'] if z == 0 else e['j']]): continue
             l, r = off(e['P'], -e['ht'] - 9)[z], off(e['P'], e['ht'] + 9)[z]; l1, r1 = off(e['P'], -e['ht'] - .4)[z], off(e['P'], e['ht'] + .4)[z]; y = e['y'][z]; yt = max(float(dtm(np.array([p]))[0]) + .9, y + 6)
             for a, b, y0, y1 in ((l, l1, y - .6, yt), (r1, r, y - .6, yt), (l1, r1, y + 5.4, yt)):
-                F = [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)]; M.add('conc', [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])], F)
+                F = [(0, 1, 2), (0, 2, 3), (0, 2, 1), (0, 3, 2)]; X = dens([a, b], 1.5); c = (X[1:] + X[:-1]) / 2; t = np.minimum(y1, np.minimum(cover(c, e['lay']), np.minimum(cover(X[1:], e['lay']), cover(X[:-1], e['lay']))))
+                for q in range(len(c)):
+                    if t[q] > y0 + .3: a, b = X[q], X[q + 1]; M.add('conc', [(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], t[q], b[1]), (a[0], t[q], a[1])], F)
     # ---- the railway: ballast, and the track as one band (its picture drawn by the game)
     for k in ks:
         e = E[k]
@@ -307,11 +391,11 @@ def cell(ij):
         e = E[k]
         if not e['big'] and not (e['link'] and e['sh'] != (0, 0)): continue
         for sg, d in ((1, e['hw'] + e['sh'][1] + .55), (-1, e['hw'] + e['sh'][0] + .55)):
-            l = LineString(off(e['P'], sg * d)); g = l.difference(busy); med = False
+            l = LineString(off(e['P'], sg * (d + e.get('dl', 0)))); g = l.difference(busy); med = False
             for h in lines(shapely.line_merge(g) if g.geom_type == 'MultiLineString' else g):
                 if h.length < 8: continue
                 if sg < 0 and e['one'] and not e['link']: med = any(q != k and E[q]['one'] and E[q]['r'] == e['r'] and E[q]['lev'] == 0 for q in N.T.query(h.interpolate(.5, normalized=True), 'dwithin', 24))
-                for h in lines(h.intersection(Bx)):
+                for h in (q for w in lines(h.intersection(Bx)) for q in clear(w, lambda P: height(P, gr), .8)):
                     X = dens(h.coords, 8); y = height(off(X, -sg * .6), gr) if len(X) > 1 else 0; Y = lambda D, a: np.c_[D[:, 0], y + a, D[:, 1]]
                     if med:
                         prof = [(.3, -.3), (.3, .08), (.13, .3), (.09, .85), (-.09, .85), (-.13, .3), (-.3, .08), (-.3, -.3)]

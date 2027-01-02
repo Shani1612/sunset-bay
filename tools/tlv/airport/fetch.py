@@ -37,7 +37,7 @@ def tags():
         for r in ap.raw(n):
             for s in r['sources']:
                 if s['dataset'] == 'OpenStreetMap' and s['record_id']: I[s['record_id'][0]].add(int(s['record_id'][1:].split('@')[0]))
-    opn(); n = F.nstripes; k0 = int(n * .72); ws = sorted(I['w']); J = []
+    opn(); n = F.nstripes; k0 = int(n * .6); ws = sorted(I['w']); J = []
     with Pool(12, opn) as P:
         H = P.map(first, range(k0, n), chunksize=8)
         for q, (t, a, b) in enumerate(H):

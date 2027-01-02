@@ -123,8 +123,16 @@ def canopy():                                                                # (
     for x in (-7, 7):
         b.box((x - 2.6, 0, -.6), (x + 2.6, .15, .6), '#b5b2a8')
         for u in (-1.4, 1.4): b.box((x + u - .45, .15, -.3), (x + u + .45, 1.9, .3), '#f0f1ef'); b.box((x + u - .35, 1.15, -.31), (x + u + .35, 1.65, .31), '#1c262b', 'ap_gl'); b.box((x + u - .46, .5, -.31), (x + u + .46, .8, .31), '#1f7a5c'); [b.tube([(x + u + s * .46, 1.3, 0), (x + u + s * .6, .9, 0), (x + u + s * .5, .5, 0)], .03, '#111', 5) for s in (-1, 1)]
-    b.box((-6, 0, 9), (6, 3.6, 15), '#e9ebe8', top='#bfc3c1'); b.box((-5.6, .3, 8.97), (5.6, 2.7, 9.0), '#1b262c', 'ap_gl'); b.box((-6.1, 2.9, 8.9), (6.1, 3.5, 9.0), '#1f7a5c'); [b.box((x - .05, .3, 8.93), (x + .05, 2.7, 9), '#dfe1df') for x in np.linspace(-5.6, 5.6, 8)]; add(b, 'canopy')
-for f in (watch, booth, lift, shelter, water, tank, silo, sock, loc, antenna, radar, canopy): f()
+    b.box((-6, 0, 9), (6, 3.6, 15), '#e9ebe8', top='#bfc3c1'); b.box((-5.6, .3, 8.97), (5.6, 2.7, 9.0), '#1b262c', 'ap_gl'); b.box((-6.04, 2.9, 8.95), (6.04, 3.3, 15.04), '#1f7a5c'); b.box((-1, 0, 15), (.1, 2.2, 15.05), '#8d9498'); b.box((2, 1, 15), (4.4, 2, 15.6), '#c9cdcf'); b.box((-5.2, 3.6, 10.2), (-3.4, 4.5, 11.6), '#cfd3d4'); b.box((-6.1, 2.9, 8.9), (6.1, 3.5, 9.0), '#1f7a5c'); [b.box((x - .05, .3, 8.93), (x + .05, 2.7, 9), '#dfe1df') for x in np.linspace(-5.6, 5.6, 8)]; add(b, 'canopy')
+def bill():                                                                   # (a roadside hoarding, 12 x 4 m on one mast, its pictures are the game's; lamps under it)
+    b = MB(); b.tube([(-.35, -.5, 0), (-.35, 8.2, 0)], [.42, .36], '#8b9195', 12, 'ap_met'); b.box((-.35, 8, -6.1), (.0, 12.2, 6.1), '#c9cccd'); b.box((-.75, 7.5, -6.2), (.75, 7.62, 6.2), '#6f7679', 'ap_met')
+    for z in (-4.5, -1.5, 1.5, 4.5): b.bar((0, 7.6, z), (1.5, 7.5, z), .05, '#6f7679', 'ap_met'); b.box((1.35, 7.42, z - .25), (1.6, 7.6, z + .25), '#e9ecec'); b.face([(1.36, 7.61, z - .22), (1.36, 7.61, z + .22), (1.58, 7.61, z + .22), (1.58, 7.61, z - .22)], '#fff3d8', 'ap_lit')
+    add(b, 'bill')
+def tuft():                                                                   # (dry grass and thistles of the roadsides)
+    b = MB(); g = random.Random(5)
+    for i in range(46): a = g.uniform(0, 6.28); r = .55 * g.random() ** .7; h = g.uniform(.35, .95); x, z = math.cos(a) * r, math.sin(a) * r; q = g.uniform(0, 6.28); w = g.uniform(.02, .05); lx, lz = x * (1 + h * .7) + g.uniform(-.12, .12), z * (1 + h * .7) + g.uniform(-.12, .12); c = g.choice(['#b9a468', '#c7b47c', '#a8955a', '#8f8f4c', '#d2c190']); b.face([(x - math.cos(q) * w, -.05, z - math.sin(q) * w), (x + math.cos(q) * w, -.05, z + math.sin(q) * w), (lx, h, lz)], c); b.face([(x + math.cos(q) * w, -.05, z + math.sin(q) * w), (x - math.cos(q) * w, -.05, z - math.sin(q) * w), (lx, h, lz)], c)
+    add(b, 'tuft')
+for f in (watch, booth, lift, shelter, water, tank, silo, sock, loc, antenna, radar, canopy, bill, tuft): f()
 def car(n, L, H, hood, cabin, rear, w=.88):                                       # (a light car for the car parks, some 180 triangles: body by a side outline, glass, wheels)
     b = MB(); h = L / 2; by = .32; bl = .86 if H < 1.55 else .98; low = [(-h, by + .1), (-h + .12, by), (h - .1, by), (h, by + .12), (h - .02, bl - .22), (h - .25, bl - .1), (hood, bl), (rear, bl + .02), (-h + .05, bl - .04)]
     b.prism(low, -w, w, '#ffffff', 'ap_body'); R = [(hood, bl), (cabin[1], H), (cabin[0], H), (rear, bl + .02)]; wi, wt = w - .03, w - .2; P = lambda q, z: (q[0], q[1], z)
@@ -190,6 +198,7 @@ def treeob(n, ic, ib, H, trunk, blobs, cards, size, hang, seed, lean=.4):       
         for li in p_.loop_indices: co = np.array(me.vertices[me.loops[li].vertex_index].co); e = co - C if leafy else np.array(p_.normal); N_[li] = tuple(e / (np.linalg.norm(e) + 1e-9))
     me.normals_split_custom_set(N_); OB.append(o); return o
 TR = [treeob('euc', 0, 5, 15, (.34, 5), [((1.2, 9, .4), (2.4, 2.6, 2.3)), ((-1.5, 10.5, -.6), (2.2, 2.8, 2.2)), ((.3, 12.8, .5), (2.2, 2.2, 2.1)), ((.2, 8, -1.8), (1.8, 1.8, 1.7))], 230, 2.0, .9, 3), treeob('oli', 1, 6, 5, (.3, 1.5), [((.8, 3.2, .3), (1.7, 1.4, 1.6)), ((-.9, 3.4, -.4), (1.7, 1.4, 1.6))], 150, 1.2, .1, 8, .25), treeob('cit', 2, 6, 3.4, (.1, .7), [((0, 1.9, 0), (1.55, 1.45, 1.55))], 84, 1.1, .1, 4, .08), treeob('pin', 3, 6, 11, (.24, 5), [((.7, 7.4, .3), (2.5, 1.5, 2.3)), ((-.9, 8.7, -.4), (2.3, 1.5, 2.2)), ((.1, 10, .1), (1.7, 1.2, 1.7))], 190, 1.6, 0, 12, .5), treeob('cyp', 4, 6, 11, (.14, .6), [((0, 2.6, 0), (.85, 2.3, .85)), ((0, 5.2, 0), (.8, 2.8, .8)), ((0, 8, 0), (.55, 2.8, .55))], 130, 1.35, -.9, 6, .05)]
+treeob('bush', 2, 6, 1.5, (.05, .25), [((.2, .75, .1), (.95, .65, .9)), ((-.4, .6, -.3), (.7, .5, .7))], 34, .85, .05, 11, .05)
 export(OUT + 'kit.glb', OB)
 for o in OB: print(o.name, sum(len(p.vertices) - 2 for p in o.data.polygons), end='; ')
 print(os.path.getsize(OUT + 'kit.glb') // 1024, 'KB')

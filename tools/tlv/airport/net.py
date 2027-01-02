@@ -34,11 +34,15 @@ def read():
         for (a, i), (b, j) in zip(cuts, cuts[1:]):
             if (b - a) * L < .05: continue
             mid = (a + b) / 2; src = [q for q in s['sources'] if q.get('between') is None or q['between'][0] <= mid <= q['between'][1]]
+            src = [q for q in src if (q.get('record_id') or '')[:1] == 'w'] or src      # (the way's own tags, not those of a bus or road route it is part of)
             t = ap.tags(dict(sources=src)) if src else {}
             if 'construction' in t and t.get('highway') == 'construction' or t.get('railway') in ('construction', 'proposed', 'abandoned', 'disused'): continue
             p = shapely.ops.substring(g, a, b, normalized=True)
             if p.length < .05 or not RP.intersects(p.interpolate(.5, normalized=True)): continue
-            if not t: miss[c] += 1
+            if not t:                                                         # (a way whose tags did not come: what Overture itself keeps of them)
+                miss[c] += 1; fl = [v for q in (s.get('rail_flags' if rail else 'road_flags') or []) if not q.get('between') or q['between'][0] <= mid <= q['between'][1] for v in q['values']]; lv = [q['value'] for q in s.get('level_rules') or [] if not q.get('between') or q['between'][0] <= mid <= q['between'][1]]
+                if 'is_under_construction' in fl: continue
+                t = {**({'bridge': 'yes'} if 'is_bridge' in fl else {}), **({'tunnel': 'yes'} if 'is_tunnel' in fl else {}), **({'layer': str(lv[0])} if lv else {})}
             out.append(dict(i=i, j=j, g=list(p.coords), t=t, c='rail' if rail else c, link=lk, name=(s['names'] or {}).get('primary'), dest=s.get('destinations')))
         E += out
     print('pieces', len(E), 'without tags', dict(miss)); return E
@@ -146,7 +150,7 @@ def cityjoin(E):                                                           # (wh
                 e['P'] = resample(P, 4)
         out.append(e)
     print('joins with the old city', sorted(k for k in J2 if k[0] == 'c')); return out
-def heights(E):
+def heights(E, level=False):
     idx = {}; X = []; n = 0
     for e in E:
         m = len(resample(e['P'], 8)) if 'P' in e else 0; e['Q'] = Q = resample(e['P'], 8); I = np.zeros(len(Q), int)
@@ -192,8 +196,24 @@ def heights(E):
         for p in getattr(q, 'geoms', [q]):
             p = p.centroid; i = lambda e, l: min(int(l.project(p) / e['ds']), len(e['I']) - 2); t = lambda e, l: l.project(p) / e['ds'] - i(e, l)
             ia, ib, ta, tb = i(e, G[a]), i(f, G[b]), min(1, t(e, G[a])), min(1, t(f, G[b])); over.append(((e['I'][ia], e['I'][ia + 1], f['I'][ib], f['I'][ib + 1]), (1 - ta, ta, tb - 1, -tb), 7.2 if f['k'] == 'rail' else 6.2, a, b))
-    print('unknown heights', n, 'crossings over one another', len(over)); base = len(rhs); act = set(range(len(over))); h = g.copy()
-    for it in range(6):
+    if level:                                                              # (two roads that cross on the ground, and the map has no node there: one surface)
+        lane = [g.buffer(e['w'] / 2 + .2, cap_style='flat') for g, e in zip(G, E)]; TL = shapely.STRtree(lane); yat = lambda e, l, p: np.interp(l.project(p), np.r_[0, np.cumsum(np.hypot(*np.diff(e['P'], axis=0).T))], e['y']); m = 0
+        for a, b in TL.query(lane, predicate='intersects').T:              # (and so wherever their lanes lie over one another)
+            e, f = E[a], E[b]
+            if a >= b or 'rail' in (e['k'], f['k']) or 'track' in (e['type'], f['type']) or e['br'] or e['tn'] or f['br'] or f['tn']: continue
+            q = lane[a].intersection(lane[b])
+            for o in getattr(q, 'geoms', [q]):
+                if o.geom_type != 'Polygon' or o.area < .5: continue
+                s = [G[a].project(Point(c)) for c in o.exterior.coords]
+                for t in np.linspace(min(s), max(s), int((max(s) - min(s)) // 6) + 2):
+                    p = G[a].interpolate(t); p = shapely.ops.nearest_points(o, p)[0]
+                    if 'y' in e and 'y' in f and abs(yat(e, G[a], p) - yat(f, G[b], p)) > 2.5: continue
+                    ia, ib = (min(int(l.project(p) / r['ds']), len(r['I']) - 2) for r, l in ((e, G[a]), (f, G[b]))); ta, tb = min(1, G[a].project(p) / e['ds'] - ia), min(1, G[b].project(p) / f['ds'] - ib)
+                    add((e['I'][ia], e['I'][ia + 1], f['I'][ib], f['I'][ib + 1]), (1 - ta, ta, tb - 1, -tb), 0, 14); m += 1
+        print('lanes over one another, held at one height', m)
+        base = len(rhs)
+    print('unknown heights', n, 'crossings over one another', len(over)); base = len(rhs); act = set(range(len(over))); h = g.copy(); pull = {}
+    for it in range(24 if level else 9):
         rw, cl, vl, rh = rows[:], cols[:], vals[:], rhs[:]; q = base
         for k in act:
             ix, v, c, _, _ = over[k]
@@ -202,17 +222,48 @@ def heights(E):
         # a slope over what its class allows pulls straight
         for e in E:
             I = e['I']; s = np.abs(np.diff(h[I])) / max(e['ds'], 1); lim = .035 if e['k'] == 'rail' else .05 if e['k'] == 'motorway' else .065 if e['k'] in ('link', 'arterial') else .1
-            for k in np.nonzero(s > lim)[0]:
-                if it: rw += [q, q]; cl += [I[k], I[k + 1]]; d = h[I[k + 1]] - h[I[k]]; vl += [-6, 6]; rh.append(6 * math.copysign(lim * .9 * e['ds'], d)); q += 1
+            if it: pull.update({(id(e), k): math.copysign(1, h[I[k + 1]] - h[I[k]]) for k in np.nonzero(s > lim)[0]})
+            for k in range(len(s)):                                       # (once pulled it stays so: else it springs back in the next round)
+                if (id(e), k) in pull: rw += [q, q]; cl += [I[k], I[k + 1]]; vl += [-9, 9]; rh.append(9 * pull[id(e), k] * lim * .92 * e['ds']); q += 1
         M = sp.csr_matrix((vl, (rw, cl)), shape=(q, n)); h = sl.spsolve((M.T @ M + sp.eye(n) * 1e-9).tocsc(), M.T @ np.array(rh)); gap = [np.dot(h[list(o[0])], o[1]) for o in over]; act = {k for k, o in enumerate(over) if gap[k] < o[2] + .02 or k in act and gap[k] < o[2] + .05}
     print('least room under a bridge', round(min(gap), 2), 'under 5.5 m:', sum(v < 5.5 for v in gap), 'steepest', {k: round(max(np.abs(np.diff(h[e['I']])).max() / max(e['ds'], 2) for e in E if e['k'] == k), 3) for k in set(e['k'] for e in E)}, 'off the ground by', np.percentile(h - g, [1, 10, 50, 90, 99]).round(1))
     for o, v in sorted(zip(over, gap), key=lambda q: q[1])[:8]: print('  ', round(v, 1), [(E[i]['type'], E[i]['name'], E[i]['lay']) for i in o[3:]], X[o[0][0]].round())
     for e in E:
         y = h[e['I']]; d = np.linspace(0, 1, len(y)); e['y'] = np.interp(np.linspace(0, 1, len(e['P'])), d, y)
+def bridges(E):                                                            # (where one road is well above another and the map has no bridge there, as just past a bridge's mapped end: the upper one is a bridge as far as it is over the lower)
+    G = [LineString(e['P']) for e in E]; T = shapely.STRtree(G); cut = C.defaultdict(list); yat = lambda k, p: np.interp(G[k].project(p), np.r_[0, np.cumsum(np.hypot(*np.diff(E[k]['P'], axis=0).T))], E[k]['y'])
+    lane = [g.buffer(e['w'] / 2 + .3, cap_style='flat') for g, e in zip(G, E)]; T = shapely.STRtree(lane)
+    for a, b in T.query(lane, predicate='intersects').T:
+        e, f = E[a], E[b]
+        if a == b or 'rail' in (e['k'], f['k']) or 'track' in (e['type'], f['type']) or e['br'] or e['tn'] or f['br'] or f['tn'] or {e['i'], e['j']} & {f['i'], f['j']}: continue
+        q = lane[a].intersection(lane[b])
+        for p in getattr(q, 'geoms', [q]):
+            if p.geom_type != 'Polygon' or p.area < 1 or yat(a, p.centroid) - yat(b, p.centroid) < 2.5: continue
+            s = [G[a].project(Point(c)) for c in p.exterior.coords]; cut[a].append((min(s) - 2, max(s) + 2, f['lay'] + 1))
+    out = []; n = 0
+    for k, e in enumerate(E):
+        if k not in cut: out.append(e); continue
+        L = G[k].length; I = []
+        for a, b, l in sorted(cut[k]):
+            a, b = 0 if a < 8 else a, L if b > L - 8 else b
+            if I and a < I[-1][1] + 8: I[-1] = (I[-1][0], max(b, I[-1][1]), max(l, I[-1][2]))
+            else: I.append((a, b, l))
+        S = [0.]; B = []
+        for a, b, l in I:
+            if a > S[-1]: S.append(a); B.append(None)
+            S.append(b); B.append(l)
+        if S[-1] < L: S.append(L); B.append(None)
+        node = [e['i']] + [f'b{k}_{i}' for i in range(1, len(S) - 1)] + [e['j']]
+        for i, l in enumerate(B):
+            p = dict(e); p['P'] = resample(np.array(shapely.ops.substring(G[k], S[i], S[i + 1]).coords), 4); p['i'], p['j'] = node[i], node[i + 1]; p['y'] = np.interp(S[i] + np.r_[0, np.cumsum(np.hypot(*np.diff(p['P'], axis=0).T))], np.r_[0, np.cumsum(np.hypot(*np.diff(e['P'], axis=0).T))], e['y'])
+            if l is not None: p['br'] = 1; p['lay'] = max(e['lay'], l); n += 1
+            if 'turn' in p and i < len(B) - 1 and e['one']: p['turn'] = None
+            out.append(p)
+    print('bridges the map leaves out', n); return out
 def main():
     E = read(); profile(E); E = join(E)
     for e in E: smooth(e)
-    beside(E); E = cityjoin(E); E = [e for e in E if len(e['P']) > 1 and LineString(e['P']).length > .3]; heights(E)
+    beside(E); E = cityjoin(E); E = [e for e in E if len(e['P']) > 1 and LineString(e['P']).length > .3]; heights(E); E = bridges(E); heights(E, True)
     for e in E:
         for k in ('I', 'Q', 'g', 'x'): e.pop(k, None)
     ap.save('net', E); print('roads', len(E), 'km', round(sum(LineString(e['P']).length for e in E) / 1000), C.Counter(e['k'] for e in E))
