@@ -34,7 +34,7 @@ piece out toward -y (the game's +z, out of the wall), z up. A piece's plaster pa
   Pergola      a roof pergola 3 x 3 m, 2.4 m tall: posts, beams, slats
   StairDoor    the roof door of a stair house: a steel door in its frame, a little canopy
 """
-import bpy, sys, os, math
+import bpy, bmesh, sys, os, math, random
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import propkit as K
 from propkit import Build, RX, RY, RZ
@@ -42,7 +42,7 @@ from mathutils import Vector
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'city', 'assets')
+OUT = os.path.join(HERE, '..', 'city', 'assets', 'new')      # (the former one stays beside it until the check is done: MODELS_LOG.md)
 SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
 
@@ -54,6 +54,8 @@ K.SPEC.update({
     'cloth_c': ('#ecebe4', 0.9, 0.0, 'canvas'), 'cloth_d': ('#e2b43a', 0.9, 0.0, 'canvas'),
     'canvas_stripe_green': ('#2f8a5a', 0.85, 0.0, 'stripes'), 'tank_black': ('#26282a', 0.6, 0.0, 'plastic'),
     'tank_beige': ('#d9cfb4', 0.55, 0.0, 'plastic'), 'collector': ('#1a2430', 0.15, 0.3, 'plain'),
+    'pvc': ('#cfccc3', 0.55, 0.0, 'plastic'), 'galv': ('#9fa4a8', 0.5, 0.25, 'galv'), 'alu': ('#b4b7ba', 0.42, 0.3, 'brushed'), 'ac_white': ('#e6e3d9', 0.5, 0.0, 'plastic'), 'ac_dark': ('#2b2d2f', 0.7, 0.0, 'plastic'),
+    'insul': ('#dedbd0', 0.9, 0.0, 'plastic'), 'flower': ('#c8213a', 0.7, 0.0, 'plain'), 'leaf_b': ('#4f7a34', 0.7, 0.0, 'leaf'), 'denim': ('#3c5678', 0.95, 0.0, 'canvas'), 'black_cloth': ('#2a2a2d', 0.95, 0.0, 'canvas'),
     'number_plate': ('#f4f1e6', 0.3, 0.0, 'plain'), 'number_blue': ('#1e4a8c', 0.4, 0.0, 'paint'),
 })
 
@@ -77,10 +79,79 @@ def rail_y(b, x, y0, y1, z0, h, key='iron', step=0.11, bar=0.018):
     b.box((0.025, abs(y1 - y0), 0.025), key, at=(x, (y0 + y1) / 2, z0 + 0.08))
 
 
+class part:
+    """what is built inside `with part(b, at, turn)` is moved and turned as one"""
+    def __init__(self, b, at=(0, 0, 0), a=0.0, s=1.0): self.b, self.at, self.a, self.s = b, at, a, s
+    def __enter__(self): self.old = set(self.b.bm.verts); return self.b
+    def __exit__(self, *e):
+        vs = [v for v in self.b.bm.verts if v not in self.old]
+        bmesh.ops.scale(self.b.bm, verts=vs, vec=(self.s,) * 3); self.b._place(vs, self.at, RZ(self.a))
+
+
+def quad(b, key, *p, smooth=False):
+    vs = [b.bm.verts.new(v) for v in p]; b._set([b.bm.faces.new(vs)], key, smooth)
+
+
+def grid(b, key, P):
+    """a smooth sheet through rows of points"""
+    V = [[b.bm.verts.new(p) for p in r] for r in P]
+    b._set([b.bm.faces.new((V[i][j], V[i][j + 1], V[i + 1][j + 1], V[i + 1][j])) for i in range(len(V) - 1) for j in range(len(V[0]) - 1)], key)
+
+
+def disc(b, key, c, r0, r1, n=20, y=0.0):
+    """a flat ring facing the front"""
+    V = [[b.bm.verts.new((c[0] + r * math.cos(6.28319 * i / n), y, c[1] + r * math.sin(6.28319 * i / n))) for i in range(n)] for r in (r0, r1)]
+    b._set([b.bm.faces.new((V[0][i], V[0][(i + 1) % n], V[1][(i + 1) % n], V[1][i])) for i in range(n)], key)
+
+
 def plant(b, x, y, z, s=1.0, seed=0):
-    b.cyl(0.13 * s, 0.17 * s, 0.26 * s, 'terracotta', at=(x, y, z), segs=10)
-    b.cyl(0.15 * s, 0.15 * s, 0.01, 'soil', at=(x, y, z + 0.25 * s), segs=10, caps=True)
-    b.ball(0.24 * s, 'leaf', at=(x, y, z + 0.45 * s), sub=1, scale=(1, 1, 0.9), noise=0.25, seed=seed)
+    """a pot with what people grow on a balcony: a geranium in flower, a snake plant, a leafy bush"""
+    rg = random.Random(seed); kind = seed % 3
+    with part(b, (x, y, z), rg.uniform(0, 360), s):
+        b.lathe([(0, 0), (0.12, 0), (0.155, 0.21), (0.175, 0.21), (0.18, 0.26), (0.158, 0.26), (0.15, 0.235), (0, 0.235)], 'terracotta', segs=14)
+        b.cyl(0.175, 0.19, 0.022, 'terracotta', at=(0, 0, 0), segs=14); b.cyl(0.148, 0.148, 0.01, 'soil', at=(0, 0, 0.232), segs=12)
+        if kind == 2:      # (tall stiff blades)
+            for k in range(13):
+                a, t, L, w = rg.uniform(0, 6.28), rg.uniform(0.02, 0.16), rg.uniform(0.32, 0.62), rg.uniform(0.022, 0.034); d = Vector((math.cos(a), math.sin(a), 0)); u = Vector((-d.y, d.x, 0)) * w; r = d * rg.uniform(0.02, 0.09) + Vector((0, 0, 0.23)); m = r + d * t * 0.35 + Vector((0, 0, L * 0.55)); q = r + d * t + Vector((0, 0, L))
+                quad(b, 'leaf', r - u * 0.6, r + u * 0.6, m + u, m - u); quad(b, 'leaf_b', m - u, m + u, q + u * 0.06, q - u * 0.06)
+        else:
+            n, R, h = (74, 0.25, 0.42) if kind else (66, 0.23, 0.36)
+            for k in range(6): a = k * 1.05 + rg.random(); b.tube([(0, 0, 0.23), (0.13 * math.cos(a), 0.13 * math.sin(a), 0.23 + h * 0.7)], 0.006, 'leaf_olive', segs=3)
+            for k in range(n):      # (leaves all over a loose dome, each lying outwards)
+                c = 1 - 1.25 * (k + 0.5) / n; a = k * 2.39996 + rg.uniform(-0.3, 0.3); q = math.sqrt(max(0, 1 - c * c)); d = Vector((q * math.cos(a), q * math.sin(a), c)); o = Vector((0, 0, 0.23 + h * 0.42)) + Vector((d.x * R, d.y * R, d.z * h * 0.62)) * rg.uniform(0.72, 1.08)
+                n_ = (d + Vector((rg.uniform(-.7, .7), rg.uniform(-.7, .7), rg.uniform(-.1, .9)))).normalized(); u = n_.orthogonal().normalized(); v = n_.cross(u); w = rg.uniform(0.042, 0.066)
+                quad(b, ('leaf', 'leaf_b', 'leaf_olive')[k % 3], o - u * w, o - v * w * 0.72 + n_ * 0.012, o + u * w * 1.15, o + v * w * 0.72 + n_ * 0.012)
+            if kind:
+                for k in range(8): a, r = rg.uniform(0, 6.28), rg.uniform(0.05, 0.2); b.ball(0.033, 'flower', (r * math.cos(a), r * math.sin(a), 0.23 + h * 1.05 - r * 0.45 + rg.uniform(0, 0.04)), sub=1, scale=(1, 1, 0.7), noise=0.12, seed=k)
+
+
+def plastic_chair(b, x, y, z, a=0.0):
+    """the white stacking chair of every balcony"""
+    with part(b, (x, y, z), a):
+        for sx in (-1, 1):
+            b.tube([(sx * 0.25, -0.24, 0), (sx * 0.225, -0.2, 0.42), (sx * 0.265, -0.19, 0.64), (sx * 0.265, 0.16, 0.66)], 0.019, 'plastic_white', segs=5, bend=0.07)
+            b.tube([(sx * 0.24, 0.27, 0), (sx * 0.215, 0.2, 0.42), (sx * 0.235, 0.3, 0.84)], 0.019, 'plastic_white', segs=5, bend=0.05)
+        grid(b, 'plastic_white', [[(sx * 0.215, y_, z_ + 0.03 * sx * sx) for sx in (-1, -0.5, 0, 0.5, 1)] for y_, z_ in ((-0.235, 0.385), (-0.215, 0.42), (0.0, 0.408), (0.2, 0.402))])
+        for k in range(6): u = -0.17 + k * 0.068; b.box((0.046, 0.012, 0.42), 'plastic_white', at=(u, 0.215 + 0.02 * (1 - (u / 0.2) ** 2), 0.42), rot=RX(-13))
+        b.tube([(-0.235, 0.3, 0.84), (0, 0.335, 0.875), (0.235, 0.3, 0.84)], 0.024, 'plastic_white', segs=5, bend=0.12)
+
+
+def unit(b, W, D, H, z, fx, R, out):
+    """an outdoor unit's casing: rounded, its fan behind a ring guard, the panel's seam, the side's grille, the valves, the label"""
+    fz = z + H / 2
+    b.box((W, D, H), 'ac_white', at=(0, -out - D / 2, z), bevel=0.028, segs=2); F = -out - D
+    b.cyl(R * 1.07, R * 1.07, 0.006, 'ac_dark', at=(fx, F + 0.003, fz), rot=RX(90), segs=22)
+    disc(b, 'ac_white', (fx, fz), R * 1.03, R * 1.14, 22, F - 0.014)
+    for k in range(3):
+        a = k * 2.094 + 0.4; p = lambda r, t: (fx + r * math.cos(a + t), F - 0.005, fz + r * math.sin(a + t)); quad(b, 'plastic_grey', p(0.04, -0.3), p(R * 0.97, -0.28), p(R * 0.97, 0.42), p(0.04, 0.5))
+    disc(b, 'plastic_grey', (fx, fz), 0.002, R * 0.2, 10, F - 0.008)
+    for k in range(6): r = R * (0.24 + 0.15 * k); disc(b, 'ac_white', (fx, fz), r, r + 0.0055, 18, F - 0.016)
+    for k in range(8): a = k * math.pi / 4 + 0.2; c, s = math.cos(a), math.sin(a); n = 0.0035; quad(b, 'ac_white', *[(fx + c * r - s * e, F - 0.018, fz + s * r + c * e) for r, e in ((R * 0.1, -n), (R * 1.06, -n), (R * 1.06, n), (R * 0.1, n))])
+    sx = 1 if fx < 0 else -1; x0 = fx + sx * R * 1.28
+    b.box((0.004, 0.004, H - 0.05), 'plastic_grey', at=(x0, F, z + 0.025)); b.box((0.1, 0.004, 0.05), 'plastic_grey', at=(x0 + sx * 0.085, F - 0.001, z + H - 0.12))
+    for k in range(9): b.box((0.005, D * 0.62, 0.011), 'ac_dark', at=(-sx * W / 2, -out - D / 2, z + 0.08 + k * (H - 0.16) / 9))
+    b.box((0.035, D * 0.5, H * 0.34), 'ac_white', at=(sx * (W / 2 + 0.012), -out - D * 0.45, z + 0.05), bevel=0.01, segs=1)
+    return sx
 
 
 # ---------------------------------------------------------------- windows and walls
@@ -122,51 +193,46 @@ def louvre():
 
 
 def ac():
-    b = Build('AC')
-    b.box((0.8, 0.28, 0.55), 'plastic_white', at=(0, -0.17, 0.05), bevel=0.03)
-    for i in range(9):                                                                     # the grille bars
-        b.box((0.012, 0.02, 0.44), 'plastic_white', at=(0.06 + i * 0.033, -0.315, 0.1))
-    b.cyl(0.19, 0.19, 0.012, 'plastic_grey', at=(0.19, -0.305, 0.325), rot=RX(90), segs=20)
-    b.cyl(0.04, 0.04, 0.03, 'plastic_grey', at=(0.19, -0.32, 0.325), rot=RX(90), segs=10)
-    for k in range(3):                                                                     # the fan's blades
-        a = k * 120
-        b.box((0.16, 0.008, 0.05), 'plastic_grey', at=(0.19, -0.3, 0.3), rot=RY(a))
-    for x in (-0.3, 0.3):                                                                  # the brackets
-        b.box((0.03, 0.34, 0.03), 'galv', at=(x, -0.17, 0.02))
-        b.box((0.03, 0.03, 0.3), 'galv', at=(x, -0.015, -0.25))
-        b.box((0.025, 0.42, 0.025), 'galv', at=(x, -0.16, -0.2), rot=RX(38))
-    b.box((0.08, 0.03, 0.06), 'plastic_white', at=(-0.42, -0.1, 0.12))                     # the valves' cover
-    b.tube([(-0.43, -0.08, 0.15), (-0.43, -0.02, 0.15), (-0.43, -0.02, 0.9)], 0.018, 'plastic_white', segs=8)
-    b.tube([(-0.38, -0.08, 0.05), (-0.38, -0.08, -0.15), (-0.2, -0.08, -0.3)], 0.008, 'plastic_grey', segs=6)
+    b = Build('AC'); sx = unit(b, 0.79, 0.27, 0.545, 0.05, 0.15, 0.2, 0.035)
+    for x in (-0.28, 0.28):                                                                # the brackets: two arms, their legs on the wall, a stay
+        b.box((0.035, 0.34, 0.006), 'galv', at=(x, -0.17, 0.034)); b.box((0.006, 0.34, 0.034), 'galv', at=(x - 0.015, -0.17, 0.004)); b.box((0.036, 0.006, 0.34), 'galv', at=(x, -0.004, -0.3))
+        b.tube([(x, -0.008, -0.26), (x, -0.27, 0.012)], 0.009, 'galv', segs=4); b.cyl(0.022, 0.022, 0.016, 'rubber', at=(x, -0.06, 0.037), segs=8); b.cyl(0.022, 0.022, 0.016, 'rubber', at=(x, -0.28, 0.037), segs=8)
+    X = sx * 0.43                                                                          # the pipes in their lagging, taped, up into the wall; the drain
+    b.tube([(X, -0.13, 0.17), (X + sx * 0.05, -0.1, 0.12), (X + sx * 0.06, -0.03, 0.26), (X + sx * 0.055, -0.028, 0.86), (X + sx * 0.055, 0.02, 0.92)], 0.019, 'insul', segs=6, bend=0.05)
+    b.tube([(X, -0.13, 0.11), (X + sx * 0.03, -0.08, 0.05), (X + sx * 0.025, -0.022, 0.22), (X + sx * 0.02, -0.02, 0.86), (X + sx * 0.02, 0.02, 0.9)], 0.011, 'insul', segs=5, bend=0.05)
+    b.tube([(0, -0.17, 0.05), (0, -0.16, -0.05), (0.03, -0.02, -0.16), (0.03, -0.02, -0.42)], 0.008, 'plastic_grey', segs=4)
     return [b.done()]
+
+
+def cloth(b, kind, key, x, y, z, seed):
+    """something hung to dry, in folds: a towel or sheet, a shirt by its hem, trousers"""
+    rg = random.Random(seed); ph = rg.uniform(0, 6); hang = lambda u, t: 0.006 + t * (0.022 * math.sin(u * 23 + ph) + 0.012 * math.sin(u * 51 + ph * 2))
+    def sheet(rows, n=7): grid(b, key, [[(x + xl + (xr - xl) * j / n, y + hang(xl + (xr - xl) * j / n, t), z - h - 0.008 * math.sin(3.14 * j / n * 2) * (1 - t)) for j in range(n + 1)] for h, xl, xr, t in rows])
+    if kind == 'shirt': sheet([(0, 0.02, 0.5, 0.1), (0.04, -0.05, 0.57, 0.15), (0.2, -0.1, 0.62, 0.35), (0.215, 0.05, 0.47, 0.4), (0.42, 0.05, 0.47, 0.8), (0.66, 0.045, 0.475, 1)], 9); w = 0.52
+    elif kind == 'pants': sheet([(0, 0, 0.36, 0.1), (0.24, 0, 0.37, 0.4)], 6); sheet([(0.24, 0, 0.18, 0.4), (0.5, 0, 0.16, 0.8), (0.84, 0.01, 0.15, 1)], 4); sheet([(0.24, 0.19, 0.37, 0.4), (0.5, 0.21, 0.37, 0.8), (0.84, 0.22, 0.36, 1)], 4); w = 0.36
+    elif kind == 'sheet': sheet([(0, 0, 0.72, 0.1), (0.2, 0, 0.72, 0.5), (0.5, 0.005, 0.715, 0.9), (0.78, 0.01, 0.71, 1.2)], 12); w = 0.72
+    elif kind == 'sock': sheet([(0, 0, 0.09, 0.1), (0.15, 0, 0.09, 0.4), (0.2, 0, 0.1, 0.5), (0.24, 0.01, 0.16, 0.6), (0.27, 0.05, 0.17, 0.6)], 3); w = 0.09
+    else: sheet([(0, 0, 0.42, 0.1), (0.2, 0, 0.42, 0.5), (0.55, 0.005, 0.415, 1)], 8); w = 0.42
+    for u in ((0.06, w - 0.06) if w > 0.12 else (w / 2,)): b.box((0.011, 0.02, 0.045), 'wood_light', at=(x + u, y, z - 0.028))
+    return w
 
 
 def laundry():
     b = Build('Laundry')
-    for x in (-0.65, 0.65):
-        b.box((0.03, 0.55, 0.03), 'galv', at=(x, -0.28, 0.0))
-        b.box((0.025, 0.03, 0.25), 'galv', at=(x, -0.02, -0.25))
-        b.box((0.02, 0.5, 0.02), 'galv', at=(x, -0.25, -0.18), rot=RX(25))
-    for i in range(5):
-        b.box((1.3, 0.006, 0.006), 'plastic_white', at=(0, -0.08 - i * 0.11, 0.03))
-    cl = [('cloth_a', 0.3, 0.45), ('cloth_c', 0.45, 0.5), ('cloth_b', 0.25, 0.55), ('cloth_d', 0.3, 0.32),
-          ('cloth_c', 0.22, 0.4), ('cloth_a', 0.35, 0.3)]
-    x = -0.55
-    for i, (k, w, h) in enumerate(cl):
-        y = -0.08 - (i % 5) * 0.11
-        b.box((w, 0.008, h), k, at=(x + w / 2, y, 0.03 - h))
-        x += w * 0.55 + 0.03
-        if x > 0.5:
-            x = -0.5
+    for x in (-0.72, 0.72):                                                                # two arms with their stays, a plate on the wall
+        b.box((0.025, 0.56, 0.025), 'galv', at=(x, -0.28, 0.0)); b.box((0.06, 0.008, 0.24), 'galv', at=(x, -0.004, -0.2)); b.tube([(x, -0.01, -0.17), (x, -0.34, 0.0)], 0.007, 'galv', segs=4)
+    for i in range(5): b.tube([(-0.72, -0.1 - i * 0.105, 0.03), (0, -0.1 - i * 0.105, 0.016), (0.72, -0.1 - i * 0.105, 0.03)], 0.0022, 'plastic_white', segs=3, bend=0.2)
+    for i, x, L in ((4, -0.66, (('shirt', 'cloth_c'), ('pants', 'denim'), ('sock', 'black_cloth'), ('sock', 'black_cloth'))), (2, -0.6, (('towel', 'cloth_b'), ('shirt', 'cloth_a'))), (0, -0.66, (('sheet', 'cloth_c'), ('towel', 'cloth_d')))):
+        for j, (k, key) in enumerate(L): x += cloth(b, k, key, x, -0.1 - i * 0.105, 0.02, i * 7 + j) + 0.06
     return [b.done()]
 
 
 def drain():
     b = Build('Drain')
-    b.cyl(0.05, 0.05, 3.0, 'galv', at=(0, -0.08, 0.15), segs=10)
-    for z in (0.6, 1.6, 2.6):
-        b.box((0.13, 0.08, 0.03), 'galv', at=(0, -0.04, z))
-    b.tube([(0, -0.08, 0.2), (0, -0.08, 0.08), (0, -0.2, 0.02)], 0.05, 'galv', segs=10, bend=0.08)
+    b.cyl(0.05, 0.05, 2.9, 'pvc', at=(0, -0.07, 0.25), segs=12, caps=False)
+    for z in (0.35, 1.75, 3.02): b.cyl(0.058, 0.058, 0.1, 'pvc', at=(0, -0.07, z), segs=12)      # the sockets
+    for z in (0.75, 1.55, 2.7): b.cyl(0.055, 0.055, 0.03, 'galv', at=(0, -0.07, z), segs=12); b.box((0.1, 0.03, 0.03), 'galv', at=(0, -0.012, z))
+    b.tube([(0, -0.07, 0.36), (0, -0.07, 0.12), (0, -0.2, 0.05)], 0.05, 'pvc', segs=12, bend=0.09)
     return [b.done()]
 
 
@@ -187,7 +253,7 @@ def balc_rail():
     rail_y(b, -W / 2 + 0.04, -D + 0.04, -0.05, 0, 1.05)
     rail_y(b, W / 2 - 0.04, -D + 0.04, -0.05, 0, 1.05)
     plant(b, -1.15, -0.7, 0, 1.0, 1); plant(b, 1.1, -0.25, 0, 0.8, 2)
-    b.box((0.5, 0.45, 0.42), 'plastic_white', at=(0.3, -0.35, 0))                         # a plastic chair, folded
+    plastic_chair(b, 0.3, -0.42, 0, 25)
     return [b.done(), p.done()]
 
 
@@ -261,9 +327,10 @@ def balc_small():
         t = k / 14; x = -W / 2 + 0.06 + (W - 0.12) * t
         y = -0.05 - (D - 0.05) * (1 - (2 * t - 1) ** 2) * 0.95
         b.box((0.014, 0.014, 0.9), 'iron', at=(x, y, 0.05))
-    for k in range(6):                                                                     # scrolls
-        x = -0.55 + k * 0.22
-        b.tube([(x, -D + 0.02, 0.6), (x + 0.06, -D + 0.01, 0.7), (x, -D + 0.02, 0.8), (x - 0.05, -D + 0.02, 0.72)], 0.008, 'iron', segs=5, bend=0.04)
+    for k in range(7):                                                                     # scrolls: an S between every two bars, on the curve of the railing
+        t = (k + 1) / 8; x0 = -W / 2 + 0.06 + (W - 0.12) * t; y0 = -0.05 - (D - 0.05) * (1 - (2 * t - 1) ** 2) * 0.95; c = []
+        for i in range(15): f = -1 + 2 * i / 14; g = abs(f); a = 2.9 * g * g; c.append((x0 + math.copysign(0.036 * math.sin(a) * (1.15 - g * 0.5), f), y0 - 0.004, 0.745 + math.copysign(0.13 * math.sin(min(g, 0.62) / 0.62 * 1.5708) - 0.05 * max(0, g - 0.62) / 0.38, f)))
+        b.tube(c, 0.0065, 'iron', segs=4, bend=0)
     return [b.done(), p.done()]
 
 
@@ -293,16 +360,17 @@ def shop_front():
 
 def awning(name, key):
     b = Build(name)
-    W, D, H = 2.4, 1.4, 2.5
-    prof = [(0, 0.0), (-D, -0.45), (-D, -0.48), (0, -0.03)]
-    b.prism(prof, W, key, axis='x', at=(0, 0, H))
-    b.box((W, 0.01, 0.22), 'canvas_white', at=(0, -D - 0.005, H - 0.68))                   # the valance
-    for k in range(10):                                                                    # scallops
-        b.box((0.2, 0.01, 0.06), 'canvas_white', at=(-W / 2 + 0.12 + k * 0.24, -D - 0.005, H - 0.74))
-    b.box((W + 0.06, 0.1, 0.1), 'alu', at=(0, -0.05, H - 0.05))
-    b.cyl(0.03, 0.03, W, 'alu', at=(-W / 2, -D + 0.02, H - 0.48), rot=RY(90), segs=8)
-    for x in (-W / 2 + 0.1, W / 2 - 0.1):
-        b.box((0.035, D * 1.05, 0.03), 'alu', at=(x, -D / 2, H - 0.26), rot=RX(-18))
+    W, D, H = 2.4, 1.4, 2.5; n = 12
+    sag = lambda u, t: -0.035 * math.sin(math.pi * t) * (0.6 + 0.4 * math.cos(u * 6.283 * 2)) - 0.45 * t      # (the cloth hangs a little between its roller and its bar)
+    grid(b, key, [[(-W / 2 + W * i / n, -0.06 - (D - 0.06) * t, H + sag(i / n, t)) for i in range(n + 1)] for t in (0, 0.25, 0.5, 0.75, 1)])
+    m = 48; wav = lambda i: 0.012 * math.sin(i * 1.05)                                       # the valance: waves, its foot cut in bows
+    grid(b, key, [[(-W / 2 + W * i / m, -D - 0.02 + wav(i) * t, H - 0.45 - 0.2 * t - (0.055 * abs(math.sin(math.pi * i / 6)) if t == 1 else 0)) for i in range(m + 1)] for t in (0, 0.55, 1)])
+    b.cyl(0.055, 0.055, W + 0.04, 'alu', at=(-W / 2 - 0.02, -0.07, H + 0.0), rot=RY(90), segs=10); b.box((W + 0.08, 0.13, 0.014), 'alu', at=(0, -0.065, H + 0.062))      # the roller under its hood
+    for x in (-W / 2 - 0.03, W / 2 + 0.03): b.box((0.02, 0.15, 0.16), 'alu', at=(x, -0.075, H - 0.08))
+    b.box((W + 0.03, 0.035, 0.05), 'alu', at=(0, -D, H - 0.485), bevel=0.01, segs=1)
+    for s in (-1, 1):                                                                     # the folding arms, their elbows outwards
+        p, q, r = (s * 0.72, -0.07, H - 0.07), (s * 1.02, -0.72, H - 0.3), (s * 0.66, -D + 0.02, H - 0.47)
+        b.tube([p, q], 0.017, 'alu', segs=6); b.tube([q, r], 0.015, 'alu', segs=6); b.cyl(0.028, 0.028, 0.05, 'plastic_grey', at=(q[0], q[1], q[2] - 0.025), segs=8); b.box((0.08, 0.05, 0.1), 'alu', at=(p[0], -0.03, H - 0.12))
     return [b.done()]
 
 
@@ -346,44 +414,36 @@ def col_sq():
 def heater():
     b = Build('Heater')
     # two collectors tilted 35 degrees to the south (the front), the tank lying across the top at the back
-    for dx in (-0.52, 0.52):
-        b.box((1.0, 1.9, 0.07), 'alu', at=(dx, -1.0, 0.6), rot=RX(35))
-        b.box((0.94, 1.84, 0.01), 'collector', at=(dx, -1.0, 0.665), rot=RX(35))
-    for x in (-0.95, 0.95, -0.05):
-        b.box((0.04, 0.04, 0.12), 'galv', at=(x, -1.75, 0.0))                              # the front feet
-        b.box((0.04, 0.04, 1.15), 'galv', at=(x, -0.25, 0.0))                              # the back legs
-        b.box((0.035, 1.55, 0.035), 'galv', at=(x, -1.0, 0.02))                            # the base rails
-    b.box((2.0, 0.05, 0.05), 'galv', at=(0, -0.25, 1.1))
-    b.cyl(0.27, 0.27, 1.6, 'tank_beige', at=(-0.8, -0.1, 1.42), rot=RY(90), segs=16, bevel=0.06)
-    for x in (-0.6, 0.6):
-        b.box((0.06, 0.4, 0.2), 'galv', at=(x, -0.1, 1.12))
-    b.tube([(-0.7, -0.3, 1.3), (-0.7, -0.45, 1.05)], 0.015, 'galv', segs=6)
-    b.tube([(0.8, -0.1, 1.42), (1.05, -0.1, 1.42), (1.05, -0.1, 0.05)], 0.018, 'galv', segs=6)
-    b.box((0.25, 0.15, 0.2), 'plastic_grey', at=(0.95, -0.1, 1.6))                         # the electric element's box
+    for dx in (-0.5, 0.5):
+        b.box((0.96, 1.9, 0.08), 'alu', at=(dx, -1.0, 0.6), rot=RX(35)); up = Vector((0, -math.sin(math.radians(35)), math.cos(math.radians(35))))
+        b.box((0.89, 1.83, 0.006), 'collector', at=tuple(Vector((dx, -1.0, 0.6)) + up * 0.078), rot=RX(35))
+        for k in range(8): b.box((0.008, 1.8, 0.002), 'plastic_grey', at=tuple(Vector((dx - 0.385 + k * 0.11, -1.0, 0.6)) + up * 0.085), rot=RX(35))      # the risers under the glass
+    for x in (-0.95, 0.95):
+        b.box((0.04, 0.006, 0.14), 'galv', at=(x, -1.78, 0)); b.box((0.04, 0.04, 1.15), 'galv', at=(x, -0.25, 0)); b.box((0.035, 1.55, 0.035), 'galv', at=(x, -1.0, 0.02)); b.tube([(x, -0.27, 0.1), (x, -1.0, 0.56)], 0.014, 'galv', segs=4)
+    b.box((2.0, 0.05, 0.05), 'galv', at=(0, -0.25, 1.1)); b.tube([(-0.93, -0.24, 0.1), (0.93, -0.24, 1.05)], 0.01, 'galv', segs=4)
+    b.lathe([(0, 0), (0.1, 0.012), (0.2, 0.055), (0.262, 0.12), (0.275, 0.2), (0.275, 1.2), (0.262, 1.28), (0.2, 1.345), (0.1, 1.388), (0, 1.4)], 'tank_beige', segs=20, at=(-0.7, -0.1, 1.42), rot=RY(90))
+    for x in (-0.45, 0.0, 0.45): b.cyl(0.279, 0.279, 0.02, 'galv', at=(x, -0.1, 1.42), rot=RY(90), segs=20, caps=False)
+    for x in (-0.45, 0.45): b.box((0.05, 0.42, 0.06), 'galv', at=(x, -0.1, 1.1)); [b.box((0.05, 0.03, 0.14), 'galv', at=(x, y, 1.12)) for y in (-0.27, 0.07)]
+    b.tube([(-0.55, -0.3, 1.27), (-0.9, -0.34, 1.24), (-0.94, -0.28, 1.12)], 0.022, 'insul', segs=6); b.tube([(0.5, -0.1, 1.15), (0.99, -0.16, 1.02), (0.99, -1.5, 0.26), (0.94, -1.72, 0.2)], 0.022, 'insul', segs=6)
+    b.tube([(0.69, -0.1, 1.5), (1.04, -0.06, 1.48), (1.04, -0.06, 0.02)], 0.016, 'plastic_black', segs=5); b.tube([(0.69, -0.14, 1.36), (1.08, -0.1, 1.34), (1.08, -0.1, 0.02)], 0.016, 'plastic_grey', segs=5)
+    b.cyl(0.07, 0.07, 0.09, 'plastic_grey', at=(0.69, -0.1, 1.42), rot=RY(90), segs=12)      # the electric element's cap
     return [b.done()]
 
 
 def tank():
-    b = Build('Tank')
-    b.cyl(0.55, 0.55, 1.2, 'tank_black', at=(0, -0.6, 0.0), segs=20, bevel=0.08)
-    for z in (0.3, 0.6, 0.9):
-        b.cyl(0.56, 0.56, 0.04, 'tank_black', at=(0, -0.6, z), segs=20, caps=False)
-    b.cyl(0.2, 0.2, 0.08, 'tank_black', at=(0, -0.6, 1.2), segs=12)
-    b.tube([(0.5, -0.6, 0.15), (0.75, -0.6, 0.15), (0.75, -0.6, 0.0)], 0.025, 'plastic_grey', segs=6)
+    b = Build('Tank'); R = 0.55; p = [(0, 0), (R - 0.05, 0), (R, 0.05)]
+    for k in range(4): z = 0.12 + k * 0.25; p += [(R, z), (R - 0.022, z + 0.03), (R - 0.022, z + 0.06), (R, z + 0.09)]      # its ribs
+    p += [(R, 1.06), (R - 0.05, 1.15), (0.25, 1.24), (0.23, 1.24), (0.23, 1.29), (0, 1.3)]
+    b.lathe(p, 'tank_black', segs=22, at=(0, -0.6, 0))
+    for k in range(6): a = k * 60; b.box((0.03, 0.012, 0.045), 'tank_black', at=(0.235 * math.cos(math.radians(a)), -0.6 + 0.235 * math.sin(math.radians(a)), 1.245), rot=RZ(a + 90))
+    b.tube([(0.53, -0.6, 0.12), (0.72, -0.6, 0.12), (0.72, -0.6, 0.0)], 0.025, 'plastic_grey', segs=8); b.box((0.05, 0.05, 0.07), 'plastic_red', at=(0.64, -0.6, 0.12)); b.tube([(-0.4, -0.35, 1.18), (-0.62, -0.25, 1.15), (-0.62, -0.25, 0)], 0.016, 'plastic_grey', segs=6, bend=0.08)
     return [b.done()]
 
 
 def condenser():
-    b = Build('Condenser')
-    b.box((0.88, 0.32, 0.66), 'plastic_white', at=(0, -0.16, 0.1), bevel=0.02)
-    b.cyl(0.24, 0.24, 0.012, 'plastic_grey', at=(-0.12, -0.325, 0.43), rot=RX(90), segs=20)
-    for k in range(7):
-        b.box((0.5, 0.012, 0.012), 'plastic_black', at=(-0.12, -0.335, 0.22 + k * 0.07))
-    for k in range(6):
-        b.box((0.012, 0.012, 0.5), 'plastic_black', at=(-0.36 + k * 0.096, -0.336, 0.18))
-    for x in (-0.38, 0.38):
-        b.box((0.06, 0.4, 0.1), 'rubber', at=(x, -0.16, 0.0))
-    b.box((0.15, 0.03, 0.2), 'plastic_white', at=(0.36, -0.33, 0.25))
+    b = Build('Condenser'); sx = unit(b, 0.88, 0.32, 0.66, 0.1, -0.12, 0.25, 0.0)
+    for x in (-0.32, 0.32): b.box((0.09, 0.4, 0.07), 'concrete', at=(x, -0.16, 0.0), bevel=0.01, segs=1); b.box((0.05, 0.36, 0.035), 'rubber', at=(x, -0.16, 0.068))
+    b.tube([(0.46, -0.16, 0.2), (0.56, -0.1, 0.14), (0.58, 0.1, 0.03), (0.58, 0.28, 0.03)], 0.02, 'insul', segs=6); b.tube([(0.46, -0.13, 0.28), (0.6, -0.06, 0.16), (0.63, 0.1, 0.03), (0.63, 0.28, 0.03)], 0.012, 'insul', segs=5)
     return [b.done()]
 
 
@@ -423,8 +483,8 @@ def pergola():
         b.box((S + 0.3, 0.08, 0.18), 'wood', at=(0, y, H))
     for k in range(11):
         b.box((0.05, S + 0.3, 0.12), 'wood_light', at=(-S / 2 + 0.05 + k * (S - 0.1) / 10, -S / 2, H + 0.18))
-    for x, y in ((-0.6, -1.2), (0.7, -2.0)):
-        b.box((0.55, 0.55, 0.45), 'plastic_white', at=(x, y, 0))
+    for x, y, a in ((-0.75, -1.5, 80), (0.75, -1.35, -100)): plastic_chair(b, x, y, 0, a)
+    b.cyl(0.4, 0.4, 0.03, 'plastic_white', at=(0, -1.45, 0.7), segs=20); b.cyl(0.03, 0.03, 0.7, 'plastic_white', at=(0, -1.45, 0), segs=8); b.cyl(0.25, 0.05, 0.05, 'plastic_white', at=(0, -1.45, 0), segs=12)
     plant(b, -S / 2 + 0.3, -S + 0.3, 0, 1.3, 7)
     return [b.done()]
 

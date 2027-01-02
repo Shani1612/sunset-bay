@@ -95,3 +95,6 @@ The artifact is https://claude.ai/artifact/1tgbCpF4tCBQo7dKWxQDtQ.
 
 ## חזרה להחזקה הקודמת
 אם המשתמש כותב 'תחזיר להחזקה הקודמת': git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-`hold:` (המצב הקודם הוא ה-commit `1352ca3f59214415fde3ce47c69602774d091f5d`), בלי force push ובלי reset ובלי לגעת ב-commits אחרים. לבדוק שהמשחק עולה ועובד, לעשות push, ואז למחוק את הסעיף הזה.
+
+## חזרה למודלים הקודמים
+אם המשתמש כותב 'תחזיר למודלים הקודמים': git revert, מהחדש לישן, לכל ה-commits שמתחילים ב-`models:` (המצב הקודם הוא ה-commit `201cbc1`), בלי force push ובלי reset ובלי לגעת ב-commits אחרים (החניונים, `parking:`, נשארים). לבדוק שהמשחק עולה ועובד, לעשות push, ואז למחוק את הסעיף הזה. מה נעשה ולמה: `MODELS_LOG.md`.

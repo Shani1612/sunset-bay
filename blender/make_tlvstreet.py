@@ -15,7 +15,7 @@ from propkit import Build, RX, RY, RZ
 from mathutils import Vector
 
 A = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'city', 'assets')
+HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '..', 'city', 'assets', 'new')
 SIZE = int(A[A.index('--size') + 1]) if '--size' in A else 2048
 RENDERS = os.path.abspath(A[A.index('--renders') + 1]) if '--renders' in A else None
 ONLY = A[A.index('--only') + 1].split(',') if '--only' in A else None
@@ -97,13 +97,27 @@ def lamp_globe():
     return b.done()
 
 
+def _tub(b, rows, key, ox=0.0, oy=0.0, M=None, seg=5):
+    """a body of rounded-corner sections (half width, half depth, z, corner), smooth, its floor shut"""
+    V = []
+    for w, d, z, r in rows:
+        V.append([b.bm.verts.new((sx * (w - r) + r * math.cos(a), sy * (d - r) + r * math.sin(a), z)) for q, (sx, sy) in enumerate(((1, 1), (-1, 1), (-1, -1), (1, -1))) for a in (math.pi / 2 * (q + k / (seg - 1)) for k in range(seg))])
+    F = [b.bm.faces.new((A[i], A[(i + 1) % len(A)], B[(i + 1) % len(A)], B[i])) for A, B in zip(V, V[1:]) for i in range(len(A))] + [b.bm.faces.new(V[0][::-1]), b.bm.faces.new(V[-1])]; b._set(F, key)
+    b._place([v for r in V for v in r], (ox, oy, 0), M)
+
+
 def _bin(b, x, y, s, key, rz=0.0, open_=0):
-    M = RZ(rz); at = lambda p: tuple(Vector((x, y, 0)) + M @ Vector(p))
-    w, d, h = 0.62 * s, 0.72 * s, 0.95 * s
-    b.prism([(-w * 0.42, 0.10 * s), (w * 0.42, 0.10 * s), (w * 0.5, h), (-w * 0.5, h)], d * 0.86, key, axis='y', at=at((0, 0, 0)), rot=M, bevel=0.018)
-    b.box((w * 1.06, d * 0.98, 0.035), key, at=at((0, 0, h - 0.01)), bevel=0.012, rot=M); b.box((w * 1.04, d * 0.92, 0.075), key, at=at((0, -0.01, h + 0.022)), bevel=0.03, rot=M if not open_ else M @ RX(-6))
-    b.tube([at((-w * 0.42, d * 0.50, h - 0.03)), at((-w * 0.42, d * 0.60, h - 0.02)), at((w * 0.42, d * 0.60, h - 0.02)), at((w * 0.42, d * 0.50, h - 0.03))], 0.016, key, segs=6)
-    for sx in (-1, 1): b.cyl(0.10 * s, 0.10 * s, 0.05, 'tyre', at=at((sx * w * 0.46 - 0.025, d * 0.36, 0.10 * s)), rot=M @ RY(90), segs=14)
+    """a 360 litre wheelie bin: a tapering tub with its corners round, a folded rim, a domed lid on a hinge, a bar to pull it by, an axle"""
+    M = RZ(rz); at = lambda p: tuple(Vector((x, y, 0)) + M @ Vector(p)); w, d, h = 0.31 * s, 0.37 * s, 0.95 * s
+    _tub(b, [(w * 0.74, d * 0.66, 0.07, 0.05), (w * 0.80, d * 0.72, 0.10, 0.06), (w * 0.90, d * 0.86, h * 0.72, 0.06), (w * 0.95, d * 0.92, h * 0.80, 0.06), (w * 0.97, d * 0.95, h, 0.06)], key, x, y, M)
+    _tub(b, [(w * 1.0, d * 0.98, h - 0.045, 0.07), (w * 1.04, d * 1.02, h - 0.04, 0.07), (w * 1.04, d * 1.02, h, 0.07)], key, x, y, M)
+    vs = set(b.bm.verts); _tub(b, [(w * 1.03, d * 1.03, 0, 0.07), (w * 1.05, d * 1.06, 0.02, 0.07), (w * 1.02, d * 1.02, 0.045, 0.08), (w * 0.88, d * 0.84, 0.072, 0.10), (w * 0.5, d * 0.45, 0.085, 0.10)], key); vs = [v for v in b.bm.verts if v not in vs]
+    b._place(vs, (0, -d, 0), None); b._place(vs, at((0, d, h + 0.006)), M @ RX(-13 if open_ else 0))
+    b.tube([at((-w * 0.8, d * 0.96, h - 0.03)), at((-w * 0.8, d * 1.24, h + 0.01)), at((w * 0.8, d * 1.24, h + 0.01)), at((w * 0.8, d * 0.96, h - 0.03))], 0.015, key, segs=7)
+    for sx in (-1, 1): b.cyl(0.02, 0.02, 0.1, key, at=at((sx * w * 0.45 - 0.05, d * 1.05, h + 0.015)), rot=M @ RY(90), segs=8); b.cyl(0.10 * s, 0.10 * s, 0.045, 'tyre', at=at((sx * w * 0.93 - 0.022, d * 0.72, 0.10 * s)), rot=M @ RY(90), segs=18, bevel=0.012); b.cyl(0.055 * s, 0.055 * s, 0.052, 'bin_grey', at=at((sx * w * 0.93 - 0.026, d * 0.72, 0.10 * s)), rot=M @ RY(90), segs=12)
+    b.cyl(0.012, 0.012, w * 1.8, 'galv', at=at((-w * 0.9, d * 0.72, 0.10 * s)), rot=M @ RY(90), segs=6)
+    for k in (-1, 0, 1): b.box((0.012, 0.012, h * 0.5), key, at=at((k * w * 0.42, -d * 0.775, h * 0.17)), rot=M @ RX(5.2), bevel=0.004)
+    b.box((w * 0.5, 0.006, 0.07), 'st_white', at=at((0, -d * 0.925, h * 0.79)), rot=M @ RX(4))
 
 
 def bin_pair():
@@ -112,25 +126,39 @@ def bin_pair():
 
 
 def bin_big():
-    """the street's 1100 litre container, green, on four wheels"""
-    b = Build('BinBig'); b.prism([(-0.40, 0.20), (0.38, 0.20), (0.52, 1.12), (-0.50, 1.12)], 1.24, 'bin_green', axis='x', bevel=0.03); b.box((1.36, 1.10, 0.05), 'bin_green', at=(0, 0, 1.10), bevel=0.02)
-    b.prism([(-0.54, 1.14), (0.54, 1.14), (0.50, 1.30), (0.1, 1.40), (-0.42, 1.27)], 1.30, 'bin_grey', axis='x', bevel=0.02)
-    for x in (-0.50, 0.50):
-        for y in (-0.30, 0.28): b.cyl(0.09, 0.09, 0.05, 'tyre', at=(x - 0.025, y, 0.09), rot=RY(90), segs=14); b.box((0.08, 0.10, 0.12), 'galv', at=(x, y, 0.12))
-    for x in (-0.72, 0.72): b.tube([(x * 0.93, 0, 1.02), (x, 0, 1.02)], 0.025, 'galv', segs=8)
-    for x in (-0.42, -0.14, 0.14, 0.42): b.box((0.03, 0.03, 0.80), 'bin_green', at=(x, -0.475, 0.24), rot=RX(-6), bevel=0.008)
+    """the street's 1100 litre container: a green tub with ribs pressed in it, a folded rim, a round grey lid on hinges with its pulls, the lifting pins, four castors"""
+    b = Build('BinBig'); _tub(b, [(0.50, 0.30, 0.19, 0.06), (0.54, 0.34, 0.205, 0.07), (0.60, 0.43, 0.78, 0.08), (0.635, 0.475, 0.90, 0.08), (0.645, 0.49, 1.10, 0.08)], 'bin_green')
+    _tub(b, [(0.655, 0.50, 1.055, 0.09), (0.695, 0.54, 1.06, 0.09), (0.695, 0.54, 1.10, 0.09), (0.66, 0.50, 1.115, 0.09)], 'bin_green')
+    P = [(0.50 * math.cos(math.pi * k / 12), 1.125 + 0.245 * math.sin(math.pi * k / 12) ** 0.8) for k in range(13)]      # the lid: a low barrel, its ends shut, two pressed bands over it
+    b.prism(P, 1.28, 'bin_grey', axis='x', bevel=0.012); b.prism([(0.525, 1.10), (0.525, 1.14), (-0.525, 1.14), (-0.525, 1.10)], 1.34, 'bin_grey', axis='x', bevel=0.012)
+    for x in (-0.36, 0.0, 0.36): b.prism([(0.512 * math.cos(math.pi * k / 12), 1.13 + 0.252 * math.sin(math.pi * k / 12) ** 0.8) for k in range(13)], 0.06, 'bin_grey', axis='x', at=(x, 0, 0))
+    for x in (-0.45, 0.45): b.tube([(x - 0.09, -0.51, 1.14), (x - 0.07, -0.56, 1.16), (x + 0.07, -0.56, 1.16), (x + 0.09, -0.51, 1.14)], 0.012, 'bin_grey', segs=6); b.cyl(0.022, 0.022, 0.16, 'galv', at=(x - 0.08, 0.53, 1.14), rot=RY(90), segs=8)
+    for x in (-0.5, 0.5):
+        for y in (-0.27, 0.27): a = 20 if y < 0 else -35; M = RZ(a); q = lambda p: tuple(Vector((x * 0.86, y, 0)) + M @ Vector(p)); b.cyl(0.095, 0.095, 0.045, 'tyre', at=q((-0.0225, 0.03, 0.095)), rot=M @ RY(90), segs=18, bevel=0.012); b.cyl(0.05, 0.05, 0.05, 'galv', at=q((-0.025, 0.03, 0.095)), rot=M @ RY(90), segs=10); [b.box((0.006, 0.05, 0.13), 'galv', at=q((sx * 0.032, 0.015, 0.075)), rot=M) for sx in (-1, 1)]; b.box((0.12, 0.12, 0.012), 'galv', at=q((0, 0, 0.195)), rot=M)
+    for sx in (-1, 1): b.cyl(0.026, 0.026, 0.07, 'galv', at=(sx * 0.66 - (0 if sx > 0 else 0.07), 0, 1.0), rot=RY(90), segs=10); b.box((0.02, 0.16, 0.16), 'bin_green', at=(sx * 0.645, 0, 0.92), bevel=0.01)
+    for x in (-0.44, -0.22, 0.0, 0.22, 0.44):      # the pressed ribs, front and back
+        for sy in (-1, 1): b.box((0.05, 0.022, 0.56), 'bin_green', at=(x, sy * 0.385, 0.22), rot=RX(sy * -8.8), bevel=0.01)
+    for x in (-0.53, 0.53): b.box((0.10, 0.006, 0.10), 'st_white', at=(x, -0.487, 0.94), rot=RX(4)); b.box((0.10, 0.008, 0.045), 'st_red', at=(x, -0.487, 0.967), rot=RX(4))
+    b.cyl(0.03, 0.03, 0.03, 'st_black', at=(0.3, -0.33, 0.25), rot=RX(90), segs=10)      # the plug
     return b.done()
 
 
 def bin_orange():
-    """a packaging cage bin: an orange steel frame with a slot, a bag inside"""
+    """a packaging cage bin: an orange steel frame, wire mesh sides, a slotted lid, a sack inside with bottles showing"""
     b = Build('BinOrange')
     for x in (-0.36, 0.36):
-        for y in (-0.26, 0.26): b.box((0.05, 0.05, 1.25), 'bin_orange', at=(x, y, 0), bevel=0.006)
-    b.box((0.80, 0.60, 0.09), 'bin_orange', at=(0, 0, 1.22), bevel=0.03); b.box((0.70, 0.50, 0.04), 'bin_orange', at=(0, 0, 0.08))
-    for y in (-0.262, 0.262): b.box((0.70, 0.012, 0.86), 'bin_orange', at=(0, y, 0.10))
-    for x in (-0.362, 0.362): b.box((0.012, 0.50, 0.86), 'bin_orange', at=(x, 0, 0.10))
-    b.box((0.60, 0.42, 0.90), 'bag_black', at=(0, 0, 0.12), bevel=0.08); b.cyl(0.10, 0.10, 0.02, 'st_black', at=(0, -0.275, 0.72), rot=RX(90), segs=16); return b.done()
+        for y in (-0.26, 0.26): b.box((0.045, 0.045, 1.25), 'bin_orange', at=(x, y, 0), bevel=0.006)
+    b.box((0.82, 0.62, 0.035), 'bin_orange', at=(0, 0, 1.25), bevel=0.012); b.box((0.70, 0.50, 0.03), 'bin_orange', at=(0, 0, 0.08)); b.prism([(-0.31, 1.285), (0.31, 1.285), (0.2, 1.33), (-0.2, 1.33)], 0.78, 'bin_orange', axis='x', bevel=0.006)
+    for z in (0.08, 0.5, 0.98):
+        for y in (-0.262, 0.262): b.box((0.70, 0.02, 0.03), 'bin_orange', at=(0, y, z))
+        for x in (-0.362, 0.362): b.box((0.02, 0.50, 0.03), 'bin_orange', at=(x, 0, z))
+    for y in (-0.262, 0.262):
+        for k in range(13): b.box((0.007, 0.007, 0.9), 'bin_orange', at=(-0.33 + k * 0.055, y, 0.09))
+    for x in (-0.362, 0.362):
+        for k in range(9): b.box((0.007, 0.007, 0.9), 'bin_orange', at=(x, -0.22 + k * 0.055, 0.09))
+    _tub(b, [(0.30, 0.21, 0.11, 0.09), (0.33, 0.235, 0.3, 0.1), (0.32, 0.23, 0.7, 0.1), (0.335, 0.24, 0.97, 0.08), (0.35, 0.25, 1.0, 0.06), (0.30, 0.20, 0.985, 0.08)], 'light_clear')
+    for k in range(16): a = k * 2.4; r = 0.06 + 0.13 * (k % 4) / 3; M = RZ(k * 47) @ RX(70 + k * 9 % 40); b.cyl(0.033, 0.033, 0.15, ('crate_a', 'light_clear', 'crate_b', 'light_clear')[k % 4], at=(r * 1.4 * math.cos(a), r * math.sin(a), 0.98 + 0.02 * (k % 3)), rot=M, segs=8, bevel=0.012)
+    b.box((0.34, 0.006, 0.24), 'st_white', at=(0, -0.275, 0.66), bevel=0.0); b.box((0.30, 0.008, 0.06), 'crate_a', at=(0, -0.275, 0.80)); return b.done()
 
 
 def cabinet():
@@ -354,6 +382,16 @@ def kiosk():
     return b.done()
 
 
+def _canopy(b, x, y, R, z0, z1, key, ribs=8, sub=5):
+    """an umbrella's cloth: pulled tight on its ribs, hanging a little between them, a valance cut in waves"""
+    n = ribs * sub; V = []; sag = lambda i: math.sin(math.pi * (i % sub) / sub)
+    for t in (0.04, 0.3, 0.55, 0.8, 1.0): V.append([b.bm.verts.new((x + R * t * (1 - 0.085 * sag(i) * t) * math.cos(6.28319 * i / n), y + R * t * (1 - 0.085 * sag(i) * t) * math.sin(6.28319 * i / n), z1 + (z0 - z1) * t ** 1.25 - 0.05 * sag(i) * t * (1.25 - t))) for i in range(n)])
+    for dz, o in ((-0.10, 1.0), (-0.155, 1.008)): V.append([b.bm.verts.new((x + R * o * (1 - 0.085 * sag(i)) * math.cos(6.28319 * i / n), y + R * o * (1 - 0.085 * sag(i)) * math.sin(6.28319 * i / n), z0 + dz - 0.0125 * sag(i) - (0.03 * abs(math.sin(math.pi * 2 * i / sub)) if dz < -0.12 else 0))) for i in range(n)])
+    b._set([b.bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i])) for A, B in zip(V, V[1:]) for i in range(n)] + [b.bm.faces.new(V[0])], key)
+    b.lathe([(0.05, 0), (0.06, 0.03), (0.02, 0.07), (0, 0.09)], 'wood', 10, at=(x, y, z1 - 0.01))
+    for k in range(ribs): a = 6.28319 * k / ribs; c, q = math.cos(a), math.sin(a); b.tube([(x + 0.03 * c, y + 0.03 * q, z1 - 0.03), (x + R * 0.99 * c, y + R * 0.99 * q, z0 - 0.012)], 0.007, 'wood', segs=4)
+
+
 def cafe():
     """a café table on the pavement: a round table, two chairs, a sun umbrella, cups and a sugar jar"""
     b = Build('Cafe'); b.cyl(0.36, 0.36, 0.03, 'marble', at=(0, 0, 0.72), segs=26, bevel=0.008); b.cyl(0.03, 0.03, 0.70, 'st_black', at=(0, 0, 0.02), segs=10); b.cyl(0.22, 0.20, 0.03, 'st_black', segs=20)
@@ -364,7 +402,7 @@ def cafe():
             for y in (-0.18, 0.18): b.tube([X(x, y, 0.45), X(x * 1.12, y * 1.08, 0)], 0.013, 'wood', segs=6)
         b.cyl(0.03, 0.036, 0.07, 'st_white', at=(s * 0.17, -0.07, 0.75), segs=12); b.cyl(0.06, 0.06, 0.008, 'st_white', at=(s * 0.17, -0.07, 0.75), segs=14)
     b.cyl(0.035, 0.03, 0.12, 'light_clear', at=(0.02, 0.16, 0.75), segs=10)
-    b.cyl(0.24, 0.22, 0.09, 'concrete', at=(0.05, 0.60, 0), segs=18); b.cyl(0.022, 0.022, 2.5, 'wood', at=(0.05, 0.60, 0.05), segs=8); b.lathe([(1.32, 2.12), (1.32, 2.28), (0.7, 2.50), (0.06, 2.68), (0, 2.70)], 'umb', 8, at=(0.05, 0.60, 0), smooth=False)
+    b.cyl(0.24, 0.22, 0.09, 'concrete', at=(0.05, 0.60, 0), segs=18); b.cyl(0.022, 0.022, 2.5, 'wood', at=(0.05, 0.60, 0.05), segs=8); _canopy(b, 0.05, 0.60, 1.32, 2.28, 2.70, 'umb')
     for k in range(8): a = math.pi * k / 4; b.tube([(0.05, 0.60, 2.2), (0.05 + 0.78 * math.cos(a), 0.60 + 0.78 * math.sin(a), 2.42)], 0.006, 'st_black', segs=4)
     return b.done()
 
@@ -412,10 +450,22 @@ def crates():
 
 
 def bags():
-    """rubbish bags and flattened cartons put out for the night"""
+    """rubbish bags tied at the neck, creased and slumped, and flattened cartons put out for the night"""
     b = Build('Bags')
-    for x, y, r, s in ((-0.32, 0, 0.30, 1), (0.22, 0.06, 0.34, 2), (-0.05, -0.28, 0.24, 3)): b.ball(r, 'bag_black', (x, y, r * 0.80), sub=3, scale=(1, 0.92, 0.86), noise=0.09, seed=s); b.lathe([(0.05, 0), (0.025, 0.05), (0.06, 0.12), (0.03, 0.13)], 'bag_black', 9, at=(x * 1.0, y * 0.9, r * 1.50 * 0.98))
-    b.box((0.75, 0.55, 0.03), 'carton', at=(0.75, 0.0, 0.0), rot=RZ(20)); b.box((0.60, 0.42, 0.03), 'carton', at=(0.72, 0.03, 0.035), rot=RZ(-8)); return b.done()
+    for x, y, r, s in ((-0.32, 0, 0.30, 1), (0.22, 0.06, 0.34, 2), (-0.05, -0.30, 0.24, 3), (-0.36, -0.36, 0.2, 4)):
+        ph = [rg.uniform(0, 6.28) for _ in range(6)]; n, m = 34, 15; V = []; lean = (rg.uniform(-0.12, 0.12), rg.uniform(-0.12, 0.12))
+        for j in range(m + 1):
+            t = j / m; z = r * 1.62 * t; R = r * (0.80 + 0.5 * t - 0.25 * t * t if t < 0.42 else 1.0 * math.cos((t - 0.42) / 0.58 * 1.43) ** 0.75); R = r * max(0.10, min(1.05, R / r)) if t < 0.97 else r * 0.11
+            row = []
+            for i in range(n):
+                a = 6.28319 * i / n; fold = (abs(math.sin(a * 5 + ph[0] + t * 1.2)) - 0.5) * 0.10 * t ** 1.5 + (abs(math.sin(a * 9 + ph[1])) - 0.5) * 0.10 * t ** 3; lump = 0.07 * math.sin(a * 2 + ph[2] + t * 4) * math.sin(t * 5 + ph[3]) + 0.05 * math.sin(a * 4 + ph[4] - t * 7) * (1 - t)
+                q = R * (1 + (fold + lump) * 1.15); row.append(b.bm.verts.new((x + q * math.cos(a) + lean[0] * z, y + q * math.sin(a) * 0.95 + lean[1] * z, z)))
+            V.append(row)
+        for h, k in ((0.035, 0.22), (0.07, 0.30), (0.10, 0.34)):      # the gathered top above the knot
+            V.append([b.bm.verts.new((x + lean[0] * r * 1.7 + r * k * (1 + 0.45 * math.sin(i * 2.9 + ph[5])) * math.cos(6.28319 * i / n), y + lean[1] * r * 1.7 + r * k * 0.7 * (1 + 0.45 * math.sin(i * 2.9 + ph[5])) * math.sin(6.28319 * i / n), r * 1.62 + h * r / 0.3)) for i in range(n)])
+        b._set([b.bm.faces.new((A[i], A[(i + 1) % n], B[(i + 1) % n], B[i])) for A, B in zip(V, V[1:]) for i in range(n)], 'bag_black')
+    for x, y, w, d, z, a in ((0.78, 0.0, 0.75, 0.5, 0, 20), (0.74, 0.03, 0.6, 0.42, 0.014, -8), (0.84, -0.04, 0.5, 0.36, 0.028, 41)): M = RZ(a); b.box((w, d, 0.007), 'carton', at=(x, y, z), rot=M); b.box((w, 0.16, 0.005), 'carton', at=tuple(Vector((x, y, z)) + M @ Vector((0, d / 2 + 0.07, 0.006))), rot=M @ RX(9)); b.box((w, 0.045, 0.002), 'wood_grey', at=(x, y, z + 0.0075), rot=M)
+    return b.done()
 
 
 def ad_pillar():
@@ -424,15 +474,26 @@ def ad_pillar():
 
 
 def bus_stop():
-    """a bus shelter 3.8 m: a dark frame, glass back and side, a bench, a lit poster case, a flat roof"""
-    b = Build('BusStop'); w, d = 3.8, 1.35
-    for x in (-w / 2 + 0.08, w / 2 - 0.08): b.box((0.10, 0.12, 2.45), 'st_black', at=(x, d / 2 - 0.1, 0), bevel=0.01)
-    b.box((w, d + 0.15, 0.13), 'st_grey', at=(0, -0.05, 2.45), bevel=0.03); b.box((w - 0.2, d - 0.1, 0.02), 'st_white', at=(0, -0.05, 2.43))
-    for x in (-1.2, 0.0, 1.2): b.box((1.14, 0.014, 1.85), 'light_clear', at=(x, d / 2 - 0.10, 0.42)); b.box((0.04, 0.05, 2.1), 'st_black', at=(x - 0.6, d / 2 - 0.1, 0.35))
-    b.box((0.16, 1.24, 1.95), 'st_black', at=(w / 2 - 0.10, -0.02, 0.32), bevel=0.02)
+    """a bus shelter 3.8 m: round steel posts on plates, rails that hold the glass (BusStop_g), an arched roof with a gutter and a light, a bench of steel slats, a lit poster case"""
+    b = Build('BusStop'); w, d = 3.8, 1.35; Y = d / 2 - 0.1
+    for x in (-w / 2 + 0.08, -0.62, 0.62, w / 2 - 0.08): b.cyl(0.038, 0.038, 2.42, 'st_black', at=(x, Y, 0), segs=12); b.box((0.17, 0.17, 0.014), 'st_black', at=(x, Y, 0), bevel=0.004); [b.cyl(0.011, 0.011, 0.024, 'galv', at=(x + sx * 0.06, Y + sy * 0.06, 0), segs=6) for sx in (-1, 1) for sy in (-1, 1)]; b.tube([(x, Y, 2.30), (x, Y - 0.25, 2.46), (x, -d / 2 - 0.02, 2.50)], 0.026, 'st_black', segs=8, bend=0.2)
+    P = [(Y + 0.16, 2.47), (0.3, 2.535), (-0.1, 2.56), (-0.45, 2.55), (-d / 2 - 0.1, 2.50)]; b.prism(P + [(y, z + 0.035) for y, z in reversed(P)], w, 'st_grey', axis='x')
+    b.box((w + 0.02, 0.05, 0.08), 'st_black', at=(0, -d / 2 - 0.11, 2.475), bevel=0.01); b.box((w + 0.02, 0.07, 0.07), 'st_black', at=(0, Y + 0.18, 2.44), bevel=0.01); b.box((1.5, 0.10, 0.03), 'globe', at=(-0.4, 0.0, 2.505))
+    for z in (0.36, 2.26): b.box((w - 0.16, 0.035, 0.045), 'st_black', at=(0, Y, z))
+    b.box((0.16, 1.24, 1.95), 'st_black', at=(w / 2 - 0.10, -0.02, 0.32), bevel=0.02); b.box((0.10, 0.9, 0.32), 'st_black', at=(w / 2 - 0.10, -0.02, 0))
     for s in (-1, 1): b.box((0.01, 1.08, 1.74), 'globe', at=(w / 2 - 0.10 + s * 0.083, -0.02, 0.42))
-    for k in range(4): b.box((2.2, 0.075, 0.03), 'wood_grey', at=(-0.55, 0.10 + k * 0.09, 0.46), bevel=0.006)
-    for x in (-1.45, 0.35): b.box((0.05, 0.36, 0.46), 'st_black', at=(x, 0.24, 0))
+    for k in range(6): b.box((2.2, 0.045, 0.022), 'galv', at=(-0.55, 0.06 + k * 0.062, 0.46 + (0.012 if k in (0, 5) else 0)), bevel=0.005)
+    for x in (-1.45, -0.55, 0.35): b.tube([(x, 0.38, 0), (x, 0.38, 0.43), (x, 0.05, 0.44)], 0.022, 'st_black', segs=8, bend=0.05); b.box((0.12, 0.12, 0.01), 'st_black', at=(x, 0.38, 0))
+    for x in (-1.0, -0.1): b.tube([(x, 0.06, 0.47), (x, 0.06, 0.64), (x, 0.36, 0.64), (x, 0.36, 0.47)], 0.012, 'galv', segs=6, bend=0.05)
+    b.box((0.58, 0.02, 0.82), 'st_black', at=(-1.25, Y - 0.05, 1.12), bevel=0.006); b.box((0.52, 0.006, 0.76), 'paper', at=(-1.25, Y - 0.063, 1.15))      # the timetable's case
+    for q in range(9): b.box((0.44, 0.003, 0.012 if q % 3 else 0.03), 'st_blue' if q % 3 == 0 else 'mplast', at=(-1.25, Y - 0.068, 1.86 - q * 0.078))
+    return b.done()
+
+
+def bus_glass():
+    """the shelter's panes (the game gives them glass)"""
+    b = Build('BusStop_g')
+    for x in (-1.215, 0.0, 1.215): b.box((1.12, 0.010, 1.84), 'light_clear', at=(x, 0.575, 0.41))
     return b.done()
 
 
@@ -522,9 +583,9 @@ def bench():
 
 
 K.SPEC['porcelain_g'] = ('#6b4a34', 0.25, 0.0, 'plain')
-BIG = {'FicusTrunk', 'AdPanel', 'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'StopPost'}
-PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, cat_sit, cat_lie, crates, bags, ad_pillar, bus_stop, stop_post, planter, rolls, barrier, ad_panel, bench]
-TEXEL = {'FicusTrunk': 0.9, 'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.35}
+BIG = {'FicusTrunk', 'AdPanel', 'PoleWood', 'LampGlobe', 'Kiosk', 'Cafe', 'Hoard', 'AdPillar', 'BusStop', 'BusStop_g', 'StopPost'}
+PIECES = [bollard, rail_low, fence, pole_wood, lamp_globe, bin_pair, bin_big, bin_orange, cabinet, rack, rack_share, bike, scooter, moto, kiosk, cafe, hoard, crates, bags, ad_pillar, bus_stop, bus_glass, stop_post, planter, rolls, barrier, ad_panel, bench]
+TEXEL = {'BusStop_g': 0.05, 'Bags': 1.0, 'FicusTrunk': 0.9, 'PoleWood': 0.45, 'BusStop': 0.45, 'Kiosk': 0.6, 'Hoard': 0.6, 'CatSit': 1.3, 'CatLie': 1.3, 'Roots': 0.8, 'AdPillar': 0.55, 'Cafe': 0.7, 'RackShare': 0.42, 'Rack': 0.5, 'Bike': 0.6, 'Rolls': 0.8, 'BinBig': 0.8, 'Planter': 0.8, 'Cabinet': 1.2, 'Moto': 1.35}
 
 
 def main():

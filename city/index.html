@@ -1079,6 +1079,9 @@ function light(n,ax){
 const TEXN=['plaster_white','plaster_offwhite','stone_light','plaster_sand','plaster_grey','stone_jeru','roof','asphalt_light','sidewalk_light','curb','sand','grass','cobble'].concat(['dzslab','pavers','tlvplaster','tlvgrass','tlvearth']);   // (Tel Aviv: its grey concrete pavers, blender/make_pavers_tex.py)
 const TEX={};
 const manager=new THREE.LoadingManager();
+// (the models made anew, MODELS_LOG.md: only with ?models=1 until every check has passed; the studio shows the former ones beside them, as assets/before/...)
+const NEWM=/[?&](models=1|studio=models)/.test(location.search)?new Set(['tlvkit.glb']):null;
+if(NEWM)for(const m of [manager,THREE.DefaultLoadingManager])m.setURLModifier(u=>{const i=u.indexOf('assets/');if(i<0)return u;const f=u.slice(i+7);return f.startsWith('before/')?u.slice(0,i+7)+f.slice(7):NEWM.has(f)?u.slice(0,i+7)+'new/'+f:u;});
 manager.onProgress=(u,l,t)=>{$('bar').firstElementChild.style.width=(100*l/t).toFixed(0)+'%';};
 const gltfL=new THREE.GLTFLoader(manager);
 const draco=new THREE.DRACOLoader();draco.setDecoderPath('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/libs/draco/');
@@ -4278,7 +4281,7 @@ function tlvCats(dt){const T=TLVCAT;if(!T.spots.length)return;if(!T.G){catLoad()
 // All of it in one kit (assets/tlvstreet.glb: one instanced mesh a piece, only what is within its reach of the camera) and
 // one picture of flat things (assets/tex/stdecals.png, 8 x 5 cells: lids, stains, posters, tags; one instanced mesh)
 const TLVSX={K:null,cells:new Map(),dec:new Map(),wires:null,at:null,wall:{},im:{},n:{}};
-const ST_FAR={PoleWood:[150,280],LampGlobe:[110,200],BusStop:[100,180],Kiosk:[90,170],AdPillar:[90,160],Hoard:[80,150],StreetPost:[60,110],StopPost:[60,110],BinBig:[60,110],Cafe:[55,100],Moto:[50,95],Rolls:[50,90],Planter:[50,95],RackShare:[45,80],Rack:[40,70],Bike:[35,65],Fence:[45,90],RailLow:[45,95],Bollard:[40,80],Cabinet:[50,95],FicusTrunk:[45,80],AdPanel:[80,150],BenchS:[40,75]};
+const ST_FAR={PoleWood:[150,280],LampGlobe:[110,200],BusStop:[100,180],BusStop_g:[60,120],Kiosk:[90,170],AdPillar:[90,160],Hoard:[80,150],StreetPost:[60,110],StopPost:[60,110],BinBig:[60,110],Cafe:[55,100],Moto:[50,95],Rolls:[50,90],Planter:[50,95],RackShare:[45,80],Rack:[40,70],Bike:[35,65],Fence:[45,90],RailLow:[45,95],Bollard:[40,80],Cabinet:[50,95],FicusTrunk:[45,80],AdPanel:[80,150],BenchS:[40,75]};
 const ST_TINT={Moto:[0xffffff,0x9aa0a6,0x17181b,0x5c0806,0x0a1c44,0xb8ae98,0x0b0c0e],Bike:[0xffffff,0x9fb8d8,0xc8c8c8,0x8a8a8a],Hoard:[0xffffff,0xffffff,0x9fb7a4,0x8fa3b8,0xd8cbb0],BinPair:[0xffffff,0xc8d4c8,0xe8e4d0],Scooter:[0xffffff,0xffffff,0xf0c060,0xe88070],Planter:[0xffffff,0xd8cfc0],Kiosk:[0xffffff]};
 // (weights: curb: along the road's edge; wall: along the buildings; ev: how far apart the tries, m; fill: how many take)
 const ST_MIX={
@@ -4296,10 +4299,10 @@ function tlvStKey(e){if(ST_OF[e.name])return ST_OF[e.name];if(/^שדרות/.test
 function H01(n){let h=7;for(const c of String(n||''))h=(h*31+c.charCodeAt(0))%100003;return h/100003;}
 function tlvStreetPlace(X){
   const {E,at,ok,put,H,STF,DZE,cross,TR,freeAt}=X;if(!TLVSTG)return;busInit();
-  const K=TLVSX.K={};for(const G of TLVSTG)G.scene.traverse(o=>{if(o.isMesh){const g=dequant(o,o);g.computeBoundingSphere();K[o.name]={geo:g,mat:o.material};}});for(const k in K)if(K[k].mat.map)K[k].mat.map.anisotropy=4;
+  const K=TLVSX.K={};for(const G of TLVSTG)G.scene.traverse(o=>{if(o.isMesh){const g=dequant(o,o);g.computeBoundingSphere();K[o.name]={geo:g,mat:o.material};}});for(const k in K)if(K[k].mat.map)K[k].mat.map.anisotropy=4;if(K.BusStop_g)K.BusStop_g.mat=new THREE.MeshStandardMaterial({color:0xbfd2d4,roughness:0.06,metalness:0,transparent:true,opacity:0.22,depthWrite:false,envMapIntensity:1.6,side:THREE.DoubleSide});
   const N=TLVSX.n,cell=(M,x,z)=>{const k=Math.floor(x/48)+'|'+Math.floor(z/48);return M.get(k)||M.set(k,[]).get(k);};
   const cat=(x,y,z,a,l)=>{const h=H(x,z,71);TLVCAT.spots.push({x,y,z,a,lie:l,coat:Math.floor(H(x,z,72)*5)%5,size:0.98+h*0.16,shy:H(x,z,73)});};
-  const add=(n,p,a,s,r)=>{if(n==='CatSit'||n==='CatLie'){cat(p.x,p.y,p.z,a,n==='CatLie');N.Cat=(N.Cat||0)+1;return;}const T=ST_TINT[n],c=T?T[Math.floor(H(p.x,p.z,31)*T.length)]:0xffffff;cell(TLVSX.cells,p.x,p.z).push([n,p.x,p.y,p.z,a,s||1,c]);N[n]=(N[n]||0)+1;if(r)addPost(p.x,p.z,r);};
+  const add=(n,p,a,s,r)=>{if(n==='CatSit'||n==='CatLie'){cat(p.x,p.y,p.z,a,n==='CatLie');N.Cat=(N.Cat||0)+1;return;}const T=ST_TINT[n],c=T?T[Math.floor(H(p.x,p.z,31)*T.length)]:0xffffff;cell(TLVSX.cells,p.x,p.z).push([n,p.x,p.y,p.z,a,s||1,c]);N[n]=(N[n]||0)+1;if(n==='BusStop'&&K.BusStop_g)cell(TLVSX.cells,p.x,p.z).push(['BusStop_g',p.x,p.y,p.z,a,s||1,0xffffff]);if(r)addPost(p.x,p.z,r);};
   // (a flat thing: on the ground (a: its turn), or upright (cv: 0 flat, or the radius it bends round), w x h, its cell)
   const dec=(c,x,y,z,a,w,h,up,cv)=>{cell(TLVSX.dec,x,z).push([c,x,y,z,a,w,h,up?1:0,cv||0]);};
   const SG=new Map();      // (the shops by 16 m cells: there are hundreds)
