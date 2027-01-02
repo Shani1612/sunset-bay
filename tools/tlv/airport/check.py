@@ -79,6 +79,11 @@ def main(v=False):
                     if k == 'lamp' and abs(q[2] - float(np.interp(e['line'].project(Point(q[0], q[1])), e['S'], e['y']))) > 3.5: continue      # (it stands on the bridge above)
                     if e['lev'] or e['br'] or k == 'pylon' and e['c'] in ('service', 'track'): continue
                     err('on the road: ' + k, q[0], q[1], e['type']); break
+    import props
+    for d in ap.raw('props').values():
+        for k in ('lamp', 'tree', 'pole', 'stop'):
+            for q in d.get(k, []):
+                if props.through(E, q, k, lambda p: surf.dtm(np.array([p]))) is not None: err('comes up through a bridge: ' + k, q[0], q[1], '')
     # 5. lanes: as the map says where it says; a one-way road has no lane back
     for k in road:
         e = E[k]; n = e['t'].get('lanes')
@@ -136,7 +141,7 @@ def main(v=False):
                 if at_ is not None and e['i'] != e['j']: fw = at_ == e['i']       # (it goes on from where the last piece ended; so too for the last of all)
                 at_ = e['j'] if fw else e['i']
                 P = np.asarray(e['P'] if fw else e['P'][::-1]); D = np.gradient(P, axis=0); D /= np.hypot(*D.T)[:, None] + 1e-9; o = ((e['lf'] + e['lb']) - 1) * e['lw'] / 2; Q += [(*(a + np.array([-d[1], d[0]]) * o), min(e['v'], 110)) for a, d in zip(P, D)]
-            Q = np.array(Q); l = np.r_[0, np.cumsum(np.hypot(*np.diff(Q[:, :2], axis=0).T))]; u = np.arange(0, l[-1], 2.); X = np.c_[np.interp(u, l, Q[:, 0]), np.interp(u, l, Q[:, 1])]; V = np.interp(u, l, Q[:, 2]) / 3.6; w = 5; X = np.c_[nd.gaussian_filter1d(X[:, 0], w, mode='nearest'), nd.gaussian_filter1d(X[:, 1], w, mode='nearest')]
+            Q = np.array(Q); l = np.r_[0, np.cumsum(np.hypot(*np.diff(Q[:, :2], axis=0).T))]; u = np.arange(0, l[-1], 2.); X = np.c_[np.interp(u, l, Q[:, 0]), np.interp(u, l, Q[:, 1])]; V = np.interp(u, l, Q[:, 2]) / 3.6; w = 2.2; X = np.c_[nd.gaussian_filter1d(X[:, 0], w, mode='nearest'), nd.gaussian_filter1d(X[:, 1], w, mode='nearest')]
             d1 = np.gradient(X, axis=0); d2 = np.gradient(d1, axis=0); c = np.abs(d1[:, 0] * d2[:, 1] - d1[:, 1] * d2[:, 0]) / (np.hypot(*d1.T) ** 3 + 1e-9); V = np.minimum(V, np.sqrt(2.6 / np.maximum(nd.maximum_filter1d(c, 9), 1e-4))); V = np.maximum(V, 4)
             for i in range(len(V) - 2, -1, -1): V[i] = min(V[i], math.sqrt(V[i + 1] ** 2 + 2 * 2.2 * 2))      # (it brakes at 2.2 m/s2)
             J[nm] = [v for a, b in zip(X[::3], V[::3]) for v in (round(float(a[0]), 1), round(float(a[1]), 1), round(float(b), 1))]

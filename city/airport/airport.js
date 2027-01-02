@@ -11,7 +11,7 @@ A.owns=(x,z)=>A.on&&!!A.D&&z>1630&&!(x<3400&&z<3100&&city(x,z))&&(z>1722||x<1160
 // (the spans of the old ground's strip at z that the new ground takes)
 A.cut=z=>{if(!A.on||!A.D||z<1630)return [];const X=[];for(const R of A.D.ring)for(let i=0,j=R.length-1;i<R.length;j=i++){const a=R[i],b=R[j];if((a[1]>z)!==(b[1]>z))X.push((b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]);}
   X.sort((a,b)=>a-b);const o=[];for(let i=0;i+1<X.length;i+=2)if(X[i+1]-X[i]>40)o.push([X[i]+14,X[i+1]-14]);return o;};
-A.init=(D,g)=>{G=g;if(!A.on||!D){A.on=false;return;}A.D=D;const b=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u;},f=D.far;f.Y=new Int16Array(b(f.y).buffer);f.M=b(f.m);f.A=b(f.a);f.y=f.m=f.a=null;
+A.init=(D,g)=>{G=g;if(!A.on||!D){A.on=false;return;}A.D=D;for(const e of document.querySelectorAll('.tlvAttr,.bmA'))e.textContent+=' · נתב"ג: Overture Maps, Contains modified Copernicus Sentinel data 2026, Copernicus DEM';const b=s=>{const t=atob(s),u=new Uint8Array(t.length);for(let i=0;i<t.length;i++)u[i]=t.charCodeAt(i);return u;},f=D.far;f.Y=new Int16Array(b(f.y).buffer);f.M=b(f.m);f.A=b(f.a);f.y=f.m=f.a=null;
   if(A.S)A.S.init(g);for(const [i,j,n] of D.c)A.cells.set(i+'|'+j,{i,j,n,x:i*CELL,z:j*CELL,st:0});};
 // after the world is made: room for the new nodes
 A.start=()=>{if(!A.on)return;const N=G.TLVR.nodes;while(N.length<A.D.nodes+10)N.push(null);};
@@ -76,7 +76,7 @@ function* build(c,buf){const M=mats(),L=new Uint32Array(buf,0,1)[0],J=JSON.parse
     for(let q=0;q<n;q++){const [x0,x1,z0,z1]=box(q);for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)B0[z*50+x+1]++;if(q%4000===3999)yield;}for(let i=0;i<2500;i++)B0[i+1]+=B0[i];const at=B0.slice(),B=new Uint32Array(B0[2500]);yield;
     for(let q=0;q<n;q++){const [x0,x1,z0,z1]=box(q);for(let z=z0;z<=z1;z++)for(let x=x0;x<=x1;x++)B[at[z*50+x]++]=q;if(q%4000===3999)yield;}c.P=P;c.I=I;c.B0=B0;c.B=B;c.H=H;}yield;
   // walls, rails and piers that stop a car
-  c.L=[];let nl=0;const wall=(ax,az,bx,bz,hw,y0,y1)=>{const len=Math.hypot(bx-ax,bz-az);if(len<.05)return;const m=Math.ceil(len/16);for(let q=0;q<m;q++){const x0=ax+(bx-ax)*q/m,z0=az+(bz-az)*q/m,x1=ax+(bx-ax)*(q+1)/m,z1=az+(bz-az)*(q+1)/m;c.L.push(G.addLine(x0,z0,x1,z1,hw,0,y0,y1));}};
+  c.L=[];let nl=0;const wall=(ax,az,bx,bz,hw,y0,y1)=>{const len=Math.hypot(bx-ax,bz-az);if(len<.05)return;const m=Math.ceil(len/16);for(let q=0;q<m;q++){const x0=ax+(bx-ax)*q/m,z0=az+(bz-az)*q/m,x1=ax+(bx-ax)*(q+1)/m,z1=az+(bz-az)*(q+1)/m;c.L.push(G.addLine(x0,z0,x1,z1,hw,0,y0,y1-.25));}};
   for(const w of J.w){for(let q=1;q+5<w.length;q+=3){wall(c.x+w[q],c.z+w[q+1],c.x+w[q+3],c.z+w[q+4],.18,Math.min(w[q+2],w[q+5])-.8,Math.max(w[q+2],w[q+5])+Math.max(.5,w[0]-.1));if(++nl%150===0)yield;}}
   for(const [x,z,y0,y1] of J.pi)wall(c.x+x-.5,c.z+z,c.x+x+.5,c.z+z,.9,y0,y1-.6);yield;
   // the streets' net

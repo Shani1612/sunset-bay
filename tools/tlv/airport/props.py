@@ -36,7 +36,7 @@ def main():
     def crowd(x, z, r): return any(math.hypot(a - x, b - z) < r for i in (-1, 0, 1) for j in (-1, 0, 1) for a, b in G[int(x // 20) + i, int(z // 20) + j])
     for k, e in enumerate(E):
         if e['kind'] != 'road' or e['lev'] < 0 or e['c'] == 'service' or e['t'].get('lit') == 'no' or not (e['big'] or e['link'] or e['walk'] or e['k'] in ('arterial', 'collector')): continue
-        fast = e['big'] or e['link']; sp = 38 if fast else 32; h = 12 if e['big'] else 10 if fast or e['k'] == 'arterial' else 7; Lg = e['line'].length; side = 1; d = e['hw'] + (e['sh'][1] + 1.1 if not e['walk'] else .55); m = int(Lg // sp)
+        fast = e['big'] or e['link']; sp = 38 if fast else 32; h = 12 if e['big'] else 10 if fast or e['k'] == 'arterial' else 7; Lg = e['line'].length; side = 1; d = e['hw'] + (e['sh'][1] + 1.1 if not e['walk'] else 1.); m = int(Lg // sp)
         if Lg < 24: continue
         wide = not e['one'] and e['w'] > 11
         for i in range(max(1, m)):
@@ -164,11 +164,21 @@ def main():
                 e = E[KL[c]]
                 if e['c'] in ('service', 'track'): continue
                 q = np.array(e['line'].interpolate(e['line'].project(Point(v[0], v[1]))).coords[0]); x = np.array(v[:2]) - q; x = x / (np.hypot(*x) + 1e-9); v[0], v[1] = map(float, q + x * (e['ht'] + 1.5)); cut['pylon moved'] += 1
+    for d in O.values():
+        for k in ('lamp', 'tree', 'pole', 'stop'):
+            if k in d: q = [v for v in d[k] if not through(E, v, k, DT)]; cut[k + ' through a bridge'] += len(d[k]) - len(q); d[k] = q
     print('taken off the lanes', dict(cut))
     O = {k: {a: b for a, b in v.items()} for k, v in O.items()}; pickle.dump(O, open(os.path.join(ap.RAW, 'props.pkl'), 'wb')); c = C.Counter()
     for v in O.values():
         for k, l in v.items(): c[k] += len(l)
     print(c); print(C.Counter(t[2] for v in O.values() for t in v.get('tree', [])))
+BRT = {}
+def through(E, v, k, DT):                                                  # (does what stands there come up through the deck of a bridge above it?)
+    if not BRT: BRT['k'] = [i for i, e in enumerate(E) if e['kind'] in ('road', 'rail') and (e['lev'] or e['br']) and not e['tn']]; BRT['t'] = shapely.STRtree([E[i]['line'].buffer(E[i]['hw'] + 1.1, cap_style='flat') for i in BRT['k']])
+    c = BRT['t'].query(Point(v[0], v[1]), 'intersects')
+    if not c.size: return None
+    y = float(v[2]) if k == 'lamp' else float(DT((v[0], v[1]))[0]); h = v[4] if k == 'lamp' else 7 if k == 'tree' else 11 if k == 'pole' else 3
+    return next((BRT['k'][i] for i in c for e in [E[BRT['k'][i]]] if y + 1.2 < float(np.interp(e['line'].project(Point(v[0], v[1])), e['S'], e['y'])) < y + h + .6), None)
 def extras(N, O, put, free, road, RT, I, DT):                              # what stands by itself: petrol stations, the field's radio aids, hoardings, noise walls, the roadside's bushes
     E = N.E; R = N.R; g7 = np.random.default_rng(11); X = lambda k, x, z, a, s=1, y=None: put('extra', x, z, k, y, a, s); H = [(r, g) for r, g in ap.layer('building') if R.intersects(g)]; HT = shapely.STRtree([g for _, g in H]); S = []
     clear = lambda g: not RT.query(g, 'intersects').size and not HT.query(g, 'intersects').size
