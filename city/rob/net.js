@@ -24,10 +24,10 @@ function heard(A,e){const k=e[1],host=!E.MP.guest,p=E.player,me=E.MP.meH;
   else if(k==='s'){if(typeof e[2]==='string'&&e[2].length<40&&window.ROBX)ROBX.other(e[2],!!e[3]);}
   else if(k==='x'){const c=E.MP.cars.get(e[2])||host&&E.ALLCARS.find(c=>c.nid===e[2]&&c.mode==='remote');if(c&&!c.boom)ROB.blast(c);}
   else if(host){if(k==='k'){const n=CRK[e[2]];if(n){M.by=A;ROBP.crime(n,num(e[3],-6e4,6e4),num(e[4],-6e4,6e4));M.by=null;}}
-    else if(k==='p'){const q=E.MP.pedById&&E.MP.pedById.get(e[2]);if(q&&!q.puppet&&E.peds.includes(q))ROB.hurtMan(q,num(e[3],0,160),V(num(e[4],-1,1),0,num(e[5],-1,1)),A.walker);}
+    else if(k==='p'){const q=E.MP.pedById&&E.MP.pedById.get(e[2]);if(q&&!q.puppet&&E.peds.includes(q)&&!(GORE.on&&e[6]&&GORE.told(q,V(num(e[4],-1,1),0,num(e[5],-1,1)),A.walker,e.slice(6))))ROB.hurtMan(q,num(e[3],0,160),V(num(e[4],-1,1),0,num(e[5],-1,1)),A.walker);}
     else if(k==='c'){const c=E.MP.carById&&E.MP.carById.get(e[2]);if(c&&!c.hidden)ROB.carShot(c,num(e[3],0,400),V(num(e[4],-6e4,6e4),1,num(e[5],-6e4,6e4)),A.walker);}}}
 // (a guest's bullet in the host's things: told to the host; true: it was)
-function ped(q,dmg,d){if(!E.MP.guest||!q.puppet||!q.nid)return false;say('p',q.nid,Math.round(dmg),r2(d.x),r2(d.z));return true;}
+function ped(q,dmg,d,o){if(!E.MP.guest||!q.puppet||!q.nid)return false;say('p',q.nid,Math.round(dmg),r2(d.x),r2(d.z),...(o||[]));return true;}
 function car(c,dmg,p){if(c.drv){for(const [,A] of E.MP.av)if(A.peer===c.drv&&Math.random()<.35)say('h',A.h,Math.round(dmg*.4),0,1);return true;}if(!E.MP.guest||!c.puppet||!c.hn)return false;c.say=(c.say||0)+dmg;if(clock-(c.sayT||-9)>.25){c.sayT=clock;say('c',c.hn,Math.round(c.say),r2(p.x),r2(p.z));c.say=0;}return true;}
 function boom(c){if(!E.MP.guest&&c.nid)say('x',c.nid);}
 function bust(p){say('b',p.h);p.A.freeT=clock+16;}

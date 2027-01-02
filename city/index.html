@@ -7590,7 +7590,7 @@ function updatePed(q,dt){
   }else if(q.mode==='path'){
     const w=q.path[0];
     if(!w){q.mode='loop';if(q.after){const f=q.after;q.after=null;f();}}
-    else if(w.wait){q.base=q.waitBase||null;if(w.wait()){q.path.shift();q.base=null;}}
+    else if(w.wait){q.base=q.waitBase||null;if(w.wait()||q.fleeT>0&&window.GORE&&GORE.on&&GORE.dash(q,dt)){q.path.shift();q.base=null;}}
     else{speed=(w.fast?Math.max(q.spd,1.9):q.spd)*(q.slow===undefined?1:q.slow);if(q.fleeT>0){q.fleeT-=dt;speed=q.runV||4.6;if(q.fleeT<=0)q.runV=0;}
       if(w.y!==undefined){if(w.d0===undefined){w.y0=q.y===undefined?w.y:q.y;w.d0=Math.hypot(w.x-q.x,w.z-q.z)||1;}   // (a waypoint with a height: the mall's floors and escalators, eased along)
         q.y=w.y+(w.y0-w.y)*clamp(Math.hypot(w.x-q.x,w.z-q.z)/w.d0,0,1);}

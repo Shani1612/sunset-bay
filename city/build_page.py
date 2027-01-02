@@ -155,6 +155,9 @@ for n in re.findall(r'src="rob/(\w+)\.js"', s[i:j]):
     if n == 'police':      # (the officers' bodies)
         assert c.count("L.load('assets/npc/'") == 1
         c = c.replace("L.load(", "((u,f,p,bad)=>E.dev('b64File')(u).then(b=>L.parse(b,'assets/npc/',f,bad)).catch(bad||console.error))(", 1)
+    if n == 'gore':      # (the torn ends)
+        assert c.count("L.load('assets/gore/caps.glb',") == 1
+        c = c.replace("L.load(", "((u,f,p,bad)=>E.dev('b64File')(u).then(b=>L.parse(b,'assets/gore/',f,bad)).catch(bad||console.error))(", 1)
     t += '<script>if(!/[?&]rob=0/.test(location.search)){' + c + '}\n</script>\n'
 s = s[:i] + t + s[j + len("</script>\n"):]
 # the cars' and the buses' rigs go into the page
