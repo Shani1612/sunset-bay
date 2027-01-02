@@ -15,6 +15,10 @@ window.DMG={
     smg:{dmg:23,near:10,far:50,min:.45,push:.30,pNear:8,pFar:35,pMin:.4,tear:0,tNear:0,tFar:0,hole:.007,exit:.5,out:.010,blood:5,mist:.4},
     rifle:{dmg:46,near:40,far:150,min:.65,push:.85,pNear:25,pFar:100,pMin:.55,tear:26,tNear:5,tFar:10,hole:.0065,exit:.95,out:.026,blood:13,mist:1},
     shotgun:{dmg:17,near:6,far:35,min:.3,push:.34,pNear:5,pFar:22,pMin:.25,tear:22,tNear:3,tFar:4.6,hole:.008,exit:.15,out:.012,blood:4,mist:.35}},
+  // what a wound does to one who lives on: pace the most he can go (m/s; a healthy man flees at 3.4 to 4.6), bend how far he is doubled over (radians), hold: a hand stays on it
+  after:{thigh:{pace:.95,bend:.34,lean:.14,hold:1},calf:{pace:1.15},foot:{pace:1.3},pelvis:{pace:1,bend:.34,hold:1},belly:{pace:1.25,bend:.52,hold:1},chest:{pace:1.6,bend:.30,lean:.14,hold:1},
+    neck:{pace:1.5,bend:.16,lean:.10,hold:1},arm:{pace:3.3,lean:.07,hold:1},fore:{pace:3.5,hold:1},hand:{pace:3.7,bend:.12,hold:1}},
+  legs:.55,       // (both legs: hardly)
   // (a gun that is not here, and a blast)
   other:{dmg:30,near:10,far:60,min:.5,push:.4,pNear:10,pFar:40,pMin:.5,tear:0,tNear:0,tFar:0,hole:.0075,exit:.3,out:.012,blood:6,mist:.5},
   // the whole push is held to this (m/s), so nobody flies

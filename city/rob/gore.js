@@ -3,7 +3,7 @@
 (function(){'use strict';
 const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a),clamp=(v,a,b)=>v<a?a:v>b?b:v,lerp=(a,b,t)=>a+(b-a)*t,sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
 const LS='sb-gore',UP=V(0,1,0);let E=null,frame=0,now=0,M=0;const _fn={},D=n=>_fn[n]||(_fn[n]=E.dev(n)),C=window.DMG;
-const G=window.GORE={on:!/[?&]gore=0/.test(location.search),mode:'full',init,zone,hit,flush,pose,tick,wear,unwear,splat,cut,gone:drop,clear,dash,told,dead,panic,scream,caps,stat:{},bodies:[],parts:[]};
+const G=window.GORE={on:!/[?&]gore=0/.test(location.search),mode:'full',init,zone,hit,flush,pose,tick,wear,unwear,splat,cut,gone:drop,clear,dash,told,dead,panic,pace,fingers,caps,stat:{},bodies:[],parts:[]};
 try{const m=localStorage.getItem(LS);if(/^(full|nocut|off)$/.test(m))G.mode=m;}catch(e){}
 G.set=m=>{G.mode=m;try{localStorage.setItem(LS,m);}catch(e){}};
 const most=k=>C.most[k][M],blood=()=>G.mode!=='off';
@@ -122,31 +122,70 @@ const ZI={head:5,neck:4,chest:3,belly:1,pelvis:0,arm:7,fore:8,hand:9,thigh:10,ca
 function dead(q,d,dmg){const h={q,p:V(q.x,E.eY(q)+1,q.z),d:d.clone(),z:'belly',s:0,i:1,dist:1,g:C.other,K:{k:''},by:null};state(q).last=now;near(q);wear(q);die(q,[h],h.d,clamp(dmg/45,.4,3),h);}
 // ---- 4. hit, and alive
 const isLeg=z=>/thigh|calf|foot/.test(z),isArm=z=>/^(arm|fore|hand)$/.test(z);
-function feel(q,H,d,push,b){const S=q.gr,F=E.fst(q),cop=!!q.cop,leg=isLeg(b.z),J=14+push*26,r=rigNow(q),K=C.zones[b.z];if(leg){S.limp=b.s;S.limpT=now;if(!cop){q.runV=rnd(1.5,2);q.spd=Math.min(q.spd,.85);}}S.on=true;if(!cop)S.cl={z:b.z,s:b.s,i:b.i,t:now,T:leg?2.2:rnd(7,13),p:null};
+// (the wounds he walks on with, by where they are: how fast he can still go, how far he is bent over, and to which side)
+function ache(S,b){const A=S.ac=S.ac||{pace:9,bend:0,lean:0,legs:[0,0],k:rnd(.9,1.12)};for(const k in S.lim||{}){const z=k.slice(0,-1),s=+k.slice(-1),o=C.after[z];if(!o||S.lim[k]<9&&z!==b.z)continue;A.pace=Math.min(A.pace,o.pace);A.bend=Math.max(A.bend,o.bend||0);if(o.lean&&Math.abs(A.lean)<o.lean)A.lean=(s?1:-1)*o.lean;if(isLeg(z))A.legs[s]=1;}if(A.legs[0]&&A.legs[1])A.pace=C.legs;}
+function pace(q,v){const S=q.gr,A=S&&S.ac;return A&&!S.dead?Math.min(v,A.pace*A.k):v;}
+function feel(q,H,d,push,b){const S=q.gr,F=E.fst(q),cop=!!q.cop,leg=isLeg(b.z),J=14+push*26,r=rigNow(q),K=C.zones[b.z];if(leg){S.limp=b.s;S.limpZ=b.z;S.limpT=now;}ache(S,b);S.on=true;if(!cop)S.cl={S,q,z:b.z,s:b.s,i:b.i,t:now,T:C.after[b.z]&&C.after[b.z].hold?1e9:2.4,p:null};
   if(r&&S.cl){const L=E.eY(q),s=Math.sin(q.a),c=Math.cos(q.a),x=b.p.x-q.x,z=b.p.z-q.z;S.cl.p=qi(r.W,b.i*4,x*c-z*s-r.X[b.i*3],b.p.y-L-r.X[b.i*3+1],x*s+z*c-r.X[b.i*3+2],[0,0,0]);}
   if(q.mode!=='knocked'){
     const down=push>1.5||leg&&S.lim[b.z+b.s]>K.hp||leg&&push>.7&&Math.random()<.5||S.cuts.some(c=>c.leg);
-    if(down){if(room(q)&&E.letGo(q))shape(q,H,d,push*.8,b,false);E.goDown(q,null,rnd(2.6,4.5),{x:d.x*push,z:d.z*push});}
+    if(down){if(room(q)&&E.letGo(q))shape(q,H,d,push*.8,b,false);E.goDown(q,null,S.ac.legs[0]&&S.ac.legs[1]?rnd(7,11):rnd(2.6,4.5),{x:d.x*push,z:d.z*push});}
     else{D('react')(q,b.by===q?null:b.by||E.player,{part:leg?'leg':isArm(b.z)?'arms':'belly',x:0,stag:.10+push*.22,dmg:10},leg?'leg':isArm(b.z)?'arms':'belly',J,d.x,d.y*.4,d.z,d.x,d.z);q.turnA=undefined;
       const B=F.doll,i=ZB[b.z][b.s];if(B){if(isArm(b.z)||b.z==='chest'){const sh=b.z==='chest'?2:i;B.push(sh,d.x*J*.55,d.y*J*.3,d.z*J*.55,b.p.x,b.p.y,b.p.z);}else B.push(i,d.x*J*.4,0,d.z*J*.4,b.p.x,b.p.y,b.p.z);}}
     q.fleeAfter=true;E.flee(q,q.x-d.x*4,q.z-d.z*4,rnd(12,20));if(q.mode==='path'&&q.path.length)D('awayFrom')(q,q.x-d.x*4,q.z-d.z*4);}
   else if(F.doll)nudge(q,H,b.g,push*.6);
-  if(Math.random()<.75)scream(q,'hurt');}
+  }
 // (after the other poses, each frame: a limp, and the good hand on the wound)
 const _to=V(),_po=V(),_A=V(),_H=V();
 function pose(r,p,e,L,h,dt){const S=e.gr;if(!S||e.kn||S.dead)return;const F=e.F,sp=e.speed||0;S.dt=dt;
   if(S.limp>=0){const s=S.limp,a=s?18:10,b=s?10:18;E.rigFK(r,L,h);const X=r.X,mine=X[a*3+7],other=X[b*3+7],st=sm(-.02,.07,other-mine)*clamp(sp/.8,0,1);S.st=(S.st||0)+(st-(S.st||0))*Math.min(1,dt*14);const w=S.st,g=s?-1:1,f=[X[a*3+6],X[a*3+7],X[a*3+8]],o=[X[b*3+6],X[b*3+7],X[b*3+8]];
     const T0=(i,x,y,z,an)=>{const l=Math.hypot(x,y,z);_ax[0]=x/l*Math.sin(an/2);_ax[1]=y/l*Math.sin(an/2);_ax[2]=z/l*Math.sin(an/2);_ax[3]=Math.cos(an/2);E.worldTurn(r,L,i,_ax);E.rigFK(r,L,h);};
     // (the hurt leg bears him only for a moment: the hips drop, the body goes over it and up again; standing, it hardly touches)
-    h[1]-=.055*w+.012;T0(1,0,0,1,-g*.16*w);T0(3,0,0,1,g*.05*w);T0(1,1,0,0,.10+.07*w);const z=f[2]*(1-.42*clamp(sp,0,1)),up=sp<.25?.045:0;E.legTo(r,L,h,a,f[0]+g*.01,f[1]+up,sp<.25?f[2]+.05:z);E.rigFK(r,L,h);E.legTo(r,L,h,b,o[0],o[1],o[2]);E.rigFK(r,L,h);}
-  const c=S.cl;if(c){const t=now-c.t,w=sm(.18,.5,t)*(1-sm(c.T-.7,c.T,t));if(t>c.T){S.cl=null;if(S.limp<0&&!S.cuts.length)S.on=false;}
-    if(w>.01&&c.p){E.rigFK(r,L,h);const X=r.X;qv(r.W,c.i*4,c.p[0],c.p[1],c.p[2],_a);_to.set(_a[0]+X[c.i*3],_a[1]+X[c.i*3+1],_a[2]+X[c.i*3+2]);const hs=isArm(c.z)?1-c.s:_to.x>0?0:1;if(!S.cuts.some(k=>k.s===hs&&!k.leg)&&!(e.gun&&e.gun.G)){const u=hs?15:7,g=hs?-1:1,H=ROBH.handOf(r,p,hs);
-        if(H){if(isLeg(c.z)&&sp<2.5){for(const [i,k] of [[1,.22],[2,.2]]){_ax[0]=Math.sin(k*w/2);_ax[1]=_ax[2]=0;_ax[3]=Math.cos(k*w/2);E.worldTurn(r,L,i,_ax);E.rigFK(r,L,h);}}else if(c.z==='belly'||c.z==='pelvis'){for(const [i,k] of [[2,.16],[3,.16]]){_ax[0]=Math.sin(k*w/2);_ax[1]=_ax[2]=0;_ax[3]=Math.cos(k*w/2);E.worldTurn(r,L,i,_ax);E.rigFK(r,L,h);}}
-          // (a hurt arm is held in, bent before the body, and the other hand grips it)
-          if(isArm(c.z)&&!S.cuts.some(k=>k.s===c.s&&!k.leg)){const a=c.s?-1:1,o=c.s?15:7,Hh=ROBH.handOf(r,p,c.s);if(Hh){_to.set(X[6]-a*.02,X[7]-.02,X[8]+.25);_A.set(-a*.25,-.1,-1).normalize();_H.set(-a,.12,.15).normalize();_po.set(a*.8,-.8,-.1);ROBH.handQ(Hh,_H,_A,_q);ROBH.armTo(r,L,h,o,_to,_po,_q.clone(),w*.9);E.rigFK(r,L,h);}}
-          qv(r.W,c.i*4,c.p[0],c.p[1],c.p[2],_a);_to.set(_a[0]+X[c.i*3],_a[1]+X[c.i*3+1],_a[2]+X[c.i*3+2]);
-          if(isArm(c.z))_to.set(X[c.i*3],X[c.i*3+1],X[c.i*3+2]).lerp(_w.set(X[c.i*3+3],X[c.i*3+4],X[c.i*3+5]),c.z==='hand'?0:.5).add(_w.set(0,0,.05));      // (over the front of the arm)
-          const back=_to.z<X[c.i*3+2]-.02&&!isArm(c.z)&&!isLeg(c.z);if(back)_to.z=X[c.i*3+2]+.1;_A.set(X[c.i*3]-_to.x,0,X[c.i*3+2]-_to.z);if(_A.lengthSq()<1e-4||isArm(c.z))_A.set(0,0,-1);_A.normalize();_H.set(-g,isLeg(c.z)?-.8:.25,.1).normalize();_to.addScaledVector(_A,-.045).addScaledVector(_H,-.075);_po.set(g*.9,-.55,isArm(c.z)?.25:-.35);ROBH.handQ(H,_H,_A,_q);ROBH.armTo(r,L,h,u,_to,_po,_q.clone(),w*.95);}}}}}
+    const Z=S.limpZ,th=Z==='thigh',ft=Z==='foot',sw=(1-w)*clamp(sp/.6,0,1);
+    h[1]-=(th?.085:ft?.05:.07)*w+.015;T0(1,0,0,1,-g*(th?.27:.20)*w);T0(3,0,0,1,g*.07*w);T0(1,1,0,0,(th?.15:.09)+.10*w);const z=f[2]*(1-(th?.5:.42)*clamp(sp,0,1)),lo=Math.min(f[1],o[1]);
+    // (a thigh: the leg is stiff, dragged along the ground and round; a foot: put down for a moment only, held up after; a shin: between the two)
+    const y=sp<.25?f[1]+(ft?.07:.045):th?lo+(f[1]-lo)*.3+.01:ft?f[1]+.05*sw:f[1];E.legTo(r,L,h,a,f[0]-g*(th?.07*sw:-.01),y,sp<.25?f[2]+.05:z);E.rigFK(r,L,h);E.legTo(r,L,h,b,o[0],o[1],o[2]);E.rigFK(r,L,h);}
+  // (bent over a wound of the trunk, to its side, more with each step; a breath when he stands)
+  const A=S.ac;if(A&&(A.bend||A.lean)){S.bd=(S.bd||0)+(1-(S.bd||0))*Math.min(1,dt*3.5);E.rigFK(r,L,h);const k=S.bd*(1+.10*Math.sin(now*(sp>.3?7:2.6)));for(const i of [1,2,3]){_ax[0]=Math.sin(A.bend*k/6);_ax[1]=0;_ax[2]=Math.sin(A.lean*k/6);_ax[3]=Math.sqrt(1-_ax[0]*_ax[0]-_ax[2]*_ax[2]);E.worldTurn(r,L,i,_ax);E.rigFK(r,L,h);}}
+  const c=S.cl;S.gw=0;if(c){const t=now-c.t,w=sm(.18,.5,t)*(1-sm(c.T-.7,c.T,t));if(t>c.T){S.cl=null;if(S.limp<0&&!S.cuts.length&&!S.ac)S.on=false;}
+    if(w>.01&&c.p&&!(e.gun&&e.gun.G)&&!isLow(c.z)){E.rigFK(r,L,h);const cutOff=s=>S.cuts.some(k=>k.s===s&&!k.leg&&k.k!=='fingers'),arm=isArm(c.z);
+      // (a hurt arm is held in: its hand lies on the belly)
+      if(arm&&!cutOff(c.s)){const g=c.s?-1:1;place(r,_to.set(r.X[3]+g*.03,lerp(r.X[4],r.X[10],.45),r.X[5]+.3),V(g*.1,0,1),k=>!LIMB.hasOwnProperty(k.z),c,'own');hold1(r,p,L,h,c.s,c.own,c,'hw',w,S);}
+      qv(r.W,c.i*4,c.p[0],c.p[1],c.p[2],_a);_to.set(_a[0]+r.X[c.i*3],_a[1]+r.X[c.i*3+1],_a[2]+r.X[c.i*3+2]);const i=c.i*3,n=_w.set(_to.x-r.X[i],0,_to.z-r.X[i+2]);if(arm||c.z==='thigh')n.set(c.s?-.35:.35,arm?.25:0,1);if(n.lengthSq()<1e-5)n.set(0,0,1);n.normalize();
+      // (one behind him he can't press: the hand goes round to the side and the front of the same height)
+      if(n.z<.45){n.z=.45;const l=Math.sqrt((1-.2025)/Math.max(1e-6,n.x*n.x+n.y*n.y));if(l<1e3){n.x*=l;n.y*=l;}n.normalize();}
+      if(c.z==='neck'){const g=_to.x>=r.X[12]?1:-1;n.set(g*.75,0,.66).normalize();_to.set(r.X[12]+g*.045,lerp(r.X[13],r.X[16],.12),lerp(r.X[14],r.X[17],.4)+.04);}
+      if(c.z==='arm')_to.lerp(_c1.set(r.X[i+3],r.X[i+4],r.X[i+5]),.35);
+      // (out of the arm's reach: as near to it as he gets)
+      if(c.z==='thigh'){const a=(c.s?15:7)*3,X=r.X,R=Math.hypot(X[a+3]-X[a],X[a+4]-X[a+1],X[a+5]-X[a+2])+Math.hypot(X[a+6]-X[a+3],X[a+7]-X[a+4],X[a+8]-X[a+5])+.03,j=i;for(let k=0;k<12&&Math.hypot(_to.x-X[a],_to.y-X[a+1],_to.z+.09-X[a+2])>R;k++){_to.x+=(X[j]-_to.x)*.1;_to.y+=(X[j+1]-_to.y)*.1;_to.z+=(X[j+2]-_to.z)*.1;}}
+      place(r,_to,n.clone(),arm||c.z==='thigh'?k=>k.z===c.z&&k.s===c.s:c.z==='neck'?k=>k.z==='neck'||k.z==='chest':k=>!LIMB.hasOwnProperty(k.z)&&k.z!=='head',c,'at');
+      if(c.hs===undefined)c.hs=arm?1-c.s:c.z==='thigh'?c.s:score(r,p,0,c.at,_sc)<=score(r,p,1,c.at,_sc)?0:1;if(!cutOff(c.hs)){hold1(r,p,L,h,c.hs,c.at,c,'gw',w,S);S.gw=w;S.gs=c.hs;S.gk=arm?GK[0]:c.z==='thigh'||c.z==='neck'?GK[1]:GK[2];}}}}
+// ---- a hand laid on a place of the body: the palm flat on the skin or the cloth, never in it, the wrist straight, the elbow clear of the body
+const GK=G.gk=[.42,0,-.2];
+const isLow=z=>z==='calf'||z==='foot',_sc={},_hq2=new T.Quaternion(),_c1=V(),_c2=V(),_c3=V(),_c4=V(),_c5=V(),_c6=V();
+// the capsules where the bones are now, in the model's own space
+function capsM(r){for(const k of r.gz){const i=k.i;k.ma=k.ma||V();k.mb=k.mb||V();for(const [l,m] of [[k.la,k.ma],[k.lb,k.mb]]){qv(r.W,i*4,l[0],l[1],l[2],_a);m.set(_a[0]+r.X[i*3],_a[1]+r.X[i*3+1],_a[2]+r.X[i*3+2]);}}return r.gz;}
+// how far from the nearest of them (below zero: inside), and the way out of it
+function away(L,f,P,N){let d=9;for(const k of L){if(!f(k))continue;_c5.copy(k.mb).sub(k.ma);_c6.copy(P).sub(k.ma);const t=clamp(_c6.dot(_c5)/(_c5.lengthSq()||1e-9),0,1);_c6.addScaledVector(_c5,-t);const l=_c6.length()-k.r;if(l<d){d=l;away.k=k;if(N)N.copy(_c6).normalize();}}return d;}
+// where on him: from outside towards the wound along n until the capsules are met, then out to the real surface there (looked up once in the mesh)
+function place(r,P,n,f,c,key){const L=capsM(r),o=c[key]=c[key]||{C:V(),N:V(),off:null,round:c.z==='neck',z:c.z};let m=null,bd=9;for(const k of L)if(f(k)){_c5.copy(k.mb).sub(k.ma);const t=clamp(_c6.copy(P).sub(k.ma).dot(_c5)/(_c5.lengthSq()||1e-9),0,1);_c6.copy(k.ma).addScaledVector(_c5,t);const l=_c6.distanceTo(P)-k.r;if(l<bd){bd=l;m=_c4.copy(_c6);}}if(!m)return;
+  o.C.copy(P).addScaledVector(n,.35);for(let i=0;i<24;i++){const d=away(L,f,o.C,o.N);if(d<.002)break;o.C.addScaledVector(n,-d);}const k=away.k;if(o.off===null)o.off=c.z==='neck'&&key==='at'?.012:skinOff(r,c,k,o.C,o.N);o.C.addScaledVector(o.N,o.off);}
+// (how far the cloth stands out from the capsule there, over a palm's breadth)
+function skinOff(r,c,k,C,N){const S=c.S,p=c.q.pm&&c.q.pm.p;let best=-1;const top=k.z==='thigh'?.12:.07,i=k.i,f=(v,way,o)=>{qi(r.W,i*4,v.x-(way?0:r.X[i*3]),v.y-(way?0:r.X[i*3+1]),v.z-(way?0:r.X[i*3+2]),_a);qv(r.R,i*4,_a[0],_a[1],_a[2],_b);return o.set(_b[0]+(way?0:r.P[i*3]),_b[1]+(way?0:r.P[i*3+1]),_b[2]+(way?0:r.P[i*3+2]));},c0=f(C,false,_c1),n0=f(N,true,_c2).normalize();
+  try{for(const m of skins(p)){const G=m.geometry,P=G.attributes.position;if(!m.visible||!P||!P.array)continue;limbs(r,m);const A=G.attributes.aLimb.array,li=LIMB.hasOwnProperty(k.z)?(isLeg(k.z)?2+k.s:k.s):-1;for(let j=0;j<P.count;j++){const o=j*4;if(li<0?A[o]>90||A[o+1]>90||A[o+2]>200||A[o+3]>200:A[o+li]<128)continue;_c3.fromBufferAttribute(P,j).applyMatrix4(S.X).sub(c0);const d=_c3.dot(n0);if(d<-.06||d>top||d<=best)continue;if(_c3.addScaledVector(n0,-d).lengthSq()<.0016)best=d;}break;}}catch(e){console.warn('gore: the surface',e);}
+  return best>-1?clamp(best,-.03,top-.01):.012;}
+// the way an arm can reach it: for each turn of the elbow, how bent the wrist is and how deep the arm goes into the body; the best turn, the fingers' way, the wrist
+function arm1(r,H,s,o,ph,R){const c_z=o.z;const a=(s?15:7)*3,X=r.X,g=s?-1:1,S=_c1.set(X[a],X[a+1],X[a+2]),l1=Math.hypot(X[a+3]-X[a],X[a+4]-X[a+1],X[a+5]-X[a+2]),l2=Math.hypot(X[a+6]-X[a+3],X[a+7]-X[a+4],X[a+8]-X[a+5]);R.H=R.H||V();R.W=R.W||V();R.E=R.E||V();R.P=R.P||V();R.H.copy(o.C).sub(S).addScaledVector(o.N,-R.H.dot(o.N));R.H.addScaledVector(o.N,-R.H.dot(o.N)).normalize();
+  for(let n=0;n<4;n++){R.W.copy(o.C).addScaledVector(o.N,THICK+(c_z==='thigh'?.016:.004)).addScaledVector(R.H,-H.len*.80);const d=_c2.copy(R.W).sub(S),L0=d.length(),L=clamp(L0,Math.abs(l1-l2)+.02,(l1+l2)*.995);d.normalize();R.far=Math.max(0,L0-L);_c3.set(g*.75,-.65,.12);_c3.addScaledVector(d,-_c3.dot(d)).normalize();_c4.crossVectors(d,_c3);R.P.copy(_c3).multiplyScalar(Math.cos(ph)).addScaledVector(_c4,Math.sin(ph));const c=clamp((l1*l1+L*L-l2*l2)/(2*l1*L),-1,1);R.E.copy(S).addScaledVector(d,l1*c).addScaledVector(R.P,l1*Math.sqrt(1-c*c));
+    _c3.copy(R.W).sub(R.E).normalize();R.bend=Math.acos(clamp(_c3.dot(R.H),-1,1));if(n<3){_c4.copy(_c3).addScaledVector(o.N,-_c3.dot(o.N));if(_c4.lengthSq()>.02)R.H.lerp(_c4.normalize(),.8);if(o.round){R.H.y=Math.min(R.H.y,.42);R.H.addScaledVector(o.N,-R.H.dot(o.N));}R.H.normalize();}}
+  return R;}
+const THICK=.035;
+function score(r,p,s,o,R){const H=ROBH.handOf(r,p,s);if(!H)return 99;let best=1e9,bp=0;const body=k=>!LIMB.hasOwnProperty(k.z);for(let i=-9;i<=9;i++){const ph=i*.17;arm1(r,H,s,o,ph,R);let in_=0;for(const t of [0,.3,.6,.9]){const d=away(r.gz,body,_c4.copy(R.E).lerp(R.W,t),null)-(t>.8?.022:.04);if(d<0)in_+=d*d*900;}const q=R.bend*R.bend*1.6+in_+ph*ph*.12+Math.max(0,R.E.y-r.X[(s?15:7)*3+1]+.15)*5+R.far*R.far*200;if(q<best){best=q;bp=ph;}}R.ph=bp;return best;}
+function hold1(r,p,L,h,s,o,c,key,w,S){const H=ROBH.handOf(r,p,s);if(!H||!o)return;capsM(r);const k=key+'p',R=c[key]=c[key]||{};score(r,p,s,o,_sc);c[k]=c[k]===undefined?_sc.ph:c[k]+(_sc.ph-c[k])*Math.min(1,(S.dt||.016)*6);arm1(r,H,s,o,c[k],R);
+  // (the palm faces into the body: the first finger's side follows from the fingers' way and the palm's)
+  _A.crossVectors(R.H,_c1.copy(o.N).negate()).multiplyScalar(H.sg);ROBH.handQ(H,R.H,_A,_q);ROBH.armTo(r,L,h,s?15:7,R.W,R.P,_hq2.copy(_q),w);E.rigFK(r,L,h);}
+// the fingers of the hand that holds: round a limb, or nearly flat
+function fingers(r,e){const S=e.gr,sd=S.gs?'_R':'_L';if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;for(const f of r.fin)if(f.b.name.endsWith(sd))f.b.quaternion.slerp(f.q,S.gk*S.gw);}
 const _ax=[0,0,0,1];
 // ---- 5. the fall
 // (a body more than there may be: the oldest goes, one out of sight before one in sight)
@@ -156,7 +195,7 @@ function drop(q){const i=G.bodies.indexOf(q);if(i>=0)G.bodies.splice(i,1);if(E.p
 function die(q,H,d,push,b){const S=q.gr,F=E.fst(q);q.shotDead=true;q.hp=0;S.dead=true;S.deadT=now;S.on=false;S.cl=null;S.bleed=0;q.fellBy=null;room(q);if(!G.bodies.includes(q))G.bodies.push(q);
   if(q.mode==='knocked'){if(q.kn){q.kn.lie=1e9;if(q.kn.ph==='up'){q.kn=null;q.mode='loop';}}if(F.doll&&q.kn){F.doll.limp=F.doll.dead=true;nudge(q,H,b.g,push);return;}}
   q.vx=Math.sin(q.a)*(q.speed||0);q.vz=Math.cos(q.a)*(q.speed||0);const ok=E.letGo(q);q.vx=q.vz=0;if(ok)shape(q,H,d,push,b,true);E.goDown(q,null,1e9,{x:d.x*push*1.3,z:d.z*push*1.3});if(q.kn)q.kn.dead=true;
-  if(b.z!=='head'&&b.z!=='neck'&&Math.random()<.55)scream(q,'die');}
+  }
 // how the body is thrown: the whole of it by the shot's push, more the higher it is (he goes over his own feet), the part that was hit most
 function shape(q,H,d,push,b,dead){const B=q.F.doll,x=B.x,v=B.v,g0=E.groundY(q.x,q.z,E.eY(q)),head=b.z==='head'||b.z==='neck',leg=isLeg(b.z),n=14;const front=Math.cos(Math.atan2(-d.x,-d.z)-q.a)>0,big=sm(.9,2.2,push);
   B.goal(false,head&&front);B.soft=head?0:.10+.16*(1-big);B.limp=head&&dead;B.dead=dead;q.gr.fallT=now;
@@ -277,25 +316,18 @@ function pool(x,y,z,R,T0){if(!blood())return null;pools();let k=0;for(let i=1;i<
   for(let i=0;i<PG;i++)for(let j=0;j<PG;j++){const n=k*N+i*PG+j,u=j/(PG-1),v=i/(PG-1),px=x+(u*2-1)*R*1.35,pz=z+(v*2-1)*R*1.35;let g=E.groundY(px,pz,g0+.12);if(Math.abs(g-g0)>.35)g=g0;A.position.setXYZ(n,px,g+.011,pz);A.uv.setXY(n,u,v);A.aP.setXYZW(n,sd,now,T0||14,R);}
   A.position.needsUpdate=A.uv.needsUpdate=A.aP.needsUpdate=true;return o;}
 function clear(){for(const o of G.parts.slice())rid(o);for(const o of DR.a)o.t=0;if(SP.m){SP.m.count=0;SP.i=0;}if(PO.m){PO.m.geometry.attributes.aP.array.fill(0);PO.m.geometry.attributes.aP.needsUpdate=true;for(const o of PO.a)o.t=-1e9;}}
-// ---- 9. sound: the flesh, the fall of a piece, people who cry out
+// ---- 9. sound: the flesh, the fall of a piece (nobody cries out: the user's wish)
 function sound(H,q){const d=q?Math.hypot(q.x-E.camera.position.x,q.z-E.camera.position.z):0;if(d>40)return;const v=(1-d/42)*(H[0].K.pellets?1.3:1);try{const N=D('noiseHit'),L=D('lowHit');N(rnd(520,760),.9,.30*v,.075,'lowpass',d/343);N(rnd(1700,2400),.8,.10*v,.05,'bandpass',d/343);L(rnd(90,120),.18*v,.11);if(C.guns[H[0].K.k]&&C.guns[H[0].K.k].out>.02)N(rnd(900,1300),1.2,.13*v,.12,'bandpass',.02+d/343);}catch(e){}}
 function thud(p,m,v){const d=p.distanceTo(E.camera.position);if(d>20)return;try{D('lowHit')(150-m*9,.10*(1-d/22)*Math.min(1,v/3),.09);D('noiseHit')(500,.7,.10*(1-d/22)*Math.min(1,v/3),.08,'lowpass');}catch(e){}}
-const VO={};
-// (a voice made once into a buffer: the throat's buzz, a little breath, and three of the mouth's own tones)
-function voice(A,f,k){const n=(f?'f':'m')+k;if(VO[n])return VO[n];const K={cry:[.95,f?620:330,f?880:470,f?520:250,[900,1500,2900]],cry2:[.62,f?760:380,f?960:520,f?640:300,[820,1350,2700]],hurt:[.38,f?430:210,f?520:260,f?300:140,[650,1150,2500]],die:[.9,f?400:200,f?420:215,f?190:90,[560,1000,2400]]}[k],sr=A.sampleRate,N=Math.floor(sr*K[0]),b=A.createBuffer(1,N,sr),x=b.getChannelData(0);let ph=0,pk=0;const F=K[4].map((c,i)=>({c:c*(f?1.16:1),bw:[110,160,260][i],g:[1,.62,.3][i],a:0,b:0}));
-  for(const o of F){const r=Math.exp(-Math.PI*o.bw/sr);o.a1=2*r*Math.cos(6.283*o.c/sr);o.a2=-r*r;o.k=1-r;}let jit=0;
-  for(let i=0;i<N;i++){const t=i/N;jit+=(Math.random()-.5)*.012;jit*=.995;const h=t<.22?lerp(K[1],K[2],sm(0,.22,t)):lerp(K[2],K[3],sm(.3,1,t)),fr=h*(1+.022*Math.sin(i/sr*6.283*6.1)+jit);ph+=fr/sr;ph-=Math.floor(ph);const s=(ph<.38?Math.sin(ph/.38*Math.PI):-.35*Math.sin((ph-.38)/.62*Math.PI))+(Math.random()-.5)*(.34+t*.3);let o=0;for(const q of F){const y=s*q.k+q.a1*q.a+q.a2*q.b;q.b=q.a;q.a=y;o+=y*q.g;}const e=Math.min(1,t/.05)*Math.pow(1-t,.55);x[i]=Math.tanh(o*3.2)*e;pk=Math.max(pk,Math.abs(x[i]));}
-  for(let i=0;i<N;i++)x[i]*=.8/(pk||1);return VO[n]=b;}
-function scream(q,k,at){const A=E.AC();if(!A||now-(q.cryT||-9)<2.2)return;const d=Math.hypot(q.x-E.camera.position.x,q.z-E.camera.position.z);if(d>55)return;G.cries=(G.cries||0)+1;if(now-(G.cryT||-9)>1){G.cryT=now;G.cries=1;}if(G.cries>3)return;q.cryT=now;const f=!!(q.look&&q.look.female),b=voice(A,f,k),P=E.panner();E.setPos(P,q.x,E.eY(q)+1.5,q.z);setTimeout(()=>P.disconnect(),2600);ROBS.play(A,b,A.currentTime+(at||0),(k==='hurt'?.5:.62)/(1+d*.05),Math.max(900,7000-d*90),P,q.vo||(q.vo=rnd(.9,1.13)));}
 // ---- 10. the people round: a shot near makes some duck first, and a body is given a wide way round
-function panic(x,z,r){let n=0;for(const q of E.peds){if(q.cop||q.puppet||q.shotDead||q.kn||q.mode==='knocked'||q.mode==='ride'||q.mode==='fight'||q.till||q.stRole==='seller'||q.sit||q.own)continue;const d=Math.hypot(q.x-x,q.z-z);if(d>r)continue;if(d<26&&n<3&&Math.random()<.5){n++;scream(q,Math.random()<.5?'cry':'cry2',rnd(.1,.7));}
+function panic(x,z,r){let n=0;for(const q of E.peds){if(q.cop||q.puppet||q.shotDead||q.kn||q.mode==='knocked'||q.mode==='ride'||q.mode==='fight'||q.till||q.stRole==='seller'||q.sit||q.own)continue;const d=Math.hypot(q.x-x,q.z-z);if(d>r)continue;
     if(d<18&&q.mode==='path'&&!(q.ducks>0)&&!(q.gr&&q.gr.on)&&now-(q.dkT||-99)>12&&Math.random()<.45){q.dkT=now;const P=q.path,a=q.after;q.mode='still';q.base=null;q.ducks=1;E.fst(q);q.task={kind:'still',t:rnd(.6,1.7),face:q.a,done:()=>{q.ducks=0;q.mode='path';q.path=P;q.after=a;E.flee(q,x,z,rnd(8,14));D('awayFrom')(q,x,z);}};}}}
 // (running for his life he does not wait for the green man, only for a car that would hit him)
 function dash(q,dt){q.fleeT-=dt;q.dsT=(q.dsT||0)+dt;if(q.dsT<.25)return false;for(const c of E.ALLCARS)if(!c.hidden&&Math.abs(c.v)>1.5){const x=q.x-c.x,z=q.z-c.z,d=Math.hypot(x,z);if(d<5||d<15&&(x*Math.sin(c.a)+z*Math.cos(c.a))/d>.6)return false;}q.dsT=0;return true;}
 let eyeT=0;
 function eyes(){for(const b of G.bodies){for(const q of E.peds){if(q===b||q.cop||q.puppet||q.kn||q.shotDead||q.mode!=='path'||now-(q.eyT||-9)<(q.fleeT>0?2.2:1)||q.till)continue;const dx=b.x-q.x,dz=b.z-q.z,d=Math.hypot(dx,dz);if(d>13||Math.abs(E.eY(q)-E.eY(b))>2)continue;if(d>3&&(Math.sin(q.a)*dx+Math.cos(q.a)*dz)/d<.25)continue;const S=q.sawB||(q.sawB=new Set());const first=!S.has(b);S.add(b);q.eyT=now;
       // (they stop short of it and stare, or cry out; then away from it, quickly)
-      E.fst(q).look={x:b.x,z:b.z,y:E.eY(b),eye:.2};q.gawk=3;if(first&&Math.random()<.4)scream(q,'cry2',rnd(.1,.5));q.runV=d<6||Math.random()<.5?rnd(3.4,4.6):rnd(1.9,2.4);if(!(q.fleeT>4))E.flee(q,b.x,b.z,rnd(5,9));if(q.path.length)D('awayFrom')(q,b.x,b.z);}}}
+      E.fst(q).look={x:b.x,z:b.z,y:E.eY(b),eye:.2};q.gawk=3;q.runV=d<6||Math.random()<.5?rnd(3.4,4.6):rnd(1.9,2.4);if(!(q.fleeT>4))E.flee(q,b.x,b.z,rnd(5,9));if(q.path.length)D('awayFrom')(q,b.x,b.z);}}}
 // ---- 11. each frame
 function bodyTick(q,dt){const S=q.gr,F=q.F,B=F&&F.doll,K=q.kn;if(!E.peds.includes(q)){const i=G.bodies.indexOf(q);if(i>=0)G.bodies.splice(i,1);return;}const d=Math.hypot(q.x-E.camera.position.x,q.z-E.camera.position.z),t=now-S.deadT;
   // (a car that comes into it wakes it)

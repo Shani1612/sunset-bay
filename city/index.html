@@ -7591,7 +7591,7 @@ function updatePed(q,dt){
     const w=q.path[0];
     if(!w){q.mode='loop';if(q.after){const f=q.after;q.after=null;f();}}
     else if(w.wait){q.base=q.waitBase||null;if(w.wait()||q.fleeT>0&&window.GORE&&GORE.on&&GORE.dash(q,dt)){q.path.shift();q.base=null;}}
-    else{speed=(w.fast?Math.max(q.spd,1.9):q.spd)*(q.slow===undefined?1:q.slow);if(q.fleeT>0){q.fleeT-=dt;speed=q.runV||4.6;if(q.fleeT<=0)q.runV=0;}
+    else{speed=(w.fast?Math.max(q.spd,1.9):q.spd)*(q.slow===undefined?1:q.slow);if(q.fleeT>0){q.fleeT-=dt;speed=q.runV||4.6;if(q.fleeT<=0)q.runV=0;}if(q.gr)speed=GORE.pace(q,speed);      // (wounded: no faster than the wound lets him)
       if(w.y!==undefined){if(w.d0===undefined){w.y0=q.y===undefined?w.y:q.y;w.d0=Math.hypot(w.x-q.x,w.z-q.z)||1;}   // (a waypoint with a height: the mall's floors and escalators, eased along)
         q.y=w.y+(w.y0-w.y)*clamp(Math.hypot(w.x-q.x,w.z-q.z)/w.d0,0,1);}
       const ox=q.x,oz=q.z;if(stepTo(q,w.x,w.z,speed,dt)){q.path.shift();q.wallT=0;}
@@ -8032,7 +8032,7 @@ function fightPose(p,e,dt,o){
   if(F&&F.snap){const S=F.snap;S.t+=dt;const w=1-smoothS(0,S.T,S.t);if(w<=0)F.snap=null;else{for(let i=0;i<NB*4;i+=4)qMix(L,i,L,i,S.L,i,w);for(let c=0;c<3;c++)h[c]+=(S.h[c]-h[c])*w;}}
   for(let i=0;i<NB;i++)r.B[i].quaternion.fromArray(L,i*4);_fpv.set(h[0],h[1],h[2]).applyMatrix4(r.Ri);r.B[0].position.copy(_fpv);
   {const w=F?(F.fist||0):0;r.fist=0;if(w>0.02&&r.fin.length){r.fist=w;for(const f of r.fin){f.o.copy(f.b.quaternion);f.b.quaternion.slerp(f.q,w);}}
-    if(e.gun&&e.gun.G&&r.fin.length){if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;ROBH.fingers(r,e);}}
+    if(e.gun&&e.gun.G&&r.fin.length){if(!r.fist)for(const f of r.fin)f.o.copy(f.b.quaternion);r.fist=1;ROBH.fingers(r,e);}else if(e.gr&&e.gr.on&&e.gr.gw>.02&&!e.kn&&r.fin.length)GORE.fingers(r,e);}
   if(busy){setFlex(p.flex);      // (the shirt's shape for hanging arms goes as the arms come up)
     rigFK(r,L,h);let d=0;for(const [a,b] of [[7,8],[15,16]]){const y=(r.X[a*3+1]-r.X[b*3+1])/Math.max(0.05,Math.hypot(r.X[a*3]-r.X[b*3],r.X[a*3+1]-r.X[b*3+1],r.X[a*3+2]-r.X[b*3+2]));d+=smoothS(0.75,0.97,y)/2;}
     if(d<0.98)for(const [m,i] of p.press)m.morphTargetInfluences[i]*=d;}
