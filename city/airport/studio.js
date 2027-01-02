@@ -12,14 +12,15 @@ const PL={
  ac:['איירפורט סיטי',[12600,90,10330],[13000,25,9920]],ac2:['איירפורט סיטי: רחוב',null,null,[13050,9900]],
  aya:['נתיבי איילון',null,null,[1330,2600]],hw1:['כביש 1',null,null,[7300,8750]],shap:['מחלף שפירים',[3800,120,6300],[4150,5,5900]],
  yehud:['הכניסה ליהוד',[10300,90,6250],[10650,15,5850]],orY:['הכניסה לאור יהודה',[7600,90,6100],[7250,10,5750]],lod:['הכניסה ללוד',[10800,90,11000],[11150,30,11500]],shoham:['הכניסה לשוהם',null,null,[14700,10300]],truman:['כפר טרומן',null,null,[14200,8800]]};
+const land=(x,z)=>{const c=window.AP.cells.get(Math.floor(x/500)+'|'+Math.floor(z/500));return c&&c.H?window.AP.terrY(c,x,z):window.AP.groundY(x,z)||0;};
 function look(p,t){C.p.set(...p);const d=new T.Vector3(...t).sub(C.p);C.yaw=Math.atan2(d.x,d.z);C.pit=Math.atan2(d.y,Math.hypot(d.x,d.z));}
 // (on the road nearest to a place, as its driver sees it)
 function drive(x,z,rev){let b=null,bd=1e9;for(const e of window.AP.edges)for(let i=1;i<e.P.length;i++){const d=Math.hypot(e.P[i][0]-x,e.P[i][1]-z)+(e.W<7?60:0);if(d<bd){bd=d;b=[e,i];}}if(!b||bd>400)return false;const [e,i]=b,q=e.P[i],o=e.P[i-1],s=rev?-1:1,a=Math.atan2((q[0]-o[0])*s,(q[1]-o[1])*s),y=window.AP.groundY(q[0],q[1])||0;look([q[0],y+2,q[1]],[q[0]+Math.sin(a)*40,y+1.6,q[1]+Math.cos(a)*40]);return true;}
 const RW={'12':[8736,7028,11393,8643],'30':[11393,8643,8736,7028],'03':[10565,9016,11897,6599],'21':[11897,6599,10565,9016],'08':[7790,7252,11783,6539],'26':[11783,6539,7790,7252]};
-function rwy(n){const R=RW[n];if(!R)return false;const [x,z,X,Z]=R,d=Math.hypot(X-x,Z-z),u=(X-x)/d,w=(Z-z)/d,y=window.AP.terrY(x,z)||10;look([x-u*260,y+34,z-w*260],[x+u*300,y,z+w*300]);return true;}
-function go(k){const P=PL[k];S.want=null;if(P[3]){if(typeof P[3]==='string'){if(rwy(P[3]))return;}else{const [x,z]=P[3],y=window.AP.terrY?window.AP.terrY(x,z)||0:0;look([x-60,y+40,z+60],[x,y,z]);S.want=P[3];return;}}if(P[1])look(P[1],P[2]);}
+function rwy(n){const R=RW[n];if(!R)return false;const [x,z,X,Z]=R,d=Math.hypot(X-x,Z-z),u=(X-x)/d,w=(Z-z)/d,y=land(x,z);look([x-u*260,y+34,z-w*260],[x+u*300,y,z+w*300]);return true;}
+function go(k){const P=PL[k];S.want=null;if(P[3]){if(typeof P[3]==='string'){if(rwy(P[3]))return;}else{const [x,z]=P[3],y=land(x,z);look([x-60,y+40,z+60],[x,y,z]);S.want=P[3];return;}}if(P[1])look(P[1],P[2]);}
 // a square of 500 m, (i, j) as in the log: from above, or from the road nearest to its middle
-function sq(i,j,how){S.sq=[i,j];const D=window.AP.D,x=(i+.5)*500+(D.x0||0),z=(j+.5)*500+(D.z0||0),y=window.AP.terrY(x,z)||0;S.want=null;if(how==='top')look([x,y+560,z+1],[x,y,z]);else{look([x,y+60,z+90],[x,y,z]);S.want=[x,z];}}
+function sq(i,j,how){S.sq=[i,j];const D=window.AP.D,x=(i+.5)*500+(D.x0||0),z=(j+.5)*500+(D.z0||0),y=land(x,z);S.want=null;if(how==='top')look([x,y+560,z+1],[x,y,z]);else{look([x,y+60,z+90],[x,y,z]);S.want=[x,z];}}
 function light(h){S.h=h;}
 function start(){S.on=true;E.dev("startGame()");E.dev("$('hud').hidden=true;player.hp=1e9;WX.mode='clear'");ui();go('t3');const f=()=>{requestAnimationFrame(f);tick();};f();}
 function tick(){const now=performance.now(),dt=Math.min(.1,(now-tm)/1000);tm=now;const f=(K.has('KeyW')||K.has('ArrowUp')?1:0)-(K.has('KeyS')||K.has('ArrowDown')?1:0),r=(K.has('KeyD')||K.has('ArrowRight')?1:0)-(K.has('KeyA')||K.has('ArrowLeft')?1:0),u=(K.has('KeyE')||K.has('Space')?1:0)-(K.has('KeyQ')?1:0),v=C.v*(K.has('ShiftLeft')?5:1)*dt,c=Math.cos(C.pit);
@@ -34,5 +35,5 @@ function ui(){const st=document.createElement('style');st.textContent='#aS{posit
   const cv=E.renderer.domElement;let d=null;cv.addEventListener('pointerdown',e=>{d=[e.clientX,e.clientY];e.stopImmediatePropagation();},true);addEventListener('pointermove',e=>{if(!d)return;C.yaw+=(e.clientX-d[0])*.004;C.pit=Math.max(-1.55,Math.min(1.5,C.pit+(e.clientY-d[1])*.004));d=[e.clientX,e.clientY];});addEventListener('pointerup',()=>d=null);addEventListener('pointercancel',()=>d=null);for(const n of ['mousedown','click','touchstart','touchmove'])addEventListener(n,e=>{if(e.target===cv)e.stopImmediatePropagation();},true);
   addEventListener('wheel',e=>{if(e.target!==cv)return;e.stopImmediatePropagation();C.v=Math.max(4,Math.min(600,C.v*Math.exp(-e.deltaY*.001)));},true);
   addEventListener('keydown',e=>{if(e.target===n)return;K.add(e.code);e.stopImmediatePropagation();},true);addEventListener('keyup',e=>{K.delete(e.code);if(e.target!==n)e.stopImmediatePropagation();},true);}
-window.APST={PL,C,S,go,sq,look,light,start,init(e){E=e;const t=setInterval(()=>{if(!E.dev("$('play').disabled")&&E.dev("!!player.model")){clearInterval(t);start();}},200);}};
+window.APST={land,PL,C,S,go,sq,look,light,start,init(e){E=e;const t=setInterval(()=>{if(!E.dev("$('play').disabled")&&E.dev("!!player.model")){clearInterval(t);start();}},200);}};
 })();

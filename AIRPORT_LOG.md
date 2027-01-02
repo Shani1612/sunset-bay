@@ -105,3 +105,8 @@ What the comparison changed:
 - Barriers stood in the middle of the lane with the arm down, as the map's point has them. The post is now at the kerb and the arm is up.
 - One-lane bridges had 0.45 m from the lane to the rail. They have a shoulder of 1.3 m now.
 - `ap_drive.js` says what the car is stuck on (`why`: wall, post or solid, with its heights).
+
+## סבב התיקונים לפי צילומי ה-studio
+- **שולי הגשר מול טרמינל 3 היו חתוכים כמסור**: החיתוך של כביש שעובר 10 מ' מתחת נעשה גם על הגשר. עכשיו כל קומה נחתכת רק לפי שכנות שבאותה קומה, הקצה מוחלק, ובבודק יש כלל חדש (a rail cut in teeth). אחרי הבנייה: 0 שגיאות.
+- **בטון**: לגשרים, למעקות ולעמודים היה צבע אחיד. עכשיו יש תפרי יציקה כל 3 מ', חורי קשירה, נזילות גשם וגרעיניות.
+- **בתים**: בלי כתובות ריסוס ומודעות קרועות בכל האזור; מבנים קטנים בתוך השדה הם משרדים ולא חנויות.

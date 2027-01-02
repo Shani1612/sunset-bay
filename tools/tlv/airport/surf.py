@@ -73,8 +73,8 @@ class Net:
             o = pickle.load(open(f_, 'rb'))
             if o['key'] == key:
                 for k, g in o['band'].items(): E[k]['band'] = g
-                s.gaps, s.cuts = o['gaps'], o['cuts']; return
-        old = [e['band'] for e in E]; s.cuts = 0; s.gaps = []; yat = lambda e, P: np.interp(shapely.line_locate_point(e['line'], P), e['S'], e['y'])
+                s.gaps, s.cuts, s.gaplev = o['gaps'], o['cuts'], o['gaplev']; return
+        old = [e['band'] for e in E]; s.cuts = 0; s.gaps = []; s.gaplev = []; yat = lambda e, P: np.interp(shapely.line_locate_point(e['line'], P), e['S'], e['y'])
         for lev in (0, 1):
             K = [k for k, e in enumerate(E) if e['kind'] == 'road' and e['lev'] == lev]; T = shapely.STRtree([E[k]['band'] for k in K])
             for a, b in T.query(T.geometries, 'dwithin', 9).T:
@@ -87,8 +87,9 @@ class Net:
                 dh = np.abs(yat(e, P) - yat(f, P)); bad = dh > .3
                 for n in {e['i'], e['j']} & {f['i'], f['j']}: bad &= ~(shapely.dwithin(P, Point(s.nodes[n]), e['hw'] + f['hw'] + 3) & (dh < .9))      # (at the junction they share they are one surface)
                 if not bad.any(): continue
-                z = shapely.union_all(shapely.buffer(P[bad], 1.6, quad_segs=2)); f['band'] = f['band'].difference(e['lane'].buffer(.4).difference(f['lane'].buffer(.4)).intersection(z)); e['band'] = e['band'].difference(f['band'].buffer(.4).intersection(z)); s.gaps.append(z); s.cuts += 1
-        pickle.dump(dict(key=key, band={k: e['band'] for k, e in enumerate(E) if e['band'] is not old[k]}, gaps=s.gaps, cuts=s.cuts), open(f_, 'wb'))
+                z = shapely.union_all(shapely.buffer(P[bad], 1.6, quad_segs=2)).buffer(4).buffer(-4).buffer(-1).buffer(1).simplify(.35);      # (its edge straight, not in scallops)
+                f['band'] = f['band'].difference(e['lane'].buffer(.4).difference(f['lane'].buffer(.4)).intersection(z)); e['band'] = e['band'].difference(f['band'].buffer(.4).intersection(z)); s.gaps.append(z); s.gaplev.append(lev); s.cuts += 1
+        pickle.dump(dict(key=key, band={k: e['band'] for k, e in enumerate(E) if e['band'] is not old[k]}, gaps=s.gaps, cuts=s.cuts, gaplev=s.gaplev), open(f_, 'wb'))
 N = None
 def height(X, ks):                                                         # the surface's height at the points X, from the roads ks that make it
     E = N.E; y = np.zeros(len(X)); w = np.zeros(len(X)); P = shapely.points(X)
@@ -239,7 +240,8 @@ def cell(ij):
     clos = []
     for q in add:
         if isinstance(q, tuple): _, p, r, h = q; c = p.buffer(h + r * 1.7 + 3); l = A.intersection(c); clos.append(l.buffer(r, quad_segs=6).buffer(-r, quad_segs=6).intersection(c))
-    A = U([A] + clos).simplify(.03); gp = U([N.gaps[q] for q in N.GT.query(big)]); A = A.difference(gp.difference(U([E[k]['band'] for k in gr]))); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
+    A = U([A] + clos).simplify(.03); gp, gp1 = (U([N.gaps[q] for q in N.GT.query(big) if N.gaplev[q] == v]) for v in (0, 1));      # (a deck is not cut by what runs far below it)
+    A = A.difference(gp.difference(U([E[k]['band'] for k in gr]))); house = U([N.B[q] for q in N.BT.query(big)]); dirt = U([E[k]['band'] for k in ks if E[k]['kind'] == 'dirt' and E[k]['lev'] == 0]).difference(A)
     A = level(A, gr, bx, sl) if gr else A
     lots = U([N.lots[q][1].buffer(0) for q in N.LT.query(big) if dict(N.lots[q][0].get('source_tags') or []).get('parking', 'surface') in ('surface', 'yes', 'street_side', 'lane')]); rail = U([E[k]['band'] for k in ks if E[k]['kind'] == 'rail' and E[k]['lev'] == 0])
     air = clip_(N.air['all'], big); lots = lots.difference(U([A, house, rail, air]))
@@ -284,7 +286,7 @@ def cell(ij):
                 for q, _ in N.at[n]:
                     if q not in seen and q in todo and E[q]['lay'] == E[k]['lay'] and E[q]['kind'] == E[k]['kind']: seen.add(q); S.append(q)
         kd = E[k0]['kind']; D = U([E[k]['line'].buffer(E[k]['ht'] + (1.3 if E[k]['kind'] == 'road' and E[k]['ht'] < 2.3 and E[k]['c'] != 'service' else .45), cap_style='flat')      # (a deck of one lane has a shoulder)
-            for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); D = D.difference(gp.difference(U([E[k]['band'] for k in S]))) if kd == 'road' else D; D = level(D, S, bx, sl) if kd == 'road' else D; th = 1.3
+            for k in S] + [Point(N.nodes[n]).buffer(min(E[q]['hw'] for q in S if n in (E[q]['i'], E[q]['j']))) for k in S for n in (E[k]['i'], E[k]['j']) if sum(n in (E[q]['i'], E[q]['j']) for q in S) > 1]).buffer(.5).buffer(-.5); D = D.difference(gp1.difference(U([E[k]['band'] for k in S]))) if kd == 'road' else D; bd = U([E[k]['band'] for k in S]); D = U([level(D, S, bx, sl).buffer(-.35).buffer(1.65).buffer(-1.3).difference(gp1.difference(bd)), U([E[k]['lane'] for k in S])]).simplify(.04) if kd == 'road' else D; th = 1.3      # (no slits and no slivers in a deck's edge)
         ends = U([LineString([off(E[k]['P'], -E[k]['ht'] - 2)[z], off(E[k]['P'], E[k]['ht'] + 2)[z]]).buffer(.3) for k in S for z, n in ((0, E[k]['i']), (-1, E[k]['j'])) if any(q not in S for q, _ in N.at[n]) or len(N.at[n]) == 1])
         top = U([E[k]['band'] for k in S]) if kd == 'rail' else D
         lay('deckr' if kd == 'rail' else 'asph', D, 0, S); v, f = tri(clip(D), bx, sl)

@@ -120,6 +120,9 @@ def main(v=False):
     LN = shapely.STRtree([E[k]['line'].buffer(E[k]['hw'] - .15, cap_style='flat') for k in road])
     for f in sorted(os.listdir(CD)) if os.path.exists(CD) else []:
         for p in pickle.load(open(os.path.join(CD, f), 'rb'))['props']:
+            if p[0] == 'wall' and len(p[1]) > 7:                          # (a rail that turns to and fro each metre is a cut edge, not a road's)
+                q_ = np.diff(np.asarray(p[1], float)[:, :2], axis=0); q_ = q_[np.hypot(*q_.T) > .25]; t_ = np.arctan2(q_[:-1, 0] * q_[1:, 1] - q_[:-1, 1] * q_[1:, 0], (q_[:-1] * q_[1:]).sum(1)); w_ = [i for i in range(len(t_) - 5) if sum(np.abs(t_[i:i + 6]) > .5) >= 4]
+                if len(w_) > 5: err('a rail cut in teeth', *np.asarray(p[1], float)[w_[0], :2], '%d' % len(w_))
             if p[0] == 'wall': X, y, top = np.asarray(p[1], float)[:, :2], np.broadcast_to(p[2], len(p[1])), p[3]
             elif p[0] == 'pier': X, y, top = np.asarray(p[1], float)[:, :2], np.full(len(p[1]), float(p[2])), float(p[3]) - float(p[2])
             else: continue
