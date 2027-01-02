@@ -30,7 +30,7 @@ printf '%s\n' "$PUB"/assets/guns/*.glb.txt "$PUB"/assets/npc/p_pol*.glb.txt | xa
 # the biggest models: in denser letters (a version holds 256 MB)
 "${PY:-python3}" tools/test/b91.py "$PUB"/assets/{dzin,dz_shops3,dizengoff,azn,ctrware,player,streetbits,dzout,towers,tlvtrees,dzsq,beach,tlvstreet,seafront}.glb.txt "$PUB"/assets/car/*_full.glb.txt "$PUB"/assets/guns/*.glb.txt "$PUB"/assets/npc/p_pol*.glb.txt "$PUB"/assets/bus/*_lod0.txt "$PUB"/assets/st/st_*.glb.txt
 # the bigger data files: gzipped too (build_page.py's fetch unpacks them)
-for f in "$PUB"/assets/tlv/tiles.txt $(find "$PUB/assets" -name '*.json.txt' -size +20k); do head -c 4 "$f" | grep -q H4sI || { gzip -9n <"$f" | base64 -w0 >"$f.n"; mv "$f.n" "$f"; }; done
+for f in "$PUB"/assets/tlv/tiles.txt $(find "$PUB/assets" -name '*.json.txt' -size +20k); do head -c 4 "$f" | grep -q '^H4sI\|^~' || { gzip -9n <"$f" | base64 -w0 >"$f.n"; mv "$f.n" "$f"; }; done
 rmdir "$PUB/.t"; find "$PUB" -type f | wc -l
 # (an emptied model must never go out)
 E=$(find "$PUB/assets" -name '*.glb.txt' -size -1k); [ -z "$E" ] || { echo "EMPTY: $E"; exit 1; }

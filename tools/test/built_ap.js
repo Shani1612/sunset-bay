@@ -1,0 +1,8 @@
+// The built page (served on 8766) at the airport: the squares, the car parks, the models and the map all come. node tools/test/built_ap.js tools/test
+const { chromium } = require('playwright'), { open } = require('./cg1.js');
+(async () => { const b = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-webgl', '--ignore-gpu-blocklist', '--no-sandbox'] }), { page, errors } = await open(b, 320, 200), miss = [];
+  page.on('response', r => { if (r.status() >= 400) miss.push(r.url().split('/').slice(3).join('/')); });
+  await page.goto('http://127.0.0.1:8766/index.html?rob=0', { waitUntil: 'commit' }); await page.waitForFunction(() => window.__city && document.getElementById('start').classList.contains('ready'), null, { timeout: 90000 });
+  const r = await page.evaluate(async () => { window.requestAnimationFrame = () => 0; const g = window.__city; g.start(); AP.ms = 60; AP.MP.load(); const t = performance.now(), near = () => AP.PK.gar.filter(q => q.st === 2).length; while (performance.now() - t < 60000) { AP.tick(.3, 9050, 8650); if (AP.idle() && AP.MP.st > 1 && AP.PK.J && near() > 1) break; await new Promise(r => setTimeout(r, 4)); }
+    return { s: Math.round((performance.now() - t) / 1000), squares: [...AP.cells.values()].filter(c => c.st === 3).length, failed: [...AP.cells.values()].filter(c => c.st === 4).length, map: AP.MP.st, mapNames: AP.MP.lab.length, gates: AP.PK.gates.length, garages: AP.PK.gar.map(q => q.id + ' ' + q.st), ready: AP.S.ready, realCars: !!AP.S.pc }; });
+  console.log(JSON.stringify(r)); console.log('missing', JSON.stringify(miss.slice(0, 8)), 'errors', JSON.stringify(errors.filter(e => !/GPU stall/.test(e)).slice(0, 6))); await b.close(); })();

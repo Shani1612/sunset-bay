@@ -138,6 +138,8 @@ async function load(c){const k=(c.i>>2)+'_'+(c.j>>2);let p=PK.get(k);if(p)PK.del
   const t=await p,h='\\n'+c.i+'_'+c.j+' ',i=t.indexOf(h);if(i<0)throw new Error('square '+h);const B=await G.gunzip(await G.b64Bytes(t.slice(i+h.length,t.indexOf('\\n',i+1)))),u=new Uint8Array(B),o=4+new Uint32Array(B,0,1)[0],m=(u.length-o)>>1,x=u.slice(o,o+2*m);
   for(let q=0,w=o;q<m;q++){u[w++]=x[q];u[w++]=x[m+q];}return B;}"""
         assert 'G.gunzip(u)' in t[i:j]; t = t[:i] + q + t[j:]
+    if n == 'map':          # (the map's file may come packed denser)
+        i = t.index("fetch('assets/airport/map.txt')"); j = t.index('return G.gunzip(u);})', i) + len('return G.gunzip(u);})'); t = t[:i] + "G.dev('b64File')('assets/airport/map')" + t[j:]
     s = s.replace(a, '<script>\n' + t + '\n</script>')
 a = "kit:u=>new Promise((a,b)=>gltfA(u,a,b)),pic:u=>Promise.resolve(u),"
 assert s.count(a) == 1, a
