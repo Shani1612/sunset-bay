@@ -4644,7 +4644,7 @@ function apBuses(cx,cz,R,first){let n=0;for(const c of TLVT.cars)if(!c.hidden&&i
   for(let t=0;t<3&&L.length&&n<max;t++){const e=pick(L),B=pick(APBUS),far=(e,d)=>{const q=d>0?e.P[e.P.length-1]:e.P[0];return Math.hypot(q[0]-B[2],q[1]-B[3]);};let d=e.lf&&e.lb?(far(e,1)<far(e,-1)?1:-1):e.lf?1:-1;const w=[[e,d]],S=new Set([e]);
     for(let q=0,x=e;q<24;q++){const ni=d>0?x.b:x.a,N=TLVR.nodes[ni],X=(N?N.e:[]).filter(o=>!S.has(o)&&o.type!=='service').map(o=>[o,o.a===ni?1:-1]).filter(([o,g])=>g>0?o.lf:o.lb).sort((a,b)=>far(...a)-far(...b));if(!X.length)break;[x,d]=X[0];S.add(x);w.push([x,d]);}
     const s=rand(5,Math.max(6,e.s1-e.s0-20)),p=tlvPos(e,w[0][1],0,s),D=Math.hypot(p.x-cx,p.z-cz);if(!first&&(D<(MOBILE?120:R*.5)||D<R*.85&&seen(p.x,1.5,p.z,6,false)))continue;
-    const c=busPut({i:40+(e.k%20),n:B[0],to:B[1],k:B[4],w,cum:w.map(()=>0),L:1e3,off:0,st:[]},0,s,p);if(c){n++;if(e.maxspeed>=80)c.cruise=rand(19,23);}}}
+    const c=busPut({i:40+(e.k%20),n:B[0],to:B[1],k:B[4],w,cum:w.map(()=>0),L:1e3,off:0,st:[]},0,s,p);if(c)n++;}}
 function busPut(l,i,s,p){const [e,d]=l.w[i],K=BUSD[l.k],ax=Math.sin(p.a),az=Math.cos(p.a);let free=true;for(const o of TLVT.cars){if(o.hidden)continue;const dx=o.x-p.x,dz=o.z-p.z,al=dx*ax+dz*az;if(Math.abs(dx*az-dz*ax)<2.4&&al<K.f+o.len/2+4&&al>-(K.tail||K.b)-o.len/2-4){free=false;break;}}if(!free)return null;
   let c=TLVT.cars.find(o=>o.hidden&&o.kind===l.k);if(!c){c=makeCar(l.k,K.col);c.td={};TLVT.cars.push(c);}c.cruise=rand(10,12);c.bus={l,i,si:l.st.length,st:'go',t:0,kneel:0,open:0};
   for(let j=0;j<l.st.length;j++)if(l.st[j][1]>i||l.st[j][1]===i&&busAt(l.st[j],c,e,d)>s+4){c.bus.si=j;break;}
@@ -4821,7 +4821,7 @@ function tlvAhead(c,d){const T=c.td;let q=d;
 function tlvDrive(c,dt){const T=c.td;if(!T||!T.e){c.v=0;return;}
   let target=T.main?c.cruise:Math.min(c.cruise,9);if(T.e.type==='service'||T.e.type==='living_street')target=Math.min(target,5);
   {const ms=parseFloat(T.e.maxspeed);target=Math.min(target,(ms>0?ms:50)/3.6);}   // the street's speed limit (the city's 50 km/h when untagged)
-  const mw=/^motorway/.test(T.e.type)&&(!T.next||T.next.e===T.e||/^motorway/.test(T.next.e.type));if(mw)target=c.cruise*(T.e.type==='motorway'?1.75:1.15);   // (the Ayalon)
+  const mw=/^motorway/.test(T.e.type)&&(!T.next||T.next.e===T.e||/^motorway/.test(T.next.e.type));if(mw)target=c.cruise*(T.e.type==='motorway'?T.e.ap?2.2:1.75:1.15);else if(T.e.ap&&T.e.maxspeed>=70&&!T.turn)target=Math.min(T.e.maxspeed/3.6,c.cruise*1.6);   // (the Ayalon; the open roads by the airport)
   if(!T.turn&&!T.tp&&T.next&&T.len-T.s<34)T.tp=tlvTurnPath(c);const TP=tlvTurnOf(T);
   if(mw);else if(T.turn)target=Math.min(target,TP.v);
   else if(T.next){const end=T.dir>0?1:0,st=tlvLight(T.e,end),dist=T.len-3.6-c.len/2-T.s;
